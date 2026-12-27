@@ -163,6 +163,9 @@ services:
       # content/events.yaml; EVENTS_SCHEDULE_ENABLED=false keeps only GM/CLI starts and boosts.
       EVENTS_POLL_INTERVAL_S: ${EVENTS_POLL_INTERVAL_S:-5}
       EVENTS_SCHEDULE_ENABLED: ${EVENTS_SCHEDULE_ENABLED:-true}
+      # Time of the world (sea, day, walkers) moved forwards, tests only (P1, ADR 0095): the server refuses it unless PUBLIC_BASE_URL is
+      # this very machine, docker-compose.prod.yml pins 0.
+      WORLD_CLOCK_OFFSET_S: ${WORLD_CLOCK_OFFSET_S:-0}
       # Bots of the server (M4.19, ADR 0064): without the token the feature does not exist and nothing
       # listens on BOTS_API_PORT. The host name resolves only on ronnage_bots.
       BOTS_SERVICE_TOKEN: ${BOTS_SERVICE_TOKEN:-}

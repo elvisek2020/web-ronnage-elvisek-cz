@@ -1,0 +1,29 @@
+# P2 (docs/milestones/T2.md §3.1): Nájemník, a crab in a bathing cabin or a boat. Slow and hard.
+# Numbers of the design (ladder of docs/world/greenhollow-world.md §9.3); lane CREATURES tunes them, sim-runner says whether they are right.
+id: mob.tenant_crab
+name_key: mob.tenant_crab.name
+level: 22
+appearance:
+  model: beetle
+  color: '#b85a42'
+  scale: 1.7
+  roof: [bathing_cabin, boat_upturned]
+  defeat: moves_out
+stats:
+  {
+    hp: 1174,
+    mp: 0,
+    patk: 61,
+    pdef: 67,
+    matk: 0,
+    mdef: 54,
+    atk_speed: 0.7,
+    move_speed: 3.6,
+    attack_range: 2,
+  }
+ai: { type: aggressive, aggro_range: 6, leash_range: 30 }
+xp: 1591
+sp: 133
+drop_table: drop.tide_flats
+respawn_s: 35
+skills: []

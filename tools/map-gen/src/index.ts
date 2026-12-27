@@ -1,6 +1,6 @@
 /**
  * Deterministic generator of the zone map `zone.greenhollow` ("Lipovské pomezí", 1024 × 1024 m
- * since M6.2, 1024 × 1536 m since M6.3): a Tiled map (content/maps/greenhollow.tmj), its tileset images and the height
+ * since M6.2, 1024 × 1536 m since M6.3, 1024 × 2048 m since P1): a Tiled map (content/maps/greenhollow.tmj), its tileset images and the height
  * field (greenhollow.height.png). The old valley window 0–256 m ("Zelená úžlabina") is drawn by
  * the M2–M5.1 pipeline below with its own constants (./layout, docs/milestones/M2.md §4.4) and
  * stays byte-identical except the three exceptions of docs/milestones/M6.2.md §3.1
@@ -87,6 +87,7 @@ import {
 } from './layout';
 import { createImage, encodeGrey16Png, encodePng, setPixel, type Rgba } from './png';
 import { fbm, hashInts, stream, valueNoise, type Rand } from './random';
+import { TIDE_Z0 } from './tide-layout';
 import { placeTotems } from './totems';
 import { paintWorld, type PropSpec, type WorldPaintResult } from './world';
 import {
@@ -111,6 +112,18 @@ export { ASH_CAMPS, ASH_PAIR_RADIUS_M, SLEEPING_ARCH } from './ash-camps';
 export { CAMP_STORE } from './camp-store';
 export { WATCH_ARRIVALS, WATCH_TOP, watchTopProps } from './watch-top';
 export { CHANGED_LAND, RIM_HILLS } from './rim-hills';
+export * from './tide-layout';
+export * from './tide-plan';
+export { VIGIL_CAMPS, VIGIL_PAIR_RADIUS_M } from './vigil-camps';
+export { TIDE_STANDS } from './tide';
+export {
+  CHAIN_LINKS,
+  TIDE_CHAIN,
+  TIDE_GULLIES,
+  TIDE_SEA_M,
+  tideShape,
+  type TideShape,
+} from './tide-shape';
 export {
   BORDER_HILLS,
   borderHillAdd,
@@ -145,7 +158,7 @@ export interface GeneratedMap {
   heights: HeightResult;
   /** M6.2: scatter instances, pocket count and props of the north regions. */
   world: WorldPaintResult;
-  /** M6.3: the coast: the written height field (257 × 385), scatter and props of the south. */
+  /** M6.3: the coast: the written height field (257 × 513), scatter and props of the south, those of the shoals (P1). */
   south: SouthResult;
   /** M6.2: props removed from the valley window by the road extensions (§3.1 exception 2). */
   removedValleyProps: number;
@@ -157,7 +170,7 @@ export interface GeneratedMap {
   ashCamps: PropSpec[];
   /** R2.3: the wagons at the west gate of the camp U Hlásky (./camp-store). */
   campStore: PropSpec[];
-  /** R2.4: bowl, arch and columns on the top of Černá Hláska, the last props of the map (./watch-top). */
+  /** R2.4: bowl, arch and columns on the top of Černá Hláska, (./watch-top). */
   watchTop: PropSpec[];
 }
 
@@ -208,6 +221,9 @@ const TERRAIN_COLORS: Record<GroundType, Rgba> = {
   // M6.3.
   field: [202, 170, 84, 255],
   salt: [240, 236, 224, 255],
+  // P1.
+  tideflat: [188, 190, 160, 255],
+  gully: [110, 140, 140, 255],
 };
 
 /** Editor colours of the biome tiles (display only). */
@@ -225,6 +241,7 @@ const BIOME_COLORS: Record<Biome, Rgba> = {
   harbor_vale: [206, 196, 110, 255],
   salt_flats: [214, 208, 186, 255],
   crow_cliffs: [104, 116, 124, 255],
+  tide_flats: [170, 200, 190, 255],
 };
 
 // --- old valley helpers (M2–M5.1) -----------------------------------------------------------------
@@ -303,7 +320,8 @@ export function generateGreenhollow(
   props.push(...south.props);
   // Last of all, in both canvases of the old land: no other prop, cell or random number depends on them.
   const totems = placeTotems([south.canvas, north], PLAYER_SPAWN);
-  props.push(...totems);
+  const older = totems.filter(({ z }) => z < TIDE_Z0);
+  props.push(...older);
   // R2.2: their cells were closed with the old land, the props come last, so no older one changes its number.
   const ashCamps = ashCampProps();
   props.push(...ashCamps);
@@ -313,6 +331,8 @@ export function generateGreenhollow(
   // R2.4: closed with the old land as the camps were, props at the very end.
   const watchTop = watchTopProps();
   props.push(...watchTop);
+  // P1: the shoals were painted with the coast, their props stand behind everything older.
+  props.push(...south.tideProps, ...totems.slice(older.length));
 
   const map = buildTiledMap(south.canvas, props, seed);
   // One space per level: the props are most of the text (docs/maps.md, size of the file).

@@ -7,12 +7,15 @@
  * R2.4 `summit` (docs/modules/client-encounters.md): the top of Černá Hláska from dusk to dawn: warm light on the bare stone, so whoever fights
  * there sees the ground. By day nothing changes. While he fights the sky closes over him, more with every phase (`guardian`, `strength`), and
  * once the fire was let go the air up there is the clearest of the whole land (`released`).
+ *
+ * P5 `lit` and `fog` (docs/milestones/T2.md §7.4): after „Velká voda“ the shoals lie clear and warm, or under a low thick fog one sees 60 m through. `word`: the air over
+ * the stone Zpátky while it speaks, grey and wet.
  */
 import type { AftermathLook, ParticleKind } from '@ronnage/content-schema';
 import { Color } from 'three';
 import type { BlendedWeather } from './moods';
 
-export type AirLook = AftermathLook | 'summit' | 'guardian' | 'released';
+export type AirLook = AftermathLook | 'summit' | 'guardian' | 'released' | 'word';
 
 export interface Air {
   readonly look: AirLook;
@@ -132,6 +135,55 @@ export const AIR_LOOKS: readonly { readonly look: AirLook; readonly shape: AirSh
       particles: { embers: { keep: 0 }, ash: { keep: 0 }, mist: { keep: 0.3 } },
     },
   },
+  {
+    look: 'lit',
+    shape: {
+      weather: 0.25,
+      light: 1.1,
+      ambient: 1.12,
+      fog: 0.4,
+      exposure: 1.04,
+      clouds: -0.2,
+      tint: new Color('#ffd9a0'),
+      tintAmount: 0.1,
+      grey: 0,
+      fires: 1.35,
+      particles: { mist: { keep: 0.2 }, fireflies: { add: 0.35 } },
+    },
+  },
+  {
+    look: 'fog',
+    shape: {
+      weather: 1,
+      light: 0.62,
+      ambient: 1.06,
+      fog: 6,
+      exposure: 1.02,
+      clouds: 0.3,
+      tint: new Color('#b9c6c4'),
+      tintAmount: 0.45,
+      grey: 0.4,
+      fires: 0.7,
+      particles: { mist: { add: 0.6 } },
+    },
+  },
+  {
+    // Everything that matters there is on the ground: dark enough to be another place, never so dark that a wet stone is lost.
+    look: 'word',
+    shape: {
+      weather: 0.6,
+      light: 0.62,
+      ambient: 0.95,
+      fog: 2.1,
+      exposure: 1,
+      clouds: 0.45,
+      tint: new Color('#8fa9a6'),
+      tintAmount: 0.4,
+      grey: 0.45,
+      fires: 0.6,
+      particles: { mist: { add: 0.45 } },
+    },
+  },
 ];
 
 export const NO_AIR: Readonly<Record<AirLook, number>> = {
@@ -140,6 +192,9 @@ export const NO_AIR: Readonly<Record<AirLook, number>> = {
   summit: 0,
   guardian: 0,
   released: 0,
+  word: 0,
+  lit: 0,
+  fog: 0,
 };
 
 /** How much of a look lies over (x, z): 1 inside one of its places, 0 farther than `AIR_EDGE_M` from all of them. */

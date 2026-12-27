@@ -1,0 +1,27 @@
+# P2 (docs/milestones/T2.md §3.1): Podpalubní krysa, calls others.
+# Numbers of the design (ladder of docs/world/greenhollow-world.md §9.3); lane CREATURES tunes them, sim-runner says whether they are right.
+id: mob.bilge_rat
+name_key: mob.bilge_rat.name
+level: 22
+appearance:
+  model: critter
+  color: '#6d6256'
+  scale: 1.5
+stats:
+  {
+    hp: 800,
+    mp: 0,
+    patk: 49,
+    pdef: 45,
+    matk: 0,
+    mdef: 36,
+    atk_speed: 1.2,
+    move_speed: 5.2,
+    attack_range: 1.6,
+  }
+ai: { type: aggressive, aggro_range: 7, leash_range: 30, pack_call: { radius_m: 10 } }
+xp: 1591
+sp: 133
+drop_table: drop.tide_flats
+respawn_s: 35
+skills: []

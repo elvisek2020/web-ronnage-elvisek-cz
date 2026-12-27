@@ -119,6 +119,11 @@ describe('EventChainSchema', () => {
     ]);
   });
 
+  it('T2: a weaker friend may help from a level below the one that starts it', () => {
+    expect(problems({ helpers_from: 4 })).toEqual([]);
+    expect(problems({ helpers_from: 15 })).toEqual(['helpers_from: must be below min_level']);
+  });
+
   it('never more creatures than measured', () => {
     expect(problems({ max_alive: CHAIN_LIMITS.maxAlive + 1 })).toHaveLength(1);
   });
@@ -131,6 +136,11 @@ describe('what others get of it', () => {
     chains: [parsed],
     xp_boost: { max_factor: 3, manual_max_hours: 72, windows: [] },
   } as unknown as EventsContent;
+
+  it('T2: the client shows it to whoever may help', () => {
+    const helped = { ...events, chains: [{ ...parsed, helpers_from: 4 }] } as EventsContent;
+    expect(eventGuideOf(helped)[0]?.minLevel).toBe(4);
+  });
 
   it('the client: words, places and objects, never numbers of creatures or rewards', () => {
     expect(eventGuideOf(undefined)).toEqual([]);

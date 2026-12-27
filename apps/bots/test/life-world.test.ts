@@ -10,6 +10,7 @@ import {
   shopWorldOf,
 } from '@ronnage/loadtest/kit';
 import type { InventoryItemView, QuestLogMessage } from '@ronnage/protocol';
+import { tideKindAt } from '@ronnage/shared';
 import { describe, expect, it } from 'vitest';
 import { questSteps, wantedItems, withEntry } from '../src/life/errand';
 import { betterPiece, draught } from '../src/life/gear';
@@ -50,20 +51,23 @@ describe.skipIf(!existsSync(BUNDLE))('real content', () => {
   });
 
   it('hunts no creature that is a person: the camps of the Popeláři are for players (R2.2)', () => {
-    const band = Object.values(content.mobs).filter(
-      ({ ai }) => ai.pack_call?.band === 'ash_people',
+    // P2: and the Bdělí in their pairs.
+    const band = Object.values(content.mobs).filter(({ ai }) =>
+      ['ash_people', 'vigil'].includes(ai.pack_call?.band ?? ''),
     );
-    // R2.3: those who carry the fire of the chain are people too; they live nowhere.
-    const raiders = Object.keys(content.mobs).filter((id) => id.startsWith('mob.raid_'));
-    expect(raiders).toHaveLength(4);
-    const own = Object.values(content.encounters!).map(({ mob }) => mob);
+    // R2.3: those who carry the fire of the chain are people too; they live nowhere. P5: nor do those of the tide.
+    const raiders = Object.keys(content.mobs).filter((id) => /^mob\.(raid|flood)_/.test(id));
+    expect(raiders).toHaveLength(8);
+    const own = Object.values(content.encounters!)
+      .map(({ mob }) => mob)
+      .filter((mob) => content.mobs[mob]?.appearance.person);
     expect(own).toHaveLength(3);
     expect([...world.creaturePeople].sort()).toEqual(
       // R2.4, R3: and the creatures of private fights, the guardian of the fire and two shadows.
       [...band.map(({ id }) => id), ...raiders, ...own].sort(),
     );
     const camps = zone.spawns.filter(({ mob }) => world.creaturePeople.has(mob));
-    expect(camps).toHaveLength(20);
+    expect(camps).toHaveLength(32);
     for (const spawn of camps) {
       if (!('center' in spawn)) throw new Error(`${spawn.mob} lives in a circle`);
       const { x, z } = spawn.center;
@@ -97,6 +101,32 @@ describe.skipIf(!existsSync(BUNDLE))('real content', () => {
     }
   });
 
+  it('P1: no goal lies in a gully, also where one leads right past it', () => {
+    const { hazards } = world;
+    const { ground } = hazards!.sea!;
+    const random = seededRandom(3);
+    const isGully = (x: number, z: number) => tideKindAt(ground, x, z) === 'gully';
+    let gullies = 0;
+    world.grid.reachable.forEach((fits, i) => {
+      const { cellSize, cols } = world.grid;
+      const [x, z] = [((i % cols) + 0.5) * cellSize, (Math.floor(i / cols) + 0.5) * cellSize];
+      if (isGully(x, z)) {
+        gullies++;
+        if (fits) throw new Error(`a goal in a gully at ${x}, ${z}`);
+      }
+    });
+    expect(gullies).toBeGreaterThan(40_000);
+    const beside = zone.tide!.gullies.flatMap(({ line }) => line.map(([x, z]) => ({ x, z })));
+    for (const at of [...world.places, ...world.towns, ...world.people, ...beside]) {
+      for (const metres of [2, 6, 24, 70]) {
+        for (let i = 0; i < 20; i++) {
+          const spot = world.near(at, metres, random);
+          expect(spot && isGully(spot.x, spot.z)).not.toBe(true);
+        }
+      }
+    }
+  });
+
   it('its herds are mixed: a beginner is sent to no ground with a hunter in it', () => {
     const spawned = zone.spawns.reduce((sum, { count }) => sum + count, 0);
     expect(spawned).toBeGreaterThan(1000);
@@ -123,7 +153,17 @@ describe.skipIf(!existsSync(BUNDLE))('real content', () => {
       .map(({ id }) => id);
     expect(chapter).toHaveLength(5);
     // R3: nor the trial at the old lamp, a bot has no answer.
-    const left = [...hunts, 'quest.letter_without_address', ...chapter, 'quest.two_shadows'];
+    // P2 to P5: nor chapter 9, which leads to the Bdělí and into two fights of one's own.
+    const sea = content
+      .quests!.quests.filter((quest) => quest.chapter === 'where_the_sea_goes')
+      .map(({ id }) => id);
+    expect(sea).toHaveLength(7);
+    const left = [
+      ...hunts,
+      ...['quest.letter_without_address', 'quest.coach_in_sand', 'quest.two_shadows'],
+      ...chapter,
+      ...sea,
+    ];
     for (const quests of [world.quests!.quests, world.questWorld!.quests.quests]) {
       expect(quests).toHaveLength(content.quests!.quests.length - left.length);
       // R2.4: the exchange of embers stays and never opens: it asks for the last quest of that chapter.
@@ -176,14 +216,53 @@ describe.skipIf(!existsSync(BUNDLE))('real content', () => {
     const own = new LifeWorld(asked, zone.id, rules);
     for (const known of [own.quests!, own.questWorld!.quests]) {
       expect(JSON.stringify(known.quests)).not.toContain('test_event');
-      // The board of Ignác has the contract of the real chain and is left out as well.
+      // The boards of Ignác and P5 Háta have the contracts of the real chains and are left out as well.
       expect(JSON.stringify(known.boards)).not.toContain('contract.foreign_fire');
-      expect(known.boards).toHaveLength(boards.length - 1);
+      expect(JSON.stringify(known.boards)).not.toContain('contract.high_water');
+      expect(known.boards).toHaveLength(boards.length - 2);
     }
     const key = chainPlaceKey('event.test', 'smoke');
     expect(own.isInvaded(key, { x: 410, z: 300 })).toBe(true);
     expect(own.isInvaded(key, { x: 400 + 25 + rules.yield.retreat_m, z: 300 })).toBe(false);
     expect(own.isInvaded('event.test', { x: 400, z: 300 })).toBe(false);
+  });
+
+  it('leaves what the sea brings and opens to players, and finds nobody where a story has not put him (P3, P4)', () => {
+    const quests = content.quests!;
+    const [board] = quests.boards;
+    const [quest] = quests.quests.filter(({ category }) => category === 'side');
+    const kill = { id: 'a', kind: 'kill', mobs: ['mob.landlord'], count: 1 } as const;
+    const dig = { id: 'a', kind: 'use', object: 'pearl_oyster', count: 1 } as const;
+    const contract = board!.contracts[0]!;
+    const asked = {
+      ...content,
+      quests: {
+        ...quests,
+        quests: [quest!, { ...quest!, id: 'quest.test_dig', stages: [{ objectives: [dig] }] }],
+        boards: [
+          board!,
+          { ...board!, id: 'test_rent', contracts: [{ ...contract, objective: kill }] },
+          { ...board!, id: 'test_pearls', contracts: [{ ...contract, objective: dig }] },
+        ],
+      },
+    } as unknown as typeof content;
+    const known = new LifeWorld(asked, zone.id, rules);
+    expect(known.quests!.quests.map(({ id }) => id)).toEqual([quest!.id]);
+    expect(known.quests!.boards.map(({ id }) => id)).toEqual([board!.id]);
+    const visitors = zone.spawns.filter(({ phase }) => phase);
+    expect(visitors.length).toBeGreaterThan(0);
+    for (const spawn of visitors) {
+      if (!('center' in spawn)) throw new Error(`${spawn.mob} lives in a circle`);
+      const { x, z } = spawn.center;
+      expect(world.grounds.some((ground) => ground.x === x && ground.z === z)).toBe(false);
+    }
+    // Kašpar sits at the stone for everybody who does not know the end of the story, and only there.
+    const rows = zone.npcs.filter(({ npc }) => npc === 'npc.sleepless_kaspar');
+    expect(rows).toHaveLength(2);
+    const seen = world.people.filter(({ npcId }) => npcId === 'npc.sleepless_kaspar');
+    expect(seen.map(({ x, z }) => ({ x, z }))).toEqual(
+      rows.filter(({ when }) => when?.quest_open).map(({ x, z }) => ({ x, z })),
+    );
   });
 
   it('knows what stands in the way of players: people, stones, things of quests', () => {

@@ -96,6 +96,22 @@ v domě (stavebnice domy mezi kamerou a cílem zprůhlední) a druhé kolo výtv
 
 `atlas_south` se posuzuje až ve 2. etapě.
 
+## Obydlené mělčiny (P2 až P5)
+
+| Záběr                 | Co ukazuje a čím se mění                                                    |
+| --------------------- | --------------------------------------------------------------------------- |
+| `shoal_tenants`       | krabi v domech                                                              |
+| `shoal_landlord`      | Pan domácí, v noci `time=0.93`                                              |
+| `shoal_landlord_pier` | jeho lampa ze západního mola Kotvína                                        |
+| `shoal_cabin`         | kajuta v písku, `cabin=2` = dvě vteřiny před bojem                          |
+| `shoal_word`          | souboj u kamene, `heat=0`, `0.5`, `1` = první až poslední fáze, `word=over` |
+| `shoal_pojd`          | „Pojď.“, `word=said`                                                        |
+| `shoal_lamps`         | lampy u Dvorku, `lamps=0` až `2`                                            |
+| `shoal_lights`        | řada světel z mola, `lights=3`, `8`, `9`                                    |
+| `shoal_fog`           | mlha po odvlečeném člunu                                                    |
+
+Bod pohledu obou záběrů z mola je na x 478 místo 471 ze zadání: tam výhled zakrývala plachetnice a sloupy lamp. Tvorové z `foes` stojí po pěti v řadě, větší má víc místa. `load=1` naloží člun, `far=1` ukáže jen vzdálenou lampu.
+
 ## Připravenost
 
 `globalThis.__ronnagePhoto = { ready, view, frame, calls, triangles, fps, resolutionScale }` se

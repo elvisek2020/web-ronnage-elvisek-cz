@@ -30,6 +30,7 @@ import {
 } from './engine';
 import { MusicDirector } from './music-director';
 import { createNullGameAudio } from './null-audio';
+import { SEA_TONE_REACH, seaTone } from './sea-tones';
 import { LEVEL_UP_HOLD_MS, placed, planCombatSfx, QUEST_MELODY_MS, uiSfx } from './sfx';
 import { Speech } from './speech';
 import { townSpots } from './town-bounds';
@@ -147,6 +148,8 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
       return entry && (entry.late === true) === late ? entry.files : [];
     });
   let listener: Point2 | null = null;
+  /** P1: level of the surf, null = no tide where the character stands. */
+  let surf: number | null = null;
   let cancelLinger: (() => void) | null = null;
   let cancelLoopRetry: (() => void) | null = null;
   /** R2.1: the `late` sounds: not asked for, waiting for their time, or wanted. */
@@ -276,8 +279,10 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
     const fade = rules.crossfade_s;
     // M6.3: a manifest without the optional `port` plays `town` there (same key: no restart).
     const music = decision.music === 'port' && !manifest.music.port ? 'town' : decision.music;
-    const ambient =
-      decision.ambient === 'port' && !manifest.ambient.port ? 'town' : decision.ambient;
+    const place = surf !== null && decision.ambient !== null ? 'port' : decision.ambient;
+    const ambient = place === 'port' && !manifest.ambient.port ? 'town' : place;
+    const level = place === 'port' ? (surf ?? 1) : 1;
+    engine.setLoopLevel('ambient', level);
     engine.playLoop('music', music, (music && manifest.music[music]) || null, fade);
     engine.playLoop('ambient', ambient, (ambient && manifest.ambient[ambient]) || null, fade);
     cancelLinger?.();
@@ -331,7 +336,7 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
     },
     setScreen(screen) {
       director.setScreen(screen);
-      if (screen !== 'world') listener = null;
+      if (screen !== 'world') listener = surf = null;
       refresh();
     },
     ui(sound) {
@@ -373,6 +378,20 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
       if (sound !== undefined) soundAt(sound, at);
     },
     soundAt,
+    setSurf(level) {
+      surf = level;
+      refresh();
+    },
+    seaTone(tone, at) {
+      if (disposed) return;
+      const { farM, nearM, volume } = SEA_TONE_REACH[tone];
+      const from = placed(at, {
+        listener,
+        listenerYaw: options.listenerYaw?.() ?? null,
+        rules: { ...rules, sfx_ref_distance_m: nearM, sfx_max_distance_m: farM },
+      });
+      if (from) engine.playTone(tone, (rate) => seaTone(tone, rate), from.gain * volume, from.pan);
+    },
     levelUp() {
       if (disposed || cancelLevelUp) return;
       const ring = () => {

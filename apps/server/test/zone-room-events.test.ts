@@ -214,7 +214,7 @@ const auditOf = (accountId: string) =>
     .audit()
     .filter((a) => a.actorAccountId === accountId && a.command.startsWith('event_'));
 
-describe.skipIf(!SIM_READY)('ZoneRoom events', { timeout: 30_000 }, () => {
+describe.skipIf(!SIM_READY)('ZoneRoom events', () => {
   it('GM commands are audited; two contributors fight the drill and are rewarded once each', async () => {
     const admin = await joinNear('Strazny', 'gm');
     const fighter = await joinNear('Bojovnik');

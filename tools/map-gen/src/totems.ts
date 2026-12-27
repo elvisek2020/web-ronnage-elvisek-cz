@@ -24,6 +24,8 @@ export const FAME_TOTEMS: readonly { area: string; at: Point; toward: Point }[] 
   { area: 'kotvin', at: { x: 513, z: 1296 }, toward: { x: 519, z: 1303 } },
   { area: 'solnicky', at: { x: 173, z: 1239 }, toward: { x: 175, z: 1248 } },
   { area: 'podmajaci', at: { x: 790, z: 1364 }, toward: { x: 787, z: 1356 } },
+  // P1, last on purpose: its prop comes after those of the shoals.
+  { area: 'brodec', at: { x: 457, z: 1665 }, toward: { x: 449, z: 1661 } },
 ];
 
 /** Open ground all around a post (m): nobody gets stuck behind it. */

@@ -60,6 +60,11 @@ export interface AudioBufferSourceNodeLike extends AudioNodeLike {
   stop(when?: number): void;
 }
 
+/** A buffer filled by code (P1). */
+export interface ToneBufferLike extends AudioBufferLike {
+  copyToChannel(source: Float32Array<ArrayBuffer>, channel: number): void;
+}
+
 /** The part of `AudioContext` the engine uses (a real `AudioContext` satisfies it). */
 export interface AudioContextLike {
   readonly currentTime: number;
@@ -69,6 +74,8 @@ export interface AudioContextLike {
   createGain(): GainNodeLike;
   createStereoPanner(): StereoPannerNodeLike;
   createBufferSource(): AudioBufferSourceNodeLike;
+  readonly sampleRate?: number;
+  createBuffer?(channels: number, length: number, rate: number): ToneBufferLike;
   decodeAudioData(data: ArrayBuffer): Promise<AudioBufferLike>;
   resume(): Promise<void>;
   close(): Promise<void>;
@@ -79,6 +86,8 @@ export type LoopSlot = 'music' | 'ambient';
 
 /** Volume changes ramp exponentially with this time constant (no clicks, ~50 ms). */
 export const VOLUME_RAMP_TIME_CONSTANT_S = 0.05;
+/** … and a loop follows its level in this time (s). */
+const LEVEL_TIME_CONSTANT_S = 1.2;
 
 /** A failed download (network, 5xx) is tried again on the first request after this time. */
 export const LOAD_RETRY_MS = 30_000;
@@ -131,6 +140,11 @@ export interface AudioEngineOptions {
 interface Track {
   source: AudioBufferSourceNodeLike;
   gain: GainNodeLike;
+  /** Volume of its entry, and when it has faded in (audio clock). */
+  volume: number;
+  fadedInAt: number;
+  /** The level it was started or last turned to. */
+  level: number;
 }
 
 interface LoopState {
@@ -141,10 +155,12 @@ interface LoopState {
   track: Track | null;
   /** The download of the wanted file failed and waits for `retryLoops()`. */
   failed: boolean;
+  /** P1: times the volume of the entry (`setLoopLevel`). */
+  level: number;
 }
 
 function idleLoop(): LoopState {
-  return { key: null, generation: 0, track: null, failed: false };
+  return { key: null, generation: 0, track: null, failed: false, level: 1 };
 }
 
 /** A playing clip of the bus „voice“ (M6.5). */
@@ -335,7 +351,7 @@ export class AudioEngine {
       const now = context.currentTime;
       gain.gain.value = 0;
       gain.gain.setValueAtTime(0, now);
-      gain.gain.linearRampToValueAtTime(entry.volume, now + fadeS);
+      gain.gain.linearRampToValueAtTime(Math.min(1, entry.volume * state.level), now + fadeS);
       source.connect(gain);
       gain.connect(graph.buses[slot]);
       this.track(source, () => {
@@ -343,8 +359,73 @@ export class AudioEngine {
         gain.disconnect();
       });
       source.start();
-      state.track = { source, gain };
+      state.track = {
+        source,
+        gain,
+        volume: entry.volume,
+        fadedInAt: now + fadeS,
+        level: state.level,
+      };
     });
+  }
+
+  /**
+   * P1: a loop louder or quieter than its entry, for what plays and what comes. A track that still fades in keeps its way: ask again
+   * later. False = not yet.
+   */
+  setLoopLevel(slot: LoopSlot, level: number): boolean {
+    const state = this.loops[slot];
+    const clock = this.context?.currentTime ?? 0;
+    const { track } = state;
+    state.level = level;
+    if (!track || track.level === level) return true;
+    if (clock < track.fadedInAt) return false;
+    track.level = level;
+    track.gain.gain.setTargetAtTime(
+      Math.min(1, track.volume * level),
+      clock,
+      LEVEL_TIME_CONSTANT_S,
+    );
+    return true;
+  }
+
+  /** P1: plays samples made in code (`make`, once per `key`) on the bus of the effects. One rings into the other, as strokes of a bell do. */
+  playTone(
+    key: string,
+    make: (rate: number) => Float32Array<ArrayBuffer>,
+    gain: number,
+    pan: number | null,
+  ): boolean {
+    const context = this.context;
+    const graph = this.graph;
+    if (!context?.createBuffer || !graph || this.disposed || context.state !== 'running')
+      return false;
+    let buffer = this.buffers.get(key);
+    if (!buffer) {
+      const rate = context.sampleRate ?? 44_100;
+      const samples = make(rate);
+      const made = context.createBuffer(1, samples.length, rate);
+      made.copyToChannel(samples, 0);
+      this.buffers.set(key, (buffer = made));
+    }
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    const voice = context.createGain();
+    voice.gain.value = gain;
+    source.connect(voice);
+    const panner = pan === null ? null : context.createStereoPanner();
+    if (panner && pan !== null) {
+      panner.pan.value = pan;
+      voice.connect(panner);
+    }
+    (panner ?? voice).connect(graph.buses.sfx);
+    this.track(source, () => {
+      source.disconnect();
+      voice.disconnect();
+      panner?.disconnect();
+    });
+    source.start();
+    return true;
   }
 
   /** Forgets loops whose download failed, so the next `playLoop` asks for them again. */
@@ -564,7 +645,11 @@ export class AudioEngine {
     }
   }
 
-  private fadeOut(context: AudioContextLike, track: Track, fadeS: number): void {
+  private fadeOut(
+    context: AudioContextLike,
+    track: Pick<Track, 'gain' | 'source'>,
+    fadeS: number,
+  ): void {
     const now = context.currentTime;
     const param = track.gain.gain;
     param.cancelScheduledValues(now);

@@ -118,13 +118,13 @@ pnpm assets:wardrobe --only asset.shield_guild        # zapíše jen vyjmenovan�
 pnpm assets:wardrobe --check                          # jen porovná s tím, co je v repozitáři
 ```
 
-| Soubory `game/wear/`            | Assety                                                                                               | Co to je                                                                        |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `warden/`, `mage/` (22)         | `asset.wear_<třída>_<rodina>`                                                                        | sada jedné rodiny, obě těla v jednom souboru                                    |
-| `<třída>.webp` (2)              | `asset.tex_wear_<třída>`                                                                             | atlas 2048 px, alfa = povrch (0,6 mat, výš lesk, níž záře)                      |
-| `shields/` (11)                 | `asset.shield_<rodina>` (`plain` = `buckler`), `asset.shield_stoneshell`, `asset.shield_ninth_voice` | štíty s atlasem strážce, krunýřový a štít devátého hlasu s atlasem zbraní       |
-| `weapons/`, `staffs/` (12 + 22) | `asset.weapon_<předmět>`, `asset.<předmět>` u holí a run                                             | textury `asset.tex_wear_weapons` a `asset.tex_wear_staffs`, 1024 px             |
-| `hair/` (10)                    | `asset.hair_<účes>_hood`, `asset.hair_<účes>_cap`                                                    | účes sestřižený pod kápi a pod čepici, bez textury: klient mu dá materiál účesu |
+| Soubory `game/wear/`            | Assety                                                                                                 | Co to je                                                                            |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| `warden/`, `mage/` (22)         | `asset.wear_<třída>_<rodina>`                                                                          | sada jedné rodiny, obě těla v jednom souboru                                        |
+| `<třída>.webp` (2)              | `asset.tex_wear_<třída>`                                                                               | atlas 2048 px, alfa = povrch (0,6 mat, výš lesk, níž záře)                          |
+| `shields/` (12)                 | `asset.shield_<rodina>` (`plain` = `buckler`), `asset.shield_stoneshell`, `_ninth_voice`, `_sea_watch` | štíty s atlasem strážce; krunýřový, devátého hlasu a mořské hlídky s atlasem zbraní |
+| `weapons/`, `staffs/` (13 + 24) | `asset.weapon_<předmět>`, `asset.<předmět>` u holí a run                                               | textury `asset.tex_wear_weapons` a `asset.tex_wear_staffs`, 1024 px                 |
+| `hair/` (10)                    | `asset.hair_<účes>_hood`, `asset.hair_<účes>_cap`                                                      | účes sestřižený pod kápi a pod čepici, bez textury: klient mu dá materiál účesu     |
 
 - Skupina `wear` se stahuje jen pro lidi, kteří jsou opravdu vidět, a nikdy do zásoby (`lazy` a `region` ano). Do prvního vstupu se nepočítá.
 - Manifest u sady říká, které sloty kreslí a pro která těla (`pieces`), aby `content:check` nemusel otvírat soubory. Píše ho pipeline z `extras`, `assets:check` ho porovná.
@@ -139,6 +139,9 @@ pnpm assets:wardrobe --check                          # jen porovná s tím, co 
 - **Nový kus do ruky bez nové malby** (štít a runa devátého hlasu, 26. 12. 2026): model si bere výřezy (`cells.js`) jiných kusů téhož atlasu. Atlas a všechny ostatní soubory
   zůstanou na bajt stejné, takže se nemusí znovu schvalovat; ze kterých maleb výřezy jsou, říká `BORROWS` a `SHIELDS` v `build.js`. Tyto dva kusy majitel ještě neviděl,
   proto v `approved.json` nejsou.
+- **Výzbroj mořské hlídky** (T2, 26. 12. 2026) stejnou cestou: `weapons/sea-watch.js` (lodní kladka se čtyřmi háky kotvy, poklop s okénkem) a `staffs/sea-watch.js` (bidlo s plovákem, plovák
+  v síti). Mokré dřevo je obušek a hůl devátého hlasu ztmavené odstínem, sklo koule hřebenové runy v tyrkysové. Úchyty jsou ty od devátého hlasu. I ony čekají na majitele. Rozpočet skupiny
+  `wear` je kvůli nim 8,4 MB, štít smí mít 42 kB.
 - Generátor je záměrně čistý JavaScript bez typů a bez vlastního `package.json` (balíčky bere z `tools/asset-pipeline`): jeho důkazem jsou stejné
   bajty. Čísla `clothes/idle-*.json` jsou změřený klidový postoj obou těl, `BEND` v `staffs/build.js` patří k úchytům holí.
 - **Licence:** část povrchů je z vlastních maleb na předplatném OpenArt Starter, které podle poznámky majitele dovoluje jen nekomerční užití. Proto

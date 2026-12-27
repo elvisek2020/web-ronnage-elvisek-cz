@@ -19,6 +19,10 @@ type RonnageEventChainGuide = import('@ronnage/content-schema').EventChainGuide;
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
 type RonnageEncounterGuide = import('@ronnage/content-schema').EncounterGuide;
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
+type RonnageTideGuide = import('@ronnage/content-schema').TideGuide;
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
+type RonnageShoalGuide = import('./shoals/shoal-guide-build').ShoalGuide;
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
 type RonnageGearSet = import('@ronnage/content-schema').GearSet;
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
 type RonnageBranchGuide = import('@ronnage/content-schema').BranchGuide;
@@ -114,6 +118,15 @@ declare const __EVENT_GUIDE__: RonnageEventChainGuide[];
  * `encounters/encounter-guide.ts` (`bakedEncounterGuide`).
  */
 declare const __ENCOUNTER_GUIDE__: RonnageEncounterGuide[];
+
+/**
+ * P1: the tide of the zones and what its water does (`tideGuideOf`, vite.config.ts); null without one. Read it through
+ * `tide/tide-now.ts` (`bakedTideGuide`).
+ */
+declare const __TIDE_GUIDE__: RonnageTideGuide | null;
+
+/** P3: lamps and tidal creatures by zone (`shoalGuideOf`, vite.config.ts). Read it through `shoals/shoal-guide.ts` (`bakedShoalGuide`). */
+declare const __SHOAL_GUIDE__: RonnageShoalGuide;
 
 /** R2.4: sets of clothes (`bundle.sets`, content/sets.yaml). Read it through `inventory/gear-sets.ts` (`bakedGearSets`). */
 declare const __GEAR_SETS__: RonnageGearSet[];

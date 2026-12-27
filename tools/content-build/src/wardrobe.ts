@@ -59,7 +59,7 @@ export function drawnBy(
 
 /**
  * Rules (for whatever a class of the wardrobe can use; a new class without one stays plain YAML): every armour item of the five slots has a look, and every class that may wear it gets a file with that slot for every
- * body; every item of the two hand slots has a model of its own; every class has the simple clothes with all five slots;
+ * body; every item of the two hand slots has a model or a colour of its own; every class has the simple clothes with all five slots;
  * the files are models and textures of the manifest; a family with a head piece has a colour for it on `low`, every family
  * but the simple clothes a cloth and a trim; `drawn_by` names items and classes that have the family; the first
  * entry with the start clothes and weapons of the dearest class fits the budget.
@@ -121,12 +121,14 @@ export function checkWardrobe(input: WardrobeCheckInput): ContentIssue[] {
     // A class without a wardrobe wears the outfit of its class; what only it can use needs nothing here.
     if (item.classes && !item.classes.some((id) => wearers.includes(id))) continue;
     if (isHeld(item)) {
-      const other = item.visual === undefined ? undefined : models.get(item.visual);
+      // P2: the same model in another colour is another thing.
+      const model = item.visual === undefined ? '' : `${item.visual} ${item.dye ?? ''}`.trim();
+      const other = models.get(model);
       if (item.visual === undefined) {
         issues.push(issueAt(file, ['visual'], 'a thing held in the hand needs a model'));
       } else if (other !== undefined) {
         issues.push(issueAt(file, ['visual'], `${item.visual} is already the model of ${other}`));
-      } else models.set(item.visual, itemId);
+      } else models.set(model, itemId);
     }
     if (!wearsArmour(item)) continue;
     if (item.look === undefined) {

@@ -15,6 +15,7 @@ import { unlockSystem } from './systems';
 
 export { Run } from './components';
 export { runStateOf } from './api';
+export { setWadeStep } from './apply'; // P1
 export {
   LOCOMOTION_COMMANDS,
   LOCOMOTION_ERRORS,

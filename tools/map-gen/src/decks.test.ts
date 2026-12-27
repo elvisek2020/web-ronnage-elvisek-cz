@@ -20,7 +20,7 @@ let props: PropSpec[];
 beforeAll(() => {
   generated = generateGreenhollow();
   props = [...generated.valleyProps, ...generated.world.props, ...generated.south.props];
-}, 120_000);
+});
 
 const around = (prop: PropSpec, extra: number) => {
   const reach = Math.hypot(prop.width ?? 0, prop.depth ?? 0) / 2 + extra;

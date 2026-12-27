@@ -3,6 +3,7 @@ import type { EventBus, SimContext } from '../../core';
 import { gearBonusOfEntity } from '../vitals';
 import { grantXp, xpFactorOf } from './api';
 import { Experience, Level, StatSheet } from './components';
+import { subscribeFighters } from './fighters';
 
 /**
  * M4.md §5.3: `presence.player_entered` → Level/Experience/StatSheet from `progress` (clamped);
@@ -12,6 +13,7 @@ import { Experience, Level, StatSheet } from './components';
  */
 export function subscribeProgression(bus: EventBus, ctx: SimContext): void {
   const { world, content } = ctx;
+  subscribeFighters(bus, ctx); // P3
 
   // `vitals` (an earlier module) already derived Health/Mana/CombatStats from the same level.
   bus.on('presence.player_entered', ({ entity, classId, progress }) => {

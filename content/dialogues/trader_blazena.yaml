@@ -1,7 +1,10 @@
 # M6.4 (docs/milestones/M6.4.md §9): every node carries the same rows (`*hub`), quest rows are drawn by the client.
 id: dialogue.trader_blazena
 start:
+  # P4 (docs/milestones/T2.md §7.3): once the sea stands. Before `first_visit`, or everybody would hear the old thing again after a restart.
+  - { when: { quest_done: quest.last_row }, node: stands }
   - { when: { first_visit: true }, node: first }
+  - { when: { quest_done: quest.dam_of_blazena }, node: dam } # P3
   - { node: again }
 nodes:
   first:
@@ -15,3 +18,14 @@ nodes:
   again: { text_key: npc_text.trader_blazena.again, options: *hub }
   sister: { text_key: npc_text.trader_blazena.a_sister, options: *hub }
   tide: { text_key: npc_text.trader_blazena.a_tide, options: *hub }
+  dam: { text_key: npc_text.trader_blazena.dam, options: *hub }
+  stands:
+    text_key: npc_text.trader_blazena.stands
+    options: &stands
+      - { id: shop, kind: shop, text_key: ui.npc.option.shop_goods }
+      - { id: chest, kind: chest, text_key: ui.npc.option.chest }
+      - { id: tide, kind: goto, node: tide_home, text_key: npc_text.trader_blazena.q_tide_home }
+      - { id: sister, kind: goto, node: sister_home, text_key: npc_text.trader_blazena.q_sister }
+      - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  tide_home: { text_key: npc_text.trader_blazena.a_tide_home, options: *stands }
+  sister_home: { text_key: npc_text.trader_blazena.a_sister, options: *stands }

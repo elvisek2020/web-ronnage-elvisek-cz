@@ -18,3 +18,4 @@
 17 bot boolean
 18 worn string
 19 answer string
+20 ride boolean

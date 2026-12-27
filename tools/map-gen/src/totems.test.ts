@@ -36,7 +36,7 @@ beforeAll(async () => {
   if (!result.ok) throw new Error(JSON.stringify(result.issues.slice(0, 5)));
   zone = result.bundle.zones['zone.greenhollow']!;
   quests = result.bundle.quests!.objects.flatMap(({ points }) => points);
-}, 120_000);
+});
 
 describe('totems of the hall of fame', () => {
   it('stand in every settlement and nowhere else', () => {

@@ -8,6 +8,16 @@ ui.news:
   close: Zavřít
   version: verze {version}
 news:
+  v20261227_1430:
+    title: Kam chodí moře
+    l1: Jižně od Slanisk leží mořské dno. Každých 25 minut se moře vrátí, ohlásí ho světlo na řetězu a zvon. Nikdo se neutopí, jen ho zdrží mělčina, nebo sveze proud.
+    l2: Do nové vesnice Brodec vozí člun ze západního mola v Kotvíně. Začni úkolem u přístavního Vavřince, čeká od úrovně 20.
+    l3: Postava teď roste až do úrovně 23. Bojuje se s kraby v kbelících a kajutách, s hady, býky i s Bdělými.
+    l4: Pan domácí přichází s vodou k Dvorku. Zvládne ho jeden i tři, a kdo je slabší, pomůže rozsvícením lamp.
+    l5: Devátá kapitola má sedm úkolů a dva souboje jen pro tebe. Přibyly i vedlejší úkoly a dvě tabule zakázek.
+    l6: Na mělčinách občas začne událost Velká voda. Za mořské perly vymění Háta štít, runu, palcát nebo hůl mořské hlídky.
+    l7: Moře nechá každý den na písku jeden nález do police v Brodci. A nad řetězem může v noci svítit devět světel, která zavěsíš.
+    l8: Na iPadu roztažením prstů kameru přiblížíš a sevřením oddálíš. Strážce na vrcholu Hlásky vydrží o něco míň.
   v20261227_0700:
     title: Dva stíny a spící sopka
     l1: Na úrovni 20 čeká nová kapitola. Po Posledním uhlíku ti Alžběta v Lipovci dá úkol Dva stíny.

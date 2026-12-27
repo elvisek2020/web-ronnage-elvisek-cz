@@ -42,7 +42,7 @@ beforeAll(async () => {
   if (!result.ok) throw new Error(`content invalid: ${JSON.stringify(result.issues.slice(0, 5))}`);
   content = result.bundle;
   pairs = pairsOf(content);
-}, 900_000);
+});
 
 const mean = (values: number[]) => values.reduce((sum, v) => sum + v, 0) / values.length;
 const sayOf = (fights: CampResult[]) => {

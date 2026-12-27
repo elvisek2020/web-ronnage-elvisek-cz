@@ -16,6 +16,7 @@ import {
   type GmBugReportsMessage,
   type GmPlayerMessage,
   type InventoryDeltaMessage,
+  type LampsMessage,
   type InventoryMessage,
   type InventoryRejectedMessage,
   type LootRejectedMessage,
@@ -23,6 +24,7 @@ import {
   type ReportCategory,
   type SocialResultMessage,
   type SystemMessage,
+  type TideCarryMessage,
   PROTOCOL_VERSION,
   ZONE_ROOM_NAME,
   lootKey,
@@ -74,6 +76,9 @@ import {
   type DiscoveryFoundMessage,
   type TravelRejectedMessage,
   type TravelStateMessage,
+  // P1 (tide-scenario.ts).
+  type FindFoundMessage,
+  type FindsMessage,
   // M6 (npc.ts): dialogue and shops.
   type NpcClosedMessage,
   type NpcDialogueMessage,
@@ -275,6 +280,13 @@ export class ZoneClient {
   /** M6.2: latest `discoveries` (after every `self`) and every one in arrival order. */
   discoveries: DiscoveriesMessage | undefined;
   readonly discoveriesLog: DiscoveriesMessage[] = [];
+  /** P1: every `finds` and `find_found` in arrival order. */
+  readonly finds: FindsMessage[] = [];
+  readonly findFounds: FindFoundMessage[] = [];
+  /** P1: every `tide_carry` in arrival order; the rides themselves are in `paths`. */
+  readonly tideCarries: TideCarryMessage[] = [];
+  /** P3: every `lamps` in arrival order; the last one is what burns. */
+  readonly lamps: LampsMessage[] = [];
   /** M6.2: every `discovery_found` in arrival order. */
   readonly discoveryFound: DiscoveryFoundMessage[] = [];
   /** M6.2: every `travel_state` in arrival order (with `Date.now()` at arrival). */
@@ -523,6 +535,13 @@ export class ZoneClient {
       this.discoveries = message;
       this.discoveriesLog.push(message);
     });
+    room.onMessage('finds', (message: FindsMessage) => void this.finds.push(message));
+    room.onMessage(
+      'tide_carry',
+      (message: TideCarryMessage) => void this.tideCarries.push(message),
+    );
+    room.onMessage('lamps', (message: LampsMessage) => void this.lamps.push(message));
+    room.onMessage('find_found', (message: FindFoundMessage) => void this.findFounds.push(message));
     room.onMessage('discovery_found', (message: DiscoveryFoundMessage) => {
       this.discoveryFound.push(message);
     });

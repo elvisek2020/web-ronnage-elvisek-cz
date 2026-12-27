@@ -1,27 +1,19 @@
 /**
  * Fingers on the world (iPad, touch screens; docs/modules/client-touch.md „Prsty ve světě“): a tap is a left click, a
- * finger that rests asks what is under it, two dragged fingers turn and tilt the camera (the owner's choice, 24 December
- * 2026; one dragged finger does nothing, zoom has no gesture). A finger that comes down in the area of the stick and moves is
- * the stick (`touch-stick.ts`); while it is held, one dragged finger turns the camera: that makes two.
+ * finger that rests asks what is under it, two or three dragged fingers turn and tilt the camera and bring it nearer or
+ * further when they go apart or together (`pinch.ts`; both the owner's choice, 24 and 27 December 2026; one dragged finger
+ * does nothing). A finger that comes down in the area of the stick and moves is the stick (`touch-stick.ts`); while it is
+ * held, one dragged finger turns the camera: that makes two.
  * Pure (no DOM, time comes in): `bindWorldInput` feeds it the pointer events of `pointerType` `touch`; mouse, trackpad and
  * pen keep the mouse scheme. Unlike the mouse, a finger clicks when it is lifted: on the way down nobody knows
  * yet whether a second one follows.
  */
 import { HOLD_MS, HOLD_TRAVEL_PX } from '../ui/drag/contracts';
 import type { ClickedEntity } from './click-intent';
+import { Pinch, type CameraMove, type Point } from './pinch';
 
 /** A finger that travelled less (px in total) taps; it rests less calmly than a mouse. */
 export const TAP_MAX_TRAVEL_PX = 24;
-
-export interface CameraMove {
-  dx: number;
-  dy: number;
-}
-
-interface Point {
-  x: number;
-  y: number;
-}
 
 /** What a resting finger does, null = nothing: then letting go is a tap all the same. */
 export interface HoldRule {
@@ -75,6 +67,8 @@ export class TouchGestures {
   private stick: number | null = null;
   /** One finger turns the camera: it moved while the stick was held, and goes on until it is lifted. */
   private alone = false;
+  /** Since these very fingers are the ones of the camera; another one, or one less, begins anew. */
+  private pinch: Pinch | null = null;
 
   /** Fingers on the world now, without the stick and a thumb that may become it beside another finger. */
   get count(): number {
@@ -116,6 +110,7 @@ export class TouchGestures {
       this.answered = false;
     }
     this.fingers.set(id, { x, y });
+    this.pinch = null;
     if (!first) this.spent = true;
     return first;
   }
@@ -125,6 +120,7 @@ export class TouchGestures {
     const { thumb } = this;
     if (thumb) this.fingers.set(thumb.id, { x: thumb.x, y: thumb.y });
     this.thumb = null;
+    this.pinch = null;
     this.spent = true;
   }
 
@@ -151,7 +147,7 @@ export class TouchGestures {
   }
 
   /**
-   * What the camera does (the way of the middle of the fingers), or that this finger is the stick from now on; null with a
+   * What the camera does (the way of the middle of the fingers, and how far they go apart), or that this finger is the stick from now on; null with a
    * single finger.
    */
   move(id: number, x: number, y: number): CameraMove | StickStart | null {
@@ -162,6 +158,7 @@ export class TouchGestures {
     }
     const finger = this.fingers.get(id);
     if (!finger) return null;
+    if (this.fingers.size > 1) this.pinch ??= new Pinch([...this.fingers.values()]);
     const dx = x - finger.x;
     const dy = y - finger.y;
     this.travel += Math.abs(dx) + Math.abs(dy);
@@ -177,7 +174,9 @@ export class TouchGestures {
       if (thumb.other.way >= HOLD_TRAVEL_PX && !this.alone) this.pair();
     }
     const { size } = this.fingers;
-    return this.turning ? { dx: dx / size, dy: dy / size } : null;
+    if (!this.turning) return null;
+    const turn = { dx: dx / size, dy: dy / size };
+    return this.pinch?.move([...this.fingers.values()]) ?? turn;
   }
 
   /** `hold` once per touch, when its only finger has rested long enough. */
@@ -208,6 +207,7 @@ export class TouchGestures {
     if (this.stick === id) this.stick = null;
     if (this.thumb?.id === id) this.thumb = null;
     if (!this.fingers.delete(id)) return null;
+    this.pinch = null;
     if (this.thumb) this.thumb.other = null;
     if (this.fingers.size === 0) this.alone = false;
     // On a page that stood still the timer of the hold may come before a finger that was lifted in time.
@@ -232,6 +232,7 @@ export class TouchGestures {
     this.fingers.clear();
     this.thumb = null;
     this.stick = null;
+    this.pinch = null;
     this.alone = false;
   }
 }

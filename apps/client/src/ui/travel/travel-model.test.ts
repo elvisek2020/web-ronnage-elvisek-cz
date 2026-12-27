@@ -159,6 +159,33 @@ describe('TravelModel channel and cooldown', () => {
     });
   });
 
+  it('P1: a boat says so when it arrives and when it is held up', () => {
+    const boat = {
+      id: 'out',
+      nameKey: 'portal.out',
+      x: 0,
+      z: 0,
+      useRadiusM: 3,
+      boat: true as const,
+    };
+    const zone = { ...ZONE, portals: [{ ...boat, arrive: { x: 9, z: 9 }, quest: null }] };
+    const m = new TravelModel(zone, t, USE_RADIUS_M, () => 'portal.out');
+    const start = {
+      to: 'out',
+      castMs: 3000,
+      remainingMs: 3000,
+      cooldownMs: 0,
+      portal: true as const,
+    };
+    const over = { to: null, castMs: 0, remainingMs: 0, cooldownMs: 0, portal: true as const };
+    m.applyTravelState(start, 0);
+    const arrived = m.applyTravelState({ ...over, reason: 'arrived' }, 3000);
+    expect(arrived).toMatchObject({ kind: 'arrived', portal: true, boat: true });
+    m.applyTravelState(start, 4000);
+    const held = m.applyTravelState({ ...over, reason: 'moved' }, 4500);
+    expect(held).toEqual({ kind: 'interrupted', portal: true, boat: true });
+  });
+
   it('maps a rejection to its notice with the seconds', () => {
     const m = model();
     expect(

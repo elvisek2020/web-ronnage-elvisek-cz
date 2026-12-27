@@ -14,6 +14,7 @@ import {
   toShopRejected,
 } from '../../net/npc-messages';
 import { bakedNpcGuide } from '../../npc/npc-guide';
+import { followStories } from '../../npc/presence';
 import { NEAR_M } from '../../render/npc-world';
 import { createNpcWindows } from '../../ui/npc';
 import { SIT_STAND_FIRST_KEY } from '../../ui/rest-model';
@@ -70,6 +71,10 @@ export const npcFeature = defineClientFeature({
       quests: () => ctx.find(QUESTS_IN_TALK),
     });
     const { controller } = talk;
+    // P4: who stands elsewhere after a story, or nowhere. Without a quest log everybody stands where the stories begin.
+    const log = ctx.find(QUESTS_IN_TALK)?.store;
+    const rows = Object.values(bakedNpcGuide()?.zones ?? {}).flat();
+    const stopStories = log && followStories(rows, log);
     ctx.provide(NPC_TALK, {
       onGreeting: greeting.on,
       onGreetingRead: greeted.on,
@@ -134,7 +139,10 @@ export const npcFeature = defineClientFeature({
         nearest = npcId;
         near.emit(npcId);
       },
-      dispose: () => talk.destroy(),
+      dispose() {
+        stopStories?.();
+        talk.destroy();
+      },
     };
   },
 });

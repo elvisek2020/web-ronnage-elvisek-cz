@@ -33,6 +33,12 @@ export interface SteerPredictorOptions {
   historySize?: number;
   /** Most steps one `advance` runs (frame hitch / background tab cap; default 5). */
   maxStepsPerAdvance?: number;
+  /**
+   * P1 (ADR 0095): how fast a step is that begins at (x, z) metres, out of the speed the intent was given (`dryMps`): water slows. Asked for every local
+   * step and again for every replayed one, so a correction that moves the waterline under a step moves its speed too. It must give the double of the
+   * server. Absent = every step is as fast as the intent says.
+   */
+  speedAt?: (x: number, z: number, dryMps: number) => number;
 }
 
 /** The parts of a `steer_ack` the predictor reads (protocol `SteerAckMessage`). */
@@ -42,6 +48,8 @@ export interface SteerAckSample {
   x: number;
   z: number;
   active: boolean;
+  /** P1: `superseded` with no step = something else carries the character (`SelfMotion.ride`). */
+  ended?: string;
 }
 
 export interface SteerReconcileResult {
@@ -79,7 +87,8 @@ interface HistoryEntry {
   /** 1-based step index inside intent `seq`. */
   k: number;
   angle: number;
-  stepUnits: number;
+  /** Speed on dry ground: what the water makes of it is asked where the step begins. */
+  mps: number;
   x: number;
   z: number;
   ord: number;
@@ -104,6 +113,7 @@ export class SteerPredictor {
   private readonly tickMs: number;
   private readonly historySize: number;
   private readonly maxStepsPerAdvance: number;
+  private readonly speedAt: SteerPredictorOptions['speedAt'];
 
   /** Head position (after the newest local step) and the one before it, in units. */
   private x = 0;
@@ -117,7 +127,7 @@ export class SteerPredictor {
   private intentSeq: number | null = null;
   private intentAngle: number | null = null;
   private intentOrd = 0;
-  private stepUnits = 0;
+  private mps = 0;
   /** Steps taken in the current intent (k of its newest entry). */
   private k = 0;
 
@@ -130,6 +140,7 @@ export class SteerPredictor {
       throw new RangeError('SteerPredictor: tickMs must be a finite number > 0');
     }
     this.grid = options.grid;
+    this.speedAt = options.speedAt;
     this.tickMs = options.tickMs;
     this.historySize = Math.max(1, Math.floor(options.historySize ?? STEER_HISTORY_STEPS));
     this.maxStepsPerAdvance = Math.max(
@@ -148,7 +159,7 @@ export class SteerPredictor {
     this.lastMoved = false;
     this.intentSeq = null;
     this.intentAngle = null;
-    this.stepUnits = 0;
+    this.mps = 0;
     this.k = 0;
     this.history = [];
     this.intents.clear();
@@ -166,7 +177,7 @@ export class SteerPredictor {
     this.intentSeq = seq;
     this.intentAngle = angle;
     this.k = 0;
-    this.stepUnits = steerStepUnits(speedMps, this.tickMs);
+    this.mps = speedMps;
     this.rememberIntent(seq);
     // The server applies a new intent in the tick it arrives: step at once instead of waiting
     // for the next local phase (the phase restarts here).
@@ -175,7 +186,7 @@ export class SteerPredictor {
 
   /** New speed for the following steps of the current intent (run lockout, run toggle). */
   setSpeed(speedMps: number): void {
-    this.stepUnits = steerStepUnits(speedMps, this.tickMs);
+    this.mps = speedMps;
   }
 
   /**
@@ -197,7 +208,7 @@ export class SteerPredictor {
     }
     const steps = Math.min(due, this.maxStepsPerAdvance);
     for (let i = 0; i < steps; i++) {
-      const r = stepWithCollision(this.grid, this.x, this.z, angle, this.stepUnits);
+      const r = this.step(this.x, this.z, angle, this.mps);
       this.prevX = this.x;
       this.prevZ = this.z;
       this.lastMoved = r.x !== this.x || r.z !== this.z;
@@ -208,7 +219,7 @@ export class SteerPredictor {
         seq: this.intentSeq,
         k: this.k,
         angle,
-        stepUnits: this.stepUnits,
+        mps: this.mps,
         x: r.x,
         z: r.z,
         ord: this.intentOrd,
@@ -316,6 +327,13 @@ export class SteerPredictor {
     return this.lastMoved;
   }
 
+  /** One step of the server from (x, z) units. */
+  private step(x: number, z: number, angle: number, dryMps: number): { x: number; z: number } {
+    const { grid, speedAt, tickMs } = this;
+    const mps = speedAt ? speedAt(fromSteerUnits(x), fromSteerUnits(z), dryMps) : dryMps;
+    return stepWithCollision(grid, x, z, angle, steerStepUnits(mps, tickMs));
+  }
+
   private push(entry: HistoryEntry): void {
     this.history.push(entry);
     if (this.history.length > this.historySize) {
@@ -338,7 +356,7 @@ export class SteerPredictor {
     let cx = x;
     let cz = z;
     for (const entry of this.history) {
-      const r = stepWithCollision(this.grid, cx, cz, entry.angle, entry.stepUnits);
+      const r = this.step(cx, cz, entry.angle, entry.mps);
       cx = r.x;
       cz = r.z;
       entry.x = cx;

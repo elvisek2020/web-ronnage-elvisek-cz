@@ -5,31 +5,24 @@ import { stopAutoAttack } from '../combat';
 import { MovePath, planMove, stopMoving, stopSteering } from '../movement';
 import { Player } from '../presence';
 import { cancelCast } from '../skills';
-import { InZone, Position } from '../spatial';
+import { Position } from '../spatial';
 import { keepsChestsFor } from './api';
 import { NpcApproach, NpcSession } from './components';
 import { dialogueFactsOf } from './facts';
 import { npcStateOf } from './state';
 import { NPC_ERRORS, NPC_MODULE_ID, type NpcError, type SimNpcCloseReason } from './types';
-import { placeOf } from './walkers';
+import { placeFor } from './walkers';
 
 /** An accepted walk keeps asking for a path this long while the search has no credit (`busy`). */
 export const APPROACH_RETRY_MS = 1000;
 
-/** Where `npcId` is now in the entity's zone; undefined when it is not placed there. */
-export function placementFor(
+/** Where `npcId` is now for the entity, in its zone; undefined when it is not placed there. */
+export const placementFor = (
   ctx: SimContext,
   entity: EntityId,
   npcId: string,
-): NpcPlacement | undefined {
-  const { world, content } = ctx;
-  const zoneId = world.get(entity, InZone)?.zoneId;
-  const zone =
-    zoneId !== undefined && Object.hasOwn(content.zones, zoneId)
-      ? content.zones[zoneId]
-      : undefined;
-  return zone && Object.hasOwn(content.npcs, npcId) ? placeOf(world, zone, npcId) : undefined;
-}
+): NpcPlacement | undefined =>
+  Object.hasOwn(ctx.content.npcs, npcId) ? placeFor(ctx, entity, npcId) : undefined;
 
 /** Distance in the XZ plane from the entity to the NPC (infinite without a position). */
 export function distanceToNpc(ctx: SimContext, entity: EntityId, npc: NpcPlacement): number {
@@ -49,6 +42,12 @@ export function closeSession(
   world.remove(entity, NpcSession);
   bus.emit('npc.closed', { entity, npcId: session.npcId, reason });
   return true;
+}
+
+/** P4: a quest was finished, and whoever the character talks to may stand somewhere else for it now: that talk ends first. */
+export function endTalkWithNobody(ctx: SimContext, entity: EntityId): void {
+  const npcId = ctx.world.get(entity, NpcSession)?.npcId;
+  if (npcId !== undefined && !placementFor(ctx, entity, npcId)) closeSession(ctx, entity, 'left');
 }
 
 /** Drops the entity's walk to an NPC silently; `halt` also stops the path it planned. */

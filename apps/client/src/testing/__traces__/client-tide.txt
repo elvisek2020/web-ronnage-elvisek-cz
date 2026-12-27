@@ -1,0 +1,143 @@
+=== the water comes and takes him along
+> the character stands in the gully
+  world.upsert player 7 {x:50,z:60}
+  audio.setSelfPosition(50, 60)
+  = windows: -; target: -
+> the ebb
+  = windows: -; target: -
+> 500 ms pass
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(65) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: -
+> look at the line under the minimap
+  reads: ui.tide.ebb(2:30)
+  = windows: -; target: -
+> its last minute
+  = windows: -; target: -
+> 500 ms pass
+  http PUT /api/settings tracking
+  = windows: -; target: -
+> look at the line under the minimap
+  reads: ui.tide.warning(0:50)
+  = windows: -; target: -
+> the water rises
+  = windows: -; target: -
+> 500 ms pass
+  audio.setSurf(1.15)
+  = windows: -; target: -
+> look at the line under the minimap
+  reads: ui.tide.rising(1:10)
+  = windows: -; target: -
+> high water
+  = windows: -; target: -
+> 500 ms pass
+  audio.setSurf(1.7)
+  = windows: -; target: -
+> look at the line under the minimap
+  reads: ui.tide.flood(5:55)
+  = windows: -; target: -
+> server tide_carry {"carry":{"remainingMs":4000,"dir":3.141592653589793}}
+  = windows: -; target: -
+> 2000 ms pass
+  hud area: -
+  = windows: -; target: -
+> server tide_carry {"carry":null}
+  = windows: -; target: -
+> 300 ms pass (he stepped out)
+  = windows: -; target: -
+> server tide_carry {"carry":{"remainingMs":4000,"dir":3.141592653589793}}
+  = windows: -; target: -
+> 4000 ms pass
+  = windows: -; target: -
+> server: taken along
+  motion.ride([50,60,50,40,50,10], 12, 0, 60)
+  world.followPath([50,60,50,40,50,10], 12, 0, false, null)
+  world.upsert player 7 {ride:true}
+  audio.setSelfPosition(50, 60)
+  = windows: -; target: -
+> 1000 ms pass
+  = windows: -; target: -
+> click the shoal beside it: an own way ends the ride
+  send move_to {"x":58,"z":48,"seq":1,"run":true}
+  world.moveIntent(58, 48, 1)
+  = windows: -; target: -
+> the server says he stands
+  world.upsert player 7 {}
+  audio.setSelfPosition(50, 60)
+  = windows: -; target: -
+> 300 ms pass
+  = windows: -; target: -
+> hold KeyW
+  world.setCameraFollow({heading:3.142,forward:true})
+  send steer {"angle":32768,"seq":2,"run":true}
+  world.steerIntent(2, 32768, 9)
+  = windows: -; target: -
+> 300 ms pass (a held key)
+  send steer {"angle":32768,"seq":2,"run":true}
+  = windows: -; target: -
+> server: taken along
+  motion.ride([50,60,50,40,50,10], 12, 2, 60)
+  world.followPath([50,60,50,40,50,10], 12, 2, false, null)
+  world.upsert player 7 {ride:true}
+  audio.setSelfPosition(50, 60)
+  = windows: -; target: -
+> server steer_ack {"seq":2,"steps":3,"tick":10,"x":50,"z":60,"active":false,"ended":"superseded"}
+  world.steerAck({seq:2,steps:3,tick:10,x:50,z:60,active:false,ended:"superseded"})
+  world.setCameraFollow(null)
+  = windows: -; target: -
+> 500 ms pass
+  = windows: -; target: -
+> the server says he stands
+  world.upsert player 7 {}
+  audio.setSelfPosition(50, 60)
+  world.setCameraFollow({heading:3.142,forward:true})
+  send steer {"angle":32768,"seq":3,"run":true}
+  world.steerIntent(3, 32768, 9)
+  = windows: -; target: -
+> 300 ms pass (over by itself: the held key counts again)
+  send steer {"angle":32768,"seq":3,"run":true}
+  = windows: -; target: -
+> let go of KeyW
+  world.setCameraFollow(null)
+  send steer {"angle":null,"seq":4,"run":true}
+  world.steerIntent(4, null, 9)
+  = windows: -; target: -
+> 300 ms pass
+  = windows: -; target: -
+> the water goes
+  = windows: -; target: -
+> 500 ms pass
+  audio.setSurf(1.6)
+  = windows: -; target: -
+> look at the line under the minimap
+  reads: ui.tide.falling(3:08)
+  = windows: -; target: -
+> the ebb again
+  = windows: -; target: -
+> 500 ms pass
+  audio.setSurf(0.45)
+  = windows: -; target: -
+> look at the line under the minimap
+  reads: ui.tide.ebb(12:18)
+  = windows: -; target: -
+> server: a wolf in sight gives up
+  world.upsert mob 22 {targetId:0}
+  = windows: -; target: -
+> 3200 ms pass (nothing happens)
+  = windows: -; target: -
+  pace: 30
+> server tide_carry {"carry":{"remainingMs":4000,"dir":3.141592653589793}}
+  = windows: -; target: -
+> 3700 ms pass (he only stands there)
+  = windows: -; target: -
+  pace: full
+> server tide_carry {"carry":null}
+  = windows: -; target: -
+> 3700 ms pass (and still does)
+  = windows: -; target: -
+  pace: 30
+> listeners and timers of the page
+  window: blur blur* contextmenu error focusin focusin* keydown keydown keydown keydown keydown keydown* keydown* keydown* keydown* keydown* keydown* keydown* keydown* keyup keyup* mousedown online pagehide pageshow pointercancel* pointerdown pointerdown* pointerdown* pointerdown* pointerdown* pointermove* pointerup* resize storage unhandledrejection wheel wheel* wheel*
+  document: fullscreenchange fullscreenchange visibilitychange visibilitychange
+  timers: 3, frames: 2
+  listeners of the sound: 1
+  = windows: -; target: -

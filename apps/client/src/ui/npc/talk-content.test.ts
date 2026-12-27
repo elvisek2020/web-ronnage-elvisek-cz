@@ -135,11 +135,12 @@ describe.skipIf(!bundle || !catalog)('everybody of the content', () => {
     }
   });
 
-  it('ten keep the chests, one of them has no shop (M6.5)', () => {
+  it('eleven keep the chests, two of them have no shop (M6.5, P1)', () => {
     const keepers = PEOPLE.filter((npcId) => bundle!.npcs[npcId]!.chest);
-    expect(keepers).toHaveLength(10);
+    expect(keepers).toHaveLength(11);
     expect(keepers.filter((npcId) => bundle!.npcs[npcId]!.shop === undefined)).toEqual([
       'npc.captain_rostislav',
+      'npc.tide_keeper_cenek',
     ]);
   });
 

@@ -173,6 +173,9 @@ describe('movement messages', () => {
       partial: true,
     });
     expect(pathMessage(started)).not.toHaveProperty('partial');
+    // P1: a current carries the entity.
+    expect(pathMessage({ ...started, ride: true })).toMatchObject({ ride: true });
+    expect(pathMessage(started)).not.toHaveProperty('ride');
     expect(pathMessage({ ...started, partial: false })).not.toHaveProperty('partial');
   });
 

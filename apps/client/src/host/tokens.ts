@@ -37,9 +37,16 @@ export interface QuestGuide {
 }
 export const QUEST_GUIDE = serviceToken<QuestGuide>('app.quest_guide');
 
-/** The work at an object of a quest in the place of the own cast bar, null = none; only `skills`. */
+/**
+ * The work at an object (`quest_use_state`) in the place of the own cast bar, null = none; for `skills`. P1: the message itself has one reader
+ * among the features (`event-chains`), whoever else sends `quest_use` for an object of its own (`finds`) asks here.
+ */
 export interface QuestCasting {
   viewAt(nowMs: number): CastBarView | null;
+  /** The object the own character works at now. */
+  objectAt(nowMs: number): string | null;
+  /** The word in the bar for an object no quest knows; once, while the feature is created. */
+  name(objectId: string, label: () => string): void;
 }
 export const QUEST_CASTING = serviceToken<QuestCasting>('app.quest_casting');
 

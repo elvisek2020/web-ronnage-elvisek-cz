@@ -70,7 +70,7 @@ export interface OpenQuestObject {
   model: QuestObjectModel;
   /** Localised words of the objective („Natrhej mateřídoušku“). */
   label: string;
-  /** Points not used yet, with their index in the content. */
+  /** Points not used yet, with their index in the content. P3: without those the sea has left dry; may be empty. */
   points: readonly (GroundPoint & { readonly index: number })[];
 }
 

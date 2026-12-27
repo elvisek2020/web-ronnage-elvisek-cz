@@ -1,0 +1,181 @@
+# P1 (docs/milestones/T1.md): people, places, portals, signs and finds of Odlivové mělčiny. What the client itself says about the tide is in
+# cs.tide-ui.yaml, about the finds in cs.finds.yaml. P2 to P5 (docs/milestones/T2.md §7.3): what people say during and after chapter 9. Who has not
+# played it hears nowhere why the sea goes away (tools/content-build/src/sea-story.test.ts); nobody drowns.
+area.greenhollow:
+  tide_flats: Odlivové mělčiny
+  brodec: Brodec
+  nadech: Nádech
+  world_end: Konec světa
+  ship_meadow: Lodní louka
+  long_spit: Dlouhá kosa
+  east_bank: Východní lavice
+waystone:
+  brodec: { name: Brodec }
+  cekarna: { name: Konec světa }
+portal:
+  boat_out: { name: Člun do Brodce }
+  boat_home: { name: Člun do Kotvína }
+sign:
+  boat_to_brodec: Člun do Brodce
+  boat_to_kotvin: Člun do Kotvína
+  to_world_end: Konec světa
+  to_long_spit: Dlouhá kosa · úr. 22–23
+  along_chain: Brodec, podél řetězu
+shop:
+  ferry_chest: { name: Bedna u mola }
+# What she says to somebody who cannot pay (the others: cs.yaml).
+ui.shop.quip.poor_own:
+  ferrywoman_hata: Na dluh vozím jen racky. Prodej mi něco z batohu a jsme si kvit.
+npc:
+  tide_keeper_cenek: { name: Čeněk, role: Hlídač přílivu }
+  ferrywoman_hata: { name: Háta, role: Převoznice }
+  sleepless_kaspar: { name: Kašpar, role: Počítá vlny }
+npc_text:
+  tide_keeper_cenek:
+    first: 'Stůj. Tady dobře. Za deset minut tu bude po kolena. Já to počítám, tak se na to dá spolehnout. Na mě ne, já občas usnu.'
+    again: 'Voda jde za čtyři minuty. Nebo za čtrnáct. Poslouchej řetěz, ten se neplete nikdy.'
+    q_tide: 'Jak se pozná, že jde voda?'
+    a_tide: 'Řetěz se napne a od moře po něm běží světlo. Pak máš minutu. Mělčina zdržuje, stružka nese. Po hřbetech a po řetězu se běží vždycky. Víc vědět nemusíš.'
+    q_shelf: 'Komu patří ta police?'
+    q_tenants: 'Proč tu krabi nosí kbelíky?'
+    a_tenants: 'Bydlí v nich. Moře ztratí kbelík, krab najde dům. Malým říkáme nájemníčci, těm s kabinou nájemníci. Když vyrostou, shánějí větší. Je to tu úplně jako v Kotvíně, jen se u toho míň křičí.'
+    a_shelf: 'Tobě taky. Tonka tu na ní jednou nechala kbelík Huberta, ať vidí moře. Od té doby tu voda každý den něco zapomene, pro každého jednu věc. Hledej na písku u řetězu.'
+    # While „Velká voda“ runs and in its aftermaths.
+    lamps: 'Zhasly lucerny, všechny tři naráz. To vítr neumí. Stojí na jih odsud a rozsvítit je dokáže každý, i kdo jinak jen překáží. Do vody zbývá pár minut, tak bych teď nezačínal svačinu.'
+    stranded: 'Vidíš ten člun pod námi? Sedí na písku a Bdělí by ho rádi poslali zpátky. Netlač ho, váží jako moje svědomí. Jen ho ubraň. Zvedne ho voda a ta chodí včas. Na rozdíl ode mě.'
+    dragged: 'Odtáhli náklad na jih. Stopa je široká jako dveře a vydrží do přílivu, pak z ní bude zase jen písek. Běž po ní. Já bych běžel taky, ale kdo by tu měřil, jak dlouho ti to trvá?'
+    calm: 'Dneska je voda hodná. Přijde, utře si nohy a zase jde. A řetěz se ozve o celou minutu dřív. Nevím, co s ní. Minutu navíc jsem ještě nikdy neměl.'
+    murk: 'Takovou mlhu jsem ještě neviděl. Teda ani teď ji nevidím, vidím nic. Počítám podle sluchu a zatím mi vychází čtvrtek. Drž se řetězu. Bdělí stojí vedle cest a nevidí o nic líp než ty.'
+    # After quest.last_row.
+    stands: 'Dneska přinesla přesně tolik, kolik si odnesla. Přepočítal jsem to třikrát. Tři roky mi ta čísla nevycházela a teď sedí. Nevím, co budu dělat odpoledne.'
+    # One line for each answer of chapter 8.
+    stays: 'Tvůj druhý stín stojí i v proudu. Takový bych si vzal na hráz.'
+    goes: 'Tvůj druhý stín už je v Brodci. Řekni mu, ať příště počká na vodu.'
+  ferrywoman_hata:
+    first: 'Dvě písničky a jsme na druhé straně. Zpívám já. Kdo zpívá se mnou, ten vesluje.'
+    again: 'Tak kam? Odsud se jezdí jen do Kotvína. Zato oběma směry.'
+    q_boat: 'Jak se odsud dostanu do Kotvína?'
+    a_boat: 'Z konce tohohle mola, kdykoli chceš. Z Kotvína jezdím od západního mola, visí tam zvonek a nikdo u něj nestojí. Zazvoníš a jsem tam. Neplatí se, jen se poslouchá.'
+    q_pearls: 'Kde se berou perly?'
+    a_pearls: 'Z mojí tabule, nejvýš sedm denně. Jinde nejsou, ani za zlato. Kdo zrovna sbírá uhlíky pro Ignáce, ať je v klidu dosbírá, moje tabule počká. A co ti jednou zbude, to si nech. Perla se nekazí.'
+    lamps: 'Zhasly lucerny. Já trefím i potmě, jen ne pokaždé do vody. Jednou jsem přistála Čeňkovi na střeše a dodnes mi připomíná, v kolik to bylo. Tak je radši rozsviť, jsou kousek na jih.'
+    stranded: 'To je můj druhý člun! Půjčím ho na dvě písničky a on si sedne na písek. Je v něm jídlo pro celý Brodec, tak ho těm unaveným nedávej. Až ho voda zvedne, zazpívám mu něco ostřejšího.'
+    dragged: 'Člun mi nechali, náklad vzali. Mouku, svíčky a šest párů ponožek. Vede od něj stopa k jihu, než ji spláchne příliv. Tu mouku bych oželela.'
+    calm: 'Voda je dneska jako z másla. Zpívám samé pomalé písničky a stejně jsme na druhé straně dřív než refrén.'
+    murk: 'V mlze zpívám nahlas. To není pro radost, to aby člun věděl, kde jsem. A ty choď podél řetězu, Bdělí se drží vedle cest. Na zpěv nereagují, zkoušela jsem to.'
+    # After quest.last_row, and once all nine lamps hang.
+    stands: 'Vezla jsem Kašpara domů. Dvě písničky mlčel a u třetí začal druhý hlas. Falešně a o půl sloky napřed. Tak hezky mi to ještě nikdo nezkazil.'
+    nine: 'Celá písnička visí nad mořem, sloka po sloce. Teď když vezu někoho večer, nemusela bych vůbec zpívat, stačí ukázat. Zpívám stejně. Něco si ten racek za svou rybu zaslouží.'
+  sleepless_kaspar:
+    first: 'Nemluv, počítám vlny.'
+    again: 'Ještě ne. Ještě jedna vlna.'
+    # He still sits at the stone, but knows now that somebody waits for him.
+    brother: 'Alois že prodává ryby? Vždyť se jich vždycky bál. I těch na talíři. Počkej, teď jsem se spletl. Jedna. Dvě. Kvůli rybám zase od začátku.'
+    # Beside Alois.
+    home: 'Spal jsem do oběda. Alois mi schoval rybu. Byla včerejší, ale řekl, že to u nás nevadí.'
+    q_crew: 'Co se stalo s ostatními z Bludice?'
+    a_crew: 'Sedli do dvou člunů a veslovali do mlhy. V každém si mysleli, že jsem v tom druhém. Nezlobím se. Dej jim čas. Veslovat umějí a Vojslav bude počítat pořád dokola, dokud mu to nevyjde.'
+    q_lamp: 'Ta nejvzdálenější lucerna je tvoje?'
+    a_lamp: 'Pověsil jsem ji sám. Nejdál, protože já byl taky nejdál. Pro mě svítit nemusí, já už domů trefím. Je pro ně.'
+    q_waves: 'Počítáš ještě vlny?'
+    a_waves: 'Jen když nemůžu usnout. Dojdu tak k sedmé. Dál jsem se od té doby nedostal.'
+  # Two who live by the sea have noticed, and what they say once the sea stands.
+  fishmonger_alois:
+    looking: 'Rybu, nebo řeči? Dneska jen rybu. Volal jsem z mola víc nahlas než jindy a došel mi hlas. Racci si stěžovali.'
+    whisper: 'Ššš. Spí. Rybu ti zabalím potichu a řeči ti povím, až se vzbudí. Mlčím už celé dopoledne. Pozná se to na mně?'
+    home: 'Tohle je můj bratr! Říkám to každému, i když si jde jen pro rybu. Ryba je na prodej. Bratr ne, ten je na ukázku.'
+    a_humps_home: 'Dobře, je to řetěz. Já to věděl od začátku! Jenže na řetěz by se nikdo podívat nešel. Na mořského hada ano. Takže kdo vlastně zachránil moře? No?'
+    a_sea_home: 'Berou! Vrátily se i s mořem. Kašpar jim od rána vypráví o vlnách a ony berou hlavně proto, aby to už nemusely poslouchat.'
+    q_humps: 'Co je to za hrby na obzoru?'
+    a_humps: 'Mořský had! Osmdesát hrbů, počítám je každé ráno. Jen se nějak nehýbe. V noci mu po hřbetě běží světlo a hned nato se zvedne voda. Kdo mu chce sáhnout na ocas, ať zazvoní na západním molu. Já ne, já mám rybárnu.'
+  elder_ambroz:
+    tide: 'Měřím to tyčkou. Včera půl hodiny k vodě, dneska půl hodiny k vodě. Moře stojí. Já taky. Nejlepší ráno za tři roky.'
+    q_back: 'Vrací se vám moře?'
+    a_back_home: 'Vrací. Přijde, postojí a odejde jen tam, kde bylo včera. Ke mně na práh to má pořád daleko, ale nechávám otevřeno. Polévky je dost.'
+    a_back: 'Dole u Bludice ano. Přijde, chvíli postojí a zase jde, jako zeť na návštěvu. Ke mně na práh se zatím nedostalo. Vyrazím mu naproti, a než tam dojdu, je pryč.'
+  harbormaster_vavrinec:
+    column: 'Žádná loď. Racků sedm. A nový sloupec „Ostatní“, zatím je v něm jeden krab. Vypadá to neúředně, ale sedí to.'
+    row: 'Jeden návrat, racků sedm a moře. To píšu zvlášť, chodí dvakrát denně a pokaždé včas. Takový pořádek v té knize nebyl, co ji vedu.'
+    q_missing: 'Kdo z Bludice ještě chybí?'
+    a_missing: 'Vojslav, Radana, Cyril, Oskar, Benedikt, Jolana, Emil a Mína. To je osm a ta poslední je kočka. U ní mám v kolonce návrat napsáno: až se jí bude chtít.'
+  mayor_ctirad:
+    chain: 'Takže na té kotvě visí půl kilometru řetězu. Půl kilometru! Konečně vím, proč jsem ji neuzvedl. Dám to napsat na radnici. Hodně velkým písmem.'
+    tide: 'Kotva se přestala otáčet. Řetěz drží a na druhém konci konečně někdo povolil. Zkusil jsem ji zvednout, jen tak, z radosti. Teď mám hole dvě.'
+  boatman_ondra:
+    stands: 'Moře stojí na svém a mlha taky. Jedno z toho je pokrok. Plachtu jsem natřel podruhé, ať není vidět, že čekám.'
+    # Once all nine lamps hang (quest.light_for_mina).
+    blink: 'Večer tam něco mrklo. Za mlhou. Krátce, dlouze, krátce. Plachtu mám, vítr mám, teď už mi chybí jen odvaha a ta prý přijde s vodou.'
+  priestess_judita:
+    kaspar: 'Kašparova lucerna nehoří a já ji nechávám stát mezi ostatními. Aby věděly, že to jde.'
+  captain_vendula:
+    boat: 'Hlídka drží. Na moře teď chodí pěšky a svačinu hlásí předem. Něco k hlášení?'
+  innkeeper_matous:
+    q_kaspar: 'Chodí sem Kašpar?'
+    a_kaspar: 'Na polévku. Mlčí a platí, takového hosta jsem ještě neměl. Kapitáni zrovna vyprávěli, jak bloudili v mlze celou noc. On řekl: „Třicet let.“ Od té doby je tu takový příjemný klid.'
+  trader_blazena:
+    dam: 'Hráz drží a krevetka si přivedla rodinu. Sůl bude, klid ne. Co to bude?'
+    stands: 'Moře stojí, sůl přibývá a já nemám na co nadávat. Něco si najdu. Co to bude?'
+    q_tide_home: 'Víš už, proč moře ustupovalo?'
+    a_tide_home: 'Vím. Jednomu klukovi se stýskalo. A já to sváděla na kameny, na měsíc a na sestru. Sestře jsem se omluvila. Měsíc si ještě počká.'
+  gatherer_tonka:
+    pairs: 'Moře teď nosí věci po dvou! Dva hřebíky, dvě lžíce a dva racci. Ti tedy přišli sami.'
+    q_chair: 'Co bude s tou půlkou židle?'
+    a_chair: 'Až bude celá, odnesu ji na Konec světa. Je tam lavice, ale ta je pro ty, co se dívají spolu. Chybí tam něco pro toho, kdo zatím čeká.'
+  carter_kveta:
+    # Once the lamps hang as far as Brodec (quest.light_for_benedikt).
+    lights: 'Od té doby, co svítí i Brodec, má Fíka stíny tři. Ten třetí je cítit rybou. Zatím se snášejí.'
+  hermit_ignac:
+    # While the rest of the chapter runs; later his own lines come back.
+    order: 'Ten dopis mám pod polštářem. Není to pohodlné, ale spí se s ním líp než s tou zlostí.'
+  runaway_blanka:
+    q_vigil: 'Co je s těmi Bdělými?'
+    a_vigil: 'Dva došli předevčírem až sem. Sedli si k ohni, že jen na chvilku, a usnuli vsedě. Drahomíra je dala přikrýt. Jeden z nich mluvil ze spaní. Chtěl buchtu.'
+find:
+  chair_half:
+    name: Druhá půlka Tončiny židle
+    desc: Dvě nohy a opěradlo. První půlku má Tonka a zatím jí říká stolička.
+  other_boot:
+    name: Ta druhá bota
+    desc: Levá, nová a skoro suchá. Pravou má Tonka. Moře umí i páry, jen mu to chvíli trvá.
+  wooden_leg:
+    name: Dřevěná noha Ondrova dědečka
+    desc: 'Na patě je vyryto „Přísahám“. Takže ty zpívající ostrovy možná nejsou jen řeči.'
+  empty_letter:
+    name: Láhev s prázdným dopisem
+    desc: Papír bez jediného slova, zato pečlivě složený. Někdo dlouho přemýšlel, co napsat.
+  mute_bell:
+    name: Zvon bez srdce
+    desc: Zvonit neumí. Když do něj zašeptáš, zašeptá totéž. Čeněk říká, že s nikým se mu nemluví líp.
+  strange_spoon:
+    name: Lžíce s cizím písmenem
+    desc: To písmeno nezná ani Vavřinec, a ten umí zapsat i racka. Polévka z ní chutná stejně.
+  hubert_lid:
+    name: Hubertovo víko
+    desc: Kbelík Hubert má konečně čím zavřít pusu. Zatím se k tomu nevyjádřil.
+  lone_handle:
+    name: Klika od ničeho
+    desc: Dům je pryč, dveře taky, klika drží. Ve vzduchu bylo zamčeno.
+  two_ear_mug:
+    name: Hrnek se dvěma uchy
+    desc: Pro někoho, kdo pije za dva. Nebo pro dva, co pijí z jednoho. U moře je běžné obojí.
+  seven_of_hearts:
+    name: Srdcová sedma
+    desc: Zbytek balíčku leží někde na dně. Někdo tam právě zjistil, proč mu ta hra nevychází.
+  tin_gull:
+    name: Plechový racek
+    desc: Na klíček. Obejde celou polici, na kraji se zastaví a podívá se, jestli dole není polévka.
+  homing_compass:
+    name: Kompas, který ukazuje domů
+    desc: Sever ho nezajímá. Střelka se točí, dokud si nevzpomeneš, kde je ti dobře.
+  backward_clock:
+    name: Hodiny, co jdou pozpátku
+    desc: Ručičky chodí opačně, zato poctivě. Čeněk je nechce opravit, jediné mu ubírají roky.
+  child_lantern:
+    name: Dětský lampion
+    desc: Papír se rozmočil, drátky drží. Uvnitř zůstal kousek svíčky, tak akorát na cestu ze slavnosti.
+  half_oar:
+    name: Půl vesla
+    desc: Druhá půlka možná ještě někam vesluje. Háta o tuhle stála, prý by s ní konečně jezdila rovně.
+  bottled_fog:
+    name: Lahvička mlhy
+    desc: Zazátkovaná a studená. Raději neotvírat, na obzoru jí zbylo dost.

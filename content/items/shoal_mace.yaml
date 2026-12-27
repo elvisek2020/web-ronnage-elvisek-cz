@@ -1,0 +1,16 @@
+# P2 (docs/milestones/T2.md §3.2): shop set of level 21, sold only by npc.ferrywoman_hata. A way in for whoever has no set of the last keeper, never better
+# than it. Wears the family of Rákosná in another colour (`dye`).
+id: item.shoal_mace
+name_key: item.shoal_mace.name
+type: weapon
+slot: right_hand
+rarity: rare
+icon: hammer
+visual: asset.weapon_lakeside_axe
+dye: '#c98f5a'
+classes: [class.warden]
+req_level: 21
+stats: { patk: 47 }
+price: 4650
+stackable: false
+enchantable: true

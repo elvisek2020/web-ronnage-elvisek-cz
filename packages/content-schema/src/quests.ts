@@ -79,6 +79,18 @@ export const QUEST_OBJECT_MODELS = [
   'bell_strap',
   'last_page',
   'fire_bowl',
+  // P2 to P5 (docs/milestones/T2.md §4.4): what lies and stands in Odlivové mělčiny.
+  'lookout_lamp',
+  'survey_pole',
+  'oyster',
+  'word_stone',
+  'shrine_lantern',
+  'shore_stick',
+  'fish_trap',
+  'dam_stones',
+  'sunk_coach',
+  'patrol_boat',
+  'oil_jar',
 ] as const;
 export type QuestObjectModel = (typeof QUEST_OBJECT_MODELS)[number];
 
@@ -128,6 +140,13 @@ const EncounterObjective = z.strictObject({
 });
 /** R3: say one's answer at the old lamp (`branches.question`). Holds for whoever has one already. */
 const AnswerObjective = z.strictObject({ id: ObjectiveId, kind: z.literal('answer') });
+/** Use `count` different points of the object. P3: a contract may ask for it, too; its points are free again with the next one. */
+const UseObjective = z.strictObject({
+  id: ObjectiveId,
+  kind: z.literal('use'),
+  object: QuestObjectId,
+  count: PositiveInt.max(QUEST_CONTENT_LIMITS.maxPoints),
+});
 export const QuestObjectiveSchema = z.discriminatedUnion('kind', [
   KillObjective,
   DeliverObjective,
@@ -136,13 +155,7 @@ export const QuestObjectiveSchema = z.discriminatedUnion('kind', [
   z.strictObject({ id: ObjectiveId, kind: z.literal('visit'), area: PartId }),
   /** Know the waystone (also one discovered long before). */
   z.strictObject({ id: ObjectiveId, kind: z.literal('waystone'), waystone: PartId }),
-  /** Use `count` different points of the object. */
-  z.strictObject({
-    id: ObjectiveId,
-    kind: z.literal('use'),
-    object: QuestObjectId,
-    count: PositiveInt.max(QUEST_CONTENT_LIMITS.maxPoints),
-  }),
+  UseObjective,
   EventObjective,
   EncounterObjective,
   AnswerObjective,
@@ -239,6 +252,7 @@ export const QuestContractSchema = z.strictObject({
     DeliverObjective,
     EventObjective,
     EncounterObjective,
+    UseObjective,
   ]),
   rewards: QuestRewardsSchema,
 });
@@ -265,6 +279,11 @@ export const QuestObjectSchema = z.strictObject({
   id: QuestObjectId,
   model: z.enum(QUEST_OBJECT_MODELS),
   points: z.array(Vec2).min(1).max(QUEST_CONTENT_LIMITS.maxPoints),
+  /**
+   * P3: it can be seen and used only while the tide stands over it, at least `balance.tide.wade_from_m` deep (`isUnderWater` of @ronnage/shared, asked
+   * by both sides). Never for the main story (content-build): that waits for no phase.
+   */
+  under_water: z.literal(true).optional(),
 });
 export type QuestObject = z.output<typeof QuestObjectSchema>;
 
@@ -333,7 +352,7 @@ export const questTurnIn = (quest: Pick<Quest, 'giver' | 'turn_in'>): NpcId =>
 export type QuestText = 'name' | 'summary' | 'offer' | 'progress' | 'complete';
 /** `quest.<id>.<text>`; contracts only have `name` and `summary`. */
 export const questTextKey = (id: string, text: QuestText): string => `${id}.${text}`;
-/** Own words of an objective: `visit`, `use`, `event`, `encounter`, `answer` and a `kill` of more than two templates have them. */
+/** Own words of an objective: `visit`, `use` (also of a contract), `event`, `encounter`, `answer` and a `kill` of more than two templates have them. */
 export const objectiveTextKey = (id: string, objective: string): string => `${id}.obj.${objective}`;
 /** What the person says when a `talk` objective completes (optional text). */
 export const questSayKey = (id: string, objective: string): string => `${id}.say.${objective}`;

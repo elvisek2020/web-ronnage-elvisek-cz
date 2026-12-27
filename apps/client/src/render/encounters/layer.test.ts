@@ -23,9 +23,11 @@ function make() {
   const state = {
     others: [] as { id: number; x: number; z: number }[],
     guardian: null as { id: number; x: number; z: number } | null,
+    own: null as { fightInMs: number; health: number } | null,
   };
   const layer = new EncounterStage(context, {
-    label: 'look into the fire',
+    label: () => 'look into the fire',
+    own: () => state.own,
     atHand: () => null,
     fighters: () => state.others,
     guardian: () => state.guardian,

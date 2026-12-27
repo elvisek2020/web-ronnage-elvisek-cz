@@ -1,6 +1,8 @@
 # M6.3 (docs/milestones/M6.3.md §5.2): every node carries the same rows (`*hub`), quest rows are drawn by the client.
 id: dialogue.priestess_judita
 start:
+  # P4 (docs/milestones/T2.md §7.3): once the sea stands. Before `first_visit`, or everybody would hear the old thing again after a restart.
+  - { when: { quest_done: quest.last_row }, node: kaspar }
   - { when: { first_visit: true }, node: first }
   - { node: again }
 nodes:
@@ -11,3 +13,4 @@ nodes:
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   again: { text_key: npc_text.priestess_judita.again, options: *hub }
   lanterns: { text_key: npc_text.priestess_judita.a_lanterns, options: *hub }
+  kaspar: { text_key: npc_text.priestess_judita.kaspar, options: *hub }

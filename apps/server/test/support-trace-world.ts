@@ -10,6 +10,7 @@ import {
   createTestSkill,
   TEST_KEEPER_ID,
   TEST_MARK_RULES,
+  TEST_TIDE,
   TEST_TRADER_ID,
   testEffect,
   TEST_GUARDIAN_ID,
@@ -19,6 +20,7 @@ import {
   withTestPortals,
   withTestQuestion,
   withTestQuests,
+  withTestTide,
   withTestWalker,
 } from '@ronnage/sim/testing';
 import { TEST_BALANCE, TEST_CLASS, TEST_ZONE, testContent, testMob } from './fixtures';
@@ -520,6 +522,65 @@ export function withLongWays(content: ContentBundle): ContentBundle {
 /** The same world with a carter on the road along z = 80 (M6.5): at (20, 80) until 0:10 of the game day, then east. */
 export const withCarter = (content: ContentBundle): ContentBundle =>
   withTestWalker(content, TRACE_ZONE_ID);
+
+/** Where today's find lies: 23 December, dry sand beside the herbs' shoal (P1). */
+export const FINDS_AT = { x: 80, z: 40 };
+/** The same world with a sea that comes and goes: a gully down the middle (x 45–55), shoals beside it, two finds (P1). */
+export const withSea = (content: ContentBundle): ContentBundle =>
+  // The time of the world comes with the people who walk.
+  withTestTide(withCarter(content), TRACE_ZONE_ID, undefined, {
+    ...TEST_TIDE,
+    finds: { ids: ['boot', 'gull'], places: [FINDS_AT], shelf: { x: 85, z: 45 } },
+  });
+
+/** Comes with the flood beside the way into the gully, and goes with the ebb. It hurts nobody. */
+export const LANDLORD: ContentBundle['mobs'][string] = {
+  ...testMob('mob.trace_landlord', {
+    ...still,
+    stats: { hp: 4000, patk: 1, pdef: 0, atk_speed: 0.2, move_speed: 1 },
+  }),
+  rank: 'rare',
+};
+export const LANDLORD_AT = { x: 70, z: 64 };
+/** Within reach of both lamps. */
+export const AT_LAMPS = { x: 70, z: 70 };
+/** The same sea with what it brings (P3): the landlord, two lamps beside him, and the herbs open only under water. */
+export function withVisitors(content: ContentBundle): ContentBundle {
+  const zone = content.zones[TRACE_ZONE_ID]!;
+  const quests = content.quests!;
+  return {
+    ...content,
+    mobs: { ...content.mobs, [LANDLORD.id]: LANDLORD },
+    quests: {
+      ...quests,
+      objects: quests.objects.map((object) => ({ ...object, under_water: true as const })),
+    },
+    zones: {
+      ...content.zones,
+      [zone.id]: {
+        ...zone,
+        spawns: [
+          ...zone.spawns,
+          {
+            ...{ mob: LANDLORD.id, count: 1, center: LANDLORD_AT, radius: 0 },
+            phase: { from: 'flood', to: 'ebb' },
+          },
+        ],
+        lamps: [
+          {
+            ...{ id: 'trace_lamps', name_key: 'lamp.trace.name' },
+            points: [
+              { x: 69, z: 71 },
+              { x: 71, z: 71 },
+            ],
+            ...{ use_s: 1, use_radius_m: 3, burn_s: 4 },
+            quiets: { mob: LANDLORD.id, skill: SKILL.guard },
+          },
+        ],
+      },
+    },
+  };
+}
 
 /** The fire of a private fight, and the two portals: up beside the herbs, down again ten metres from the fire (R2.4). */
 export const FIRE = { x: 24, z: 34 };

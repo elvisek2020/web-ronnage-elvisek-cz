@@ -1,4 +1,5 @@
 import { parseArgs } from 'node:util';
+import { TIDE_PHASES, type TidePhase } from '@ronnage/shared';
 import { CHEST_DEFAULTS } from './chest-scenario';
 import { INVASION_DEFAULTS } from './invasion-scenario';
 import { QUEST_DEFAULTS } from './quest-scenario';
@@ -22,6 +23,8 @@ export interface CliOptions {
   far?: boolean;
   /** M4.15: scenario `steer` with the staff super mode of this speed factor. */
   superFactor?: number;
+  /** P1: scenario `steer` on the shoals, from the beginning of this part of the tide on. */
+  tide?: TidePhase;
   help: boolean;
 }
 
@@ -84,6 +87,8 @@ export const USAGE = `Usage: pnpm sim:run [-- options]
   --super-factor <f>
                    scenario steer (M4.15): every walker is in the staff super mode with this speed
                    factor (1-4; content moderation.gm.super_speed_factor is 3)
+  --tide <part>    scenario steer (P1): everybody walks about on the shoals, the run begins with this part
+                   of the tide: ${TIDE_PHASES.join(' | ')}
   --max-tick-p99-ms <ms>
                    fail when the tick time p99 (wall clock of sim.step) is above ms (default: report
                    only; the M6.2 target is < 30 ms)
@@ -130,6 +135,13 @@ function superFactor(raw: string): number {
   return value;
 }
 
+function tidePhase(raw: string): TidePhase {
+  const phase = TIDE_PHASES.find((one) => one === raw);
+  if (!phase)
+    throw new CliArgsError(`--tide must be one of ${TIDE_PHASES.join(', ')}, got "${raw}"`);
+  return phase;
+}
+
 const DEFAULT_TICK_MS = 100;
 const MAX_HZ = 1000;
 
@@ -162,6 +174,7 @@ export function parseCliArgs(argv: readonly string[], defaultBundle: string): Cl
         'max-desync-m': { type: 'string', default: String(STEER_DEFAULTS.maxDesyncM) },
         far: { type: 'boolean', default: false },
         'super-factor': { type: 'string' },
+        tide: { type: 'string' },
         help: { type: 'boolean', default: false },
       },
     }));
@@ -187,6 +200,7 @@ export function parseCliArgs(argv: readonly string[], defaultBundle: string): Cl
     ...(values['super-factor'] === undefined
       ? {}
       : { superFactor: superFactor(values['super-factor']) }),
+    ...(values.tide === undefined ? {} : { tide: tidePhase(values.tide) }),
     help: values.help,
   };
 }

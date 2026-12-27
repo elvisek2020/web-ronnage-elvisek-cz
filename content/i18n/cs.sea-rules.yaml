@@ -1,0 +1,4 @@
+# P3 (docs/milestones/T2.md §7.1, 4): words of the rules of the sea in the own quests. Required keys: tools/content-build/src/sea-rules-i18n-keys.ts.
+ui.quests_tide:
+  # Under a goal of the tracker while every place that is left lies dry.
+  opens_with_flood: 'Otevřou se, až přijde voda'

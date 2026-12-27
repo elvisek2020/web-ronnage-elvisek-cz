@@ -144,6 +144,18 @@ cestování, přesun správcem, smrt. Cesta ke kořisti a k NPC se navzájem nah
   Nic z toho není namluvené a žádný nahraný pozdrav se nezměnil.
 - Doba opakování při `busy` (1 s) je pravidlo protokolu, ne balanc (`APPROACH_RETRY_MS`).
 
+## Kdo po příběhu stojí jinde (P4)
+
+`zone.npcs[].when { quest_done } | { quest_open }`: řádek platí jen tomu, kdo úkol má, nebo nemá hotový (`isPlacedFor`). Dva řádky smějí mít jednu osobu; nikdy neplatí oba naráz a může neplatit žádný (Kašpar je pak nikde).
+
+- **`placeFor(ctx, entity, npcId)`** je `placeOf` pro jednu postavu. **Kdo postavu zná, ptá se jím**: rozhovor, cesta k němu, obchod, truhla i vodítko. `undefined` = pro tuhle postavu tam nikdo není, `npc_interact` odpoví `not_found`. `placeOf` zůstává těm, kdo o nikom nevědí (první řádek).
+- Hotové úkoly říká `quests` přes `registerQuestsDone(world, (entity, questId) => boolean)`. Nepřečtený nebo zavřený deník nemá hotové nic, platí tedy řádek s `quest_open`; klient dělá totéž.
+- Když odevzdání osobu odnese, `quests` nejdřív zavře rozhovor (`endTalkWithNobody`, důvod `left`), teprve pak ohlásí `quests.completed`.
+- **V klientovi** (`npc/presence.ts`) se všichni ptají `isHere(řádek)`: postavy, jmenovky, klik, klávesa, mapy, klik do mapy, cíle úkolů. Id výběru je pořadí řádku, nikdy id osoby. Kdo v klientovi bere lidi z průvodce, bere je přes `peopleNow` nebo `placed`,
+  `npcsOfZone` vrací i ty, kdo tam teď nejsou.
+
+Testy `quests/placement.test.ts`, v klientovi `render/npcs.test.ts` a `npc/map-walk.test.ts`.
+
 ## Testy
 
 - `npc/npc.test.ts` (seed 42, zkušební zóna s obchodníkem a strážkyní): pořadí odmítnutí, každý řádek
@@ -153,3 +165,8 @@ cestování, přesun správcem, smrt. Cesta ke kořisti a k NPC se navzájem nah
 - `npc/npc-contract.test.ts`: dotazy a fakta. Fixture `withTestPeople(content, zoneId)`
   z `@ronnage/sim/testing`, pro testy uvnitř simu `testing/trade-fixture.ts`.
 - `pnpm sim:run -- --scenario shop` (invariant `session_in_range`), `pnpm e2e -- shop`.
+
+## Lidé bez portrétu a bez hlasu (P1)
+
+Čeněk, Háta a Kašpar nemají malovaný portrét ani nahraný pozdrav: v rozhovoru stojí znak role a je ticho. Smí to jen ti, kdo jsou jmenovitě v `PEOPLE_WITHOUT_ART` (`tools/content-build/src/people-without-art.ts`). Seznam čtou testy
+`m65.test.ts` (hlasy) a `m6.test.ts` v `asset-pipeline` (portréty) a chtějí **přesně** ty tři: kdo dostane obojí, ze seznamu odejde, a nový člověk bez obrazu testem neprojde.

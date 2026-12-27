@@ -77,11 +77,14 @@ describe('checkWardrobe', () => {
   const messages = (edit: (draft: Draft) => void) =>
     checkWardrobe(input(edit)).map(({ file, path, message }) => `${file} ${path}: ${message}`);
 
-  it('accepts the shipped content: 68 pieces of armour, 45 things in the hands', () => {
+  it('accepts the shipped content: 75 pieces of armour, 49 models in 53 things in the hands', () => {
     expect(checkWardrobe(input())).toEqual([]);
     const items = [...real.items.values()];
-    expect(items.filter(({ look }) => look !== undefined)).toHaveLength(68);
-    expect(new Set(items.flatMap(({ visual }) => visual ?? [])).size).toBe(45);
+    expect(items.filter(({ look }) => look !== undefined)).toHaveLength(68 + 7);
+    const held = items.filter(({ visual }) => visual !== undefined);
+    expect(new Set(held.map(({ visual }) => visual)).size).toBe(49);
+    // P2: the same model in another colour (`dye`) is another thing.
+    expect(held).toHaveLength(45 + 8);
   });
 
   it('wants a family for every piece of armour and a file with its slot for both bodies', () => {

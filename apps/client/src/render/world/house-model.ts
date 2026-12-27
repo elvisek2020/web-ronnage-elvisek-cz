@@ -53,6 +53,12 @@ export const SLOT_COLORS: Readonly<Record<HouseTextureKey | BridgeTextureKey, nu
 const ROOF_TINTS = [0xffffff, 0xb8977a, 0x8d8f96] as const;
 const WALL_TINTS = [0xffffff, 0xf2d9ae, 0xdde2e4] as const;
 
+/**
+ * The walls end so much above the timber under the eaves (m). At one height both lids fought for every pixel once the roof gave way to the camera
+ * (`roof-fade.ts`); under a whole roof nobody sees either of them.
+ */
+const WALL_LID_M = 0.01;
+
 /** Breadth of a board of a bridge deck (m). */
 const BOARD_M = 0.5;
 
@@ -129,7 +135,14 @@ export function housePartsLocal(prop: MapProp, index: number): Parts<HouseTextur
     tint: 0xffffff,
   });
   parts.wall.push({
-    geometry: boxAt(width, walls - plinth, depth, 0, plinth + (walls - plinth) / 2, 0),
+    geometry: boxAt(
+      width,
+      walls - plinth + WALL_LID_M,
+      depth,
+      0,
+      plinth + (walls - plinth + WALL_LID_M) / 2,
+      0,
+    ),
     tint: wallTint,
   });
 

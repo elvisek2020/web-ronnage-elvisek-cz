@@ -1,0 +1,43 @@
+# P4 (docs/milestones/T2.md §3.4): the last fight of chapter 9, against a stone that knows one word. It stands at the end of the chain, one goes round it; Kašpar
+# sits beside it and does not fight. Bands: sim-runner one-word.test.ts, with a hundred fights a cell.
+id: encounter.one_word
+name_key: encounter.one_word.name
+zone: zone.greenhollow
+mob: mob.word_stone
+arena: { center: { x: 346, z: 1938 }, radius: 17 }
+spawn: { at: { x: 346, z: 1938 }, face: { x: 346, z: 1948 } }
+object: { model: word_stone, at: { x: 346, z: 1938 }, use_radius_m: 4 }
+stands: true
+prelude_s: 4
+phases:
+  - id: listens
+    name_key: encounter.one_word.phase.listens
+    until_hp: 0.7
+    every_s: 7
+    moves: [{ skills: [skill.word_wave] }, { skills: [skill.word_splash] }]
+  - id: obeys
+    name_key: encounter.one_word.phase.obeys
+    until_hp: 0.35
+    every_s: 6.5
+    moves:
+      [
+        { skills: [skill.word_wave] },
+        { skills: [skill.word_splash, skill.word_splash], gap_s: 0.4 },
+      ]
+    special:
+      { skill: skill.word_breath, first_s: 6, every_s: 24, broken: { kneel_s: 3, takes: 1.25 } }
+  - id: floods
+    name_key: encounter.one_word.phase.floods
+    until_hp: 0
+    every_s: 6
+    moves:
+      [
+        { skills: [skill.word_wave] },
+        { skills: [skill.word_splash, skill.word_splash], gap_s: 0.4 },
+        { skills: [skill.word_wave] },
+      ]
+    special: { skill: skill.word_flood, first_s: 5, every_s: 26 }
+hurry: { after_s: 360, factor: 0.67 }
+limit_s: 480
+absent_s: 20
+max_running: 8

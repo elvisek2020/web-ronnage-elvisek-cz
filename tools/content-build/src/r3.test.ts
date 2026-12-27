@@ -38,7 +38,7 @@ beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), 'ronnage-r3-'));
   await cp(REAL_CONTENT, dir, { recursive: true, filter: (src) => !src.includes('/dist') });
   for (const file of FILES) base.set(file, await readFile(join(REAL_CONTENT, file), 'utf8'));
-}, 60_000);
+});
 afterAll(() => rm(dir, { recursive: true, force: true }));
 
 type Edit = readonly [file: string, from: string, to: string];
@@ -64,7 +64,7 @@ describe('what is shipped', () => {
     const result = await checkContent(REAL_CONTENT);
     if (!result.ok) throw new Error(JSON.stringify(result.issues.slice(0, 5)));
     ({ bundle } = result);
-  }, 60_000);
+  });
 
   it('content and wire know the same answers and ranks', () => {
     expect(ANSWERS).toEqual(BRANCH_ANSWERS);
@@ -125,7 +125,7 @@ describe('the trial (R3.2) is only files', () => {
     expect(questCatalogOf(result.bundle)!.hints['quest.two_shadows']!.f).toEqual([
       { shape: 'point', zone: 'zone.greenhollow', x: 733.5, z: 600.5 },
     ]);
-  }, 60_000);
+  });
 
   it('a question without its quest, its lamp or its candle', async () => {
     expect(
@@ -152,7 +152,7 @@ describe('the trial (R3.2) is only files', () => {
       `${CANDLE} use: consumable must define use`,
       `${QUEST} quests.0.stages.3.objectives.0.kind: nobody asks: content/branches.yaml has no question`,
     ]);
-  }, 60_000);
+  });
 });
 
 describe('the candle', () => {
@@ -171,7 +171,7 @@ describe('the candle', () => {
     expect(sellers.map(({ id }) => id)).toEqual(['shop.beacon_potions']);
     expect(buyUnitPrice(candle, sellers[0]!)).toBe(1500);
     expect(sellUnitPrice(candle, balance.shop)).toBe(375);
-  }, 60_000);
+  });
 
   it('must be nothing else', async () => {
     const wrong = [`${CANDLE} type: the candle must be a consumable without use`];
@@ -182,7 +182,7 @@ describe('the candle', () => {
       'shops/beacon_potions.yaml stock.4.item: item.candle_of_second_thoughts is a material and must not be for sale',
       'shops/beacon_potions.yaml stock.4.item: item.candle_of_second_thoughts costs 1500 and sells for 1500: must cost more than twice as much',
     ]);
-  }, 60_000);
+  });
 });
 
 describe('rules of the branches', () => {
@@ -206,7 +206,7 @@ describe('rules of the branches', () => {
         issues.filter((issue) => issue.startsWith(BRANCHES)),
       ),
     ).toEqual([`${BRANCHES} classes: "class.rune_mage" has no answers`]);
-  }, 60_000);
+  });
 
   it('what a form makes ready somebody of the branch has', async () => {
     expect(await issuesOf([BRANCHES, 'form: skill.brace }', 'form: skill.write_again }'])).toEqual([
@@ -216,7 +216,7 @@ describe('rules of the branches', () => {
       `${BRANCHES} classes.class.warden.stay.ranks.1.form: makes "skill.brace" ready, which nobody of this branch has`,
       'skills/brace.yaml id: skill "skill.brace" is used by no class and no mob',
     ]);
-  }, 60_000);
+  });
 
   it('shapes that mean nothing are refused', async () => {
     const read = async (name: string): Promise<Record<string, unknown>> =>

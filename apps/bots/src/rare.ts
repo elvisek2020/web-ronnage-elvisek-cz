@@ -2,7 +2,13 @@
  * M4.19 after the merge with M4.18 (docs/modules/bots.md): rare creatures belong to people. A bot never attacks one, so
  * it must not take a quest that asks for one either: its kills would call the creature and nobody would finish it.
  */
-import { type ContentBundle, type QuestObjectiveKind, rareHuntsOf } from '@ronnage/content-schema';
+import {
+  type ContentBundle,
+  type QuestObjective,
+  type QuestObjectiveKind,
+  rareHuntsOf,
+} from '@ronnage/content-schema';
+import { withoutWalkers } from './walkers';
 
 /** The content as the bots read it: the server offers these quests, they never ask for them. */
 export function withoutRareHunts(content: ContentBundle): ContentBundle {
@@ -74,3 +80,47 @@ export function withoutEvents(content: ContentBundle): ContentBundle {
     },
   };
 }
+
+/**
+ * P3 (docs/modules/bots.md): what the sea opens and brings belongs to players. Without the quests and boards that ask for a thing under water or for a
+ * creature that comes with a phase of the tide, and without the grounds of such creatures: a bot would stand on the sand and wait, or carry the last blow
+ * at Pan domácí away.
+ */
+export function withoutTide(content: ContentBundle): ContentBundle {
+  const { quests, zones } = content;
+  const withPhase = Object.values(zones).flatMap(({ spawns }) =>
+    spawns.flatMap(({ mob, phase }) => (phase ? [mob] : [])),
+  );
+  const visitors = new Set<string>(withPhase);
+  const wet = new Set<string>(
+    (quests?.objects ?? []).flatMap(({ id, under_water }) => (under_water ? [id] : [])),
+  );
+  if (visitors.size === 0 && wet.size === 0) return content;
+  const waits = (goal: QuestObjective): boolean =>
+    (goal.kind === 'use' && wet.has(goal.object)) ||
+    (goal.kind === 'kill' && goal.mobs.some((mob) => visitors.has(mob)));
+  return {
+    ...content,
+    zones: Object.fromEntries(
+      Object.entries(zones).map(([id, zone]) => [
+        id,
+        { ...zone, spawns: zone.spawns.filter(({ phase }) => !phase) },
+      ]),
+    ),
+    ...(quests && {
+      quests: {
+        ...quests,
+        quests: quests.quests.filter(
+          ({ stages }) => !stages.some(({ objectives }) => objectives.some(waits)),
+        ),
+        boards: quests.boards.filter(
+          ({ contracts }) => !contracts.some(({ objective }) => waits(objective)),
+        ),
+      },
+    }),
+  };
+}
+
+/** What a bot of the server knows of the content: everything that belongs to players is not in it. */
+export const contentForBots = (bundle: ContentBundle): ContentBundle =>
+  withoutTide(withoutEvents(withoutWalkers(withoutCreaturePeople(withoutRareHunts(bundle)))));

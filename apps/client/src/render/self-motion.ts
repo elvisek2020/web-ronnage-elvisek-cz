@@ -32,8 +32,14 @@
  * M4.15 (docs/milestones/M4.15.md §6.3, §7.2, ADR 0048): `extend` takes the next leg of a long walk
  * without a stop, and the jump thresholds grow with the speed (`errorLimitM`): at the 27 m/s of the
  * staff super mode the server position is several metres behind the drawn one all the time.
+ *
+ * P1 (docs/milestones/T1.md §7.2, ADR 0095): `ride` follows the points of a `path.ride` whatever its `seq`: a current carries the character, nobody asked
+ * for it. A stick that points along it is swallowed like on the server (`isAlongFlow`), beyond that the figure steps off at once. The two look at the
+ * stick at different moments, so beside a bend they may disagree; the next `steer_ack` tells: a step where none was predicted ends the drawn ride, an
+ * intent the server swallowed brings it back. `setStepSpeed` makes predicted steps slower where water stands.
  */
 import {
+  isAlongFlow,
   SteerPredictor,
   type CollisionGrid,
   type SteerAckSample,
@@ -93,6 +99,19 @@ export interface AuthoritativeSample {
   moving: boolean;
 }
 
+/** P1: how fast a predicted step from (x, z) is, out of the speed on dry ground. */
+export type StepSpeed = (x: number, z: number, dryMps: number) => number;
+
+/** P1: the current that carries the figure. */
+interface Ride {
+  /** The array of the message: the same path comes a second time, from the app. */
+  readonly points: readonly number[];
+  readonly path: Polyline;
+  readonly speed: number;
+  readonly seq: number;
+  readonly alongDeg: number;
+}
+
 export class SelfMotion {
   private modeValue: SelfMotionMode = 'idle';
   private x = 0;
@@ -132,6 +151,14 @@ export class SelfMotion {
   private standingFor: number | null = null;
   /** Seconds since the last `steer_ack` (or since steering started). */
   private sinceAckS = 0;
+
+  // P1 the current of a gully
+  private stepSpeed: StepSpeed | null = null;
+  private riding: Ride | null = null;
+  /** The ride the own stick has just ended, until the server says that it did too. */
+  private leftRide: Ride | null = null;
+  /** The newest steering intent, also a swallowed one. */
+  private lastSteer: { seq: number; angle: number | null; speedMps: number } | null = null;
 
   constructor(speedMps = 5) {
     this.speed = speedMps;
@@ -179,6 +206,7 @@ export class SelfMotion {
     this.offsetX = 0;
     this.offsetZ = 0;
     this.leaveSteer();
+    this.forgetRide();
   }
 
   /** Forgets everything (the own character left the view). */
@@ -192,6 +220,7 @@ export class SelfMotion {
     this.pathSeq = null;
     this.walking = false;
     this.leaveSteer();
+    this.forgetRide();
   }
 
   /** Latest server state of the own character. The first one places the figure. */
@@ -224,6 +253,11 @@ export class SelfMotion {
    */
   follow(points: readonly number[], speed: number, seq: number): boolean {
     if (seq !== this.seq || !this.initialized) return false;
+    // P1: the ride that is drawn already.
+    if (this.riding?.points === points) {
+      this.pendingFor = null;
+      return true;
+    }
     const path = Polyline.fromFlat(points);
     if (!path) return false;
     this.pendingFor = null;
@@ -250,6 +284,23 @@ export class SelfMotion {
    */
   extend(points: readonly number[], speed: number, seq: number): boolean {
     return this.continueAlong(points, speed, seq);
+  }
+
+  /**
+   * P1: a current carries the character along `points` (`path.ride`), whatever `seq` says and whatever the figure did; an intent that waits for its
+   * answer goes on waiting. `alongDeg` = `balance.tide.along_deg`. It ends like a walk: the server stands, or something else moves the character.
+   */
+  ride(points: readonly number[], speed: number, seq: number, alongDeg: number): boolean {
+    const path = this.initialized ? Polyline.fromFlat(points) : null;
+    if (!path) return false;
+    this.adopt(path, speed, seq);
+    this.riding = { points, path, speed: this.pathSpeed, seq, alongDeg };
+    return true;
+  }
+
+  /** P1: the figure is drawn on a current now. */
+  get carried(): boolean {
+    return this.riding !== null;
   }
 
   /** The walk `seq` goes on along `points` (which start where the server stands). */
@@ -306,6 +357,11 @@ export class SelfMotion {
     if (this.modeValue === 'steer') this.toIdle();
   }
 
+  /** P1: predicted steps ask here how fast they are (`SteerPredictorOptions.speedAt`), null = as fast as the intent says. */
+  setStepSpeed(stepSpeed: StepSpeed | null): void {
+    this.stepSpeed = stepSpeed;
+  }
+
   /** `seq` of the current steering intent, null when not steering. */
   get steeringSeq(): number | null {
     return this.modeValue === 'steer' ? this.steerSeq : null;
@@ -320,6 +376,9 @@ export class SelfMotion {
     if (!this.initialized) return false;
     this.seq = seq;
     this.pendingFor = null;
+    this.lastSteer = { seq, angle, speedMps };
+    const { riding } = this;
+    if (riding && this.staysOn(riding, angle)) return true;
     const predictor = this.ensurePredictor();
     if (!predictor) {
       if (this.modeValue !== 'idle') this.toIdle();
@@ -331,10 +390,13 @@ export class SelfMotion {
         if (this.modeValue === 'follow') this.toIdle();
         return false;
       }
-      this.enterSteer(predictor);
+      // P1: from where the figure is drawn: the server carries it on until it hears of this, and the state is as old as the way to the server is long.
+      this.enterSteer(predictor, riding ? { x: this.x, z: this.z } : undefined);
+      this.leftRide = riding;
     }
     this.steerSeq = seq;
-    this.motionSpeed = speedMps;
+    // Coming off a ride the corrections are as large as its speed, they must not turn into jumps.
+    this.motionSpeed = Math.max(speedMps, this.leftRide?.speed ?? 0);
     predictor.setIntent(seq, angle, speedMps);
     this.standingFor = angle === null ? 0 : null;
     return true;
@@ -342,6 +404,7 @@ export class SelfMotion {
 
   /** New speed for the current steering intent (run lockout from `run_state`). */
   steerSpeed(speedMps: number): void {
+    if (this.lastSteer) this.lastSteer = { ...this.lastSteer, speedMps };
     if (this.modeValue !== 'steer') return;
     // A slower speed must not turn the corrections of the faster steps still under way into jumps.
     this.motionSpeed = Math.max(this.motionSpeed, speedMps);
@@ -354,8 +417,19 @@ export class SelfMotion {
    * false: released, expired, superseded, immobile) leaves steer mode. Null when not steering.
    */
   steerAck(ack: SteerAckSample): SteerReconcileResult | null {
+    if (this.riding) return this.steppedOff(ack);
     const predictor = this.predictor;
     if (this.modeValue !== 'steer' || !predictor) return null;
+    if (this.leftRide) {
+      const ride = this.leftRide;
+      if (ack.active && ack.steps > 0) this.leftRide = null;
+      else if (ack.ended === 'superseded' && ack.steps === 0 && ack.seq === this.steerSeq) {
+        // P1: for the server the stick still pointed along the current.
+        this.adopt(ride.path, ride.speed, ride.seq, ride.path.length);
+        this.riding = ride;
+        return null;
+      }
+    }
     const result = predictor.reconcile(ack);
     this.sinceAckS = 0;
     // The predictor's own `snapped` knows only the fixed limit; M4.15 decides here with the speed.
@@ -378,13 +452,43 @@ export class SelfMotion {
   private ensurePredictor(): SteerPredictor | null {
     if (this.predictor) return this.predictor;
     if (!this.grid) return null;
-    this.predictor = new SteerPredictor({ grid: this.grid, tickMs: this.tickMs });
+    this.predictor = new SteerPredictor({
+      grid: this.grid,
+      tickMs: this.tickMs,
+      speedAt: (x, z, dryMps) => this.stepSpeed?.(x, z, dryMps) ?? dryMps,
+    });
     return this.predictor;
   }
 
+  /** P1: standing keys and a stick that points along the current are no step of one's own. */
+  private staysOn({ alongDeg, path }: Ride, angle: number | null): boolean {
+    const heading = path.headingAt(this.s);
+    return angle === null || (heading !== null && isAlongFlow(angle, heading, alongDeg));
+  }
+
+  /** P1: the server steers the character the figure still rides on: it saw the stick beside the current. */
+  private steppedOff(ack: SteerAckSample): SteerReconcileResult | null {
+    const steer = this.lastSteer;
+    const predictor = ack.active && steer ? this.ensurePredictor() : null;
+    if (!steer || !predictor) return null;
+    this.enterSteer(predictor, ack);
+    this.steerSeq = steer.seq;
+    this.motionSpeed = Math.max(this.motionSpeed, steer.speedMps);
+    predictor.setIntent(steer.seq, steer.angle, steer.speedMps);
+    this.standingFor = steer.angle === null ? 0 : null;
+    return predictor.reconcile(ack);
+  }
+
+  private forgetRide(): void {
+    this.riding = null;
+    this.leftRide = null;
+  }
+
   /** Starts predicting from the server position; the drawn figure keeps its place via the offset. */
-  private enterSteer(predictor: SteerPredictor): void {
-    const base = this.auth ?? { x: this.x, z: this.z };
+  private enterSteer(
+    predictor: SteerPredictor,
+    base: GroundPoint = this.auth ?? { x: this.x, z: this.z },
+  ): void {
     predictor.reset(base.x, base.z);
     const start = predictor.position;
     this.offsetX = this.x - start.x;
@@ -395,6 +499,7 @@ export class SelfMotion {
     }
     this.path = null;
     this.pathSeq = null;
+    this.forgetRide();
     this.sinceAckS = 0;
     this.modeValue = 'steer';
   }
@@ -559,6 +664,7 @@ export class SelfMotion {
   }
 
   private adopt(path: Polyline, speed: number, seq: number, leadM = 0): void {
+    this.forgetRide();
     this.path = path;
     this.pathSeq = seq;
     this.pathSpeed = Number.isFinite(speed) && speed > 0 ? speed : this.speed;
@@ -597,6 +703,7 @@ export class SelfMotion {
     this.offsetX = 0;
     this.offsetZ = 0;
     this.leaveSteer();
+    this.forgetRide();
   }
 
   private snapTo(auth: AuthoritativeSample): void {

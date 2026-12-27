@@ -129,6 +129,11 @@ export class FakeAudioContext implements AudioContextLike {
   createStereoPanner(): FakePannerNode {
     return this.add(new FakePannerNode());
   }
+  readonly sampleRate = 8000;
+  createBuffer(_channels: number, length: number, rate: number) {
+    const buffer = new FakeAudioBuffer(`tone ${length / rate} s`);
+    return Object.assign(buffer, { copyToChannel: () => undefined });
+  }
   createBufferSource(): FakeBufferSource {
     return this.add(new FakeBufferSource());
   }

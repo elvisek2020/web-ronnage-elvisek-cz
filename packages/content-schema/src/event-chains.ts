@@ -15,6 +15,7 @@ import {
   InvasionWaveMobSchema,
   InvasionWaveSchema,
 } from './event-parts';
+import { TideMomentSchema, TidePhaseSchema } from './tide';
 
 /** Bounds shared with the wire (`EVENT_LIMITS` of @ronnage/protocol, a content-build test keeps both in step). */
 export const CHAIN_LIMITS = {
@@ -37,7 +38,7 @@ const Circle = z.strictObject({ center: Vec2, radius: Positive });
 const Mobs = z.array(InvasionWaveMobSchema).min(1).max(4);
 
 /** How an object of a step looks (client). */
-export const EVENT_OBJECT_MODELS = ['foreign_fire'] as const;
+export const EVENT_OBJECT_MODELS = ['foreign_fire', 'tide_lamp'] as const;
 export type EventObjectModel = (typeof EVENT_OBJECT_MODELS)[number];
 
 /** Something to use in the world that belongs to a step: the message is `quest_use`, no quest is needed. */
@@ -69,16 +70,22 @@ const stepBase = {
   announce_s: NonNegativeInt,
   /** Time limit from the end of the announcement; running out = failure. */
   duration_s: PositiveInt,
+  /**
+   * P5: the sea ends the step, at this moment of the tide: a `defend` is won then (its last wave comes again and again until it), a `hunt` lost.
+   * `duration_s` stays the limit for a clock that jumped. Never on a `douse` (content-build).
+   */
+  until: TideMomentSchema.optional(),
   on_success: ChainNextSchema,
   on_failure: ChainNextSchema,
   /** Paid after a success in full, after a failure by `failure_share`. */
   reward: InvasionRewardSchema,
 };
 
-/** Put out every point of the object. */
+/** Put out every point of the object; P5 `lights`: they went out, light them again. The rules are the same, the words and the look turn round. */
 export const DouseStepSchema = z.strictObject({
   ...stepBase,
   kind: z.literal('douse'),
+  lights: z.literal(true).optional(),
   object: EventObjectSchema,
   /** At each point, within `radius` of it. */
   guards: z.strictObject({ mobs: Mobs, radius: Positive }),
@@ -115,7 +122,7 @@ export type ChainStep = z.output<typeof ChainStepSchema>;
 export type ChainStepKind = ChainStep['kind'];
 
 /** How the land looks and sounds afterwards (client). */
-export const AFTERMATH_LOOKS = ['calm', 'smoke'] as const;
+export const AFTERMATH_LOOKS = ['calm', 'smoke', 'lit', 'fog'] as const;
 export type AftermathLook = (typeof AFTERMATH_LOOKS)[number];
 
 /** What stays for a while when a chain is over. It never takes anything from a player: no closed shop, no higher price. */
@@ -127,6 +134,8 @@ export const AftermathSchema = z.strictObject({
   look: z.enum(AFTERMATH_LOOKS),
   /** Where it can be seen. */
   places: z.array(Circle).min(1).max(4),
+  /** P5: the sea announces itself this much sooner while it lasts (s). Only the client: its light, its bell and its line. */
+  warning_more_s: PositiveInt.max(300).optional(),
   /** Of the creatures of a band (`ai.pack_call.band`) only every `keep_every`-th comes back while it lasts. */
   respawn: z
     .strictObject({ band: z.string().min(1).max(32), keep_every: z.number().int().min(2).max(10) })
@@ -152,8 +161,21 @@ export const EventChainSchema = z
      * Absent = only by a command (a drill for the staff and the tests); a restart then ends it.
      */
     presence: z.strictObject({ area: PartId, stay_s: NonNegativeInt }).optional(),
+    /**
+     * P5: by itself it starts only between these seconds of this phase of the tide; whoever is there earlier or later waits for the next one. A
+     * command starts it whenever it likes. After a restart its first step waits for the window as well, the later ones for nothing.
+     */
+    start_tide: z
+      .strictObject({ phase: TidePhaseSchema, from_s: NonNegativeInt, to_s: PositiveInt })
+      .refine(({ from_s, to_s }) => from_s < to_s, { error: 'to_s must be after from_s' })
+      .optional(),
     /** Below this level nobody takes part: no start, no part in the size, no points, no fire to put out. */
     min_level: PositiveInt,
+    /**
+     * P5 (T2): from this level on a friend may help: use the things of a step, earn points and his own reward, and see where it happens. He
+     * neither starts the chain nor makes a step bigger. Absent = `min_level`.
+     */
+    helpers_from: PositiveInt.optional(),
     /** From the end of the last step to the next start (s). */
     pause_s: PositiveInt,
     /** Whoever takes a contract or quest for this event shortens what is left of the pause to this (s), once a day each. */
@@ -182,6 +204,8 @@ export const EventChainSchema = z
     const { steps, aftermaths, start } = chain;
     const issue = (path: PropertyKey[], message: string) =>
       ctx.addIssue({ code: 'custom', path, message });
+    if (chain.helpers_from !== undefined && chain.helpers_from >= chain.min_level)
+      issue(['helpers_from'], 'must be below min_level');
     const ids = Object.keys(steps);
     if (ids.length > CHAIN_LIMITS.maxSteps)
       issue(['steps'], `at most ${CHAIN_LIMITS.maxSteps} steps`);

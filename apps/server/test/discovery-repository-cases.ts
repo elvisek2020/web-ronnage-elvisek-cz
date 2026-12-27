@@ -50,4 +50,20 @@ export function discoveryRepositoryCases(
     expect(await repo.load(a, 'zone.elsewhere')).toEqual([{ kind: 'waystone', refId: 'paseky' }]);
     expect(await repo.load(b, 'zone.greenhollow')).toEqual([]);
   });
+
+  it('P1: keeps the time of a find, and only of a find', async () => {
+    const { repo, newCharacter } = make();
+    const id = await newCharacter();
+    const foundAtMs = Date.UTC(2026, 11, 26, 14, 30);
+    await repo.add(id, 'zone.greenhollow', [
+      { kind: 'find', refId: 'tin_gull', foundAtMs },
+      { kind: 'waystone', refId: 'rakosna' },
+    ]);
+    // Found again: the first time stays.
+    await repo.add(id, 'zone.greenhollow', [{ kind: 'find', refId: 'tin_gull', foundAtMs: 0 }]);
+    expect(await repo.load(id, 'zone.greenhollow')).toEqual([
+      { kind: 'find', refId: 'tin_gull', foundAtMs },
+      { kind: 'waystone', refId: 'rakosna' },
+    ]);
+  });
 }

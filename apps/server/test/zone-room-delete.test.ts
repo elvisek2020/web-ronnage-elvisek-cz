@@ -127,7 +127,7 @@ describe('ZoneRoom and character deletion (M4.11)', () => {
     await sleep(300);
     expect(gate.isPresent(character.id)).toBe(true);
     expect(gate.tryBeginDelete(character.id)).toBeNull();
-  }, 15_000);
+  });
 
   it('refuses a join of a deleted id with 4005 (repository and gate tombstone)', async () => {
     const deleted = add();

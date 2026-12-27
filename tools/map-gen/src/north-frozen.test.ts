@@ -51,7 +51,7 @@ const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest(
 let generated: GeneratedMap;
 beforeAll(() => {
   generated = generateGreenhollow();
-}, 120_000);
+});
 
 describe('M6.3 §4.1: the frozen north', () => {
   it('draws the old block byte for byte', () => {

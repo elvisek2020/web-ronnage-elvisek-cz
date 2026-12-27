@@ -28,16 +28,22 @@ export async function startLab({ tree = TREE, port = 5870, script = '' } = {}) {
     LAB_SCRIPT: script,
     LAB_CACHE: join(dir, 'vite'),
   };
-  const run = (name, args) => {
+  /** Only this process and its server know it (`server.mjs`). */
+  const token = randomBytes(32).toString('hex');
+  const run = (name, args, more = {}) => {
     const log = openSync(join(dir, `${name}.log`), 'w');
-    const child = spawn(process.execPath, args, { cwd: tree, env, stdio: ['ignore', log, log] });
+    const child = spawn(process.execPath, args, {
+      cwd: tree,
+      env: { ...env, ...more },
+      stdio: ['ignore', log, log],
+    });
     closeSync(log);
     return child;
   };
   const here = (name) => fileURLToPath(new URL(name, import.meta.url));
   const tsx = `${tree}/apps/server/node_modules/tsx/dist/loader.mjs`;
   const children = [
-    run('server', ['--import', tsx, here('server.mjs')]),
+    run('server', ['--import', tsx, here('server.mjs')], { LAB_TOKEN: token }),
     run('vite', [here('vite.mjs')]),
   ];
   const end = () => {
@@ -54,7 +60,11 @@ export async function startLab({ tree = TREE, port = 5870, script = '' } = {}) {
   };
   const base = `http://127.0.0.1:${port}`;
   const control = async (body) => {
-    const answer = await fetch(`http://127.0.0.1:${port + 1}`, { method: 'POST', body });
+    const answer = await fetch(`http://127.0.0.1:${port + 1}`, {
+      method: 'POST',
+      headers: { 'x-lab-token': token },
+      body,
+    });
     const text = await answer.text();
     if (!answer.ok) throw new Error(text);
     return JSON.parse(text);

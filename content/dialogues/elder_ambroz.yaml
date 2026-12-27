@@ -1,6 +1,8 @@
 # M6.4 (docs/milestones/M6.4.md §9): every node carries the same rows (`*hub`), quest rows are drawn by the client.
 id: dialogue.elder_ambroz
 start:
+  # P4 (docs/milestones/T2.md §7.3): once the sea stands. Before `first_visit`, or everybody would hear the old thing again after a restart.
+  - { when: { quest_done: quest.last_row }, node: tide }
   - { when: { quest_done: quest.salt_over_gold }, node: after }
   - { when: { first_visit: true }, node: first }
   - { node: again }
@@ -9,7 +11,17 @@ nodes:
     text_key: npc_text.elder_ambroz.first
     options: &hub
       - { id: pans, kind: goto, node: pans, text_key: npc_text.elder_ambroz.q_pans }
+      - { id: back, kind: goto, node: back, text_key: npc_text.elder_ambroz.q_back } # P1
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   after: { text_key: npc_text.elder_ambroz.after, options: *hub }
   again: { text_key: npc_text.elder_ambroz.again, options: *hub }
   pans: { text_key: npc_text.elder_ambroz.a_pans, options: *hub }
+  back: { text_key: npc_text.elder_ambroz.a_back, options: *hub }
+  tide:
+    text_key: npc_text.elder_ambroz.tide
+    options: &stands
+      - { id: pans, kind: goto, node: pans_home, text_key: npc_text.elder_ambroz.q_pans }
+      - { id: back, kind: goto, node: back_home, text_key: npc_text.elder_ambroz.q_back }
+      - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  pans_home: { text_key: npc_text.elder_ambroz.a_pans, options: *stands }
+  back_home: { text_key: npc_text.elder_ambroz.a_back_home, options: *stands }

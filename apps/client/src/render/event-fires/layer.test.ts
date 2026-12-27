@@ -35,7 +35,13 @@ function make({ calm = false, hand = null as number | null, busy = false } = {})
   const state = { hand, busy };
   const layer = new EventFires(
     { scene, t: (key) => key, container: null as never, quality: () => DEFAULT_RENDER_QUALITY },
-    { label: 'put it out', atHand: () => state.hand, busy: () => state.busy, calm },
+    {
+      lampLabel: 'a lamp',
+      label: 'put it out',
+      atHand: () => state.hand,
+      busy: () => state.busy,
+      calm,
+    },
   );
   const frame = (seconds = 0.1, self = { x: 80, z: 104 }) => {
     for (let left = seconds; left > 0; left -= 0.1)

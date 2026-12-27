@@ -4,7 +4,13 @@
  * request + wait flow (ok, refused, expired, timeout, --wait 0), content pre-validation, history,
  * exit codes, operator labels and database errors without parameters.
  */
-import { EventsContentSchema, type EventsContent } from '@ronnage/content-schema';
+import {
+  EventsContentSchema,
+  type ContentBundle,
+  type EventChain,
+  type EventsContent,
+} from '@ronnage/content-schema';
+import { TEST_TIDE } from '@ronnage/sim/testing';
 import { describe, expect, it } from 'vitest';
 import {
   EVENTS_USAGE,
@@ -16,6 +22,7 @@ import {
   parseFactor,
   runEventsCli,
   WAIT_POLL_MS,
+  type EventsCliDeps,
 } from '../src/cli/events-command';
 import type { EventRequestResult } from '../src/events/types';
 import {
@@ -65,7 +72,8 @@ interface ServerSim {
 function cli(
   options: {
     repository?: MemoryEventRepository;
-    content?: { events?: EventsContent } | null;
+    content?: EventsCliDeps['content'];
+    worldClockOffsetMs?: number;
     scheduleEnabled?: boolean;
   } = {},
 ) {
@@ -83,6 +91,7 @@ function cli(
     out: (text: string) => void out.push(text),
     err: (text: string) => void err.push(text),
     timeZone: 'Europe/Prague',
+    worldClockOffsetMs: options.worldClockOffsetMs ?? 0,
     ...(options.scheduleEnabled !== undefined ? { scheduleEnabled: options.scheduleEnabled } : {}),
     async sleep(ms: number) {
       sleeps.push(ms);
@@ -419,6 +428,41 @@ describe('runEventsCli', () => {
     );
     expect((await run('history')).out).toContain('event.a/smoke');
     expect(JSON.parse((await run('history', '--json')).out)).toMatchObject([{ step: 'smoke' }]);
+  });
+
+  it('P5: status says how long a chain waits for its window of the tide, by the clock of the world', async () => {
+    const chain = {
+      id: 'event.a',
+      zone: 'zone.a',
+      start_tide: { phase: 'ebb', from_s: 240, to_s: 360 },
+    } as unknown as EventChain;
+    const plain: EventChain = { ...chain, id: 'event.plain', zone: 'zone.b' };
+    const PERIOD_S = 1488;
+    const content = {
+      events: { ...EVENTS, chains: [chain, plain] },
+      zones: { 'zone.a': { tide: TEST_TIDE }, 'zone.b': {} } as unknown as ContentBundle['zones'],
+    };
+    /** So far into a tide. */
+    const at = async (s: number, chains: 'stored' | 'new') => {
+      const aheadMs = s * 1000 - (TEST_EPOCH_MS % (PERIOD_S * 1000)) + PERIOD_S * 1000;
+      const tool = cli({ content, worldClockOffsetMs: aheadMs });
+      const row = { zoneId: 'zone.a', chainId: 'event.a', step: null, aftermath: null };
+      if (chains === 'stored')
+        await tool.repository.saveChain({ ...row, nextAt: null }, new Date(TEST_EPOCH_MS));
+      return {
+        text: (await tool.run('status')).out,
+        json: (await tool.run('status', '--json')).out,
+      };
+    };
+    expect((await at(120, 'new')).text).toContain(
+      'chain event.a: never started, its window of the tide opens in 2m\n',
+    );
+    const open = await at(300, 'stored');
+    expect(open.text).toContain('event.a: resting, its window of the tide is open for 1m\n');
+    expect(JSON.parse(open.json)).toMatchObject({
+      tideWindows: [{ chainId: 'event.a', isOpen: true, ms: 60_000 }],
+    });
+    expect((await at(360, 'stored')).text).toContain('opens in 22m 48s');
   });
 
   it('history: table and JSON, newest first', async () => {

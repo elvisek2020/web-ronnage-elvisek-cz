@@ -54,6 +54,19 @@ describe('CameraRig', () => {
     expect(DEFAULT_CAMERA_RIG.maxDistance).toBe(60);
   });
 
+  it('two fingers scale the distance within the same limits', () => {
+    const rig = new CameraRig();
+    const before = rig.currentDistance;
+    rig.zoomBy(1.2);
+    expect(rig.currentDistance).toBeCloseTo(before * 1.2);
+    rig.zoomBy(100);
+    expect(rig.currentDistance).toBe(60);
+    rig.zoomBy(0.001);
+    expect(rig.currentDistance).toBe(10);
+    rig.zoomBy(Number.NaN);
+    expect(rig.currentDistance).toBe(10);
+  });
+
   it('keeps the camera at the current distance and 45° above the target', () => {
     const rig = new CameraRig();
     rig.target.set(5, 0, -3);

@@ -1,0 +1,27 @@
+# P2 (docs/milestones/T2.md §3.1): Slaný had, bites with poison.
+# Numbers of the design (ladder of docs/world/greenhollow-world.md §9.3); lane CREATURES tunes them, sim-runner says whether they are right.
+id: mob.salt_adder
+name_key: mob.salt_adder.name
+level: 22
+appearance:
+  model: snake
+  color: '#8fb7a8'
+  scale: 1.35
+stats:
+  {
+    hp: 961,
+    mp: 0,
+    patk: 58,
+    pdef: 42,
+    matk: 0,
+    mdef: 33,
+    atk_speed: 1.1,
+    move_speed: 4.6,
+    attack_range: 1.7,
+  }
+ai: { type: aggressive, aggro_range: 6, leash_range: 30 }
+xp: 1591
+sp: 133
+drop_table: drop.tide_flats
+respawn_s: 35
+skills: [skill.venom_bite]

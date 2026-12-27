@@ -44,6 +44,9 @@ describe('GAME_MODULES', () => {
     // M6.5 (ADR 0083): chest needs npc and inventory (right after npc by id).
     // R2.1 (ADR 0088): marks needs hazards (right after it by id), skills needs marks.
     // R2.4 (ADR 0090): encounters needs travel (right after it by id), quests needs encounters.
+    // R3 (ADR 0093): branches needs only presence (right after aoi by id), skills needs branches.
+    // P3: lamps needs spawn (right after it by id), ai and quests ask it.
+    // P1 (ADR 0095): tide needs npc (the world time), nobody needs tide: last by id.
     // R3 (ADR 0093): branches needs only presence (right after aoi by id), skills needs branches; answers needs quests (right before shop by id).
     for (const order of [GAME_MODULES, [...GAME_MODULES].reverse()]) {
       const resolved = createModuleRegistry(order)
@@ -62,6 +65,7 @@ describe('GAME_MODULES', () => {
         'hazards',
         'marks',
         'spawn',
+        'lamps',
         'progression',
         'discovery',
         'inventory',
@@ -78,6 +82,7 @@ describe('GAME_MODULES', () => {
         'quests',
         'answers',
         'shop',
+        'tide',
       ]);
     }
   });
@@ -95,10 +100,14 @@ describe('GAME_MODULES', () => {
     );
     expect(byPhaseAndOrder).toEqual([
       ['spawn.respawn', 'pre_update', 0],
+      // P3: a lamp that burned out quiets nobody in this tick.
+      ['lamps.burn', 'pre_update', 9],
       ['ai.think', 'pre_update', 10],
       // R2.4 (ADR 0090): the creatures of private fights, which have no brain.
       ['encounters.lead', 'pre_update', 12],
       ['events.run', 'pre_update', 15],
+      // P1 (ADR 0095): the water changes the reasons of running before they are applied.
+      ['tide.water', 'pre_update', 19],
       ['locomotion.unlock', 'pre_update', 20],
       ['movement.advance', 'update', 0],
       ['movement.steer', 'update', 1],

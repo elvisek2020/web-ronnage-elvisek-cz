@@ -14,7 +14,7 @@ beforeAll(async () => {
   const result = await checkContent(CONTENT);
   if (!result.ok) throw new Error(JSON.stringify(result.issues.slice(0, 5)));
   bundle = result.bundle;
-}, 60_000);
+});
 
 describe('the set of the last keeper', () => {
   it('has five pieces for each class, three of them the same, all of level 20 and epic', () => {

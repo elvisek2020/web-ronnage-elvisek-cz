@@ -26,6 +26,8 @@ event_aftermath
 event_progress
 event_reward
 event_state
+find_found
+finds
 gm_announcements
 gm_bots
 gm_bots_reports
@@ -44,6 +46,7 @@ hotbar_rejected
 inventory
 inventory_delta
 inventory_rejected
+lamps
 level_up
 loot_rejected
 move_rejected
@@ -77,6 +80,7 @@ stats
 steer_ack
 super_state
 system_msg
+tide_carry
 travel_rejected
 travel_state
 vitals

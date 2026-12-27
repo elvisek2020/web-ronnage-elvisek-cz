@@ -2,7 +2,8 @@
    fingers, the keyboard and the page, and runs what the Mac asks. No file of the client knows about it. */
 /* global document, window, visualViewport, innerWidth, innerHeight, scrollY, location, addEventListener */
 (() => {
-  const hub = new URL(document.currentScript.src).origin;
+  // The secret of the hub is in the path of this script.
+  const hub = document.currentScript.src.replace(/\/probe\.js.*$/, '');
   const id = Math.random().toString(36).slice(2, 8);
   let queue = Promise.resolve();
   const say = (line) => {

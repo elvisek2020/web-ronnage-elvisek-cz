@@ -38,7 +38,7 @@ appearance:
       }
 stats:
   {
-    hp: 5300,
+    hp: 4500,
     mp: 0,
     patk: 62,
     pdef: 75,

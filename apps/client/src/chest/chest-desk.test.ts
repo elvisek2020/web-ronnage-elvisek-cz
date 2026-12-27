@@ -179,6 +179,17 @@ describe('the open window of the chests, without a page', () => {
     expect([desk.note?.text.key, coins.mock.calls.length]).toEqual(['x', 1]);
   });
 
+  it('money from the own chest: the shared one opens with it, and it can be stored there at once', () => {
+    const { desk, asked } = setup({ gold: 60 });
+    desk.choose({ side: 'bag', id: uid(1) });
+    desk.choose({ side: 'gold' });
+    expect([desk.tab, desk.chest]).toEqual(['shared', 'shared']);
+    expect(desk.page).toMatchObject({ kind: 'gold', purse: 60, stored: 100, put: null });
+    desk.setGold(60);
+    desk.act();
+    expect(asked).toEqual([{ kind: 'put', chest: 'shared', lines: [], gold: 60 }]);
+  });
+
   it('the two quick buttons: a whole batch, what quests want stays, what has no place is said', () => {
     const { desk, last } = setup({ quest: 'item.pelt' });
     desk.quick('materials');

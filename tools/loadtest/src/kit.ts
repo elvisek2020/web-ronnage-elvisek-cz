@@ -11,6 +11,7 @@ export { LootController } from './loot';
 export * from './nav';
 export { QUEST_TIMING, questWorldOf, QuestController, type QuestWorld } from './quests';
 export { SHOP_TIMING, shopWorldOf, ShopController, type ShopWorld } from './shop';
+export { gullyRunsAt, SeaClock, zoneSeaOf, type ZoneSea } from './sea'; // P1
 export { damageSkillOf, SkillController, type SkillInfo } from './skills';
 export { collisionGridFor } from './steer';
 export type { BotReport } from './summary';

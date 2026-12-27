@@ -261,13 +261,14 @@ export function flattenSeaBed(cosmetic: Float32Array, sea: SeaField): void {
  * M6.3: the sea is ONE level: the median waterline of its natural shores (quays, piers and the feet of
  * the capes stand in deep water, so the lake rule of `waterLevels`, a low percentile of every shore,
  * would drain it). Rivers run down to it over the sea weight of their mouths. Rewrites the levels of
- * the sea cells in place. Pure otherwise.
+ * the sea cells in place. P1: `known` is the level a sea with a tide has at low water; the shores of its shoals would move the median. Pure otherwise.
  */
 export function levelSea(
   water: Float32Array,
   sea: SeaField,
   ground: GroundField,
   fieldAt: (x: number, z: number) => number,
+  known: number | null = null,
 ): void {
   const { cols, rows, cells, cellSize, palette } = ground;
   const waterType = palette.indexOf('water');
@@ -299,9 +300,9 @@ export function levelSea(
     }
   }
   const shores = natural.length > 0 ? natural : built;
-  if (shores.length === 0) return;
+  if (shores.length === 0 && known === null) return;
   shores.sort((a, b) => a - b);
-  const level = (shores[Math.floor(shores.length / 2)] as number) + WATER_SURFACE_Y;
+  const level = known ?? (shores[Math.floor(shores.length / 2)] as number) + WATER_SURFACE_Y;
   for (let row = sea.row0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
       const i = row * cols + col;
@@ -614,6 +615,8 @@ export interface TerrainHeightsOptions {
    * ground is never lifted. Omitted = relief on all steep ground (synthetic test scenes only).
    */
   readonly collision?: CollisionGrid | null;
+  /** P1: level of the zone's sea at low water (`zone.tide.sea_m[0]`); null or omitted = the sea finds its own (`levelSea`). */
+  readonly seaLevelM?: number | null;
 }
 
 /** Height model of `scene` (decodes ground, biome and height field once). */
@@ -645,7 +648,7 @@ export function createTerrainHeights(
     : (_x: number, _z: number) => 0;
   if (sea && collision) dropHarbourBed(cosmetic, ground, sea, collision, rawFieldAt);
   const water = waterLevels({ ground: waterGround, fieldAt });
-  if (sea) levelSea(water, sea, ground, fieldAt);
+  if (sea) levelSea(water, sea, ground, fieldAt, options.seaLevelM);
   floodFords(water, cosmetic, waterGround, soft, fieldAt);
   const fordType = palette.indexOf('ford');
   const deckType = palette.map((type) => type === 'bridge' || type === 'boardwalk');

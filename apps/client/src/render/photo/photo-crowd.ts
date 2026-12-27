@@ -57,7 +57,8 @@ export function crowdOf(
 ): CrowdMember[] {
   const random = seeded(count + 1);
   const pick = <T>(list: readonly T[]): T | undefined => list[Math.floor(random() * list.length)];
-  const all = Object.values(items.items);
+  // P2: a thing in another colour is no other shape; without them the crowd stays the one every measurement was made with.
+  const all = Object.values(items.items).filter(({ dye }) => dye === undefined);
   const classIds = Object.keys(catalog.classes);
   const wearable = (slot: ItemCatalogEntry['slot'], classId: string) =>
     all.filter((item) => item.slot === slot && (item.classes?.includes(classId) ?? true));
@@ -104,14 +105,39 @@ export function crowdOf(
 /** Metres between two of a row. */
 const ROW_M = 1.8;
 
-/** R2.2: creatures that are people in a row, facing the camera that looks along `look` (radians). Pure. */
+/** P2: creatures of the shoals that are no people: what the server would say about their bodies (content/mobs). */
+const SHOAL_BODIES: Readonly<
+  Record<string, Pick<MobSnapshot, 'model' | 'color' | 'scale'> & { readonly level: number }>
+> = {
+  'mob.bucket_crab': { model: 'beetle', color: '#d9a06a', scale: 1.1, level: 21 },
+  'mob.tenant_crab': { model: 'beetle', color: '#b85a42', scale: 1.7, level: 22 },
+  'mob.bucket_cousin': { model: 'beetle', color: '#e0b24a', scale: 1.6, level: 22 },
+  'mob.landlord': { model: 'beetle', color: '#c96a4a', scale: 4, level: 23 },
+  'mob.landlord_at_home': { model: 'beetle', color: '#c96a4a', scale: 3.4, level: 23 },
+};
+
+/** How many side by side, and how far the next row stands behind (m). */
+const IN_ROW = 5;
+const ROWS_APART_M = 6;
+
+/** R2.2: creatures in rows, facing the camera that looks along `look` (radians). Pure. */
 export function rowOfFoes(
   templateIds: readonly string[],
   { x, z }: { readonly x: number; readonly z: number },
   look: number,
 ): MobSnapshot[] {
+  const bodies = templateIds.map((templateId) => SHOAL_BODIES[templateId]);
+  // Whoever is bigger needs more room; more than five stand in rows, the next one behind.
+  const rooms = bodies.map((body) => ROW_M * Math.max(1, (body?.scale ?? 1) * 0.95));
+  const placeOf = (i: number) => {
+    const first = i - (i % IN_ROW);
+    const row = rooms.slice(first, first + IN_ROW);
+    const before = row.slice(0, i - first).reduce((sum, room) => sum + room, 0);
+    const whole = row.reduce((sum, room) => sum + room, 0);
+    return { aside: before + (row[i - first]! - whole) / 2, back: (first / IN_ROW) * ROWS_APART_M };
+  };
   return templateIds.map((templateId, i) => {
-    const aside = (i - (templateIds.length - 1) / 2) * ROW_M;
+    const { aside, back } = placeOf(i);
     return {
       id: FIRST_ID * 10 + i,
       templateId,
@@ -120,8 +146,8 @@ export function rowOfFoes(
       model: 'person',
       color: '#4a423c',
       scale: 1,
-      x: x + Math.cos(look) * aside,
-      z: z - Math.sin(look) * aside,
+      x: x + Math.cos(look) * aside + Math.sin(look) * back,
+      z: z - Math.sin(look) * aside + Math.cos(look) * back,
       heading: look + Math.PI,
       moving: false,
       hpPct: 100,
@@ -132,6 +158,7 @@ export function rowOfFoes(
       casting: '',
       castMs: 0,
       eventMob: false,
+      ...bodies[i],
     };
   });
 }

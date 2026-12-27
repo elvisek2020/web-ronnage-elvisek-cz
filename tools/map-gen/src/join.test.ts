@@ -51,7 +51,7 @@ beforeAll(() => {
     readFileSync(resolve(import.meta.dirname, 'fixtures/zone-before-m64.json'), 'utf8'),
   ) as { blocked: string };
   before = inflateSync(Buffer.from(fixture.blocked, 'base64'));
-}, 120_000);
+});
 
 const passDistance = (x: number, z: number) =>
   Math.min(...PASS_ROADS.map(({ points }) => nearestOnPolyline(points, x, z).distance));

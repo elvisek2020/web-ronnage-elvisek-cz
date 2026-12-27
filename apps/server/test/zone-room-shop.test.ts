@@ -648,5 +648,5 @@ describe('a server killed between commit and answer', () => {
       reason: 'not_found',
     });
     expectVerified(character.id, stored);
-  }, 20_000);
+  });
 });

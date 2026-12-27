@@ -11,6 +11,14 @@ import {
   OLD_NEWS_MS,
   type EncounterChange,
 } from '../../encounters/encounter-store';
+import {
+  CABIN_RISES_MS,
+  fightKindOf,
+  SHOAL_FIGHT_KEYS,
+  VOICE_KEY,
+  WORD_SAID_KEY,
+  type FightKind,
+} from '../../encounters/fight-kind';
 import { isOver, isWanted, waitsForThings } from '../../encounters/wanted';
 import { defineClientFeature } from '../../host/context';
 import { endsWalk } from '../../host/intents';
@@ -51,6 +59,15 @@ const BEACON_QUEST = 'quest.black_watch';
 /** The way up to a bowl begins so near (m): there its creature is got ready, before anybody looks into the fire. */
 const EXPECTED_M = 90;
 
+/** P3, P4: what the beginning and every new phase look and sound like, and the end. */
+const SHOAL_NEWS = {
+  cabin: { moment: 'skill.home_claw', sound: 'stones_land', won: 'quest_progress' },
+  stone: { moment: 'skill.word_splash', sound: 'gate_wake', won: 'choir' },
+} as const;
+const HURRIED: Readonly<Record<FightKind, 'flame_rise' | 'charge' | 'choir'>> = {
+  ...{ fire: 'flame_rise', shadow: 'flame_rise', cabin: 'charge', stone: 'choir' },
+};
+
 interface Bowl extends Spot {
   readonly index: number;
 }
@@ -63,12 +80,12 @@ export const encountersFeature = defineClientFeature({
     const store = new EncounterStore();
     provide(ENCOUNTERS, store);
     const guide = bakedEncounterGuide();
+    const refusalKey = (refused: Parameters<typeof encounterRefusalKey>[1]) =>
+      encounterRefusalKey(guide, refused, (key) => t(key) !== key);
     const messages = {
       encounter_state: on(toEncounterState, (state) => store.state(state, performance.now())),
       encounter_fighters: on(toEncounterFighters, (message) => store.fighters(message)),
-      encounter_rejected: on(toEncounterRejected, (refused) =>
-        notice(encounterRefusalKey(guide, refused)),
-      ),
+      encounter_rejected: on(toEncounterRejected, (refused) => notice(refusalKey(refused))),
     };
     const clear = () => store.clear();
     if (guide.length === 0) return { messages, selfReady: clear, roomChanged: clear };
@@ -99,10 +116,12 @@ export const encountersFeature = defineClientFeature({
     /** What each bowl shows now. */
     const shownLooks = new Map<string, BowlLook>();
     /** Something was still to be laid into one when the log last spoke. */
-    let owed = false;
+    let owed: ReadonlySet<string> = new Set();
 
     /** R3: a fight at the old lamp: the own second shadow, not the fire of the bowl. */
     const isShadow = (id: string | undefined) => isLampFight(guide.find((one) => one.id === id));
+    /** P3, P4: what the fight is about: a fire, a shadow, a cabin or a stone. */
+    const kindOf = (id: string | undefined) => fightKindOf(guide.find((one) => one.id === id));
 
     const calls = (id: string) => store.own() === null && spark === null && isWanted(log, id);
     const lookOf = (id: string): BowlLook => {
@@ -141,7 +160,20 @@ export const encountersFeature = defineClientFeature({
       world?.addLayer(
         (layers) =>
           new EncounterStage(layers, {
-            label: t(ENCOUNTER_KEYS.start),
+            label(one) {
+              const kind = fightKindOf(one);
+              return t(
+                kind === 'cabin' || kind === 'stone'
+                  ? SHOAL_FIGHT_KEYS[kind].start
+                  : ENCOUNTER_KEYS.start,
+              );
+            },
+            own(nowMs) {
+              const own = store.own();
+              if (!own) return null;
+              const hpPct = around.mob(own.mob)?.hpPct ?? 100;
+              return { fightInMs: own.fightsAtMs - nowMs, health: hpPct / 100 };
+            },
             atHand: () => atHand()?.index ?? null,
             fighters: () =>
               store.others().flatMap((id) => {
@@ -149,8 +181,9 @@ export const encountersFeature = defineClientFeature({
                 return player && !player.dead ? [{ id, x: player.x, z: player.z }] : [];
               }),
             guardian() {
-              // R3: a shadow is no fire.
-              const id = isShadow(store.own()?.id) ? undefined : store.own()?.mob;
+              // R3, P3, P4: a shadow, a crab or a stone is no fire.
+              const own = store.own();
+              const id = own && kindOf(own.id) === 'fire' ? own.mob : undefined;
               const body = id === undefined ? null : around.mob(id);
               return body && !body.dead ? { id: body.id, x: body.x, z: body.z } : null;
             },
@@ -161,6 +194,17 @@ export const encountersFeature = defineClientFeature({
 
     /** The fire turned quiet before the eyes of the character: the greatest moment of the story, and of every fight after it. */
     const release = (bowl: Bowl, things: boolean) => {
+      const kind = kindOf(bowl.id);
+      if (kind === 'cabin') return;
+      if (kind === 'stone') {
+        if (!things) return;
+        // The best second of all of it is silent: the sea comes and stops at the feet (`render/encounters/word-water.ts`).
+        stage?.release(bowl.id);
+        const at = calm ? me.pose() : null;
+        if (at) world?.showMomentAt('awaken', at.x, at.z);
+        journal({ i18nKey: WORD_SAID_KEY });
+        return;
+      }
       stage?.release(bowl.id);
       world?.showMomentAt('awaken', bowl.x, bowl.z);
       audio.soundAt('gate_wake', bowl);
@@ -175,9 +219,10 @@ export const encountersFeature = defineClientFeature({
         const look = lookOf(id);
         shownLooks.set(id, look);
         stage?.setBowl(id, look, isOld());
-        if (look === 'quiet' && before === 'empty' && !isOld()) release(bowl, owed);
+        if (look === 'quiet' && before === 'empty' && !isOld()) release(bowl, owed.has(id));
       }
-      owed = bowls.some(({ id }) => waitsForThings(log, id));
+      if (log?.who() !== null)
+        owed = new Set(bowls.filter(({ id }) => waitsForThings(log, id)).map(({ id }) => id));
       const { walkingTo } = visit;
       if (walkingTo && !calls(walkingTo.id)) visit.cancel();
     };
@@ -208,7 +253,13 @@ export const encountersFeature = defineClientFeature({
     const bodyOf = (id: number) => around.mob(id);
     const showAt = (id: number, moment: 'flame_rise' | 'flame_phase') => {
       const body = bodyOf(id);
-      const shadow = isShadow(store.own()?.id);
+      const kind = kindOf(store.own()?.id);
+      if (kind === 'cabin' || kind === 'stone') {
+        if (body) world?.showMomentAt(SHOAL_NEWS[kind].moment, body.x, body.z, body.heading);
+        audio.soundAt(SHOAL_NEWS[kind].sound, body ? { x: body.x, z: body.z } : null);
+        return;
+      }
+      const shadow = kind === 'shadow';
       if (body) world?.showMomentAt(shadow ? 'blink_in' : moment, body.x, body.z, body.heading);
       audio.soundAt(shadow ? 'smoke' : 'flame_rise', body ? { x: body.x, z: body.z } : null);
     };
@@ -226,9 +277,11 @@ export const encountersFeature = defineClientFeature({
       const heat = phases > 1 ? (phase - 1) / (phases - 1) : 0;
       switch (change) {
         case 'began': {
+          nameBar(around.targetId);
           forgetEmbers();
           const rises = fightsAtMs > nowMs;
-          setEmber(fight.mob, { heat, risesAtMs: rises ? nowMs : null });
+          const comesAtMs = kindOf(fight.id) === 'cabin' ? fightsAtMs - CABIN_RISES_MS : nowMs;
+          setEmber(fight.mob, { heat, risesAtMs: rises ? comesAtMs : null });
           if (rises) rising = fight.mob;
           rise();
           break;
@@ -242,11 +295,18 @@ export const encountersFeature = defineClientFeature({
           showAt(fight.mob, 'flame_phase');
           break;
         case 'hurried':
-          audio.soundAt('flame_rise', bodyOf(fight.mob));
+          audio.soundAt(HURRIED[kindOf(fight.id)], bodyOf(fight.mob));
           break;
         default: {
           const body = bodyOf(fight.mob);
-          if (isShadow(fight.id)) {
+          const kind = kindOf(fight.id);
+          if (kind === 'cabin' || kind === 'stone') {
+            if (change === 'won') journal({ i18nKey: SHOAL_FIGHT_KEYS[kind].results.won });
+            else forgetEmbers();
+            if (body) world?.showMomentAt(SHOAL_NEWS[kind].moment, body.x, body.z);
+            audio.soundAt(change === 'won' ? SHOAL_NEWS[kind].won : 'smoke', body);
+            notice(SHOAL_FIGHT_KEYS[kind].results[change]);
+          } else if (isShadow(fight.id)) {
             // Beaten it kneels, says the other half and lies down; the words come once it has.
             const outMs = change === 'won' && body ? (fade?.kneel_s ?? 0) * 1000 : 0;
             if (change !== 'won') forgetEmbers();
@@ -336,7 +396,7 @@ export const encountersFeature = defineClientFeature({
     const forget = () => {
       expected = '';
       shownLooks.clear();
-      owed = false;
+      owed = new Set();
       told = null;
       visit.cancel();
       store.clear(performance.now());
@@ -351,14 +411,25 @@ export const encountersFeature = defineClientFeature({
 
     /** While he feeds the fire, and until it is quiet, the beacon over them burns like it. */
     const showBeacon = () => {
-      const ember = [...shownLooks.values()].includes('empty');
+      const ember = [...shownLooks].some(([id, look]) => look === 'empty' && kindOf(id) === 'fire');
       if (ember && (!embered || logSpoke)) world?.setBeacon(false);
       else if (!ember && embered) world?.setBeacon(log?.isDone(BEACON_QUEST) === true);
       [embered, logSpoke] = [ember, false];
     };
 
+    /** P4: a stone has no health, only a voice. */
+    let named = false;
+    const nameBar = (id: number | null) => {
+      const own = store.own();
+      const isStone = own !== null && own.mob === id && kindOf(own.id) === 'stone';
+      if (isStone === named) return;
+      named = isStone;
+      ctx.hud.combat.setTargetBarName(isStone ? t(VOICE_KEY) : null);
+    };
+
     return {
       messages,
+      targetChanged: nameBar,
       hears: {
         // The server says how long he is on his knees, once he is the target.
         effects({ entity, list }) {
@@ -376,7 +447,14 @@ export const encountersFeature = defineClientFeature({
         interact(pickId) {
           const bowl = bowls.find(({ index }) => index === PICK_IDS.encounter.indexOf(pickId));
           if (!bowl || me.dead || !calls(bowl.id)) return;
-          if (me.fighting) notice('error.encounter_in_combat');
+          if (me.fighting)
+            notice(
+              refusalKey({
+                id: bowl.id,
+                reason: 'in_combat',
+                i18nKey: 'error.encounter_in_combat',
+              }),
+            );
           else visit.interact(bowl, performance.now());
         },
       },

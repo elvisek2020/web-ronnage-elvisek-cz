@@ -30,6 +30,7 @@ export const GEAR_TIERS = [
   { name: 'highland', level: 14, crafted: true },
   { name: 'ashen', level: 16, crafted: false },
   { name: 'beacon', level: 18, crafted: true },
+  { name: 'shoal', level: 21, crafted: true },
 ] as const;
 export type GearTier = (typeof GEAR_TIERS)[number];
 

@@ -16,6 +16,7 @@ import {
   hazardAt,
   hazardGridFor,
   Mob,
+  NPC_WALK_COMMANDS,
   Position,
   slotsOfBand,
   SPAWN_COMMANDS,
@@ -26,8 +27,9 @@ import { startNodeOf, type ChainFacts } from '@ronnage/shared';
 import { contextOf, createTestSimulation } from '@ronnage/sim/testing';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ASH_BAND, campsOnly } from './camps';
-import { FOREIGN_FIRE, fieldOf, playChain } from './chain-player';
+import { FOREIGN_FIRE, fieldOf, HIGH_WATER, playChain } from './chain-player';
 import { CHAIN_GEAR, CHAIN_LEVEL, CHAIN_WAYS, chainPlays, evaluatePlay } from './chain-scenario';
+import { hourOf } from './tide-hour';
 
 const ZONE_ID = 'zone.greenhollow';
 const WARDEN = 'class.warden';
@@ -40,7 +42,7 @@ beforeAll(async () => {
   if (!result.ok) throw new Error(JSON.stringify(result.issues.slice(0, 5)));
   content = result.bundle;
   chain = chainOf(content.events, FOREIGN_FIRE)!;
-}, 900_000);
+});
 
 const metres = (a: Point2, b: Point2) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -53,8 +55,8 @@ describe('every way through „Cizí oheň“', () => {
       problems.push(...found.map((problem) => `${name}: ${problem}`));
     }
     expect(problems).toEqual([]);
-    expect(plays).toBe(30);
-  }, 900_000);
+    expect(plays).toBe(30 + 20);
+  });
 
   it('what a server that fell had given is no hindrance for the next one: every seed comes to its end', () => {
     const problems = [1, 9, 14, 16].flatMap((seed) => {
@@ -69,13 +71,59 @@ describe('every way through „Cizí oheň“', () => {
       return evaluatePlay(CHAIN_WAYS[0]!, [WARDEN], play).map((problem) => `${seed}: ${problem}`);
     });
     expect(problems).toEqual([]);
-  }, 900_000);
+  });
 
   it('the same seed plays the same', () => {
     const play = () =>
       playChain({ content, party: [MAGE], level: 16, gear: 'highland', seed: 7 }).digest;
     expect(play()).toBe(play());
-  }, 900_000);
+  });
+});
+
+describe('P5: „Velká voda“ goes by the sea', () => {
+  const play = (options: Partial<Parameters<typeof playChain>[0]> = {}) =>
+    playChain({
+      ...{ content, party: [WARDEN], level: 20, gear: 'beacon', seed: 3, chainId: HIGH_WATER },
+      ...options,
+    });
+  const high = () => chainOf(content.events, HIGH_WATER)!;
+
+  it('holding out ends 97 s into the rising water, whenever the lamps were lit', () => {
+    const { steps, violations } = play();
+    expect(violations).toEqual([]);
+    const boat = steps.find(({ step }) => step === 'stranded')!;
+    expect(boat.outcome).toBe('success');
+    // Three to seven and a half minutes (T2.md §2, design §7.4).
+    expect(boat.seconds).toBeGreaterThan(180);
+    expect(boat.seconds).toBeLessThan(450);
+    expect(boat.mostAlive).toBeLessThanOrEqual(high().max_alive);
+  });
+
+  it('by a command at any hour it goes through as well, at the latest by the limits of its steps', () => {
+    const problems = [400, 800, 1000, 1300].flatMap((intoS) => {
+      const sim = createTestSimulation({
+        modules: GAME_MODULES,
+        content: fieldOf({ ...content, quests: content.quests! }, high()),
+      });
+      const command = (type: string, payload: unknown) =>
+        sim.enqueue({ type, actor: null, payload });
+      const tide = content.zones[ZONE_ID]!.tide!;
+      command(NPC_WALK_COMMANDS.worldClock, { epochMs: hourOf(tide, 'ebb', intoS) });
+      command(EVENTS_COMMANDS.start, { eventId: HIGH_WATER });
+      sim.bus.on('events.chain_changed', ({ chainId, saveId, awaited }) => {
+        if (awaited) command(EVENTS_COMMANDS.chainSaved, { chainId, saveId });
+      });
+      const ends: string[] = [];
+      sim.bus.on('events.chain_step_ended', ({ step, outcome }) => ends.push(`${step} ${outcome}`));
+      // Nobody is there: the lamps stay out, the track is lost at the latest after ten minutes.
+      for (let i = 0; i < 17 * 600 && chainStateOf(sim.world, HIGH_WATER)?.aftermath == null; i++)
+        sim.step();
+      const left = chainStateOf(sim.world, HIGH_WATER)?.aftermath?.id;
+      const went = `${ends.join(', ')} -> ${left}`;
+      return went === 'lamps failure, dragged failure -> murk' ? [] : [`${intoS}: ${went}`];
+    });
+    expect(problems).toEqual([]);
+  });
 });
 
 describe('one player alone, gear of the shops, one draught, four marks of five left', () => {
@@ -266,7 +314,7 @@ describe('the places', () => {
 describe('the people', () => {
   it('whoever meets one of them for the first time hears the name first, whatever burns; later what burns', () => {
     const spoken = Object.values(content.dialogues).filter((dialogue) =>
-      dialogue.start.some(({ when }) => when?.event !== undefined),
+      dialogue.start.some(({ when }) => when?.event?.id === FOREIGN_FIRE),
     );
     expect(spoken).toHaveLength(6);
     const known = Object.keys(chain.steps).map((step) => ({ step, aftermath: null }));
@@ -337,7 +385,7 @@ describe('what stays afterwards', () => {
     seconds(sim, chain.aftermaths['quiet_night']!.duration_s);
     expect(chainStateOf(sim.world, chain.id)?.aftermath).toBeNull();
     expect(people(sim)).toHaveLength(20);
-  }, 900_000);
+  });
 
   it('„Dusno“: a pair beside every road into the camp, not on it, and nobody waits for them in the camp', () => {
     const sim = afterwards('smother');
@@ -368,5 +416,5 @@ describe('what stays afterwards', () => {
     }
     seconds(sim, chain.aftermaths['smother']!.duration_s + 1);
     expect(world.query(EventMob)).toEqual([]);
-  }, 900_000);
+  });
 });

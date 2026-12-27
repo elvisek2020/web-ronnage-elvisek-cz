@@ -7,7 +7,7 @@ import { mayMeet } from '../aoi';
 import { autoAttackTargetOf, startAutoAttack, stopAutoAttack } from '../combat';
 import { isStaggered } from '../effects';
 import { aimMark, endTraps, isFairMark, layMark } from '../marks';
-import { hasLineOfSight, Immobile, stopMoving, stopSteering } from '../movement';
+import { hasLineOfSight, Immobile, stopMoving, stopSteering, turnTo } from '../movement';
 import { Player } from '../presence';
 import { Level } from '../progression';
 import { InZone, navGridFor, Position } from '../spatial';
@@ -308,9 +308,7 @@ export function useSkill(
   const middle = skill.ground?.at === 'near' ? (options.near ?? targetPosition) : targetPosition;
   const aim = skill.ground && aimMark(skill.ground, position, middle, heading);
   if (aim && !isFairMark(ctx, caster, aim, castMs)) return reject(SKILLS_ERRORS.no_way_out);
-  if (heading !== position.heading) {
-    world.add(caster, Position, { x: position.x, z: position.z, heading });
-  }
+  turnTo(world, caster, heading);
   // Accepted: a walk into range ends here (this very skill arrived, or another one replaces it); the
   // auto-attack it stopped goes on after the skill.
   const walk = world.get(caster, SkillApproach);

@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { lengthOf, tokensOf } from '../../testing/css-lengths';
 
 const read = (file: string) =>
   readFileSync(fileURLToPath(new URL(`../${file}`, import.meta.url)), 'utf8')
@@ -26,6 +27,33 @@ describe('windows for a finger', () => {
           `html\\.is-touch ${name.replace(/[.()]/g, '\\$&')}[^{}]*\\{[^}]*min-height: var\\(--tap\\)`,
         ),
       );
+  });
+
+  it('P1: the line about the tide is a place to rest a finger on, and the buttons under it leave its words alone', () => {
+    const css = read('styles/nav.css');
+    const body = (selector: string) =>
+      css.slice(css.indexOf(`${selector} {`)).match(/\{([^}]*)\}/)?.[1] ?? '';
+    // The name above, 17 px with its gap, belongs to it and nothing moves.
+    expect(body('html.is-touch .nav-minimap__tide')).toContain(
+      'margin-top: -20px; padding-top: 20px;',
+    );
+    expect(body('html.is-touch .nav-minimap__tide:active')).toContain('color:');
+    const shift = /translateY\((.+)\);/.exec(
+      body(
+        'html.is-touch .nav-minimap__tide:not([hidden]) ~ .nav-minimap__controls > .nav-minimap__button::before',
+      ),
+    )?.[1];
+    const page = { width: 1373, height: 889 };
+    const px = (text: string, scale: number) =>
+      lengthOf(text, tokensOf('--tap: max(36px, calc(44px / var(--ui-scale, 1)));'), {
+        ...page,
+        scale,
+      });
+    for (const scale of [1, 1.15, 1.3, 1.4]) {
+      // Button of 30 px, 3 px under the words, its place grown to `--tap`.
+      const over = (px('var(--tap)', scale) - 30) / 2;
+      expect(over - px(`${shift}`, scale), `${scale}`).toBeLessThanOrEqual(3);
+    }
   });
 
   it('in the settings the text never reacts, only the switch', () => {

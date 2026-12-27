@@ -6,7 +6,7 @@
  */
 import type { Color } from 'three';
 import { Group, Vector3, type Scene } from 'three';
-import type { FxMarkLayer, FxMotesLayer, FxRibbonLayer } from '@ronnage/content-schema';
+import type { FxMarkLayer, FxMoment, FxMotesLayer, FxRibbonLayer } from '@ronnage/content-schema';
 import { FLASH_LIGHTS, nightLightLevel } from '../atmosphere/night-lights';
 import type { RenderQuality } from '../render-quality';
 import { flightSeconds, type Looks, type ReadyLayer, type ReadyLook } from './looks';
@@ -26,7 +26,12 @@ export interface Body {
   /** R2.2: a creature that is a person: how it fights. */
   readonly fightsWith?: 'weapon' | 'spells';
   /** R2.2: beaten, it runs off and is gone in smoke, so far from here (m) and so much later (s). */
-  readonly smoke?: { readonly dx: number; readonly dz: number; readonly afterS: number };
+  readonly smoke?: {
+    readonly dx: number;
+    readonly dz: number;
+    readonly afterS: number;
+    readonly look?: FxMoment;
+  };
   /** R2.2: it ran off already, nobody stands here any more. */
   readonly fled?: true;
 }

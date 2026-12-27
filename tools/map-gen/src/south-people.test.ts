@@ -1,7 +1,7 @@
 /**
  * M6.3 stage 2: the generator keeps the ground of `SOUTH_NPC_POINTS` and `SOUTH_QUEST_POINTS` free, the
  * content places people and quest objects. Both lists must stay the same, and what M6 and M6.1 placed in
- * the old land must still stand on open ground after the southern rim was opened.
+ * the old land must still stand on open ground after the southern rim was opened. T2: the same for the shoals (./tide-plan).
  */
 import { resolve } from 'node:path';
 import { checkContent } from '@ronnage/content-build';
@@ -10,6 +10,7 @@ import { areaAt } from '@ronnage/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { SOUTH_MOB_AREAS, SOUTH_SPAWN_CIRCLES } from './south-layout';
 import { SOUTH_NPC_POINTS, SOUTH_QUEST_POINTS } from './south-town';
+import { KASPAR_HOME, TIDE_QUEST_POINTS, TIDE_SPAWN_CIRCLES, TIDE_STONE_POINTS } from './tide-plan';
 
 const ZONE_ID = 'zone.greenhollow';
 const COAST_Z = 1024;
@@ -24,7 +25,7 @@ beforeAll(async () => {
   content = result.bundle;
   map = content.maps[content.zones[ZONE_ID]!.map!]!;
   blocked = decodeBlockedRuns(map.nav.blocked_runs, map.nav.cols * map.nav.rows);
-}, 60_000);
+});
 
 const open = ({ x, z }: { x: number; z: number }) => {
   const { cols, cell_size_m: cell } = map.nav;
@@ -33,14 +34,21 @@ const open = ({ x, z }: { x: number; z: number }) => {
 
 describe('people and quest objects of the coast', () => {
   it('stand where the generator keeps the ground free', () => {
-    const people = content.zones[ZONE_ID]!.npcs.filter(({ z }) => z >= COAST_Z);
+    const all = content.zones[ZONE_ID]!.npcs.filter(({ z }) => z >= COAST_Z);
+    // T2: one person may stand elsewhere once a quest is done.
+    const people = all.filter(({ when }) => when?.quest_done === undefined);
+    expect(all.filter((one) => !people.includes(one)).map(({ npc, x, z }) => [npc, x, z])).toEqual([
+      ['npc.sleepless_kaspar', KASPAR_HOME.x, KASPAR_HOME.z],
+    ]);
     expect(
       Object.fromEntries(people.map(({ npc, x, z }) => [npc.slice('npc.'.length), { x, z }])),
     ).toEqual(SOUTH_NPC_POINTS);
     const objects = content.quests!.objects.filter(({ points }) => points[0]!.z >= COAST_Z);
-    expect(Object.fromEntries(objects.map(({ id, points }) => [id, points]))).toEqual(
-      SOUTH_QUEST_POINTS,
-    );
+    expect(Object.fromEntries(objects.map(({ id, points }) => [id, points]))).toEqual({
+      ...SOUTH_QUEST_POINTS,
+      ...TIDE_QUEST_POINTS,
+      ...TIDE_STONE_POINTS,
+    });
   });
 
   it('mobs live in the areas and circles of the plan', () => {
@@ -56,7 +64,7 @@ describe('people and quest objects of the coast', () => {
         ? [{ mob: spawn.mob.slice('mob.'.length), at: spawn.center, radius: spawn.radius }]
         : [],
     );
-    expect(circles).toEqual(SOUTH_SPAWN_CIRCLES);
+    expect(circles).toEqual([...SOUTH_SPAWN_CIRCLES, ...TIDE_SPAWN_CIRCLES]);
   });
 
   it('everybody and everything of the older milestones still stands on open ground', () => {

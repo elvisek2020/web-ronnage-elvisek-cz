@@ -64,7 +64,12 @@ export function checkEncounters(input: EncounterCheckInput): ContentIssue[] {
       const isGround = groundOf(zone, maps);
       const inArena = ({ x, z }: Point) =>
         Math.hypot(x - arena.center.x, z - arena.center.z) <= arena.radius;
-      if (!isGround(spawn.at)) at(['spawn', 'at'], 'is not walkable or not reachable');
+      // P4: whoever `stands` may be a thing of the map, closed itself: one has to get within reach of it.
+      const { attack_range = 0 } = mobs.get(encounter.mob)?.value.stats ?? {};
+      const isThere = encounter.stands
+        ? isNear(spawn.at, attack_range, isGround)
+        : isGround(spawn.at);
+      if (!isThere) at(['spawn', 'at'], 'is not walkable or not reachable');
       if (!inArena(spawn.at)) at(['spawn', 'at'], 'lies outside of the arena');
       // It may stand on closed cells itself, but somebody has to get near.
       if (!isNear(object.at, object.use_radius_m, (point) => isGround(point) && inArena(point)))

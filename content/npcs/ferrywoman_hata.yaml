@@ -1,0 +1,24 @@
+# P1 (docs/milestones/T1.md §7.3): placed by zones/greenhollow.yaml.
+id: npc.ferrywoman_hata
+name_key: npc.ferrywoman_hata.name
+role: trader
+role_key: npc.ferrywoman_hata.role
+look:
+  outfit: peasant
+  color: '#a4553f'
+  legs: '#4d4438'
+  wear:
+    - { piece: scarf, color: '#d9b45a' }
+  appearance:
+    {
+      body: slender,
+      skin: tan,
+      hair: long,
+      hair_color: dark_brown,
+      beard: none,
+      outfit_color: sand,
+    }
+idle: stand
+kit: none
+dialogue: dialogue.ferrywoman_hata
+shop: shop.ferry_chest

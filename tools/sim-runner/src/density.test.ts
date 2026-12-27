@@ -48,10 +48,10 @@ const ROAD = [
 ];
 const ROAD_STEP_M = 10;
 const ROAD_RADIUS_M = 25;
-/** M6.4: the meadows between the two new regions; a group at their border may stand a few metres outside. */
-const MEADOWS = { from: 318, to: 750, border: 8 };
+/** M6.4: the meadows between the two new regions; a group at their border may stand a few metres outside. South of `end` are the shoals (./shoal-creatures.test). */
+const MEADOWS = { from: 318, to: 750, end: 1536, border: 8 };
 const inMeadows = ({ x, z }: { x: number; z: number }) =>
-  z >= COAST_Z && x >= MEADOWS.from && x < MEADOWS.to;
+  z >= COAST_Z && z < MEADOWS.end && x >= MEADOWS.from && x < MEADOWS.to;
 /** World grid: cells with at least a quarter walkable ground, empty = fewer than half a mob. */
 const CELL_M = 64;
 const CELL_MIN_WALKABLE_SHARE = 0.25;
@@ -102,6 +102,8 @@ let grid: ScenarioGrid;
 let sims: Simulation[];
 /** Homes of the living mobs of the spawn slots (a rare mob in its lair has none), one list per seed. */
 let homes: Home[][];
+/** T2: who comes with the tide lives there only for a part of it. */
+let residents: Zone['spawns'];
 
 function populate(seed: number): Simulation {
   const sim = createTestSimulation({ modules: GAME_MODULES, seed, content });
@@ -121,13 +123,19 @@ beforeAll(async () => {
   zone = content.zones[ZONE_ID] as Zone;
   grid = scenarioGrid(content, ZONE_ID);
   sims = SEEDS.map(populate);
+  residents = zone.spawns.filter(({ phase }) => phase === undefined);
+  const guests = new Set<string>(
+    zone.spawns.filter(({ phase }) => phase !== undefined).map(({ mob }) => mob),
+  );
   homes = sims.map((sim) =>
     sim.world.query(Mob).flatMap((entity) => {
       const mob = sim.world.require(entity, Mob);
-      return mob.slot < 0 ? [] : [{ mob: mob.templateId, x: mob.homeX, z: mob.homeZ }];
+      return mob.slot < 0 || guests.has(mob.templateId)
+        ? []
+        : [{ mob: mob.templateId, x: mob.homeX, z: mob.homeZ }];
     }),
   );
-}, 900_000);
+});
 
 const mean = (values: number[]) => values.reduce((sum, v) => sum + v, 0) / values.length;
 
@@ -159,7 +167,8 @@ function emptyCells(): { x: number; z: number }[] {
   for (let row = 0; row < grid.rows; row++) {
     for (let col = 0; col < grid.cols; col++) {
       if (reached[row * grid.cols + col] !== 1) continue;
-      const cell = cellOf((col + 0.5) * grid.cellSize, (row + 0.5) * grid.cellSize);
+      const [x, z] = [(col + 0.5) * grid.cellSize, (row + 0.5) * grid.cellSize];
+      const cell = cellOf(x, z);
       walkable[cell] = (walkable[cell] as number) + area;
     }
   }
@@ -192,11 +201,9 @@ const outside = (r: ReturnType<typeof rectOf>, p: { x: number; z: number }) =>
 
 describe('mob density of the open world (M4.13)', () => {
   it('spawns every mob of the zone on reachable ground, inside its circle', () => {
-    const total = zone.spawns.reduce((sum, spawn) => sum + spawn.count, 0);
+    const total = residents.reduce((sum, spawn) => sum + spawn.count, 0);
     const reached = reachableFrom(grid, zone.spawn_point.x, zone.spawn_point.z);
-    const expected = zone.spawns.flatMap((spawn) =>
-      Array.from({ length: spawn.count }, () => spawn),
-    );
+    const expected = residents.flatMap((spawn) => Array.from({ length: spawn.count }, () => spawn));
     for (const list of homes) {
       expect(list).toHaveLength(total);
       list.forEach((home, slot) => {

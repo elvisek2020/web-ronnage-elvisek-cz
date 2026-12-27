@@ -4,7 +4,8 @@
  * by the device pixel ratio).
  */
 import type { MarkStyle } from './marks';
-import { drawEventMark, drawFireMark } from './event-draw';
+import { drawDarkLampMark, drawEventMark, drawFireMark } from './event-draw';
+import { drawFindMark } from './find-draw';
 import { drawPortalMark } from './portal-draw';
 import { drawQuestMark } from './quest-draw';
 import { drawRoleMark } from './role-icons';
@@ -76,6 +77,14 @@ export function drawMark(
   }
   if (style.shape === 'fire') {
     drawFireMark(ctx, x, y, size * 1.5, style.color);
+    return;
+  }
+  if (style.shape === 'dark_lamp') {
+    drawDarkLampMark(ctx, x, y, size * 1.5, style.color);
+    return;
+  }
+  if (style.shape === 'find') {
+    drawFindMark(ctx, x, y, size * 1.9, style.color);
     return;
   }
   if (style.shape === 'portal') {

@@ -95,6 +95,39 @@ export function drawFireMark(
   ctx.restore();
 }
 
+/** P5: a storm lantern nobody has lit: dark glass in a bright frame, so it asks for light and does not look like a fire. */
+export function drawDarkLampMark(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+  color: string,
+): void {
+  const half = size * 0.52;
+  const [top, bottom] = [y - size * 0.5, y + size * 0.72];
+  const line = Math.max(size * 0.26, 1.6);
+  const frame = () => {
+    ctx.beginPath();
+    ctx.rect(x - half, top, half * 2, bottom - top);
+    // The handle.
+    ctx.moveTo(x + half * 0.72, top);
+    ctx.arc(x, top, half * 0.72, 0, Math.PI, true);
+  };
+  ctx.save();
+  ctx.lineJoin = 'round';
+  frame();
+  ctx.strokeStyle = OUTLINE_COLOR;
+  ctx.lineWidth = line + 2.4;
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(20, 24, 34, 0.95)';
+  ctx.fill();
+  frame();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = line;
+  ctx.stroke();
+  ctx.restore();
+}
+
 export function drawEventMark(
   ctx: CanvasRenderingContext2D,
   x: number,

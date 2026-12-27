@@ -137,6 +137,15 @@ Slučování, heartbeat, `null` na konci i predikce jsou společné. Druhý zám
   záměru řízení režim opustí; serverová `path` nového kliku ho nahradí.
 - Animace chůze = poslední lokální krok změnil pozici (natlačení do zdi neanimuje).
 
+## Voda a proud (P1)
+
+- **Krok ve vodě:** `SelfMotion.setStepSpeed` dá prediktoru `speedAt(x, z, rychlost na souši)`. Ptá se při každém lokálním kroku a **znovu při každém přehrání**, vždy na místo, kde krok začíná: historie proto drží rychlost na souši, ne délku kroku.
+  Oprava, která posune krok přes čáru vody, tak změní i jeho rychlost. Aplikace dál říká jen rychlost na souši.
+- **Jízda** (`ride`, `carried`): režim `follow` po bodech `path.ride`, ať má jakékoli `seq`; záměr, který čeká na odpověď, čeká dál. Tatáž zpráva přijde i od aplikace (`follow`), pozná se podle pole bodů a nic nezmění.
+- **Páčka během jízdy:** záměr do `along_deg` od směru proudu tam, kde je postava **vykreslená**, a puštění kláves se spolknou. Dál od proudu postava sestoupí hned, z místa, kde je vykreslená (server ji do té doby vezl dál, stav by byl pozadu).
+- **Klient a server se na páčku dívají v jinou chvíli,** v zatáčce se proto smějí neshodnout. Rozhodne další `steer_ack`: aktivní krok ukončí vykreslenou jízdu, konec `superseded` s nulou kroků vrátí postavu na proud.
+- Po konci jízdy, kterou hráč neukončil, volá `features/tide/motion.ts` `STEERING.resume()`.
+
 ## Dlouhé cesty (`SelfMotion.extend`, M4.15)
 
 `path {extended: true}` přidá k rozdělané cestě další úsek pod stejným `seq`
@@ -186,7 +195,7 @@ přehled ovládání zůstává v Nastavení → Ovládání.
 slučování, heartbeat, potlačení, restart, reset, páčka), `input/world-keys.test.ts` (`moveChanged`),
 `settings/settings-store.test.ts` (migrace v2 → v3), `render/self-motion-steer.test.ts` (vstup,
 doznívání odchylky, skok, `null` záměr, ukončující potvrzení, pojistka, zeď),
-`render/camera-follow.test.ts` (pravidla a `followYaw`), `render/zone-collision.test.ts`,
+`render/self-motion-ride.test.ts` a `features/tide/motion.test.ts` (P1), `render/camera-follow.test.ts` (pravidla a `followYaw`), `render/zone-collision.test.ts`,
 `net/steer-messages.test.ts`, `net/lag.test.ts` (pořadí a zpoždění), `render/self-motion.test.ts` (dlouhá cesta přes úseky při 5, 9
 a 27 m/s: nikdy pod 90 % rychlosti, žádný skok), `net/route-super-messages.test.ts`, `net/connection.test.ts`
 (`steer`, `steer_ack`, zpoždění a jeho výjimky), `ui/settings/*` (přepínač, handler restartu).

@@ -111,7 +111,7 @@ describe('skill_approach (M4.16)', () => {
     expect(player.log.all('skill_rejected')).toEqual([]);
     expect(await ends('used')).toBe(used + 1);
     await player.room.leave();
-  }, 20_000);
+  });
 
   it('own movement ends it silently, a walk that takes too long is refused with its seq', async () => {
     const player = await joinFrom(28);
@@ -141,7 +141,7 @@ describe('skill_approach (M4.16)', () => {
       null,
     ]);
     await player.room.leave();
-  }, 20_000);
+  });
 
   it('seated: stand up first, no walk', async () => {
     const player = await joinFrom(10);
@@ -159,7 +159,7 @@ describe('skill_approach (M4.16)', () => {
     expect(walks(player)).toEqual([]);
     expect(player.log.all<SitStateMessage>('sit_state').at(-1)?.sitting).toBe(true);
     await player.room.leave();
-  }, 20_000);
+  });
 
   it('goes on over a reconnection and is announced again; a takeover ends it', async () => {
     const player = await joinFrom(19);
@@ -184,5 +184,5 @@ describe('skill_approach (M4.16)', () => {
     await eventually(async () => expect(await ends('cancelled')).toBe(cancelled + 1));
     expect(walks(second).filter((walk) => walk !== null)).toEqual([]);
     await second.room.leave();
-  }, 20_000);
+  });
 });

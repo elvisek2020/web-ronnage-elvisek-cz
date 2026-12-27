@@ -18,6 +18,7 @@ import {
   type WornSlot,
 } from '@ronnage/protocol';
 import type { ProceduralArmour } from '../../character-model';
+import { multiplyColors } from '../colors';
 
 /** What an empty slot shows (a bare head shows the hair). */
 export const PLAIN_FAMILY = PLAIN_LOOK;
@@ -28,6 +29,8 @@ export { WORN_SLOTS, type WornSlot };
 export interface WornItem {
   readonly itemId: string;
   readonly look: string | null;
+  /** P2: `item.dye`. */
+  readonly dye?: string;
 }
 export type WornItems = Readonly<Partial<Record<WornSlot, WornItem | null>>>;
 
@@ -41,6 +44,8 @@ export interface WornPiece {
   readonly asset: string;
   /** Texture asset id of the class. */
   readonly atlas: string;
+  /** P2: colour over the painted one (`#rrggbb`). */
+  readonly dye?: string;
 }
 
 export interface WornPieces {
@@ -62,7 +67,10 @@ export function wornItemsOf(ids: WornItemIds, catalog: ItemCatalog | null): Worn
     const item = catalog ? own(catalog.items, itemId) : undefined;
     // An item newer than this build is a piece nobody can draw, not a bare head.
     if (item ? item.slot === slot : itemId !== '')
-      worn[slot] = { itemId, look: item?.look ?? null };
+      worn[slot] = {
+        ...{ itemId, look: item?.look ?? null },
+        ...(item?.dye ? { dye: item.dye } : {}),
+      };
   }
   return worn;
 }
@@ -125,7 +133,8 @@ export function piecesOf(
         source ??= sourceOf(wardrobe, id, look);
       }
     }
-    pieces.push({ slot, ...(source ?? plain) });
+    const dye = source && item?.dye ? { dye: item.dye } : {};
+    pieces.push({ slot, ...(source ?? plain), ...dye });
   }
   return { pieces, plain, low: lowOf(wardrobe, pieces), breath: breathOf(wardrobe, pieces) };
 }
@@ -145,14 +154,15 @@ function lowOf(wardrobe: Wardrobe, pieces: readonly WornPiece[]): ProceduralArmo
     return piece && own(own(wardrobe.classes, piece.classId)?.families ?? {}, piece.family)?.low;
   };
   const chest = colorsOf('chest');
+  const dye = pieces.find(({ slot }) => slot === 'chest')?.dye;
   return {
-    cloth: chest?.cloth ?? null,
-    trim: chest?.trim ?? null,
+    cloth: (chest && dye) ?? chest?.cloth ?? null,
+    trim: chest?.trim && dye ? multiplyColors(chest.trim, dye) : (chest?.trim ?? null),
     head: colorsOf('head')?.head ?? null,
   };
 }
 
 /** Identity of the models (equal keys = the same pieces). */
 export function wornKey(worn: WornPieces): string {
-  return worn.pieces.map(({ slot, asset }) => `${slot}:${asset}`).join(',');
+  return worn.pieces.map(({ slot, asset, dye = '' }) => `${slot}:${asset}${dye}`).join(',');
 }

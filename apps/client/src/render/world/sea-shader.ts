@@ -25,6 +25,11 @@ export const SEA_LOOK = {
   bands: [2, 18, 60] as const,
   /** The sea bed shows through only this close to the shore (m). */
   opaqueM: [3, 20] as const,
+  /**
+   * Beside a quay or a pier (share of beach under these, rock has 0.48) the harbour is deep and hides its bed from the wall on: the steep
+   * bed behind the masonry (`harbour-bed.ts`) drew its outline over the pale sand as a broken line in the water.
+   */
+  harbourBeach: [0.08, 0.42] as const,
   /** Distance between two breakers (m) and their rate (waves per second). */
   surfLengthM: 9,
   surfRate: 0.12,
@@ -37,6 +42,10 @@ export const SEA_LOOK = {
   /** The swell flattens between these camera distances (m): far crests drew even stripes. */
   swellM: [90, 300] as const,
 } as const;
+
+/** 1 = the water of a harbour, 0 = off a beach or rocks, for the share of beach `beach`. */
+export const harbourGlsl = (beach: string): string =>
+  `(1.0 - smoothstep(${f(SEA_LOOK.harbourBeach[0])}, ${f(SEA_LOOK.harbourBeach[1])}, ${beach}))`;
 
 /** Swell waves: direction (x, z), length (m), speed (m/s), slope. */
 const SWELL: ReadonlyArray<readonly [number, number, number, number, number]> = [
@@ -102,7 +111,7 @@ export const SEA_COLOR_GLSL = [
   // Light through the crests.
   '  seaColor += vec3(0.01, 0.075, 0.07) * (1.0 - 0.8 * wNightLights) * smoothstep(0.1, 0.8, seaWave.z);',
   '  waterColor = mix(waterColor, seaColor, seaW);',
-  `  waterAlpha = mix(waterAlpha, mix(max(waterAlpha, 0.55), 1.0, smoothstep(${f(SEA_LOOK.opaqueM[0])}, ${f(SEA_LOOK.opaqueM[1])}, seaD)), seaW);`,
+  `  waterAlpha = mix(waterAlpha, mix(max(waterAlpha, 0.55), 1.0, max(smoothstep(${f(SEA_LOOK.opaqueM[0])}, ${f(SEA_LOOK.opaqueM[1])}, seaD), ${harbourGlsl('vWaterSea.z')})), seaW);`,
   // Surf: a sharp front towards the shore, a trail of lace behind it, broken along the wave.
   // The waterline: lace on a beach, a thin broken line at quays and rock.
   // At a wall (quay, pier, rock) a dark wet line with small ripples and no lace.

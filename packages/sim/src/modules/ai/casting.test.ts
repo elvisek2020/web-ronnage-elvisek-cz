@@ -20,6 +20,7 @@ import {
   testEffect,
 } from '../../testing';
 import { autoAttackTargetOf } from '../combat';
+import { lightLamp } from '../lamps';
 import { GroundMark } from '../marks';
 import { isMoving, setImmobile } from '../movement';
 import { findPlayerEntity, PRESENCE_COMMANDS } from '../presence';
@@ -45,6 +46,13 @@ const TAUNT = createTestSkill({
   target: 'self',
   effects: [{ kind: 'taunt', on: 'target', radius_m: 10, max_targets: 3 }],
 });
+
+/** P3: two lamps that quiet the stomp for two seconds. */
+const LAMPS = {
+  ...{ id: 'pair', name_key: 'lamp.pair.name', use_s: 1, use_radius_m: 3, burn_s: 2 },
+  points: [HOME, HOME],
+  quiets: { mob: 'mob.brute' as const, skill: STOMP.id },
+};
 
 function arena(setup: { ai?: Partial<MobTemplate['ai']>; yard?: boolean; chance?: number } = {}) {
   const wall = (cell: number) => Math.abs((cell + 0.5) / 2 - HOME.x);
@@ -76,6 +84,7 @@ function arena(setup: { ai?: Partial<MobTemplate['ai']>; yard?: boolean; chance?
         [ZONE]: {
           ...createTestZone({ id: ZONE, spawn: { x: 5, z: 5 }, map }),
           spawns: [{ mob: template.id, count: 1, center: HOME, radius: 0 }],
+          lamps: [LAMPS],
         },
       },
       classes: { [cls.id]: cls },
@@ -124,6 +133,17 @@ function arena(setup: { ai?: Partial<MobTemplate['ai']>; yard?: boolean; chance?
 }
 
 describe('ai: a creature that casts (R2.1)', () => {
+  it('leaves a skill out while the lamps that quiet it burn, and strikes on (P3)', () => {
+    const w = arena();
+    for (const point of [0, 1]) lightLamp(w.ctx, ZONE, LAMPS.id, point);
+    w.join('a', 2, 0);
+    runTicks(w.sim, 17);
+    expect(w.of('skills.cast_started')).toEqual([]);
+    expect(w.of('combat.attack_resolved').length).toBeGreaterThan(0);
+    // They burn out one tick later, and the next decision is the stomp.
+    w.until(w.casts, 10);
+  });
+
   it('waits for the end of its cast, then strikes on and casts again after the cooldown', () => {
     const w = arena();
     const a = w.join('a', 2, 0);

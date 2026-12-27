@@ -12,6 +12,7 @@ import type {
   AssetLoadGroup,
   ClassAppearance,
   MobPerson,
+  MobTenant,
   Visuals,
 } from '@ronnage/content-schema';
 
@@ -37,6 +38,8 @@ export interface RenderCatalog {
   readonly visuals: Visuals;
   /** R2.2: creatures that are people (`mobPeopleOf`): mob id → what it wears and shouts. Absent = there are none. */
   readonly people?: Readonly<Record<string, MobPerson>>;
+  /** P2: creatures with a roof, words or a way out of their own (`mobTenantsOf`): by mob id. Absent = there are none. */
+  readonly tenants?: Readonly<Record<string, MobTenant>>;
 }
 
 let override: RenderCatalog | null | undefined;

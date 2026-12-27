@@ -255,7 +255,7 @@ export function colyseusEndpoint(origin: string): string {
 /** Shape check of a `path` message (the server is trusted, but a bad message must not crash). */
 export function isPathMessage(value: unknown): value is PathMessage {
   if (typeof value !== 'object' || value === null) return false;
-  const { seq, tick, speed, points, partial, retimed, route, extended } = value as Record<
+  const { seq, tick, speed, points, partial, retimed, route, extended, ride } = value as Record<
     string,
     unknown
   >;
@@ -268,6 +268,8 @@ export function isPathMessage(value: unknown): value is PathMessage {
     // M4.15 (ADR 0048): the final destination of a long walk, and the next leg of a running one.
     (route === undefined || isPathRoute(route)) &&
     (extended === undefined || typeof extended === 'boolean') &&
+    // P1 (ADR 0095): the current of a gully carries the character.
+    (ride === undefined || typeof ride === 'boolean') &&
     typeof tick === 'number' &&
     typeof speed === 'number' &&
     Number.isFinite(speed) &&

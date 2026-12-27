@@ -1,11 +1,14 @@
 // The real server code with storage in memory and the real content, for the tools of the touch control only
 // (docs/touch-tools.md). Started by `lab.mjs` through tsx; nothing of it is kept after the end.
 //
-// Beside the game it listens on a control port: POST a body of JavaScript, it runs with `lab` and answers JSON.
+// Beside the game it listens on a control port: POST a body of JavaScript, it runs with `lab` and answers JSON. Any
+// page open in a browser of this Mac can reach the port, so it hears only who knows the token of this start.
 import http from 'node:http';
 
 const tree = process.env.LAB_TREE;
 const port = Number(process.env.LAB_PORT);
+const controlToken = process.env.LAB_TOKEN;
+if (!controlToken) throw new Error('LAB_TOKEN is missing: start the lab with lab.mjs');
 const src = `${tree}/apps/server/src`;
 const { createGameServer } = await import(`${src}/app.ts`);
 const { loadContent, startZoneId } = await import(`${src}/content.ts`);
@@ -123,6 +126,8 @@ const server = createGameServer({
     .set(tokensOf.EVENT_STORE, store.createMemoryEventRepository()),
   eventsPollIntervalS: 0,
   eventsScheduleEnabled: false,
+  // P1: the sea, the day and the walkers this many seconds ahead, so nobody waits for the water.
+  worldClockOffsetS: Number(process.env.WORLD_CLOCK_OFFSET_S ?? 0),
   pingDb: () => Promise.resolve(true),
   gracefulShutdown: false,
   api: {
@@ -240,6 +245,11 @@ const lab = {
 const AsyncFunction = (async () => {}).constructor;
 http
   .createServer(async (request, response) => {
+    if (request.headers['x-lab-token'] !== controlToken) {
+      // Before a byte of the body is read; the connection goes with it.
+      response.writeHead(403, { connection: 'close' }).end();
+      return;
+    }
     let body = '';
     for await (const chunk of request) body += chunk;
     try {

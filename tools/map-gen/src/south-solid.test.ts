@@ -19,13 +19,13 @@ import {
   type GeneratedMap,
 } from './index';
 import { doorOf } from './south-dressing';
-import { standingCells } from './solid-testing';
+import { standingCells, tideProps } from './solid-testing';
 import { SOLID_RADII, solidCells, solidFootprint } from './south-solid';
 
 let generated: GeneratedMap;
 beforeAll(() => {
   generated = generateGreenhollow();
-}, 120_000);
+});
 
 const groundAt = (index: number) => GROUND_TYPES[generated.canvas.ground[index] as number];
 const at = (index: number) => ({
@@ -39,7 +39,7 @@ describe('walkability audit: the ground of the coast', () => {
     const stands = standingCells(
       canvas,
       [...world.scatter, ...south.scatter],
-      [...world.props, ...south.props, ...totems, ...ashCamps],
+      [...world.props, ...south.props, ...tideProps(generated), ...totems, ...ashCamps],
     );
     const visible = new Set(['water', 'rock']);
     const walls: string[] = [];
@@ -107,7 +107,7 @@ describe('walkability audit: the goods of the town', () => {
     const doors = [...TOWN_SPECIAL, ...TOWN_HOUSES].map(doorOf);
     let solid = 0;
     let open = 0;
-    for (const prop of south.props) {
+    for (const prop of [...south.props, ...south.tideProps]) {
       if (!solidFootprint(prop) && SOLID_RADII[prop.model] === undefined) continue;
       for (const index of solidCells({ canvas }, prop)) {
         const p = at(index);

@@ -21,7 +21,7 @@
  */
 import type { NpcGuideEntry, WorldGuide, WorldGuideArea, ZoneScene } from '@ronnage/content-schema';
 import type { ZoneInfo } from '@ronnage/protocol';
-import type { QuestMarkKind } from '@ronnage/shared';
+import { openGullies, type QuestMarkKind } from '@ronnage/shared';
 import type { Translate } from '../../i18n/translator';
 import { primaryKeyText } from '../../input/keymap';
 import { totemsOf, type FameTotem } from '../../fame/totems';
@@ -29,6 +29,7 @@ import { bakedNpcGuide, npcsOfZone, placed } from '../../npc/npc-guide';
 import type { WalkerSource } from '../../npc/walkers';
 import type { ClientSettings, InterfaceSettings, SettingsStore } from '../../settings';
 import { MINIMAP_ZOOM_RADII_M } from '../../settings/settings-schema';
+import { bakedTideGuide } from '../../tide/tide-now';
 import { isFrameDue } from '../../util/frame-pace';
 import {
   createWorldAtlas,
@@ -42,7 +43,7 @@ import { isWaystoneKnown, nearestCompassWaystone } from '../atlas/atlas-model';
 import { el, type Screen } from '../dom';
 import type { AtlasThumbnailSource, QuestStore, QuestTarget } from '../../quests/contracts';
 import { shownMetres } from '../../quests/quest-target';
-import { archToward, behindArch, sideOf } from '../../quests/quest-ways';
+import { atlasArch, sideOf } from '../../quests/quest-ways';
 import { createAtlasThumbnail, type ThumbnailHandle } from '../atlas/atlas-thumbnail';
 import type { OverlayHandle, OverlayHost } from '../overlay';
 import { createAreaBannerView } from './area-banner-view';
@@ -64,8 +65,9 @@ import {
   type MarkEntity,
 } from './marks';
 import { leadsToEvent, metresToEvent, type EventPlace } from './event-places';
+import type { FindPlace } from './find-draw';
 import type { PortalPlace } from './portal-draw';
-import { createMinimapView } from './minimap-view';
+import { createMinimapView, type TideLine } from './minimap-view';
 import { NavModel } from './nav-model';
 import {
   huntPlaces,
@@ -201,10 +203,14 @@ export interface NavHud extends Screen {
   setTravelRest(rest: { readonly seconds: number; readonly share: number } | null): void;
   /** M6.5: where the people who walk are now (feature `walkers`); without it everybody stands where the guide says. */
   setWalkers(source: Pick<WalkerSource, 'placeOf'> | null): void;
-  /** R2.3: the step of an event that runs and its open fires (feature `event-chains`); empty = nothing goes on. */
-  setEvents(places: readonly EventPlace[]): void;
+  /** R2.3: the step of an event that runs and its open fires (feature `event-chains`); empty = nothing goes on. `source` = who else shows one (Pan domácí while he is at home). */
+  setEvents(places: readonly EventPlace[], source?: string): void;
   /** R2.4: the open portals of the zone (feature `portals`); only the atlas marks them. */
   setPortals(places: readonly PortalPlace[]): void;
+  /** P1: what the sea does now (feature `tide`); shown under the minimap while the character is in its land. */
+  setTide(line: TideLine | null): void;
+  /** P1: where today's find of the ebb lies (feature `finds`), null = nowhere. */
+  setFind(place: FindPlace | null): void;
   /** M6.2: the world atlas of the current zone (null before its scene is loaded). */
   readonly atlas: WorldAtlas | null;
   /**
@@ -226,6 +232,10 @@ export const ARRIVAL_BANNER_MS = 700;
 const ATLAS_PEOPLE_MS = 500;
 /** Fastest minimap redraw while the camera turns in rotating mode. */
 export const MINIMAP_TURN_MS = 33;
+
+/** P1: the land of the tide, and how long its line stays after the last step in it (ms): its edge runs in steps of 8 m along the coast. */
+const TIDE_BIOME = 'tide_flats';
+const TIDE_STAYS_MS = 3_000;
 
 const NO_GOALS: QuestGoals = { first: null, next: null };
 
@@ -291,7 +301,12 @@ export function createNavHud(options: NavHudOptions): NavHud {
     return source ? placed(people, (npcId) => source.placeOf(npcId)) : people;
   };
   let events: readonly EventPlace[] = [];
+  /** Who has something to show, by its own name. */
+  const eventsOf = new Map<string, readonly EventPlace[]>();
   let portals: readonly PortalPlace[] = [];
+  let tideLine: TideLine | null = null;
+  let tideLandAt = Number.NEGATIVE_INFINITY;
+  let find: FindPlace | null = null;
   let atlasPeopleAt = Number.NEGATIVE_INFINITY;
   /** ADR 0065: the totems of the hall of fame of the zone (its map says where). */
   let totems: readonly FameTotem[] = [];
@@ -384,9 +399,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
     if (!quests || !atlas) return;
     const pose = source.selfPose();
     atlasSide = sideOf(model.zoneGuide, pose);
-    // Only what lies up there moves to the arch: from up there the open land keeps all its marks.
-    const archTo = (goal: { x: number; z: number }) =>
-      pose && behindArch(model.zoneGuide, goal) ? archToward(model.zoneGuide, pose, goal) : null;
+    const archTo = (goal: { x: number; z: number }) => atlasArch(model.zoneGuide, pose, goal);
     atlas.setQuests({
       people: people.flatMap(({ id }) => {
         const mark = quests.markOf(id);
@@ -431,6 +444,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
       if (metres > 0)
         markers.push({ id: 'event', x: event.x, z: event.z, metres: shownMetres(metres) });
     }
+    if (find?.near) markers.push({ id: 'find', x: find.x, z: find.z });
     const targetId = source.targetId();
     const target = targetId === null ? null : findEntity(targetId);
     if (target && !target.dead) markers.push({ id: 'target', x: target.x, z: target.z });
@@ -470,6 +484,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
           goal: goals.next,
           rares: quests ? rareSightings(quests) : [],
           events,
+          find,
           waystones: (model.zoneGuide.waystones ?? []).map((stone) => ({
             id: stone.id,
             x: stone.x,
@@ -583,6 +598,8 @@ export function createNavHud(options: NavHudOptions): NavHud {
     }
     if (entered) areaBeforeJump = null;
     updateAreaLabel();
+    if (tideLine && pose && model.biomeAt(pose.x, pose.z) === TIDE_BIOME) tideLandAt = time;
+    minimap.setTide(time - tideLandAt < TIDE_STAYS_MS ? tideLine : null);
     updateGoal(pose);
     updateCompass(pose, bearing);
     drawMinimap(pose, bearing);
@@ -684,6 +701,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
       t,
       fog: model.shownFog,
       zoneNameKey: zone.nameKey,
+      gullies: openGullies(bakedTideGuide()?.zones[zone.id]?.gullies ?? []),
       conBands: model.conBands,
       mapKey: mapKeyText(),
       isMapKey: (code) => settings.get().controls.bindings.map.includes(code),
@@ -703,6 +721,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
     atlas = created;
     if (events.length > 0) created.setEvents(events);
     if (portals.length > 0) created.setPortals(portals);
+    if (find) created.setFind(find);
     showQuestsInAtlas();
     void created.ready.then(() => {
       if (atlas !== created || destroyed) return;
@@ -844,17 +863,32 @@ export function createNavHud(options: NavHudOptions): NavHud {
       lastTick = Number.NEGATIVE_INFINITY;
       schedule();
     },
-    setEvents(places) {
-      events = places;
-      const step = places.find(({ kind }) => kind === 'step');
+    setEvents(places, source = 'chain') {
+      eventsOf.set(source, places);
+      // The step of a chain goes before anybody else's mark: the compass shows one.
+      events = [
+        ...(eventsOf.get('chain') ?? []),
+        ...[...eventsOf].flatMap(([from, own]) => (from === 'chain' ? [] : own)),
+      ];
+      const step = events.find(({ kind }) => kind === 'step');
       if (step) compass.setMarkerTitle('event', step.label);
-      atlas?.setEvents(places);
+      atlas?.setEvents(events);
       lastTick = Number.NEGATIVE_INFINITY;
       schedule();
     },
     setPortals(places) {
       portals = places;
       atlas?.setPortals(places);
+    },
+    setTide(line) {
+      tideLine = line;
+    },
+    setFind(place) {
+      find = place;
+      compass.setMarkerTitle('find', place?.label ?? '');
+      atlas?.setFind(place);
+      lastTick = Number.NEGATIVE_INFINITY;
+      schedule();
     },
     setMapRights(rights) {
       mapRights = rights;

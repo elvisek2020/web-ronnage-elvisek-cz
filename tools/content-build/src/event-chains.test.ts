@@ -93,7 +93,7 @@ const CHAIN = `
         patrols: [{ mobs: [{ mob: mob.ashen_whelp, count: 2 }], spawn: { center: { x: 801, z: 655 }, radius: 3 } }]
 `;
 /** Place of the stand-in among all chains. */
-const OWN = 2;
+const OWN = 3;
 const QUEST = `
 quests:
   - id: quest.test_event
@@ -155,6 +155,7 @@ describe('chains of events in the content', () => {
     const { bundle } = result;
     expect(eventGuideOf(bundle.events).map(({ id, steps }) => [id, steps.length])).toEqual([
       ['event.foreign_fire', 3],
+      ['event.high_water', 3], // P5
       ['event.fire_drill', 1],
       ['event.test_fire', 3],
     ]);

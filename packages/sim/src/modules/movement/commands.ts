@@ -3,6 +3,7 @@ import type { CommandHandler, CommandResult } from '../../core';
 import { endSteering, planMove, resetSteering, resolveMover, stopWalking } from './api';
 import { Immobile, MoveHold, MovePath, Steer } from './components';
 import { isDashing } from './dash';
+import { holdsAlongRide } from './ride';
 import {
   MOVEMENT_COMMANDS,
   MOVEMENT_ERRORS,
@@ -87,6 +88,7 @@ export const stopCommand: CommandHandler<StopPayload> = {
  * 5c. R2.2: the same while the entity runs a `dash`, accepted: the intent is stored as ended (`superseded`), nothing else
  *    happens. Keys held down during the half second of a run (a turn of the camera is a new intent) would break it otherwise;
  *    a click or a stop still does;
+ * 5d. P1: the same while a current carries the entity and the angle points along it (`holdsAlongRide`), beyond that it is step 6 and the ride ends;
  * 6. a new `seq` with an angle: a running path stops (`movement.stopped {reason: 'steered'}`), the
  *    intent becomes active (steps restart at 0) and `movement.steer_started` is emitted when the
  *    entity was not steering before; `movement.steer_intent` is emitted for every such intent
@@ -139,8 +141,11 @@ export const steerCommand: CommandHandler<SteerPayload> = {
       world.add(entity, Steer, { ...standing, ended: 'immobile' });
       return reject(MOVEMENT_ERRORS.held);
     }
-    // 5c. a run of a skill
-    if (isDashing(world, entity)) {
+    // 5c. a run of a skill, 5d. a stick held along the current that carries the entity
+    if (
+      isDashing(world, entity) ||
+      holdsAlongRide(ctx, world.get(entity, MovePath), mover.position, angle)
+    ) {
       world.add(entity, Steer, { ...standing, ended: 'superseded' });
       return { ok: true };
     }

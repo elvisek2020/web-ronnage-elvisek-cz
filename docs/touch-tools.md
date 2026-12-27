@@ -13,6 +13,8 @@ Nejsou součástí CI ani `pnpm check`, nic neinstalují a nemají vlastní záv
 
 Oba spouštějí tutéž hru (`tools/touch-check/lab/`): klienta z Vite a skutečný kód serveru s úložištěm v paměti, jen na `127.0.0.1`. Účet
 s postavou si vyrobí samy, po skončení nic nezůstane. Databáze ani Docker nejsou potřeba. Porty začínají na 5870 (`--port`).
+Řídicí port laboratoře i `hub.mjs` poslouchají jen toho, kdo zná náhodný klíč tohoto spuštění (jinak 403): na `127.0.0.1` dosáhne i cizí stránka otevřená v prohlížeči.
+Proto se `server.mjs` pouští jen přes `lab.mjs` a mluví se s ním přes `lab.control`.
 
 ## `tools/touch-check`
 
@@ -26,10 +28,11 @@ node tools/touch-check/check.mjs --strict                     # skončí chybou,
 - **Rozměry** `13` (1373 × 889), `13-home` (ikona na ploše), `11` (Safari s víc kartami), `11-air`, `mini`, `portrait`. S `--mouse` 1920, 1440, 1280, 1024.
 - **Obrazovky před světem** `login`, `register`, `title`, `news`, `about`, `logout`, `lobby`, `delete`, `create`.
 - **Okna** `hud`, `bag` (`-thing`, `-worn`, `-destroy`), `skills`, `quests`, `map`, `menu`, `settings` (`-audio`, `-interface`, `-controls`, `-camera`), `feedback`,
-  `answer` (R3: půjčená odpověď na liště i pod palcem), `staff` (karta správce, jen jmenovitě přes `--scenes`), `talk`, `offer`, `shop` (`-sale`), `chest` (`-thing`, `-gold`), `stone`, `fame`, `map-stone`, `quests-task`. Nové okno = řádek v tabulce `WORLD` (`check.mjs`); kam nejde dojít, tam postavu
+  `answer` (R3: půjčená odpověď na liště i pod palcem), `staff` (karta správce, jen jmenovitě přes `--scenes`), `talk`, `offer`, `shop` (`-sale`), `chest` (`-thing`, `-gold`), `stone`, `fame`, `finds` (police v Brodci), `map-stone`, `quests-task`. Nové okno = řádek v tabulce `WORLD` (`check.mjs`); kam nejde dojít, tam postavu
   přenese `goTo` (`lab.move`).
 - Boti: server laboratoře má i jejich plán (`lab.bots`), služba `apps/bots` se k němu připojí, když dostane `LAB_BOTS_TOKEN` (vnitřní rozhraní na portu + 3).
   `lab.staff(id, 'admin')` = admin místo GM.
+- Moře (P1): `WORLD_CLOCK_OFFSET_S` v prostředí nástroje posune čas světa, takže se na vodu nečeká (jeden příliv má 1 488 s).
 - U každého vypíše ovládací prvky, které prstu nedají 44 × 44 px (měří se skutečné místo, ne kresba), prvky mimo stránku, zakryté prvky
   a texty, které mluví o klávese nebo myši. Co už o rozměru řekl, neopakuje, jen spočítá.
 - `--safe 20` okraj, který si iPad dole nechává; Chrome sám žádný nemá, proto se do stránky ve světě vloží (0 = bez něj).

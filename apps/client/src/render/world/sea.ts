@@ -9,6 +9,7 @@
  *   map that stand in the sea (`sea-rocks.ts`);
  * - `low`: the plain sea of the zone (`createPlainWaterMaterial`), opaque out here, tucked under the
  *   last metres of the water inside; no islands (its fog ends before them).
+ * - P1: where the sides of the zone are open sea too (`seaSidesOf`), two sheets beside it and islands nearer to the old shore.
  * Geometry is pure and deterministic (tested). Nothing is built for a zone without a sea.
  */
 import type { MapProp } from '@ronnage/content-schema';
@@ -29,9 +30,11 @@ import {
   SEA_SHORE_CAP_M,
   seaFieldOf,
   seaLevelOf,
+  seaSidesOf,
   seaVertex,
   type SeaField,
   type SeaOpening,
+  type SeaSides,
 } from './sea-field';
 import { cragOf, createSeaRocks, seaIslands, seaNeedles } from './sea-rocks';
 import { createSurfSplash } from './surf-splash';
@@ -66,6 +69,27 @@ const SEA_RADII: readonly number[] = [
 ];
 /** A camera farther than this from the zone edge never sees the sea (ridge and fog hide it) (m). */
 const SEA_VIEW_M = 950;
+/** P1: distances of the columns of a side sheet from the zone edge (m), its rows, and how far north of the open side it begins. */
+const SIDE_COLUMNS: readonly number[] = [
+  0,
+  8,
+  20,
+  40,
+  70,
+  110,
+  170,
+  260,
+  400,
+  620,
+  950,
+  1400,
+  SEA_REACH_M,
+];
+const SIDE_ROWS = 36;
+const SIDE_LEAD_M = 22;
+/** P1: so much nearer than the edge of a zone with open sides stand the islands and the needles, or nobody would see them from the old shore (m). */
+const SIDES_ISLANDS_M = 256;
+const SIDES_NEEDLES_M = 120;
 /** Flow speed without a render catalog, like the world scene's water layer (m/s). */
 const FLOW_MPS = 0.12;
 /**
@@ -85,18 +109,21 @@ export interface SeaArrays {
 
 /**
  * Half disc of the sea south of the zone edge at height `level`: its straight side lies exactly on
- * the edge (z = `depth`), where the vertices carry the attributes of the water inside. Pure.
+ * the edge (z = `depth`), where the vertices carry the attributes of the water inside. P1: `sides` adds a
+ * sheet west and east of the zone, each beginning on its edge. Pure.
  */
 export function buildSeaArrays(
   depth: number,
   openings: readonly SeaOpening[],
   level: number,
   field: SeaField | null,
+  sides: (SeaSides & { readonly width: number }) | null = null,
 ): SeaArrays {
   const from = Math.min(...openings.map((opening) => opening.from));
   const to = Math.max(...openings.map((opening) => opening.to));
   const middle = (from + to) / 2;
-  const count = 1 + (SEA_RAYS + 1) * SEA_RADII.length;
+  const disc = 1 + (SEA_RAYS + 1) * SEA_RADII.length;
+  const count = disc + (sides ? 2 * SIDE_ROWS * SIDE_COLUMNS.length : 0);
   const positions = new Float32Array(count * 3);
   const depths = new Float32Array(count).fill(1);
   const flows = new Float32Array(count * 3);
@@ -138,6 +165,34 @@ export function buildSeaArrays(
       index.push(a, a + 1, b, a + 1, b + 1, b);
     }
   }
+  if (sides) {
+    const north = Math.max(0, sides.fromZ - SIDE_LEAD_M);
+    const across = SIDE_COLUMNS.length;
+    [-1, 1].forEach((side, s) => {
+      const first = disc + s * SIDE_ROWS * across;
+      const edgeX = side < 0 ? 0 : sides.width;
+      for (let j = 0; j < SIDE_ROWS; j++) {
+        const z = north + ((depth - north) * j) / (SIDE_ROWS - 1);
+        SIDE_COLUMNS.forEach((out, i) => {
+          const v = first + j * across + i;
+          put(v, edgeX + side * out, z);
+          if (field) {
+            seaVertex(
+              field,
+              Math.round(edgeX / field.cellSize),
+              Math.round(z / field.cellSize),
+              edge,
+            );
+            seas[v * 3 + 1] = Math.min(edge[1] + out, SEA_SHORE_CAP_M);
+          }
+          if (j + 1 === SIDE_ROWS || i + 1 === across) return;
+          const [a, b, c, d] = [v, v + 1, v + across, v + across + 1];
+          if (side < 0) index.push(a, b, c, b, d, c);
+          else index.push(a, c, b, b, c, d);
+        });
+      }
+    });
+  }
   return { positions, depths, flows, seas, index: Uint16Array.from(index) };
 }
 
@@ -160,12 +215,21 @@ export function createSea(
   rockProps: readonly MapProp[] = [],
 ): SeaLayer | null {
   if (openings.length === 0) return null;
-  const { rows, cellSize } = heights.ground;
+  const { cols, rows, cellSize } = heights.ground;
   const depth = rows * cellSize;
+  const sides = seaSidesOf(heights.ground);
+  /** The old shore, from where the sea is looked at, lies this much farther from the edge. */
+  const deeper = sides ? depth - sides.fromZ : 0;
   const level = seaLevelOf(heights.waterLevelAt, heights.ground, openings);
   const group = new Group();
   group.name = 'sea';
-  const arrays = buildSeaArrays(depth, openings, level, seaFieldOf(heights.ground));
+  const arrays = buildSeaArrays(
+    depth,
+    openings,
+    level,
+    seaFieldOf(heights.ground),
+    sides && { ...sides, width: cols * cellSize },
+  );
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(arrays.positions, 3));
   const normals = new Float32Array(arrays.positions.length);
@@ -182,8 +246,9 @@ export function createSea(
   surface.renderOrder = 1;
   group.add(surface);
   const mapCrags = rockProps.map(cragOf);
-  const crags = [...mapCrags, ...seaNeedles(depth, openings)];
-  const rocks = createSeaRocks(crags, seaIslands(depth, openings), level, uniforms);
+  const crags = [...mapCrags, ...seaNeedles(depth - (sides ? SIDES_NEEDLES_M : 0), openings)];
+  const islands = seaIslands(depth - (sides ? SIDES_ISLANDS_M : 0), openings);
+  const rocks = createSeaRocks(crags, islands, level, uniforms);
   group.add(rocks.group);
   const splash = createSurfSplash(mapCrags, level, uniforms);
   group.add(splash.points);
@@ -224,7 +289,7 @@ export function createSea(
       frozenTime = animated ? null : (frozenTime ?? uniforms.uTime.value);
     },
     update(camera) {
-      group.visible = depth - camera.z < SEA_VIEW_M;
+      group.visible = depth - camera.z < SEA_VIEW_M + deeper;
       splash.update();
       shader?.material.setTime(frozenTime ?? uniforms.uTime.value);
     },

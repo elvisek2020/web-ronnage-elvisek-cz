@@ -51,10 +51,10 @@ export interface TravelRest {
 
 /** What a `travel_state` changed. */
 export type TravelChange =
-  /** `portal` = through an arch, not to a stone (R2.4): it has words of its own. */
+  /** `portal` = through an arch, not to a stone (R2.4): it has words of its own, and so has a `boat` (P1). */
   | { kind: 'started'; to: string; name: string; portal?: true }
-  | { kind: 'arrived'; to: string | null; name: string | null; portal?: true }
-  | { kind: 'interrupted'; portal?: true }
+  | { kind: 'arrived'; to: string | null; name: string | null; portal?: true; boat?: true }
+  | { kind: 'interrupted'; portal?: true; boat?: true }
   | { kind: 'none' };
 
 export interface TravelChannel {
@@ -263,12 +263,16 @@ export class TravelModel {
       if (wasChannel?.to === message.to) return { kind: 'none' };
       return { kind: 'started', to: message.to, name, ...arch };
     }
+    const last = wasChannel?.to ?? this.lastTarget;
+    const isBoat = portal && this.zone.portals?.find(({ id }) => id === last)?.boat;
+    const boat = isBoat ? { boat: true as const } : {};
     this.channelValue = null;
     if (message.reason === 'arrived') {
-      const to = wasChannel?.to ?? this.lastTarget;
-      return { kind: 'arrived', to, name: this.goalName(to, portal), ...arch };
+      const to = last;
+      return { kind: 'arrived', to, name: this.goalName(to, portal), ...arch, ...boat };
     }
-    if (message.reason !== undefined && wasChannel) return { kind: 'interrupted', ...arch };
+    if (message.reason !== undefined && wasChannel)
+      return { kind: 'interrupted', ...arch, ...boat };
     return { kind: 'none' };
   }
 

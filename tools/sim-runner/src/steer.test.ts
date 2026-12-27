@@ -27,7 +27,7 @@ beforeAll(async () => {
   const result = await checkContent(CONTENT_DIR);
   if (!result.ok) throw new Error(`content invalid: ${JSON.stringify(result.issues.slice(0, 5))}`);
   content = result.bundle;
-}, 900_000);
+});
 
 function run(walkers: number, ticks: number, seed = 7, superFactor = 1) {
   const scenario = createSteerScenario({ content, seed, walkers, superFactor });

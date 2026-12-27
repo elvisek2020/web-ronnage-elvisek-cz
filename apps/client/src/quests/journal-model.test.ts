@@ -130,6 +130,18 @@ describe('window „Úkoly“ (M6.1)', () => {
     expect(chapterAfter(store, 'two', spell)).toBeNull();
   });
 
+  it('says where to go with a finished quest of the story that nobody follows', () => {
+    const { store } = open({
+      done: ['quest.hello'],
+      active: [entry('quest.wolves', { stage: 1, counts: { b: 3, c: 2 } })],
+    });
+    expect(store.isReady('quest.wolves')).toBe(true);
+    const hint = storyHint(store);
+    expect(hint?.kind === 'quest' && storyHintLines(hint, store, spell).step).toBe(
+      'ui.quests.turn_in(npc.guard.name)',
+    );
+  });
+
   it('cuts the map around the target and the character, inside the zone', () => {
     const zone = { widthM: 1024, depthM: 1024 };
     const target = { x: 500, z: 500, radius: 20 };

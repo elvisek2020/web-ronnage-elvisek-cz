@@ -19,7 +19,7 @@ import {
   type GeneratedMap,
   type Point,
 } from './index';
-import { blockedBeforeRimHills, inChangedLand, lampCells } from './solid-testing';
+import { beforeTide, blockedBeforeRimHills, inChangedLand, lampCells } from './solid-testing';
 
 /** Release 20261226.1030 (its whole zone, the coast too) with `CHANGED_LAND` blanked. */
 const BEFORE = {
@@ -49,19 +49,20 @@ beforeAll(async () => {
   if (!result.ok) throw new Error(JSON.stringify(result.issues.slice(0, 5)));
   content = result.bundle;
   zone = content.zones['zone.greenhollow']!;
-}, 180_000);
+});
 
 /** The old lamp on the top came later (R3, ./watch-top.test.ts): its four cells are open again. */
-const withoutLamp = (): Uint8Array => {
+const withoutLamp = (cells: Uint8Array): Uint8Array => {
   const { canvas, watchTop } = generated;
-  const blocked = canvas.blocked.slice();
+  const blocked = cells.slice();
   for (const index of lampCells(canvas, watchTop)) blocked[index] = 0;
   return blocked;
 };
 
 describe('what changed', () => {
   it('lies in the listed rectangles: every other cell and height of the whole zone is the one of the release before', () => {
-    const { canvas, south } = generated;
+    // P1 let the sea fall dry in the south: ./solid-testing puts it back (./coast-frozen.test.ts holds what changed).
+    const { samples, ...land } = beforeTide(generated);
     const cut = (cells: Uint8Array) => {
       const out = Uint8Array.from(cells);
       for (let index = 0; index < out.length; index++) {
@@ -70,7 +71,7 @@ describe('what changed', () => {
       }
       return sha256(out);
     };
-    const { samples, cols } = south.field;
+    const { cols } = generated.south.field;
     const heights = new Uint8Array(samples.length * 2);
     // The volcano stands on the land of that release (./volcano.test.ts); here the land under it is asked.
     const { grid, walked } = generated.heights;
@@ -82,16 +83,16 @@ describe('what changed', () => {
       heights[2 * k + 1] = inside ? 255 : value >>> 8;
     });
     expect({
-      ground: cut(canvas.ground),
-      blocked: cut(withoutLamp()),
-      biome: cut(canvas.biome),
+      ground: cut(land.ground),
+      blocked: cut(withoutLamp(land.blocked)),
+      biome: cut(land.biome),
       heights: sha256(heights),
     }).toEqual(BEFORE);
   });
 
   it('closes no open ground but under a few new trunks, two metres from open ground', () => {
     const { canvas, world } = generated;
-    const blocked = withoutLamp();
+    const blocked = withoutLamp(canvas.blocked);
     let opened = 0;
     const closed: string[] = [];
     let trunks = 0;

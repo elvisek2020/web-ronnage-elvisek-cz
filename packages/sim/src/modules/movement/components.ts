@@ -35,6 +35,8 @@ export interface MovePath {
   route?: PathRoute;
   /** R2.1: a straight run of a skill (`dash`), no wish to walk: an auto-attack survives it and waits for its end. */
   dash?: true;
+  /** P1 (ADR 0095): the current of a gully carries the entity along it (module `tide`), always with `fixedSpeed`; `path.ride` tells the owner. */
+  ride?: true;
 }
 
 /** M4.15: the not yet planned rest of a walk (docs/modules/movement.md, „Dlouhé cesty“). */
@@ -87,6 +89,17 @@ export interface Immobile {
 }
 
 export const Immobile = defineComponent<Immobile>('movement.immobile');
+
+/**
+ * P4 (docs/milestones/T2.md §4.2, `encounter.stands`): something that is no walker at all: it takes no step and never turns to anybody, whatever strikes it
+ * and whatever it does. No `Immobile`: whoever that holds cannot act and is spared, this one fights. Put on once, by `encounters`.
+ */
+export interface Planted {
+  /** Module id that set it. */
+  by: string;
+}
+
+export const Planted = defineComponent<Planted>('movement.planted');
 
 /**
  * M4.9 (ADR 0025 addendum, docs/milestones/M4.9.md §4.1): the entity is held in place by game

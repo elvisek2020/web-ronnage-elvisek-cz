@@ -19,7 +19,7 @@ import {
   type EventsContent,
 } from '@ronnage/content-schema';
 import { EVENT_LIMITS, EventIdSchema } from '@ronnage/protocol';
-import { clampXpFactor } from '@ronnage/shared';
+import { clampXpFactor, mayStartNow, tideAt, untilMomentMs } from '@ronnage/shared';
 import { nextInvasion, scheduledXpBoostAt } from '../events/schedule';
 import {
   EVENT_HISTORY_MAX_LIMIT,
@@ -29,7 +29,7 @@ import {
   type EventRequestRecord,
   type EventRunRecord,
 } from '../events/types';
-import { isoSecond, localTime } from './maintenance-command';
+import { formatDuration, isoSecond, localTime } from './maintenance-command';
 import { safeErrorMessage } from './moderation-command';
 import { parseIntInRange, terminalSafe, terminalSafeJson } from './reports-command';
 
@@ -64,7 +64,8 @@ Commands:
 Options of start/stop/xp: --wait S (default ${DEFAULT_WAIT_S}, 0 = do not wait, max ${MAX_WAIT_S}), --json
 Global option: --operator <label>  stored as cli:<label> in requested_by (default: cli)
 Environment: DATABASE_URL (default postgres://ronnage:ronnage@localhost:5432/ronnage),
-  CONTENT_BUNDLE (default content/dist/content.bundle.json; names, bounds and the schedule).
+  CONTENT_BUNDLE (default content/dist/content.bundle.json; names, bounds, the schedule and the tide),
+  WORLD_CLOCK_OFFSET_S (like the server: how long a chain waits for its window of the tide).
 The running server applies a request within EVENTS_POLL_INTERVAL_S (default 5 s); a request older
 than 120 s when the server sees it is answered "expired".
 Exit codes: 0 ok, 1 error / refused / no answer in time, 2 usage (also an unknown event id or a
@@ -106,10 +107,12 @@ export type EventsParseResult =
 export interface EventsCliDeps {
   readonly repository: EventRepository;
   /**
-   * The content bundle (only `events` is read); null/undefined = unreadable: names, the schedule
+   * The content bundle (only `events` and the tides of `zones` are read); null/undefined = unreadable: names, the schedule
    * and pre-validation of `start`/`xp` are skipped (the server validates anyway).
    */
-  readonly content?: Pick<ContentBundle, 'events'> | null;
+  readonly content?: (Pick<ContentBundle, 'events'> & Partial<Pick<ContentBundle, 'zones'>>) | null;
+  /** P5: how far the time of the world is ahead of `now` (WORLD_CLOCK_OFFSET_S of the environment, like the server). Default 0. */
+  readonly worldClockOffsetMs?: number;
   /** Wall clock in epoch ms. */
   readonly now: () => number;
   readonly out: (text: string) => void;
@@ -350,10 +353,36 @@ export function formatEventHistory(runs: readonly EventRunRecord[]): string {
   return [line(header), ...rows.map(line)].join('\n') + '\n';
 }
 
+/** Whether a chain may start by itself now as far as the sea is concerned, and for how long yet; else how long it has to wait. */
+interface TideWindow {
+  readonly chainId: string;
+  readonly isOpen: boolean;
+  readonly ms: number;
+}
+
+function tideWindowsOf({ content, now, worldClockOffsetMs = 0 }: EventsCliDeps): TideWindow[] {
+  return (content?.events?.chains ?? []).flatMap((chain) => {
+    const tide = content?.zones?.[chain.zone]?.tide;
+    if (!chain.start_tide || !tide) return [];
+    const { phase, from_s, to_s } = chain.start_tide;
+    const sea = tideAt(tide, now() + worldClockOffsetMs);
+    const isOpen = mayStartNow(chain, sea);
+    const ms = untilMomentMs(tide, sea, { phase, after_s: isOpen ? to_s : from_s });
+    return [{ chainId: chain.id, isOpen, ms }];
+  });
+}
+
+const windowText = ({ isOpen, ms }: TideWindow): string =>
+  isOpen
+    ? `its window of the tide is open for ${formatDuration(ms / 1000)}`
+    : `its window of the tide opens in ${formatDuration(ms / 1000)}`;
+
 interface StatusView {
   readonly invasion: EventRunRecord | null;
   /** R2.3: the stored state of every chain. */
   readonly chains: readonly EventChainRecord[];
+  /** P5: the windows of the chains that start with the tide (`start_tide`), in the order of the content. */
+  readonly tideWindows: readonly TideWindow[];
   readonly manual: EventRunRecord | null;
   /** The manual boost is open but its `endsAt` passed (the server closes it at its next poll). */
   readonly manualExpired: boolean;
@@ -392,6 +421,7 @@ async function statusView(deps: EventsCliDeps): Promise<StatusView> {
   return {
     invasion,
     chains: await deps.repository.chains(),
+    tideWindows: tideWindowsOf(deps),
     manual,
     manualExpired,
     scheduled,
@@ -406,7 +436,12 @@ async function statusView(deps: EventsCliDeps): Promise<StatusView> {
 }
 
 /** `chain event.x: step smoke since …`, `resting, aftermath …, no start before …`. */
-function chainLine(chain: EventChainRecord, nowMs: number, at: (ms: number) => string): string {
+function chainLine(
+  chain: EventChainRecord,
+  nowMs: number,
+  at: (ms: number) => string,
+  window?: TideWindow,
+): string {
   const { chainId, step, aftermath, nextAt, updatedAt } = chain;
   const name = `chain ${terminalSafe(chainId)}`;
   if (step !== null) return `${name}: step ${terminalSafe(step)} since ${isoSecond(updatedAt)}`;
@@ -417,7 +452,8 @@ function chainLine(chain: EventChainRecord, nowMs: number, at: (ms: number) => s
     (lasts
       ? `, aftermath ${terminalSafe(aftermath.id)} until ${at(aftermath.until.getTime())}`
       : '') +
-    (waits ? `, no start by itself before ${at(nextAt.getTime())}` : ', may start any time')
+    (waits ? `, no start by itself before ${at(nextAt.getTime())}` : '') +
+    (window ? `, ${windowText(window)}` : waits ? '' : ', may start any time')
   );
 }
 
@@ -430,7 +466,14 @@ function formatStatus(view: StatusView, timeZone?: string): string {
       : `invasion: open ${shortId(view.invasion.id)} ${terminalSafe(view.invasion.eventId)}, ` +
           `started by ${terminalSafe(view.invasion.startedBy)} at ${isoSecond(view.invasion.startedAt)}`,
   );
-  for (const chain of view.chains) lines.push(chainLine(chain, view.nowMs, at));
+  const windows = new Map(view.tideWindows.map((window) => [window.chainId, window]));
+  for (const chain of view.chains) {
+    lines.push(chainLine(chain, view.nowMs, at, windows.get(chain.chainId)));
+    windows.delete(chain.chainId);
+  }
+  for (const [chainId, window] of windows) {
+    lines.push(`chain ${terminalSafe(chainId)}: never started, ${windowText(window)}`);
+  }
   if (view.manual === null) {
     lines.push('manual xp boost: none');
   } else {
@@ -483,6 +526,7 @@ function statusToJson(view: StatusView): Record<string, unknown> {
       nextAt: isoOrNull(nextAt),
       updatedAt: updatedAt.toISOString(),
     })),
+    tideWindows: view.tideWindows,
     manualXpBoost:
       view.manual === null ? null : { ...runToJson(view.manual), expired: view.manualExpired },
     scheduledXpBoost:

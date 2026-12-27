@@ -25,7 +25,7 @@ import type {
   AccountRepository,
   EmailVerificationRepository,
 } from '../auth/types';
-import type { Logger } from '../logger';
+import { type Logger, loggableError } from '../logger';
 import type { ServerMetrics } from '../metrics';
 import { authenticatedAccountId, requireBearer } from './bearer';
 import { clientIp, clientRateLimitKey } from './client-ip';
@@ -194,7 +194,7 @@ export function mountAuthRoutes(router: Router, deps: AuthRouteDeps): void {
           await sender.trySend(result.account, 'register');
         } catch (err) {
           logger.error(
-            { err, accountId: result.account.id },
+            { err: loggableError(err), accountId: result.account.id },
             'registration: verification e-mail not sent',
           );
         }
@@ -219,7 +219,10 @@ export function mountAuthRoutes(router: Router, deps: AuthRouteDeps): void {
       if (await deps.emailVerifications.hasActiveToken(account.id, new Date(deps.now()))) return;
       await sender.trySend(account, trigger);
     } catch (err) {
-      logger.error({ err, accountId: account.id }, `${trigger}: verification e-mail not sent`);
+      logger.error(
+        { err: loggableError(err), accountId: account.id },
+        `${trigger}: verification e-mail not sent`,
+      );
     }
   }
 

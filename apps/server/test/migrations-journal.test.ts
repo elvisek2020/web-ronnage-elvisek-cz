@@ -66,6 +66,8 @@ describe('drizzle migration journal', () => {
       '0020_r2_3_event_chain',
       // R3: character.answer, character.answer_rank.
       '0021_r3_answers',
+      // P1: `character_discovery.kind` takes `find`.
+      '0022_p1_tide_finds',
     ]);
     // The local P1.2/M5 dev databases recorded 0008 with this `created_at`: 0009 must be later.
     expect(journal.entries[9]!.when).toBeGreaterThan(1797886772477);

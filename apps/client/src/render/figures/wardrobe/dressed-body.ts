@@ -31,7 +31,7 @@ export function dressKey({ body, parts, pieces }: DressedParts): string {
   return [
     body.assetId,
     ...parts.map(({ assetId }) => assetId),
-    ...pieces.map(({ piece, asset }) => `${piece.slot}:${asset}`),
+    ...pieces.map(({ piece, asset, dye = '' }) => `${piece.slot}:${asset}${dye}`),
   ].join('|');
 }
 
@@ -77,7 +77,10 @@ function shapeOf(person: DressedParts, cache: DressCache): DressedShape {
   const atlases = [...new Set(person.pieces.map(({ atlas }) => atlas))];
   const layers = [main, ...atlases.filter((atlas) => atlas !== main)].map((atlas): DressLayer => {
     const clothes = person.pieces.filter((entry) => entry.atlas === atlas);
-    const parts = [...clothes.map(({ piece }) => piece), ...(atlas === main ? head.parts : [])];
+    const parts = [
+      ...clothes.map(({ piece, dye }): DressPart => (dye ? { ...piece, dye } : piece)),
+      ...(atlas === main ? head.parts : []),
+    ];
     return { atlas, dress: joinDress(parts, rig) };
   });
   return { layers, heads: head.heads };

@@ -45,13 +45,37 @@ invasions:
       hold_s: 600
       # M4.16: by the level of the character: a little less XP than one daily contract (4.5 % of a level),
       # gold around 5 % of what the level earns by hunting (tools/sim-runner event-economy.test.ts) and
-      # always draughts of the right strength. Levels 1-20.
+      # always draughts of the right strength. Levels 1-23.
       by_level:
         xp_share: 0.04
         min_xp: 30
         sp_per_xp: 0.08
         gold:
-          [10, 12, 15, 20, 27, 36, 48, 60, 75, 95, 120, 145, 170, 195, 230, 280, 345, 400, 440, 440]
+          [
+            10,
+            12,
+            15,
+            20,
+            27,
+            36,
+            48,
+            60,
+            75,
+            95,
+            120,
+            145,
+            170,
+            195,
+            230,
+            280,
+            345,
+            400,
+            440,
+            440,
+            440,
+            440,
+            440,
+          ]
       # Not used while by_level is set (required by the schema): the fixed reward of M5.1.
       xp: 300
       sp: 30
@@ -154,7 +178,31 @@ chains:
             min_xp: 30
             sp_per_xp: 0.08
             gold:
-              [5, 6, 7, 10, 13, 18, 24, 30, 37, 47, 60, 72, 85, 97, 115, 140, 172, 200, 220, 220]
+              [
+                5,
+                6,
+                7,
+                10,
+                13,
+                18,
+                24,
+                30,
+                37,
+                47,
+                60,
+                72,
+                85,
+                97,
+                115,
+                140,
+                172,
+                200,
+                220,
+                220,
+                220,
+                220,
+                220,
+              ]
           # Not used while by_level is set (required by the schema).
           xp: 0
           sp: 0
@@ -231,6 +279,161 @@ chains:
           - {
               mobs: [{ mob: mob.raid_stoker, count: 1 }, { mob: mob.raid_brander, count: 1 }],
               spawn: { center: { x: 868, z: 780 }, radius: 2 },
+            }
+
+  # P5 "Velká voda" (docs/milestones/T2.md §3.5): the chain of the shoals. It starts in the minutes 4 to 6 of an ebb, so that holding out until the water lifts the
+  # boat lasts three to seven and a half minutes; whoever is late waits for the next tide. Can be played alone; the lamps and the bell are work for a weaker friend.
+  - id: event.high_water
+    name_key: event.high_water.name
+    zone: zone.greenhollow
+    start: lamps
+    presence: { area: tide_flats, stay_s: 120 }
+    start_tide: { phase: ebb, from_s: 240, to_s: 360 }
+    min_level: 20
+    # A friend of 4 lights a lamp and is paid by his own level; he neither starts it nor makes a step bigger.
+    helpers_from: 4
+    pause_s: 5400
+    # The contract of Háta (quests/shoals.yaml).
+    contract_pause_s: 300
+    resume: { announce_s: 30, max_age_s: 1200 }
+    result_s: 20
+    max_alive: 12
+    scale: { per_fighter: 0.7, max_fighters: 5, radius_m: 25 }
+    contribution: { heal_weight: 1, first_hit_points: 6, support_points: 8, object_points: 20 }
+    failure_share: 0.4
+    steps:
+      # On the ridge of the chain south of Brodec, more than 25 m from the houses.
+      lamps:
+        kind: douse
+        lights: true
+        name_key: event.high_water.lamps.name
+        notice_key: event.high_water.lamps.notice
+        place: { center: { x: 400, z: 1728 }, radius: 20 }
+        announce_s: 60
+        duration_s: 240
+        object:
+          id: tide_lamps
+          model: tide_lamp
+          points: [{ x: 401, z: 1710 }, { x: 384, z: 1738 }, { x: 416, z: 1738 }]
+          use_s: 3
+          use_radius_m: 3
+        guards:
+          radius: 2
+          mobs: [{ mob: mob.flood_lamplighter, count: 1 }, { mob: mob.flood_poler, count: 1 }]
+        relief: { after: 2, mobs: [{ mob: mob.flood_salter, count: 1 }] }
+        on_success: { step: stranded }
+        on_failure: { step: dragged }
+        # As a step of „Cizí oheň“, with draughts for a weaker friend as well.
+        reward: &sea_step_reward
+          min_share: 0.02
+          threshold_cap: 20
+          hold_s: 600
+          by_level:
+            xp_share: 0.025
+            min_xp: 30
+            sp_per_xp: 0.08
+            gold:
+              [
+                5,
+                6,
+                7,
+                10,
+                13,
+                18,
+                24,
+                30,
+                37,
+                47,
+                60,
+                72,
+                85,
+                97,
+                115,
+                140,
+                172,
+                200,
+                220,
+                220,
+                220,
+                220,
+                220,
+              ]
+          # Not used while by_level is set (required by the schema).
+          xp: 0
+          sp: 0
+          currency: 0
+          item_chance: 0.5
+          items:
+            - { item: item.healing_draught, weight: 3, qty: 1, levels: { max: 7 } }
+            - { item: item.mana_tonic, weight: 2, qty: 1, levels: { max: 7 } }
+            - { item: item.strong_healing_draught, weight: 3, qty: 1, levels: { min: 8, max: 13 } }
+            - { item: item.strong_mana_tonic, weight: 2, qty: 1, levels: { min: 8, max: 13 } }
+            - { item: item.grand_healing_draught, weight: 3, qty: 1, levels: { min: 14 } }
+            - { item: item.grand_mana_tonic, weight: 2, qty: 1, levels: { min: 14 } }
+      # The small boat that lies on the sand west of Brodec anyway. It floats 14:07 after the ebb began: 97 s into the rising water.
+      stranded:
+        kind: defend
+        name_key: event.high_water.stranded.name
+        notice_key: event.high_water.stranded.notice
+        place: { center: { x: 388, z: 1688 }, radius: 20 }
+        announce_s: 20
+        duration_s: 600
+        until: { phase: rising, after_s: 97 }
+        target: { x: 391, z: 1686 }
+        spawn: { center: { x: 348, z: 1712 }, radius: 3 }
+        waves:
+          - mobs: [{ mob: mob.flood_lamplighter, count: 2 }]
+          - mobs: [{ mob: mob.flood_poler, count: 2 }]
+          - mobs: [{ mob: mob.flood_lamplighter, count: 2 }, { mob: mob.flood_salter, count: 1 }]
+        wave_gap_s: 10
+        wave_interval_s: 70
+        breach: { mobs: 3, radius_m: 6, hold_s: 30 }
+        on_success: { aftermath: calm_water }
+        on_failure: { aftermath: murk }
+        reward: *sea_step_reward
+      # The track in the sand lasts until the flood is full.
+      dragged:
+        kind: hunt
+        name_key: event.high_water.dragged.name
+        notice_key: event.high_water.dragged.notice
+        place: { center: { x: 398, z: 1806 }, radius: 9 }
+        announce_s: 20
+        duration_s: 600
+        until: { phase: flood, after_s: 0 }
+        target: mob.flood_foreman
+        companions: [{ mob: mob.flood_lamplighter, count: 1 }, { mob: mob.flood_salter, count: 1 }]
+        spawn: { center: { x: 398, z: 1808 }, radius: 3 }
+        on_success: { aftermath: calm_water }
+        on_failure: { aftermath: murk }
+        reward: *sea_step_reward
+    aftermaths:
+      calm_water:
+        name_key: event.high_water.calm_water.name
+        notice_key: event.high_water.calm_water.notice
+        duration_s: 2700
+        look: lit
+        warning_more_s: 60
+        places: [{ center: { x: 400, z: 1700 }, radius: 90 }]
+        respawn: { band: vigil, keep_every: 2 }
+      # Pairs beside the ways, out of sight of whoever stays on the ridge. Nothing closes, nothing gets dearer.
+      murk:
+        name_key: event.high_water.murk.name
+        notice_key: event.high_water.murk.notice
+        duration_s: 1800
+        look: fog
+        places: [{ center: { x: 370, z: 1730 }, radius: 110 }]
+        patrols:
+          - {
+              mobs: [{ mob: mob.flood_lamplighter, count: 1 }, { mob: mob.flood_poler, count: 1 }],
+              spawn: { center: { x: 345, z: 1625 }, radius: 2 },
+            }
+          - {
+              mobs: [{ mob: mob.flood_lamplighter, count: 1 }, { mob: mob.flood_poler, count: 1 }],
+              spawn: { center: { x: 426, z: 1718 }, radius: 2 },
+            }
+          - {
+              mobs: [{ mob: mob.flood_lamplighter, count: 1 }, { mob: mob.flood_poler, count: 1 }],
+              spawn: { center: { x: 318, z: 1836 }, radius: 2 },
             }
 
   # "Cvičný oheň": one fire before the west gate of the camp U Hlásky with one whelp, for the staff, the E2E scenario `chain` and smoke

@@ -3,13 +3,15 @@
  * `abandon`, `use`) come from the messages of the same name; `restore`, `day_changed` and `cancel_use`
  * are the room's. The checks run in the order of the table there, the first failing one is the reason.
  */
-import { isContractId, QUEST_CONTENT_LIMITS } from '@ronnage/content-schema';
+import { FIND_OBJECT_ID, isContractId, QUEST_CONTENT_LIMITS } from '@ronnage/content-schema';
 import { contractsOfDay, isReady, requirementsMet, rewardChoice } from '@ronnage/shared';
 import { z } from 'zod';
 import type { CommandHandler, CommandResult, EntityId, SimContext } from '../../core';
 import { stopAutoAttack } from '../combat';
+import { areFindsKnown } from '../discovery';
 import { eventObjectFor, isEventObject } from '../events';
 import { bagCountOf } from '../inventory';
+import { isLamp } from '../lamps';
 import { LootApproach, LootDeferred } from '../loot';
 import { stopMoving, stopSteering } from '../movement';
 import { NpcApproach, npcSessionOf } from '../npc';
@@ -38,7 +40,7 @@ import {
   type QuestTurnInPayload,
   type QuestUsePayload,
 } from './types';
-import { dropUnneededUse, interruptUse, pointToUse } from './use';
+import { dropUnneededUse, findToUse, interruptUse, lampToUse, pointToUse } from './use';
 
 const OK: CommandResult = { ok: true };
 const reject = (reason: QuestsError): CommandResult => ({ ok: false, reason });
@@ -201,7 +203,14 @@ export const useCommand: CommandHandler<QuestUsePayload> = {
     const { quests } = content;
     // R2.3: an object of an event asks for no quest, so a log that is still closed does not matter.
     const ofEvent = isEventObject(ctx, objectId);
-    if (!quests || (!ofEvent && !openLogOf(world, entity))) {
+    // P1: nor does the find of the day; that one waits for the stored discoveries.
+    const ofFind = objectId === FIND_OBJECT_ID;
+    // P3: nor a lamp, which anybody may light at any level.
+    const ofLamp = isLamp(ctx, objectId);
+    const known = ofFind
+      ? areFindsKnown(ctx, entity)
+      : ofEvent || ofLamp || openLogOf(world, entity);
+    if (!quests || !known) {
       return reject(QUESTS_ERRORS.unavailable);
     }
     if (world.has(entity, Dead)) return reject(QUESTS_ERRORS.dead);
@@ -210,7 +219,13 @@ export const useCommand: CommandHandler<QuestUsePayload> = {
     if (world.has(entity, QuestUse) || isTravelling(world, entity) || castingOf(world, entity)) {
       return reject(QUESTS_ERRORS.busy);
     }
-    const use = ofEvent ? eventObjectFor(ctx, entity, objectId) : pointToUse(ctx, entity, objectId);
+    const use = ofFind
+      ? findToUse(ctx, entity)
+      : ofEvent
+        ? eventObjectFor(ctx, entity, objectId)
+        : ofLamp
+          ? lampToUse(ctx, entity, objectId)
+          : pointToUse(ctx, entity, objectId);
     if (use === null) return reject(QUESTS_ERRORS.not_needed);
     if (typeof use === 'string') return reject(use);
     const { point, useMs } = use;

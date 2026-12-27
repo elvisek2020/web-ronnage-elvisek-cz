@@ -4,6 +4,7 @@ id: dialogue.gatherer_tonka
 start:
   - { when: { first_visit: true }, node: first }
   - { when: { at_stop: road }, node: road }
+  - { when: { quest_done: quest.last_row }, node: pairs } # P4
   - { when: { quest_done: quest.ninth_voice }, node: after }
   - { node: again }
 nodes:
@@ -12,9 +13,19 @@ nodes:
     options: &hub
       - { id: finds, kind: goto, node: finds, text_key: npc_text.gatherer_tonka.q_finds }
       - { id: route, kind: goto, node: route, text_key: npc_text.gatherer_tonka.q_route }
+      # P3: whether the other half lies on the shelf in Brodec already is no condition, so the answer holds for both.
+      - {
+          id: chair,
+          kind: goto,
+          node: chair,
+          text_key: npc_text.gatherer_tonka.q_chair,
+          when: { quest_done: quest.light_that_walks },
+        }
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   road: { text_key: npc_text.gatherer_tonka.road, options: *hub }
   again: { text_key: npc_text.gatherer_tonka.again, options: *hub }
   after: { text_key: npc_text.gatherer_tonka.after, options: *hub }
   finds: { text_key: npc_text.gatherer_tonka.a_finds, options: *hub }
   route: { text_key: npc_text.gatherer_tonka.a_route, options: *hub }
+  pairs: { text_key: npc_text.gatherer_tonka.pairs, options: *hub }
+  chair: { text_key: npc_text.gatherer_tonka.a_chair, options: *hub }

@@ -36,7 +36,7 @@ beforeAll(async () => {
   if (!result.ok) throw new Error(JSON.stringify(result.issues.slice(0, 5)));
   content = result.bundle;
   zone = content.zones['zone.greenhollow']!;
-}, 120_000);
+});
 
 const metres = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 const people = () =>

@@ -242,6 +242,8 @@ export class ChestDesk {
   }
 
   choose(pick: ChestPick | null): void {
+    // Money lies only in the shared chest, so its line leads there from the own one.
+    if (pick?.side === 'gold') this.setTab('shared');
     this.pick = pick;
     this.note = null;
     if (pick?.side === 'gold') this.gold = 0;

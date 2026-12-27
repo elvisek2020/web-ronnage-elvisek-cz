@@ -22,7 +22,7 @@ import { VOLCANO } from './volcano';
 let map: GeneratedMap;
 beforeAll(() => {
   map = generateGreenhollow();
-}, 120_000);
+});
 
 const { x: CX, z: CZ, gap } = CAULDRON;
 /** Point `r` metres from the middle, `deg` degrees from the back (as in `volcanoLook`). */

@@ -20,8 +20,11 @@ import {
   type AppearanceRules,
 } from '@ronnage/shared';
 import type { RenderCatalog } from '../assets/catalog';
+import { multiplyColors } from './colors';
 import { wornKey, type WornPieces } from './wardrobe/pieces';
 import type { WornLook } from './wardrobe/worn-parts';
+
+export { multiplyColors };
 
 /** Default colours of a look without catalog data (match the pre-M4.3 figure). */
 export const DEFAULT_SKIN_COLOR = '#e2c29f';
@@ -31,6 +34,8 @@ export const DEFAULT_OUTFIT_TINT = '#ffffff';
 export interface GearPiece {
   readonly assetId: string;
   readonly mount: GearMount;
+  /** P2: colour over its painted one (`item.dye`, `#rrggbb`). */
+  readonly dye?: string;
 }
 
 export interface CharacterLook {
@@ -83,6 +88,8 @@ export function rulesOfCatalog(catalog: RenderCatalog): AppearanceRules {
 export interface EquippedGear {
   readonly weapon?: string | null;
   readonly offhand?: string | null;
+  /** P2: `item.dye` of what is in that hand. */
+  readonly dyes?: Readonly<Partial<Record<'weapon' | 'offhand', string>>>;
 }
 
 /**
@@ -95,12 +102,19 @@ export function equippedGearOf(
   offhand: string,
   catalog: ItemCatalog | null,
 ): EquippedGear {
-  const visualOf = (itemId: string): string | null | undefined => {
-    if (itemId === '') return null;
-    const entry = catalog && Object.hasOwn(catalog.items, itemId) ? catalog.items[itemId] : null;
-    return entry?.visual ?? undefined;
+  const entryOf = (itemId: string) =>
+    catalog && Object.hasOwn(catalog.items, itemId) ? catalog.items[itemId] : undefined;
+  const visualOf = (itemId: string) =>
+    itemId === '' ? null : (entryOf(itemId)?.visual ?? undefined);
+  const dyeOf = (itemId: string) => (entryOf(itemId)?.visual ? entryOf(itemId)?.dye : undefined);
+  const dyes = {
+    ...(dyeOf(weapon) ? { weapon: dyeOf(weapon) } : {}),
+    ...(dyeOf(offhand) ? { offhand: dyeOf(offhand) } : {}),
   };
-  return { weapon: visualOf(weapon), offhand: visualOf(offhand) };
+  return {
+    ...{ weapon: visualOf(weapon), offhand: visualOf(offhand) },
+    ...(Object.keys(dyes).length > 0 ? { dyes } : {}),
+  };
 }
 
 const DEFAULT_MOUNTS: Record<'weapon' | 'offhand', GearMount> = {
@@ -208,7 +222,11 @@ export function resolveLook(
     const mount = Object.hasOwn(mounts, assetId)
       ? mounts[assetId as keyof typeof mounts]
       : undefined;
-    gear.push({ assetId, mount: mount ? mountFor(mount, bodyOption) : DEFAULT_MOUNTS[slot] });
+    const dye = equipped?.dyes?.[slot];
+    gear.push({
+      ...{ assetId, mount: mount ? mountFor(mount, bodyOption) : DEFAULT_MOUNTS[slot] },
+      ...(dye ? { dye } : {}),
+    });
   }
 
   const dressed: WornLook | null =
@@ -232,24 +250,13 @@ export function resolveLook(
 /** Identity of the models a look needs (equal keys = only tints differ, update in place). */
 export function lookModelKey(look: CharacterLook): string {
   const worn = look.worn ? ['|', wornKey(look.worn)] : [];
-  return [look.body ?? '-', ...look.parts, '|', ...look.gear.map((g) => g.assetId), ...worn].join(
-    ',',
-  );
-}
-
-/** Multiplies two `#rrggbb` colours channel by channel (tint over a base colour). */
-export function multiplyColors(a: string, b: string): string {
-  const parse = (hex: string): [number, number, number] => {
-    const value = /^#[0-9a-f]{6}$/i.test(hex) ? Number.parseInt(hex.slice(1), 16) : 0xffffff;
-    return [(value >> 16) & 0xff, (value >> 8) & 0xff, value & 0xff];
-  };
-  const [ar, ag, ab] = parse(a);
-  const [br, bg, bb] = parse(b);
-  const channel = (x: number, y: number) =>
-    Math.round((x * y) / 255)
-      .toString(16)
-      .padStart(2, '0');
-  return `#${channel(ar, br)}${channel(ag, bg)}${channel(ab, bb)}`;
+  return [
+    look.body ?? '-',
+    ...look.parts,
+    '|',
+    ...look.gear.map((g) => g.assetId + (g.dye ?? '')),
+    ...worn,
+  ].join(',');
 }
 
 /**

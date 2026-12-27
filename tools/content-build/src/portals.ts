@@ -18,6 +18,8 @@ import {
 
 /** An arch stands this near to `at` (m), as a waystone does. */
 const ARCH_TOLERANCE_M = 1;
+/** P1: with `look: boat` one stands on the pier and the boat lies beside it, this near (m). */
+const BOAT_TOLERANCE_M = 8;
 
 export interface PortalCheckInput {
   zones: ReadonlyMap<string, Loaded<Zone>>;
@@ -48,13 +50,13 @@ export function checkPortals({ zones, maps, quests }: PortalCheckInput): Content
     const home = floodFill(nav, cellIndexAt(nav, spawn.x, spawn.z));
     const isHome = (point: { x: number; z: number }) => home[cellIndexAt(nav, point.x, point.z)];
     portals.forEach((portal, i) => {
-      const { id, at: arch, arrive } = portal;
-      const hasArch = map.props.some(
-        ({ model, x, z }) =>
-          model === 'ruin_arch' && Math.hypot(x - arch.x, z - arch.z) <= ARCH_TOLERANCE_M,
+      const { id, at: place, arrive } = portal;
+      const [wanted, tolerance] =
+        portal.look === 'boat' ? ['boat', BOAT_TOLERANCE_M] : ['ruin_arch', ARCH_TOLERANCE_M];
+      const stands = map.props.some(
+        ({ model, x, z }) => model === wanted && Math.hypot(x - place.x, z - place.z) <= tolerance,
       );
-      if (!hasArch)
-        at(i, ['at'], `no "ruin_arch" within ${ARCH_TOLERANCE_M} m of "${id}" in ${map.id}`);
+      if (!stands) at(i, ['at'], `no "${wanted}" within ${tolerance} m of "${id}" in ${map.id}`);
       if (!usableFrom(nav, reached, portal)) at(i, ['at'], `nobody can come near "${id}"`);
       if (!isWalkableAt(nav, arrive.x, arrive.z)) {
         at(i, ['arrive'], `"${id}" ends on closed ground`);

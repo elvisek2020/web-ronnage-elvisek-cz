@@ -148,7 +148,7 @@ describe.skipIf(!hasContent)('from the clothes of a character to the models that
       const armour = Object.values(items.items).filter(({ slot }) =>
         (WORN_SLOTS as readonly (string | null)[]).includes(slot),
       );
-      expect(armour).toHaveLength(68);
+      expect(armour).toHaveLength(75);
       for (const { id, slot } of armour) {
         expect(items.items[id]!.look, id).toBeDefined();
         const ids = { [slot!]: id };

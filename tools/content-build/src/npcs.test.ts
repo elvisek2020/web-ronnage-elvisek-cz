@@ -90,19 +90,20 @@ describe('people, dialogues and shops (M6)', () => {
     expect(await issuesWith(file, 'hair_color: blond', 'hair_color: green')).toEqual([
       `${file} townsfolk.1.look.appearance.hair_color: unknown option "green" of slot "hair_color"`,
     ]);
-  }, 60_000);
+  });
 
-  it('has the people of M6 (20), M6.1 (4), the coast (13 and 4 of M6.4), the camp in the alder wood (1) M6.5 (nine of the watch, five who walk) and R2.2 (Ignác and Blanka), twenty-nine with a shop', async () => {
+  it('has the people of M6 (20), M6.1 (4), the coast (13 and 4 of M6.4), the camp in the alder wood (1) M6.5 (nine of the watch, five who walk), R2.2 (Ignác and Blanka) and P1 (three on the shoals), thirty with a shop', async () => {
     const result = await checkContent(REAL_CONTENT);
     if (!result.ok) throw new Error(formatIssues(result.issues));
     const { bundle } = result;
-    expect(Object.keys(bundle.npcs)).toHaveLength(58);
-    expect(bundle.zones['zone.greenhollow']?.npcs).toHaveLength(58);
+    expect(Object.keys(bundle.npcs)).toHaveLength(61);
+    // P4: Kašpar stands at the stone before his story and beside his brother after it.
+    expect(bundle.zones['zone.greenhollow']?.npcs).toHaveLength(61 + 1);
     const shops = Object.values(bundle.npcs).flatMap((npc) => npc.shop ?? []);
     expect([...new Set(shops)].sort()).toEqual(Object.keys(bundle.shops).sort());
-    // M4.17: Kramářka Salomena sells the same as Zvěd Vít (`shop.ferry_trader`), the only shared shop.
-    expect(shops).toHaveLength(29);
-    expect(new Set(shops).size).toBe(28);
+    // M4.17: Kramářka Salomena sells the same as Zvěd Vít (`shop.ferry_trader`), P1: Háta the same as Blažena (`shop.salt_trader`).
+    expect(shops).toHaveLength(30);
+    expect(new Set(shops).size).toBe(29); // P1: Háta has her own chest
     // The beacon tier has one shop (ADR 0050).
     const beacon = Object.values(bundle.shops).filter((shop) =>
       shop.stock.some((entry) => entry.item.startsWith('item.beacon_')),
@@ -151,7 +152,7 @@ describe('people, dialogues and shops (M6)', () => {
     expect(await issuesWith(file, '- { node: again }', '- { node: gone }')).toContain(
       `${file} start.1.node: unknown node "gone"`,
     );
-  }, 60_000);
+  });
 
   it('refuses conditions nobody can meet (rule 1)', async () => {
     const file = 'dialogues/smith_radim.yaml';
@@ -165,8 +166,8 @@ describe('people, dialogues and shops (M6)', () => {
       `${file} start.0.when.class: unknown classes reference "class.nobody"`,
       `${file} start.0.when.level_min: level_min 9 is above level_max 3: never true`,
     ]);
-    expect(await startWith('when: { level_min: 21 }')).toEqual([
-      `${file} start.0.when.level_min: level_min 21 is above the level cap 20: never true`,
+    expect(await startWith('when: { level_min: 24 }')).toEqual([
+      `${file} start.0.when.level_min: level_min 24 is above the level cap 23: never true`,
     ]);
     expect(await startWith('when: { class: class.warden, level_min: 3, level_max: 3 }')).toEqual(
       [],
@@ -178,7 +179,7 @@ describe('people, dialogues and shops (M6)', () => {
         'id: edge, when: { class: class.x }, kind: goto,',
       ),
     ).toContain(`${file} nodes.first.options.1.when.class: unknown classes reference "class.x"`);
-  }, 60_000);
+  });
 
   it('ties the shop option to the shop and limits the spoken line (rule 2)', async () => {
     expect(await issuesWith('npcs/smith_radim.yaml', 'shop: shop.lipovec_weapons\n', '')).toEqual([
@@ -198,7 +199,7 @@ describe('people, dialogues and shops (M6)', () => {
     expect(await issuesWith('i18n/cs.yaml', line, 'á'.repeat(241))).toEqual([
       'dialogues/smith_radim.yaml nodes.edge.text_key: "npc_text.smith_radim.a_edge" has 241 characters in i18n/cs.yaml (max 240)',
     ]);
-  }, 60_000);
+  });
 
   it('checks where people stand (rule 3)', async () => {
     const zone = 'zones/greenhollow.yaml';
@@ -227,7 +228,7 @@ describe('people, dialogues and shops (M6)', () => {
     expect(wild[0]).toMatch(
       /^npc\.keeper_alzbeta is [\d.]+ m from the aggro range of mob\.\w+ \(min 30 m outside a settlement\)$/,
     );
-  }, 60_000);
+  });
 
   it('wants everybody placed exactly once and somebody in every settlement (rules 3 and 4)', async () => {
     const zone = 'zones/greenhollow.yaml';
@@ -243,7 +244,7 @@ describe('people, dialogues and shops (M6)', () => {
     expect(
       await issuesWith(zone, otylie, otylie.replace('mirewife_otylie', 'scout_vit')),
     ).toContainEqual(expect.stringContaining('npc.scout_vit stands twice'));
-  }, 60_000);
+  });
 
   it('keeps shops honest (rule 5)', async () => {
     const shop = 'shops/lipovec_inn.yaml';
@@ -266,7 +267,7 @@ describe('people, dialogues and shops (M6)', () => {
     expect(await issuesWith('balance.yaml', 'consumable: 0.25 }', 'consumable: 0.5 }')).toContain(
       `${shop} stock.0.item: item.road_bread costs 22 and sells for 11: must cost more than twice as much`,
     );
-  }, 60_000);
+  });
 
   it('builds identical bytes twice (the content hash of the join depends on it)', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'ronnage-npcs-'));

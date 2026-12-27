@@ -10,15 +10,20 @@ import { eventChainsFeature } from './event-chains/feature';
 import { eventsFeature } from './events/feature';
 import { fameFeature } from './fame/feature';
 import { fightsFeature } from './fights/feature';
+import { findsFeature } from './finds/feature';
 import { hazardsFeature } from './hazards/feature';
 import { lampFeature } from './lamp/feature';
+import { lampsFeature } from './lamps/feature';
+import { lightsFeature } from './lights/feature';
 import { lookFeature } from './look/feature';
 import { npcFeature } from './npc/feature';
 import { passingFeature } from './passing/feature';
 import { peopleFeature } from './people/feature';
 import { portalsFeature } from './portals/feature';
+import { seenFeature } from './seen/feature';
 import { skillsFeature } from './skills/feature';
 import { strikesFeature } from './strikes/feature';
+import { tideFeature } from './tide/feature';
 import { touchFeature } from './touch/feature';
 import { travelFeature } from './travel/feature';
 import { voicesFeature } from './voices/feature';
@@ -35,15 +40,20 @@ export const CLIENT_FEATURES: readonly ClientFeature[] = [
   eventsFeature,
   fameFeature,
   fightsFeature,
+  findsFeature,
   hazardsFeature,
   lampFeature,
+  lampsFeature,
+  lightsFeature,
   lookFeature,
   npcFeature,
   passingFeature,
   peopleFeature,
   portalsFeature,
+  seenFeature,
   skillsFeature,
   strikesFeature,
+  tideFeature,
   touchFeature,
   travelFeature,
   voicesFeature,

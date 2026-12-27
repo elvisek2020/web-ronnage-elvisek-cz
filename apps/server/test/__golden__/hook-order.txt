@@ -1,9 +1,9 @@
-subscribe: inventory bar events world npc quests hazards chest fights aims shield blinks encounters answers walkers worn
+subscribe: inventory bar events world npc quests hazards chest fights aims shield blinks encounters answers walkers worn tide
 stageJoin: bar world quests answers
 spawned: bar world quests answers
-joinState spawn: bar events world quests hazards fights shield encounters answers walkers
-joinState takeover: inventory bar events world quests hazards fights shield encounters answers walkers
-joinState reconnect: inventory bar events world quests hazards fights shield encounters answers walkers
+joinState spawn: bar events world quests hazards fights shield encounters answers walkers tide
+joinState takeover: inventory bar events world quests hazards fights shield encounters answers walkers tide
+joinState reconnect: inventory bar events world quests hazards fights shield encounters answers walkers tide
 release drop: hazards encounters
 release takeover: world npc quests
 release reconnect: npc

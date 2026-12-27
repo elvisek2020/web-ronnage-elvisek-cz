@@ -12,6 +12,7 @@ import { easeFrames } from '../../util/frame-pace';
 import { ENCOUNTERS } from '../encounters/public';
 import { FIGHTS } from '../fights/public';
 import { Calm } from './calm';
+import { PACE } from './public';
 
 export const calmFeature = defineClientFeature({
   // Nobody has to stand before it: it asks the fights only once the character is in the world.
@@ -36,6 +37,13 @@ export const calmFeature = defineClientFeature({
       calm.stir(nowMs);
       setPace(nowMs);
     };
+    let keptUntilMs = Number.NEGATIVE_INFINITY;
+    ctx.provide(PACE, {
+      keep(forMs) {
+        keptUntilMs = Math.max(keptUntilMs, now() + forMs);
+        wake();
+      },
+    });
     /** Something of a fight: the full pace, whatever is open. */
     const strike = () => {
       calm.strike(now());
@@ -111,6 +119,7 @@ export const calmFeature = defineClientFeature({
         const lies = (find(FIGHTS)?.marks.all(nowMs).length ?? 0) > 0;
         // The world is built picture by picture, so a loading screen is no rest.
         const building = worldCover() !== 'none';
+        if (nowMs < keptUntilMs) calm.stir(nowMs);
         if (building || me.fighting || lies || find(ENCOUNTERS)?.own()) calm.strike(nowMs);
         setPace(nowMs);
       },

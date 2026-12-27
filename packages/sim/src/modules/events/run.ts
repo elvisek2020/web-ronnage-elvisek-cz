@@ -76,7 +76,12 @@ export function beginRun(
   slot: RunSlot,
   eventId: string,
   plan: RunPlan,
-  { waves, mobsOf, step = null }: Pick<Run, 'waves' | 'mobsOf'> & { step?: StepRun | null },
+  {
+    waves,
+    mobsOf,
+    step = null,
+    repeats = false,
+  }: Pick<Run, 'waves' | 'mobsOf'> & { step?: StepRun | null; repeats?: boolean },
 ): Run {
   const state = eventsStateOf(ctx.world);
   const runId = state.nextRunId++;
@@ -89,6 +94,7 @@ export function beginRun(
     waves,
     mobsOf,
     step,
+    repeats,
     phase: 'announced',
     deadlineMs: now + plan.announce_s * 1000,
     startedRunningMs: 0,
@@ -116,24 +122,25 @@ export function beginRun(
   return run;
 }
 
-/** announced → running: the time limit starts, wave 1 spawns. */
-export function beginRunning(ctx: SimContext, run: Run): void {
+/** announced → running: the time limit starts, wave 1 spawns. P5: the sea may end it sooner (`leftMs` from now). */
+export function beginRunning(ctx: SimContext, run: Run, leftMs = Infinity): void {
   const now = ctx.clock.nowMs;
   run.phase = 'running';
   run.startedRunningMs = now;
-  run.deadlineMs = now + run.plan.duration_s * 1000;
+  run.deadlineMs = now + Math.min(run.plan.duration_s * 1000, leftMs);
   startWave(ctx, run);
   emitPhase(ctx, run, 'running');
 }
 
 /** Expands the next wave into the queue (`events.wave_started`) and spawns what `max_alive` allows. */
 export function startWave(ctx: SimContext, run: Run): void {
-  run.waveIndex += 1;
+  if (!run.repeats || run.waveIndex < run.waves - 1) run.waveIndex += 1;
   if (run.waveIndex >= run.waves) return;
   const number = waveNumber(run);
   const mobs = run.mobsOf(ctx, run.waveIndex);
   run.queue.push(...mobs);
-  run.waveRemaining[run.waveIndex] = mobs.length;
+  // Those of the same wave who are still there from its last time count on.
+  run.waveRemaining[run.waveIndex] = (run.waveRemaining[run.waveIndex] ?? 0) + mobs.length;
   run.waveSpawnedAtMs = ctx.clock.nowMs;
   run.waveClearedAtMs = null;
   ctx.bus.emit('events.wave_started', {
@@ -284,13 +291,13 @@ export function mobGone(
   });
 }
 
-/** Mobs that waited for their place, the next wave when it is time; true when all waves are defeated. */
+/** Mobs that waited for their place, the next wave when it is time (`repeats`: the last one again); true when all waves are defeated. */
 export function advanceWaves(ctx: SimContext, run: Run): boolean {
   const now = ctx.clock.nowMs;
   const { plan } = run;
   spawnQueued(ctx, run);
   const lastWave = run.waveIndex >= run.waves - 1;
-  if (run.queue.length === 0 && !lastWave) {
+  if (run.queue.length === 0 && (!lastWave || run.repeats)) {
     const cleared =
       run.alive.size === 0 &&
       run.waveClearedAtMs !== null &&

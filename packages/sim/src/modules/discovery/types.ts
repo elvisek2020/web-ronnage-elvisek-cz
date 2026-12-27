@@ -28,6 +28,8 @@ export interface DiscoveryRestorePayload {
    * load on autosave). Omitted / false = the set is complete.
    */
   unknown?: boolean;
+  /** P1: finds of the ebb (`zone.tide.finds.ids`; unknown ids are ignored). Omitted = none. */
+  finds?: StoredFind[];
 }
 
 /** `CommandResult.reason` codes of `discovery.restore`. */
@@ -40,9 +42,18 @@ export const DISCOVERY_ERRORS = {
 } as const;
 export type DiscoveryError = (typeof DISCOVERY_ERRORS)[keyof typeof DISCOVERY_ERRORS];
 
-/** Kinds of discoveries (protocol `DISCOVERY_KINDS`, DB `character_discovery.kind`). */
-export type SimDiscoveryKind = 'waystone' | 'landmark';
-export const SIM_DISCOVERY_KINDS = ['waystone', 'landmark'] as const;
+/**
+ * Kinds of discoveries (DB `character_discovery.kind`). Protocol `DISCOVERY_KINDS` are the first two; P1: a `find` is stored like them and told
+ * by messages of its own (`find_found`, `finds`).
+ */
+export const SIM_DISCOVERY_KINDS = ['waystone', 'landmark', 'find'] as const;
+export type SimDiscoveryKind = (typeof SIM_DISCOVERY_KINDS)[number];
+
+/** P1: a stored find with the day it was found on (`YYYY-MM-DD`, the day of the contracts). */
+export interface StoredFind {
+  id: string;
+  day: string;
+}
 
 /** What a character knows (query `discoveriesOf`); ids sorted ascending. */
 export interface DiscoveryState {

@@ -24,7 +24,7 @@ Majitel chtěl hrát v ruce, bez klávesnice a myši, a na počítači nic nezm�
    počítá od kamery, jak právě stojí: kamera točená za postavou by měnila směr a směr zase kameru, až by postava chodila do kruhu.
 5. **Na straně kamery žádná druhá páčka není.** Pravý palec patří útoku a dovednostem. Kamerou otáčí tažení dvěma prsty, a dokud levá ruka drží páčku,
    stačí jeden prst kdekoli ve světě: to jsou ty dva. Jeden tažený prst bez páčky nedělá nic, aby se kamera netočila omylem.
-6. **Vzdálenost kamery prsty změnit nejde,** ani roztažením, ani tlačítkem (rozhodnutí majitele). Seznam „Prsty“ v Nastavení to říká, protože to každý zkusí.
+6. **Vzdálenost kamery prsty změnit nejde,** ani roztažením, ani tlačítkem (rozhodnutí majitele). Od 27. 12. 2026 roztažením ano, viz dodatek.
 7. **Tlačítka pod palci nařizují totéž co klávesy** (`PLAYER_ACTIONS`) a stav mají z lišty. Žádná pravidla navíc.
 8. **Text pro prsty je `touch.<klíč>`** a překladač ho vezme sám. Volající neví, jestli je pod ním myš, a chybějící text spadne na původní.
 
@@ -42,3 +42,9 @@ Majitel chtěl hrát v ruce, bez klávesnice a myši, a na počítači nic nezm�
 - Text, který jmenuje klávesu, myš nebo kliknutí, potřebuje i svou podobu `touch.…`. Hlídá to `touch-words.test.ts` v content-build, na obrazovce je hledá `tools/touch-check`.
 - Páčka ukončuje auto-útok stejně jako klávesy. Jestli to tak zůstane, rozhodne majitel po prvním hraní.
 - Co dělá Safari samo od sebe, platí, jen když je to změřené se skutečnou hrou v simulátoru (`tools/ipad-sim`), a dosah palců, zahřívání a plynulost ukáže jen iPad.
+
+## Dodatek 27. 12. 2026: roztažení prstů
+
+Majitel po hraní na iPadu požádal o oddálení dvěma nebo třemi prsty, bod 6 tím přestal platit. Roztažení a sevření mění vzdálenost kamery v mezích kolečka a kamera se přitom dál otáčí.
+Tlačítko na vzdálenost dál není. Aby otáčení nepřibližovalo omylem, má gesto práh, který roste s cestou prstů ([client-touch.md](../modules/client-touch.md#přiblížení)).
+Počítá se z událostí ukazatele: `gesturestart` a `gesturechange` by Safari vzaly kliknutí rychlých ťuknutí.

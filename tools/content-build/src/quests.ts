@@ -93,7 +93,7 @@ export interface QuestCheckInput {
 }
 
 /** R2.4: lies in a thing of the map that is closed itself (the bowl on the top of Černá Hláska): one uses it standing beside it. */
-const IN_SOMETHING_SOLID: ReadonlySet<QuestObjectModel> = new Set(['fire_bowl']);
+const IN_SOMETHING_SOLID: ReadonlySet<QuestObjectModel> = new Set(['fire_bowl', 'word_stone']);
 
 type Report = (path: PropertyKey[], message: string) => void;
 /** An entry of a quest file; `at` reports below it with file and line. */

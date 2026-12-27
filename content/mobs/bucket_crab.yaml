@@ -1,0 +1,29 @@
+# P2 (docs/milestones/T2.md §3.1): Nájemníček, a small crab in a bucket or a keg. Peaceful, along the ways.
+# Numbers of the design (ladder of docs/world/greenhollow-world.md §9.3); lane CREATURES tunes them, sim-runner says whether they are right.
+id: mob.bucket_crab
+name_key: mob.bucket_crab.name
+level: 21
+appearance:
+  model: beetle
+  color: '#d9a06a'
+  scale: 1.1
+  roof: [bucket, keg]
+  defeat: moves_out
+stats:
+  {
+    hp: 957,
+    mp: 0,
+    patk: 55,
+    pdef: 56,
+    matk: 0,
+    mdef: 45,
+    atk_speed: 0.8,
+    move_speed: 3.8,
+    attack_range: 1.8,
+  }
+ai: { type: passive, aggro_range: 0, leash_range: 30 }
+xp: 1488
+sp: 124
+drop_table: drop.tide_flats
+respawn_s: 35
+skills: []

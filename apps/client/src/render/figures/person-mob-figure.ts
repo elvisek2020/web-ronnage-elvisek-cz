@@ -7,7 +7,7 @@
  * R2.4 `defeat: fade` (docs/modules/client-encounters.md): somebody who is a fire that remembers. Embers glow in him (`ember-body.ts`), he
  * comes out of the fire from the feet up, kneels while he is broken, and beaten he kneels and goes out the way he came.
  */
-import type { ItemCatalog, MobPerson } from '@ronnage/content-schema';
+import { voiceCallOf, type ItemCatalog, type MobPerson } from '@ronnage/content-schema';
 import { Color, Group, Vector3 } from 'three';
 import type { AssetRegistry } from '../assets/asset-registry';
 import type { RenderCatalog } from '../assets/catalog';
@@ -30,6 +30,7 @@ import {
 } from './mob-person';
 import { mirroredNow } from './mirror-state';
 import { Scarf, SCARF_BONE } from './scarf';
+import { Carried, carriedBy, POLE_SCALE } from './carried';
 
 /** Picking and selection radius of a person (m). */
 const RADIUS_M = 0.5;
@@ -43,7 +44,16 @@ export interface PersonMobOptions {
   readonly models: boolean;
   /** Entity: what the fire in it does is said by `emberOf`. */
   readonly id?: number;
+  /** P2: what it has with it beside its weapon (`carried.ts`). */
+  readonly templateId?: string;
 }
+
+/** Voice of the Bdělí (`mob_call.<voice>`), how slow they are while they only stand, and how long after they did something (ms). */
+const TIRED_VOICE = 'vigil';
+/** What their song lets rise is the fog they go into. */
+const MIST = 'skill.vigil_lullaby' as const;
+const TIRED_PACE = 0.55;
+const RESTS_AFTER_MS = 1_800;
 
 /** Palette of a shadow (effects.yaml). */
 const SHADE = 'second_shadow';
@@ -86,6 +96,10 @@ export class PersonMobFigure implements MobBody {
   /** R3: colours of the outline of a shadow, null = no shadow. */
   private readonly shade: { readonly light: string; readonly deep: string } | null;
   private readonly foot = new Vector3();
+  /** P2: the Bdělí have not slept for a long time: they breathe slowly and go into the fog, not into smoke. */
+  private readonly tired: boolean;
+  private readonly carried: Carried | null;
+  private restsFromMs = 0;
 
   constructor(
     person: MobPerson,
@@ -100,9 +114,16 @@ export class PersonMobFigure implements MobBody {
     const asClass = mirrored ? { class: mirrored.classId as MobPerson['class'] } : person;
     this.fightsWith = fightsWithSpells(catalog, asClass) ? 'spells' : 'weapon';
     this.shade = person.mirror === true ? (catalog.visuals.effects?.palettes[SHADE] ?? null) : null;
-    const look = mirrored
+    const own = mirrored
       ? mirrorLook(catalog, items, person, mirrored, color)
       : mobPersonLook(catalog, items, person, color);
+    const longer = carriedBy(options.templateId ?? '') === 'pole' ? POLE_SCALE : 1;
+    const gear = own.gear.map((piece) => ({
+      ...piece,
+      mount: { ...piece.mount, scale: piece.mount.scale * longer },
+    }));
+    const look = longer === 1 ? own : { ...own, gear };
+    this.tired = voiceCallOf(person.calls?.fight[0]?.text_key ?? '')?.voice === TIRED_VOICE;
     this.acts = look.acts ?? {};
     const { fade } = catalog.visuals.characters.people ?? {};
     this.ember = person.defeat === 'fade' && fade ? emberUniforms() : null;
@@ -117,6 +138,7 @@ export class PersonMobFigure implements MobBody {
       onModelChange: () => this.bodyChanged(),
     });
     this.root.add(this.character.root);
+    this.carried = Carried.of(options.templateId, this.root);
     this.bodyChanged();
   }
 
@@ -148,6 +170,7 @@ export class PersonMobFigure implements MobBody {
   /** The plain blow, or that of the skill it has just cast. */
   attack(nowMs: number): void {
     if (this.kneeling) return;
+    this.restsFromMs = nowMs + RESTS_AFTER_MS;
     const skill = this.casting !== '' ? this.casting : this.lastCast;
     const strikes = this.casting !== '' || nowMs - this.castEndedMs < STRIKE_MS;
     this.lastCast = '';
@@ -156,6 +179,7 @@ export class PersonMobFigure implements MobBody {
   }
 
   hit(nowMs: number, landsMs = nowMs): void {
+    this.restsFromMs = nowMs + RESTS_AFTER_MS;
     if (this.flight === null && this.fading === null) this.character.hit(nowMs, landsMs);
   }
 
@@ -215,7 +239,8 @@ export class PersonMobFigure implements MobBody {
     // Where it will be in the middle of the smoke, not behind it.
     const { metres } = flightPose(flight.plan, rules, afterS + rules.smoke_s / 2);
     const { heading } = flight.plan;
-    return { dx: Math.sin(heading) * metres, dz: Math.cos(heading) * metres, afterS };
+    const mist = this.tired ? { look: MIST } : {};
+    return { dx: Math.sin(heading) * metres, dz: Math.cos(heading) * metres, afterS, ...mist };
   }
 
   update(
@@ -237,17 +262,28 @@ export class PersonMobFigure implements MobBody {
       }
       const gone = flight.old || seconds >= goneAtS(rules);
       this.character.root.visible = !gone;
-      if (gone) return;
+      if (gone) {
+        this.carry(nowMs, false);
+        return;
+      }
     }
     if (this.ember && !this.burn(this.ember, dtS, nowMs, scale)) return;
-    this.character.update(dtS, nowMs, {
+    const rests =
+      this.tired && !moving && !flight && this.casting === '' && nowMs >= this.restsFromMs;
+    this.character.update(rests ? dtS * TIRED_PACE : dtS, nowMs, {
       walkedM: walkedM / Math.max(scale, 0.2),
       moving: moving || this.running,
       full,
     });
+    this.carry(nowMs, this.bodyShown);
+  }
+
+  private carry(nowMs: number, shown: boolean): void {
+    this.carried?.update((bone) => this.character.carrierOf(bone), this.modelShown, shown, nowMs);
   }
 
   dispose(): void {
+    this.carried?.dispose();
     this.scarf?.dispose();
     this.character.dispose();
     this.root.removeFromParent();

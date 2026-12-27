@@ -67,7 +67,7 @@ beforeAll(async () => {
   const spawning = Object.values(content.zones).find((z) => z.map && z.spawns.length > 0);
   if (!spawning) throw new Error('no zone with a map and mobs');
   zone = spawning;
-}, 900_000);
+});
 
 const mobById = (id: string): MobTemplate => {
   const mob = content.mobs[id];
@@ -398,7 +398,7 @@ describe('hunting: a started fight always ends (M4.13 F6)', () => {
       ),
     );
     expect(failuresOf(fights)).toEqual([]);
-  }, 900_000);
+  });
 
   it('with the simple skills both classes up to level 6 kill every ordinary mob of at most their level', () => {
     const lost: string[] = [];
@@ -414,7 +414,7 @@ describe('hunting: a started fight always ends (M4.13 F6)', () => {
       }
     }
     expect(lost).toEqual([]);
-  }, 900_000);
+  });
 
   it('a standing level-4 character kills every timid mob up to level 4 in 50 of 50 fights', () => {
     const timid = Object.values(content.mobs).filter((m) => m.ai.flee && m.level <= 4);
@@ -440,7 +440,7 @@ describe('hunting: a started fight always ends (M4.13 F6)', () => {
     expect(failures).toEqual([]);
     // The rules were really exercised: mobs did take fright.
     expect(scares).toBeGreaterThan(20);
-  }, 900_000);
+  });
 
   it('the stronger timid mobs never heal in a fight with a level-4 character', () => {
     const fights = ['mob.glade_doe', 'mob.russet_fox', 'mob.heath_vole'].flatMap((id) =>
@@ -451,7 +451,7 @@ describe('hunting: a started fight always ends (M4.13 F6)', () => {
       ),
     );
     expect(failuresOf(fights)).toEqual([]);
-  }, 900_000);
+  });
 
   it('is deterministic: the same seed gives the same fight', () => {
     const o = { classId: MAGE, level: 4, mob: mobById('mob.glade_doe'), seed: 7, skills: true };
@@ -465,7 +465,7 @@ describe('hunting on the coast (M6.3 §8)', () => {
     const ids = zone.spawns
       .filter((s) =>
         'center' in s
-          ? s.center.z >= 1024 && s.center.x > 326 && s.center.x < 750
+          ? s.center.z >= 1024 && s.center.z < 1536 && s.center.x > 326 && s.center.x < 750
           : s.area.startsWith('harbor_vale_'),
       )
       .flatMap((s) => (s.rare ? [s.mob, s.rare.mob] : [s.mob]));
@@ -512,7 +512,7 @@ describe('hunting on the coast (M6.3 §8)', () => {
       }
     }
     expect(broken, table.join('; ')).toEqual([]);
-  }, 900_000);
+  });
 
   it('the rare golden bull is a real fight, but one a warden of its level can win alone', () => {
     const mob = mobById('mob.goldhorn_bull');
@@ -524,7 +524,7 @@ describe('hunting on the coast (M6.3 §8)', () => {
       .filter((r) => r.outcome === 'killed');
     expect(won.length).toBeGreaterThanOrEqual(6);
     expect(Math.min(...won.map((r) => r.seconds))).toBeGreaterThan(10);
-  }, 900_000);
+  });
 });
 
 describe('hunting: kiting (the anti-abuse rule, M4.13 §2.4)', () => {
@@ -561,6 +561,10 @@ describe('hunting: kiting (the anti-abuse rule, M4.13 §2.4)', () => {
   }
 
   function kite(mobTemplate: MobTemplate): Kite {
+    // T2: the leash and what it heals are tested here, not the skill with which Pan domácí mends himself on the way.
+    const skills = mobTemplate.skills.filter(
+      (id) => !content.skills[id]!.effects.some(({ kind }) => kind === 'heal'),
+    );
     const solo: Zone = {
       ...zone,
       spawns: [{ mob: mobTemplate.id, count: 1, center: field.from, radius: 0 }],
@@ -568,7 +572,11 @@ describe('hunting: kiting (the anti-abuse rule, M4.13 §2.4)', () => {
     const sim = createTestSimulation({
       modules: GAME_MODULES,
       seed: 5,
-      content: { ...content, zones: { ...content.zones, [zone.id]: solo } },
+      content: {
+        ...content,
+        mobs: { ...content.mobs, [mobTemplate.id]: { ...mobTemplate, skills } },
+        zones: { ...content.zones, [zone.id]: solo },
+      },
     });
     sim.enqueue({ type: SPAWN_COMMANDS.populate, actor: null, payload: { zoneId: zone.id } });
     const at = (m: number) => ({
@@ -585,7 +593,8 @@ describe('hunting: kiting (the anti-abuse rule, M4.13 §2.4)', () => {
         classId: WARDEN,
         zoneId: zone.id,
         position: at(6),
-        progress: { level: 20, xp: 0, sp: 0 },
+        // The cap: three levels below the mob it would give the fight up for another reason (`chase.evade_level_gap`).
+        progress: { level: content.balance.xp_curve.max_level, xp: 0, sp: 0 },
       } satisfies SpawnPayload,
     });
     sim.step();
@@ -650,10 +659,16 @@ describe('hunting: kiting (the anti-abuse rule, M4.13 §2.4)', () => {
       applyDamage(k.ctx, k.mob, 1, k.player);
       expect(k.state(), mob.id).toBe('engaged');
     }
-  }, 900_000);
+  });
 
   it('every strong mob gives up at leash_range, heals to full and cannot be pulled back', () => {
-    const strong = Object.values(content.mobs).filter(isStrong);
+    // T2: what stands (`encounter.stands`) neither chases nor walks home; its fight ends with the arena.
+    const stands = new Set<string>(
+      Object.values(content.encounters ?? {}).flatMap((one) => (one.stands ? [one.mob] : [])),
+    );
+    const strong = Object.values(content.mobs).filter(
+      (mob) => isStrong(mob) && !stands.has(mob.id),
+    );
     expect(strong.map((m) => m.id)).toEqual(
       expect.arrayContaining(['mob.ash_foreman', 'mob.ashen_whelp', 'mob.ancient_stoneshell']),
     );
@@ -669,7 +684,7 @@ describe('hunting: kiting (the anti-abuse rule, M4.13 §2.4)', () => {
       for (let i = 0; i < 400 && k.state() === 'returning'; i++) k.step();
       expect(k.hp().hp, mob.id).toBe(k.hp().maxHp);
     }
-  }, 900_000);
+  });
 
   /** Spots of the real map from where a mob is in bow range but more than 60 m away on foot. */
   it.each([

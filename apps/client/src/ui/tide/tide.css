@@ -1,0 +1,12 @@
+/* P1: what the tide says on the page (docs/modules/client-tide.md). Over the head while the ring at the feet fills: */
+.tide-carry {
+  max-width: 17rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 0.4rem;
+  background: rgb(9 30 33 / 78%);
+  color: #eafff8;
+  font-size: 0.95rem;
+  line-height: 1.3;
+  text-align: center;
+  pointer-events: none;
+}

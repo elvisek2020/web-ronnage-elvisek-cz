@@ -4,6 +4,8 @@
  *
  * What lies behind an arch is the area its arrival stands in, when the arch itself stands outside of it (`hlaska_top`; that the area is
  * exactly the ground nobody walks to, map-gen `watch-top.test.ts` holds). An arch that leads back into the open land has no such area.
+ *
+ * P1: a boat is a portal too, but both its towns are walked to. They count as such ground only between each other, where the boat is the way.
  */
 import type { WorldGuideArea, WorldGuidePortal, WorldGuideZone } from '@ronnage/content-schema';
 import { areaAt } from '@ronnage/shared';
@@ -30,12 +32,38 @@ export function behindArch({ areas, portals = [] }: Ways, at: GroundPoint): Worl
 export const sideOf = (ways: Ways, at: GroundPoint | null): string | null =>
   at && (behindArch(ways, at)?.id ?? '');
 
-/** The arch to go through from `from` to `goal`, null = no arch is needed (or none leads there). */
+/** Without the boats: what is left lies behind a real arch. */
+const onFoot = ({ areas, portals = [] }: Ways): Ways => ({
+  areas,
+  portals: portals.filter(({ boat }) => !boat),
+});
+
+/** The arch or boat to go through from `from` to `goal`, null = none is needed (or none leads there). */
 export function archToward(
   ways: Ways,
   from: GroundPoint,
   goal: GroundPoint,
 ): WorldGuidePortal | null {
+  return portalBetween(ways, from, goal) ?? portalBetween(onFoot(ways), from, goal);
+}
+
+/**
+ * Where the atlas marks a goal instead of the goal itself, null = at the goal. Only what lies behind an arch or over the water moves: from the top
+ * of the watch the open land, and with it the towns of the boat, keeps all its marks.
+ */
+export function atlasArch(
+  ways: Ways,
+  from: GroundPoint | null,
+  goal: GroundPoint,
+): WorldGuidePortal | null {
+  if (!from) return null;
+  const dry = onFoot(ways);
+  const isLeftBelow = behindArch(dry, from) !== null && behindArch(dry, goal) === null;
+  return isLeftBelow || !behindArch(ways, goal) ? null : archToward(ways, from, goal);
+}
+
+/** The one portal that joins both sides. */
+function portalBetween(ways: Ways, from: GroundPoint, goal: GroundPoint): WorldGuidePortal | null {
   const { portals = [] } = ways;
   if (portals.length === 0) return null;
   const here = behindArch(ways, from);

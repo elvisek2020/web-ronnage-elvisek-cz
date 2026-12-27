@@ -32,6 +32,11 @@ export const EVENTS_SETTINGS = serviceToken<{
   readonly scheduleEnabled: boolean;
 }>('room.events_settings');
 
+/** P1: config WORLD_CLOCK_OFFSET_S in milliseconds, 0 but in tests. */
+export const WORLD_CLOCK_SETTINGS = serviceToken<{ readonly offsetMs: number }>(
+  'room.world_clock_settings',
+);
+
 /** Level and XP travel with their marks (ADR 0051): the marks and every save of a character stay in the room. */
 export interface ProgressSaves {
   /** Completions whose XP is inside the level of this entity. */

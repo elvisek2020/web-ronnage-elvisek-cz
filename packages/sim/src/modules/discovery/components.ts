@@ -12,6 +12,18 @@ export interface Discoveries {
 export const Discoveries = defineComponent<Discoveries>('discovery.discoveries');
 
 /**
+ * P1 (ADR 0095): what the ebb has left for a player character. Added with the first find or by a restore that has one, else absent; apart from
+ * `Discoveries`, because no place is found with it. Read through `findsOf`.
+ */
+export interface Finds {
+  /** Sorted, without duplicates. */
+  ids: string[];
+  /** The day of the last one, '' = unknown. One a day. */
+  lastDay: string;
+}
+export const Finds = defineComponent<Finds>('discovery.finds');
+
+/**
  * M6.2 (module internal): the tick in which the player entity entered the zone. The scan skips the
  * entity in that tick, because the room queues `discovery.restore` from the `presence.player_entered`
  * handler and it only runs at the start of the next tick: without the skip a character spawning

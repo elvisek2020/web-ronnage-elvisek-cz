@@ -101,5 +101,5 @@ describe('server_perf through the room', () => {
     await new Promise((resolve) => setTimeout(resolve, SERVER_PERF_INTERVAL_MS + 300));
     expect(gm.log.all('server_perf')).toHaveLength(count);
     expect(player.log.all('server_perf')).toEqual([]);
-  }, 30_000);
+  });
 });

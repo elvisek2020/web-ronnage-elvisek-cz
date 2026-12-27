@@ -101,6 +101,7 @@ function fakeTarget(scene: Scene) {
     toggleMap: vi.fn<() => void>(),
     rotateByPixels: vi.fn<(dx: number) => void>(),
     tiltByPixels: vi.fn<(dy: number) => void>(),
+    zoomBy: vi.fn<(factor: number) => void>(),
     moveKeysChanged: vi.fn<() => void>(),
   };
   const target: WorldInputTarget = {
@@ -110,6 +111,7 @@ function fakeTarget(scene: Scene) {
     stop: () => {},
     rotateByPixels: calls.rotateByPixels,
     tiltByPixels: calls.tiltByPixels,
+    zoomBy: calls.zoomBy,
     pick: calls.pick,
     classify: (id) => scene.entities.get(id) ?? null,
     targetId: () => scene.target,
@@ -266,6 +268,23 @@ describe('bindWorldInput mouse scheme (M4.8)', () => {
       finger('pointerup', 6, 420, 290);
       expect(input?.cameraRotating()).toBe(false);
       expect(calls.moveTo).not.toHaveBeenCalled();
+    });
+
+    it('two fingers that go apart bring the camera nearer, and none of them taps', () => {
+      const calls = bind();
+      finger('pointerdown', 5, 300, 300);
+      finger('pointerdown', 6, 400, 300);
+      for (let way = 10; way <= 60; way += 10) {
+        finger('pointermove', 5, 300 - way, 300);
+        finger('pointermove', 6, 400 + way, 300);
+      }
+      const factor = calls.zoomBy.mock.calls.reduce((all, [one]) => all * one, 1);
+      expect(factor).toBeGreaterThan(100 / 220);
+      expect(factor).toBeLessThan(0.7);
+      finger('pointerup', 5, 240, 300);
+      finger('pointerup', 6, 460, 300);
+      expect(calls.moveTo).not.toHaveBeenCalled();
+      expect(input?.cameraRotating()).toBe(false);
     });
 
     /** The chat lies over the world; its events arrive at the window, never at the viewport. */

@@ -14,6 +14,7 @@ import {
   type InventoryMutation,
   type ItemAmount,
 } from '../inventory';
+import { endTalkWithNobody } from '../npc';
 import { Player } from '../presence';
 import { grantXp } from '../progression';
 import { Dead } from '../vitals';
@@ -163,6 +164,7 @@ export function turnInCommitted(ctx: SimContext, mutation: InventoryMutation): v
     writeLog(world, entity, { doneToday });
   } else {
     writeLog(world, entity, { done: new Set(log.done).add(questId) });
+    endTalkWithNobody(ctx, entity); // P4
   }
   dropUnneededUse(ctx, entity);
   if (!payXp(ctx, entity, quest)) return;

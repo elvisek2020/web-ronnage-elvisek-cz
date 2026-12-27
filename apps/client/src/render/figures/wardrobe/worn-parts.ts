@@ -26,6 +26,8 @@ export interface DressedPiece {
   readonly atlas: Texture;
   /** Model asset it came from. */
   readonly asset: string;
+  /** P2: colour over the painted one. */
+  readonly dye?: string;
 }
 
 export interface WornParts {
@@ -104,7 +106,7 @@ export async function loadWorn(
     ]);
     const piece = set.get(slot);
     if (!piece) throw new Error(`${from.asset} has no piece for ${slot}`);
-    return { piece, atlas, asset: from.asset };
+    return { piece, atlas, asset: from.asset, ...(from.dye ? { dye: from.dye } : {}) };
   };
   const [body, ...pieces] = await Promise.all([
     bodyModel,
@@ -142,11 +144,11 @@ export function peekWorn(
 ): WornParts | null {
   const store = pieceStoreOf(registry);
   const pieces: DressedPiece[] = [];
-  for (const { slot, asset, atlas: atlasId } of worn.pieces) {
+  for (const { slot, asset, atlas: atlasId, dye } of worn.pieces) {
     const piece = store.peek(asset, worn.body)?.get(slot);
     const atlas = registry.peekAtlas(atlasId);
     if (!piece || !atlas) return null;
-    pieces.push({ piece, atlas, asset });
+    pieces.push({ piece, atlas, asset, ...(dye ? { dye } : {}) });
   }
   const cover = coverOf(pieces);
   for (const [i, entry] of pieces.entries()) {

@@ -41,7 +41,7 @@ beforeAll(async () => {
   const result = await checkContent(CONTENT_DIR);
   if (!result.ok) throw new Error(`content invalid: ${JSON.stringify(result.issues.slice(0, 5))}`);
   content = result.bundle;
-}, 900_000);
+});
 
 describe('the story from the first to the last quest', () => {
   it.each(['class.warden', 'class.rune_mage'])(
@@ -81,14 +81,20 @@ describe('the story from the first to the last quest', () => {
       sim.enqueue({ type: LOCOMOTION_COMMANDS.setRun, actor: entity, payload: { run: true } });
       const rows = { entity, active: [], done: [], doneToday: [], unpaid: [] };
       sim.enqueue({ type: QUESTS_COMMANDS.restore, actor: null, payload: rows });
-      const embers = quests.quests
-        .flatMap(({ stages }) => stages.flatMap(({ objectives }) => objectives))
-        .reduce((sum, o) => sum + (o.kind === 'deliver' && o.item === EMBER ? o.count : 0), 0);
-      sim.enqueue({
-        type: INVENTORY_COMMANDS.grant,
-        actor: null,
-        payload: { entity, itemId: EMBER, qty: embers },
-      });
+      // P3: nor for the pearls of Háta.
+      for (const itemId of [EMBER, 'item.sea_pearl']) {
+        const qty = quests.quests
+          .flatMap(({ stages }) => stages.flatMap(({ objectives }) => objectives))
+          .reduce((sum, o) => sum + (o.kind === 'deliver' && o.item === itemId ? o.count : 0), 0);
+        sim.enqueue({
+          type: INVENTORY_COMMANDS.grant,
+          actor: null,
+          payload: { entity, itemId, qty },
+        });
+        // One change of the bag at a time.
+        sim.step();
+        sim.step();
+      }
 
       const wanted = quests.quests
         .filter((quest) => !quest.rare_hunt)

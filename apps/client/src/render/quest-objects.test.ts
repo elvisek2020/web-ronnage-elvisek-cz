@@ -63,9 +63,17 @@ describe('quest models', () => {
       const { min, max } = geometry.boundingBox!;
       const size = max.clone().sub(min);
       expect(geometry.getAttribute('position').count).toBeLessThan(9_000);
-      expect(min.y).toBeGreaterThan(-0.4);
+      // The coach is half buried.
+      expect(min.y).toBeGreaterThan(shape === 'sunk_coach' ? -0.6 : -0.4);
       expect(min.y).toBeLessThan(shape === 'wisp' ? 1.3 : 0.35);
-      expect(Math.max(size.x, size.z)).toBeLessThan(3);
+      // A ring round the stone, whose ground is closed, a coach with its shafts and a boat.
+      const large: Partial<Record<typeof shape, number>> = {
+        word_stone: 4.5,
+        sunk_coach: 4,
+        patrol_boat: 3.5,
+      };
+      const most = large[shape] ?? 3;
+      expect(Math.max(size.x, size.z)).toBeLessThan(most);
       for (const name of ['position', 'normal', 'color', 'questGlow', 'questMove']) {
         const { array } = geometry.getAttribute(name) as BufferAttribute;
         expect(Array.from(array).every(Number.isFinite), name).toBe(true);

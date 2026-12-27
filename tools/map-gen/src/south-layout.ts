@@ -27,11 +27,12 @@ import {
   WEST_SPAWN_CIRCLES,
   WEST_WAYSTONES,
 } from './west-layout';
+import { TIDE_RESPAWN_POINTS, TIDE_WAYSTONES } from './tide-layout';
 import { WORLD_SIZE_M, type WorldSignpost } from './world-layout';
 
 /** Whole zone (metres), its nav rows and height sample rows (columns are those of the north). */
 export const ZONE_WIDTH_M = WORLD_SIZE_M;
-export const ZONE_DEPTH_M = 1536;
+export const ZONE_DEPTH_M = 2048;
 export const ZONE_ROWS = ZONE_DEPTH_M / MAP_CELL_SIZE_M;
 export const ZONE_HEIGHT_ROWS = ZONE_DEPTH_M / 4 + 1;
 /** The new strip starts here (= the old southern edge). */
@@ -440,11 +441,13 @@ export const SOUTH_WAYSTONES: readonly { id: string; x: number; z: number }[] = 
   { id: 'kotvin', x: 508, z: 1299 },
   ...WEST_WAYSTONES,
   ...EAST_WAYSTONES,
+  ...TIDE_WAYSTONES,
 ];
 export const SOUTH_RESPAWN_POINTS: readonly { id: string; point: Point }[] = [
   { id: 'kotvin', point: { x: 514, z: 1303.5 } },
   ...WEST_RESPAWN_POINTS,
   ...EAST_RESPAWN_POINTS,
+  ...TIDE_RESPAWN_POINTS,
 ];
 
 /** Boards of the coast; texts `sign.*` in content/i18n/cs.{coast,west,east}.yaml. Those at z < 1024 stand in the old land. */

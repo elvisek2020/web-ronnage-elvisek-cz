@@ -687,3 +687,13 @@ export {
   withTestBranches,
   withTestQuestion,
 } from './branch-fixture';
+// P1 (ADR 0095): a sea that comes and goes.
+export {
+  TEST_GULLY,
+  TEST_TIDE,
+  TEST_TIDE_MS,
+  TEST_TIDE_RULES,
+  testTideKind,
+  testTideLayer,
+  withTestTide,
+} from './tide-fixture';

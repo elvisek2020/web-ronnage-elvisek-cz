@@ -18,6 +18,7 @@ import type { CollisionGrid } from '@ronnage/shared';
 import { Group, MathUtils, Vector3, type Mesh, type Scene } from 'three';
 import type { Translate } from '../i18n/translator';
 import type { GroundPoint, NpcLayer, NpcMark } from '../npc/contracts';
+import { isHere, presenceVersion } from '../npc/presence';
 import type { WalkerSource } from '../npc/walkers';
 import { nameplateVisible, type PickCandidate } from '../util/targeting';
 import type { AssetRegistry } from './assets/asset-registry';
@@ -238,7 +239,11 @@ export interface NpcFiguresOptions {
 }
 
 export class NpcFigures implements NpcLayer {
+  /** Every row of the guide; the index is the pick id. */
+  private rows: Person[] = [];
+  /** Those of them who are there for the own character (P4), usually all. */
   private people: Person[] = [];
+  private presence = presenceVersion();
   private source: readonly NpcGuideEntry[] | null = null;
   private readonly byId = new Map<string, Person>();
   /** M6.1: quest marks, also of people that are not there yet. */
@@ -282,7 +287,7 @@ export class NpcFigures implements NpcLayer {
     if (entries === this.source) return;
     this.clear();
     this.source = entries;
-    this.people = entries.map((entry, index) => {
+    this.rows = entries.map((entry, index) => {
       const root = new Group();
       root.name = entry.id;
       root.visible = false;
@@ -290,7 +295,6 @@ export class NpcFigures implements NpcLayer {
       const plate = new NpcPlate(entry, index, this.t);
       this.scene.add(plate.label);
       plate.setStill(!this.models);
-      plate.setMark(this.marks.get(entry.id) ?? null);
       const person: Person = {
         index,
         entry,
@@ -309,16 +313,40 @@ export class NpcFigures implements NpcLayer {
         fullRate: true,
         kit: null,
       };
-      this.byId.set(entry.id, person);
       return person;
     });
+    this.look();
+  }
+
+  /** P4: who is there now. Nobody listens for a finished quest: whoever asks about people looks first whether something changed. */
+  private sync(): void {
+    if (this.presence !== presenceVersion()) this.look();
+  }
+
+  private look(): void {
+    this.presence = presenceVersion();
+    this.people = this.rows.filter(({ entry }) => isHere(entry));
+    this.byId.clear();
+    for (const person of this.people) this.byId.set(person.entry.id, person);
+    for (const person of this.rows) {
+      const { entry, plate } = person;
+      const here = this.byId.get(entry.id) === person;
+      plate.setMark(here ? (this.marks.get(entry.id) ?? null) : null);
+      if (here) continue;
+      this.drop(person);
+      person.talking = false;
+      plate.setPrompt(null);
+      plate.setWalking(false);
+      plate.setHovered(false);
+      plate.hide();
+    }
     this.chooseInS = 0;
   }
 
   /** The map's blocked cells: no anvil inside a wall. */
   setCollisionGrid(grid: CollisionGrid | null): void {
     this.blocked = blockedAt(grid);
-    for (const person of this.people) this.dropKit(person);
+    for (const person of this.rows) this.dropKit(person);
   }
 
   setGate(gate: NpcGate | null): void {
@@ -336,7 +364,7 @@ export class NpcFigures implements NpcLayer {
     this.models = quality.models;
     this.kitShadows = this.limits.count > MEDIUM_PEOPLE;
     this.chooseInS = 0;
-    for (const person of this.people) {
+    for (const person of this.rows) {
       person.figure?.setModels(quality.models);
       person.companion?.setModels(quality.models);
       person.plate.setStill(!quality.models);
@@ -347,6 +375,7 @@ export class NpcFigures implements NpcLayer {
   // --- NpcLayer --------------------------------------------------------------------------------
 
   *pickCandidates(): Iterable<PickCandidate> {
+    this.sync();
     for (const { index, at, root, figure } of this.people) {
       if (!figure) continue;
       yield {
@@ -361,11 +390,13 @@ export class NpcFigures implements NpcLayer {
   }
 
   positionOf(npcId: string): GroundPoint | null {
+    this.sync();
     const person = this.byId.get(npcId);
     return person ? { x: person.at.x, z: person.at.z } : null;
   }
 
   nearest(x: number, z: number, radius: number): string | null {
+    this.sync();
     let best: Person | null = null;
     let bestDistance = radius;
     for (const person of this.people) {
@@ -427,14 +458,17 @@ export class NpcFigures implements NpcLayer {
 
   // --- world view --------------------------------------------------------------------------------
 
-  /** M6.1: everybody of the zone. */
+  /** M6.1: everybody of the zone who is there. */
   ids(): string[] {
+    this.sync();
     return this.people.map(({ entry }) => entry.id);
   }
 
   /** Id of the person at a pick index, null = nobody. */
   idAt(index: number | null): string | null {
-    return index === null ? null : (this.people[index]?.entry.id ?? null);
+    this.sync();
+    const person = index === null ? undefined : this.rows[index];
+    return person && this.people.includes(person) ? person.entry.id : null;
   }
 
   /** Pick id of a person, null for nobody. */
@@ -465,6 +499,7 @@ export class NpcFigures implements NpcLayer {
     cameraYaw = DEFAULT_CAMERA_RIG.yaw,
   ): void {
     this.nowMs = nowMs;
+    this.sync();
     for (const person of this.people) if (person.entry.walk) this.follow(person, nowMs);
     this.chooseInS -= dtS;
     const { chosenAt } = this;
@@ -629,11 +664,12 @@ export class NpcFigures implements NpcLayer {
   clear(): void {
     this.setWalkingTo(null);
     this.setHovered(null);
-    for (const person of this.people) {
+    for (const person of this.rows) {
       this.drop(person);
       person.plate.dispose();
       person.root.removeFromParent();
     }
+    this.rows = [];
     this.people = [];
     this.byId.clear();
     this.source = null;
@@ -647,8 +683,8 @@ export class NpcFigures implements NpcLayer {
         this.limits,
       ),
     );
-    for (const person of this.people) {
-      if (!wanted.has(person.index)) this.drop(person);
+    this.people.forEach((person, place) => {
+      if (!wanted.has(place)) this.drop(person);
       else if (!person.figure) {
         person.figure = new PersonFigure(resolvePersonLook(this.catalog, person.entry), {
           registry: this.registry,
@@ -673,7 +709,7 @@ export class NpcFigures implements NpcLayer {
         person.root.scale.setScalar(1);
         if (!worldCovered()) this.fadeIns.begin(person.index, nowMs);
       }
-    }
+    });
   }
 
   private drop(person: Person): void {

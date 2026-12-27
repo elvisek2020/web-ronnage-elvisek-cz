@@ -158,6 +158,20 @@ it('pushes the page only as far as a field needs that no box can move', () => {
   expect(page.window.scrollY).toBe(0);
 });
 
+it('keeps the buttons under a count of a shop or a chest in sight, as long as the field stays there too', () => {
+  const page = setup();
+  const count = new Field('.deal-paper', 600);
+  const querySelector = vi.fn(() => new Field('', 690));
+  page.focus(Object.assign(count, { querySelector }));
+  page.covers(428);
+  // 690 + 8 px under them - 274 px that are free.
+  expect(page.window.scrollY).toBe(424);
+  expect(querySelector).toHaveBeenCalledWith('.deal-actions');
+  querySelector.mockReturnValue(new Field('', 900));
+  page.viewport.dispatchEvent(new Event('scroll'));
+  expect(page.window.scrollY).toBe(560);
+});
+
 it('the chat stays above the keyboard until a tap on one of its buttons is a click', () => {
   const page = setup();
   const line = new Field('.chat, .hud__left', 260);

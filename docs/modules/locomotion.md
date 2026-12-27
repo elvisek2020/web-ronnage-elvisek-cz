@@ -24,6 +24,7 @@ při běhu, jinak 1. Změna za chůze přečasuje rozběhnutou cestu (bez novéh
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `locomotionModule`                             | Definice modulu pro `modules/registry.ts`.                                                                       |
 | `Run`                                          | Komponenta `locomotion.run` (mimo modul jen ke čtení).                                                           |
+| `setWadeStep(ctx, entity, mps)`                | P1: voda pod postavou dovolí krok nejvýš `mps` (`null` = nezdržuje). Volá jen `tide`.                            |
 | `runStateOf(world, nowMs, entity)`             | `{ run, locked, active }` nebo `null` (entita bez `Run`: moby, neznámá entita). Server z něj posílá `run_state`. |
 | `LOCOMOTION_COMMANDS`, `LOCOMOTION_ERRORS`     | Typ příkazu `locomotion.set_run` a kódy `reason`.                                                                |
 | `SetRunPayload`, `RunState`, `LocomotionError` | Typy.                                                                                                            |
@@ -56,6 +57,8 @@ při běhu, jinak 1. Změna za chůze přečasuje rozběhnutou cestu (bez novéh
 2. `active = intent && !locked && run_factor > 1`; liší-li se od `before.active`,
    `setSpeedFactor(ctx, entity, active ? run_factor : 1)` (jdoucí cestu bez `fixedSpeed`
    přečasuje a emituje `movement.retimed`).
+   P1: násobič počítá `runFactorOf` z `@ronnage/shared` a bere i `Run.wadeStep` (volitelné pole, jen ve vodě): běh dá ve vodě krok podle úrovně, nikdy míň než chůzi. Vodu smí zavolat jen `setWadeStep`, události kvůli ní nejsou (klient ji zná sám) a
+   `active` dál znamená „chce a smí běžet“.
 3. Změněný stav se zapíše jako nový objekt `Run`.
 4. Změnil-li se `intent` nebo `locked` proti `before`, emituje `locomotion.run_changed
 { entity, run: intent, locked, lockStarted }` (`lockStarted` je true jen při přechodu

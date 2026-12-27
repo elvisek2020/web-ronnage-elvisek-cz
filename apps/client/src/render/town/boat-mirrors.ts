@@ -27,6 +27,8 @@ export interface BoatMirror {
   readonly level: number;
   readonly width: number;
   readonly length: number;
+  /** Height of the ground under it; absent = deep water, always. */
+  readonly bed?: number;
   /** Height of the gunwale above the water. */
   readonly side: number;
   /** Height of the mast; 0 = no sails. */
@@ -37,6 +39,7 @@ export interface BoatMirror {
 export function planBoatMirrors(
   sectors: readonly TownSector[],
   waterLevelAt: (x: number, z: number) => number,
+  bedAt?: (x: number, z: number) => number,
 ): BoatMirror[] {
   const boats: BoatMirror[] = [];
   for (const prop of sectors.flatMap((sector) => sector.small)) {
@@ -50,6 +53,7 @@ export function planBoatMirrors(
       z: prop.z,
       rot: prop.rot,
       level,
+      ...(bedAt ? { bed: bedAt(prop.x, prop.z) } : {}),
       width,
       length: depth,
       side: sails ? 1.25 : height * 0.42,
@@ -62,6 +66,8 @@ export function planBoatMirrors(
 const floats = (prop: MapProp): boolean =>
   prop.model === 'boat' && prop.style !== 'boat_upturned' && prop.style !== 'boat_buoys';
 
+/** The bed of a harbour (m): deep enough for every image. */
+const DEEP_M = -1000;
 /** Points around the hull. */
 const RIM_POINTS = 18;
 /** The dark rim reaches this far beyond the hull (m). */
@@ -92,6 +98,7 @@ export function boatMirrorGeometry(boats: readonly BoatMirror[]): BufferGeometry
   const positions: number[] = [];
   const mirror: number[] = [];
   const colors: number[] = [];
+  const beds: number[] = [];
   const index: number[] = [];
   for (const boat of boats) {
     const [c, s] = [Math.cos(boat.rot), Math.sin(boat.rot)];
@@ -108,6 +115,7 @@ export function boatMirrorGeometry(boats: readonly BoatMirror[]): BufferGeometry
       positions.push(boat.x + x, boat.level, boat.z + z);
       mirror.push(ox, oz, lift, alpha);
       colors.push(color.r, color.g, color.b);
+      beds.push(boat.bed ?? DEEP_M);
       return positions.length / 3 - 1;
     };
     const centre = add({ x: 0, z: 0 }, null, boat.side / 2, HULL_ALPHA, HULL);
@@ -142,6 +150,7 @@ export function boatMirrorGeometry(boats: readonly BoatMirror[]): BufferGeometry
   geometry.setAttribute('position', new BufferAttribute(Float32Array.from(positions), 3));
   geometry.setAttribute('mirror', new BufferAttribute(Float32Array.from(mirror), 4));
   geometry.setAttribute('color', new BufferAttribute(Float32Array.from(colors), 3));
+  geometry.setAttribute('bed', new BufferAttribute(Float32Array.from(beds), 1));
   geometry.setIndex(index);
   geometry.computeBoundingSphere();
   // The images wander towards the camera.
@@ -149,16 +158,25 @@ export function boatMirrorGeometry(boats: readonly BoatMirror[]): BufferGeometry
   return geometry;
 }
 
+/** The images lie so far over the water of their mesh (m), or a sea that writes depth would cover them. */
+export const MIRROR_LIFT_M = 0.03;
+
+/** So much water a boat stands in when its image begins to show, and when all of it is there (m). */
+export const SHALLOW_M = { none: 0.15, whole: 0.3 } as const;
+
+// The height is that of the world: the harbour bakes its water into the vertices, the tide lifts and lowers the whole mesh (`tide/boats.ts`).
 const VERTEX = /* glsl */ `
 attribute vec4 mirror;
 attribute vec3 color;
+attribute float bed;
 varying vec3 vColor;
 varying float vAlpha;
 varying float vLift;
 varying vec2 vWater;
 void main() {
+  float level = ( modelMatrix * vec4( position, 1.0 ) ).y;
   vec2 toEye = cameraPosition.xz - position.xz;
-  float eye = max( cameraPosition.y - position.y, 0.4 );
+  float eye = max( cameraPosition.y - level, 0.4 );
   float dist = length( toEye );
   // The side of the hull that looks at the eye is mirrored, the far side only touches the water.
   float side = dot( mirror.xy, mirror.xy ) < 0.01
@@ -172,7 +190,9 @@ void main() {
   // Grazing light mirrors best; far boats need nothing any more.
   float graze = mix( 1.0, 0.55, smoothstep( 0.25, 0.9, eye / max( dist, 0.01 ) ) );
   vAlpha = mirror.w * graze * ( 1.0 - smoothstep( 140.0, 260.0, dist ) );
-  gl_Position = projectionMatrix * viewMatrix * vec4( p.x, position.y + 0.03, p.y, 1.0 );
+  // In a hand of water the grains of the sand would cut the image into pieces.
+  vAlpha *= smoothstep( ${SHALLOW_M.none.toFixed(2)}, ${SHALLOW_M.whole.toFixed(2)}, level - bed );
+  gl_Position = projectionMatrix * viewMatrix * vec4( p.x, level + ${MIRROR_LIFT_M.toFixed(2)}, p.y, 1.0 );
 }
 `;
 

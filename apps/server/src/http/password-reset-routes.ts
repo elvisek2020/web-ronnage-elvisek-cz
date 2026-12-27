@@ -11,7 +11,7 @@ import {
 } from '@ronnage/protocol';
 import type { Router } from 'express';
 import type { PasswordResetService } from '../auth/password-reset';
-import type { Logger } from '../logger';
+import { type Logger, loggableError } from '../logger';
 import type { ServerMetrics } from '../metrics';
 import { clientRateLimitKey } from './client-ip';
 import { sendError } from './errors';
@@ -66,7 +66,7 @@ export function mountPasswordResetRoutes(router: Router, deps: PasswordResetRout
       res.status(204).end();
       service.request(body.data.email).catch((err: unknown) => {
         // Never the address.
-        logger.error({ err }, 'password reset request failed');
+        logger.error({ err: loggableError(err) }, 'password reset request failed');
       });
     },
   );

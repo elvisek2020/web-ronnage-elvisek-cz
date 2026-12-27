@@ -29,7 +29,7 @@ beforeAll(async () => {
   const result = await checkContent(resolve(import.meta.dirname, '../../../content'));
   if (!result.ok) throw new Error(`content invalid: ${JSON.stringify(result.issues.slice(0, 5))}`);
   content = result.bundle;
-}, 900_000);
+});
 
 /** Dies at the point knowing the default stones plus `known`; the id of the respawn point used. */
 function wakeUp(at: { x: number; z: number }, known: readonly string[] = []): string {

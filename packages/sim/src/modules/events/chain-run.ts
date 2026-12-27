@@ -4,9 +4,10 @@
  * rewards.ts); what comes after a step is chains.ts.
  */
 import { chainOfObject, type ChainStep, type EventChain } from '@ronnage/content-schema';
+import { tideOfMomentSince, untilMomentOfTideMs } from '@ronnage/shared';
 import type { EntityId, SimContext } from '../../core';
 import { Player } from '../presence';
-import { InZone, Position } from '../spatial';
+import { InZone, Position, seaNowIn } from '../spatial';
 import { nextState, scaledTemplates } from './chain';
 import { addPoints, characterOf, mayTakePart } from './contribution';
 import { planRewards } from './rewards';
@@ -86,8 +87,17 @@ function mobsOf(chain: EventChain, step: ChainStep): Run['mobsOf'] {
   };
 }
 
-/** Announces a step (the slot must be free). */
-export function beginStep(ctx: SimContext, chain: Chain, id: string, cause: ChainStepCause): void {
+/**
+ * Announces a step (the slot must be free). `agoMs`: it began so long ago already, before a restart. When the sea has ended it meanwhile (`until`)
+ * it is over as soon as it runs, or somebody would guard a boat that floats already for the whole time limit.
+ */
+export function beginStep(
+  ctx: SimContext,
+  chain: Chain,
+  id: string,
+  cause: ChainStepCause,
+  agoMs = 0,
+): void {
   const { content } = chain;
   const step = content.steps[id];
   if (!step) throw new Error(`events: chain "${content.id}" has no step "${id}"`);
@@ -103,10 +113,14 @@ export function beginStep(ctx: SimContext, chain: Chain, id: string, cause: Chai
     max_alive: content.max_alive,
     contribution: content.contribution,
     reward: step.reward,
-    min_level: content.min_level,
+    // T2: who may help may be weaker than who starts it and counts for its size (`playersWithin`, `charactersThere`).
+    min_level: content.helpers_from ?? content.min_level,
   };
+  const sea = step.until && seaNowIn(ctx, content.zone);
+  const clock = ctx.content.zones[content.zone]?.tide;
   beginRun(ctx, 'chain', content.id, plan, {
     waves,
+    repeats: step.kind === 'defend' && step.until !== undefined,
     mobsOf: mobsOf(content, step),
     step: {
       id,
@@ -118,6 +132,7 @@ export function beginStep(ctx: SimContext, chain: Chain, id: string, cause: Chai
       targetFell: false,
       atTarget: 0,
       breachSinceMs: null,
+      seaTide: step.until && sea && clock ? tideOfMomentSince(clock, sea, step.until, agoMs) : null,
       save: null,
       settled: false,
       isLast: false,
@@ -163,6 +178,27 @@ function isTaken(ctx: SimContext, run: Run, own: StepRun): boolean {
   return own.breachSinceMs !== null && now - own.breachSinceMs >= breach.hold_s * 1000;
 }
 
+/** The clock of the sea glides all the time; the deadline follows it in steps of this (ms), or everybody would hear of it every tick. */
+const SEA_STEP_MS = 1500;
+
+/** P5 (`until`): so long until the sea ends the step, 0 = it has; Infinity when it has nothing to do with it. */
+function seaLeftMs(ctx: SimContext, { zone }: EventChain, { seaTide, step }: StepRun): number {
+  const sea = step.until && seaTide !== null ? seaNowIn(ctx, zone) : null;
+  const clock = ctx.content.zones[zone]?.tide;
+  if (!step.until || seaTide === null || !sea || !clock) return Infinity;
+  return Math.max(0, untilMomentOfTideMs(clock, sea, step.until, seaTide));
+}
+
+/** The time limit, or the moment of the sea when that comes first. It is asked of the sea itself, so a jump of the clock ends the step at once. */
+function isTimeOver(ctx: SimContext, chain: EventChain, run: Run, own: StepRun): boolean {
+  const now = ctx.clock.nowMs;
+  const leftMs = seaLeftMs(ctx, chain, own);
+  const limitMs = run.startedRunningMs + run.plan.duration_s * 1000;
+  const deadlineMs = Math.min(limitMs, now + leftMs);
+  if (Math.abs(deadlineMs - run.deadlineMs) >= SEA_STEP_MS) run.deadlineMs = deadlineMs;
+  return leftMs === 0 || now >= limitMs;
+}
+
 function resultOf(
   ctx: SimContext,
   chain: EventChain,
@@ -171,15 +207,20 @@ function resultOf(
 ): 'success' | 'failure' | null {
   const { step } = own;
   let won: boolean;
+  // P5: held out until the sea came. Its waves never end by themselves.
+  let isHeldOut = false;
   if (step.kind === 'defend') {
-    won = advanceWaves(ctx, run);
+    won = advanceWaves(ctx, run) && !run.repeats;
+    isHeldOut = run.repeats;
   } else {
     sendRelief(ctx, chain, run, own);
     spawnQueued(ctx, run);
     won = step.kind === 'douse' ? own.out.size >= step.object.points.length : own.targetFell;
   }
   if (won) return 'success';
-  return isTaken(ctx, run, own) || ctx.clock.nowMs >= run.deadlineMs ? 'failure' : null;
+  if (isTaken(ctx, run, own)) return 'failure';
+  if (!isTimeOver(ctx, chain, run, own)) return null;
+  return isHeldOut ? 'success' : 'failure';
 }
 
 /**
@@ -232,7 +273,7 @@ export function settleStep(ctx: SimContext, chain: Chain, run: Run, own: StepRun
 export function advanceStep(ctx: SimContext, chain: Chain, run: Run, own: StepRun): boolean {
   const now = ctx.clock.nowMs;
   if (run.phase === 'announced') {
-    if (now >= run.deadlineMs) beginRunning(ctx, run);
+    if (now >= run.deadlineMs) beginRunning(ctx, run, seaLeftMs(ctx, chain.content, own));
     return false;
   }
   if (run.phase === 'running') {

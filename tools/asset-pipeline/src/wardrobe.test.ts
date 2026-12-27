@@ -128,8 +128,8 @@ describe('writeWardrobe', () => {
 
   it('writes nothing when a file is too large', async () => {
     const before = await snapshot();
-    const outputs = [output('warden.webp'), output('shields/guild.webp', 40_000)];
-    await expect(writeWardrobe({ outputs, sheets }, { paths })).rejects.toThrow(/exceeds 30000 B/);
+    const outputs = [output('warden.webp'), output('shields/guild.webp', 50_000)];
+    await expect(writeWardrobe({ outputs, sheets }, { paths })).rejects.toThrow(/exceeds 42000 B/);
     expect(await snapshot()).toEqual(before);
   });
 
@@ -303,8 +303,8 @@ describe('shipped wardrobe', () => {
         expect(file.notes, `${id}: notes name ${pack}`).toContain(pack);
       }
     }
-    // Visible armour may cost 8.2 MB in all (docs/assets.md).
-    expect(wear.reduce((sum, [, { bytes }]) => sum + bytes, 0)).toBeLessThanOrEqual(8_200_000);
+    // Visible armour may cost 8.4 MB in all (docs/assets.md).
+    expect(wear.reduce((sum, [, { bytes }]) => sum + bytes, 0)).toBeLessThanOrEqual(8_400_000);
   });
 
   it('uses known joints and has the other side of every mirrored one', () => {

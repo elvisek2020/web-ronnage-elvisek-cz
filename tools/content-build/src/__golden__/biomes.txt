@@ -11,3 +11,4 @@ ash_waste
 harbor_vale
 salt_flats
 crow_cliffs
+tide_flats

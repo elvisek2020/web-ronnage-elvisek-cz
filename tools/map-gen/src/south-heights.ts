@@ -1,11 +1,12 @@
 /**
  * M6.3 heights of the zone with the southern coast (docs/milestones/M6.3.md §4.1–4.2, ADR 0052), M6.4 over its whole width
- * and without a seam (docs/milestones/M6.4.md §3.3): 257 × 385 samples every 4 m. Rows 0–256 are the samples of the old land.
- * Rows 257–384 are the coast, built in this order:
+ * and without a seam (docs/milestones/M6.4.md §3.3): 257 × 513 samples every 4 m (P1). Rows 0–256 are the samples of the old
+ * land. Rows 257–512 are the coast and the sea, built in this order:
  *
  * the old land runs out under the coast (`regionBase` plus what the roads and hills did to its last row) into the level of
  * the slice → river → settlements → roads → lighthouse rock → beach, cliffs and sea bed → Hraniční vrchy and the mountains
- * of the two edges → Stříbrný pád → plateau, quay and piers → beds of the salt pans.
+ * of the two edges → Stříbrný pád → plateau, quay and piers → the bottom of the sea that falls dry (./tide)
+ * → beds of the salt pans and the drift round the wreck.
  *
  * Every clamp is a cone gentler than `OPEN_QUAD_SLOPE`, so open land stays walkable; what is
  * steeper (hills, cliffs, lighthouse rock, quay) is blocked by the slope rule.
@@ -58,6 +59,9 @@ import {
   TOWN_PLATEAU_M,
 } from './south-town';
 import type { HeightSamples, SouthRoad } from './south-types';
+import { tideBed } from './tide';
+import { TIDE_Z0 } from './tide-layout';
+import type { TideShape } from './tide-shape';
 import { WEST_TERRACES, westBed, westLevel } from './west';
 import { PASS_CUT_M, RIM } from './world-layout';
 
@@ -188,6 +192,8 @@ export function buildZoneHeights(
   north: HeightResult,
   seed: number,
   shape: SouthShape,
+  /** Null = the bed of the sea before P1 (./solid-testing). */
+  tide: TideShape | null,
 ): HeightSamples {
   const cols = HEIGHT_SAMPLES;
   const rows = ZONE_HEIGHT_ROWS;
@@ -206,6 +212,11 @@ export function buildZoneHeights(
   raiseMountains(grid, seed, shape);
   raiseFalls(grid, seed);
   buildHarbour(grid);
+  if (tide)
+    grid.map(rect(0, TIDE_Z0, ZONE_WIDTH_M, ZONE_DEPTH_M), (h, x, z) =>
+      tideBed(tide, h, x, z, -shape.coastDistance(x, z)),
+    );
+  // Behind the tide: the sand piled against the Bludice stays.
   grid.map(COAST_AREA, westBed);
   for (let k = HEIGHT_SAMPLES * cols; k < samples.length; k++) {
     samples[k] = quantise(grid.h[k] as number);
@@ -334,7 +345,8 @@ function levelSettlements(grid: CoastGrid, seed: number): void {
     );
   }
   for (const { id, x: cx, z: cz } of SOUTH_WAYSTONES) {
-    if (id === 'kotvin') continue;
+    // The mound of Brodec and the outermost dune have their own level (./tide-shape).
+    if (id === 'kotvin' || cz >= TIDE_Z0) continue;
     const level = grid.at(cx, cz);
     grid.map(around(cx, cz, 60), (h, x, z) =>
       pull(h, level, Math.hypot(x - cx, z - cz), 9, 60, 0.08),

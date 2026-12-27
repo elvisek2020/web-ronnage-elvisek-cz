@@ -214,7 +214,7 @@ describe.skipIf(!url)('maintenance windows on PostgreSQL', () => {
         cancelledBy: 'cli:dbtest',
       });
       // Five tsx subprocesses: well past the 5 s default when the suite runs in parallel.
-    }, 60_000);
+    });
 
     it('usage errors exit 2 without touching the database', () => {
       const result = run('announce', '--in', '5s');

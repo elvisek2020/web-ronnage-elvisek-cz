@@ -111,6 +111,7 @@ const GONE = {
   flees: 'ui.combat.target_fled',
   fades: 'ui.encounter.target_faded',
   lies: 'ui.lamp.fight.target_lies',
+  stills: 'ui.shoals.stone.target',
 } as const;
 
 /** M7: time-dependent skill state, read by the HUD while it animates. */
@@ -138,7 +139,7 @@ export interface SkillHudSource {
   /** R2.1: the word „Uhni!“ is wanted now. */
   dodge?(nowMs: number): boolean;
   /** R2.2: the beaten target is one who runs off, (R2.4) goes out like a fire (`goesHow`) or (R3) is a shadow, so nobody calls it lifeless. */
-  targetGoes?(): 'flees' | 'fades' | 'lies' | null;
+  targetGoes?(): 'flees' | 'fades' | 'lies' | 'stills' | null;
 }
 
 export interface CombatHud {
@@ -154,6 +155,8 @@ export interface CombatHud {
   setTarget(target: TargetInfo | null): void;
   /** R3: „Strážce · Hradba“ of the selected player, null = nothing to say. */
   setTargetBranch(text: string | null): void;
+  /** P4: what the bar of the target counts when it is no health (the voice of a stone), null = nothing to say. */
+  setTargetBarName(text: string | null): void;
   setAutoAttacking(active: boolean): void;
   /** M4.8: the last `sit_state` (null = none yet in this room). */
   setSitState(state: SitStateMessage | null): void;
@@ -204,14 +207,9 @@ export function barPercent(value: number, max: number): number {
 function bar(className: string, label: string) {
   const fill = el('div', { className: 'bar__fill' });
   const value = el('span', { className: 'bar__value' });
-  const element = el(
-    'div',
-    { className: `bar ${className}` },
-    fill,
-    el('span', { className: 'bar__label', text: label }),
-    value,
-  );
-  return { element, fill, value };
+  const name = el('span', { className: 'bar__label', text: label });
+  const element = el('div', { className: `bar ${className}` }, fill, name, value);
+  return { element, fill, value, label: name };
 }
 
 export function createCombatHud(options: CombatHudOptions): CombatHud {
@@ -489,6 +487,9 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
       if (branchText === text) return;
       branchText = text;
       showBranch();
+    },
+    setTargetBarName(text) {
+      targetBar.label.textContent = text ?? '';
     },
     setAutoAttacking(active) {
       slots.autoAttacking = active;

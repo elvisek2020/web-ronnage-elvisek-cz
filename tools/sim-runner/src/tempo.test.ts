@@ -30,7 +30,7 @@ beforeAll(async () => {
   const result = await checkContent(CONTENT_DIR);
   if (!result.ok) throw new Error(`content invalid: ${JSON.stringify(result.issues.slice(0, 5))}`);
   content = result.bundle;
-}, 900_000);
+});
 
 /**
  * The M6.2 normal templates of the duel (bible §9.2; the elite `ash_foreman` has its own duel with

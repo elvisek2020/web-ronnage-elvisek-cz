@@ -1,0 +1,19 @@
+# P5 (docs/milestones/T2.md §3.5): the chain „Velká voda“. Names of the steps stand on the banner, notices are said once to the whole zone. Lane STORY.
+event.high_water:
+  name: Velká voda
+  lamps:
+    name: Lucerny
+    notice: 'Na mělčinách zhasly lucerny. Než přijde voda, musí zase svítit.'
+  stranded:
+    name: Člun na mělčině
+    notice: 'U Brodce si sedl na písek člun se zásobami. Bdělí ho chtějí poslat zpátky. Vydrž, dokud ho voda nezvedne.'
+  dragged:
+    name: Stopa v písku
+    notice: 'Bdělí odtáhli náklad k jihu. V písku je po něm stopa, dokud ji nesmyje voda.'
+  # Also after „Stopa v písku“, which may be won long before the water comes.
+  calm_water:
+    name: Klidná voda
+    notice: 'Lucerny zase svítí a Bdělí si šli lehnout. Voda bude dneska klidná.'
+  murk:
+    name: Mlha nad mělčinami
+    notice: 'Nad mělčinami leží mlha a lucerny nesvítí. Bdělí jsou všude kolem cest.'

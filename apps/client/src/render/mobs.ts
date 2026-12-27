@@ -30,7 +30,7 @@ import {
   type ItemCatalog,
   type SkillCatalog,
 } from '@ronnage/content-schema';
-import { conBand } from '@ronnage/shared';
+import { conBand, roofOf } from '@ronnage/shared';
 import { Group, type Scene } from 'three';
 import type { MobSnapshot } from '../net';
 import type { Translate } from '../i18n/translator';
@@ -43,9 +43,13 @@ import { CastPlate } from './cast-plate';
 import { sharedAssetRegistry, type AssetRegistry } from './assets/asset-registry';
 import { renderCatalog, type RenderCatalog } from './assets/catalog';
 import { CreatureFigure } from './figures/creature-figure';
+import { emberOf } from './figures/ember-state';
 import { beatenBy, forgetBeaten, setRunningAt } from './figures/free-ground';
 import type { MobBody } from './figures/mob-body';
 import { mobPersonOf } from './figures/mob-person';
+import { mobTenantOf } from './figures/mob-tenant';
+import { STONE_MODEL, StoneBody } from './figures/stone-body';
+import { TenantFigure } from './figures/tenant-figure';
 import { PersonMobFigure } from './figures/person-mob-figure';
 import type { Body } from './fx/fx-stage';
 import { InterpolationBuffer } from './interpolation';
@@ -154,6 +158,8 @@ const HEX = /^#[0-9a-f]{6}$/i;
 
 export class MobFigures {
   private readonly figures = new Map<number, MobFigure>();
+  /** P3: gone for the server, still sinking into the sand. */
+  private readonly leaving: MobFigure[] = [];
   /** M6.2: figures entering the AOI emerge instead of popping in. */
   private readonly fadeIns = new FadeIns();
   private selected: number | null = null;
@@ -287,15 +293,22 @@ export class MobFigures {
     const figure = this.figures.get(id);
     if (!figure) return;
     figure.label.removeFromParent();
-    this.scene.remove(figure.root);
     this.fadeIns.forget(id);
-    figure.creature.dispose();
     this.figures.delete(id);
     if (this.selected === id) this.selected = null;
+    // P3: a house as big as a hut does not just vanish. For the game it is gone.
+    if (figure.creature.leave?.(performance.now())) this.leaving.push(figure);
+    else this.drop(figure);
+  }
+
+  private drop({ creature, root }: MobFigure): void {
+    this.scene.remove(root);
+    creature.dispose();
   }
 
   clear(): void {
     for (const id of [...this.figures.keys()]) this.remove(id);
+    for (const figure of this.leaving.splice(0)) this.drop(figure);
   }
 
   /** `RenderQuality.models` changed: GLB creatures swap with the procedural ones. */
@@ -484,6 +497,13 @@ export class MobFigures {
       figure.label.visible = nameplateVisible(metres) && !figure.fled;
       figure.cast?.update(nowMs, metres <= this.castPlateM);
     }
+    for (let i = this.leaving.length - 1; i >= 0; i -= 1) {
+      const figure = this.leaving[i]!;
+      figure.creature.update(dtS, nowMs, 0, false, figure.scale, true);
+      if (figure.creature.left?.(nowMs) === false) continue;
+      this.leaving.splice(i, 1);
+      this.drop(figure);
+    }
   }
 
   /** R2.2: puts the body of whoever runs off where it is by now; answers the metres of this frame. */
@@ -519,12 +539,20 @@ export class MobFigures {
     return step;
   }
 
-  private bodyOf({ color, id, model, templateId }: MobSnapshot): MobBody {
+  private bodyOf({ color, id, model, scale, templateId }: MobSnapshot): MobBody {
     const { catalog, models, registry } = this;
-    return (
-      this.personOf(templateId, color, id) ??
-      new CreatureFigure(model, safeColor(color), { registry, catalog, models })
-    );
+    const person = this.personOf(templateId, color, id);
+    if (person) return person;
+    // P4: the stone stands there anyway.
+    if (model === STONE_MODEL) return new StoneBody();
+    const options = { registry, catalog, models };
+    const tenant = mobTenantOf(catalog, templateId);
+    if (!tenant?.roof) return new CreatureFigure(model, safeColor(color), options);
+    return new TenantFigure(model, safeColor(color), {
+      ...{ ...options, tenant, scale: clampScale(scale) },
+      roof: roofOf(tenant.roof, id),
+      risesAtMs: () => emberOf(id).risesAtMs,
+    });
   }
 
   /** The body of a creature that is a person, null = this one is none; without `id` one that waits out of sight (`expected-bodies.ts`). */
@@ -532,7 +560,8 @@ export class MobFigures {
     const { catalog, items, models, registry } = this;
     const person = mobPersonOf(catalog, templateId);
     if (!catalog || !person) return null;
-    const options = { registry, catalog, items, models, ...(id === undefined ? {} : { id }) };
+    const own = id === undefined ? {} : { id };
+    const options = { registry, catalog, items, models, templateId, ...own };
     return new PersonMobFigure(person, safeColor(color), options);
   }
 

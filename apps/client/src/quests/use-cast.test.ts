@@ -29,4 +29,18 @@ describe('channel at a quest object (M6.1)', () => {
     cast.reset();
     expect(cast.viewAt(3100)).toBeNull();
   });
+
+  it('P1: an object without a quest has a name of its own, and everybody may ask what is worked at', () => {
+    const cast = new QuestUseCast();
+    cast.name('tide_find', () => 'Vykopat');
+    expect(cast.objectAt(0)).toBeNull();
+    cast.apply({ ...START, objectId: 'tide_find' }, '', 0);
+    expect([cast.viewAt(500)?.label, cast.objectAt(500)]).toEqual(['Vykopat', 'tide_find']);
+    // The answer got lost.
+    expect(cast.objectAt(4000)).toBeNull();
+    cast.apply(START, 'Střep', 0);
+    expect([cast.viewAt(500)?.label, cast.objectAt(500)]).toEqual(['Střep', 'shard']);
+    cast.apply(end('done'), '', 2000);
+    expect(cast.objectAt(2000)).toBeNull();
+  });
 });

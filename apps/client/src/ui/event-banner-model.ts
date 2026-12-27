@@ -60,6 +60,36 @@ export const EVENT_CHAIN_KEYS = {
   legend: 'ui.events.chain.legend',
 } as const;
 
+/** What a step calls the things it is about; absent = a fire and the store, as in the first chain. */
+interface StepWords {
+  readonly task?: string;
+  readonly threatNear?: string;
+  readonly threat?: string;
+}
+const HIGH_WATER_BOAT: StepWords = {
+  task: 'ui.shoals.chain.hold',
+  threatNear: 'ui.shoals.chain.threat_near',
+  threat: 'ui.shoals.chain.threat',
+};
+/** P5: by chain and step. A chain that brings other things than fires and a store has its line here. */
+const STEP_WORDS: Readonly<Record<string, Readonly<Record<string, StepWords>>>> = {
+  'event.high_water': {
+    lamps: { task: 'ui.shoals.chain.light' },
+    stranded: HIGH_WATER_BOAT,
+    dragged: { task: 'ui.shoals.chain.follow' },
+  },
+};
+export function stepWordsOf(chainId: string, stepId: string | undefined): StepWords {
+  const steps = Object.hasOwn(STEP_WORDS, chainId) ? STEP_WORDS[chainId]! : {};
+  return stepId !== undefined && Object.hasOwn(steps, stepId) ? steps[stepId]! : {};
+}
+/** A lamp that went out instead of a fire (`EventStepGuide.lights`). */
+export const EVENT_LAMP_KEYS = {
+  lamp: 'ui.shoals.chain.lamp',
+  lighting: 'ui.shoals.lamp.lighting',
+  markerLamp: 'ui.shoals.chain.marker_lamp',
+} as const;
+
 /** The time left turns "urgent" (stronger colour) in the last minute of a running invasion. */
 export const EVENT_URGENT_MS = 60_000;
 

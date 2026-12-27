@@ -38,7 +38,13 @@ export const EncounterId = contentId('encounter').refine(
 export type EncounterId = z.output<typeof EncounterId>;
 
 /** What starts it; the client draws it (`encounterGuideOf`). */
-export const ENCOUNTER_OBJECT_MODELS = ['fire_bowl', 'old_lamp'] as const;
+export const ENCOUNTER_OBJECT_MODELS = [
+  'fire_bowl',
+  'old_lamp',
+  // P3, P4: the cabin of the Bludice half in the sand, one knocks; the stone at the end of the chain, which stands there anyway.
+  'crab_cabin',
+  'word_stone',
+] as const;
 export type EncounterObjectModel = (typeof ENCOUNTER_OBJECT_MODELS)[number];
 
 /** One turn of the creature: skills one after another. */
@@ -97,6 +103,11 @@ export const EncounterSchema = z
       at: Vec2,
       use_radius_m: Positive.max(10),
     }),
+    /**
+     * P4: the creature takes no step and never turns: no walk to its opponent, no plain blow beyond its reach. What it looks at when a mark begins at
+     * it (`at: self`) is the opponent all the same.
+     */
+    stands: z.literal(true).optional(),
     /** From the start until the creature may strike and be struck (s). */
     prelude_s: NonNegative.max(15),
     phases: z.array(EncounterPhaseSchema).min(1).max(ENCOUNTER_LIMITS.maxPhases),

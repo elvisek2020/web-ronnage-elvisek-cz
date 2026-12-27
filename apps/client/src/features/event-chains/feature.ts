@@ -16,10 +16,11 @@ import { toQuestUseState } from '../../net/quest-messages';
 import type { Air } from '../../render/atmosphere';
 import { EventFires, FIRE_LABEL_M } from '../../render/event-fires';
 import { PICK_IDS } from '../../render/pick-ids';
-import { EVENT_CHAIN_KEYS } from '../../ui/event-banner-model';
+import { EVENT_CHAIN_KEYS, EVENT_LAMP_KEYS } from '../../ui/event-banner-model';
 import { eventPlacesOf } from '../../ui/nav/event-places';
 import { EVENTS } from '../events/public';
 import { QUESTS_IN_TALK } from '../npc/public';
+import { TIDE } from '../tide/public';
 import { EVENT_WORK } from './public';
 
 /** Whoever is this near the ground of a step hears it (m); farther away the words and the banner have to do. */
@@ -44,6 +45,8 @@ export const eventChainsFeature = defineClientFeature({
     let using: string | null = null;
     /** The character puts out a fire of this step. */
     const working = () => using !== null && using === now?.step.object?.id;
+    /** P5: lamps that went out, to be lit again. */
+    const isLamps = () => now?.step.lights === true;
     let intent = new QuestUseIntent(0);
 
     const isOld = () => performance.now() - selfAtMs < OLD_NEWS_MS;
@@ -71,13 +74,17 @@ export const eventChainsFeature = defineClientFeature({
         (ctx) =>
           new EventFires(ctx, {
             label: t(EVENT_CHAIN_KEYS.fire),
+            lampLabel: t(EVENT_LAMP_KEYS.lamp),
             atHand: () => atHand()?.index ?? null,
             busy: working,
             calm,
           }),
       ) ?? null;
     const freePeople = people.addThingAtHand(() => working() || atHand() !== null);
-    provide(EVENT_WORK, { label: () => (working() ? t(EVENT_CHAIN_KEYS.dousing) : '') });
+    provide(EVENT_WORK, {
+      label: () =>
+        working() ? t(isLamps() ? EVENT_LAMP_KEYS.lighting : EVENT_CHAIN_KEYS.dousing) : '',
+    });
 
     const pointOf = ({ index, x, z }: StepFire): UsePoint | null => {
       const objectId = now?.step.object?.id;
@@ -124,8 +131,8 @@ export const eventChainsFeature = defineClientFeature({
       if (!now || before?.step.id !== now.step.id || isOld()) return;
       for (const { burns, index, x, z } of now.fires) {
         if (burns || !before.fires[index]?.burns) continue;
-        world?.showMomentAt('smoke_out', x, z);
-        audio.soundAt('smoke', { x, z });
+        world?.showMomentAt(isLamps() ? 'skill.landlord_close' : 'smoke_out', x, z);
+        audio.soundAt(isLamps() ? 'gate_wake' : 'smoke', { x, z });
       }
     };
     const showMaps = () =>
@@ -133,7 +140,7 @@ export const eventChainsFeature = defineClientFeature({
         eventPlacesOf(now, {
           step: ({ chain, step }) =>
             t(EVENT_CHAIN_KEYS.marker, { event: t(chain.nameKey), step: t(step.nameKey) }),
-          fire: t(EVENT_CHAIN_KEYS.markerFire),
+          fire: t(isLamps() ? EVENT_LAMP_KEYS.markerLamp : EVENT_CHAIN_KEYS.markerFire),
         }),
       );
 
@@ -155,6 +162,8 @@ export const eventChainsFeature = defineClientFeature({
       const key = open ? `${chain?.id}:${step?.id}` : '';
       if (key === placeKey) return;
       placeKey = key;
+      // The boat that waits for the water is worth guarding: one sees what is on board.
+      find(TIDE)?.loadBoat?.(open && step?.kind === 'defend' ? step.place : null);
       find(QUESTS_IN_TALK)?.store.setEventPlace((eventId) =>
         now?.open && now.chain.id === eventId ? now.step.place : null,
       );
@@ -168,6 +177,14 @@ export const eventChainsFeature = defineClientFeature({
         return after && chain?.zone === me.zoneId ? [after] : [];
       });
       layer?.setAir(airs, isOld());
+      find(TIDE)?.warnSooner?.(
+        Math.max(
+          0,
+          ...events.aftermaths.map(
+            ({ chainId, id }) => aftermathGuideOf(guide, chainId, id)?.warningMoreMs ?? 0,
+          ),
+        ),
+      );
     };
 
     const stop = events.subscribe((change) => {

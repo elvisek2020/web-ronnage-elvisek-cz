@@ -784,6 +784,6 @@ describe.skipIf(!url)('moderation on PostgreSQL', () => {
           .from(schema.gmAudit)
           .where(and(eq(schema.gmAudit.targetAccountId, id), eq(schema.gmAudit.source, 'game'))),
       ).toEqual([]);
-    }, 180_000);
+    });
   });
 });

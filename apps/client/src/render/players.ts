@@ -30,6 +30,8 @@ import { WorldLabel } from './label-layer';
 import type { NameplateRef, OwnedNameplateRef } from './nameplate-declutter';
 import { FadeIns } from './fade-in';
 import { softRing } from './soft-ring';
+import { createRidePlank, PLANK_M, rockOf } from './tide/ride-plank';
+import { floatAt, markOrderAt } from './tide/surface';
 import { lerpAngle, smoothingFactor } from './smoothing';
 import { botSign } from '../ui/bot-sign';
 import type { GroundSlope } from './figures/sit-pose';
@@ -49,6 +51,8 @@ const PICK_HEAD_MARGIN = 0.03;
 
 /** Height of ground decals (selection ring) above the sampled terrain height. */
 const GROUND_DECAL_Y = 0.12;
+/** Draw order of the ring under the own character on dry land. */
+const RING_ORDER = 1;
 /** How quickly a figure turns towards its heading (1/s). */
 const TURN_RATE = 14;
 
@@ -97,6 +101,8 @@ interface Figure {
   y: number;
   /** Animate the GLB mixer every frame (level of detail, set by the world view). */
   fullRate: boolean;
+  /** P1: the plank under a character a current carries (`PlayerSnapshot.ride`). */
+  plank: Group | null;
 }
 
 export interface PlayerFiguresOptions {
@@ -212,7 +218,10 @@ export class PlayerFigures {
     }
     figure.character.setDead(player.dead, nowMs);
     // M4.8: seated players (own and others) blend into the seated pose.
-    figure.character.setSitting(player.sitting);
+    // P1: one a current carries sits on its plank with the legs ahead.
+    if (player.ride === true) figure.character.setSitting(true, 'stretched');
+    else figure.character.setSitting(player.sitting);
+    if ((player.ride === true) !== (figure.plank !== null)) this.setRide(figure);
     this.writeStatus(figure, player.id === this.selfId);
   }
 
@@ -424,14 +433,28 @@ export class PlayerFigures {
         figure.heading = lerpAngle(figure.heading, pose.heading, turn);
       }
       figure.y = heightAt(figure.x, figure.z);
+      const { plank } = figure;
+      // On a plank it stays under the water as it was: over it, it would be a hoop around the plank.
+      if (id === this.selfId)
+        figure.ring.renderOrder = plank
+          ? RING_ORDER
+          : markOrderAt(this.scene, figure, figure.y, RING_ORDER);
+      if (plank)
+        figure.y = PLANK_M + (floatAt(this.scene, figure.x, figure.z, figure.y) ?? figure.y);
       figure.root.position.set(figure.x, figure.y, figure.z);
       this.fadeIns.apply(id, figure.root, figure.nameplate, nowMs); // M6.2 fade-in
       figure.root.rotation.y = figure.heading;
+      if (plank) {
+        const { pitch, roll } = rockOf(nowMs);
+        figure.root.rotation.x = pitch;
+        figure.root.rotation.z = roll;
+      }
       figure.character.update(dtS, nowMs, {
-        walkedM: walked,
-        moving,
+        walkedM: plank ? 0 : walked,
+        moving: moving && !plank,
         full: figure.fullRate || id === this.selfId,
-        slope: figure.character.seatedWeight > 0 ? slopeUnder(figure, heightAt) : null,
+        // The seat on a plank is the plank, not the bed under the water.
+        slope: !plank && figure.character.seatedWeight > 0 ? slopeUnder(figure, heightAt) : null,
       });
       figure.label.position.y = figure.character.height + NAMEPLATE_GAP;
     }
@@ -473,7 +496,7 @@ export class PlayerFigures {
     const ring = new Mesh(ringGeometry, ringMaterial);
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = GROUND_DECAL_Y;
-    ring.renderOrder = 1;
+    ring.renderOrder = RING_ORDER;
 
     const statusText = document.createElement('span');
     statusText.className = 'nameplate__status';
@@ -527,11 +550,24 @@ export class PlayerFigures {
       heading: player.heading,
       y: 0,
       fullRate: true,
+      plank: null,
     };
     this.writeLevel(figure);
     this.markSelf(figure, player.id === this.selfId);
     this.figures.set(player.id, figure);
     return figure;
+  }
+
+  private setRide(figure: Figure): void {
+    if (figure.last.ride === true) {
+      figure.root.add((figure.plank = createRidePlank()));
+      // It rocks along and across its own way.
+      figure.root.rotation.order = 'YXZ';
+      return;
+    }
+    figure.plank?.removeFromParent();
+    figure.plank = null;
+    figure.root.rotation.x = figure.root.rotation.z = 0;
   }
 
   private writeLevel(figure: Figure): void {

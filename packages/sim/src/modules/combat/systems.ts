@@ -1,6 +1,13 @@
 import { resolveAttack } from '@ronnage/shared';
 import { profiled, type EntityId, type SimContext, type SystemDef } from '../../core';
-import { isDashing, isWalkingOffGround, MovePath, stopMoving, stopSteering } from '../movement';
+import {
+  isDashing,
+  isWalkingOffGround,
+  MovePath,
+  stopMoving,
+  stopSteering,
+  turnTo,
+} from '../movement';
 import { InZone, Position } from '../spatial';
 import {
   applyDamage,
@@ -112,10 +119,7 @@ function updateAttacker(ctx: SimContext, attacker: EntityId): void {
     stopSteering(ctx, attacker, 'superseded');
     if (d > 0) {
       const heading = Math.atan2(targetPosition.x - position.x, targetPosition.z - position.z);
-      const current = world.require(attacker, Position);
-      if (current.heading !== heading) {
-        world.add(attacker, Position, { x: current.x, z: current.z, heading });
-      }
+      turnTo(world, attacker, heading);
     }
     const timer = world.get(attacker, SwingTimer);
     if (!timer || now >= timer.readyAtMs) swing(ctx, attacker, target, stats);

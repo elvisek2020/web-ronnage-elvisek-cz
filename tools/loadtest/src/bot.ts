@@ -60,15 +60,18 @@ import {
   type SteerAckMessage,
   type TravelRejectedMessage,
   type TravelStateMessage,
+  type WalkersMessage,
+  type WalkerStateMessage,
   type WelcomeMessage,
   type ZoneStateView,
 } from '@ronnage/protocol';
-import { SteerPredictor, type CollisionGrid } from '@ronnage/shared';
+import { SteerPredictor, wadingSpeedMps, type CollisionGrid } from '@ronnage/shared';
 import { BotFailure } from './failure';
 import { ChatController, emptyChatCounters } from './chat';
 import { CombatController, type VisibleMob } from './combat';
 import { GATHER_RADIUS_M, GatherController, type GatherPlan } from './gather';
 import { hurtsAt, StepOff, type HurtingGround } from './hazards';
+import { wadeStepIn, type ZoneSea } from './sea';
 import { emptyLootCounters, LootController } from './loot';
 import {
   pickFarTarget,
@@ -156,6 +159,8 @@ export interface BotConfig {
    * stands on it, and (R2.1) it leaves marks on the ground; undefined = it does not mind (the load tool).
    */
   hazardsFor?: (zoneId: string) => HurtingGround | null;
+  /** P1: the sea of a zone, for the prediction of a steering bot; undefined = it does not know that water slows. */
+  seaFor?: (zoneId: string) => ZoneSea | null;
   /** M4.19: the character died; `hazard` = of burning ground. */
   onDied?: (hazard: string | null) => void;
   /** M4.19: the connection ended without `stop()`; `error` is the code of the last `error` message. */
@@ -274,8 +279,9 @@ export const BOT_SERVER_MESSAGES = {
   chest_open: 'ignored',
   chest_delta: 'ignored',
   chest_rejected: 'ignored',
-  walkers: 'ignored',
-  walker_state: 'ignored',
+  // P1: they say the time of the world, i.e. of the sea.
+  walkers: 'handled',
+  walker_state: 'handled',
   // R2.1: marks on the ground (StepOff, too) and the shield.
   ground_mark: 'handled',
   ground_mark_end: 'handled',
@@ -288,6 +294,11 @@ export const BOT_SERVER_MESSAGES = {
   // R3: no bot has an answer
   branch_state: 'ignored',
   branch_rejected: 'ignored',
+  // P1: no current carries a bot and nothing lies on the sand for one.
+  tide_carry: 'ignored',
+  finds: 'ignored',
+  find_found: 'ignored',
+  lamps: 'ignored', // P3: no lamp for them
 } as const satisfies Record<ServerMessageType, 'handled' | 'ignored'>;
 
 /** Server messages a bot does not use; registered as no-ops so the SDK does not warn. */
@@ -327,6 +338,8 @@ export class Bot {
   /** M4.6: the bot's own prediction of its steering (same code as the browser client). */
   private predictor: SteerPredictor | undefined;
   private predictedAtMs = 0;
+  /** P1: null = its zone has no tide, or it does not steer. */
+  private sea: ZoneSea | null = null;
   /** The prediction must restart from the state position (spawn, respawn, path, takeover). */
   private predictorStale = true;
   /** Server run state (`run_state`); until the first one the bot's own run flag. */
@@ -424,6 +437,7 @@ export class Bot {
       }
       const { zoneId } = await this.ready();
       const grid = config.gridFor(zoneId);
+      this.sea = config.steer ? (config.seaFor?.(zoneId) ?? null) : null;
       if (!config.steer && config.hazardsFor) {
         this.stepOff.ground = config.hazardsFor(zoneId);
         this.stepOff.grid = grid;
@@ -553,6 +567,11 @@ export class Bot {
     room.onMessage('ground_mark', (message: GroundMarkMessage) =>
       this.stepOff.onMark(Date.now(), message),
     );
+    for (const type of ['walkers', 'walker_state'] as const) {
+      room.onMessage(type, ({ worldMs }: WalkersMessage | WalkerStateMessage) =>
+        this.stepOff.clock.hear(worldMs, Date.now()),
+      );
+    }
     room.onMessage('ground_mark_end', ({ id }: GroundMarkEndMessage) => this.stepOff.onMarkEnd(id));
     room.onMessage('travel_state', (message: TravelStateMessage) => {
       if (message.to === null && message.reason !== undefined) this.gatherer?.onEnded(Date.now());
@@ -881,6 +900,17 @@ export class Bot {
       : welcome.playerSpeedMps;
   }
 
+  /** P1: like the client, by the content and the clock of the server. */
+  private speedInWater(x: number, z: number, dryMps: number): number {
+    const { sea, self, welcome } = this;
+    const level = self === undefined ? 1 : this.state?.players?.get(playerKey(self))?.level;
+    const worldMs = this.stepOff.clock.worldMs(Date.now());
+    if (!sea || !welcome || worldMs === null) return dryMps;
+    const { playerSpeedMps: walkMps, runFactor } = welcome;
+    const step = wadeStepIn(sea, worldMs, { x, z }, level ?? 1, walkMps);
+    return wadingSpeedMps(dryMps, { walkMps, runFactor, effects: 1 }, step);
+  }
+
   private advancePredictor(): void {
     const now = Date.now();
     if (this.predictor) this.predictor.advance(now - this.predictedAtMs);
@@ -899,6 +929,7 @@ export class Bot {
       this.predictor = new SteerPredictor({
         grid: this.collision,
         tickMs: 1000 / welcome.tickRateHz,
+        speedAt: (x, z, dryMps) => this.speedInWater(x, z, dryMps),
       });
     }
     if (angle !== null && this.predictorStale && own) {

@@ -17,6 +17,7 @@ import {
   metresTo,
   shownMetres,
   withEvents,
+  withTide,
   withWalkers,
 } from './quest-target';
 import { QuestWords } from './quest-text';
@@ -235,5 +236,64 @@ describe('a goal that asks for an event (R2.3)', () => {
     running = { x: 100, z: 200, radius: 12 };
     expect(hintOf(withGoal('smoke'))).toMatchObject({ x: 10, z: 20 });
     expect(withEvents(TEST_QUESTS, () => running)).toBe(TEST_QUESTS);
+  });
+});
+
+describe('places the sea opens (P3, `under_water`)', () => {
+  const [shard] = TEST_QUESTS.objects;
+  const catalog: QuestCatalog = { ...TEST_QUESTS, objects: [{ ...shard!, under_water: true }] };
+  const running = entry('quest.wolves', { stage: 1, counts: { b: 3, c: 0 }, points: { c: [1] } });
+  /** The sea stands over everything west of `x`. */
+  const shore = () => {
+    const { store } = testStore({ catalog });
+    const sea = { x: 0 };
+    store.applyLog(logOf({ active: [running] }));
+    store.setSea(({ x }) => x < sea.x);
+    let told = 0;
+    store.subscribe(() => told++);
+    const goal = () => store.goals('quest.wolves', false).find(({ id }) => id === 'c');
+    const points = () => store.openObjects().flatMap((one) => one.points.map(({ x }) => x));
+    const marked = () => trackedPlaces(store).map(({ hint }) => (hint as { x: number }).x);
+    return { store, sea, goal, points, marked, told: () => told };
+  };
+
+  it('are in the world, on the maps and in the tracker only while the tide stands over them', () => {
+    const { store, sea, goal, points, marked, told } = shore();
+    expect(points()).toEqual([]);
+    expect(marked()).toEqual([]);
+    expect(store.targetOf('quest.wolves', at(0, 0))).toBeNull();
+    expect(goal()).toMatchObject({ done: false, opensWithFlood: true });
+
+    sea.x = 80;
+    store.lookAtSea();
+    store.lookAtSea();
+    // The one at 70 is used already.
+    expect(told()).toBe(1);
+    expect(points()).toEqual([60]);
+    expect(marked()).toEqual([60]);
+    expect(store.targetOf('quest.wolves', at(100, 10))).toMatchObject({ x: 60, z: 10 });
+    expect(goal()).not.toHaveProperty('opensWithFlood');
+
+    sea.x = 100;
+    store.lookAtSea();
+    expect(store.targetOf('quest.wolves', at(100, 10))).toMatchObject({ x: 90, z: 10 });
+    sea.x = 0;
+    store.lookAtSea();
+    expect(told()).toBe(3);
+    expect(points()).toEqual([]);
+  });
+
+  it('nobody hears of the sea while no running quest wants such a place', () => {
+    const { store } = testStore({ catalog });
+    store.applyLog(logOf({ active: [entry('quest.caps')] }));
+    let told = 0;
+    store.subscribe(() => told++);
+    store.setSea(() => true);
+    store.lookAtSea();
+    expect(told).toBe(0);
+  });
+
+  it('a catalog without such a thing stays the same', () => {
+    expect(withTide(TEST_QUESTS, () => false)).toBe(TEST_QUESTS);
   });
 });

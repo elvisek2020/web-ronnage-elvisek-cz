@@ -56,7 +56,7 @@ const open = (x: number, z: number) => reached[generated.canvas.indexAt(x, z)] =
 beforeAll(() => {
   generated = generateGreenhollow();
   reached = floodFrom(generated.canvas, generated.canvas.indexAt(LIPOVEC.x, LIPOVEC.z));
-}, 120_000);
+});
 
 /** Walking distances (m, 8 neighbours, no corner cutting) from a point, up to `limit`. */
 function walkFrom({ x, z }: Point, limit: number): Map<number, number> {

@@ -1,0 +1,27 @@
+# P2 (docs/milestones/T2.md §3.1): Kalová ropucha, peaceful.
+# Numbers of the design (ladder of docs/world/greenhollow-world.md §9.3); lane CREATURES tunes them, sim-runner says whether they are right.
+id: mob.mud_toad
+name_key: mob.mud_toad.name
+level: 21
+appearance:
+  model: frog
+  color: '#8d8a5c'
+  scale: 1.5
+stats:
+  {
+    hp: 1057,
+    mp: 0,
+    patk: 55,
+    pdef: 53,
+    matk: 0,
+    mdef: 43,
+    atk_speed: 0.9,
+    move_speed: 4.0,
+    attack_range: 1.7,
+  }
+ai: { type: passive, aggro_range: 0, leash_range: 30 }
+xp: 1488
+sp: 124
+drop_table: drop.tide_flats
+respawn_s: 35
+skills: []

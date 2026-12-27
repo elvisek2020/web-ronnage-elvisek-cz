@@ -221,6 +221,12 @@ jmen se měří jednou na velikost písma. Název osady se objeví, jakmile je p
 
 `setPortals(místa)`: znak oblouku (`ui/nav/portal-draw.ts`) a řádek legendy, jen u portálu, kterým postava smí projít kdykoli. Na minimapě a kompasu není.
 
+### Příliv a loď (P1)
+
+- Atlas i minimapa malují mělčiny **při odlivu**. Stružky mají po 30 m šipku ve směru, kam voda nese (`atlas-tide.ts`, volba `gullies`), namalovanou rovnou do podkladu.
+- Portál s `boatTo` má znak lodi a tečkovanou cestu na druhý břeh, tam a zpátky jen jednou (`boatWays`), a vlastní řádek legendy `ui.portal.boat.legend`.
+- Jižně od pobřeží pokračuje moře po obou stranách zóny a začíná už pod jejím vybledlým okrajem (`SHEET_FADE_PX`), jinak by tam zůstaly dva světlé pruhy papíru.
+
 ### Krok události (R2.3)
 
 `setEvents(místa)`: plocha a znak kroku, zblízka jednotlivé ohně ([client-nav.md](client-nav.md#krok-události-r23)).

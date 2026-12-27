@@ -5,7 +5,7 @@
  * (./border-hills, ./pass-roads).
  *
  * Order (§4.3): biomes → natural ground → sea → river → ford → fields → town → west and east → roads → bridge → stones →
- * landmarks → outskirts and dressing → signposts → slope rule → scatter → pockets → verification.
+ * landmarks → outskirts and dressing → the shoals south of them (./tide) → signposts → slope rule → scatter → pockets → verification.
  * Open land lives in ./south-land, the small props of the town in ./south-dressing, Slaniska in ./west, Vraní útesy in ./east.
  */
 import { MAP_CELL_SIZE_M, MAX_WALKABLE_SLOPE } from '@ronnage/content-schema';
@@ -92,6 +92,9 @@ import {
 } from './south-town';
 import { floodFrom, scatterFootprint, scatterLookup, type PropSpec } from './world';
 import { dressEast, paintEast } from './east';
+import { dressTide, openPier, paintTide, verifyTide } from './tide';
+import { TIDE_FIND_PLACES, TIDE_WAYSTONES, TIDE_Z0 } from './tide-layout';
+import { tideShape } from './tide-shape';
 import { dressWest, paintWest } from './west';
 import { WAYSTONE_BLOCK_RADIUS_M } from './world-layout';
 
@@ -106,6 +109,8 @@ export interface SouthResult {
   scatter: ScatterInstance[];
   /** Props of the coast, appended after every prop of the north. */
   props: PropSpec[];
+  /** P1: props of Odlivové mělčiny, the very last ones of the map (./tide). */
+  tideProps: PropSpec[];
   /** Cells of the coast blocked because nobody can reach them. */
   pocketCells: number;
   /** Broken MUSTs (empty = fine). */
@@ -137,7 +142,8 @@ export function extendSouth(north: Canvas, heights: HeightResult, seed: number):
   canvas.occupied.set(north.occupied);
   canvas.biome.set(north.biome);
   const shape = southShape(seed);
-  const field = buildZoneHeights(heights, seed, shape);
+  const tide = tideShape(seed);
+  const field = buildZoneHeights(heights, seed, shape, tide);
   const ctx = createSouthCtx({
     canvas,
     north,
@@ -150,8 +156,12 @@ export function extendSouth(north: Canvas, heights: HeightResult, seed: number):
       ...SOUTH_RESPAWN_POINTS.map(({ point }) => point),
       ...SOUTH_SPAWN_CIRCLES.map(({ at }) => at),
       ...SOUTH_SIGNPOSTS.map(({ at }) => at),
+      ...TIDE_FIND_PLACES,
     ],
   });
+
+  /** The same canvas with a list of its own: the props of the shoals come after every older one. */
+  const shoals: SouthCtx = { ...ctx, props: [] };
 
   paintBiomes(ctx);
   paintNaturalGround(ctx);
@@ -161,9 +171,13 @@ export function extendSouth(north: Canvas, heights: HeightResult, seed: number):
   paintTown(ctx);
   paintWest(ctx);
   paintEast(ctx);
+  paintTide(ctx, tide);
   paintRoads(ctx);
   placeBridge(ctx);
-  placeStones(ctx);
+  placeStones(
+    ctx,
+    SOUTH_WAYSTONES.filter(({ z }) => z < TIDE_Z0),
+  );
   placeLandmarks(ctx);
   dressTown(ctx);
   dressRing(ctx);
@@ -173,16 +187,22 @@ export function extendSouth(north: Canvas, heights: HeightResult, seed: number):
   dressMeadows(ctx);
   dressWest(ctx);
   dressEast(ctx);
+  placeStones(shoals, TIDE_WAYSTONES);
+  dressTide(shoals);
   placeSignposts(ctx);
   blockMasonry(ctx);
   openPorches(ctx);
   applySlopeRule(ctx);
+  openPier(ctx);
   const scatter = applyScatter(ctx);
-  blockSolids(ctx, SPAWN);
+  blockSolids({ ...ctx, props: [...ctx.props, ...shoals.props] }, SPAWN);
   const problems: string[] = [];
   const pocketCells = blockPockets(ctx, problems);
   problems.push(...verify(ctx));
-  return { canvas, field, scatter, props: ctx.props, pocketCells, problems };
+  return {
+    ...{ canvas, field, scatter, props: ctx.props, tideProps: shoals.props },
+    ...{ pocketCells, problems },
+  };
 }
 
 // --- the town ---------------------------------------------------------------------------------------
@@ -479,9 +499,9 @@ function placeLandmarks(ctx: SouthCtx): void {
   });
 }
 
-function placeStones(ctx: SouthCtx): void {
+function placeStones(ctx: SouthCtx, stones: readonly { id: string; x: number; z: number }[]): void {
   const { canvas, props } = ctx;
-  for (const stone of SOUTH_WAYSTONES) {
+  for (const stone of stones) {
     canvas.forCircle(stone.x, stone.z, 4.5, (index) => {
       canvas.ground[index] = G.cobble;
       canvas.blocked[index] = 0;
@@ -531,6 +551,8 @@ function applySlopeRule(ctx: SouthCtx): void {
     G.rock,
     G.salt,
     G.dirt,
+    G.tideflat,
+    G.gully,
   ]);
   const fray = [32, 33, 34, 35].map((k) => southSeed(seed, k)) as [number, number, number, number];
   for (let j = SOUTH_Z0 / HEIGHT_SPACING_M; j + 1 < field.rows; j++) {
@@ -671,6 +693,7 @@ function verify(ctx: SouthCtx): string[] {
       problems.push(`mob area ${name}: only ${((100 * walk) / cells).toFixed(0)} % reachable`);
     }
   }
+  problems.push(...verifyTide(canvas, reached));
   // The old land is finished before the coast begins (M6.4): not one cell of it changes here.
   for (let index = 0; index < north.blocked.length; index++) {
     if (

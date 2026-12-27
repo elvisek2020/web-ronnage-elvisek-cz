@@ -17,6 +17,7 @@ import type { Walkers } from '../features/walkers/public';
 import type { MessageParams, Translate } from '../i18n/translator';
 import type { GroundPoint } from '../npc/contracts';
 import { npcsOfZone } from '../npc/npc-guide';
+import { isHere } from '../npc/presence';
 import { zoneGuideOf } from '../world-guide';
 import { archToward } from './quest-ways';
 
@@ -88,7 +89,7 @@ export class QuestWords {
 
   private entryOf(npcId: string): NpcGuideEntry | undefined {
     const { npcs, zoneId } = this.source;
-    return npcsOfZone(npcs, zoneId()).find(({ id }) => id === npcId);
+    return npcsOfZone(npcs, zoneId()).find((entry) => entry.id === npcId && isHere(entry));
   }
 
   /** M6.5: it goes from place to place. */
@@ -96,7 +97,7 @@ export class QuestWords {
     return this.entryOf(npcId)?.walk !== undefined;
   }
 
-  /** Where a person is now, null for somebody who is not in the zone. */
+  /** Where a person is now, null for somebody who is not in the zone (P4: or not for this character). */
   whereIs(npcId: string): GroundPoint | null {
     const entry = this.entryOf(npcId);
     return entry ? (this.source.personAt?.(npcId) ?? entry) : null;

@@ -1,0 +1,15 @@
+# P2 (docs/milestones/T2.md §3.2): shop set of level 21, sold only by npc.ferrywoman_hata. A way in for whoever has no set of the last keeper, never better
+# than it. Wears the family of Rákosná in another colour (`dye`).
+id: item.shoal_boots
+name_key: item.shoal_boots.name
+type: armor
+slot: feet
+rarity: rare
+icon: boots
+look: lakeside
+dye: '#c98f5a'
+req_level: 21
+stats: { pdef: 13, mdef: 5, max_hp: 29 }
+price: 2300
+stackable: false
+enchantable: false

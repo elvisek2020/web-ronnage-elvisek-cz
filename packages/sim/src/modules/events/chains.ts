@@ -2,9 +2,10 @@
  * R2.3 (docs/modules/events.md, "Řetěz"): the life of a chain around its steps: it starts by somebody being there, goes from
  * step to step, leaves an aftermath and rests; what a restart brings back and what the staff does to it.
  */
+import { mayStartNow } from '@ronnage/shared';
 import { createRng, type EntityId, type SimContext } from '../../core';
 import { Player } from '../presence';
-import { InZone, Position } from '../spatial';
+import { InZone, Position, seaNowIn } from '../spatial';
 import { holdRespawns, removeMob, slotsOfBand, spawnMobAt } from '../spawn';
 import { isAlive } from '../vitals';
 import { atRest, FRESH_CHAIN, inStep, restoredState } from './chain';
@@ -276,6 +277,7 @@ function scan(ctx: SimContext, chain: Chain): void {
   const state = eventsStateOf(ctx.world);
   const now = ctx.clock.nowMs;
   const { content, present } = chain;
+  const sea = content.start_tide ? seaNowIn(ctx, content.zone) : null;
   if (state.chainsHeld || state.runs.chain !== null) return present.clear();
   if (chain.state.step !== null && now >= (chain.resumeUntilMs ?? 0)) {
     // Nobody came back to it.
@@ -288,18 +290,22 @@ function scan(ctx: SimContext, chain: Chain): void {
   if (chain.state.step !== null) {
     // Whoever stands where the step is waits for it, too, also when its place reaches out of the area.
     const step = content.steps[chain.state.step];
+    // P5: the first step belongs to a window of the tide; whoever comes too late for it waits until the chain rests.
+    if (chain.state.step === content.start && !mayStartNow(content, sea)) return;
     const isAtStep = step && playersWithin(ctx, content, step, step.place.radius).length > 0;
     if (there.size === 0 && !isAtStep) return;
+    const agoMs = content.resume.max_age_s * 1000 - ((chain.resumeUntilMs ?? now) - now);
     chain.resumeUntilMs = null;
     // The state is the same, but the row is as old as this moment from now on: a second crash begins the step again, too.
     announceState(ctx, chain, false);
-    return beginStep(ctx, chain, chain.state.step, 'resume');
+    return beginStep(ctx, chain, chain.state.step, 'resume', agoMs);
   }
   for (const character of present.keys()) if (!there.has(character)) present.delete(character);
   for (const character of there) if (!present.has(character)) present.set(character, now);
   const stayMs = (content.presence?.stay_s ?? 0) * 1000;
   const longEnough = [...present.values()].some((since) => now - since >= stayMs);
-  if (longEnough && now >= chain.state.nextAtMs) startChain(ctx, chain, 'presence');
+  if (!longEnough || now < chain.state.nextAtMs || !mayStartNow(content, sea)) return;
+  startChain(ctx, chain, 'presence');
 }
 
 /** The part of `events.run` that belongs to chains: the running step, aftermaths, and once a second who is there. */

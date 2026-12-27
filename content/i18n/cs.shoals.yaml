@@ -1,0 +1,107 @@
+# P2 to P5 (docs/milestones/T2.md §3): names and words of what lives, lies and happens in Odlivové mělčiny. Informal, gender-neutral, nobody dies in a text.
+mob:
+  bucket_crab: { name: Nájemníček }
+  mud_toad: { name: Kalová ropucha }
+  tenant_crab: { name: Nájemník }
+  salt_adder: { name: Slaný had }
+  bilge_rat: { name: Podpalubní krysa }
+  dune_bull: { name: Dunový býk }
+  bucket_cousin: { name: Hubertův bratranec }
+  vigil_lamplighter: { name: Bdělý lucernář }
+  vigil_poler: { name: Bdělý bidlař }
+  vigil_salter: { name: Bdělý nosič soli }
+  vigil_singer: { name: Bdělá zpěvačka }
+  flood_lamplighter: { name: Bdělý lucernář }
+  flood_poler: { name: Bdělý bidlař }
+  flood_salter: { name: Bdělý nosič soli }
+  flood_foreman: { name: Bdělý předák }
+  landlord: { name: Pan domácí }
+  landlord_at_home: { name: Pan domácí }
+  word_stone: { name: Zpátky }
+mob_call.landlord:
+  call1: 'Nájem!'
+  call2: 'Kdo mi tu šlape po dvorku?'
+  call3: 'Zavírám krám!'
+  flee: 'Dobře, dobře. Nájem se ruší.'
+mob_call.vigil:
+  call1: 'Neusínej!'
+  call2: 'Ještě je včera!'
+  call3: 'Zpátky!'
+  flee: 'Tak já si na chvíli lehnu.'
+encounter:
+  landlord:
+    name: Pan domácí
+    phase: { rent: Nájemné, notice: Výpověď }
+  one_word:
+    name: Jedno slovo
+    phase: { listens: Poslouchá, obeys: Opakuje, floods: Volá moře }
+skill:
+  vigil_beam: { name: Pruh lucerny, desc: 'Lucerna posvítí v jedné čáře. Uhni do strany.' }
+  vigil_pole:
+    { name: Rozmach bidlem, desc: 'Široké máchnutí dlouhým bidlem. Za jeho zády je klid.' }
+  vigil_salt: { name: Solná stěna, desc: 'Schová své lidi za sůl. Dá se přerušit.' }
+  vigil_lullaby:
+    name: Ukolébavka pozpátku
+    desc: 'Zpívá naruby a ruce od toho těžknou. Dá se přerušit.'
+  landlord_barrel: { name: Sud, desc: 'Spadne tam, kde právě stojíš. Stačí pár kroků.' }
+  landlord_claw: { name: Klepeto, desc: 'Široké máchnutí před sebe. Za jeho zády je klid.' }
+  landlord_lamp:
+    name: Lampa z kajuty
+    desc: 'Posvítí si přes celý dvorek. Uhni do strany. Když u Dvorku hoří obě lampy, svou už nerozsvítí.'
+  landlord_close: { name: Zavírám krám, desc: 'Schová se do domu a odpočívá. Dá se přerušit.' }
+  home_barrel: { name: Sud, desc: 'Spadne tam, kde právě stojíš. Stačí pár kroků.' }
+  home_claw: { name: Klepeto, desc: 'Široké máchnutí před sebe. Za jeho zády je klid.' }
+  home_lamp: { name: Lampa z kajuty, desc: 'Posvítí si v jedné čáře. Uhni do strany.' }
+  home_close:
+    name: Zavírám krám
+    desc: 'Schová se do kajuty a odpočívá. Dá se přerušit, pak na chvíli klesne.'
+  word_wave: { name: Vlna, desc: 'Jde od kamene v jednom pruhu. Uhni do strany.' }
+  word_splash: { name: Vývěr, desc: 'Voda vyrazí pod nohama. Později dvakrát po sobě.' }
+  word_flood:
+    { name: Zpátky, desc: 'Všechno zalije voda kromě jednoho suchého kruhu. Doběhni do něj.' }
+  word_breath:
+    name: Nádech
+    desc: 'Nadechuje se ke svému slovu a hlas mu sílí. Dá se přerušit.'
+item:
+  driftwood:
+    name: Naplavené dřevo
+    description: 'Bylo z něj všechno možné. Moře z něj udělalo zase jen dřevo.'
+  sea_pearl:
+    name: Mořská perla
+    description: 'Dává je jen převoznice Háta v Brodci za denní zakázky: Dvorek pana domácího tři, Velká voda dvě, Perlorodky pod vodou dvě. Mění je za výzbroj mořské hlídky a za lucerny nad mořem.'
+  shoal_mace: { name: Mělčinový palcát }
+  shoal_staff: { name: Mělčinová hůl }
+  shoal_shield: { name: Mělčinový štít }
+  shoal_focus: { name: Mělčinová runa }
+  shoal_helm: { name: Mělčinová přilba }
+  shoal_cowl: { name: Mělčinová kápě }
+  shoal_armor: { name: Mělčinová zbroj }
+  shoal_robe: { name: Mělčinové roucho }
+  shoal_leggings: { name: Mělčinové nohavice }
+  shoal_gloves: { name: Mělčinové rukavice }
+  shoal_boots: { name: Mělčinové boty }
+  sea_watch_mace:
+    name: Palcát mořské hlídky
+    description: 'Hlídka jím otloukala led z lan. Na kraby se hodí taky, mají to podobné.'
+  sea_watch_staff:
+    name: Hůl mořské hlídky
+    description: 'Měřila se jí hloubka. Od té doby ví, kam až může.'
+  sea_watch_shield:
+    name: Štít mořské hlídky
+    description: 'Dřív to byl poklop od podpalubí. Drží vodu, vydrží i klepeto.'
+  sea_watch_focus:
+    name: Runa mořské hlídky
+    description: 'Slaná na dotek. V noci ukazuje, kde je nejblíž pevná zem.'
+lamp:
+  dvorek_lamps: { name: Lampa u Dvorku }
+# For whom the lights over the sea burn, in the order they are hung.
+light:
+  vojslav: { name: 'Vojslav, kapitán' }
+  radana: { name: 'Radana, kormidelnice' }
+  cyril: { name: 'Cyril, kuchař' }
+  oskar: { name: 'Oskar, veslař' }
+  benedikt: { name: 'Benedikt, veslař' }
+  jolana: { name: 'Jolana, plachtařka' }
+  emil: { name: 'Emil, počítal sudy' }
+  mina: { name: 'Mína, lodní kočka' }
+  kaspar: { name: 'Kašpar, plavčík' }

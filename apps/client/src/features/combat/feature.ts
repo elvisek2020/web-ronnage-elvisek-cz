@@ -94,8 +94,8 @@ export const combatFeature = defineClientFeature({
           const heard = events.filter(({ heal }) => heal !== true);
           // R2.2: whoever runs off beaten (or goes out like a fire, R2.4) does not die: no cry.
           const runsOff = ({ dst, killed }: (typeof events)[number]) => {
-            const templateId = killed ? around.mob(dst)?.templateId : undefined;
-            return templateId !== undefined && goesHow(renderCatalog(), templateId) !== null;
+            const mob = killed ? around.mob(dst) : null;
+            return mob !== null && goesHow(renderCatalog(), mob) !== null;
           };
           const told = heard.map((event) => (runsOff(event) ? { ...event, killed: false } : event));
           if (told.length > 0)

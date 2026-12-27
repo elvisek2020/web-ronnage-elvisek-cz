@@ -13,8 +13,8 @@ import {
   Quaternion,
   Vector3,
   type BufferGeometry,
+  Scene,
   type MeshLambertMaterial,
-  type Scene,
 } from 'three';
 import { bowlBeside } from '../encounters/encounter-guide';
 import type { OpenQuestObject, QuestObjectRef } from '../quests/contracts';
@@ -35,6 +35,7 @@ import {
   questShapeOf,
   type QuestShape,
 } from './quest-models';
+import { isCovered } from './tide/surface';
 import '../ui/styles/quest-marks.css';
 import { PICK_IDS } from './pick-ids';
 
@@ -54,6 +55,8 @@ const USED_WINDOW_MS = 1_500;
 const PICK_RADIUS_M = 0.6;
 /** Tallest part of a thing one pick volume covers (m). */
 const PICK_PART_M = 1.2;
+/** P2: only there while the sea stands over them (`under_water` in the content). */
+const UNDER_WATER: ReadonlySet<QuestShape> = new Set(['oyster']);
 /** A flat thing follows the slope up to this (rad). */
 const MAX_LEAN = MathUtils.degToRad(14);
 
@@ -371,7 +374,14 @@ export class QuestObjects {
     const open = new Set(this.wanted.map(({ key }) => key));
     const held = nowMs < bowlHeldUntilMs();
     const wanted = held ? this.wanted.filter(({ shape }) => shape !== 'fire_bowl') : this.wanted;
-    const chosen = choosePoints(wanted, (key) => this.shown.has(key), self);
+    const { parent } = this.group;
+    const there = wanted.filter(
+      ({ ref: { x, z }, shape }) =>
+        !UNDER_WATER.has(shape) ||
+        !(parent instanceof Scene) ||
+        isCovered(parent as Scene, x, z, heightAt(x, z)),
+    );
+    const chosen = choosePoints(there, (key) => this.shown.has(key), self);
     const keep = new Set(chosen.map(({ key }) => key));
     for (const [key, point] of this.shown) {
       if (point.goneS !== null) continue;

@@ -30,6 +30,7 @@ import { spawnModule } from '../modules/spawn';
 import { travelModule } from '../modules/travel';
 import { vitalsModule } from '../modules/vitals';
 import { aiModule } from '../modules/ai';
+import { lampsModule } from '../modules/lamps';
 /** The base helpers of `./index` (passed in, so this file never imports it: no cycle). */
 export interface WorldFixtureHelpers {
   createTestClass: (options: {
@@ -74,6 +75,7 @@ export const WORLD_TEST_MODULES: readonly GameModule[] = [
   skillsModule,
   hazardsModule,
   marksModule,
+  lampsModule,
   aiModule,
   locomotionModule,
   restModule,

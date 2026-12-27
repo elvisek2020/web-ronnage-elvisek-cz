@@ -293,7 +293,8 @@ přesně uprostřed stránky (`left` u `.combat-hud`), tlačítka oken dvě a dv
   měřítku 1, 1,2 a 1,4, s nápisy i bez nich a se skrytým stavovým panelem, bez překryvů.
 - **Pravý sloupec a okna při velkém měřítku (živá zkouška sloučeného vydání):** token
   `--topright-bottom` = spodní okraj minimapy s podstavcem + 9 px (250 px, se skrytou mapou
-  44 px), od něj začíná panel cestovního kamene ([client-travel.md](client-travel.md)). Okno
+  44 px), od něj začíná panel cestovního kamene ([client-travel.md](client-travel.md)). P1: s řádkem přílivu v podstavci je to 267 px, na dotyku 273 místo 256, bez mapy 61 (`hud-layout.css`); nic
+  jiného se kvůli němu nehýbe, panel kamene i sledované úkoly token čtou samy. Okno
   postavy (M4.14) má vlastní vrstvu nad ukazateli a místní jednotky kontejneru
   ([client-inventory.md](client-inventory.md)). `--ui-scale` se dělí `vw`/`vh` všech
   překryvných oken (`shell.css`, `settings.css`, `settings-tabs.css`, `nav.css`, `lobby.css`,

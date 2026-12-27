@@ -30,10 +30,18 @@ export interface PhotoView {
   /** M6.3: a walking or running figure moves on the spot, so the shot does not depend on load time. */
   readonly hold?: boolean;
   readonly ui?: 'atlas';
+  /** P1: how high the sea stands (0–1), where the light on the chain is (0–1), whether the current runs home. */
+  readonly tide?: number;
+  readonly wave?: number;
+  readonly rising?: boolean;
+  /** P2 to P5: `foes=`, `air=` and the parameters of `photo-shoals.ts` as one query. */
+  readonly foes?: string;
+  readonly air?: 'lit' | 'fog';
+  readonly shoals?: string;
 }
 
 /** Extent of the photo zone `zone.greenhollow` (m): the clamp of `x` and `z` in the URL. */
-export const PHOTO_ZONE_SIZE_M = { width: 1024, depth: 1536 } as const;
+export const PHOTO_ZONE_SIZE_M = { width: 1024, depth: 2048 } as const;
 
 export const PHOTO_VIEWS = {
   lipovec_noon: {
@@ -407,6 +415,170 @@ export const PHOTO_VIEWS = {
     tilt: 18,
     dist: 17,
     time: 0.42,
+  },
+  // --- P1 (docs/milestones/T1.md §7.4) ---
+  tide_over: {
+    subject:
+      'The shoals from above: gullies, dunes, at high water islands (`tide=1`), no seam to the sea',
+    x: 370,
+    z: 1770,
+    look: 0,
+    tilt: 40,
+    dist: 440,
+    time: 0.42,
+  },
+  tide_wreck: {
+    subject: 'The first link beside the Bludice: „what is that?“',
+    x: 250,
+    z: 1450,
+    look: 22,
+    tilt: 11,
+    dist: 20,
+    time: 0.42,
+  },
+  tide_brodec: {
+    subject: 'Brodec: boats on the sand, at high water (`tide=1`) afloat; budget at x 420, z 1668',
+    x: 420,
+    z: 1700,
+    look: 150,
+    tilt: 14,
+    dist: 48,
+    time: 0.42,
+  },
+  tide_coming: {
+    subject: 'The water comes: its edge with foam, the lane between the rods',
+    x: 392,
+    z: 1716,
+    look: -35,
+    tilt: 13,
+    dist: 26,
+    time: 0.42,
+    tide: 0.55,
+    rising: true,
+  },
+  tide_chain_night: {
+    subject: 'The light on the chain, foam that glows',
+    x: 396,
+    z: 1700,
+    look: -35,
+    tilt: 14,
+    dist: 34,
+    time: 0.95,
+    tide: 0.5,
+    wave: 0.42,
+  },
+  tide_pier_night: {
+    subject: 'The light seen from the west pier of Kotvín',
+    x: 471,
+    z: 1437,
+    look: -38,
+    tilt: 4,
+    dist: 9,
+    time: 0.93,
+    tide: 0.2,
+    wave: 0.72,
+  },
+  tide_pier_day: {
+    subject: 'Humps on the horizon, open sea, islands',
+    x: 476,
+    z: 1437,
+    look: -30,
+    tilt: 6,
+    dist: 9,
+    time: 0.42,
+  },
+  tide_low_angle: {
+    subject: 'The sheet of water nearly from the side',
+    x: 300,
+    z: 1590,
+    look: -60,
+    tilt: 4,
+    dist: 10,
+    time: 0.42,
+    tide: 1,
+  },
+  tide_meadow: {
+    subject: 'Lodní louka: hulls and boats on the sand',
+    x: 204,
+    z: 1772,
+    look: -12,
+    tilt: 13,
+    dist: 26,
+    time: 0.36,
+  },
+  tide_stone: {
+    subject: 'The pool, the stone, links that all lie',
+    x: 336,
+    z: 1928,
+    look: 30,
+    tilt: 14,
+    dist: 22,
+    time: 0.4,
+  },
+  tide_end: {
+    subject: 'The way home from the last dune',
+    x: 320,
+    z: 1978,
+    look: 165,
+    tilt: 8,
+    dist: 18,
+    time: 0.4,
+    tide: 1,
+  },
+  tide_cliffs: {
+    subject: 'From Vraní útesy: the whole land, no mountains in the water',
+    x: 800,
+    z: 1478,
+    look: -50,
+    tilt: 10,
+    dist: 18,
+    time: 0.42,
+  },
+  // --- P2 to P5 (docs/milestones/T2.md §7.4) ---
+  shoal_tenants: {
+    subject: 'Dvorek: crabs in what the sea lost; budget with everybody at home',
+    ...{ x: 372, z: 1772, look: 20, tilt: 16, dist: 15, time: 0.42 },
+    foes: 'bucket_crab,tenant_crab,bucket_cousin,bucket_crab,tenant_crab',
+  },
+  shoal_landlord: {
+    subject: 'Pan domácí with the cabin of the Bludice on his back (`time=0.93` = at night)',
+    ...{ x: 436, z: 1796, look: 160, tilt: 12, dist: 20, h: 2.5, time: 0.42 },
+    foes: 'landlord',
+  },
+  shoal_landlord_pier: {
+    subject: 'His lamp from the west pier of Kotvín, 350 m away',
+    ...{ x: 478, z: 1437, look: -8, tilt: 4, dist: 9, time: 0.93, tide: 1 },
+    shoals: 'far=1',
+  },
+  shoal_cabin: {
+    subject: 'Somebody sleeps under the cabin (`cabin=2` = he comes up)',
+    ...{ x: 312, z: 1692, look: 200, tilt: 14, dist: 15, time: 0.42 },
+    shoals: 'cabin=1',
+  },
+  shoal_word: {
+    subject: 'The stone Zpátky calls the sea back (`heat=0`, `0.5`, `1`)',
+    ...{ x: 346, z: 1944, look: 190, tilt: 17, dist: 26, h: 2, time: 0.42 },
+    shoals: 'word=fight',
+  },
+  shoal_pojd: {
+    subject: '„Pojď.“: the sea stops at the feet',
+    ...{ x: 346, z: 1943, look: 190, tilt: 24, dist: 15, time: 0.42, figure: 'idle' },
+    shoals: 'word=said',
+  },
+  shoal_lamps: {
+    subject: 'The two lamps beside Dvorek, joined while both burn',
+    ...{ x: 436, z: 1778, look: 170, tilt: 13, dist: 32, time: 0.93 },
+    shoals: 'lamps=2',
+  },
+  shoal_lights: {
+    subject: 'The string over the sea from the west pier of Kotvín (`lights=3`, `8`, `9`)',
+    ...{ x: 478, z: 1437, look: -30, tilt: 4, dist: 9, time: 0.93, tide: 1 },
+    shoals: 'lights=9',
+  },
+  shoal_fog: {
+    subject: 'After the boat was dragged away: fog over the shoals, 60 m to see',
+    ...{ x: 400, z: 1728, look: -20, tilt: 12, dist: 20, time: 0.42 },
+    air: 'fog',
   },
 } as const satisfies Record<string, PhotoView>;
 

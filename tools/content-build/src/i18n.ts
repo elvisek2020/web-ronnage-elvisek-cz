@@ -80,6 +80,10 @@ import { EVENT_CHAIN_I18N_KEYS } from './event-chain-i18n-keys'; // R2.3
 import { KEEPER_I18N_KEYS } from './keeper-i18n-keys'; // R2.4
 import { SUMMIT_I18N_KEYS } from './summit-i18n-keys'; // R2.4
 import { SUMMIT_UI_I18N_KEYS } from './summit-ui-i18n-keys'; // R2.4
+import { SEA_RULES_I18N_KEYS } from './sea-rules-i18n-keys'; // P3
+import { SHOALS_UI_I18N_KEYS } from './shoals-ui-i18n-keys'; // P3
+import { TIDE_UI_I18N_KEYS } from './tide-ui-i18n-keys'; // P1
+import { FINDS_I18N_KEYS } from './finds-i18n-keys'; // P1
 import { ANSWERS_I18N_KEYS } from './answers-i18n-keys'; // R3
 import { ANSWERS_UI_I18N_KEYS } from './answers-ui-i18n-keys'; // R3
 
@@ -262,6 +266,10 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     // R2.4 (keeper-i18n-keys.ts).
     ...KEEPER_I18N_KEYS,
     ...SUMMIT_UI_I18N_KEYS,
+    ...TIDE_UI_I18N_KEYS,
+    ...SEA_RULES_I18N_KEYS,
+    ...SHOALS_UI_I18N_KEYS,
+    ...FINDS_I18N_KEYS,
     // R3 (answers-i18n-keys.ts).
     ...ANSWERS_I18N_KEYS,
     ...ANSWERS_UI_I18N_KEYS,

@@ -24,7 +24,7 @@ pořadí.
 | `features/<id>/public.ts`  | jediné, co smí z funkce vidět jiná funkce (dnes žádná nepotřebuje, sdílené tokeny jsou v `host/tokens.ts`)                          |
 
 Dnešní funkce: `inventory` → `bar` (lišta akcí, [bar.md](bar.md)) → `events` → `world` → `npc` → `quests` → `hazards` → `chest` (truhly, [chest.md](chest.md)) → `fights` (plochy na zemi, [marks.md](marks.md)) → `walkers` (lidé na cestách, [walkers.md](walkers.md)) → `worn`
-(co je na postavě vidět, [client-armour.md](client-armour.md)). R2.4 přidala `encounters` ([encounters.md](encounters.md)), R3 za ně `answers` (odpověď zkoušky, [branches.md](branches.md)). Pravidla a zprávy každé z nich drží dál její
+(co je na postavě vidět, [client-armour.md](client-armour.md)). R2.4 přidala `encounters` ([encounters.md](encounters.md)), R3 za ně `answers` (odpověď zkoušky, [branches.md](branches.md)), P1 úplně na konec `tide` (příliv, [tide.md](tide.md), jen v zóně, která ho má). Pravidla a zprávy každé z nich drží dál její
 adaptér `rooms/zone-<id>.ts`, u `bar` a čtyř posledních rovnou v její složce (`features/bar/zone-bar.ts`, `features/chest/zone-chest.ts`, `features/fights/zone-marks.ts`, `features/walkers/zone-walkers.ts`, `features/worn/zone-worn.ts`).
 
 **V místnosti záměrně zůstává** vstup a jeho kontroly, přítomnost, převzetí, bojové setrvání, `RecentLeave`, ukládání postavy a
@@ -211,8 +211,35 @@ Co se stane na jedné straně a co na druhé:
 **Server po každém `self` pošle všechno znovu** (`joinState`), klient proto na `selfReady` a `roomChanged` zahodí, co bylo otevřené nebo rozdělané,
 a nic si nedomýšlí.
 
+## Hlídač spojení
+
+`rooms/connection-guard.ts` není funkce ani háček, místnost ho jednou zapne v `onCreate` (bezpečnostní oprava z 27. 12. 2026, [přehled](../security-2026-12-27.md)).
+Colyseus drží bez omezení všechno, co si klient nevezme; jedno spojení by tak zaplnilo paměť serveru. Jednou za sekundu proto hlídač projde
+spojení místnosti, i ta, která teprve potvrzují vstup, a ukončí:
+
+- `held_bytes`: na odeslání čeká víc než `MAX_HELD_BYTES` (4 MB). Počítá se paměť, ne jen bajty: každý čekající zápis stojí dalších 256 B (jeden rámec jsou dva
+  zápisy, naměřeno asi 430 B), jinak by odpovědi na ping zaplnily paměť dávno před limitem. Poctivý klient je hluboko pod tím: se skutečným obsahem a 100 postavami na jednom místě
+  má celý vstup asi 57 kB, hráč dostává 12 kB/s, správce s otevřenou mapou 35 kB/s a za 15 s, kdy nic nečetl, na něj čekalo 0,53 MB;
+- `unconfirmed`: do `CONFIRM_DEADLINE_MS` (10 s) nepotvrdil vstup, což SDK dělá samo. Když stál celý server, nejvýš 2 s z té doby se počítají: potvrzení může
+  ležet nepřečtené;
+- `unused_frame`: poslal rámec, který hra nepoužívá (`ROOM_REQUEST`, `ROOM_DATA_BYTES`). Ty limity na druh zprávy obcházejí.
+
+Rámce spojení, které už server zavírá, se zahazují: Colyseus je čte ještě až 30 s a každá poškozená zpráva by byla výpis v logu.
+
+**Co se do místnosti nedostalo,** hlídá `src/transport.ts` (`GameTransport`): adresu bez místnosti nebo bez `sessionId` odmítne odpovědí 400 ještě před navázáním
+(Colyseus na ní bez účtu a bez omezení odpovídá na každou zprávu, měří tím odezvu a hra to nepoužívá) a spojení, které místnost do `JOIN_DEADLINE_MS` (30 s)
+nepřevzala, ukončí jako `not_joined`, bez řádku v logu. Počet spojení z jedné adresy neomezuje.
+
+Spojení končí `terminate()`, ne `leave()`: zavírací rámec by čekal za plnou frontou. Pro místnost je to obyčejný výpadek, postava čeká na návrat nebo
+setrvá v boji jako vždy; kdo vstup nepotvrdil, odejde hned. V logu je jeden řádek bez údajů o hráči, v metrikách `ronnage_connections_cut_total{reason}`. Hlídač sahá na dvě
+soukromé věci Colysea (`_enqueuedMessages`, `_onMessage`) a na počet čekajících zápisů v Node (`_writableState.pendingcb`), proto má `connection-guard.test.ts` holé websockety a po změně verze musí projít.
+
+Odmítnutý slib, na který nikdo nečekal, proces nikdy neukončí, jen se zapíše (`src/unhandled-rejections.ts`). Dál ho ukončí nezdařený start (i obsazený port, o kterém Colyseus sám
+neřekne: `listen` v `app.ts`), výjimka mimo slib a signály.
+
 ## Testy
 
+- `connection-guard.test.ts`, `transport.test.ts`, `unhandled-rejections.test.ts`: hlídač spojení a adres nad skutečným Colyseem, obsazený port a co ukončí proces.
 - `room-host.test.ts`: pořadí, vlastníci zpráv, úložiště, zkouška nanečisto, načítání při vstupu, příčiny a pořadí `release`, čekání
   `settle`, ochrana háčků a událostí.
 - `zone-start.test.ts`: totéž se skutečnými funkcemi: co ukončí start serveru a že zkouška po sobě nic nenechá.

@@ -74,7 +74,7 @@ beforeAll(async () => {
   for (const file of CATALOGS) {
     flatten(parse(await readFile(resolve(REAL_CONTENT, 'i18n', file), 'utf8')), [], texts);
   }
-}, 60_000);
+});
 
 describe('texts of the coast', () => {
   it('belong to something in the content', () => {
@@ -110,7 +110,11 @@ describe('texts of the coast', () => {
 
 describe('people of the coast', () => {
   it('are twenty-three, all with a place, a question of their own and the same rows in every node', () => {
-    const placed = bundle.zones[ZONE_ID]!.npcs.filter(({ z }) => z >= COAST_Z);
+    // P1: whoever lives on the shoals (z ≥ 1536) belongs to cs.tide.yaml and has his own test.
+    // P4: Kašpar comes home beside Alois, but only after his story.
+    const placed = bundle.zones[ZONE_ID]!.npcs.filter(
+      ({ when, z }) => z >= COAST_Z && z < 1536 && !when,
+    );
     expect(placed.map(({ npc }) => npc.slice('npc.'.length)).sort()).toEqual(PEOPLE);
     for (const { npc: id } of placed) {
       const { nodes, start } = bundle.dialogues[bundle.npcs[id]!.dialogue]!;

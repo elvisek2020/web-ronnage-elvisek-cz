@@ -43,7 +43,7 @@ import {
   shadeLiftGlsl,
 } from './shader-chunks';
 import { REGION_FIELD_GLSL } from './region-ground';
-import type { SeaOpening } from './sea-field';
+import type { SeaOpening, SeaSides } from './sea-field';
 import { fadeIntoSky } from './south-look';
 import { SNOW_LINE_M } from './terrain-world-material';
 
@@ -106,6 +106,9 @@ const CAPE_FALL_M = 55;
 const SEA_LAP_Y_M = -1;
 /** M6.3: spacing of the ring columns along the southern extension of a deep zone (m). */
 const SOUTH_COLUMN_M = 8;
+/** P1: beside a sea that is open to its sides the mountains sink between these distances south of `SeaSides.fromZ` (m), along a ragged line. */
+const SIDE_SINK_M: readonly [number, number] = [2, 90];
+const SIDE_RAGGED_M = 70;
 /** M6.3: ring triangles wholly below this height (m) lie under the sea and are not drawn. */
 const SUNK_Y_M = -5;
 /** M6.3: the ring is drawn in this many angular chunks (frustum culling; they share the vertices). */
@@ -276,6 +279,7 @@ export function ringColumns(width: number, depth: number): RingColumn[] {
 /**
  * M6.3: how far the sea takes the ring at a world point south of the zone (0 = mountain, 1 = sea bed):
  * fully inside an opening, which widens outwards like a bay, and beyond the ragged ends of the capes.
+ * P1: with `sides` the ring also sinks beside the zone, and south of it there is nothing but sea.
  * Pure.
  */
 export function seaPull(
@@ -283,8 +287,15 @@ export function seaPull(
   z: number,
   depth: number,
   openings: readonly SeaOpening[],
+  sides: SeaSides | null = null,
 ): number {
-  if (openings.length === 0 || z < depth - 1e-6) return 0;
+  if (openings.length === 0) return 0;
+  if (sides && z >= depth - 1e-6) return 1;
+  if (sides) {
+    const ragged = (valueNoise(x / 60, z / 90, 612) - 0.5) * SIDE_RAGGED_M;
+    return smooth01(sides.fromZ + SIDE_SINK_M[0], sides.fromZ + SIDE_SINK_M[1], z + ragged);
+  }
+  if (z < depth - 1e-6) return 0;
   const out = z - depth;
   let inside = Number.NEGATIVE_INFINITY;
   for (const { from, to } of openings) {
@@ -309,6 +320,7 @@ export function buildRingArrays(
   backdrop: readonly MapProp[] = [],
   calmPoints: readonly { x: number; z: number }[] = [],
   openings: readonly SeaOpening[] = [],
+  sides: SeaSides | null = null,
 ): {
   positions: Float32Array;
   normals: Float32Array;
@@ -398,7 +410,7 @@ export function buildRingArrays(
         const lip = Math.min(Math.max((-front - 2) / 8, 0), 1);
         y = Math.max(y, rim + (cliff.top - rim) * Math.min(1, k * 1.25) * lip);
       }
-      const sea = d > 0 ? seaPull(x, z, depth, openings) : 0;
+      const sea = d > 0 ? seaPull(x, z, depth, openings, sides) : 0;
       if (sea > 0) y += (OPENING_Y_M - y) * sea;
       const v = a * radial + r;
       if (y !== natural) shaped[v] = 1;
@@ -779,8 +791,9 @@ export function createMountainRing(
   uniforms: AtmosphereUniforms,
   calmPoints: readonly { x: number; z: number }[] = [],
   openings: readonly SeaOpening[] = [],
+  sides: SeaSides | null = null,
 ): Mesh {
-  const arrays = buildRingArrays(width, depth, rimHeightAt, backdrop, calmPoints, openings);
+  const arrays = buildRingArrays(width, depth, rimHeightAt, backdrop, calmPoints, openings, sides);
   const attributes = {
     position: new Float32BufferAttribute(arrays.positions, 3),
     normal: new Float32BufferAttribute(arrays.normals, 3),
@@ -849,8 +862,9 @@ export function createMountainRing(
     // M6.3: seen from the coast the far peaks fade into the sky behind them.
     fadeIntoSky(shader, uniforms);
   };
-  // `RING_SEA` = z of the southern zone edge: only the capes there get the look of a coast.
-  if (openings.length > 0) material.defines = { RING_SEA: glslFloat(depth) };
+  // `RING_SEA` = z of the southern zone edge, or where the sea opens to the sides: only the capes there get the look of a coast.
+  if (openings.length > 0)
+    material.defines = { RING_SEA: glslFloat(sides ? sides.fromZ + SIDE_SINK_M[1] : depth) };
   // The first chunk is the ring's root, the others are its children (one material for all).
   const mesh = new Mesh(chunks[0] ?? new BufferGeometry(), material);
   mesh.name = 'terrain:mountain_ring';

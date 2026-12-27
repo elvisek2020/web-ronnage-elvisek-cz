@@ -1,0 +1,25 @@
+# P1 (docs/milestones/T1.md §7.3): Háta's chest at the pier of Brodec. For whoever comes by boat, from level 1 on: something to drink for every
+# strength and something to eat. Small like every post outside the towns: 15 % more. P2: and the set of level 21 (docs/milestones/T2.md §3.2).
+id: shop.ferry_chest
+name_key: shop.ferry_chest.name
+price_factor: 1.15
+stock:
+  - { item: item.healing_draught }
+  - { item: item.mana_tonic }
+  - { item: item.strong_healing_draught }
+  - { item: item.strong_mana_tonic }
+  - { item: item.grand_healing_draught }
+  - { item: item.grand_mana_tonic }
+  - { item: item.smoked_fish }
+  - { item: item.herb_tea }
+  - { item: item.shoal_mace }
+  - { item: item.shoal_staff }
+  - { item: item.shoal_shield }
+  - { item: item.shoal_focus }
+  - { item: item.shoal_helm }
+  - { item: item.shoal_cowl }
+  - { item: item.shoal_armor }
+  - { item: item.shoal_robe }
+  - { item: item.shoal_leggings }
+  - { item: item.shoal_gloves }
+  - { item: item.shoal_boots }

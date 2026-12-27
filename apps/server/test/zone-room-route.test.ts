@@ -96,7 +96,7 @@ describe('long walks', () => {
     expect(await histogramCount(metrics.comfort.routeLength)).toBe(1);
     expect(await histogramCount(metrics.comfort.routeSearchDuration)).toBe(1);
     expect(await histogramCount(metrics.comfort.searchTickDuration)).toBeGreaterThan(10);
-  }, 20_000);
+  });
 
   it('gives the rest up when the walking character is hit', async () => {
     const player = await enter(10, 290);

@@ -139,4 +139,4 @@ it('counts, announces to every hunter, follows, and says when it is gone', async
       expect(sightings(player).at(-1)).toEqual({ mobId: RARE.id, entity: first.entity, at: null }),
     );
   }
-}, 30_000);
+});

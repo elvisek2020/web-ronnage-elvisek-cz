@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HOLD_MS, HOLD_TRAVEL_PX } from '../ui/drag/contracts';
-import { holdRule, TAP_MAX_TRAVEL_PX, TouchGestures, type CameraMove } from './touch-gestures';
+import type { CameraMove } from './pinch';
+import { holdRule, TAP_MAX_TRAVEL_PX, TouchGestures } from './touch-gestures';
 
 describe('TouchGestures', () => {
   it('a resting finger taps when it is lifted, a trembling one too', () => {

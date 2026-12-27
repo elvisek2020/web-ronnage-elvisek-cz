@@ -103,7 +103,7 @@ describe.skipIf(!hasContent)('the figure inside its canvas', () => {
   });
 
   it('is asked about every weapon there is', () => {
-    expect(cases).toHaveLength(48);
+    expect(cases).toHaveLength(48 + 8); // P2, P3: eight things in another colour
   });
 
   it.each(cases)('$weapon with $offhand ($body)', async ({ classId, body, weapon, offhand }) => {

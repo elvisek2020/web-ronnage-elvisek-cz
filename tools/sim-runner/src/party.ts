@@ -2,10 +2,20 @@
  * M6.4 (docs/milestones/M6.4.md §13): one fight of one or more careful players against one mob at a real place of that mob,
  * in the real simulation. Real content and GAME_MODULES; the other mobs of the place are left out (they are killed or pulled
  * away first). Nobody steps back or runs: a person who does has it easier; with `dodge` they leave marks on the ground.
+ * T2 (docs/milestones/T2.md §8): members of different levels and gear, and a mage who walks away from a slow creature (`stepsBack`).
  */
-import type { ClassId, ContentBundle, Mob as MobTemplate, Zone } from '@ronnage/content-schema';
+import type {
+  ClassId,
+  ContentBundle,
+  Item,
+  Mob as MobTemplate,
+  Zone,
+} from '@ronnage/content-schema';
+import { insideMark } from '@ronnage/shared';
 import {
+  castingOf,
   COMBAT_COMMANDS,
+  createRng,
   Dead,
   findPlayerEntity,
   GAME_MODULES,
@@ -13,9 +23,13 @@ import {
   HazardShelter,
   Health,
   INVENTORY_COMMANDS,
+  isMoving,
+  isWalkable,
   Mob,
+  MOVEMENT_COMMANDS,
   navGridFor,
   nearestWalkable,
+  Position,
   PRESENCE_COMMANDS,
   SKILLS_COMMANDS,
   SPAWN_COMMANDS,
@@ -23,7 +37,7 @@ import {
   type Point2,
 } from '@ronnage/sim';
 import { autoCommitInventory, createTestSimulation } from '@ronnage/sim/testing';
-import { Dodger } from './dodge';
+import { Dodger, hostileMarks } from './dodge';
 import { buttonsOf, HANDS, nextButton, pressedOf } from './duel';
 import { GEAR_TIERS, tierSet, type GearTier } from './economy';
 
@@ -33,6 +47,13 @@ const DRAUGHT = 'item.grand_healing_draught';
 const FIGHT_LIMIT_S = 240;
 /** Directions tried for a clear spot around the mob. */
 const DIRECTIONS = 32;
+/** A mage who steps back: nearer than this he walks away, about so far, never farther than this from the place of the mob (m). */
+const TOO_NEAR_M = 4.5;
+const RETREATS_M = [9, 6.5] as const;
+const HOME_M = 16;
+/** Whoever did not notice him coming looks again after this long; a walk away lasts at most that long (ms). */
+const LOOKS_AGAIN_MS = 3000;
+const WALK_MS = 2500;
 
 export interface PartyFight {
   content: ContentBundle;
@@ -49,6 +70,14 @@ export interface PartyFight {
   draughts?: number;
   /** R2.1: the share of marks everybody leaves (`Dodger`); absent = they stand still. */
   dodge?: number;
+  /** T2: level and worn pieces of each member instead of `level` and `gear`. */
+  members?: readonly { level: number; wear: readonly Item[] }[];
+  /** T2: whoever fights from afar walks away when the mob comes near, as often as he leaves a mark; a mace goes back to work after a walk. */
+  stepsBack?: boolean;
+  /** T2: they press the dear buttons (`Button.dear`) against a named creature too: right where the fight is shorter than the mana. */
+  pressesAll?: boolean;
+  /** Longest fight (s), absent = 240. */
+  limitS?: number;
 }
 
 export interface PartyResult {
@@ -56,6 +85,8 @@ export interface PartyResult {
   seconds: number;
   /** Members alive at the end. */
   alive: number;
+  /** Who of them, in the order of `party`. */
+  standing: boolean[];
   /** Mean health of the living (0 when nobody is). */
   hpLeft: number;
   /** Health all blows took from the party. */
@@ -122,7 +153,10 @@ function arena({ content, zoneId, mob, party, place = 0 }: PartyFight) {
 }
 
 export function partyFight(options: PartyFight): PartyResult {
-  const { content, zoneId, mob, party, level, seed, draughts = 1, dodge } = options;
+  const { content, zoneId, mob, party, seed, draughts = 1, dodge } = options;
+  const { stepsBack = false, limitS = FIGHT_LIMIT_S } = options;
+  /** What the hands take it for. */
+  const seen: MobTemplate = options.pressesAll ? { ...mob, rank: 'normal' } : mob;
   const { solo, spots } = arena(options);
   const sim = createTestSimulation({
     modules: GAME_MODULES,
@@ -136,10 +170,12 @@ export function partyFight(options: PartyFight): PartyResult {
   autoCommitInventory(sim);
   const { world } = sim;
   const tier = GEAR_TIERS.find(({ name }) => name === options.gear)!;
+  const levelOf = (i: number): number => options.members?.[i]!.level ?? options.level;
   sim.enqueue({ type: SPAWN_COMMANDS.populate, actor: null, payload: { zoneId } });
   party.forEach((classId, i) => {
+    const worn = options.members?.[i]!.wear ?? tierSet(content, tier, classId as ClassId);
     const items = [
-      ...tierSet(content, tier, classId as ClassId).map((item) => ({
+      ...worn.map((item) => ({
         slot: `equip:${item.slot!}`,
         instanceId: `worn-${i}-${item.slot!}`,
         itemId: item.id,
@@ -158,7 +194,7 @@ export function partyFight(options: PartyFight): PartyResult {
         classId,
         zoneId,
         position: { ...spots[i]!, heading: 0 },
-        progress: { level, xp: 0, sp: 0 },
+        progress: { level: levelOf(i), xp: 0, sp: 0 },
         inventory: { revision: 1, currency: 0, items },
       },
     });
@@ -174,12 +210,17 @@ export function partyFight(options: PartyFight): PartyResult {
       dodge === undefined
         ? null
         : new Dodger(sim, findPlayerEntity(world, `hero-${i}`)!, dodge, 10 * seed + i),
-    buttons: buttonsOf(content, classId, level),
+    buttons: buttonsOf(content, classId, levelOf(i)),
     draught: `draught-${i}`,
     left: draughts,
     drinkAgainMs: 0,
     swinging: false,
+    // Whether he notices in time that the mob comes near, by a stream of his own.
+    rng: createRng(7919 * seed + i),
+    looksAgainMs: 0,
+    walksUntilMs: 0,
   }));
+  type Member = (typeof members)[number];
   // They walked there: no shelter of an arrival.
   for (const { entity } of members) world.remove(entity, HazardShelter);
   const share = (entity: EntityId): number => {
@@ -197,6 +238,41 @@ export function partyFight(options: PartyFight): PartyResult {
     marks += 1;
     marked += hit.length;
   });
+  const home = { ...world.require(target, Position) };
+  /** Walks away from the mob when it stands too near; true while he walks. */
+  const walksAway = (member: Member): boolean => {
+    const { entity, rng } = member;
+    const { nowMs } = sim.clock;
+    if (nowMs < member.walksUntilMs && isMoving(world, entity)) return true;
+    const [own, his] = [world.require(entity, Position), world.require(target, Position)];
+    const away = Math.hypot(own.x - his.x, own.z - his.z);
+    if (away >= TOO_NEAR_M || nowMs < member.looksAgainMs || castingOf(world, entity)) return false;
+    member.looksAgainMs = nowMs + LOOKS_AGAIN_MS;
+    if (rng.next() >= (dodge ?? 0)) return false;
+    const grid = navGridFor(content, zoneId);
+    const marks = hostileMarks(world);
+    let best: { to: Point2; m: number } | null = null;
+    for (let i = 0; i < 24; i++) {
+      for (const far of RETREATS_M) {
+        const x = own.x + far * Math.sin((i * Math.PI) / 12);
+        const z = own.z + far * Math.cos((i * Math.PI) / 12);
+        const isStruck = marks.some(
+          ({ place }) =>
+            insideMark(place, x, z, 0) || insideMark(place, (own.x + x) / 2, (own.z + z) / 2, 0),
+        );
+        if (isStruck || Math.hypot(x - home.x, z - home.z) > HOME_M) continue;
+        if (!isWalkable(grid, x, z) || !hasLineOfSight(grid, own, { x, z })) continue;
+        const m = Math.hypot(x - his.x, z - his.z);
+        if (m > (best?.m ?? away + 2)) best = { to: { x, z }, m };
+      }
+    }
+    if (!best) return false;
+    member.walksUntilMs = nowMs + WALK_MS;
+    member.swinging = false;
+    const payload = { ...best.to, seq: 1 };
+    sim.enqueue({ type: MOVEMENT_COMMANDS.moveTo, actor: entity, payload });
+    return true;
+  };
   const end = (won: boolean): PartyResult => {
     const living = members.filter(({ entity }) => !world.has(entity, Dead));
     const sum = living.reduce((total, { entity }) => total + share(entity), 0);
@@ -204,13 +280,14 @@ export function partyFight(options: PartyFight): PartyResult {
       won,
       seconds: (sim.clock.nowMs - startMs) / 1000,
       alive: living.length,
+      standing: members.map(({ entity }) => !world.has(entity, Dead)),
       hpLeft: living.length === 0 ? 0 : sum / living.length,
       taken,
       marks,
       marked,
     };
   };
-  while (sim.clock.nowMs - startMs < FIGHT_LIMIT_S * 1000) {
+  while (sim.clock.nowMs - startMs < limitS * 1000) {
     const { nowMs } = sim.clock;
     for (const member of members) {
       const { classId, entity } = member;
@@ -225,12 +302,16 @@ export function partyFight(options: PartyFight): PartyResult {
         const payload = { instanceId: member.draught };
         sim.enqueue({ type: INVENTORY_COMMANDS.use, actor: entity, payload });
       }
-      if (member.dodger?.act()) continue;
+      if (member.dodger?.act()) {
+        if (stepsBack) member.swinging = false;
+        continue;
+      }
+      if (stepsBack && HANDS[classId]!.distance > TOO_NEAR_M && walksAway(member)) continue;
       const button = nextButton({
         sim,
         player: entity,
         target,
-        mob,
+        mob: seen,
         buttons: member.buttons,
         // One enemy: nothing for a group.
         foes: [],
@@ -242,7 +323,7 @@ export function partyFight(options: PartyFight): PartyResult {
           targetId: button.on === 'self' ? entity : target,
         };
         sim.enqueue({ type: SKILLS_COMMANDS.use, actor: entity, payload });
-      } else if (!member.swinging && classId === WARDEN) {
+      } else if (!member.swinging && (stepsBack ? !castingOf(world, entity) : classId === WARDEN)) {
         member.swinging = true;
         sim.enqueue({ type: COMBAT_COMMANDS.attack, actor: entity, payload: { entityId: target } });
       }

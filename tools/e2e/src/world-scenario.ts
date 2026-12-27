@@ -16,7 +16,7 @@ import { distance, type Point } from './movement';
 /** Content the scenario relies on (checked against the YAML by world.test.ts). */
 export const WORLD_CONTENT = {
   zoneId: 'zone.greenhollow',
-  zoneSizeM: { width: 1024, depth: 1536 },
+  zoneSizeM: { width: 1024, depth: 2048 },
   spawn: { x: 60, z: 140 },
   waystones: {
     lipovec: { x: 70, z: 128 },

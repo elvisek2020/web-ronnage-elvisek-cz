@@ -632,6 +632,13 @@ Kód `ground.ts`. Zem z `balance.hazards.grounds` stojí hledání cesty víc ne
 
 Test `ground.test.ts`; měření na skutečné mapě v ADR 0070.
 
+**Cena, kterou říká jiný modul** (P1, [ADR 0095](../adr/0095-the-sea-has-a-clock.md), `ground-price.ts`): `registerGroundPrice(world, provider)` jako `registerDialogueFacts` u `npc`. `GroundPrice` = `cells` (kódy buněk, pro mapu napořád
+táž), `bounds` a `extraMetres(ctx, entity)`: kolik metrů navíc stojí metr v tomto ticku podle kódu. Ptá se jen hledání, jehož okno na takovou zem dosáhne, a platí pro něj všechno výš. Leží-li v okně i zem, která bolí, platí obě ceny
+(`joinAvoided`). Použije ji `tide` pro zatopené mělčiny.
+
+**Dlouhá cesta tu cenu zná celá** (`priced-route.ts`): `graphFor` dá chodci, kterému teď něco stojí víc, hrubý graf s týmiž díly a hranami, ale úseky končí na nejlevnější buňce dílu a hrana stojí tolik, kolik je v průměru drahá její zem. Bez toho by
+úseky poslušně obcházely vodu kolem bodů, které leží uprostřed ní (Brodec → Konec světa za přílivu 47 s místo 40). Díly jsou stejné, takže cesta smí přejít z jednoho grafu do druhého uprostřed. První takový klik stojí asi 25 ms, další tolik co dřív.
+
 ## Rozběh (R2.1)
 
 `dash(ctx, entity, to, {speedMps, by, seq?})` v `dash.ts`: jedna rovná úsečka pevnou rychlostí, končí před první zavřenou buňkou (`straightReach`). Pro všechny okolo je to
@@ -640,6 +647,14 @@ stojí čelem ke zdi. Patří dovednosti, ne chůzi: **auto-útok ho přežije**
 
 **Hráč (R2.2, Zteč):** nový záměr kláves (`movement.steer` s úhlem) během rozběhu běh nezastaví. Uloží se rovnou jako ukončený (`superseded`), odpověď je `ok` a klient dostane `steer_ack`, po kterém
 nechá klávesy odpočinout. Otočení kamery s drženým `W` je totiž nový záměr patnáctkrát za vteřinu a rozběh by nepřežil první z nich. Klik a `stop` běh ukončí dál.
+
+## Svezení (P1, ADR 0095)
+
+`ride(ctx, entity, line, {speedMps, by})` v `ride.ts`: proud veze entitu po čáře, kterou řekne volající (`tide`), pevnou rychlostí, bez hledání. Obyčejná cesta s `MovePath.ride` (`path.ride` vlastníkovi), končí před prvním kusem, kde něco stojí, a
+`max_waypoints` pro ni neplatí. Ukončí řízení klávesami; ukončí ji cokoli, co nahradí nebo zruší cestu. Odmítne znehybněného a sedícího.
+
+**Krok 5d `movement.steer`:** nový záměr s úhlem nejvýš `balance.tide.along_deg` od směru k dalšímu bodu jízdy se uloží rovnou jako ukončený (`superseded`, 0 kroků), odpověď je `ok`, nic se neemituje a jízda trvá; klient dostane `steer_ack` a páčku nechá
+odpočinout. Dál od proudu platí krok 6. Směr si modul počítá z vlastní cesty, na `tide` nezávisí.
 
 ## Přeskok (R2.2)
 

@@ -12,6 +12,7 @@ const SHEETS = [
   'styles/hud-layout.css',
   'chat/chat.css',
   'touch/action-grid.css',
+  'touch/answer-button.css',
 ];
 const upright = '(orientation: portrait)';
 const tokensFor = ({ width, height }: SheetPage) =>
@@ -217,7 +218,11 @@ describe('the bar for fingers', () => {
       ).toBeGreaterThan(5);
   });
 
-  it.each(ALL)('$name: the button of an answer has a place of its own (R3)', ({ page, px }) => {
+  /** Upright with a large interface the chat ends where the button would stand: there it stays as near as it was. */
+  const NEAR = ['11″ upright at 1.4', 'mini upright at 1.4'];
+
+  it.each(ALL)('$name: the button of an answer has a place of its own (R3)', (one) => {
+    const { name: pageName, page, px } = one;
     const rule = rulesOf('touch/answer-button.css', '.round--answer');
     const of = (name: string) => px(`${new RegExp(`${name}: ([^;]+);`).exec(rule)?.[1]}`);
     const thumb = px('var(--thumb)');
@@ -232,13 +237,15 @@ describe('the bar for fingers', () => {
     /** Middle of a round button from the lower right corner of the group. */
     const middle = (from: number, up: number, wide: number) => [from + wide / 2, up + wide / 2];
     const own = middle(right, bottom, size);
-    for (const [name, [x = 0, y = 0], wide] of [
-      ['take', middle(109 * thumb, 5 * thumb, size), size],
-      ['stop', middle(100 * thumb, 107 * thumb, size), size],
-      ['attack', middle(0, 0, 101 * thumb), 101 * thumb],
+    // The thumb that attacks lies over its neighbours too: it must not cast by accident (a note of the owner).
+    const isNear = NEAR.includes(pageName);
+    for (const [name, [x = 0, y = 0], wide, air] of [
+      ['take', middle(109 * thumb, 5 * thumb, size), size, isNear ? 9.5 : 24],
+      ['stop', middle(100 * thumb, 107 * thumb, size), size, isNear ? 9.5 : 24],
+      ['attack', middle(0, 0, 101 * thumb), 101 * thumb, isNear ? 82 : 98],
     ] as const)
       expect(Math.hypot(own[0]! - x, own[1]! - y) - size / 2 - wide / 2, name).toBeGreaterThan(
-        9.5 * thumb,
+        air * thumb,
       );
     // Its word ends over the row of life, whose end it may reach over on a large page.
     expect(px('var(--grid-bottom)') + bottom - 13).toBeGreaterThan(px('var(--cluster-top)'));
@@ -248,6 +255,32 @@ describe('the bar for fingers', () => {
     const left = page.width / (page.scale ?? 1) - px('var(--grid-right)') - right - size;
     expect(left).toBeGreaterThan(page.width / (page.scale ?? 1) / 2 + 40);
   });
+
+  it.each(ALL)(
+    '$name: the button of an answer never goes further over the chat',
+    ({ page, px }) => {
+      const atStone = tokensOf(
+        ...[...tokensFor(page)].map(([name, value]) => `${name}: ${value};`),
+        rulesOf(
+          'touch/action-grid.css',
+          'html.is-touch .screen--world:has(.travel-panel:not([hidden])):not( :has(.character-window:not([hidden]), .hud__skills:not([hidden])) )',
+        ),
+      );
+      expect(atStone.get('--topright-floor')).toBe('0px');
+      for (const read of [px, (text: string) => lengthOf(text, atStone, page)]) {
+        const thumb = read('var(--thumb)');
+        const right = read('var(--answer-right)');
+        const left = read('var(--hud-width) - var(--grid-right)') - right - 77 * thumb;
+        // It stands clear of the chat, whose button to fold it is at that end, or where it always stood.
+        if (right > 178 * thumb + 0.01)
+          expect(left).toBeGreaterThan(12 + read('var(--chat-w)') + 7.9);
+        expect(right).toBeGreaterThan(178 * thumb - 0.01);
+        expect(right).toBeLessThan(196 * thumb + 0.01);
+        // On its side a tablet has room for the whole distance.
+        if (page.width > page.height) expect(right).toBeCloseTo(196 * thumb, 3);
+      }
+    },
+  );
 
   it('the open chat stands over the cluster and a row of effects, its button stays under it', () => {
     const open = (page: SheetPage, more = '') => {

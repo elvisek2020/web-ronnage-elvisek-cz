@@ -1,0 +1,17 @@
+# Mark of mob.landlord_at_home (P3), everybody's own: a barrel falls where one stands.
+id: skill.home_barrel
+name_key: skill.home_barrel.name
+desc_key: skill.home_barrel.desc
+icon: slam
+vfx: physical
+level_required: 1
+mp_cost: 0
+cooldown_s: 0
+cast_time_s: 1.8
+range_m: 40
+target: enemy
+ground:
+  shape: { kind: circle, r: 3 }
+  at: target
+effects:
+  - { kind: damage, school: magic, power: 0, scaling: 0, hp_share: 0.26 }

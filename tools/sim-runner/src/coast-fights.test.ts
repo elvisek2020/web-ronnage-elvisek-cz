@@ -13,6 +13,8 @@ import { MAGE, partyFight, placesOf, WARDEN, type PartyFight, type PartyResult }
 const ZONE_ID = 'zone.greenhollow';
 const BOSS = 'mob.storm_aurochs';
 const FIRST_COAST_Z = 1024;
+/** From here on it is the shoals, ./shoal-creatures.test. */
+const SHOALS_Z = 1536;
 /** x of the meadows of Kotvín, which have their fights in ./hunt.test. */
 const MEADOWS = { from: 326, to: 750 };
 const RUNS = 20;
@@ -31,14 +33,14 @@ beforeAll(async () => {
       spawn.rare ? [spawn.mob, spawn.rare.mob] : [spawn.mob],
     ).filter((id) =>
       placesOf(content, ZONE_ID, id).some(
-        ({ x, z }) => z >= FIRST_COAST_Z && (x <= MEADOWS.from || x >= MEADOWS.to),
+        ({ x, z }) => z >= FIRST_COAST_Z && z < SHOALS_Z && (x <= MEADOWS.from || x >= MEADOWS.to),
       ),
     ),
   );
   const mobs = [...ids].map((id) => content.mobs[id]!);
   ordinary = mobs.filter(({ rank }) => rank === 'normal');
   rare = mobs.filter(({ rank, id }) => rank === 'rare' && id !== BOSS);
-}, 900_000);
+});
 
 const fights = (options: Omit<PartyFight, 'content' | 'zoneId' | 'seed'>): PartyResult[] =>
   Array.from({ length: RUNS }, (_, i) =>
@@ -118,7 +120,7 @@ describe('Bouřný tur of quest.storm_on_cliffs', () => {
       const results = against([classId], 20, 'beacon', 3);
       expect(wins(results), line(classId, results)).toBeLessThanOrEqual(RUNS * 0.1);
     }
-  }, 900_000);
+  });
 
   it('any three of the level of the quest beat him in the gear of the shop', () => {
     const quest = content.quests!.quests.find(({ id }) => id === 'quest.storm_on_cliffs')!;
@@ -133,10 +135,10 @@ describe('Bouřný tur of quest.storm_on_cliffs', () => {
       expect(wins(results), line(party.join(' '), results)).toBeGreaterThanOrEqual(RUNS * 0.9);
       expect(mean(results, (r) => r.seconds)).toBeGreaterThan(30);
     }
-  }, 900_000);
+  });
 
   it('two at the top level can do it as well', () => {
     const results = against([WARDEN, MAGE], 20, 'beacon', 2);
     expect(wins(results), line('two', results)).toBeGreaterThanOrEqual(RUNS / 2);
-  }, 900_000);
+  });
 });

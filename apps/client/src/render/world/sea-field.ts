@@ -38,6 +38,25 @@ export function zoneOpenings(ground: GroundField): SeaOpening[] {
   return openings;
 }
 
+/** P1: a side of the zone with a shorter run of water is a bay, not the open sea (m). */
+export const MIN_SIDE_M = 256;
+
+/**
+ * P1: the open sea to the west and to the east. `fromZ` = from this z to the southern edge both side edges of the zone are water; null while
+ * the sea is open to the south only. Pure.
+ */
+export interface SeaSides {
+  readonly fromZ: number;
+}
+export function seaSidesOf(ground: GroundField): SeaSides | null {
+  const { cols, rows, cellSize, palette, cells } = ground;
+  const water = palette.indexOf('water');
+  if (water < 0) return null;
+  let row = rows;
+  while (row > 0 && cells[(row - 1) * cols] === water && cells[row * cols - 1] === water) row--;
+  return (rows - row) * cellSize >= MIN_SIDE_M ? { fromZ: row * cellSize } : null;
+}
+
 /** Shore distance (m) from which the sea counts as open. */
 export const SEA_SHORE_CAP_M = 64;
 /** Water this far from every shore (m), connected to an opening, is the core of the sea. */
@@ -52,6 +71,8 @@ export const BEACH_TYPES: ReadonlySet<GroundType> = new Set([
   'salt',
   'mud',
   'field',
+  'tideflat',
+  'gully',
 ]);
 
 /** Attributes of a sea vertex: weight, shore distance (m), beach share. */

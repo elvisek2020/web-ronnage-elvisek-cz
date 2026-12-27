@@ -216,6 +216,8 @@ Platí pro oba druhy botů; `pnpm loadtest` se tím nemění (`BotConfig.hazards
   do 0,4 s, v testu do 0,25 s od zprávy `hazard_state`. Kdo přes prasklinu jde, jde dál. Reflex je v těle bota, hlava vidí jen přerušenou cestu.
 - **Z plochy na zemi odejde** (R2.1, [marks.md](marks.md)) týmž reflexem: 0,4–0,9 s po zprávě `ground_mark` (vlastní proud náhody) jde bot nejkratší cestou ven
   (`wayOut`), dřív než cokoli jiného, a dokud plocha neskončí, zůstane venku. Totéž platí pro hořící zem, která po ní zbude.
+- **Stružka na mělčinách** (P1, [tide.md](tide.md), `tools/loadtest/src/sea.ts`) není cílem v žádnou hodinu, ani její okraj, a dokud teče, nikdo v ní nestojí: týž reflex, čas světa bere ze zpráv `walkers` a `walker_state`. Proud bota nikdy neveze, jen by
+  tam překážel. Přejít ji smí a mělčina ho zdržuje jako hráče. Čluny má zavřené jako všechny oblouky, nálezy nehledá.
 - **Za lidmi, kteří chodí, boti nejdou** (M6.5, `src/walkers.ts`): rozhovor by je na cestě zdržel. Neberou ani úkol, který takového člověka potřebuje, a na jejich zastávkách
   nestojí.
 - **Vzácného tvora nenapadne nikdo,** ani když ho přivolal lovec a stojí hned vedle; před útočícím bot oživení odejde. Úkoly, které vzácného tvora
@@ -248,3 +250,12 @@ Portál botovi řekne vždy `locked` (i ten dolů) a strážce `not_needed`, ať
 proto nikdy není v aréně ani nezabírá jedno z osmi míst. Úkol a zakázku se strážcem služba nebere (`apps/bots/src/rare.ts`).
 
 R3: bot nemá odpověď zkoušky ([branches.md](branches.md), `ranksOf` = 0) a úkol s cílem `answer` služba nevezme.
+
+## P2 až P5: mělčiny
+
+Boti smějí na úroveň 21 až 23 a na mělčinách loví jako jinde. Co jim nepatří, vyřadí z obsahu jediná funkce `contentForBots` (`src/rare.ts`), kterou mají obě hlavy; nové pravidlo patří do ní.
+
+- **`withoutTide`:** loviště tvorů s `phase` (Pan domácí), úkoly a celé tabule, které chtějí takového tvora nebo věc pod vodou. Pan domácí je navíc `rare`, takže ho nenapadne ani zátěžový bot.
+- **Bdělí** jsou lidé (`appearance.person`), platí pro ně totéž co pro Popeláře; s nimi odpadne celá kapitola 9 a tabule Háty.
+- **Velká voda:** bot ji nezačne, nezvětší a z místa kroku odejde jako u každého řetězu. Lampu nerozsvítí (`not_needed`), do `fighters` se nepočítá.
+- **Kdo po příběhu stojí jinde** (`npcs[].when`), stojí pro bota tam, kde příběh začíná (`isPlacedFor(řádek, () => false)`), i pro zátěžový nástroj.

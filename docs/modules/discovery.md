@@ -23,13 +23,15 @@ veřejné dotazy. Neřeší cestování, mlhu mapy (zůstává v prohlížeči) 
 
 ## Veřejné rozhraní (`index.ts`)
 
-| Export                                                          | Popis                                                                                                             |
-| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `discoveryModule`                                               | Definice modulu pro `modules/registry.ts`.                                                                        |
-| `Discoveries`                                                   | Komponenta `discovery.discoveries` (mimo modul jen ke čtení).                                                     |
-| `discoveriesOf(world, content, entity)`                         | `{ waystones, landmarks }` seřazené vzestupně, kameny včetně `known_by_default` zóny. Čisté čtení.                |
-| `hasDiscoveredWaystone(world, content, entity, id)`             | `true`, když postava kámen zná (uložený nebo `known_by_default`).                                                 |
-| `DISCOVERY_COMMANDS`, `DISCOVERY_ERRORS`, `SIM_DISCOVERY_KINDS` | Typ příkazu `discovery.restore`, kódy `reason` a druhy objevů (`waystone`, `landmark`, shodné s protokolem a DB). |
+| Export                                                                                     | Popis                                                                                                                                                                                        |
+| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `discoveryModule`                                                                          | Definice modulu pro `modules/registry.ts`.                                                                                                                                                   |
+| `Discoveries`                                                                              | Komponenta `discovery.discoveries` (mimo modul jen ke čtení).                                                                                                                                |
+| `discoveriesOf(world, content, entity)`                                                    | `{ waystones, landmarks }` seřazené vzestupně, kameny včetně `known_by_default` zóny. Čisté čtení.                                                                                           |
+| `hasDiscoveredWaystone(world, content, entity, id)`                                        | `true`, když postava kámen zná (uložený nebo `known_by_default`).                                                                                                                            |
+| `DISCOVERY_COMMANDS`, `DISCOVERY_ERRORS`, `SIM_DISCOVERY_KINDS`                            | Typ příkazu `discovery.restore`, kódy `reason` a druhy objevů (`waystone`, `landmark`, od P1 `find`; shodné s DB, protokol má v `DISCOVERY_KINDS` jen první dva).                            |
+| `addFind(ctx, entity, id, day)`, `findsOf(world, entity)`                                  | P1: nález, který nechal odliv (`zone.tide.finds.ids`): zapamatuje ho s dnem a vydá `discovery.found {kind: 'find', xp: 0}`; `{ ids, lastDay }`. Kdy, kde a který je na řadě, řekne volající. |
+| `openFindOf(ctx, entity, day)`, `areFindsKnown(ctx, entity)`, `findPlaceOfDay(day, count)` | P1: `{ id, place, x, z }` nálezu dne, `null` = dnes nic (už ho má, má všechny, bot, zóna bez nálezů, uložené se nepodařilo načíst); jestli se vůbec ví, co má; pořadí místa dne.             |
 
 ## Komponenty
 
@@ -41,9 +43,9 @@ veřejné dotazy. Neřeší cestování, mlhu mapy (zůstává v prohlížeči) 
 
 ## Příkazy
 
-| Typ příkazu         | Payload                                      | Zdroj                           | Chyby (`reason`), v pořadí kontrol            |
-| ------------------- | -------------------------------------------- | ------------------------------- | --------------------------------------------- |
-| `discovery.restore` | `{ entity, waystones, landmarks, unknown? }` | jen server (actor `null`), M6.2 | `forbidden` → `invalid_payload` → `not_found` |
+| Typ příkazu         | Payload                                              | Zdroj                           | Chyby (`reason`), v pořadí kontrol            |
+| ------------------- | ---------------------------------------------------- | ------------------------------- | --------------------------------------------- |
+| `discovery.restore` | `{ entity, waystones, landmarks, unknown?, finds? }` | jen server (actor `null`), M6.2 | `forbidden` → `invalid_payload` → `not_found` |
 
 `discovery.restore` (ADR 0040 §6): `actor !== null` → `forbidden`; payload není přesně `{entity:
 int ≥ 1, waystones: string[] (≤ 256), landmarks: string[] (≤ 256), unknown?: boolean}` →
@@ -57,11 +59,22 @@ načtení v `onAuth` selže, room pošle `unknown: true` a entita dostane `disco
 pro ni nic nenachází (ani XP za místo, které už má uložené); každý autosave načtení zopakuje
 a úspěšné pošle úplný restore bez `unknown`, který značku zruší a sken obnoví.
 
+## Nálezy odlivu (P1)
+
+`finds.ts`: **jeden denně, vždy další, který postava nemá, bez XP a od 1. úrovně.** Den je den zakázek (04:00 v Praze) a říká ho volající: `quests/use.ts` podle něj odpoví na `quest_use` předmětu `FIND_OBJECT_ID`
+(`tide_find`) běžným kanálem, bez úkolu a bez otevřeného deníku. Místo dne je pro všechny stejné (`findPlaceOfDay`: krok 7 mezi šestnácti místy, každé jednou za šestnáct dní), věc má každý svou. Když se den
+změní pod rukama, práce skončí `cancelled` a další věc leží jinde. Nic se nenajde, dokud se neví, co má postava uložené (`discovery.unknown` → `unavailable`).
+
+**Právě jednou** drží tři věci: komponenta `Finds` v simulaci, klíč tabulky `character_discovery (postava, zóna, druh, id)` a nezapsané řádky v `ZoneWorld`, které přežijí odchod i návrat a zkoušejí se znovu při
+každém autosave. `find_found` dostane vlastník až po zápisu, `finds` po každém `self` (až jsou objevy načtené), po nálezu, i když zápis selhal, a po změně dne. Řádek nese čas nálezu; když den v simulaci
+o tick zaostal za hodinami, uloží se konec toho dne, za který věc byla.
+Řádky zapsané právě teď si `ZoneWorld` ještě jeden až dva autosave pamatuje a přidá je k návratu postavy: při pomalé databázi se uložené mohlo přečíst dřív, než zápis dojel, a věc by na písku ležela znovu.
+
 ## Události
 
-| Událost (`SimEvents`) | Payload                    | Kdo ji emituje   | Kdo poslouchá                                                                 |
-| --------------------- | -------------------------- | ---------------- | ----------------------------------------------------------------------------- |
-| `discovery.found`     | `{ entity, kind, id, xp }` | `discovery.scan` | server (`ZoneWorld`: zápis do DB, pak `discovery_found`), metriky, sim-runner |
+| Událost (`SimEvents`) | Payload                                            | Kdo ji emituje              | Kdo poslouchá                                                                 |
+| --------------------- | -------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------- |
+| `discovery.found`     | `{ entity, kind, id, xp, day? }` (`day` jen nález) | `discovery.scan`, `addFind` | server (`ZoneWorld`: zápis do DB, pak `discovery_found`), metriky, sim-runner |
 
 Vydá se jednou za id a entitu, až po zápisu do `Discoveries` a u místa s `discover.xp > 0` až po
 `progression.grantXp(ctx, entity, xp, 0, null)` (takže `progression.xp_gained` předchází).
@@ -86,5 +99,7 @@ Vydá se jednou za id a entitu, až po zápisu do `Discoveries` a u místa s `di
   chyby), sken (poloměr, interval, výchozí kámen se nehlásí, překrývající se oblasti, XP před
   událostí, mrtvý nic neobjeví, bez `balance.world` nic), spawn ve skenovacím ticku na známém místě
   nic znovu neobjeví, determinismus.
+- P1: `quests/finds.test.ts` (den, pořadí, plná sbírka, dva hráči, neznámé objevy, den pod rukama), `apps/server/test/zone-room-finds.test.ts` (nový server, výpadek spojení, chyba zápisu i čtení, dvě stránky,
+  dvě postavy účtu, čtvrtá ráno), záznam `server-tide-find`, `tools/content-build/src/finds.test.ts` (texty, co přinese výlet člunem na 1. úrovni).
 - sim-runner scénář `world`: invariant `discovery_monotonic` (postava během běhu žádný objev
   neztratí).

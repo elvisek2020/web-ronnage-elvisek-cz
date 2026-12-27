@@ -10,6 +10,7 @@ import {
   unpackRuns,
   unpackZoneScene,
 } from './scene-codec';
+import { shoalScene } from '../tide/tide-fixture';
 import { crossingScene } from './scene-fixture';
 
 describe('scene codec (M6.2 §10.1)', () => {
@@ -55,5 +56,9 @@ describe('scene codec (M6.2 §10.1)', () => {
     expect(typeof packed.ground.runs).toBe('string');
     expect(typeof packed.biome?.runs).toBe('string');
     expect(unpackZoneScene(packed)).toEqual(withBiome);
+    // P1: the layer of the tide, both of its run arrays.
+    const shoals = packZoneScene(shoalScene());
+    expect([typeof shoals.tide?.runs, typeof shoals.tide?.rise.runs]).toEqual(['string', 'string']);
+    expect(unpackZoneScene(shoals)).toEqual(shoalScene());
   });
 });

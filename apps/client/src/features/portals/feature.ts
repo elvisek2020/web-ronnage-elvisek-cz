@@ -118,9 +118,12 @@ export const portalsFeature = defineClientFeature({
       if (now.length === before.length && now.every(same)) return;
       layer?.setPortals(now, old);
       nav.setPortals(
-        now.flatMap(({ id, look, nameKey, x, z }) =>
-          look === 'open' ? [{ id, label: t('ui.portal.marker', { name: t(nameKey) }), x, z }] : [],
-        ),
+        now.flatMap(({ boat, id, index, look, nameKey, x, z }) => {
+          if (look !== 'open') return [];
+          const words = boat ? 'ui.portal.boat.marker' : 'ui.portal.marker';
+          const boatTo = boat && portals[index]?.arrive;
+          return [{ id, label: t(words, { name: t(nameKey) }), x, z, ...(boatTo && { boatTo }) }];
+        }),
       );
       const { walkingTo } = visit;
       if (walkingTo && !awake().some(({ id }) => id === walkingTo.id)) visit.cancel();

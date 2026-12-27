@@ -5,7 +5,7 @@
  * the metrics listener and the database pool.
  */
 import { GAME_MODULES } from '@ronnage/sim';
-import { createGameServer } from './app';
+import { createGameServer, listen } from './app';
 import { type Config, DEV_JWT_SECRET, loadConfig } from './config';
 import { loadContent, startZoneId } from './content';
 import { createLogger, type Logger } from './logger';
@@ -55,6 +55,7 @@ import {
   QUEST_STORE,
   TokenMap,
 } from './rooms/host/tokens';
+import { logUnhandledRejections } from './unhandled-rejections';
 import { APP_VERSION } from './version';
 
 async function main(config: Config, log: Logger): Promise<void> {
@@ -234,6 +235,7 @@ async function main(config: Config, log: Logger): Promise<void> {
     ...(bots ? { bots } : {}), // M4.19
     eventsPollIntervalS: config.EVENTS_POLL_INTERVAL_S,
     eventsScheduleEnabled: config.EVENTS_SCHEDULE_ENABLED,
+    worldClockOffsetS: config.WORLD_CLOCK_OFFSET_S,
     pingDb: () => database.ping(),
     gracefulShutdown: true,
     api: {
@@ -301,7 +303,9 @@ async function main(config: Config, log: Logger): Promise<void> {
     await database.close();
     log.info('server stopped');
   });
-  await gameServer.listen(config.PORT, config.HOST);
+  // Only from here on: before it, whatever goes wrong ends the start.
+  logUnhandledRejections(log);
+  await listen(gameServer, config.PORT, config.HOST);
   if (botsServer) {
     // The game never depends on the bots: a failed listener is only logged.
     botsServer

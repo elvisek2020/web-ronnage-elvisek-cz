@@ -115,3 +115,5 @@ hysterezi pro každou osadu zvlášť. Zdi Kotvína (`town_wall`) do obdélníku
 2. Stavitel v `small-props.ts` (`BUILDERS`), nejvýš asi 1 700 trojúhelníků zblízka a 460 zdálky; co je
    průchozí a malé, dej do `NEAR_ONLY`.
 3. Svítí-li, přidej ji do `lightOf` v `town-lights.ts`. Test projde všechny modely sám.
+
+Lodě a bóje, které zvedá příliv (P1), město nestaví: `world-scene.ts` je vynechá a kreslí je `render/tide/boats.ts` ([client-tide.md](client-tide.md)).

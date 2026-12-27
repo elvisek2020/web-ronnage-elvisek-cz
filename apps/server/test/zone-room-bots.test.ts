@@ -232,7 +232,7 @@ describe('bots_* commands', () => {
       ['bots_life', 'admin_only'],
       ['bots_stop', 'admin_only'],
     ]);
-  }, 15_000);
+  });
 
   it('dismisses a bot nobody wants with 4009, at once', async () => {
     director.want(life(1));

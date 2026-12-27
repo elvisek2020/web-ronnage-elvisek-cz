@@ -34,7 +34,7 @@ beforeAll(async () => {
   const result = await checkContent(resolve(import.meta.dirname, '../../../content'));
   if (!result.ok) throw new Error(`content invalid: ${JSON.stringify(result.issues.slice(0, 5))}`);
   content = result.bundle;
-}, 900_000);
+});
 
 const fights = (classId: string, dodge: number, answer?: AnswerNow): GuardianFight[] =>
   SEEDS.map((seed) =>
@@ -56,10 +56,11 @@ const lineOf = (all: GuardianFight[]) =>
     broken: mean(all.map(({ broken }) => broken)),
   });
 
+// The upper two were 0.7 and 0.15 with 5 300 health; the owner of the game wanted him to last less (note 57431180, 27 December).
 const BANDS = [
   { dodge: 0.8, atLeast: 0.8, atMost: 1 },
-  { dodge: 0.65, atLeast: 0, atMost: 0.7 },
-  { dodge: 0.4, atLeast: 0, atMost: 0.15 },
+  { dodge: 0.65, atLeast: 0, atMost: 0.92 },
+  { dodge: 0.4, atLeast: 0, atMost: 0.36 },
 ];
 
 describe.each(Object.keys(HANDS))('the guardian against %s', (classId) => {
@@ -82,14 +83,14 @@ describe.each(Object.keys(HANDS))('the guardian against %s', (classId) => {
       expect(phase).toBe(3);
       expect(stokes).toBeGreaterThan(0);
       expect(marks).toBeGreaterThan(10);
-      expect(seconds).toBeGreaterThan(90);
+      expect(seconds).toBeGreaterThan(80);
       expect(seconds).toBeLessThan(330);
     }
   });
 });
 
-// R3: an answer changes the hands, not the fight. With the first button and with all three, in the same bands; the closest one is Hradba, who
-// wins 56 to 65 of a hundred leaving 0.65.
+// R3: an answer changes the hands, not the fight. With the first button and with all three, in the same bands; the closest one is Blesk, who
+// wins 86 of a hundred leaving 0.65.
 describe.each(
   Object.keys(HANDS).flatMap((classId) =>
     (['stay', 'go'] as const).flatMap((answer) =>
@@ -111,7 +112,7 @@ describe.each(
     expect(wonOf(all).length, lineOf(all)).toBe(all.length);
     for (const { phase, seconds, marked } of all) {
       expect(phase).toBe(3);
-      expect(seconds).toBeGreaterThan(90);
+      expect(seconds).toBeGreaterThan(80);
       expect(seconds).toBeLessThan(330);
       if (classId !== 'class.warden' || answer.answer !== 'stay') expect(marked).toBe(0);
     }

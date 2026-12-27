@@ -1,0 +1,15 @@
+# P2 (docs/milestones/T2.md §3.2): shop set of level 21, sold only by npc.ferrywoman_hata. A way in for whoever has no set of the last keeper, never better
+# than it. Wears the family of Rákosná in another colour (`dye`).
+id: item.shoal_leggings
+name_key: item.shoal_leggings.name
+type: armor
+slot: legs
+rarity: rare
+icon: legs
+look: lakeside
+dye: '#c98f5a'
+req_level: 21
+stats: { pdef: 17, mdef: 6 }
+price: 2960
+stackable: false
+enchantable: false

@@ -148,7 +148,7 @@ export type AiDormancy = z.output<typeof AiDormancySchema>;
  * append only. The client picks scatter presets, mood and particles by biome; the server ignores
  * biomes. `valley` = the M4 map window (0–256 m), drawn exactly as before.
  * M6.3 appends the three regions of the southern coast (z ≥ 1024 m); `salt_flats` and `crow_cliffs`
- * belong to release R2 (their land is blocked mountain in R1).
+ * belong to release R2 (their land is blocked mountain in R1). P1 appends `tide_flats`, the bottom of the sea south of them.
  */
 export const BIOMES = [
   'valley',
@@ -165,6 +165,8 @@ export const BIOMES = [
   'harbor_vale',
   'salt_flats',
   'crow_cliffs',
+  // --- P1 (T1.md) ---
+  'tide_flats',
 ] as const;
 export const BiomeSchema = z.enum(BIOMES);
 export type Biome = z.output<typeof BiomeSchema>;
@@ -270,6 +272,29 @@ export function decodeHeightField(field: HeightField): DecodedHeightField {
     heights[i] = raw / field.scale - field.offset_m;
   }
   return { spacing: field.spacing_m, cols: field.cols, rows: field.rows, heights };
+}
+
+/** Inverse of `decodeHeightField` (heights in metres, row-major), without Buffer/btoa for the packages that run everywhere. Pure. */
+export function encodeHeightField(
+  heights: ArrayLike<number>,
+  { cols, rows }: { readonly cols: number; readonly rows: number },
+): HeightField {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const bytes = Array.from(heights).flatMap((height) => {
+    const raw = Math.round((height + HEIGHT_FIELD_OFFSET_M) * HEIGHT_FIELD_SCALE);
+    return [raw & 0xff, raw >> 8];
+  });
+  let data = '';
+  for (let i = 0; i < bytes.length; i += 3) {
+    const [a, b = 0, c = 0] = bytes.slice(i, i + 3) as [number, number?, number?];
+    const four = [a >> 2, ((a & 3) << 4) | (b >> 4), ((b & 15) << 2) | (c >> 6), c & 63];
+    const known = Math.min(bytes.length - i, 3) + 1;
+    data += four.map((six, k) => (k < known ? alphabet[six] : '=')).join('');
+  }
+  return {
+    ...{ spacing_m: HEIGHT_FIELD_SPACING_M, cols, rows },
+    ...{ offset_m: HEIGHT_FIELD_OFFSET_M, scale: HEIGHT_FIELD_SCALE, data },
+  };
 }
 
 /**

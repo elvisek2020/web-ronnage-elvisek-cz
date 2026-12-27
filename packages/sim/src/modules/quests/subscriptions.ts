@@ -1,5 +1,5 @@
 import type { EntityId, EventBus, SimContext } from '../../core';
-import { registerDialogueFacts } from '../npc';
+import { registerDialogueFacts, registerQuestsDone } from '../npc';
 import { registerEncounterNeed } from '../encounters';
 import { hastenChain } from '../events';
 import { isBot, Player } from '../presence';
@@ -26,6 +26,11 @@ export function subscribeQuests(bus: EventBus, ctx: SimContext): void {
     const log = openLogOf(world, entity);
     return log ? { questsDone: log.done, questsActive: log.active } : {};
   });
+  // P4: where a person stands may hang on a finished quest.
+  registerQuestsDone(
+    world,
+    (entity, questId) => openLogOf(world, entity)?.done.has(questId) === true,
+  );
   // R2.4: a portal opens with its quest and never shuts again; a log that is not read yet opens nothing.
   registerPortalGate(world, (_ctx, entity, questId) => {
     const log = openLogOf(world, entity);

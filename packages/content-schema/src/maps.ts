@@ -9,6 +9,7 @@
  */
 import { z } from 'zod';
 import { contentId, I18nKey, NonNegativeInt, Positive, PositiveInt } from './common';
+import { TideGridSchema } from './tide';
 import { BiomeGridSchema, HeightFieldSchema } from './world';
 
 export const MapId = contentId('map');
@@ -51,6 +52,8 @@ export const SCENE_GROUND_CELL_SIZE_M = 1;
  * existing textures (no new texture files).
  * M6.3 (docs/milestones/M6.3.md §3.1) appends `field` (walkable golden or ploughed field, no
  * scatter) and `salt` (walkable white salt crust, used by release R2 only).
+ * P1 (docs/milestones/T1.md) appends `tideflat` (wet sand of the shoals) and `gully` (mud of a running gully), both walkable at
+ * every hour. What the water does there says the compiled layer `map.tide`, never the ground type.
  */
 export const GROUND_TYPES = [
   'grass',
@@ -72,6 +75,9 @@ export const GROUND_TYPES = [
   // --- M6.3 ---
   'field',
   'salt',
+  // --- P1 (T1.md) ---
+  'tideflat',
+  'gully',
 ] as const;
 export const GroundTypeSchema = z.enum(GROUND_TYPES);
 export type GroundType = z.output<typeof GroundTypeSchema>;
@@ -408,6 +414,8 @@ export const ZoneMapSchema = z
      * `valley`. Client only (scatter presets, mood, particles, atlas tint).
      */
     biome: BiomeGridSchema.optional(),
+    /** P1 (ADR 0095): where the tide slows and carries, and how far the sea rises; absent = no water moves. Needs `height`. */
+    tide: TideGridSchema.optional(),
   })
   .superRefine((map, ctx) => {
     const sameSize = (cols: number, rows: number, cell: number, path: string) => {
@@ -425,6 +433,17 @@ export const ZoneMapSchema = z
     sameSize(map.nav.cols, map.nav.rows, map.nav.cell_size_m, 'nav');
     sameSize(map.ground.cols, map.ground.rows, map.ground.cell_size_m, 'ground');
     if (map.biome) sameSize(map.biome.cols, map.biome.rows, map.biome.cell_size_m, 'biome');
+    if (map.tide) {
+      sameSize(map.tide.cols, map.tide.rows, map.tide.cell_size_m, 'tide');
+      const { rise } = map.tide;
+      if (rise.cols !== map.height?.cols || rise.rows !== map.height.rows) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['tide', 'rise'],
+          message: 'must have the samples of the height field',
+        });
+      }
+    }
     if (map.height) {
       // Samples sit on the cell corners: (cols - 1) * spacing = width.
       const { cols, rows, spacing_m: spacing } = map.height;

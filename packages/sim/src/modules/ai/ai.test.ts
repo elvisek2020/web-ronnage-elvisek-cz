@@ -36,6 +36,7 @@ import { Mob, SPAWN_COMMANDS, spawnModule } from '../spawn';
 import { applyDamage, Dead, Health, VITALS_COMMANDS, vitalsModule } from '../vitals';
 import { engage } from './helpers';
 import { AI_THINK_SECTION, aiModule, Brain, MARCH_ARRIVED_M, setMarchGoal } from './index';
+import { lampsModule } from '../lamps';
 
 const MODULES = [
   spatialModule,
@@ -52,6 +53,7 @@ const MODULES = [
   gmModule,
   hazardsModule,
   marksModule,
+  lampsModule,
   aiModule,
 ];
 

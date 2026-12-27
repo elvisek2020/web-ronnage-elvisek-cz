@@ -100,7 +100,7 @@ it('a character that enters on the ground is safe until it moves; then everybody
   player.room.send('respawn', {});
   await eventually(() => expect(sim.world.require(entityId, Health).hp).toBe(maxHp));
   await eventually(() => expect(states(player).at(-1)).toBeNull());
-}, 20_000);
+});
 
 it('nobody burns while the connection is down, and after the return it is safe until it moves', async () => {
   const a = harness.characters.add({ name: 'Gama', x: 18, z: 25 });
@@ -124,4 +124,4 @@ it('nobody burns while the connection is down, and after the return it is safe u
   expect(hp()).toBeGreaterThanOrEqual(left);
   player.room.send('move_to', { x: 22, z: 28, seq: 2 });
   await eventually(() => expect(hp()).toBeLessThan(left));
-}, 20_000);
+});

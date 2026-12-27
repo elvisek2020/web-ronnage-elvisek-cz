@@ -12,13 +12,18 @@ export const PORTAL_LIMITS = {
   maxPerZone: 8,
 } as const;
 
+/** P1 (docs/milestones/T1.md): what a portal looks like. The engine is the same. */
+export const PORTAL_LOOKS = ['arch', 'boat'] as const;
+
 export const PortalSchema = z.strictObject({
   /** snake_case, unique among the portals and the waystones of the zone: both are the `to` of a `travel_state`. */
   id: WorldRefId,
   /** `portal.<id>.name`. */
   name_key: I18nKey,
-  /** Middle of the arch; the map has a `ruin_arch` there. */
+  /** Where one goes through: the middle of the arch, the map has a `ruin_arch` there. P1: with `look: boat` the place on the pier. */
   at: Vec2,
+  /** P1: what it is for the eye; absent = an arch. A `boat` lies at the pier beside it, there is no glow and no veil. */
+  look: z.enum(PORTAL_LOOKS).optional(),
   /** Whoever stands within this distance of `at` may go through (m). */
   use_radius_m: Positive.max(10),
   /** Where the character stands afterwards: walkable. */

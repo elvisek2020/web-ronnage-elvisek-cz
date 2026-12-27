@@ -24,7 +24,7 @@ export function subscribeSpawn(bus: EventBus, ctx: SimContext): void {
     if (slot && slot.entity === entity) {
       slot.entity = null;
       slot.corpses.push({ entity, removeAtMs });
-      slot.respawnAtMs = now + template.respawn_s * 1000;
+      slot.respawnAtMs = slot.phase === null ? now + template.respawn_s * 1000 : null;
     } else if (mob.slot < 0) {
       // M5.1: a slot-less mob (`spawnMobAt`) never respawns; only its corpse is removed later.
       state.looseCorpses.push({ entity, removeAtMs });
@@ -47,6 +47,7 @@ export function subscribeSpawn(bus: EventBus, ctx: SimContext): void {
     for (const slot of state.slots) {
       if (slot.entity === entity) {
         slot.entity = null;
+        if (slot.phase !== null) continue; // P3: the next tide brings it
         // M5: the respawn delay of the mob that was destroyed (a rare template may differ).
         const templateId = slot.templateId ?? slot.mobId;
         const template = Object.hasOwn(content.mobs, templateId)

@@ -58,7 +58,7 @@ Co bot dělá:
    `steer` (`acks`, `expired`, `wallViolations`, `slowed`, …).
    **Odchylka předpovědi (integrátor M4.6):** každý řídící bot zároveň předpovídá svůj pohyb
    stejnou třídou jako prohlížeč (`SteerPredictor` z `@ronnage/shared` nad kolizní mřížkou
-   z bundlu, rychlost podle `run_state` včetně bojové prodlevy) a u každého `steer_ack` zapíše
+   z bundlu, rychlost podle `run_state` včetně bojové prodlevy, na mělčinách i podle vody a hodin serveru) a u každého `steer_ack` zapíše
    vzdálenost předpovědi od potvrzené pozice (`reconcile().error`). Po spawnu, respawnu, útoku
    nebo serverem ukončeném záměru začne předpověď znovu z pozice ve stavu. Řádek
    `steering prediction:` ukazuje p50/p95/p99/max, podíl nenulových odchylek a počet skoků

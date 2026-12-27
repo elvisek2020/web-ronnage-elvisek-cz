@@ -87,10 +87,15 @@ interface CliResult {
 }
 
 /** Spawns `argv` from the repo root with DATABASE_URL from RONNAGE_E2E_DATABASE_URL. */
-function spawnCommand(argv: readonly string[], what: string, envName: string): Promise<CliResult> {
+export function spawnCommand(
+  argv: readonly string[],
+  what: string,
+  envName: string,
+  more: Readonly<Record<string, string>> = {},
+): Promise<CliResult> {
   const [command, ...args] = argv;
   check(command, `${envName} is empty`);
-  const env: NodeJS.ProcessEnv = { ...process.env };
+  const env: NodeJS.ProcessEnv = { ...process.env, ...more };
   const databaseUrl = process.env[E2E_DATABASE_URL_ENV]?.trim();
   if (databaseUrl) env.DATABASE_URL = databaseUrl;
   return new Promise<CliResult>((resolve, reject) => {
@@ -215,7 +220,7 @@ async function walkSomewhere(joined: Joined): Promise<Point> {
 }
 
 /** Joins again and again (every second) until it succeeds or `timeoutMs` passes. */
-async function joinWithRetry(
+export async function joinWithRetry(
   baseUrl: string,
   label: string,
   actor: Actor,
@@ -238,7 +243,7 @@ async function joinWithRetry(
   }
 }
 
-async function waitForHealth(http: E2eHttp, timeoutMs: number): Promise<void> {
+export async function waitForHealth(http: E2eHttp, timeoutMs: number): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     try {

@@ -82,6 +82,7 @@ export function moveRejectedMessage(payload: unknown, simReason: string): MoveRe
 export function pathMessage(event: SimEvents['movement.started']): PathMessage {
   const message = basePathMessage(event);
   if (event.partial === true) message.partial = true;
+  if (event.ride === true) message.ride = true; // P1
   return message;
 }
 

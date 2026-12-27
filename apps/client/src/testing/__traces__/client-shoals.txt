@@ -1,0 +1,277 @@
+=== a tenant moves out of its bucket
+> 3000 ms pass (what comes now is news)
+  http PUT /api/settings tracking
+  hud area: -
+  = windows: -; target: -
+> server: it stands there
+  world.upsert mob 910 {id:910,templateId:"mob.tenant",nameKey:"mob.tenant.name",level:4,model:"wolf",color:"#777777",scale:1,x:34,z:42,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false}
+  = windows: -; target: -
+> server: it has found somebody
+  world.upsert mob 910 {targetId:7}
+  = windows: -; target: -
+> click it
+  send target {"entityId":910}
+  world.setTarget(910)
+  send attack {"entityId":910,"seq":1}
+  world.expectPath(1)
+  hud target: mob.tenant.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target_self
+  = windows: -; target: 910
+> server: it is beaten
+  audio.combatEvents(1 events, self 7)
+  send target {"entityId":22}
+  world.setTarget(22)
+  world.showStrikes([{src:7,dst:910,dmg:40,crit:false,miss:false,killed:true}])
+  world.showSwing(7, 910, false)
+  world.showFloatingText(910, "40", "damage")
+  notice ui.combat.you_killed
+  world.upsert mob 910 {hpPct:0,dead:true}
+  hud toast: ui.combat.you_killed(mob.tenant.name)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target_self
+  = windows: -; target: 22
+> 4000 ms pass (it hurries off)
+  hud toast: -
+  = windows: -; target: 22
+> server: it is gone
+  world.remove mob 910
+  = windows: -; target: 22
+
+=== two lamps
+> the character stands a few steps away
+  world.upsert player 7 {x:71,z:80}
+  audio.setSelfPosition(71, 80)
+  = windows: -; target: 22
+> click the first lamp
+  send move_to {"x":80,"z":80,"seq":2,"run":true}
+  world.moveIntent(80, 80, 2)
+  = windows: -; target: 22
+> the character stands at the lamp
+  world.upsert player 7 {x:78.5}
+  audio.setSelfPosition(78.5, 80)
+  send quest_use {"objectId":"pair"}
+  = windows: -; target: 22
+> 100 ms pass
+  = windows: -; target: 22
+> server quest_use_state {"objectId":"pair","castMs":2000,"remainingMs":2000}
+  world.setUsing(true, null)
+  objects.setActive("pair", {x:78.5,z:80,heading:0})
+  world.setUsing(true, {index:0,group:{id:"pair",name_key:"lamp.pair.name",use_s:2,use_radius_m:3,burn_s:60,points:[{x:80,z:80},{x:86,z:80}],quiets:{mob:"mob.landlord",skill:"skill.close"}},point:0,x:80,z:80})
+  = windows: -; target: 22
+> 200 ms pass
+  = windows: -; target: 22
+> look at the bar
+  bar: 1: skill.heavy_blow | 2: skill.spark_rune | 3: skill.iron_skin | 4: skill.ward_rune | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: ui.shoals.lamp.lighting ui.cast.remaining(1.8)
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: 22
+> key KeyF (he lights it already)
+  the key is taken
+  = windows: -; target: 22
+> 1800 ms pass
+  hud area: area.trace.wood ui.nav.area_levels_label(2,4)
+  = windows: -; target: 22
+> server: it burns
+  objects.used("pair", 0, 10100)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  audio.soundAt("gate_wake", {x:80,z:80})
+  notice ui.shoals.lamp.one
+  hud toast: ui.shoals.lamp.one
+  = windows: -; target: 22
+> key KeyF (a fresh one is not lit again)
+  send loot_pickup_nearest {"seq":3}
+  world.expectPath(3)
+  the key is taken
+  = windows: -; target: 22
+> 31000 ms pass (half of its time is over)
+  http PUT /api/settings fog
+  hud toast: -
+  hud area: -
+  = windows: -; target: 22
+> key KeyF (now it begins anew)
+  send quest_use {"objectId":"pair"}
+  the key is taken
+  = windows: -; target: 22
+> server lamps {"groups":[{"id":"pair","lit":[{"point":0,"leftMs":60000},{"point":1,"leftMs":60000}]}]}
+  audio.soundAt("gate_wake", {x:86,z:80})
+  notice ui.shoals.lamp.both
+  hud toast: ui.shoals.lamp.both
+  = windows: -; target: 22
+> click the other one
+  send move_to {"x":86,"z":80,"seq":4,"run":true}
+  world.moveIntent(86, 80, 4)
+  = windows: -; target: 22
+
+=== the cabin in the sand
+> click the cabin
+  send move_to {"x":90,"z":60,"seq":5,"run":true}
+  world.moveIntent(90, 60, 5)
+  = windows: -; target: 22
+> the character stands at the cabin
+  world.upsert player 7 {x:90,z:62}
+  audio.setSelfPosition(90, 62)
+  send encounter_start {"id":"encounter.cabin"}
+  = windows: -; target: 22
+> 100 ms pass
+  = windows: -; target: 22
+> server encounter_rejected {"id":"encounter.cabin","reason":"busy","i18nKey":"error.encounter_busy"}
+  notice error.encounter_busy
+  hud toast: error.encounter_busy
+  = windows: -; target: 22
+> 1200 ms pass
+  = windows: -; target: 22
+> key KeyF (once more)
+  send encounter_start {"id":"encounter.cabin"}
+  the key is taken
+  = windows: -; target: 22
+> server encounter_state {"id":"encounter.cabin","mob":900,"phase":1,"phases":2,"remainingMs":480000,"preludeMs":4000}
+  hud encounter: encounter.cabin.name encounter.cabin.phase.one ui.shoals.cabin.rises
+  = windows: -; target: 22
+> the state has him
+  world.upsert mob 900 {id:900,templateId:"mob.crab_cabin",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:90,z:60,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false}
+  world.showMomentAt("skill.home_claw", 90, 60, 0)
+  audio.soundAt("stones_land", {x:90,z:60})
+  = windows: -; target: 22
+> 4100 ms pass (he can strike)
+  hud toast: -
+  hud encounter: encounter.cabin.name encounter.cabin.phase.one
+  = windows: -; target: 22
+> server encounter_state {"id":"encounter.cabin","mob":900,"phase":2,"phases":2,"remainingMs":480000}
+  world.showMomentAt("skill.home_claw", 90, 60, 0)
+  audio.soundAt("stones_land", {x:90,z:60})
+  hud encounter: encounter.cabin.name encounter.cabin.phase.two
+  = windows: -; target: 22
+> server: he gives in
+  world.upsert mob 900 {hpPct:0,dead:true}
+  world.showMomentAt("skill.home_claw", 90, 60)
+  audio.soundAt("quest_progress", {id:900,templateId:"mob.crab_cabin",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:90,z:60,heading:0,moving:false,hpPct:0,dead:true,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false})
+  notice ui.shoals.cabin.won
+  hud toast: ui.shoals.cabin.won
+  hud encounter: -
+  chat: ui.shoals.cabin.won
+  = windows: -; target: 22
+> server quest_update {"change":"stage","questId":"quest.shore","entry":{"questId":"quest.shore","stage":1,"counts":{},"period":""}}
+  people.setMarker("npc.reeve", "main")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects()
+  world.setBeacon(false)
+  world.showOwnMoment("quest_step")
+  world.expectPeople("encounters", ["mob.word_stone"])
+  = windows: -; target: 22
+> 4000 ms pass
+  hud toast: -
+  = windows: -; target: 22
+> he is gone
+  world.remove mob 900
+  = windows: -; target: 22
+
+=== the stone that knows one word
+> click the stone
+  send move_to {"x":90,"z":30,"seq":6,"run":true}
+  world.moveIntent(90, 30, 6)
+  = windows: -; target: 22
+> the character stands at the stone
+  world.upsert player 7 {z:32}
+  audio.setSelfPosition(90, 32)
+  send encounter_start {"id":"encounter.stone"}
+  = windows: -; target: 22
+> 100 ms pass
+  = windows: -; target: 22
+> server encounter_state {"id":"encounter.stone","mob":901,"phase":1,"phases":2,"remainingMs":480000,"preludeMs":4000}
+  hud encounter: encounter.stone.name encounter.stone.phase.one ui.shoals.stone.rises
+  = windows: -; target: 22
+> the state has it
+  world.upsert mob 901 {id:901,templateId:"mob.word_stone",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:90,z:30,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false}
+  world.showMomentAt("skill.word_splash", 90, 30, 0)
+  audio.soundAt("gate_wake", {x:90,z:30})
+  = windows: -; target: 22
+> 4100 ms pass (it can strike)
+  hud encounter: encounter.stone.name encounter.stone.phase.one
+  = windows: -; target: 22
+> click the stone
+  send target {"entityId":901}
+  world.setTarget(901)
+  send attack {"entityId":901,"seq":7}
+  world.expectPath(7)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.shoals.stone.voice ui.combat.bar_value(100,100)
+  = windows: -; target: 901
+> look at the bar of the target
+  reads: ui.shoals.stone.voice ui.combat.bar_value(100,100)
+  = windows: -; target: 901
+> server encounter_state {"id":"encounter.stone","mob":901,"phase":2,"phases":2,"remainingMs":480000}
+  world.showMomentAt("skill.word_splash", 90, 30, 0)
+  audio.soundAt("gate_wake", {x:90,z:30})
+  hud encounter: encounter.stone.name encounter.stone.phase.two
+  = windows: -; target: 901
+> server: its voice is gone
+  world.upsert mob 901 {hpPct:0,dead:true}
+  world.showMomentAt("skill.word_splash", 90, 30)
+  audio.soundAt("choir", {id:901,templateId:"mob.word_stone",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:90,z:30,heading:0,moving:false,hpPct:0,dead:true,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false})
+  notice ui.shoals.stone.won
+  hud toast: ui.shoals.stone.won
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.target_dead
+  hud encounter: -
+  chat: ui.shoals.stone.won
+  = windows: -; target: 901
+> server quest_update {"change":"stage","questId":"quest.shore","entry":{"questId":"quest.shore","stage":2,"counts":{},"period":""}}
+  people.setMarker("npc.reeve", "main_run")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({"mob.landlord"})
+  objects.setObjects()
+  world.setBeacon(false)
+  world.showOwnMoment("quest_step")
+  world.expectPeople("encounters", [])
+  hud tracker: ui.quests.title quest.shore.name J quest.shore.name ui.quests.kill(mob.landlord.name) ui.quests.talk(npc.reeve.name)
+  = windows: -; target: 901
+> 4000 ms pass
+  hud toast: -
+  = windows: -; target: 901
+
+=== who comes with the flood
+> the ebb
+  = windows: -; target: 901
+> 600 ms pass
+  = windows: -; target: 901
+> high water: he is at home
+  = windows: -; target: 901
+> 600 ms pass
+  audio.setSurf(1.7)
+  hud event on the compass: ui.shoals.landlord_marker
+  = windows: -; target: 901
+> server: he is there
+  world.upsert mob 920 {id:920,templateId:"mob.landlord",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:90,z:90,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false}
+  = windows: -; target: 901
+> 600 ms pass
+  = windows: -; target: 901
+> server: he is beaten
+  world.upsert mob 920 {hpPct:0,dead:true}
+  = windows: -; target: 901
+> 600 ms pass (no mark any more)
+  hud event on the compass: -
+  = windows: -; target: 901
+
+=== a light over the sea
+> server quest_completed {"questId":"quest.shore","period":"","xp":0,"sp":0,"currency":5,"items":[],"next":null}
+  people.setMarker("npc.reeve", "main")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects()
+  world.setBeacon(false)
+  world.setOwnPlateHidden(true)
+  audio.ui("quest_complete")
+  world.celebrate()
+  hud tracker: ui.quests.title ui.quests.talk(npc.reeve.name) ui.quests.distance(70) J quest.herbs.name ui.quests.talk(npc.reeve.name)
+  hud moment: ui.quests.completed quest.shore.name +5 ui.quests.gold_word(5)
+  chat: ui.quests.log_complete(quest.shore.name)
+  = windows: -; target: 901
+> 6000 ms pass
+  world.setOwnPlateHidden(false)
+  hud moment: -
+  = windows: -; target: 901
+> listeners and timers of the page
+  window: blur blur* contextmenu error focusin focusin* keydown keydown keydown keydown keydown keydown* keydown* keydown* keydown* keydown* keydown* keydown* keydown* keyup keyup* mousedown online pagehide pageshow pointercancel* pointerdown pointerdown* pointerdown* pointerdown* pointerdown* pointermove* pointerup* resize storage unhandledrejection wheel wheel* wheel*
+  document: fullscreenchange fullscreenchange visibilitychange visibilitychange
+  timers: 2, frames: 2
+  listeners of the sound: 1
+  = windows: -; target: 901

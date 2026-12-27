@@ -153,10 +153,14 @@ export function creatureSkillProblems(
   return problems;
 }
 
-/** R2.4: what only an encounter may do, where the player came for it and stands in an arena. */
-function encounterOnlyProblems({ effects, ground }: Skill): string[] {
+/**
+ * R2.4: what only an encounter may do, where the player came for it and stands in an arena. P3: a mark that takes a share of the health is also for an
+ * open creature with `fighters`, which everybody has to be able to meet alone.
+ */
+function encounterOnlyProblems({ effects, ground }: Skill, mob?: Mob): string[] {
   return [
-    ...(effects.some((effect) => effect.kind === 'damage' && effect.hp_share !== undefined)
+    ...(!(mob?.fighters && ground) &&
+    effects.some((effect) => effect.kind === 'damage' && effect.hp_share !== undefined)
       ? ['takes a share of the health, only an encounter may']
       : []),
     ...(ground?.at === 'near' ? ['lies near its target, only a mark of an encounter may'] : []),
@@ -214,7 +218,7 @@ function checkSkillRules(input: SkillCheckInput): ContentIssue[] {
       const skill = skills.get(id);
       if (!skill) return;
       const problems = creatureSkillProblems(skill.value, value, input.balance?.value);
-      problems.push(...encounterOnlyProblems(skill.value));
+      problems.push(...encounterOnlyProblems(skill.value, value));
       if (problems.length > 0) {
         issues.push(issueAt(source, ['skills', i], `mob skill "${id}" ${problems.join(', ')}`));
       }

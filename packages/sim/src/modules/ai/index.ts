@@ -28,6 +28,7 @@ export const aiModule: GameModule = {
     'effects',
     'progression',
     'skills',
+    'lamps', // P3: a creature leaves out a skill they quiet
   ],
   contentSchemas: {
     mobs: z.record(z.string(), MobSchema),

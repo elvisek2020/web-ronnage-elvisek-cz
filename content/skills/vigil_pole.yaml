@@ -1,0 +1,17 @@
+# P2: mark of the Bdělý bidlař: a wide sweep with the pole.
+id: skill.vigil_pole
+name_key: skill.vigil_pole.name
+desc_key: skill.vigil_pole.desc
+icon: sweep
+vfx: physical
+level_required: 1
+mp_cost: 0
+cooldown_s: 10
+cast_time_s: 2
+range_m: 6
+target: enemy
+ground:
+  shape: { kind: cone, r: 6, deg: 100 }
+  at: self
+effects:
+  - { kind: damage, school: physical, power: 190, scaling: 1 }

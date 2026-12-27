@@ -5,9 +5,11 @@
  */
 import { Group, Mesh, MeshBasicMaterial, RingGeometry, type Scene } from 'three';
 import { softRing } from './soft-ring';
+import { markOrderAt } from './tide/surface';
 
 /** Height of the marker above the sampled terrain height. */
 const MARKER_LIFT_M = 0.12;
+const MARKER_ORDER = 2;
 /** Seconds per pulse cycle. */
 const PULSE_PERIOD_S = 0.9;
 const PULSE_MIN_SCALE = 0.35;
@@ -30,7 +32,7 @@ export class MoveMarker {
   private readonly pulse: Mesh;
   private phase = 0;
 
-  constructor(scene: Scene) {
+  constructor(private readonly scene: Scene) {
     const line = new MeshBasicMaterial({
       color: 0xf4dc8a,
       transparent: true,
@@ -46,7 +48,7 @@ export class MoveMarker {
     this.pulse = new Mesh(new RingGeometry(PULSE.inner, PULSE.outer, 40), this.pulseMaterial);
     for (const mesh of [ring, this.pulse]) {
       mesh.rotation.x = -Math.PI / 2;
-      mesh.renderOrder = 2;
+      mesh.renderOrder = MARKER_ORDER;
     }
     this.root.name = 'move-marker';
     this.root.add(ring, this.pulse);
@@ -85,6 +87,9 @@ export class MoveMarker {
   update(dtS: number): void {
     if (!this.root.visible) return;
     this.phase = (this.phase + dtS / PULSE_PERIOD_S) % 1;
+    const { position } = this.root;
+    const order = markOrderAt(this.scene, position, position.y - MARKER_LIFT_M, MARKER_ORDER);
+    for (const mesh of this.root.children) mesh.renderOrder = order;
     const { scale, opacity } = pulseAt(this.phase);
     this.pulse.scale.setScalar(scale);
     this.pulseMaterial.opacity = opacity;

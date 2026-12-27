@@ -1,0 +1,34 @@
+# P2 (docs/milestones/T2.md §3.1): Pan domácí of quest.the_order (P3): private and smaller, only for encounter.landlord, which holds his skills.
+# Numbers of the design (ladder of docs/world/greenhollow-world.md §9.3); lane CREATURES tunes them, sim-runner says whether they are right.
+id: mob.landlord_at_home
+name_key: mob.landlord_at_home.name
+level: 23
+appearance:
+  model: beetle
+  color: '#c96a4a'
+  scale: 3.4
+  roof: [ship_cabin]
+  calls:
+    {
+      fight: [{ text_key: mob_call.landlord.call1 }, { text_key: mob_call.landlord.call2 }],
+      flee: { text_key: mob_call.landlord.flee },
+      cast: { skill.home_close: { text_key: mob_call.landlord.call3 } },
+    }
+  defeat: moves_out
+stats:
+  {
+    hp: 5600,
+    mp: 0,
+    patk: 45,
+    pdef: 78,
+    matk: 0,
+    mdef: 6,
+    atk_speed: 0.8,
+    move_speed: 2.4,
+    attack_range: 2.6,
+  }
+ai: { type: passive, aggro_range: 0, leash_range: 40, leash_reset: true }
+xp: 0
+sp: 0
+respawn_s: 60
+skills: []

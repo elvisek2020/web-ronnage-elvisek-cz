@@ -30,13 +30,15 @@ import type {
 import { eventGuideOf } from '../../packages/content-schema/src/event-guide.ts';
 // R2.4: same reason (pure, type-only imports): fights of one character alone.
 import { encounterGuideOf } from '../../packages/content-schema/src/encounter-guide.ts';
+// P1: same reason (pure, type-only imports): the tide.
+import { tideGuideOf } from '../../packages/content-schema/src/tide-guide.ts';
 // R3: same reason (pure, type-only imports): the answers and the buttons they change.
 import { branchGuideOf } from '../../packages/content-schema/src/branch-guide.ts';
 // M6: same reason (pure, type-only imports): the people of the zones.
 import { npcGuideOf } from '../../packages/content-schema/src/npc-guide.ts';
 import type { NpcGuide, NpcGuideSource } from '../../packages/content-schema/src/npc-guide.ts';
 // M6.5: same reason (pure, type-only imports): the clips of the spoken greetings.
-import { mobPeopleOf } from '../../packages/content-schema/src/mob-people.ts';
+import { mobPeopleOf, mobTenantsOf } from '../../packages/content-schema/src/mob-people.ts';
 import { voiceCatalogOf } from '../../packages/content-schema/src/voice-catalog.ts';
 import type { VoiceCatalogSource } from '../../packages/content-schema/src/voice-catalog.ts';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
@@ -44,6 +46,8 @@ import { defineConfig, loadEnv, type Plugin } from 'vite';
 import { withAudioVersions } from './src/audio/versioned.ts';
 import { ronnageQuests } from './vite-quests.ts';
 // R3: how hard the marks of the creatures strike.
+// P3: same reason: the lamps anybody may light and who comes with the tide.
+import { shoalGuideOf } from './src/shoals/shoal-guide-build.ts';
 import { markBlowsOf } from './src/answers/mark-blows-build.ts';
 // M6.2: compact run encoding of the scene and collision modules (pure, type-only imports).
 import {
@@ -218,6 +222,8 @@ function renderCatalogOf(bundle: ClientBundleView): unknown {
     visuals: bundle.visuals,
     // R2.2 (content-build validated the bundle, MobSchema).
     people: mobPeopleOf((bundle.mobs ?? {}) as Parameters<typeof mobPeopleOf>[0]),
+    // P2.
+    tenants: mobTenantsOf((bundle.mobs ?? {}) as Parameters<typeof mobTenantsOf>[0]),
   };
 }
 
@@ -421,6 +427,14 @@ export default defineConfig(({ mode }) => {
       // R2.4: private fights and sets of clothes ([] without any).
       __ENCOUNTER_GUIDE__: JSON.stringify(
         encounterGuideOf(bundle.encounters as Parameters<typeof encounterGuideOf>[0]),
+      ),
+      // P1: the tide (null without one).
+      __TIDE_GUIDE__: JSON.stringify(
+        tideGuideOf(bundle as unknown as Parameters<typeof tideGuideOf>[0]),
+      ),
+      // P3: lamps and tidal creatures of the zones ({} without any).
+      __SHOAL_GUIDE__: JSON.stringify(
+        shoalGuideOf(bundle as unknown as Parameters<typeof shoalGuideOf>[0]),
       ),
       __GEAR_SETS__: JSON.stringify(bundle.sets ?? []),
       // R3: the answers of every class and the buttons they change (null without any).

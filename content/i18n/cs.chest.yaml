@@ -31,6 +31,8 @@ ui.chest:
   fill_stacks: Doplnit hromádky
   quick_left: 'Na {count, plural, one {# hromádku} few {# hromádky} other {# hromádek}} už v truhle není místo.'
   gold: Zlaťáky v truhle
+  # The same line under the own chest: a tap leads to the shared one, the only one that keeps money.
+  gold_shared: Zlaťáky ve společné truhle
   amount: Kolik zlaťáků
   in_chest: V truhle
   gold_none: Zadej částku

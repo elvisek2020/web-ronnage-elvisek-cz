@@ -132,6 +132,11 @@ Snímky z ruční kontroly patří do `/private/tmp/claude-501/s/854900531972/sc
 vlastní mail sink, GM `/gm event start gate_drill` a `/gm event xp 2`, snímky pruhu s vlnou,
 pruhu pod pruhem údržby (`maintenance announce --in 10m`), karty odměny a odznaku.
 
+## Velká voda (P5)
+
+Slova pruhu jsou podle řetězu a kroku (`STEP_WORDS`, `stepWordsOf`); krok bez vlastních slov mluví jako „Cizí oheň“. Krok s `lights` nehasí, ale rozsvěcí: tatáž vrstva `event-fires` kreslí lampy, tmavá čeká a rozsvícená je hotová. Při otevřeném kroku `defend`
+dostane nejbližší loď, kterou zvedá příliv, náklad. Podrobnosti [client-shoals.md](client-shoals.md).
+
 ## Známá omezení
 
 - Odpočet nezná zpoždění sítě (běží od přijetí zprávy), takže může být o zlomek sekundy pozadu

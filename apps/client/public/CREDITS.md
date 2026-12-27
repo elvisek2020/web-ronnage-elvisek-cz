@@ -443,9 +443,9 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Licence: LicenseRef-RonnAge-NC („Own work of the RonnAge project for non-commercial use only, all rights reserved“), důkaz: `content/licenses/ronnage-weapons.txt`
 - Soubory:
   - `game/wear/` (počet souborů: 2)
-  - `game/wear/shields/` (počet souborů: 2)
-  - `game/wear/staffs/` (počet souborů: 22)
-  - `game/wear/weapons/` (počet souborů: 12)
+  - `game/wear/shields/` (počet souborů: 3)
+  - `game/wear/staffs/` (počet souborů: 24)
+  - `game/wear/weapons/` (počet souborů: 13)
 
 ### Zbroje, roucha a štíty – RonnAge
 

@@ -33,7 +33,18 @@ export {
 } from './api';
 export { registerDialogueFacts } from './facts';
 export type { DialogueFactsProvider } from './state';
-export { npcAt, placeOf, walkerPoseOf, walkersOf, worldMsOf, type WalkerView } from './walkers';
+export { endTalkWithNobody } from './helpers'; // P4
+export {
+  npcAt,
+  placeFor,
+  placeOf,
+  registerQuestsDone,
+  walkerPoseOf,
+  walkersOf,
+  worldMsOf,
+  type QuestsDone,
+  type WalkerView,
+} from './walkers';
 export {
   NPC_COMMANDS,
   NPC_ERRORS,

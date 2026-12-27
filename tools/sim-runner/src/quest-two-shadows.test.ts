@@ -60,7 +60,7 @@ beforeAll(async () => {
   const result = await checkContent(resolve(import.meta.dirname, '../../../content'));
   if (!result.ok) throw new Error(JSON.stringify(result.issues.slice(0, 5)));
   content = result.bundle;
-}, 900_000);
+});
 
 /** A character of the last level with this story behind it, alone in an empty zone. */
 function character(

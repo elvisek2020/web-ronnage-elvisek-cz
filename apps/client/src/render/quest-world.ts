@@ -31,6 +31,8 @@ interface Moment {
   readonly seconds: number;
   /** The stones answer with their beams. */
   readonly stones: boolean;
+  /** Every point is worth its look, not only the last one. */
+  readonly each?: true;
   /** Chosen in the scene, one per point of the object. */
   readonly views: readonly Framing[];
 }
@@ -56,6 +58,17 @@ export const QUEST_MOMENTS: Readonly<Record<string, Moment>> = {
     seconds: 8.5,
     stones: true,
     views: [{ lookDeg: 215, tiltDeg: 6, distanceM: 12.5 }],
+  },
+  // P2: from each lantern on the mound of Brodec to the south, where a light walks over the sand (`features/lights`).
+  brodec_lookout: {
+    seconds: 7,
+    stones: false,
+    each: true,
+    views: [
+      { lookDeg: 12, tiltDeg: 8, distanceM: 16 },
+      { lookDeg: 352, tiltDeg: 8, distanceM: 16 },
+      { lookDeg: 338, tiltDeg: 8, distanceM: 14 },
+    ],
   },
 };
 
@@ -153,8 +166,9 @@ export const attachQuestWorld: AttachQuestWorld<QuestWorldHost | null> = (world,
 
   const play = (objectId: string, index: number) => {
     const scene = QUEST_MOMENTS[objectId];
-    // Only the last point of the object is worth a look.
-    if (!scene || store.openObjects().some((open) => open.objectId === objectId)) return;
+    // Most of the time only the last point of the object is worth a look.
+    if (!scene) return;
+    if (!scene.each && store.openObjects().some((open) => open.objectId === objectId)) return;
     if (scene.stones) world.callStones();
     const view = scene.views[index] ?? scene.views[0];
     if (calm || !view) return;

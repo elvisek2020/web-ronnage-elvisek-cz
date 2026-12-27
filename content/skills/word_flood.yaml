@@ -1,0 +1,18 @@
+# P4: mark of mob.word_stone: everything is under water but one dry circle near the player.
+id: skill.word_flood
+name_key: skill.word_flood.name
+desc_key: skill.word_flood.desc
+icon: burst
+vfx: frost
+level_required: 1
+mp_cost: 0
+cooldown_s: 0
+cast_time_s: 3.4
+range_m: 40
+target: enemy
+ground:
+  shape: { kind: ring, inner: 4, r: 36 }
+  at: near
+  near_m: 9
+effects:
+  - { kind: damage, school: magic, power: 0, scaling: 0, hp_share: 0.45 }

@@ -1,13 +1,26 @@
 # M6.3 (docs/milestones/M6.3.md §5.2): every node carries the same rows (`*hub`), quest rows are drawn by the client.
 id: dialogue.harbormaster_vavrinec
 start:
+  # P4 (docs/milestones/T2.md §7.3): once the sea stands. Before `first_visit`, or everybody would hear the old thing again after a restart.
+  - { when: { quest_done: quest.last_row }, node: row }
   - { when: { first_visit: true }, node: first }
+  - { when: { quest_done: quest.the_order }, node: column }
   - { node: again }
 nodes:
   first:
     text_key: npc_text.harbormaster_vavrinec.first
     options: &hub
       - { id: ships, kind: goto, node: ships, text_key: npc_text.harbormaster_vavrinec.q_ships }
+      - {
+          id: missing,
+          kind: goto,
+          node: missing,
+          text_key: npc_text.harbormaster_vavrinec.q_missing,
+          when: { quest_done: quest.last_row },
+        }
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   again: { text_key: npc_text.harbormaster_vavrinec.again, options: *hub }
   ships: { text_key: npc_text.harbormaster_vavrinec.a_ships, options: *hub }
+  column: { text_key: npc_text.harbormaster_vavrinec.column, options: *hub }
+  row: { text_key: npc_text.harbormaster_vavrinec.row, options: *hub }
+  missing: { text_key: npc_text.harbormaster_vavrinec.a_missing, options: *hub }

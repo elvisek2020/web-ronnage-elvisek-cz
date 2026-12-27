@@ -102,6 +102,11 @@ Strážce nese maják i na přilbě, mág má kápi, lamely na pravém rameni a 
   pro ostatní i pro sebe čtyři kusy a nedýchá; bonus mu platí dál.
 - Atlas mága narostl o 8,7 kB (mág poprvé potřebuje i zbytek buňky oceli), atlas strážce a všech dvacet starších sad jsou bajt po bajtu stejné.
 
+## Barva věci (P2, `item.dye`)
+
+Stejný tvar v jiné barvě: malovaná textura krát barva, kov si nechá lesk. Barvu nese kus oblečení (`WornPiece.dye`) i věc v ruce (`EquippedGear.dyes`) a je v klíči těla (`wornKey`, `lookModelKey`), takže obarvená a obyčejná zbroj jsou dvě těla.
+Vrcholové barvy se násobí v lineárním světle (`dyedChannel`), na `low` se z ní počítá `cloth` a `trim`, vektorová ikona se obarví také. Protože se násobí, tmavá předloha zůstane tmavá: měděná na zeleném jezerním plátně dá tmavou zeleň s mědí.
+
 ## Pravidla
 
 - **Prázdný slot** = rodina `plain` třídy, i na rukou; holá hlava = celý účes. Neznámý předmět nebo soubor, který nejde

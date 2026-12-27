@@ -761,6 +761,51 @@ describe('one-shots', () => {
   });
 });
 
+describe('the sea (P1)', () => {
+  it('the surf is the river of the port, louder with the water, and gone with the tide', async () => {
+    const manifest = testManifest();
+    manifest.ambient.port = { file: 'ambient/port.ogg', volume: 0.4 };
+    const harness = await unlocked({ manifest });
+    const { audio, context } = harness;
+    audio.setScreen('world');
+    audio.setZone({ spawnX: 0, spawnZ: 0 }, null);
+    audio.setSelfPosition(500, 500);
+    await flush();
+    const { field, port } = manifest.ambient;
+    const loop = (file: string) => context.playing(file).at(-1);
+    const quiet = loop(field.file);
+    expect(quiet).toBeDefined();
+    audio.setSurf(0.5);
+    await flush();
+    const surf = loop(port.file);
+    const gain = gainOf(surf!).gain;
+    expect(gain.last('linearRampToValueAtTime')![0]).toBeCloseTo(port.volume * 0.5);
+    // Never against its own fading in; the next step of the character tells it.
+    audio.setSurf(1);
+    expect(gain.last('setTargetAtTime')).toBeUndefined();
+    context.currentTime = 60;
+    audio.setSelfPosition(501, 500);
+    expect(gain.last('setTargetAtTime')![0]).toBeCloseTo(port.volume);
+    audio.setSurf(null);
+    await flush();
+    expect(surf!.stoppedAt).not.toBeNull();
+  });
+
+  it('a tone of code is as loud as it is near, and strokes of the bell ring into each other', async () => {
+    const { audio, context } = await unlocked();
+    audio.setScreen('world');
+    audio.setSelfPosition(0, 0);
+    audio.seaTone('creak', { x: 200, z: 0 });
+    expect(context.sources.filter(({ started }) => started)).toEqual([]);
+    audio.seaTone('bell', { x: 0, z: 30 });
+    audio.seaTone('bell', { x: 0, z: 30 });
+    const strokes = context.playing('tone 6 s');
+    expect(strokes.map(({ stoppedAt }) => stoppedAt)).toEqual([null, null]);
+    expect(strokes[0]!.buffer).toBe(strokes[1]!.buffer);
+    expect(gainOf(strokes[0]!).gain.value).toBeCloseTo(0.7);
+  });
+});
+
 describe('dispose', () => {
   it('stops sources, closes the context and removes the gesture listeners', async () => {
     const harness = await unlocked();

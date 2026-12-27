@@ -1,5 +1,5 @@
 /**
- * Usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|bots|fame|settings|delete|admin|world|shop|chest|quest|town|wilds|ashfolk|chain|summit|answers|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url http://127.0.0.1:8080]]
+ * Usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|bots|fame|settings|delete|admin|world|shop|chest|quest|town|wilds|ashfolk|chain|summit|answers|tide|shoals|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url http://127.0.0.1:8080]]
  * Scenarios: `m1` (default, gameplay acceptance of M1; M4.9 step 3b: account A fills its three
  * character slots, the fourth is refused with 409 `character_limit_reached`, joins with the second
  * character), `m2` (movement, AOI, persistence),
@@ -55,12 +55,16 @@
  * of `ashfolk`),
  * `answers` (R3: staff plays with a lent answer, a player knows nothing of it; with a `question` in content/branches.yaml also the whole
  * trial „Dva stíny“: two shadows, an answer, a button for skill points, another answer for a candle; about 80 seconds, the needs of `summit`),
+ * `tide` (P1: the boat from Kotvín to Brodec, the find of the day, with RONNAGE_E2E_WORLD_CLOCK_CMD a whole tide; about 1 minute, with it 7; the
+ * needs of `town`),
+ * `shoals` (P2 to P5: a crab in a bucket, the cabin in the sand and its private fight, the lamps of „Velká voda“ from the CLI, with
+ * RONNAGE_E2E_WORLD_CLOCK_CMD Pan domácí with the flood, his two lamps and his contract; about 3 minutes, with it 6, the needs of `summit`),
  * `maintenance` (P1.2 announced maintenance through the operator CLI:
  * cancel before the time, close at the time with the per-second reminders, `closing`, 4010 and the
  * close, join refused with 4010, cancel reopens at the saved position, optional server restart;
  * disconnects everyone, so it runs last), `game` (verify + reset + report + m1 + m2 + m3 + m4 +
  * play + look + nav + steer + chat + rest + loot + skills + events + settings + fame + delete + admin + world +
- * shop + chest + quest + town + wilds + ashfolk + chain + summit + answers + maintenance),
+ * shop + chest + quest + town + wilds + ashfolk + chain + summit + answers + tide + shoals + maintenance),
  * `entrypoint` (nginx container: SPA assets, internal 404s, no CORS, body limit, /verify-email and
  * /reset-password; compose stack only), `shell` (M4.4 client shell: bundle wiring, art/audio slots,
  * protocol version; built client), `assets` (M4.3 asset delivery only: CREDITS.md, GLB type and
@@ -87,6 +91,8 @@ import { runAshfolk } from './ashfolk-scenario';
 import { runBotsScenario } from './bots';
 import { runChain } from './chain-scenario';
 import { runSummit } from './summit-scenario';
+import { runShoals } from './shoals-scenario';
+import { runTide } from './tide-scenario';
 import { runChat } from './chat-scenario';
 import { runChest } from './chest-scenario';
 import { runDelete } from './delete-scenario';
@@ -171,6 +177,10 @@ const SCENARIOS = {
   summit: [runSummit],
   /** R3: a lent answer, and the whole trial once content/branches.yaml has a question; before `maintenance`. */
   answers: [runAnswers],
+  /** P1: the boat to Brodec, a find, a whole tide with a moved clock; it may start the server again, before `maintenance`. */
+  tide: [runTide],
+  /** P2 to P5: what lives on the shoals: a tenant, a private fight, Velká voda, with a moved clock Pan domácí and his lamps; before `maintenance`. */
+  shoals: [runShoals],
   /** P1.2: disconnects everyone at its time, so it is always last in a list. */
   maintenance: [runMaintenance],
   /** Gameplay scenarios of every milestone (works against `pnpm dev` too). */
@@ -205,6 +215,8 @@ const SCENARIOS = {
     runChain,
     runSummit,
     runAnswers,
+    runTide,
+    runShoals,
     runMaintenance,
   ],
   entrypoint: [runEntrypoint],
@@ -250,13 +262,15 @@ const SCENARIOS = {
     runChain,
     runSummit,
     runAnswers,
+    runTide,
+    runShoals,
     runMaintenance,
   ],
 } as const;
 type ScenarioName = keyof typeof SCENARIOS;
 
 const USAGE =
-  'usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|bots|fame|settings|delete|admin|world|shop|chest|quest|town|wilds|ashfolk|chain|summit|answers|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url <url>]]  (default http://127.0.0.1:8080)';
+  'usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|bots|fame|settings|delete|admin|world|shop|chest|quest|town|wilds|ashfolk|chain|summit|answers|tide|shoals|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url <url>]]  (default http://127.0.0.1:8080)';
 
 function loadLocalEnv(): void {
   const file = fileURLToPath(new URL('../.env', import.meta.url));

@@ -1,0 +1,37 @@
+# P1 (docs/milestones/T1.md §7.3), P5 (docs/milestones/T2.md §7.3): every node carries the same rows (`*hub`).
+id: dialogue.ferrywoman_hata
+start:
+  - { when: { first_visit: true }, node: first }
+  - { when: { event: { id: event.high_water, step: lamps } }, node: lamps }
+  - { when: { event: { id: event.high_water, step: stranded } }, node: stranded }
+  - { when: { event: { id: event.high_water, step: dragged } }, node: dragged }
+  - { when: { event: { id: event.high_water, aftermath: calm_water } }, node: calm }
+  - { when: { event: { id: event.high_water, aftermath: murk } }, node: murk }
+  - { when: { quest_done: quest.light_for_mina }, node: nine }
+  - { when: { quest_done: quest.last_row }, node: stands }
+  - { node: again }
+nodes:
+  first:
+    text_key: npc_text.ferrywoman_hata.first
+    options: &hub
+      - { id: shop, kind: shop, text_key: ui.npc.option.shop_goods }
+      - { id: boat, kind: goto, node: boat, text_key: npc_text.ferrywoman_hata.q_boat }
+      # Her board is for level 20, so is the question.
+      - {
+          id: pearls,
+          kind: goto,
+          node: pearls,
+          text_key: npc_text.ferrywoman_hata.q_pearls,
+          when: { level_min: 20 },
+        }
+      - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  again: { text_key: npc_text.ferrywoman_hata.again, options: *hub }
+  boat: { text_key: npc_text.ferrywoman_hata.a_boat, options: *hub }
+  pearls: { text_key: npc_text.ferrywoman_hata.a_pearls, options: *hub }
+  lamps: { text_key: npc_text.ferrywoman_hata.lamps, options: *hub }
+  stranded: { text_key: npc_text.ferrywoman_hata.stranded, options: *hub }
+  dragged: { text_key: npc_text.ferrywoman_hata.dragged, options: *hub }
+  calm: { text_key: npc_text.ferrywoman_hata.calm, options: *hub }
+  murk: { text_key: npc_text.ferrywoman_hata.murk, options: *hub }
+  nine: { text_key: npc_text.ferrywoman_hata.nine, options: *hub }
+  stands: { text_key: npc_text.ferrywoman_hata.stands, options: *hub }

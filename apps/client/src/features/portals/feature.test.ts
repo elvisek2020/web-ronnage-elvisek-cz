@@ -82,3 +82,23 @@ it('the first way through an arch that calls ends with a look around, any step g
   trip(20_000, 3000);
   expect(rig.playVista).toHaveBeenCalledTimes(1);
 });
+
+it('P1: a boat has a mark of its own on the maps and says where it goes', () => {
+  const [up, down] = TEST_PORTALS;
+  const portals = [up!, { ...down!, boat: true as const }];
+  let marks: unknown = null;
+  const part = portalsFeature.create({
+    find: () => null,
+    guide: { zones: { [TEST_SUMMIT_ZONE]: { portals } } },
+    me: { zoneId: TEST_SUMMIT_ZONE, dead: false, fighting: false, pose: () => null },
+    nav: { setPortals: (all: unknown) => void (marks = all) },
+    provide: () => undefined,
+    t: (key: string) => key,
+    walk: { grid: () => null },
+    world: { addLayer: () => ({ setPortals: () => undefined }), removeLayer: () => undefined },
+  } as unknown as WorldContext);
+  part.zoneChanged?.(null as never);
+  expect(marks).toEqual([
+    { id: down!.id, label: 'ui.portal.boat.marker', x: down!.x, z: down!.z, boatTo: down!.arrive },
+  ]);
+});

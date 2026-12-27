@@ -39,6 +39,19 @@ function memoryStorage() {
 const model = (storage: KeyValueStorage | null) =>
   new NavModel({ guide: TEST_WORLD_GUIDE, storage, characterId: 'char-1' });
 
+it('P1: knows the biome underfoot once the scene is there, and nothing outside of it', () => {
+  const nav = model(null);
+  nav.setZone(ZONE, 0);
+  expect(nav.biomeAt(5, 5)).toBeNull();
+  const runs = encodeGroundRuns([0, 1, 1, 0]);
+  nav.setScene({
+    biome: { cell_size_m: 64, cols: 2, rows: 2, palette: ['valley', 'tide_flats'], runs },
+  });
+  const at = [nav.biomeAt(5, 5), nav.biomeAt(70, 5), nav.biomeAt(5, 70)];
+  expect(at).toEqual(['valley', 'tide_flats', 'tide_flats']);
+  expect([nav.biomeAt(-1, 5), nav.biomeAt(5, 128)]).toEqual([null, null]);
+});
+
 describe('NavModel zone and areas', () => {
   it('loads the zone guide and announces the first area', () => {
     const nav = model(null);

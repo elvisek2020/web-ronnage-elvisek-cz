@@ -6,7 +6,7 @@
 ## Účel
 
 Hra jde na iPadu hrát bez klávesnice a myši. **Jedno pravidlo pro všechno: ťuknutí věc udělá, podržení (0,4 s) o ní řekne, podržení
-s tažením ji nese.** Dva tažené prsty otáčejí kamerou, jeden tažený prst ve světě nedělá nic, jen vlevo dole je z něj páčka na chůzi.
+s tažením ji nese.** Dva tažené prsty otáčejí kamerou, roztažením a sevřením ji přiblíží a oddálí; jeden tažený prst ve světě nedělá nic, jen vlevo dole je z něj páčka na chůzi.
 
 **Stav:** hotové, všechny dráhy A až G. Proč je to takhle: [ADR 0087](../adr/0087-touch-tap-hold-carry.md).
 
@@ -39,6 +39,7 @@ Jeden stav pro celého klienta. Bez něj se na počítači nezmění ani bod obr
 | `ui/touch/page.css`                                          | okraje a tlačítka okna jako tokeny; místo pro okraje na obrazovkách před světem                | hotovo |
 | `ui/touch/keyboard.ts`, `keyboard.css`                       | softwarová klávesnice: její výška, co se před ní posune, stránka zůstane stát                  | hotovo |
 | `input/touch-gestures.ts`                                    | co prst ve světě znamená: ťuknutí, podržení, kamera; čistý, čas dostává                        | hotovo |
+| `input/pinch.ts`                                             | roztažení a sevření prstů: vzdálenost kamery, čisté                                            | hotovo |
 | `input/touch-stick.ts`                                       | páčka: úhel, chůze nebo běh, kdo ji drží; čistá, jedna na stránku (`worldStick`)               | hotovo |
 | `ui/touch/stick.ts`, `stick.css`                             | páčka: kde smí začít, jak vypadá, kdy se pustí sama                                            | hotovo |
 | `ui/touch/second-finger.ts`                                  | tlačítko pod druhým prstem                                                                     | hotovo |
@@ -94,6 +95,20 @@ Podržení je všude stejné: `HOLD_MS` (0,4 s) bez pohybu o `HOLD_TRAVEL_PX` (1
 - **Ťuknutí do světa bere fokus textovému poli** (`blur()` v `input/pointer.ts`, nikde jinde), a tím schová klávesnici. Tažení dvěma prsty ne; jen chat otevřený na
   jedno psaní ze sbaleného řádku se zavře každým dotykem světa, stejně jako u myši (`pressLeavesPanel`).
 - Časy se berou z `timeStamp` událostí, ne z hodin: když stránka stála a časovač podržení přišel před zvednutím prstu, pořád je to ťuknutí.
+
+### Přiblížení
+
+Roztažení prstů kameru přiblíží, sevření oddálí (přání majitele z 27. 12. 2026), dvěma prsty stejně jako třemi. Vzdálenost se mění poměrem: dvakrát dál od sebe = poloviční
+vzdálenost, v mezích, které má kolečko (10 až 60 m, `CameraRig.zoomBy`). Po celou dobu se kamera dál otáčí a naklání za středem prstů. Počítá to `Pinch` (`input/pinch.ts`).
+
+- **Otáčení nepřibližuje omylem:** prsty se musí rozejít nebo sejít aspoň o `PINCH_START_PX` (24 px) a zároveň aspoň o polovinu cesty, kterou ujde jejich střed.
+  Kdo jen otáčí, může prsty rozjíždět skoro o polovinu dráhy, a po každých `PINCH_TURN_PX` (48 px) se měří znovu, takže po dlouhém otáčení jde přiblížit hned, bez zvednutí prstů.
+- **Bez skoku:** přibližovat se začne od místa, kde prsty práh překročily. Prst, který přibude nebo zmizí, obraz nepohne a začíná se od začátku.
+- **Prohlížeč hlásí prsty jednoho snímku po sobě,** takže mezi dvěma událostmi to při pouhém otáčení vypadá, že se rozešly o celý krok. Platí proto jen to, na čem se shodne poslední událost
+  každého prstu. Totéž platí při přibližování i pro střed: na konci náklonu by se jinak pohled třesením odplazil.
+- Páčky, ťuknutí ani tlačítek se to netýká. Dokud levá ruka drží páčku, jeden prst druhé ruky jen otáčí a dva přibližují. Zvětšení stránky zůstává vypnuté ([client-shell.md](client-shell.md#prsty-a-prohlížeč));
+  `gesturestart` a `gesturechange` se neposlouchají nikde.
+- Mapa světa tohle gesto nemá, zvětšuje se tlačítky.
 
 ## Páčka
 
@@ -200,7 +215,8 @@ každém `resize` a `scroll` z `visualViewport` a při změně fokusu spočítá
 - **Okna s polem** (`.hud__overlays`, `.screen--center`) končí nad klávesnicí a posouvají se uvnitř; pole se k ruce posune samo, i když se
   přechází z pole do pole. Přihlášení schová logo, takže se nad klávesnici iPadu 11″ (274 px) vejde e-mail, heslo i tlačítko.
 - **Pole jinde** (jméno nové postavy, počet kusů v obchodě): když by zůstalo pod klávesnicí, posune se stránka jen o tolik, aby bylo vidět i s řádkem pod
-  ním. Nové okno s polem proto nemusí dělat nic.
+  ním. Na listu obchodu a truhly (`.deal-paper`) jsou vidět i tlačítka pod polem (`.deal-actions`), jinak po napsání částky nebylo na co ťuknout.
+  Nové okno s polem proto nemusí dělat nic.
 - Klávesa, která klávesnici schová, ukončí i psaní do chatu: v poli, které fokus má, už další ťuknutí klávesnici nevyvolá. Chat otevřený na jedno
   psaní se tím zase složí, jinak by zůstal ležet přes plochu páčky.
 - Přepnout kanál chatu jde uprostřed věty: tlačítko poli fokus nevezme (`preventDefault` na `mousedown`), klávesnice zůstane.
@@ -243,7 +259,7 @@ klávesy pod obchodem (ukážou se, až když hráč nějakou stiskne) a e-maily
 - **První kroky** (`touch.ui.tutorial.step.<id>.text`): všech sedm má text pro prsty, krok nepřibyl žádný a plní se stejnými událostmi. Dvě nastavení hráče
   (`click_attack`, `always_run`) v nich platí dál. Klávesy z `content/tutorial.yaml` smí text vynechat, protože `checkTutorial` čte původní.
 - **„Prsty“** je karta úplně nahoře v Nastavení → Ovládání (`FINGER_GESTURES` v `ui/controls-model.ts`, slova `ui.touch.keys_<id>` a `ui.touch.keys_<id>_text`), jen v dotykovém
-  režimu a jen ke čtení. Nové gesto = id a dva texty. Roztažení prstů tam je proto, že ho zkusí každý a nic nedělá.
+  režimu a jen ke čtení. Nové gesto = id a dva texty. Roztažení prstů tam stojí proto, že mapa se jím nezvětšuje, jen kamera.
 - **Tabulka kláves** pod ní zůstává kvůli klávesnici u tabletu. Pevné řádky myši v ní říkají, co dělá prst; čekání na klávesu zruší druhé ťuknutí (klávesnice iPadu nemusí mít `Esc`).
 - **Novinky:** nová zpráva se píše tak, aby platila pro oba. Kde to nejde, dostane řádek `touch.news.v….l…`.
 
@@ -275,8 +291,10 @@ klávesy pod obchodem (ukážou se, až když hráč nějakou stiskne) a e-maily
 - **První tlačítko odpovědi** (R3, `answer-button.ts`): kdo má odpověď ([client-answers.md](client-answers.md)), má vlevo od „Stát“ a „Vzít“ ještě Oporu, Otevřenou ránu, Kruh světla nebo Úder blesku.
   Je to druhá cesta k témuž místu lišty: Opora má na stisk 1,8 až 3,4 s a na liště leží daleko od obou palců. Ukazuje totéž co slot (`skillSlot`): obrázek, čekání, manu, zlatý prstenec, když má svou chvíli,
   a body run. Ťuknutí na tlačítko, které teď použít nejde, řekne proč. Funguje, i když dovednost na liště neleží.
-  - **Kde stojí** (změřeno na 13″, 11″, mini i na výšku): v důlku mezi „Stát“ a „Vzít“, od obou aspoň 9,5 × `--thumb`, 75 × `--thumb` dál od rohu než „Vzít“. Nad „Další cíl“ začíná sloupec minimapy, vlevo od „Vzít“
-    by na 13″ ležela řada životů. Slovo pod kruhem roste doleva, vpravo začíná „Vzít“. Nic jiného se kvůli němu nepohne.
+  - **Kde stojí** (změřeno na 13″, 11″, mini i na výšku): vlevo od důlku mezi „Stát“ a „Vzít“, od obou aspoň 24 × `--thumb`, od Útoku 100 × `--thumb`, aby je palec z Útoku netrefil omylem
+    (dřív 9,5 a 83, majiteli tam byl Úder blesku moc blízko); 87 × `--thumb` dál od rohu než „Vzít“. Na výšku s velkým rozhraním
+    a u panelu cestovního kamene by tím přišlo přes pravý konec chatu, kde se chat skládá: tam ustoupí jen tak daleko, aby od něj zbylo 8 px, nejblíž na
+    původní místo (`--answer-right`). Nad „Další cíl“ začíná sloupec minimapy, vlevo od „Vzít“ by na 13″ ležela řada životů. Slovo pod kruhem roste doleva, vpravo začíná „Vzít“. Nic jiného se kvůli němu nepohne.
   - Zmizí pod oknem Postava a knihou dovedností, které to místo potřebují (lišta pod nimi funguje dál), a tam, kde mřížka stojí vedle minimapy (`--grid-beside`, malý iPad s velkým rozhraním): bylo by přes vlastní postavu.
 - Mřížka zmizí za oknem, které ztmaví svět (`.rl-scrim.is-on`), a po smrti. Obojí dělá CSS, žádné okno se nejmenuje. Mezi kruhy patří ťuknutí světu.
 - „⋯“ je jen u hráče, ne u bota: ten nemluví ani neposlouchá.
@@ -418,6 +436,7 @@ hned (`App.visibilityChanged` → `ZoneConnection.retryNow`). Pravidla serveru s
   `features/touch/feature.test.ts` (díly jen pro prsty), `tools/content-build/src/touch-texts.test.ts`.
 - `tools/content-build/src/touch-words.test.ts` nad skutečnými texty: žádný text, který jde potkat pod prsty, nejmenuje myš ani klávesu (výjimky jmenovitě s důvodem)
   a všech sedm prvních kroků má text pro prsty.
+- `input/pinch.test.ts` (přiblížení, rychlé otáčení, prst, který přijde a odejde).
 - `input/touch-gestures.test.ts`, `input/pointer-mouse.test.ts` („fingers“), `ui/touch/fingers.test.ts` (druhý prst, podržení, bublina),
   `ui/drag/finger.test.ts`, `util/targeting.test.ts` (`touchHit`), `render/world-view-layers.test.ts` (co prst trefí ve skutečném `WorldView`).
 - `input/touch-stick.test.ts` (úhel proti WASD, rychlosti, kdo ji drží), `input/steer-controller.test.ts` („the stick of a finger“), „the stick“

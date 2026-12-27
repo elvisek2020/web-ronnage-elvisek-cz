@@ -1,11 +1,11 @@
 import { matchMaker, Server } from '@colyseus/core';
-import { WebSocketTransport } from '@colyseus/ws-transport';
 import { API_PATH_PREFIX, ZONE_ROOM_NAME } from '@ronnage/protocol';
 import { createHealthHandler } from './health';
 import { createApiRouter } from './http/api';
 import { disableColyseusCors } from './http/cors';
 import type { ApiDeps } from './http/types';
 import { defineZoneRoom, type ZoneRoomDeps } from './rooms/ZoneRoom';
+import { GameTransport } from './transport';
 
 /** FROZEN for the M1 build phase: `api` stays optional so room-only tests can omit it. */
 export interface GameServerDeps extends ZoneRoomDeps {
@@ -33,7 +33,7 @@ export function createGameServer(deps: GameServerDeps): Server {
   disableColyseusCors();
   matchMaker.controller.exposedMethods = [...EXPOSED_MATCHMAKE_METHODS];
   const server = new Server({
-    transport: new WebSocketTransport(),
+    transport: new GameTransport(deps.metrics),
     greet: false,
     gracefullyShutdown: gracefulShutdown,
     logger: deps.logger.child({ component: 'colyseus' }),
@@ -58,4 +58,20 @@ export function createGameServer(deps: GameServerDeps): Server {
   });
   server.define(ZONE_ROOM_NAME, defineZoneRoom(roomDeps));
   return server;
+}
+
+/**
+ * `Server.listen` of Colyseus that also fails: by itself it never answers when the port is taken, and the process
+ * would stay up without a game.
+ */
+export async function listen(server: Server, port: number, host: string): Promise<void> {
+  const http = server.transport.server;
+  let refuse: (error: Error) => void = () => {};
+  const refused = new Promise<never>((_, reject) => (refuse = reject));
+  http?.once('error', refuse);
+  try {
+    await Promise.race([server.listen(port, host), refused]);
+  } finally {
+    http?.off('error', refuse);
+  }
 }

@@ -51,7 +51,7 @@ describe('raid (M4.16)', () => {
     const number = (key: string) => Number(new RegExp(`${key}: ([0-9.]+)`).exec(raid)?.[1]);
     expect(number('xp_share')).toBe(RAID_CONTENT.xpShare);
     expect(number('min_xp')).toBe(RAID_CONTENT.minXp);
-    expect(/gold:\s*\[([^\]]+)\]/.exec(raid)?.[1]?.split(',').map(Number)).toEqual(
+    expect(/gold:\s*\[([^\]]+)\]/.exec(raid)?.[1]?.match(/\d+/g)?.map(Number)).toEqual(
       RAID_CONTENT.gold,
     );
   });

@@ -1,0 +1,16 @@
+# P2: gold cast of the Bdělá zpěvačka: a lullaby the wrong way round. Tired hands strike slower, nobody is slowed on his way out of a mark.
+id: skill.vigil_lullaby
+name_key: skill.vigil_lullaby.name
+desc_key: skill.vigil_lullaby.desc
+icon: bell
+vfx: arcane
+level_required: 1
+mp_cost: 0
+cooldown_s: 12
+cast_time_s: 3
+range_m: 12
+target: enemy
+interruptible: true
+effects:
+  - { kind: dot, school: magic, power: 18, scaling: 0.5, ticks: 3, interval_s: 2 }
+  - { kind: debuff, modifiers: [{ stat: atk_speed, factor: 0.8 }], duration_s: 8 }

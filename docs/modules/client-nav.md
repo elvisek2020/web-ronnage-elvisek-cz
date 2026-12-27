@@ -183,6 +183,18 @@ překreslení (10 Hz, stejně jako tracker, takže obojí ukazuje stejné metry)
 - **Cíl `event` v zakázce** ukazuje na krok, který právě běží, jinak na první: `withEvents` (`quests/quest-target.ts`) dá nápovědám živé souřadnice jako lidem na cestách, takže se to
   týká sledovaných úkolů, kompasu i map naráz. Cíl s vlastním `step` svoje místo nemění.
 
+## Příliv (P1)
+
+- `NavHud.setTide({text, hint} | null)`: řádek pod jménem oblasti v podstavci minimapy, slova a čas dodává funkce `tide`. Je vidět jen v biomu `tide_flats` (`NavModel.biomeAt`) a ještě 3 s po odchodu. Podrobnosti
+  a výšky [client-tide.md](client-tide.md#řádek-pod-minimapou).
+- `NavHud.setFind(místo | null)`: mušle nad dnešním nálezem ([client-finds.md](client-finds.md)). Atlas ji ukazuje vždy, kompas (`find`) a minimapa jen do 520 m.
+- `setPortals`: loď je oblouk s `boatTo`. Atlas ji kreslí jako loď a tečkovanou cestu s vlastní položkou legendy, minimapa ani kompas ne. Atlas i minimapa malují zemi **při odlivu**
+  ([client-world-map.md](client-world-map.md#příliv-a-loď-p1)).
+
+## Pan domácí (P3)
+
+`setEvents(místa, zdroj)` slučuje víc zdrojů: krok řetězu má přednost, pak místa funkce `lights`. Pan domácí má značku jen s běžící zakázkou a dokud je podle hodin moře doma ([client-shoals.md](client-shoals.md)).
+
 ## Texty (i18n)
 
 Blok `ui.nav` v `content/i18n/cs.yaml` (kompas, minimapa, mapa, cedule), cíl cesty `ui.route`,

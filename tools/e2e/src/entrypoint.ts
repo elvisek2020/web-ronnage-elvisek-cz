@@ -5,7 +5,7 @@
  *
  * - the SPA loads: index.html, its content-hashed assets (immutable cache), CSP without inline
  *   scripts, and the bundle carries the API/i18n wiring of M1;
- * - internal paths stay unreachable: `/ws/api/*`, `/metrics`, `/ws/metrics` → 404;
+ * - internal paths stay unreachable in any spelling: `/ws/api/*`, `/metrics`, `/ws/metrics` → 404;
  * - no CORS: neither the API nor Colyseus answers a foreign Origin with `Access-Control-*`;
  * - the proxy rejects oversized API bodies (`client_max_body_size`) with 413;
  * - M4.1: the verification link target `/verify-email` serves the SPA (index.html, no-cache), so
@@ -95,11 +95,19 @@ export async function runEntrypoint(options: EntrypointOptions): Promise<void> {
 
   // 2. Internal paths -------------------------------------------------------------------
   log('2. internal paths are 404');
-  for (const path of [`/ws${API_ROUTES.meta}`, '/metrics', '/ws/metrics']) {
+  const internal = [`/ws${API_ROUTES.meta}`, '/metrics', '/ws/metrics'];
+  // The server reads paths without regard to case, nginx decodes them.
+  internal.push('/ws/API/meta', '/ws/%61pi/meta', '/ws//Api/meta', '/ws/api', '/ws/Metrics');
+  for (const path of internal) {
     const response = await get(baseUrl, path);
     await response.body?.cancel();
     check(response.status === 404, `GET ${path}: ${response.status}, expected 404`);
   }
+
+  // The proxy lets only a real scheme through: Colyseus would never answer this one.
+  const odd = await get(baseUrl, '/ws/', { headers: { 'x-forwarded-proto': 'a b' } });
+  await odd.body?.cancel();
+  check(odd.status < 500, `GET /ws/ with a malformed scheme: ${odd.status}`);
 
   // 3. No CORS --------------------------------------------------------------------------
   log('3. no CORS for a foreign origin');

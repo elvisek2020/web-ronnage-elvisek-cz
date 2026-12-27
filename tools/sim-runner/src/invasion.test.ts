@@ -82,7 +82,7 @@ describe('scenario invasion on the real content', () => {
   });
 
   // Two full runs over the 1 km world (M6.2): well over the 5 s default on a loaded machine.
-  it('is deterministic: the same seed gives the same digest', { timeout: 60_000 }, () => {
+  it('is deterministic: the same seed gives the same digest', () => {
     expect(runInvasion(42).result.digest).toBe(runInvasion(42).result.digest);
   });
 });

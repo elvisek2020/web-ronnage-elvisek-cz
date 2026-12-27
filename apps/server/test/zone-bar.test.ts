@@ -28,7 +28,7 @@ beforeAll(async () => {
   const result = await checkContent(fileURLToPath(new URL('../../../content', import.meta.url)));
   if (!result.ok) throw new Error(formatIssues(result.issues));
   real = result.bundle;
-}, 60_000);
+});
 const skillsOf = (classId: string): readonly string[] =>
   classId === TEST_CLASS.id ? TEST_IDS : (real.classes[classId]?.skills ?? []);
 

@@ -104,11 +104,18 @@ export function createWorld(bus?: EventBus): World {
       const selected = defs.map(store);
       // Iterate the smallest store, check the rest, then sort (store order is insertion order).
       const smallest = selected.reduce((a, b) => (b.values.size < a.values.size ? b : a));
+      const others = selected.filter((s) => s !== smallest);
       const result: EntityId[] = [];
-      for (const entity of smallest.values.keys()) {
-        if (selected.every((s) => s.values.has(entity))) result.push(entity);
+      let last = -Infinity;
+      let isAscending = true;
+      // Plain loops: this is asked for thousands of creatures many times in every tick.
+      next: for (const entity of smallest.values.keys()) {
+        for (const { values } of others) if (!values.has(entity)) continue next;
+        if (entity < last) isAscending = false;
+        last = entity;
+        result.push(entity);
       }
-      return result.sort((a, b) => a - b);
+      return isAscending ? result : result.sort((a, b) => a - b);
     },
   };
 }

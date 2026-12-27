@@ -275,3 +275,7 @@ Testy: `band.test.ts`; celé tábory nad skutečným obsahem `camps.test.ts` v `
 - `letGoOf(world, mob)` vezme tvorovi mozek (`Brain`, `March`, `Dormant`, `SkillRest`): od té chvíle ho vede jiný modul. Netoulá se, neoplácí, nemá vodítko, neléčí se
   doma a sám nic nesesílá. Volá ji jen [`encounters`](encounters.md).
 - Vyhlížení i volání tlupy se ptají `mayMeet`: tvor si nevšimne postavy, se kterou se nesmí potkat, a nikdo mu nepřijde na pomoc proti ní.
+
+## P3 – dovednost, kterou tvor vynechá
+
+`useMobSkill` se před každou dovedností zeptá `isQuieted` ([lamps.md](lamps.md)). Tichá propadne na další v pořadí stejně jako ta, která se ještě nabíjí; hod `mob_use_chance` proběhne vždy.

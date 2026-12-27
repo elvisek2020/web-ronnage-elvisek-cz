@@ -57,11 +57,11 @@ describe('checkContent on the real content', () => {
     expect(Object.keys(result.bundle.maps)).toEqual(['map.greenhollow']);
     const map = result.bundle.maps['map.greenhollow'];
     expect(result.bundle.zones['zone.greenhollow']?.map).toBe('map.greenhollow');
-    // M6.3: the 1024 × 1536 m world with its height field and biome grid.
-    expect(map).toMatchObject({ source: 'greenhollow.tmj', width_m: 1024, depth_m: 1536 });
-    expect(map?.nav).toMatchObject({ cols: 2048, rows: 3072, cell_size_m: 0.5 });
-    expect(map?.height).toMatchObject({ cols: 257, rows: 385, spacing_m: 4 });
-    expect(map?.biome).toMatchObject({ cols: 128, rows: 192, cell_size_m: 8 });
+    // P1: the 1024 × 2048 m world with its height field and biome grid.
+    expect(map).toMatchObject({ source: 'greenhollow.tmj', width_m: 1024, depth_m: 2048 });
+    expect(map?.nav).toMatchObject({ cols: 2048, rows: 4096, cell_size_m: 0.5 });
+    expect(map?.height).toMatchObject({ cols: 257, rows: 513, spacing_m: 4 });
+    expect(map?.biome).toMatchObject({ cols: 128, rows: 256, cell_size_m: 8 });
     expect(map?.props.length).toBeGreaterThan(100);
   });
 });

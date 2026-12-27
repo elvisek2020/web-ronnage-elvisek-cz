@@ -29,6 +29,7 @@ import { isRunningBot } from './run';
 import { isQuestBot, questWorldOf } from './quests';
 import { isShopBot, shopWorldOf } from './shop';
 import { isSkillBot, type SkillInfo } from './skills';
+import { zoneSeaOf, type ZoneSea } from './sea';
 import { collisionGridFor, isSteeringBot } from './steer';
 import { summarize, type RunSummary, type VisibilitySample } from './summary';
 import { spreadRegionOf } from './world-routes';
@@ -154,6 +155,14 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
     return grid;
   };
 
+  // P1: the sea for the prediction of steering bots, opened once.
+  const seas = new Map<string, ZoneSea | null>();
+  const seaFor = (zoneId: string): ZoneSea | null => {
+    let sea = seas.get(zoneId);
+    if (sea === undefined) seas.set(zoneId, (sea = zoneSeaOf(deps.content, zoneId)));
+    return sea;
+  };
+
   // M7: what the skill bots need to pick a damage skill (target and effect kinds).
   const skillCatalog: Record<string, SkillInfo> = {};
   for (const [id, skill] of Object.entries(deps.content.skills)) {
@@ -254,6 +263,7 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
         random: seededRandom((prefixSeed ^ Math.imul(index + 1, 0x9e3779b1)) >>> 0),
         gridFor,
         collisionFor,
+        seaFor,
         log,
       });
       bots.push(bot);

@@ -24,9 +24,8 @@ import {
   type ShopWorld,
   shopWorldOf,
 } from '@ronnage/loadtest/kit';
-import { areaAt } from '@ronnage/shared';
-import { creaturePeopleOf, withoutCreaturePeople, withoutEvents, withoutRareHunts } from '../rare';
-import { withoutWalkers } from '../walkers';
+import { areaAt, isPlacedFor } from '@ronnage/shared';
+import { contentForBots, creaturePeopleOf } from '../rare';
 
 /** Half extents, like a rectangle; a round spawn has both equal to its radius. */
 export interface Ground extends Point {
@@ -110,7 +109,7 @@ export class LifeWorld {
   private readonly invaded: Map<string, Rect>;
 
   constructor(bundle: ContentBundle, zoneId: string, rules: BotsLife) {
-    const content = withoutEvents(withoutWalkers(withoutCreaturePeople(withoutRareHunts(bundle))));
+    const content = contentForBots(bundle);
     this.creaturePeople = creaturePeopleOf(content);
     this.zoneId = zoneId;
     this.rules = rules;
@@ -195,7 +194,8 @@ export class LifeWorld {
     this.towns = this.townAreas.map((area) => place(middle(area)));
     // Nobody visits people who walk (M6.5): a bot would hold them, and the road belongs to players. Their stops stay free.
     this.people = zone.npcs
-      .filter(({ route }) => !route)
+      // P4: where a person stands before any story; a bot finishes none of those.
+      .filter((npc) => !npc.route && isPlacedFor(npc, () => false))
       .map((npc) => ({
         ...place(npc),
         npcId: npc.npc,

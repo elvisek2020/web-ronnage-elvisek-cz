@@ -26,6 +26,8 @@ declare module '../../core/events' {
       partial?: boolean;
       /** M4.15 (ADR 0048): `points` are only the first leg of a longer walk to this destination. */
       route?: RouteInfo;
+      /** P1: a current carries the entity (`MovePath.ride`), it did not ask for it. Absent otherwise. */
+      ride?: true;
     };
     /**
      * M4.15 (ADR 0048): `movement.route` appended the next leg to a running long walk (same

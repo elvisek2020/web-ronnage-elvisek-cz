@@ -50,7 +50,7 @@ beforeAll(async () => {
   const result = await checkContent(resolve(import.meta.dirname, '../../../content'));
   if (!result.ok) throw new Error(JSON.stringify(result.issues.slice(0, 5)));
   content = result.bundle;
-}, 900_000);
+});
 
 interface Log {
   active?: QuestRow[];

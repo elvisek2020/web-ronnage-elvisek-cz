@@ -25,6 +25,8 @@ export interface PortalNow {
   readonly z: number;
   readonly useRadiusM: number;
   readonly look: PortalLook;
+  /** P1: a boat at a pier (`portal.look`): plate, key and click as at an arch, no light and no veil. */
+  readonly boat?: true;
 }
 
 /**
@@ -37,9 +39,9 @@ export function portalsNow(
   before: readonly PortalNow[] = [],
 ): PortalNow[] {
   return portals.map((portal, index): PortalNow => {
-    const { id, nameKey, useRadiusM, x, z } = portal;
+    const { boat, id, nameKey, useRadiusM, x, z } = portal;
     const last = before.find((one) => one.id === id);
     const look = who === null && last ? last.look : portalLookOf(portal, who);
-    return { id, index, nameKey, x, z, useRadiusM, look };
+    return { id, index, nameKey, x, z, useRadiusM, look, ...(boat && { boat }) };
   });
 }

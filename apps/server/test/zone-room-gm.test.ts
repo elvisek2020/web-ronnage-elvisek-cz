@@ -402,7 +402,7 @@ describe('ZoneRoom GM kick', () => {
     // The player can come back.
     const back = await joinAs(harness, target.character);
     await back.log.next<SelfMessage>('self');
-  }, 20_000);
+  });
 });
 
 describe('ZoneRoom GM teleports', () => {

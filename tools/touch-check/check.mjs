@@ -59,7 +59,7 @@ const PLACE = {
 };
 
 const WINDOW =
-  '.npc-dialogue, .shop-window, .chest-window, .quest-window, .fame-window, .character-window:not([hidden])';
+  '.npc-dialogue, .shop-window, .chest-window, .quest-window, .fame-window, .find-shelf, .character-window:not([hidden])';
 const closeWindow = async (page) => {
   for (let n = 0; n < 4; n++) {
     const close = await page.at('.rl-close, [data-testid="character-window-close"]');
@@ -251,6 +251,17 @@ const WORLD = {
     open: async (page) => {
       await goTo(72, 139);
       await plate(page, 'Síň slávy', '.fame-window');
+    },
+    close: async (page) => {
+      await closeWindow(page);
+      await goBack();
+    },
+  },
+  // P1: the shelf in Brodec.
+  finds: {
+    open: async (page) => {
+      await goTo(433, 1669.5);
+      await plate(page, 'Hubertova sbírka', '.find-shelf');
     },
     close: async (page) => {
       await closeWindow(page);

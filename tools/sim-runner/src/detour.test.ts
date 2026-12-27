@@ -38,7 +38,7 @@ beforeAll(async () => {
   const [first] = Object.values(content.zones).filter((z) => z.map !== undefined);
   if (!first) throw new Error('no zone with a map');
   zone = first;
-}, 900_000);
+});
 
 interface Clicked {
   sim: Simulation;

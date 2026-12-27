@@ -89,7 +89,12 @@ function freshSummitPlayer(label: string): E2ePlayer {
 }
 
 const { level, start, past, ignac, quest, contract, up, down, encounter } = SUMMIT_CONTENT;
-type Way = typeof up | typeof down;
+export interface Way {
+  id: string;
+  at: Point;
+  arrive: Point;
+  castMs: number;
+}
 
 /** What a fight of one's own needs to be told: its id, its creature and where one begins it. */
 export interface PrivateFight {

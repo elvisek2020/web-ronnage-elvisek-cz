@@ -1,0 +1,15 @@
+# Gold cast of mob.landlord_at_home (P3), everybody's own: „Zavírám krám!“, 5 % of his health unless somebody breaks it.
+id: skill.home_close
+name_key: skill.home_close.name
+desc_key: skill.home_close.desc
+icon: shield
+vfx: guard
+level_required: 1
+mp_cost: 0
+cooldown_s: 0
+cast_time_s: 3
+range_m: 40
+target: enemy
+interruptible: true
+effects:
+  - { kind: heal, on: self, power: 280, scaling: 0 }

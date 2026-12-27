@@ -138,8 +138,10 @@ import {
   statsMessageOf,
   xpGainMessageOf,
 } from './progress-messages';
+import { guardConnections } from './connection-guard';
 import { createKeyedSeeds } from './keyed-seeds';
 import { MAX_MESSAGES_PER_SECOND, MessageRateLimiter } from './rate-limit';
+import { settledWithin } from './settled-within';
 import { shouldSendSitState, sitRejectedMessage, sitStateMessage } from './rest-messages'; // M4.8
 import { createZoneProfiler, type ZoneProfiler } from './sim-profiler';
 import {
@@ -324,22 +326,6 @@ const DEFAULT_MAINTENANCE_DRAIN_TIMEOUT_S = 20;
 function questXpOf(binding: Binding): Pick<CharacterSnapshot, 'questXp'> {
   const questXp = binding.questXp.unsaved();
   return questXp.length > 0 ? { questXp } : {};
-}
-
-/**
- * Resolves after `promise` or after `ms`, whichever comes first; true when `promise` won. The
- * timer is cleared either way (it never keeps the process alive).
- */
-async function settledWithin(promise: Promise<unknown>, ms: number): Promise<boolean> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<false>((resolve) => {
-    timer = setTimeout(() => resolve(false), Math.max(0, ms));
-  });
-  try {
-    return await Promise.race([promise.then(() => true as const), timeout]);
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 /**
@@ -624,7 +610,7 @@ export async function authenticateZoneJoin(
     emailStatus = await deps.emailGate.status(claims.accountId);
   } catch (err) {
     deps.logger.error(
-      { err, accountId: claims.accountId },
+      { err: loggableError(err), accountId: claims.accountId },
       'zone join: e-mail verification check failed',
     );
     throw reject('error', ERROR_CODES.server_error);
@@ -639,7 +625,7 @@ export async function authenticateZoneJoin(
     character = await deps.characters.findOwned(claims.accountId, characterId);
   } catch (err) {
     deps.logger.error(
-      { err, accountId: claims.accountId, characterId },
+      { err: loggableError(err), accountId: claims.accountId, characterId },
       'zone join: loading the character failed',
     );
     throw reject('error', ERROR_CODES.server_error);
@@ -826,6 +812,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     const tickMs = 1000 / tickRateHz;
 
     this.log = logger.child({ room: this.roomId, zone: zoneId });
+    guardConnections(this, metrics, this.log);
     this.saver = new CharacterSaver(characters, metrics, this.log, this.deps.saveRetryDelaysMs);
     this.appearanceRules = appearanceRulesOf(content);
     this.appearanceOrder = appearanceSlotOrder(this.appearanceRules);

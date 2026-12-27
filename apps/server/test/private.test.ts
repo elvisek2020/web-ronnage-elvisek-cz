@@ -246,5 +246,5 @@ describe('a private fight', () => {
     expect(world.query(HazardPatch)).toEqual([]);
     expect(world.query(EncounterRun)).toEqual([]);
     expect(world.has(beta.entity, Position)).toBe(true);
-  }, 90_000);
+  });
 });

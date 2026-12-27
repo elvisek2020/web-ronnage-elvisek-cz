@@ -7,6 +7,7 @@ import {
   encounterSkillsOf,
   type ContentBundle,
   type Encounter,
+  type Item,
   type Zone,
 } from '@ronnage/content-schema';
 import { insideMark, type AnswerNow } from '@ronnage/shared';
@@ -70,6 +71,8 @@ export interface GuardianOptions {
   /** R3: a lent answer, absent = the class as it is. */
   answer?: AnswerNow;
   gear: GearTier['name'];
+  /** T2: worn pieces instead of the tier `gear` (`wear.ts`). */
+  wear?: readonly Item[];
   seed: number;
   draughts: number;
   /**
@@ -154,7 +157,7 @@ export function guardianFight(options: GuardianOptions): GuardianFight {
         revision: 1,
         currency: 0,
         items: [
-          ...tierSet(content, tier, classId as 'class.warden').map((item) => ({
+          ...(options.wear ?? tierSet(content, tier, classId as 'class.warden')).map((item) => ({
             slot: `equip:${item.slot!}`,
             instanceId: `worn-${item.slot!}`,
             itemId: item.id,

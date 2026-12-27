@@ -49,6 +49,8 @@ export const populateCommand: CommandHandler<PopulatePayload> = {
           entity: null,
           respawnAtMs: null,
           corpses: [],
+          phase: spawn.phase ?? null,
+          broughtTide: null,
         });
       }
     });
@@ -56,7 +58,8 @@ export const populateCommand: CommandHandler<PopulatePayload> = {
     state.zones.add(zoneId);
     for (const slot of created) {
       state.slots.push(slot);
-      spawnSlot(ctx, slot);
+      // P3: what comes with the tide waits for the first tick: only there the time of the world is known.
+      if (slot.phase === null) spawnSlot(ctx, slot);
     }
     return { ok: true };
   },

@@ -38,6 +38,7 @@
  * Every scenario enqueues `spawn.populate` for its zone in tick 1 (mobs + AI run in all of them).
  */
 import type { ContentBundle } from '@ronnage/content-schema';
+import type { TidePhase } from '@ronnage/shared';
 import {
   createRng,
   Dead,
@@ -76,6 +77,7 @@ import {
   createSteerInvariants,
 } from './invariants';
 import { cellIndexAt, reachableFrom, ScenarioError, scenarioGrid, type ScenarioGrid } from './nav';
+import { createTideInvariants } from './tide-invariants';
 
 export const SCENARIOS = [
   'idle',
@@ -249,6 +251,8 @@ export interface SteerStats {
   acks: number;
   /** `vitals.respawn` commands of dead walkers. */
   respawns: number;
+  /** P1: how often a current took somebody along (option `tide` only). */
+  rides?: number;
 }
 
 /** M4.6: distribution of `SteerPredictor.reconcile().error` (metres) over every comparable ack. */
@@ -549,6 +553,7 @@ export function scenarioInvariants(content: ContentBundle): Invariant[] {
     ...createSkillInvariants(content),
     // M5.1: invasion mobs and rewards (no-ops while no invasion runs).
     ...createEventInvariants(content),
+    ...createTideInvariants(content), // P1
   ];
 }
 
@@ -584,6 +589,8 @@ export interface WalkersOptions {
   far?: boolean;
   /** M4.15, scenario `steer`: staff super mode with this speed factor (`gm.super`); 1 = off. */
   superFactor?: number;
+  /** P1, scenario `steer`: everybody walks about on the shoals, and the run begins with this part of the tide. */
+  tide?: TidePhase;
 }
 
 /** Hooks of the combat and loot scenarios into the walkers scenario (internal). */

@@ -285,8 +285,16 @@ function checkPlacements(input: NpcCheckInput): ContentIssue[] {
   const issues: ContentIssue[] = [];
   const placed = new Set<string>();
   for (const { value: zone, source } of input.zones.values()) {
-    zone.npcs.forEach(({ npc }, i) => {
-      if (placed.has(npc)) issues.push(issueAt(source, ['npcs', i, 'npc'], `${npc} stands twice`));
+    zone.npcs.forEach(({ npc, when }, i) => {
+      // P4: before and after a quest somebody may stand in two places, for each player in one of them.
+      const others = zone.npcs.slice(0, i).filter((other) => other.npc === npc);
+      // Which quests they are, and in which order, `checkShoals` looks.
+      const isOtherwise = (other: (typeof others)[number]) =>
+        when !== undefined &&
+        other.when !== undefined &&
+        (when.quest_done === undefined) !== (other.when.quest_done === undefined);
+      const isTwice = placed.has(npc) && !(others.length === 1 && others.every(isOtherwise));
+      if (isTwice) issues.push(issueAt(source, ['npcs', i, 'npc'], `${npc} stands twice`));
       placed.add(npc);
     });
     const map = zone.map === undefined ? undefined : input.maps.get(zone.map);

@@ -70,6 +70,23 @@ describe.skipIf(!bundle)('the banner of the shipped chains', () => {
     );
   });
 
+  it('the high water: lamps, a boat that waits for the sea, a track', () => {
+    const line = (step: string, over: Partial<EventStateMessage> = {}) =>
+      reads('event.high_water', step, over)?.split(' | ')[2];
+    expect([line('lamps', { need: 3, done: 1 }), line('lamps')]).toEqual([
+      'Rozsviť lucerny 1 / 3 · Zbývá 5:00',
+      'Rozsviť lucernu · Zbývá 5:00',
+    ]);
+    const boat = (over: Partial<EventStateMessage> = {}) =>
+      line('stranded', { need: 3, wave: 1, waves: 3, mobsLeft: 2, ...over });
+    expect(boat()).toContain('Vydrž, dokud voda člun nezvedne');
+    expect(boat({ threat: { count: 2, need: 3 } })).toContain('U člunu stojí 2 / 3');
+    expect(boat({ threat: { count: 3, need: 3, remainingMs: 12_000 } })).toContain(
+      'Člun odtáhnou za 0:12!',
+    );
+    expect(line('dragged')).toMatch(/^Jdi po stopě a zažeň: .+ · Zbývá 5:00$/);
+  });
+
   it('no other step is shipped: whoever adds one reads its banner first', () => {
     const steps = guide.flatMap((chain) =>
       chain.steps.map(({ id, kind }) => `${chain.id} ${id} ${kind}`),
@@ -79,6 +96,9 @@ describe.skipIf(!bundle)('the banner of the shipped chains', () => {
       'event.foreign_fire smoke douse',
       'event.foreign_fire store defend',
       'event.foreign_fire trail hunt',
+      'event.high_water dragged hunt',
+      'event.high_water lamps douse',
+      'event.high_water stranded defend',
     ]);
   });
 });

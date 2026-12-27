@@ -16,7 +16,7 @@ import {
   testChainPlaces,
   withTestChain,
 } from '@ronnage/sim/testing';
-import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
 import type { CharacterRecord } from '../src/characters/types';
 import { inventoryRulesOf } from '../src/inventory';
 import {
@@ -203,8 +203,6 @@ const paid = (id: string) => ({
 const ONCE = { money: [REWARD.currency], claims: 1 };
 const rewardsOf = ({ log }: Player) => log.all<EventRewardMessage>('event_reward');
 const rowOf = async () => (await stored.chains(EVENT_ZONE.id))[0];
-
-vi.setConfig({ testTimeout: 30_000 });
 
 it('the row fails once: the second try answers, the reward comes once', async () => {
   const hero = heroRecord();

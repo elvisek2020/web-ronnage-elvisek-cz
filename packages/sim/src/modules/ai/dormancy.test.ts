@@ -30,6 +30,7 @@ import { Position, spatialModule } from '../spatial';
 import { Mob, SPAWN_COMMANDS, spawnModule } from '../spawn';
 import { applyDamage, vitalsModule } from '../vitals';
 import { aiModule, Brain, dormantMobCount, isDormant, setMarchGoal } from './index';
+import { lampsModule } from '../lamps';
 
 const MODULES = [
   spatialModule,
@@ -45,6 +46,7 @@ const MODULES = [
   gmModule,
   hazardsModule,
   marksModule,
+  lampsModule,
   aiModule,
 ];
 

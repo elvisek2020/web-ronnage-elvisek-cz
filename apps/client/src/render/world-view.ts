@@ -519,6 +519,11 @@ export class WorldView {
     this.waystoneLabels.setDiscovered(ids);
   }
 
+  /** P1: the own figure between two words of the server, for a feature that slows it or carries it along (`features/tide/motion.ts`). */
+  get motion(): SelfMotion {
+    return this.self;
+  }
+
   /** A new steering intent was sent (`steer {angle, seq}`; heartbeats are not reported). */
   steerIntent(seq: number, angle: number | null, speedMps: number): void {
     this.marker.hide();
@@ -1413,7 +1418,7 @@ export class WorldView {
     const target = this.targetId;
     const mobAt = target === null ? null : this.mobs.position(target);
     const at = mobAt ?? (target === null ? null : this.players.position(target));
-    this.ring.place(at, mobAt ? 'mob' : 'player', dtS);
+    this.ring.place(at, mobAt ? 'mob' : 'player', dtS, at ? heightAt(at.x, at.z) : 0);
     // Arrived, stopped or gave up (no answer): the target marker has done its job.
     if (this.marker.visible && this.self.mode === 'idle' && !this.clickPending) this.marker.hide();
     this.marker.update(dtS);

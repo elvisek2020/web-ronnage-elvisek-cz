@@ -3,6 +3,7 @@ import { openCollisionGrid } from '@ronnage/shared';
 import { describe, expect, it } from 'vitest';
 import { AROUND_M, IN_FRONT_M, mapWalkPoint } from './map-walk';
 import { peopleNow } from './npc-guide';
+import { followStories } from './presence';
 
 const people = [{ id: 'npc.a', x: 50, z: 60, heading: Math.PI / 2 }] as unknown as NpcGuideEntry[];
 
@@ -36,6 +37,20 @@ describe('mapWalkPoint (M6.1)', () => {
     }));
     expect(mapWalkPoint({ x: 50, z: 60 }, now, null, null)).toEqual({ x: 50, z: 60 });
     expect(mapWalkPoint({ x: 10, z: 20 }, now, null, null)).toEqual({ x: 10, z: 20 + IN_FRONT_M });
+  });
+
+  it('leaves out who is not there for the own character (P4)', () => {
+    const rows = [
+      { ...people[0]!, when: { quest_open: 'quest.word' } },
+      { ...people[0]!, x: 20, when: { quest_done: 'quest.word' } },
+    ];
+    const guide = { zones: { 'zone.a': rows } } as unknown as NpcGuide;
+    const xOf = () => peopleNow(guide, 'zone.a', () => null).map(({ x }) => x);
+    expect(xOf()).toEqual([50]);
+    const stop = followStories(rows, { isDone: () => true });
+    expect(xOf()).toEqual([20]);
+    stop();
+    expect(xOf()).toEqual([50]);
   });
 
   it('leaves every click on free ground alone', () => {

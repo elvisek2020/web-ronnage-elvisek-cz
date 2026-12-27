@@ -1,0 +1,311 @@
+# P2 to P5 (docs/milestones/T2.md §3.3): side quests, the boards of Čeněk and Háta, what her pearls buy, the string of lights. Side quests pay 8 % of a level, contracts 4.5 and 4 %. **Pearls come from
+# her board only**, at most seven a day, no luck and no money.
+quests:
+  - id: quest.fish_and_light
+    category: side
+    min_level: 20
+    giver: npc.fishmonger_alois
+    requires: { quests: [quest.light_that_walks] }
+    stages:
+      - objectives:
+          - { id: a, kind: use, object: fish_traps, count: 3 }
+    rewards:
+      xp: 10600
+      sp: 883
+      currency: 460
+
+  - id: quest.old_shore
+    category: side
+    min_level: 20
+    giver: npc.elder_ambroz
+    requires: { quests: [quest.light_that_walks] }
+    stages:
+      - objectives:
+          - { id: a, kind: use, object: shore_sticks, count: 3 }
+    rewards:
+      xp: 10600
+      sp: 883
+      currency: 460
+
+  - id: quest.dam_of_blazena
+    category: side
+    min_level: 21
+    giver: npc.trader_blazena
+    requires: { quests: [quest.light_that_walks] }
+    stages:
+      - objectives:
+          - { id: a, kind: use, object: dam_places, count: 4 }
+          - { id: b, kind: deliver, item: item.driftwood, count: 8 }
+    rewards:
+      xp: 11900
+      sp: 992
+      currency: 520
+
+  - id: quest.coach_in_sand
+    category: side
+    min_level: 21
+    giver: npc.gatherer_tonka
+    requires: { quests: [quest.light_that_walks] }
+    stages:
+      - objectives:
+          - { id: a, kind: use, object: sunk_coach, count: 1 }
+          - { id: b, kind: kill, mobs: [mob.tenant_crab], count: 8 }
+    rewards:
+      xp: 11900
+      sp: 992
+      currency: 520
+
+  - id: quest.lost_patrol_boat
+    category: side
+    min_level: 22
+    giver: npc.captain_vendula
+    requires: { quests: [quest.light_that_walks] }
+    stages:
+      - objectives:
+          - { id: a, kind: use, object: patrol_boat, count: 1 }
+      - objectives:
+          - { id: b, kind: kill, mobs: [mob.dune_bull], count: 8 }
+    rewards:
+      xp: 13300
+      sp: 1108
+      currency: 580
+
+  - id: quest.oil_for_lamps
+    category: side
+    min_level: 22
+    giver: npc.priestess_judita
+    requires: { quests: [quest.light_that_walks] }
+    stages:
+      - objectives:
+          - { id: a, kind: use, object: oil_jars, count: 3 }
+          - { id: b, kind: kill, mobs: [mob.bilge_rat], count: 8 }
+    rewards:
+      xp: 13300
+      sp: 1108
+      currency: 580
+
+  - id: quest.pearls_for_left_hand
+    category: side
+    min_level: 22
+    giver: npc.ferrywoman_hata
+    requires: { quests: [quest.the_order] }
+    stages:
+      - objectives:
+          - { id: a, kind: deliver, item: item.sea_pearl, count: 20 }
+    rewards:
+      xp: 0
+      sp: 0
+      currency: 0
+      choice: [item.sea_watch_shield, item.sea_watch_focus]
+
+  - id: quest.pearls_for_right_hand
+    category: side
+    min_level: 23
+    giver: npc.ferrywoman_hata
+    requires: { quests: [quest.the_order] }
+    stages:
+      - objectives:
+          - { id: a, kind: deliver, item: item.sea_pearl, count: 35 }
+    rewards:
+      xp: 0
+      sp: 0
+      currency: 0
+      choice: [item.sea_watch_mace, item.sea_watch_staff]
+
+  - id: quest.light_for_vojslav
+    category: side
+    min_level: 21
+    giver: npc.ferrywoman_hata
+    requires: { quests: [quest.one_word] }
+    stages:
+      - objectives:
+          - { id: a, kind: deliver, item: item.sea_pearl, count: 9 }
+    rewards:
+      xp: 0
+      sp: 0
+      currency: 0
+      items: [{ item: item.smoked_fish, qty: 1 }]
+
+  - id: quest.light_for_radana
+    category: side
+    min_level: 21
+    giver: npc.ferrywoman_hata
+    requires: { quests: [quest.light_for_vojslav] }
+    stages:
+      - objectives:
+          - { id: a, kind: deliver, item: item.sea_pearl, count: 9 }
+    rewards:
+      xp: 0
+      sp: 0
+      currency: 0
+      items: [{ item: item.smoked_fish, qty: 1 }]
+
+  - id: quest.light_for_cyril
+    category: side
+    min_level: 21
+    giver: npc.ferrywoman_hata
+    requires: { quests: [quest.light_for_radana] }
+    stages:
+      - objectives:
+          - { id: a, kind: deliver, item: item.sea_pearl, count: 9 }
+    rewards:
+      xp: 0
+      sp: 0
+      currency: 0
+      items: [{ item: item.smoked_fish, qty: 1 }]
+
+  - id: quest.light_for_oskar
+    category: side
+    min_level: 21
+    giver: npc.ferrywoman_hata
+    requires: { quests: [quest.light_for_cyril] }
+    stages:
+      - objectives:
+          - { id: a, kind: deliver, item: item.sea_pearl, count: 9 }
+    rewards:
+      xp: 0
+      sp: 0
+      currency: 0
+      items: [{ item: item.smoked_fish, qty: 1 }]
+
+  - id: quest.light_for_benedikt
+    category: side
+    min_level: 21
+    giver: npc.ferrywoman_hata
+    requires: { quests: [quest.light_for_oskar] }
+    stages:
+      - objectives:
+          - { id: a, kind: deliver, item: item.sea_pearl, count: 9 }
+    rewards:
+      xp: 0
+      sp: 0
+      currency: 0
+      items: [{ item: item.smoked_fish, qty: 1 }]
+
+  - id: quest.light_for_jolana
+    category: side
+    min_level: 21
+    giver: npc.ferrywoman_hata
+    requires: { quests: [quest.light_for_benedikt] }
+    stages:
+      - objectives:
+          - { id: a, kind: deliver, item: item.sea_pearl, count: 9 }
+    rewards:
+      xp: 0
+      sp: 0
+      currency: 0
+      items: [{ item: item.smoked_fish, qty: 1 }]
+
+  - id: quest.light_for_emil
+    category: side
+    min_level: 21
+    giver: npc.ferrywoman_hata
+    requires: { quests: [quest.light_for_jolana] }
+    stages:
+      - objectives:
+          - { id: a, kind: deliver, item: item.sea_pearl, count: 9 }
+    rewards:
+      xp: 0
+      sp: 0
+      currency: 0
+      items: [{ item: item.smoked_fish, qty: 1 }]
+
+  - id: quest.light_for_mina
+    category: side
+    min_level: 21
+    giver: npc.ferrywoman_hata
+    # She waits for Kašpar: her words are his, and once her lamp hangs all nine burn (Ondra's `blink` counts on it).
+    requires: { quests: [quest.light_for_emil, quest.last_row] }
+    stages:
+      - objectives:
+          - { id: a, kind: deliver, item: item.sea_pearl, count: 9 }
+    rewards:
+      xp: 0
+      sp: 0
+      currency: 0
+      items: [{ item: item.smoked_fish, qty: 1 }]
+boards:
+  - id: cenek_board
+    npc: npc.tide_keeper_cenek
+    per_day: 2
+    max_level: 23
+    contracts:
+      - id: contract.bucket_count
+        min_level: 20
+        objective: { id: a, kind: kill, mobs: [mob.bucket_crab], count: 10 }
+        rewards: { xp: 5950, sp: 496, currency: 250 }
+      - id: contract.toad_chorus
+        min_level: 20
+        objective: { id: a, kind: kill, mobs: [mob.mud_toad], count: 10 }
+        rewards: { xp: 5950, sp: 496, currency: 250 }
+      - id: contract.driftwood_pile
+        min_level: 20
+        # Goods pay 1.25 times what a trader gives for them (docs/milestones/M6.1.md §12.2), as `contract.basalt_road` does.
+        objective: { id: a, kind: deliver, item: item.driftwood, count: 10 }
+        rewards: { xp: 5950, sp: 496, currency: 550 }
+      - id: contract.tenant_notice
+        min_level: 21
+        objective: { id: a, kind: kill, mobs: [mob.tenant_crab], count: 10 }
+        rewards: { xp: 6700, sp: 558, currency: 250 }
+      - id: contract.adder_ways
+        min_level: 21
+        objective: { id: a, kind: kill, mobs: [mob.salt_adder], count: 10 }
+        rewards: { xp: 6700, sp: 558, currency: 250 }
+      - id: contract.dune_rent
+        min_level: 22
+        objective: { id: a, kind: kill, mobs: [mob.dune_bull], count: 10 }
+        rewards: { xp: 7500, sp: 625, currency: 250 }
+  # All three every day: whoever waits for one of them never waits in vain.
+  - id: hata_board
+    npc: npc.ferrywoman_hata
+    per_day: 3
+    max_level: 23
+    contracts:
+      - id: contract.high_water
+        min_level: 20
+        objective: { id: a, kind: event, event: event.high_water, outcome: any }
+        rewards: { xp: 5300, sp: 442, currency: 450, items: [{ item: item.sea_pearl, qty: 2 }] }
+      - id: contract.landlord_rent
+        min_level: 21
+        objective: { id: a, kind: kill, mobs: [mob.landlord], count: 1 }
+        rewards: { xp: 5950, sp: 496, currency: 300, items: [{ item: item.sea_pearl, qty: 3 }] }
+      - id: contract.three_oysters
+        min_level: 20
+        objective: { id: a, kind: use, object: pearl_oyster, count: 3 }
+        rewards: { xp: 5300, sp: 442, currency: 150, items: [{ item: item.sea_pearl, qty: 2 }] }
+objects:
+  # Open only while the tide stands over them; the first ones near Brodec, the last ones far out.
+  - id: pearl_oyster
+    model: oyster
+    under_water: true
+    points:
+      - { x: 433, z: 1698 }
+      - { x: 301, z: 1659 }
+      - { x: 385, z: 1545 }
+      - { x: 367, z: 1896 }
+      - { x: 553, z: 1884 }
+      - { x: 223, z: 1773 }
+      - { x: 688, z: 1710 }
+      - { x: 223, z: 1548 }
+  - {
+      id: fish_traps,
+      model: fish_trap,
+      points: [{ x: 366, z: 1646 }, { x: 306, z: 1536 }, { x: 420, z: 1622 }],
+    }
+  - {
+      id: shore_sticks,
+      model: shore_stick,
+      points: [{ x: 282, z: 1504 }, { x: 326, z: 1576 }, { x: 330, z: 1510 }],
+    }
+  - {
+      id: dam_places,
+      model: dam_stones,
+      points: [{ x: 260, z: 1600 }, { x: 268, z: 1606 }, { x: 276, z: 1612 }, { x: 284, z: 1618 }],
+    }
+  - { id: sunk_coach, model: sunk_coach, points: [{ x: 216, z: 1602 }] }
+  - { id: patrol_boat, model: patrol_boat, points: [{ x: 138, z: 1962 }] }
+  - {
+      id: oil_jars,
+      model: oil_jar,
+      points: [{ x: 224, z: 1838 }, { x: 216, z: 1824 }, { x: 160, z: 1812 }],
+    }

@@ -56,6 +56,7 @@ import {
   type MarkerTone,
 } from './loot-beams';
 import { WorldLabel } from './label-layer';
+import { floatAt } from './tide/surface';
 import type { NameplateRef, OwnedNameplateRef } from './nameplate-declutter';
 import { drawOnceCovered } from './warm-draw';
 
@@ -65,6 +66,9 @@ const LABEL_Y = 0.75;
 const BOB_M = 0.04;
 const BOB_RATE = 2.2;
 const TURN_RATE = 0.6;
+/** P1: a drop on the sea lies this far over the water, and its ring is drawn after it (else as `LootMarkers.ring` says). */
+const FLOAT_M = 0.02;
+const RING_ORDER = 1;
 /** Glow strength of the emissive tint per rarity. */
 const GLOW: Readonly<Record<string, number>> = {
   common: 0.12,
@@ -308,11 +312,17 @@ export class LootFigures {
     this.markers.update(this.timeS);
     const motion = this.quality.motion;
     for (const figure of this.figures.values()) {
-      figure.y = heightAt(figure.x, figure.z);
+      const ground = heightAt(figure.x, figure.z);
+      // P1: at high water it lies on the sea over the shoals; it does not drift.
+      const float = floatAt(this.scene, figure.x, figure.z, ground);
+      figure.y = float === null ? ground : float + FLOAT_M;
       figure.root.position.set(figure.x, figure.y, figure.z);
       // Again only when the ground changed under the drop (the zone's terrain arrived later).
       if (figure.ringLaidAtY !== figure.y) {
-        layRingOnGround(figure.ring, figure.x, figure.z, heightAt);
+        const { y } = figure;
+        layRingOnGround(figure.ring, figure.x, figure.z, float === null ? heightAt : () => y);
+        // Over the water, which is drawn after the ground.
+        figure.ring.renderOrder = float === null ? RING_ORDER : 3;
         figure.ringLaidAtY = figure.y;
       }
       if (motion) {

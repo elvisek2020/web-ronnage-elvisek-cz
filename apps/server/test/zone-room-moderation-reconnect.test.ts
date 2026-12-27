@@ -112,7 +112,7 @@ describe('ZoneRoom moderation of a dropped connection', () => {
     await eventually(() =>
       expect(harness.characters.savesOf(target.character.id).some((s) => s.leftWorld)).toBe(true),
     );
-  }, 15_000);
+  });
 
   it('a GM kick of a dropped character ends the reconnection window', async () => {
     const staff = await joinAt('Spravce', 150, 160, 'gm');
@@ -124,7 +124,7 @@ describe('ZoneRoom moderation of a dropped connection', () => {
     });
     await eventually(() => expect(stateOf(staff.room).playerCount).toBe(1), 2000);
     await expect(harness.colyseus.sdk.reconnect(token)).rejects.toBeDefined();
-  }, 15_000);
+  });
 });
 
 describe('ZoneRoom moderation poll vs GM mute', () => {
@@ -169,5 +169,5 @@ describe('ZoneRoom moderation poll vs GM mute', () => {
     await sleep(4 * POLL_S * 1000);
     expect(keysOf().filter((k) => k === 'system.muted')).toHaveLength(mutedCount);
     expect(target.log.all<ChatStatusMessage>('chat_status').at(-1)?.mutedUntil).toBeNull();
-  }, 20_000);
+  });
 });

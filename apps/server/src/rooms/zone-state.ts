@@ -65,8 +65,10 @@ export const PlayerState = schema(
      * hence the default.
      */
     worn: t.string().default(''),
-    /** R3 (additive, keep LAST; ADR 0093): the answer others see, '' = none. Written by the feature `answers`. */
+    /** R3 (additive; ADR 0093): the answer others see, '' = none. Written by the feature `answers`. */
     answer: t.string().default(''),
+    /** P1 (additive, keep LAST; ADR 0095): the current of a gully carries it, absent = no. Written by the feature `tide`. */
+    ride: t.boolean().optional(),
   },
   'PlayerState',
 );

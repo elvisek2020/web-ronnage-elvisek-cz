@@ -60,7 +60,7 @@ beforeAll(async () => {
       return skill.ground ? [{ mob, skill }] : [];
     }),
   );
-}, 900_000);
+});
 
 /** Points all over the judged shape, and the one from which the way out is longest. */
 function pointsIn(mark: PlacedMark, graceM: number): Point2[] {
@@ -208,7 +208,7 @@ const table = (player: Player): Record<string, number> =>
   Object.fromEntries(marks.map((mark) => [nameOf(mark), escaped(mark, player)]));
 
 describe('every mark of the content can be left (R2.1)', () => {
-  it('seven strong creatures have one, the ash lord two, two of the Popeláři (R2.2) and their twins of the chain (R2.3)', () => {
+  it('the strong creatures have one to three, some of the Popeláři (R2.2) and of the Bdělí (T2) one, as their twins of the chains', () => {
     expect(marks.map(nameOf).sort()).toEqual([
       'mob.ancient_stoneshell skill.stone_rain',
       'mob.arch_warden skill.stone_ring',
@@ -218,11 +218,20 @@ describe('every mark of the content can be left (R2.1)', () => {
       'mob.ash_lord skill.ash_pillar',
       'mob.ash_master skill.foreman_sweep',
       'mob.ash_shieldbearer skill.ash_rush',
+      'mob.flood_foreman skill.vigil_beam',
+      'mob.flood_foreman skill.vigil_pole',
+      'mob.flood_lamplighter skill.vigil_beam',
+      'mob.flood_poler skill.vigil_pole',
+      'mob.landlord skill.landlord_barrel',
+      'mob.landlord skill.landlord_claw',
+      'mob.landlord skill.landlord_lamp',
       'mob.raid_brander skill.ash_brand',
       'mob.raid_master skill.foreman_sweep',
       'mob.raid_shieldbearer skill.ash_rush',
       'mob.stoneback_colossus skill.ground_stomp',
       'mob.storm_aurochs skill.storm_charge',
+      'mob.vigil_lamplighter skill.vigil_beam',
+      'mob.vigil_poler skill.vigil_pole',
     ]);
     // The others are blows of the body: no interrupt stops them.
     expect(
@@ -236,7 +245,7 @@ describe('every mark of the content can be left (R2.1)', () => {
   it('hits everybody who stays', () => {
     const shares = table({ roundTrip: Infinity, reaction: 0, hands: 'click' });
     expect(Object.values(shares)).toEqual(marks.map(() => 0));
-  }, 900_000);
+  });
 
   describe.each<Hands>(['click', 'keys'])('with %s', (hands) => {
     it.each([0, 100, 200].flatMap((rtt) => [400, 600].map((reaction) => [rtt, reaction] as const)))(

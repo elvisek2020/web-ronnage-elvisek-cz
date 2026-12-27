@@ -439,7 +439,7 @@ describe('reports entry point (tsx, no database)', () => {
     const help = run('--help');
     expect(help.status).toBe(EXIT_OK);
     expect(help.stdout).toContain('Usage: reports');
-  }, 30_000);
+  });
 
   it('exits 1 with a short error when the database is unreachable (no URL in the output)', () => {
     const result = run('stats');
@@ -447,5 +447,5 @@ describe('reports entry point (tsx, no database)', () => {
     expect(result.stderr).toMatch(/^error: /);
     expect(result.stderr).not.toContain('nobody:x');
     expect(result.stdout).toBe('');
-  }, 30_000);
+  });
 });

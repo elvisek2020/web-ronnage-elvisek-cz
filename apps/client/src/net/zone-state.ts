@@ -37,6 +37,8 @@ export interface PlayerSnapshot {
   bot?: boolean;
   /** M6.5: worn clothes (`encodeWorn`), '' = none; undefined = the server does not say (docs/modules/client-armour.md). */
   worn?: string;
+  /** P1: the current of a gully carries the character (`PlayerStateView.ride`); absent = no. */
+  ride?: true;
   /** R3: his answer (`PlayerStateView.answer`), also one that staff lent itself; absent = none. */
   answer?: BranchAnswer;
 }
@@ -178,6 +180,7 @@ export function snapshotOf(player: PlayerStateView): PlayerSnapshot {
     ...(player.bot === true ? { bot: true } : {}),
     // M6.5: absent = a server that does not say, never „wears nothing“.
     ...(typeof player.worn === 'string' ? { worn: player.worn } : {}),
+    ...(player.ride === true ? { ride: true as const } : {}),
     ...(player.answer === 'stay' || player.answer === 'go' ? { answer: player.answer } : {}),
   };
 }

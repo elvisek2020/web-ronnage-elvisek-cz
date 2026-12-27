@@ -7,6 +7,7 @@ import type { ItemCatalog, ItemCatalogEntry } from '@ronnage/content-schema';
 import type { ChestDesk, ChestNote, ChestPage } from '../../chest/chest-desk';
 import { halfOf } from '../../chest/chest-rules';
 import type { Translate } from '../../i18n/translator';
+import { isTouchMode } from '../../input/touch-mode';
 import { rarityColor } from '../../inventory/loot-model';
 import { gearSetOfItem, type WornGear } from '../../inventory/tooltip-model';
 import { statDeltas, type Text } from '../../shop/shop-model';
@@ -130,6 +131,15 @@ export function createChestLeaf(options: ChestLeafOptions): ChestLeaf {
       typing = false;
     });
     input.addEventListener('change', () => set(read()));
+    /** A finger puts the caret on either side of a 0, and 500 before it would be 5 000: while it writes, there is none. */
+    const show = (value: number) => {
+      const bare = value === 0 && isTouchMode() && document.activeElement === input;
+      input.value = bare ? '' : String(value);
+    };
+    for (const type of ['focus', 'blur'] as const)
+      input.addEventListener(type, () => {
+        if (isTouchMode()) show(read());
+      });
     const quick = h('div', 'deal-qty__quick');
     const group = h(
       'div',
@@ -143,7 +153,7 @@ export function createChestLeaf(options: ChestLeafOptions): ChestLeaf {
       input,
       quick,
       update(value: number, least: number, most: number) {
-        if (!typing) input.value = String(value);
+        if (!typing) show(value);
         setOff(less, value <= least);
         setOff(more, value >= most);
       },

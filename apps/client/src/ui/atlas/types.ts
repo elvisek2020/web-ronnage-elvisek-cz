@@ -8,12 +8,14 @@
  * FINAL CONTRACT (designer). Add members only.
  */
 import type { WorldBox } from './atlas-sea-draw';
+import type { OpenGully } from '@ronnage/shared';
 import type { ConBandRules, WorldGuideZone, ZoneScene } from '@ronnage/content-schema';
 import type { QuestNpcMark } from '@ronnage/shared';
 import type { Translate } from '../../i18n';
 import type { PersonNow } from '../../npc/npc-guide';
 import type { QuestHuntView, QuestTarget } from '../../quests/contracts';
 import type { EventPlace } from '../nav/event-places';
+import type { FindPlace } from '../nav/find-draw';
 import type { PortalPlace } from '../nav/portal-draw';
 import type { QuestPlace, TrackedQuest } from '../nav/quest-map';
 import type { FogGrid } from '../nav/fog';
@@ -80,6 +82,8 @@ export interface WorldAtlasOptions {
   fog: FogGrid | null;
   /** Called when the player clicks a discovered stone while `nearWaystone` is set. */
   onTravel?: (waystoneId: string) => void;
+  /** P1: gullies of a zone with a tide: small arrows on the painting. */
+  gullies?: readonly OpenGully[];
   // --- added members (W5): the in-game map wiring of `ui/nav` --------------------------------
   /** M6: people of the zone: marks from `PERSON_MIN_ZOOM` on in explored places, and in the legend. */
   people?: readonly PersonNow[];
@@ -178,6 +182,8 @@ export interface WorldAtlas {
   setEvents(places: readonly EventPlace[]): void;
   /** R2.4: portals that are open. */
   setPortals(places: readonly PortalPlace[]): void;
+  /** P1: today's find of the ebb, null = none. */
+  setFind(place: FindPlace | null): void;
   /** M6.1 „Ukázat na mapě“: the view goes to this place and marks it until the map closes. */
   focusPlace(target: QuestTarget): void;
   /** Centres the view on the own marker (zoomed in). */

@@ -1,3 +1,4 @@
+import type { SpawnPhase } from '@ronnage/content-schema';
 import type { EntityId, World } from '../../core';
 
 /** M5.1: `Mob.slot` of a mob outside the spawn slots (`spawnMobAt`, a rare mob in its lair): never respawned. */
@@ -39,6 +40,13 @@ export interface Slot {
   respawnAtMs: number | null;
   /** Corpses of the slot's previous mobs, oldest first (normally at most one). */
   corpses: Corpse[];
+  /**
+   * P3 (`ZoneSpawn.phase`): the slot follows the tide (phases.ts), its `respawnAtMs` only counts the next try on ground without a free place. Null = by
+   * `respawn_s`.
+   */
+  phase: SpawnPhase | null;
+  /** The last tide the slot has brought somebody with; null = none yet. Only ever grows. */
+  broughtTide: number | null;
 }
 
 /** Module-private spawn bookkeeping of one simulation (never shared between worlds). */

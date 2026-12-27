@@ -32,6 +32,7 @@ import {
   type StoreMap,
   STORES,
   TokenMap,
+  WORLD_CLOCK_SETTINGS,
 } from './host/tokens';
 
 /** The part of `ZoneRoomDeps` the features live on. */
@@ -65,6 +66,8 @@ export interface ZoneFeatureDeps {
   readonly eventsPollIntervalS?: number;
   /** M5.1: config EVENTS_SCHEDULE_ENABLED (automatic invasions and boost windows). Default true. */
   readonly eventsScheduleEnabled?: boolean;
+  /** P1: config WORLD_CLOCK_OFFSET_S (sea, day and walkers together; tests only). Default 0. */
+  readonly worldClockOffsetS?: number;
   /** M6.2 (ADR 0040): stored discoveries (table `character_discovery`), written on every `discovery.found`. */
   readonly discoveries?: DiscoveryRepository;
   /** M6.1 (ADR 0051): stored quest logs (tables `character_quest`, `character_quest_done`). */
@@ -90,7 +93,10 @@ export function storesOf(deps: ZoneFeatureDeps): TokenMap {
 
 /** What the room itself provides to the features. */
 export function servicesOf(
-  deps: Pick<ZoneFeatureDeps, 'eventsPollIntervalS' | 'eventsScheduleEnabled'>,
+  deps: Pick<
+    ZoneFeatureDeps,
+    'eventsPollIntervalS' | 'eventsScheduleEnabled' | 'worldClockOffsetS'
+  >,
   stores: StoreMap,
   progress: ProgressSaves,
 ): TokenMap {
@@ -100,6 +106,7 @@ export function servicesOf(
       pollIntervalS: deps.eventsPollIntervalS ?? DEFAULT_EVENTS_POLL_INTERVAL_S,
       scheduleEnabled: deps.eventsScheduleEnabled ?? true,
     })
+    .set(WORLD_CLOCK_SETTINGS, { offsetMs: (deps.worldClockOffsetS ?? 0) * 1000 })
     .set(PROGRESS_SAVES, progress);
 }
 

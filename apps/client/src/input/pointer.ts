@@ -219,6 +219,8 @@ export interface WorldInputTarget {
   rotateByPixels(dx: number): void;
   /** Tilts the camera by vertical right-drag pixels (radians are computed by the rig). */
   tiltByPixels(dy: number): void;
+  /** Two fingers went apart or together: the distance of the camera times `factor` (the rig keeps its limits). */
+  zoomBy(factor: number): void;
   /**
    * Entity under a point in normalised device coordinates, or null (M3); people included (M6). `reachPx` = least radius
    * of a thing on the screen: a finger hits less exactly (`FINGER_REACH_PX`), a mouse gives none.
@@ -467,6 +469,7 @@ export function bindWorldInput(
     if (!move || 'from' in move || !target.enabled()) return;
     if (move.dx !== 0) target.rotateByPixels(move.dx);
     if (move.dy !== 0) target.tiltByPixels(move.dy);
+    if (move.zoom !== undefined && move.zoom !== 1) target.zoomBy(move.zoom);
   };
   const fingerUp = (event: PointerEvent) => {
     worldStick.release(event.pointerId);

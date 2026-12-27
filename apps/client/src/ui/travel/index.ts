@@ -122,6 +122,10 @@ export interface WorldTravel {
   destroy(): void;
 }
 
+/** Where the words of a way stand: a boat (P1), an arch (R2.4), a stone. */
+const wayKey = ({ boat, portal }: { boat?: true; portal?: true }) =>
+  boat ? 'ui.portal.boat' : portal ? 'ui.portal' : 'ui.travel';
+
 export function createWorldTravel(options: WorldTravelOptions): WorldTravel {
   const { t } = options;
   const now =
@@ -314,13 +318,13 @@ export function createWorldTravel(options: WorldTravelOptions): WorldTravel {
         ui.flash();
         // M6.3: the banner of the place says it already; the notice only where there is none.
         const { name } = change;
-        const words = change.portal ? 'ui.portal.arrived' : 'ui.travel.arrived';
+        const words = `${wayKey(change)}.arrived`;
         if (name)
           options.nav.withBanner(null, () =>
             options.notice(words, change.portal ? undefined : { name }),
           );
       } else if (change.kind === 'interrupted') {
-        options.notice(change.portal ? 'ui.portal.interrupted' : 'ui.travel.interrupted');
+        options.notice(`${wayKey(change)}.interrupted`);
       }
       refreshPanel();
     },

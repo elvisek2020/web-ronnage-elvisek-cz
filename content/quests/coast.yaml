@@ -89,7 +89,7 @@ boards:
   - id: kotvin
     npc: npc.harbormaster_vavrinec
     per_day: 3
-    max_level: 20
+    max_level: 23
     contracts:
       - id: contract.vole_fields
         min_level: 12

@@ -20,6 +20,7 @@ import {
   type FactionId,
   type GearBonusComponent,
 } from './components';
+import { damageFactorOf } from './factor';
 import { markInCombat } from './fight';
 import { shieldOf, soakOf, spendShield } from './shield';
 
@@ -158,6 +159,21 @@ export function exposedDamage(
   const exposed = world.exists(entity) ? world.get(entity, Exposed) : undefined;
   if (!exposed || clock.nowMs >= exposed.untilMs) return amount;
   return Math.round(amount * exposed.factor);
+}
+
+/**
+ * What a blow of `amount` takes from the entity now, a shield included: `exposedDamage`, then the reasons of other modules (`registerDamageFactor`). A whole
+ * number, and no blow becomes 0. Whoever reports a blow before `applyDamage` takes the number for both from here (`lethalHit`, poison), so the tally of
+ * the loot, contributions and the numbers over the head say what was really taken; `applyDamage` itself changes nothing any more.
+ */
+export function takenDamage(
+  ctx: Pick<SimContext, 'world' | 'clock'>,
+  entity: EntityId,
+  amount: number,
+): number {
+  const full = exposedDamage(ctx, entity, amount);
+  const factor = damageFactorOf(ctx.world, entity);
+  return factor === 1 || full <= 0 ? full : Math.max(1, Math.round(full * factor));
 }
 
 /** True when the entity exists, has Health and no Dead. */
@@ -477,7 +493,8 @@ export interface HitOutcome {
  * never misses and deals at least the mob's HP (and shield); everything else passes through unchanged. Players
  * are never affected. `killed` = this hit takes the target to 0 HP (never an `Endless` one). Pure:
  * draws no random numbers, so the rng streams stay the same with the mode on or off. R2.1: `absorbed` = the part a shield
- * takes; events tell it apart from the damage to the health. R2.4: an exposed target takes more (`exposedDamage`).
+ * takes; events tell it apart from the damage to the health. R2.4: an exposed target takes more, one that many fight takes less
+ * (`takenDamage`).
  */
 export function lethalHit(
   ctx: Pick<SimContext, 'world' | 'clock'>,
@@ -489,7 +506,7 @@ export function lethalHit(
   const hp = (world.exists(dst) ? world.get(dst, Health)?.hp : undefined) ?? 0;
   const certain = hp > 0 && hasOneHit(world, src) && world.get(dst, Faction)?.id === 'monster';
   const miss = certain ? false : outcome.miss;
-  const full = exposedDamage(ctx, dst, outcome.dmg);
+  const full = takenDamage(ctx, dst, outcome.dmg);
   const dmg = certain ? Math.max(full, hp + shieldOf(ctx, dst).shield) : full;
   const absorbed = miss ? 0 : soakOf(ctx, dst, dmg);
   const killed = !miss && dmg - absorbed >= hp && !isEndless(world, dst);

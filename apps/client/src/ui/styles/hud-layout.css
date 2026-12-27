@@ -40,6 +40,15 @@
   --topright-bottom: 44px;
 }
 
+/* P1: the line about the tide under the name of the place (nav.css: 14 px and the gap of 3 px). */
+.screen--world:has(.nav-minimap__tide:not([hidden])) {
+  --topright-bottom: 267px;
+}
+
+.screen--world:has(.nav-minimap--label-only .nav-minimap__tide:not([hidden])) {
+  --topright-bottom: 61px;
+}
+
 .hud__topleft {
   position: absolute;
   top: 12px;
@@ -532,6 +541,11 @@ html.is-touch .screen--world[data-status-box='off'] {
 
 html.is-touch .screen--world:not(:has(.nav-minimap--label-only)) {
   --topright-bottom: 256px;
+}
+
+html.is-touch
+  .screen--world:not(:has(.nav-minimap--label-only)):has(.nav-minimap__tide:not([hidden])) {
+  --topright-bottom: 273px;
 }
 
 @media (orientation: portrait) {

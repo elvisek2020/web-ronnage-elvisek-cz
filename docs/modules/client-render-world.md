@@ -428,6 +428,10 @@ soubory, jedna síť. Drát o tom neví: klient ho pozná podle `templateId` v `
 - **Kontrola pohledem:** `?debug=photo&foes=ash_stoker,ash_master` ([client-photo-mode.md](client-photo-mode.md)).
 - Testy: `figures/{flight,person-mob-figure}.test.ts`, `voice/shouts.test.ts`, `features/people/feature.test.ts`, scéna `client-popelari`.
 
+## Tvorové s domem (P2)
+
+Krabi v kbelících, Pan domácí a jejich odchod: `figures/tenant-figure.ts` a `figures/roofs.ts`, popis [client-shoals.md](client-shoals.md). Bdělí jsou lidé jako Popeláři, jen se šálou, lucernou, bidlem nebo pytlem a místo do kouře utíkají do mlhy.
+
 ## Lidé (M6)
 
 Postavy, se kterými se mluví, jsou statický obsah buildu (`__NPC_GUIDE__`), ne entity ze stavu. Vrstva
@@ -772,6 +776,9 @@ a vody), ne geometrie.
 
 ## Jižní pobřeží (M6.3 §3.3, §3.4, §16)
 
+Zóna s přílivem (P1): hladinu moře dává obsah místo středu břehů (`createTerrainHeights({seaLevelM})`), a když jsou oba boční okraje zóny aspoň 256 m vodou
+(`seaSidesOf`), moře sahá i na západ a východ, prstenec tam klesá pod vodu a ostrovy s jehlami stojí o 256 a 120 m blíž. Podrobnosti [client-tide.md](client-tide.md).
+
 Zóna sahá do z 1536 m a na jihu se otevírá do moře. Kód čte rozměry i otevřené moře ze scény, nikdy
 z konstanty; mapa bez moře se kreslí jako dřív.
 
@@ -807,7 +814,8 @@ z konstanty; mapa bez moře se kreslí jako dřív.
 - **Uvnitř zóny** kreslí moře bloky vody s atributem `waterSea`, za okrajem `sea.ts` **týmž shaderem**
   a se stejnými hodnotami na hraně, takže šev není vidět. Shader: dlouhé vlnění, vlnky slábnoucí
   s velikostí pixelu, tyrkysová mělčina → modrá hloubka, příboj a krajka pěny jen u pláží, čepice na
-  volné vodě, tmavé moře v noci. Dál než 20 m od břehu je moře neprůhledné.
+  volné vodě, tmavé moře v noci. Dál než 20 m od břehu je moře neprůhledné,
+  u nábřeží a mol hned od zdi (`harbourGlsl`, podle podílu pláže, který se rozmazává na 7 m).
 - **Obzor:** za jasna si moře drží vlastní barvu i v oparu (bere jen 42 % mlhy a na obzoru 46 % barvy oblohy, postupně od 430 m),
   takže je vidět čistá modrá linka; v dešti a mlze splyne s oblohou jako dřív (`SEA_FOG_GLSL`). Poslední
   metry před dohledem kamery se vždy rozplynou.
@@ -830,7 +838,7 @@ z konstanty; mapa bez moře se kreslí jako dřív.
   stlačit (`seaSoft`), jinak celé ranní moře září a bloom zalije obraz.
 - **Dno:** pod mořem neplatí korýtko potoka −0,6 m (`flattenSeaBed`), do ~13 m od pláže je dno písčité.
   Molo (`boardwalk`) nemá vodu přes prkna.
-- **Nízká kvalita:** prostá hladina je od 22 m od břehu neprůhledná a do 60 m tmavne (`createPlainWaterMaterial`
+- **Nízká kvalita:** prostá hladina je od 22 m od břehu a u zdí přístavu neprůhledná a do 60 m tmavne (`createPlainWaterMaterial`
   s `sea`). Vnější moře je u hrany stejné a sahá 1,5 m pod vnitřní, takže tam není mezera ani dvojitá vrstva
   (dřív světlá čára za městem). V noci má voda 27 % světla a kreslí se odlesky lamp (`low-streaks.ts`). Ostrovy ne.
 

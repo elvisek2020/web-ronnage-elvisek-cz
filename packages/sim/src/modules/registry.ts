@@ -12,6 +12,7 @@ import { eventsModule } from './events';
 import { gmModule } from './gm';
 import { hazardsModule } from './hazards';
 import { inventoryModule } from './inventory';
+import { lampsModule } from './lamps';
 import { locomotionModule } from './locomotion';
 import { lootModule } from './loot';
 import { marksModule } from './marks';
@@ -25,6 +26,7 @@ import { shopModule } from './shop';
 import { skillsModule } from './skills';
 import { spatialModule } from './spatial';
 import { spawnModule } from './spawn';
+import { tideModule } from './tide';
 import { travelModule } from './travel';
 import { vitalsModule } from './vitals';
 
@@ -75,6 +77,10 @@ export const GAME_MODULES: readonly GameModule[] = [
   encountersModule,
   // R3 (ADR 0093): the answer of a character and the buttons it changes; `skills` needs it.
   branchesModule,
+  // P1 (ADR 0095): the sea that comes and goes; needs npc (the world time), resolves last (ties by id).
+  tideModule,
+  // P3: lamps anybody may light; resolves right after spawn (ties by id), so `ai` and `quests` may ask it.
+  lampsModule,
   // R3: the question at the lamp; needs quests (right before shop by id).
   answersModule,
 ];

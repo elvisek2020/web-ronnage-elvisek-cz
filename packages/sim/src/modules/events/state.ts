@@ -61,6 +61,8 @@ export interface StepRun {
   /** `defend`: creatures at the target, and since when there are enough of them. */
   atTarget: number;
   breachSinceMs: number | null;
+  /** P5 (`until`): the tide whose moment ends the step, null = the sea has nothing to do with it. */
+  readonly seaTide: number | null;
   /** The answer `events.chain_saved` the ended step waits for. */
   save: { id: number; giveUpAtMs: number } | null;
   /** The rewards are planned (only then the next step may come). */
@@ -81,6 +83,8 @@ export interface Run {
   mobsOf: (ctx: SimContext, wave: number) => QueuedMob[];
   /** Set exactly in the slot `chain`. */
   step: StepRun | null;
+  /** P5: the last wave comes again and again until the run is ended by something else. */
+  repeats: boolean;
   /** Never `ended` (an ended run is dropped: its slot is null). */
   phase: Exclude<EventPhase, 'ended'>;
   /** announced → first wave, running → time limit, success/failure → end of the result display. */

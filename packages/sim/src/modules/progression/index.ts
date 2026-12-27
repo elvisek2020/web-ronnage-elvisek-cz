@@ -8,6 +8,7 @@ import { z } from 'zod';
 import type { GameModule } from '../../core';
 import './events';
 import { Experience, Level, StatSheet } from './components';
+import { Fighters } from './fighters';
 import { subscribeProgression } from './subscriptions';
 
 export { Experience, Level, StatSheet } from './components';
@@ -23,6 +24,7 @@ export {
   type GrantResult,
   type ProgressSnapshot,
 } from './api';
+export { fightersOf } from './fighters'; // P3
 export { PROGRESSION_MODULE_ID } from './types';
 
 export const progressionModule: GameModule = {
@@ -38,7 +40,7 @@ export const progressionModule: GameModule = {
       combat: BalanceSchema.shape.combat,
     }),
   },
-  components: [Level, Experience, StatSheet],
+  components: [Level, Experience, StatSheet, Fighters],
   commands: [],
   systems: [],
   subscribe: subscribeProgression,

@@ -211,7 +211,7 @@ describe.skipIf(!url)('quests on PostgreSQL', () => {
         ['cli', 'not_active', false],
       ]);
       expect(await admin.show('00000000-0000-4000-8000-000000000000')).toBeNull();
-    }, 60_000);
+    });
   });
 
   describe('a room on PostgreSQL', () => {
@@ -287,7 +287,7 @@ describe.skipIf(!url)('quests on PostgreSQL', () => {
         failSaves = false;
         await harness.colyseus.shutdown();
       }
-    }, 30_000);
+    });
 
     it('leaves in the middle of the transaction and is back at once: XP once', async () => {
       const character = await newCharacter();
@@ -307,6 +307,6 @@ describe.skipIf(!url)('quests on PostgreSQL', () => {
         applyDelayMs = 0;
         await harness.colyseus.shutdown();
       }
-    }, 30_000);
+    });
   });
 });

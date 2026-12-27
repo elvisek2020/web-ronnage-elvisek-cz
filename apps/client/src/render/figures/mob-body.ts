@@ -1,4 +1,5 @@
 /** What `render/mobs.ts` draws a creature with: a model of its own (`CreatureFigure`) or a dressed person (`PersonMobFigure`, R2.2). */
+import type { FxMoment } from '@ronnage/content-schema';
 import type { Group } from 'three';
 import type { Beaten, FlightPose } from './flight';
 
@@ -7,6 +8,8 @@ export interface Smoke {
   readonly dx: number;
   readonly dz: number;
   readonly afterS: number;
+  /** P2: another look than the smoke of the Popeláři. */
+  readonly look?: FxMoment;
 }
 
 /** The body of a person that ran off: where it is drawn now, from where the server has it. */
@@ -54,4 +57,9 @@ export interface MobBody {
   /** R2.4: it went out where it stood, nothing of it is left. */
   readonly out?: boolean;
   readonly smoke?: Smoke | null;
+
+  // --- P3: only what is as big as a hut --------------------------------------------------------------
+  /** It is gone for the server; true = it still sinks into the sand and says with `left` when it is done. */
+  leave?(nowMs: number): boolean;
+  left?(nowMs: number): boolean;
 }

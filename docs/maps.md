@@ -5,14 +5,15 @@ Mapa zóny je soubor ve formátu [Tiled](https://www.mapeditor.org/) JSON (`.tmj
 `map:` (např. `content/zones/greenhollow.yaml` → `map: map.greenhollow`). Rozhodnutí a důvody:
 [ADR 0007](adr/0007-map-movement-aoi.md), technická specifikace: [M2 §4](milestones/M2.md).
 
-Jediná mapa je **Lipovské pomezí** (`zone.greenhollow`, od M6.3 **1024 × 1536 m**, id zóny se
-nezměnilo; do M6.2 to byl severní blok 1024 × 1024 m, který je zmrazený). V severozápadním rohu (x 0–256, z 0–256) leží beze změny původní **Zelená úžlabina**:
+Jediná mapa je **Lipovské pomezí** (`zone.greenhollow`, od P1 **1024 × 2048 m**, id zóny se
+nezměnilo; předtím od M6.3 1024 × 1536 m; do M6.2 to byl severní blok 1024 × 1024 m, který je zmrazený). V severozápadním rohu (x 0–256, z 0–256) leží beze změny původní **Zelená úžlabina**:
 opevněné městečko s tržištěm a východní bránou, potok s mostem a (od M4.2) brodem, začátečnická
 Medová louka severně od městečka, lesní úžlabina s mýtinou (SV), kamenitý svah (JV) a západní louka
 s ohradou. Kolem ní je devět nových regionů (úrovně 5–20) s hřbety a průsmyky, třemi řekami,
 jezerem, osadami, orientačními body a cestovními kameny, viz [Rozvržení M6.2](#rozvržení-m62)
 a bibli světa [docs/world/greenhollow-world.md](world/greenhollow-world.md). Jižně od z 1024 leží od
-M6.3 pobřeží s přístavním městem **Kotvín**, viz [Pobřeží M6.3](#pobřeží-m63).
+M6.3 pobřeží s přístavním městem **Kotvín**, viz [Pobřeží M6.3](#pobřeží-m63), a jižně od z 1536 moře s mělčinami, které při odlivu
+vysychají, viz [Odlivové mělčiny P1](#odlivové-mělčiny-p1). **2048 m je konec drátu**, zóna už bez nového protokolu neporoste.
 
 ## Jak mapa vzniká
 
@@ -53,7 +54,7 @@ npx --yes pnpm@12.30.1 content:build         # zkompilovaná mapa v content/dist
 ## Souřadnice a mřížka
 
 - Jedna dlaždice = jedna navigační buňka **0,5 × 0,5 m** (vlastnost mapy `cell_size_m` musí být
-  `0.5`). Zóna 1024 × 1536 m má 2048 × 3072 dlaždic (úžlabina zabírá prvních 512 × 512,
+  `0.5`). Zóna 1024 × 2048 m má 2048 × 4096 dlaždic (úžlabina zabírá prvních 512 × 512,
   zmrazený sever prvních 2048 řádků). Počet
   dlaždic musí být sudý (zóny mají celé metry).
 - Dlaždice má v editoru 16 × 16 px, tedy **32 px = 1 m**. Metry = pixely / 16 × 0,5.
@@ -105,7 +106,8 @@ Vložený (embedded) tileset, jedna dlaždice na typ povrchu. Typ určuje **vlas
 `cobble` (dlažba), `water` (voda), `rock` (skála), `bridge` (most), `ford` (brod, M4.2) a od M6.2
 `sand` (písek, pláže, břehy, štěrkové krajnice cest), `mud` (bahno), `heath` (vřes), `boardwalk`
 (povalový chodník a mola, průchozí i nad vodou), `ash` (popel), `ember` (žhavá puklina, od M4.17
-průchozí) a `snow` (sníh na štítech, vždy neprůchozí). Typy se přidávají jen na konec (id
+průchozí) a `snow` (sníh na štítech, vždy neprůchozí). Od P1 `tideflat` (mokrý písek mělčin) a `gully` (stružka), obojí vždy
+průchozí: co na nich dělá voda, říká zkompilovaná vrstva `map.tide` ([tide.md](modules/tide.md)), ne druh povrchu. Typy se přidávají jen na konec (id
 dlaždice = pořadí). Externí tilesety (`.tsx`) import odmítne.
 
 ### Kolize
@@ -165,13 +167,14 @@ povrch pod ní a 1,5 m kolem je skála a místo musí být volné, jinak generá
 jeho čelo. V každé osadě (`areas` druhu `town`) stojí právě jeden. Generátor je staví **úplně nakonec** (`FAME_TOTEMS` v `tools/map-gen/src/totems.ts`), takže se nepohne žádná jiná
 rekvizita, buňka ani náhoda; zavře jen 2 × 2 buňky pod sloupem v obou plátnech starého kraje a skončí chybou, když kolem není 1,8 m volné a dosažitelné země.
 
-| Osada          | Místo      | Osada       | Místo       |
-| -------------- | ---------- | ----------- | ----------- |
-| Lipovec        | (74, 143)  | Olšiny      | (73, 807)   |
-| Rákosná        | (397, 401) | Kotvín      | (513, 1296) |
-| Sedlo          | (798, 418) | Solničky    | (173, 1239) |
-| Tábor u Hlásky | (833, 745) | Podmajáčí   | (790, 1364) |
-| Smolná huť     | (474, 122) | Rákosná jih | (474, 594)  |
+| Osada          | Místo       | Osada       | Místo       |
+| -------------- | ----------- | ----------- | ----------- |
+| Lipovec        | (74, 143)   | Olšiny      | (73, 807)   |
+| Rákosná        | (397, 401)  | Kotvín      | (513, 1296) |
+| Sedlo          | (798, 418)  | Solničky    | (173, 1239) |
+| Tábor u Hlásky | (833, 745)  | Podmajáčí   | (790, 1364) |
+| Smolná huť     | (474, 122)  | Rákosná jih | (474, 594)  |
+| Brodec (P1)    | (457, 1665) |             |             |
 
 Nová osada = nový řádek; odstupy od lidí, kamenů, bodů oživení, úkolů, cest, ukazatelů a lamp hlídá `totems.test.ts`, ten také ověří, že starý kraj je bez těch čtyř
 buněk na totem bajtově stejný jako ve vydání 20261224.0700 (od R2.2 navíc s tábory Popelářů a od R2.4 s otevřeným vrcholem Hlásky; vozy skladu z R2.3 a starou lampu z R3 si test otevře s nimi).
@@ -299,7 +302,7 @@ zemi; odstup od lidí, zastávek chodců, cest a brány hlídá `camp-store.test
   spawnu a aspoň 60 % kruhu tvoří dosažitelné průchozí buňky (část mimo mapu se počítá jako
   neprůchozí). Okraj kruhu mírumilovných mobů je aspoň 4 m od osady a 10 m od cestovního kamene
   a bodu oživení, u agresivních aspoň 25 m od obojího a 80 m od městečka se spawnem zóny. Součet
-  `count` všech spawnů zóny (a jeden za každé doupě) je nejvýš 1 490 (M6.4; M4.18 1 200, M6.3 760). Okraj kruhu agresivních mobů je aspoň 18 m
+  `count` všech spawnů zóny (a jeden za každé doupě) je nejvýš 1 720 (T2; M6.4 1 490, M4.18 1 200, M6.3 760). Okraj kruhu agresivních mobů je aspoň 18 m
   od každé cesty (pravidlo 9). Stejná pravidla platí pro doupě vzácného moba (`rare.lair`, `docs/modules/spawn.md`);
 - (M6.2) mimo zónu smí stát jen `waterfall`; výškové pole má rozměr mapy (vzorky na rozích buněk).
 
@@ -466,7 +469,7 @@ svět: bible, [kapitola 17](world/greenhollow-world.md). Souřadnice v metrech, 
 | `south-layout.ts`   | plán krajiny: cesty, řeka, pobřeží, pole, sady, aleje, kopce, skála majáku, oblasti a kruhy mobů, ukazatele |
 | `south-town.ts`     | plán města: ulice, domy, hradby, brány, věže, mola, stánky, lodě, body pro postavy a úkoly                  |
 | `south-shape.ts`    | přirozené okraje čar plánu: pobřeží, paty hor, vlnění řeky (sdílí je výšky i malíři)                        |
-| `south-heights.ts`  | výškové pole 257 × 385                                                                                      |
+| `south-heights.ts`  | výškové pole 257 × 513 (od P1)                                                                              |
 | `south-land.ts`     | malování krajiny, cest, polí a míst za hradbami                                                             |
 | `south.ts`          | vstup `extendSouth`, stavby města, orientační body, pravidlo sklonu, rozptyl, kapsy a kontroly              |
 | `south-dressing.ts` | drobné rekvizity města: lampy, zahrady, dvorky, přístav, šňůry s prádlem                                    |
@@ -544,7 +547,7 @@ Specifikace: [M6.4](milestones/M6.4.md), rozhodnutí: [ADR 0080](adr/0080-hills-
   Popelný kotel také (`craterFactor`). Výšky držte pod 16 m na 80 m hřbetu, jinak se hřbet zavře. Průsmyky: Slaná brána (133, 1024), Kupecká soutěska (500, 1024), Popelný průsmyk (831, 1024).
 - **Hranice krajů** (`join-land.ts`): jazyky a ostrůvky v pásmu `JOIN_BAND_Z` 932–1160 podle `JOIN_LINE`, kolem skupin tvorů uhýbá (`HOMES`; novou skupinu u hranice tam zapište). `join.test.ts` hlídá rozpětí aspoň
   120 m, žádný vodorovný úsek přes 40 m a žádných 200 m šířky v pásu 30 m. Kapsa, která přesahuje přes z 1024, se zavírá až nad celou zónou (`south.ts blockPockets`).
-- **Slaniska** (`west-tides.ts`): blátivá koryta přílivu (`TIDEWAYS`) se brodí, dvě ústí u (150, 1476) a (285, 1444) jsou moře. Podle vzdálenosti od koryt se kreslí mokrý písek, solná
+- **Slaniska** (`west-tides.ts`): blátivá koryta přílivu (`TIDEWAYS`) se brodí, ústí u (150, 1476) je moře, druhé u (285, 1444) je od P1 mokrý písek. Podle vzdálenosti od koryt se kreslí mokrý písek, solná
   krusta a slaná louka, na vrších nad 1,7 m jen písek a tráva. U vraku leží naváté dno (`westBed`). Trup vraku zavírá `WRECK_HULL`, změřený na nakreslené lodi.
 - **Vraní útesy**: čtyři čedičové stupně (`BASALT_STEPS`), Libušin tábor (`CLIFF_CAMP`), spálená zem Bouřného tura (`STORM_GROUND`, 18 m bez překážek).
 - **Brod přes Stříbrnici** (`STRIBRNICE_FORD`, asi (646, 1186)): mezi vodopádem a mostem Zářečí nebylo 240 m kudy přejít.
@@ -565,6 +568,46 @@ klesá k nízkým ramenům u Kotelní průrvy, ven padá v žebrech a kolem paty
   a do 48 m od středu není vnitřní stěna vyšší než dřív, aby kamera na dně měla svoje místo.
 - **Větší už být nemůže** bez zavírání země: tvorové žijí od paty jen pár metrů (skupina u (926, 971) už od 64 m). Kdo by chtěl patu posunout, musí je nejdřív přestěhovat.
 - Výklenek lávového srdce (`VOLCANO.heart`) a jeho jezírko (`VOLCANO_LOOK.heart` v `@ronnage/shared`) patří k sobě.
+
+## Odlivové mělčiny P1
+
+Specifikace: [T1](milestones/T1.md), rozhodnutí: [ADR 0095](adr/0095-the-sea-has-a-clock.md), co dělá voda: [tide.md](modules/tide.md). Dno moře jižně od Slanisek mezi z 1415 a 2030:
+14 ha mělčin, 4,5 ha dun a osada Brodec, 1,3 ha stružek a 1 ha hřbetů. **Žádná buňka se s vodou nemění**, příliv jen zdržuje a nese.
+
+| Soubor           | Obsah                                                                                                                                                             |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tide-shape.ts`  | tvar: obrys, zálivy, duny (`TIDE_BANKS`), hřbety, stružky, řetěz a Nádech; `tideShape(seed).at(x, z)` řekne výšku a druh povrchu                                  |
+| `tide-layout.ts` | co kde stojí: domy, molo, lodě, trupy, kameny, lidé, konce převozu, místa nálezů a police                                                                         |
+| `tide-plan.ts`   | kdo tu žije a co tu leží (T2): kruhy spawnů, body úkolů, druhé místo Kašpara; generátor jen ověří, že je tam volno, a `south-people.test.ts` je porovná s obsahem |
+| `vigil-camps.ts` | tři tábory Bdělých na Dlouhé kose (T2), stejný vzor jako tábory Popelářů: dvojice, stany, dřevo, které nikdo nezapálil                                            |
+| `tide.ts`        | malíř (`paintTide`, `dressTide`, `openPier`) a výšky (`tideBed`); `TIDE_STANDS` = co je pevné a nemá rekvizitu, protože to kreslí klient z čísel zóny             |
+
+| Povrch  | Druh            | Výška (m)      | Příliv (−0,3)      |
+| ------- | --------------- | -------------- | ------------------ |
+| duna    | `sand`, `grass` | −0,1 až 2,6    | sucho, ostrov      |
+| hřbet   | `sand`          | −0,42          | 12 cm, běží se dál |
+| mělčina | `tideflat`      | −0,63 až −0,77 | 40 cm, zdržuje     |
+| stružka | `gully`         | −0,93          | 63 cm, nese        |
+| Nádech  | `water`         | až −7          | zavřený vždy       |
+
+- **Kreslí se jen tam, kde bylo otevřené moře.** Ze staré mapy se změnilo 1,5 ha moře mezi z 1415 a 1536 a dvanáct buněk pláže pod prvním článkem; `coast-frozen.test.ts` to hlídá otiskem
+  z 1024–1536 a `beforeTide` (`solid-testing.ts`) umí moře vrátit, takže `rim-hills.test.ts` dál srovnává celou starou zónu s vydáním 20261226.1030.
+- **Čáry stružek a řetězu** stojí v obsahu (`zone.tide`) i v `tide-shape.ts`, `tide.test.ts` je drží stejné. Křivku počítá `smoothLine` a články `chainLinksOf` z `@ronnage/shared`, tedy totéž, co kreslí
+  klient. Pevné jsou jen články `stands`: každý druhý článek stojí a z nich každý třetí spadl, jinak by byl řetěz plot (při 565 přechodech klávesami se nesmí vzdát víc než 2 %).
+- **Hřbet má přednost před stružkou.** Tři hřbety kříží stružky (u (230, 1760), (356, 1884) a (492, 1738)): běží se po nich i za přílivu a prkno přes ně voda přenese.
+- **Výšky jsou po 4 m**, proto má zkompilovaná vrstva `map.tide` jiný okraj než namalovaný povrch (asi desetina `tideflat` je suchá). Kdo mění výšky, spustí `tide.test.ts`.
+- **Břeh se na ostro neláme:** duna u kraje mělčin vyběhne jako pláž (`ease(0, 6 + 7 · výška)`), dno Nádechu klesá o 0,27 m na metr (nad dnem strmějším než 0,45 klient vodu nenakreslí). Obrys má tři oktávy šumu a zálivy (`DEEPS`), žádná rovná hrana.
+- **Molo Brodce** je jako mola Kotvína: 6 m prken, metr zavřené paty s dřevěnou hranou. Se 4 m klávesami od návsi většina cest minula. Hrany začínají až u vody (x 492), jinak by
+  vedle mola vznikl kout pláže, ve kterém se uvázne. Prostředek (z 1656) a konec (x 508) leží na vzorcích výšek.
+- **Rekvizity mělčin jsou v mapě poslední** (za vrcholem Hlásky, totem Brodce úplně poslední), takže se žádné starší nezměnilo pořadí. Loď je pevná, jen když leží na písku (`BOAT_SIZES`).
+- **Biom `tide_flats`** mají všechny bloky od z 1536 a severněji bloky, kde mělčina převažuje, tedy až k pláži pod Bludicí. Oblast `tide_flats` začíná na z 1536. Nic se tu nerozptyluje.
+- **Přesun člověka, kamene nebo konce převozu:** obsah zóny, `tide-layout.ts`, `pnpm map:generate`. **Přesun tvorů a věcí úkolů:** obsah a `tide-plan.ts`, mapa se nezmění; test řekne, co nesedí.
+- **Tvorové (T2):** 219 v 49 skupinách a 6 dvojicích, v celé zóně 1 716 (`MAX_ZONE_MOBS` 1 720). Nejvýš 15 % mělčin nemá nikoho do 32 m (`shoal-creatures.test.ts`), proto má mírumilovná skupina 4 a
+  poloměr až 12 m. Kdo útočí, má střed skupiny aspoň 27 m od řetězu i stružek, takže podél řetězu projde i postava 4. úrovně bez rány. Mezi Bludicí a první dunou (z pod 1536, ještě Slaniska
+  pro úrovně 14–16) žijí krabi ze Slanisek, ne z mělčin.
+- **Tábory Bdělých** leží 52 m od sebe a dvojice v táboře 13 m: při prvním návrhu (20 m) stál ten, kdo šel k jedné dvojici zvenku, už v dalším táboře a prohrál dvě rvačky ze tří.
+- Generátor běží asi 14 s (i s mělčinami rychleji než před nimi). Vzdálenost k obrysu se ptá pro milion buněk: čáry mají kolem úseků krabice (`trackOf`), a v horkých smyčkách se nesmí vytvářet funkce
+  (`tsx` každou pojmenuje a to stálo pět vteřin).
 
 ## Pevné body, na které spoléhají testy
 

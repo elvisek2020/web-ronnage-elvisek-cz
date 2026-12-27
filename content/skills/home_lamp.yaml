@@ -1,0 +1,17 @@
+# Mark of mob.landlord_at_home (P3), everybody's own: the lamp of the cabin in one line.
+id: skill.home_lamp
+name_key: skill.home_lamp.name
+desc_key: skill.home_lamp.desc
+icon: burst
+vfx: arcane
+level_required: 1
+mp_cost: 0
+cooldown_s: 0
+cast_time_s: 2
+range_m: 40
+target: enemy
+ground:
+  shape: { kind: line, len: 24, w: 4 }
+  at: self
+effects:
+  - { kind: damage, school: magic, power: 0, scaling: 0, hp_share: 0.26 }

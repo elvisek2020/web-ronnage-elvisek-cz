@@ -1331,6 +1331,10 @@ function blockPockets(ctx: Ctx): number {
   return count;
 }
 
+const SIDES = [-1, 1, -COLS, COLS] as const;
+/** One queue for every flood. */
+let floodQueue = new Int32Array(0);
+
 /** Marks every open cell connected with `start` (in `reached`, when given). */
 export function floodFrom(
   canvas: Canvas,
@@ -1338,7 +1342,9 @@ export function floodFrom(
   reached: Uint8Array = new Uint8Array(canvas.blocked.length),
 ): Uint8Array {
   if (start < 0 || canvas.blocked[start]) return reached;
-  const queue = new Int32Array(canvas.blocked.length);
+  if (floodQueue.length < canvas.blocked.length) floodQueue = new Int32Array(canvas.blocked.length);
+  const queue = floodQueue;
+  const { blocked } = canvas;
   let head = 0;
   let tail = 0;
   queue[tail++] = start;
@@ -1346,16 +1352,14 @@ export function floodFrom(
   while (head < tail) {
     const index = queue[head++] as number;
     const col = index % COLS;
-    const visit = (next: number) => {
-      if (reached[next] === 0 && canvas.blocked[next] === 0) {
-        reached[next] = 1;
-        queue[tail++] = next;
-      }
-    };
-    if (col > 0) visit(index - 1);
-    if (col < COLS - 1) visit(index + 1);
-    if (index >= COLS) visit(index - COLS);
-    if (index < COLS * (canvas.rows - 1)) visit(index + COLS);
+    // No closure in here: this runs for every open cell of the zone, a dozen times.
+    for (let side = 0; side < 4; side++) {
+      const next = index + (SIDES[side] as number);
+      if ((side === 0 && col === 0) || (side === 1 && col === COLS - 1)) continue;
+      if (next < 0 || next >= blocked.length || reached[next] || blocked[next]) continue;
+      reached[next] = 1;
+      queue[tail++] = next;
+    }
   }
   return reached;
 }

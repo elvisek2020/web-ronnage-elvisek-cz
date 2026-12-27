@@ -65,7 +65,7 @@ Příkazy se zpracují před první fází ticku; příkaz zařazený během kro
 podle fáze, `order`, pořadí modulů (`dependsOn`, shoda podle id). Současné pořadí, na kterém moduly
 závisí:
 
-- `pre_update`: `spawn.respawn` 0, `ai.think` 10, `encounters.lead` 12, `events.run` 15, `locomotion.unlock` 20;
+- `pre_update`: `spawn.respawn` 0, `lamps.burn` 9, `ai.think` 10, `encounters.lead` 12, `events.run` 15, `tide.water` 19, `locomotion.unlock` 20;
 - `update`: `movement.advance` 0, `movement.steer` 1, `movement.route` 2, `combat.update` 10, `skills.approach` 12, `skills.cast` 15, `marks.watch`, `marks.patches` a `skills.traps` 16, `skills.step_aside` 17,
   `inventory.resume_deferred` 19, `effects.update` a `loot.approach` 20, `quests.process` 20,5, `loot.auto_pickup` 21,
   `npc.approach` 22, `npc.leash` 23, `npc.walk` 24, `hazards.burn` 30, `travel.channel` 50, `quests.use` 51;
@@ -124,9 +124,9 @@ Ověření běhu:
   `sit_consistent`, `skill_approach_valid`, `loot_lifetime`, `quest_log_valid`, `quest_paid_once`, součet ledgeru.
 - `pnpm e2e -- <scénář>` – `m1` (výchozí), `m2`–`m4`, `verify`, `reset`, `report`, `play`, `look`,
   `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `raid` (odměna z celého nájezdu, asi 3 min, jen samostatně), `bots` (boti serveru, asi 6 min, jen samostatně, profil `bots`), `delete` (mazání postav), `admin`
-  (správcovské menu, hlášení chyb, ban ze hry), `world`, `shop` (rozhovor a obchod), `chest` (truhly, dvě postavy jednoho účtu), `quest` (úkoly a zakázky), `town` (Kotvín), `wilds` (žhavá země a hon na vzácné zvíře, asi 2 min), `ashfolk` (tábory Popelářů a začátek 7. kapitoly, asi 5 min), `chain` (cvičný oheň: řetěz událostí z CLI, asi 1 min), `summit` (vrchol Hlásky a konec 7. kapitoly, asi 75 s), `answers` (půjčená odpověď R3), `settings` (nastavení v účtu), `fame` (síň slávy), `maintenance` (odpojí všechny, proto běží
+  (správcovské menu, hlášení chyb, ban ze hry), `world`, `shop` (rozhovor a obchod), `chest` (truhly, dvě postavy jednoho účtu), `quest` (úkoly a zakázky), `town` (Kotvín), `wilds` (žhavá země a hon na vzácné zvíře, asi 2 min), `ashfolk` (tábory Popelářů a začátek 7. kapitoly, asi 5 min), `chain` (cvičný oheň: řetěz událostí z CLI, asi 1 min), `summit` (vrchol Hlásky a konec 7. kapitoly, asi 75 s), `answers` (půjčená odpověď R3), `tide` (moře s posunutými hodinami), `shoals` (kdo žije na mělčinách, asi 3 min, s posunutým časem 6), `settings` (nastavení v účtu), `fame` (síň slávy), `maintenance` (odpojí všechny, proto běží
   poslední); `game` = verify, reset, report, m1–m4, play, look, nav, steer, chat, rest, loot, skills,
-  events, settings, fame, delete, admin, world, shop, chest, quest, town, wilds, ashfolk, chain, summit, answers, maintenance (v tomto pořadí);
+  events, settings, fame, delete, admin, world, shop, chest, quest, town, wilds, ashfolk, chain, summit, answers, tide, shoals, maintenance (v tomto pořadí);
   `shell`, `entrypoint`, `assets` (jen doručení assetů přes nginx), `manifest` (každý soubor
   z `content/assets.yaml` beze změny a v rozpočtu); `all` = `game` + nginx, assety, manifest a shell.
   Scénáře s operátorským CLI (`chat`, `events`, `admin`, `shop`, `chest`, `quest`, `town`, `wilds`, `ashfolk`, `chain`, `summit`, `maintenance`) potřebují
@@ -152,7 +152,7 @@ Operátorské CLI (`pnpm --filter @ronnage/server <jméno>`, v produkci
 - `maintenance` – `announce --in <45s|10m|1h30m> [--reason update|fix|database|hardware]`, `cancel`,
   `status`, `history [--limit N]`.
 - `events` – `status`, `start <eventId> [--wait S]`, `stop [<eventId>]` (bez id nejdřív invaze, pak řetěz), `xp <násobek|off>`, `history [--limit N]`
-  (fronta `event_request`; `status` čte `EVENTS_*` ze svého prostředí).
+  (fronta `event_request`; `status` čte `EVENTS_*` a `WORLD_CLOCK_OFFSET_S` ze svého prostředí, u řetězu s mořem řekne, kdy se otevře okno).
 - `quests` – `show <postava>`, `abandon <postava> <quest.id>` (jen mimo hru, auditováno). Hotový úkol znovu
   neotevře žádný příkaz.
 - `telemetry` – `heat [--zone id] [--since 7d] [--until ISO] [--bbox x0,z0,x1,z1]
@@ -177,7 +177,7 @@ proti `docker compose up -d postgres`; v CI je spouští job `db-tests`.
 - protokol **v11** (`PROTOCOL_VERSION`, `packages/protocol/src/version.ts`),
 - formát obsahu **13** (`CONTENT_FORMAT_VERSION`, `packages/content-schema/src/bundle.ts`),
 - nastavení klienta **verze 8** (`SETTINGS_VERSION`, klíč `ronnage.settings.v1`),
-- poslední migrace **`0021_r3_answers`** (`apps/server/drizzle`).
+- poslední migrace **`0022_p1_tide_finds`** (`apps/server/drizzle`).
 
 Co z toho už běží v produkci, říká úvod `README.md`.
 
@@ -246,6 +246,9 @@ aggressive, targetId, rare, casting, castMs, eventMob`. `targetId` = cíl auto-�
   a `reconnect`. Klient se připojuje na `` `${location.origin}/ws` `` a volá
   `` `${location.origin}/api/…` ``.
 - Server tiká 10 Hz (`TICK_RATE_HZ`).
+- **Hlídač spojení** (`rooms/connection-guard.ts`, `docs/modules/host.md`): spojení, na které čeká víc než 4 MB paměti, které do 10 s nepotvrdí vstup nebo pošle `ROOM_REQUEST` či `ROOM_DATA_BYTES`,
+  server ukončí jako obyčejný výpadek. Kdo by tyto rámce (`room.request`, `sendBytes`) chtěl použít v klientovi, musí je nejdřív povolit a dát jim limit.
+  Websocket bez místnosti a `sessionId` v adrese odmítne `src/transport.ts` (400), nepřevzatý do 30 s ukončí.
 
 ### Pohyb, běh a sezení
 
@@ -269,7 +272,7 @@ Před změnou čti: ADR 0007, 0008, 0012, 0016 (běh), 0022 (WASD), 0025 (sezen�
   Převzetí postavy a začátek bojového setrvání cestu ukončí (`endOwnWalk`), obnovené spojení ne.
 - `unreachable` = cesta neexistuje; `busy` = došel férový rozpočet hledání (kredit uzlů na postavu +
   pojistka zóny na tick, ADR 0008, platí i pro trasu a úseky), zkus za chvíli; `too_far` = trasa nad
-  `max_length_m` (4 km, v praxi nikdy). Boj a AI: vzdušná čára nad 80 m `too_far`, delší cesta než limit
+  `max_length_m` (4,6 km, v praxi nikdy). Boj a AI: vzdušná čára nad 80 m `too_far`, delší cesta než limit
   `detour`. `partial` a limit 200 m platí už jen pro obsah bez `route`.
 - Klient po kliknutí jen ukáže značku a postavou hýbe **až po serverové `path`** (žádná předpověď po
   přímce).
@@ -406,7 +409,7 @@ Před změnou čti: ADR 0010, 0027 (inventář a ledger), 0028 a 0035 (kořist),
 Konec souboje je až klidné ohniště (`waitsForThings`), ne poslední rána; nebe, lem ohně i maják řídí `features/encounters`.
 
 - XP dostane ten, kdo moba dorazil (`spawn.mob_killed`), podle `killReward` s modifikátorem rozdílu
-  úrovní; strop úrovně `balance.xp_curve.max_level` 20, level-up (i o více úrovní) přepočte vlastnosti
+  úrovní; strop úrovně `balance.xp_curve.max_level` 23, level-up (i o více úrovní) přepočte vlastnosti
   a doplní HP/MP, postih XP za smrt je 0. XP vždy jen přes `progression.grantXp`.
 - S→C (jen vlastník, po spawnu a při změně) `progress {level, xp, xpToNext, sp}` (`xp` uvnitř úrovně,
   na stropu `xpToNext` 0), `stats {level, attributes {str, dex, con, int, wis, will}, maxHp, maxMp,
@@ -480,7 +483,7 @@ nejdřív „Step 0 result“ a výsledky stupňů; okna `M6-UI.md`).
 - NPC je **statický obsah, ne entita** (`npc.<jméno>`, umístění `zone.npcs`): bez stavu ve Schema, AOI
   a kolize. Rozhovor vede server (`NpcSession`): vyhodnotí podmínky a pošle uzel s viditelnými volbami.
 - **Kdo chodí (M6.5, ADR 0085, `docs/modules/walkers.md`), není entita:** jeho místo je funkce času světa a trasy z content-build (`walks.ts`). Vzdálenost
-  k člověku měř vždy přes `placeOf`, nikdy z `zone.npcs`. Přijatý klik ho zastaví v tomtéž ticku, nejdéle na 3 min (`walked_on`, `walking_on`). S→C `walkers`, `walker_state`.
+  k člověku měř vždy přes `placeFor(ctx, postava, npcId)` (kdo stojí jinde po příběhu, stojí tam jen pro toho, kdo ho dohrál; `placeOf` jen bez postavy), nikdy z `zone.npcs`. Přijatý klik ho zastaví v tomtéž ticku, nejdéle na 3 min (`walked_on`, `walking_on`). S→C `walkers`, `walker_state`.
   V klientovi se na místo ptej jen `WALKERS.placeOf` (`WalkerStore`), nikdy `x`/`z` z průvodce; nohy jdou podle ujitých metrů, obsah chodí 1,4 až 1,7 m/s.
   Chodí pět lidí (Květa s oslicí a obchodem, Bohouš s úkolem, Vilém, Tonka, Slávek): zastávka 8 m od každého stojícího, bez sukně, zástěry, hole a kopí.
 - C→S `npc_interact {npcId, seq?}` (3/s), `npc_choose {npcId, node, option}` (4/s), `npc_close {}` (2/s),
@@ -608,7 +611,7 @@ Před změnou čti: ADR 0051, `docs/modules/quests.md`, `client-quests.md`, `cli
 `docs/world/greenhollow-world.md` kapitoly 5.1 a 10.1 (příběh, hlasy, jak přidat úkol).
 
 - Obsah je nepovinná část `quests` (`content/quests/*.yaml`, texty `content/i18n/cs.quests.yaml`): pravidla
-  `rules.yaml`, 30 hlavních (7. a 8. kapitola jsou pro úroveň 20, bez XP) a 56 vedlejších úkolů, 36 zakázek na 7 tabulích, 35 předmětů ve světě. Nový úkol,
+  `rules.yaml`, 37 hlavních (7. a 8. kapitola jsou pro úroveň 20, bez XP, 9. vede od 20 do 23) a 72 vedlejších úkolů, 45 zakázek na 9 tabulích, 47 předmětů ve světě. Nový úkol,
   kapitola či tabule = další YAML bez kódu; `checkQuests` hlídá pravidla. Id úkolů se nepřejmenovávají.
   Nové spawny přidávej na konec `zone.spawns`, jinak se posune náhoda všech mobů. Kam úkol ukazuje, říká
   `hintToward` (`@ronnage/content-schema`): kde postava stojí, jinak první nápověda, nikdy „nejbližší místo“. Cíl za obloukem ukazuje na oblouk (`quests/quest-ways.ts`).
@@ -654,7 +657,8 @@ Před změnou čti: ADR 0051, `docs/modules/quests.md`, `client-quests.md`, `cli
 - Věnec za splněný úkol, kapitola a název oblasti sdílí jednu frontu (`moment-queue.ts`), nikdy dva naráz. Novou úroveň
   z odevzdání řekne věnec, ne oznámení. Ve frontě je i objev místa (jeho prostá cedule oblasti se zahodí). Poslední úkol 7. kapitoly
   má místo jejího pruhu vlastní list (`FINALES` v `ui/quests/completion.ts`). Odměna `quest_reward` nemá řádek „Získáno“.
-- Předmět úkolu je jen kresba klienta (pick id −500 − n, `questWorld.refOfPickId`): `F` (akce `pickup`) bere vlastní kořist → předmět úkolu
+- Co postava u předmětu úkolu viděla nebo slyšela, řekne hned po použití `quest_seen.<předmět>.<kolikátý bod>` (`features/seen`, `client-shoals.md`); předmět bez slov mlčí. Kdo mění text zadavatele, mění obojí.
+- Předmět úkolu je jen kresba klienta (pick id −500 − n, `questWorld.refOfPickId`): `F` (akce `pickup`) bere vlastní kořist → předmět úkolu, nález odlivu
   nebo oheň události na dosah → ohniště souboje → oblouk → člověka → totem síně slávy (5 m) nebo předmět či oheň s viditelným popiskem (12 m), co je blíž → ostatní kořist. Pořadí je `KEY_ORDER` (`host/parts.ts`), v boji u totemu platí výjimka z `client-fame.md`. Kontrola pohledem: `?debug=photo&quest=<předmět>&point=<n>`.
 
 ### Svět a cestování
@@ -662,13 +666,13 @@ Před změnou čti: ADR 0051, `docs/modules/quests.md`, `client-quests.md`, `cli
 Před změnou čti: ADR 0038–0041, 0052, 0060–0063, `docs/modules/discovery.md`, `travel.md`, `client-travel.md`,
 `client-world-map.md`, `docs/maps.md`, bible `docs/world/greenhollow-world.md`; milníky M6.2, M6.3, M4.17.
 
-- Jedna zóna `zone.greenhollow` („Lipovské pomezí“) 1024 × 1536 m (M6.3, od M6.4 pobřeží v celé šířce: Slaniska, Kotvínské luhy, Vraní útesy): nav 2048 × 3072 buněk po
-  0,5 m, scéna 1 m, biomy 8 m, výškové pole 257 × 385 po 4 m. Sever (z < 1024) hlídají otisky
+- Jedna zóna `zone.greenhollow` („Lipovské pomezí“) 1024 × 2048 m (M6.3, od M6.4 pobřeží v celé šířce: Slaniska, Kotvínské luhy, Vraní útesy, od P1 odlivové mělčiny na z 1415–2030): nav 2048 × 4096 buněk po
+  0,5 m, scéna 1 m, biomy 8 m, výškové pole 257 × 513 po 4 m. **Hlouběji zóna růst nemůže**, z 2048 je konec rozsahu na drátě. Pás z 1024–1536 hlídá `coast-frozen.test.ts`, sever (z < 1024) otisky
   `NORTH_SHA256` v `north-frozen.test.ts`: měň je jen spolu s mapou a s důvodem v komentáři; pobřeží s Kotvínem maluje `tools/map-gen/src/south*.ts`, jeho kraje `west*.ts` a `east*.ts`. Stará úžlabina
   zůstává na 0–256 m (pozice uložených postav se nemigrují, **souřadnice neposouvej**), Lipovec se spawnem (60, 140).
 - Oblasti (`areas`: `id`, `name_key` `area.<zóna>.<id>`, `kind town|wild|landmark`, `level_range`,
   `rect`, `discover`, `vista`): **první shoda vyhrává** (`areaAt`), pořadí: původní → landmarky → osady →
-  kraje (`wild`, id = biom) → `valley` jako záchytná poslední, dohromady 13 krajů. content-build hlídá
+  kraje (`wild`, id = biom) → `valley` jako záchytná poslední, dohromady 14 krajů. content-build hlídá
   průchozí buňku v každé oblasti a spawn v první town oblasti.
 - `balance.world`: objev kamene 8 m, cesta do 5 m od kamene, sesílání 4 s, nabíjení 60 s (neukládá se),
   přistání 2–4 m, cena 0. Poloměr „u kamene“ bere klient z `__WORLD_GUIDE__`, ne z konstanty.
@@ -715,12 +719,27 @@ Před změnou čti: ADR 0038–0041, 0052, 0060–0063, `docs/modules/discovery.
   nikdy jen do jedné z obou stran.
 - Známý cestovní kámen odkryje na atlasu celý kraj, ve kterém stojí (`ui/nav/known-regions.ts`). Je to jen obraz:
   do uložené mlhy se **nikdy** nezapisuje (`NavModel.fog` se ukládá, `shownFog` se kreslí). Skrytá místa zůstávají skrytá.
-  Každý kraj má svůj kámen (v Olšinách `olsiny`), v zóně je jich 15.
+  Každý kraj má svůj kámen (v Olšinách `olsiny`), v zóně je jich 17.
 - **Co svítí, to pálí, a co pálí, to svítí:** žár prasklin se kreslí jen z buněk `ember` (`render/world/crack-field.ts`, test nad skutečnou
   mapou), v kotli navíc jen tam, kde je maluje mapa (`craterCrack`, bez puklin do 3 m od srdcí kotlů `CRATER_CLEAR`); žíly a srdce sopky (`volcanoLook`) jen v zavřené skále.
 - **Sopka kolem Popelného kotle** (`volcano.ts` v map-gen, `docs/maps.md`) je poslední krok výšek: co je otevřené, rozhoduje země před ní (`HeightResult.walked`), proto nic nezavřela. Dřímá, nikdy nevybuchuje.
 - **Místa z objevů a úkolů jde najít klávesami** (`place-walks.test.ts` v map-gen, výjimky jmenovitě s důvodem) a řeka mezi otevřenými
   břehy má přechod nejdál po 140 m.
+- **Příliv** (P1, ADR 0095, `docs/modules/tide.md`, obraz `client-tide.md`, nálezy `client-finds.md`, rozhraní `docs/milestones/T1.md`): moře má hodiny, `tideAt(zone.tide, čas světa)` platí stejně v simulaci i v klientovi a **žádná zpráva
+  neříká, kdy voda přijde**. Voda jen zdržuje a nese, **nikdy nezavře ani jednu buňku**. Kde platí, říká `map.tide` (`floodedKindAt`, `TideGround.cover`), nikdy druh země `tideflat` nebo `gully`. Křivky stružek a články řetězu jen
+  z `tide-lines.ts` (`smoothLine`, `chainLinksOf`). Cenu země, kterou říká jiný modul, dává `registerGroundPrice`. Nálezy jsou objevy druhu `find` (jeden za den, nikdy id oblasti ani kamene).
+  **„Mělčina zdržuje, stružka nese“:** v mělčině se do 20. úrovně jen chodí (21 a 22 pomaleji běží, od 23 nic), kdo stojí 4 s v tekoucí stružce, toho proud odveze 12 m/s (`path.ride`, `PlayerState.ride`). Ukončí to každý vlastní krok,
+  páčka až od 60° stranou, a nikdy neveze bota ani toho, kdo něco dělá: nový důvod patří do `letsItselfBeCarried` (`tide/current.ts`). Kdo jde vlastním kliknutím a do 2 s vyjde, toho nechá.
+  Posunout moře jde jen s hodinami celého světa (`WORLD_CLOCK_OFFSET_S`, jen testy, v produkci 0). Zóna s `tide` potřebuje aspoň jednoho chodce (čas světa jde s nimi, hlídá `content:check`). Člun je oblouk s `look: boat`.
+  Lidé bez portrétu a hlasu jsou jmenovitě v `PEOPLE_WITHOUT_ART`, věci bez malované ikony v `ITEMS_WITHOUT_ART`.
+- **Obydlené mělčiny** (P2 až P5, `docs/milestones/T2.md`, obraz `client-shoals.md`): na přílivu závisí `zone.spawns[].phase` (přijde jednou za příliv, v boji odejde až po něm), `chain.start_tide`, `step.until` a předmět `under_water`; moduly pod
+  `tide` se na moře ptají jen `seaNowIn` a `isUnderSea` ze `spatial`, obě strany jen čistými funkcemi `tide-moments.ts`. Rozhoduj jen v ticku, v `onCreate` moře ještě nemá čas. **Hlavní příběh na fázi, na řetěz ani na druhého hráče nikdy nečeká.**
+  - **Pan domácí** sílí s počtem lidí (`mob.fighters`, nejsilnější je zadarmo): žádný přítel jakékoli úrovně nesmí boj prodloužit proti boji o samotě (`landlord.test.ts`). Nový zdroj zranění tvora se ptá `takenDamage` (`vitals/factor.ts`), ne až v `applyDamage`.
+    Dvě lampy u Dvorku (modul `lamps`) svítí každý od úrovně 1. Zdaleka ho klient kreslí jen odhadem z hodin moře.
+  - **Kámen** (`encounter.stands`) se nehne ani neotočí, otáčet tvora smí jen `turnTo`. Pásma `one-word.test.ts`, Bdělí `vigil.test.ts`, „Velká voda“ `high-water.test.ts`, prázdno a cesta čtvrté úrovně `shoal-creatures.test.ts`.
+  - Kdo stojí jinde před úkolem a po něm, má v `zone.npcs` dva řádky s `when` (`isPlacedFor`), v simulaci `placeFor`, v klientovi `npc/presence.ts`. Boti vidí obsah jen přes `contentForBots` (`apps/bots/src/rare.ts`).
+  - Stejný tvar věci v jiné barvě je `item.dye`. Mořské perly dává jen tabule Háty (nejvýš 7 denně, počty jsou i v textech). **Kdo nehrál 9. kapitolu, nesmí nikde slyšet, proč moře odchází** (`sea-story.test.ts`).
+  - Klient: lampy, světla a tvorové s vodou jsou v `__SHOAL_GUIDE__`, slova v `cs.shoals-ui.yaml`, úkoly a lidé v `cs.sea-story.yaml` a `cs.shoals.yaml`. Dům na zádech kraba (`render/figures/roofs.ts`) nikdy nemění kruh na klikání.
 - **Vzhled terénu nikdy nesmí změnit výšku průchozí buňky** (`rock-relief.ts`, test
   `relief-walkable.test.ts` nad `content/dist`); scéna se staví až s kolizní mřížkou
   `setZoneScene(scene, collision)`.
@@ -883,7 +902,7 @@ sp, currency, items, itemsForfeited?, xpForfeited?}` vlastníkovi; `system_msg` 
   v `loot_claim`), tedy **přesně jednou** i přes reconnect; nedoručená počká na další `self`.
 - Tabulky `event_run` (nejvýš jeden otevřený řádek na zónu a druh), `event_request` a `event_chain` (kde řetěz je).
 - **Řetěz událostí** (`events.chains`): graf kroků `douse` (uhasit), `hunt` (zahnat) a `defend` (ubránit); výhra i prohra vede na další krok, dozvuk (`aftermaths`), nebo jen pauzu.
-  Nový řetěz je jen YAML a texty, nový druh kroku je kód. Běží nejvýš jeden, i vedle invaze. Obsah: `event.foreign_fire` (od úrovně 15, sám) a `event.fire_drill` (jen příkazem).
+  Nový řetěz je jen YAML a texty, nový druh kroku je kód. Běží nejvýš jeden, i vedle invaze. Obsah: `event.foreign_fire` (od úrovně 15, sám), `event.high_water` („Velká voda“, od 20, začíná i končí mořem) a `event.fire_drill` (jen příkazem).
   - **Začíná přítomností** (`presence`: někdo od `min_level` je v oblasti `stay_s`), ne hodinami. Přijetí zakázky s cílem `event` zkrátí pauzu, postavě jednou za den.
   - **Dá se zahrát sám:** počet tvorů roste s hráči do `scale.radius_m` (25 m) od středu značky kroku, proto značka nesmí zasahovat mezi obchodníky v osadě. Jeden uhašený oheň je
     celý podíl. Prohraný krok platí 40 % (`failure_share`, `event_reward.partial`). Hlídá `chain.test.ts`, odměnu celého řetězu (≤ 8 % úrovně, ≤ 7 % zlaťáků) `event-economy.test.ts` v `tools/sim-runner`.
@@ -895,7 +914,7 @@ sp, currency, items, itemsForfeited?, xpForfeited?}` vlastníkovi; `system_msg` 
   - S→C `event_state` druhu `chain` (`step`, `need`, `done`, `out`, `threat`) a `event_aftermath {id, aftermath | null, nameKey?, remainingMs?}`, oboje celé zóně. Oheň hasí `quest_use`.
     Kdo se vrátí na své místo do 20 s, dostane u řetězu i konce. Klient po dalším `self` v téže místnosti události nejdřív zapomene (`sameRoomAgain`), konec něčeho neznámého je tichý.
   - **Klient** (`features/event-chains`, `render/event-fires`, místa z `__EVENT_GUIDE__`): pruh kroku a invaze se dělí o výšku jednoho. Ohně a kouř vidí každý, pruh, hašení, značky a zvuky
-    jsou až od `min_level`. V boji vezme `F` jen oheň, u kterého postava stojí. Bez řetězu v obsahu nic z toho nevznikne. Pruh mluví o „skladu“ a „ohních“, jiný řetěz potřebuje vlastní slova.
+    jsou až od `min_level`, s `helpers_from` už od něj (slabší přítel pomáhá a dostane svou odměnu, ale řetěz nezačne ani nezvětší). V boji vezme `F` jen oheň, u kterého postava stojí. Bez řetězu v obsahu nic z toho nevznikne. Pruh mluví slovy řetězu a kroku (`stepWordsOf`), nový řetěz potřebuje vlastní.
 
 ### Údržba a telemetrie
 
@@ -1070,7 +1089,7 @@ M4.13, M4.14.
 - Stav, na kterém záleží, ber ze zprávy nebo ze `selfChanged`, nikdy z `frame`: skrytá karta žádný snímek nekreslí.
 - **Dotykový režim** (M6.7, ADR 0087, `docs/modules/client-touch.md`): jeden stav `input/touch-mode.ts`, v CSS jen `html.is-touch`, v kódu `isTouchMode()` a `whenTouch()`,
   zkouška `?touch=1|0`. **Bez něj se na počítači nesmí změnit bod obrazu ani řádek záznamu.** Jedno pravidlo: ťuknutí věc udělá, podržení (0,4 s) o ní řekne (`title`),
-  s tažením ji nese. Dva tažené prsty = kamera, jeden nic, jen vlevo dole páčka (`steer` jako WASD, kamera se za ní netočí). Místo na ťuknutí má aspoň 44 px (`--tap`),
+  s tažením ji nese. Dva tažené prsty = kamera (roztažení a sevření = přiblížení, `input/pinch.ts`), jeden nic, jen vlevo dole páčka (`steer` jako WASD, kamera se za ní netočí). Místo na ťuknutí má aspoň 44 px (`--tap`),
   v dolních rozích 48 × 48 px nic. Pozice lišty se pro prsty počítá z šířky stránky (78 px na 13″, 74 na 11″, konec `gauges.css`), všechno ostatní v celku je její podíl
   (`bar-size.test.ts`); výšku stránky ber z `--hud-height` (`100vh` v Safari počítá i lišty). Tlačítko, které skládá chat, se nesmí hnout. Rozložení jen přes tokeny (`--slot-size`, `--cluster-top`, `--chat-line`, `--left-floor`, `--cluster-floor`, `--topright-floor`, `--safe-*`, `--kb`), vrstva přes celou
   stránku má `inset: var(--whole-page, 0)`. Tlačítko nařizuje jen přes `PLAYER_ACTIONS`, stav bere z `CombatHud.addView`. **Text s klávesou, myší nebo kliknutím potřebuje i
@@ -1105,7 +1124,7 @@ M4.13, M4.14.
   `content/audio.yaml` (nepovinná část bundlu), chybějící soubor klient tiše přeskočí. Ilustrace a logo jen
   přes `ui/art.ts` (bez souborů CSS pozadí a textové logo). URL vždy z `import.meta.env.BASE_URL`.
 - Data z obsahu dostává klient při buildu přes Vite define: `__RENDER_CATALOG__`, `__ITEM_CATALOG__`,
-  `__SKILL_CATALOG__`, `__WORLD_GUIDE__`, `__NPC_GUIDE__`, `__CONTENT_HASH__`, `__ADMIN_CATALOG__`, `__AUDIO_MANIFEST__`, `__VOICE_CATALOG__`, `__TUTORIAL__`, `__EVENT_GUIDE__`, `__ENCOUNTER_GUIDE__`, `__GEAR_SETS__`,
+  `__SKILL_CATALOG__`, `__WORLD_GUIDE__`, `__NPC_GUIDE__`, `__CONTENT_HASH__`, `__ADMIN_CATALOG__`, `__AUDIO_MANIFEST__`, `__VOICE_CATALOG__`, `__TUTORIAL__`, `__EVENT_GUIDE__`, `__ENCOUNTER_GUIDE__`, `__TIDE_GUIDE__`, `__SHOAL_GUIDE__`, `__GEAR_SETS__`,
   `__CHAT_FILTER__`, `__GM_CONTEXT_MUTE_MINUTES__`, `__APP_VERSION__`; scénu, kolize a úkoly z virtuálních
   modulů. Změna obsahu tedy vyžaduje nový build klienta.
 - Průvodce prvními kroky: `content/tutorial.yaml` (povinná část `tutorial`), jen klient; content-build
@@ -1142,7 +1161,7 @@ M4.3.1, M6.2 (§18 kola vzhledu, §18.7 opravy).
   Skupina `wear` nesmí do žádné fronty na pozadí: stahuje se, co je na obrazovce, a vlastní postava **před** vstupem (`ownCharacterOf`), po `self` už nic.
   Jediná výjimka je `WorldView.expectPeople` (kdo se za chvíli jistě objeví, dnes strážce Hlásky a stíny R3).
   Skrytá přilba = `interface.hideHead` (oko v okně Postava, Nastavení → Rozhraní) → C→S `set_look {hideHead}` (2/s); server ji neukládá, obrana se nemění.
-- Rozpočet: vše ≤ 128 MB (dnes 40,2), hlasy ≤ 10 MB (dnes 6,2), první vstup (skupiny `lobby` + `world` a startovní výbava nejdražší třídy) ≤ 5 MB; moby líně (`lazy`), skupiny
+- Rozpočet: vše ≤ 128 MB (dnes 40,4), hlasy ≤ 10 MB (dnes 6,2), první vstup (skupiny `lobby` + `world` a startovní výbava nejdražší třídy) ≤ 5 MB; moby líně (`lazy`), skupiny
   `detail` a `region` mimo první vstup. Položka manifestu `planned: true` je zástupce bez souboru, hotový
   milník žádnou nemá. Scratch pro archivy `RONNAGE_ASSET_SCRATCH` (mimo repo).
 - První kvalita bez uložené volby je na tabletu a telefonu `medium`, na počítači `high` (`firstQuality`, `settings/quality.ts`).
@@ -1154,7 +1173,7 @@ M4.3.1, M6.2 (§18 kola vzhledu, §18.7 opravy).
   má `mustBeSeen`. Věc, která se skrytá čeká na svou chvíli, volá `drawOnceCovered`. Stojí to na vnitřku three r187: při změně verze ověřit v prohlížeči.
 - **„Šetřit baterii“** (`graphics.saveBattery`, zůstává v zařízení, výchozí vypnuto, `renderQualityOf`): 30 snímků, nejvýš bod na bod, bez stínů mraků. Vlastní smyčka
   kreslení ve světě se ptá `isFrameDue` (`util/frame-pace.ts`). Jmenovka světa je vždy `WorldLabel` (`render/label-layer.ts`), nikdy `CSS2DObject`.
-- **Klid** (`features/calm`, `RenderQuality.calmAfterS`, `calmFps`, `coveredFps`): 3 s bez pohybu, doteku a boje na dohled kreslí polovinu snímků, pod nabídkou a velkým oknem 30; první dotyk nebo rána vrátí plný počet hned, v boji nikdy.
+- **Klid** (`features/calm`, `RenderQuality.calmAfterS`, `calmFps`, `coveredFps`): 3 s bez pohybu, doteku a boje na dohled kreslí polovinu snímků, pod nabídkou a velkým oknem 30; první dotyk nebo rána vrátí plný počet hned, v boji nikdy. Co běží, zatímco postava jen stojí, si plný počet vezme přes `PACE.keep`.
   Kdo čte `matrixWorld` věci, která mohla být skrytá, volá `wakeMatrix` (`render/scene-matrices.ts`).
 - Čísla vzhledu světa a postav jsou v `content/visuals/{world,environment,atmosphere,characters,wardrobe}.yaml`.
   Post-processing jen z three addons. three r187 nemá `PCFSoftShadowMap` (`soft` = PCF s poloměrem z YAML).
@@ -1179,7 +1198,7 @@ Před změnou čti: `docs/maps.md`, `docs/CONTRACTS.md` (části „Content“),
 (svět); schémata v `packages/content-schema/src/`.
 
 - Povinné části bundlu mj. `appearance`, `assets` (generuje `pnpm assets:build`), `visuals`, `tutorial`,
-  `maps`, `balance.skills`; nepovinné `audio`, `voices`, `moderation`, `events`, `quests`, `encounters`, `sets`, `walks` (počítá content-build), `visuals.environment`,
+  `maps`, `balance.skills`; nepovinné `audio`, `voices`, `moderation`, `events`, `quests`, `encounters`, `sets`, `walks` (počítá content-build), `zone.tide` s `balance.tide`, `visuals.environment`,
   `visuals.atmosphere`, `visuals.effects`, `balance.world` (bez něj je cestování vypnuté), `balance.chest` a `balance.ai.dormancy`.
 - Mapa: `content/maps/<jméno>.tmj` (id `map.<jméno>`) + `<jméno>.height.png` (16 bit), generuje
   `pnpm map:generate`. content-build ji kompiluje do `ContentBundle.maps`, klient dostane scénu a kolize
@@ -1187,7 +1206,7 @@ Před změnou čti: `docs/maps.md`, `docs/CONTRACTS.md` (části „Content“),
 - Zóna: spawny `{mob, count, area}` (obdélník `mob_area` z mapy) nebo `{mob, count, center, radius}`,
   `areas`, `waystones`, `respawn_points`, nepovinné `portals`. Kruhové spawny hlídá `checkWorldRules` (průchozí a dosažitelný
   střed, ≥ 60 % průchozí plochy, odstup od měst a kamenů, agresivní mob ≥ 80 m od Lipovce), **nejvýš
-  1 490 mobů na zónu** (`MAX_ZONE_MOBS`, dnes 1 488 i se dvěma doupaty, z toho 438 na pobřeží, další až po změření tiku); skupiny po 6–8, okraje dvou skupin ≥ 12 m od sebe; hustotu kolem Lipovce i na pobřeží hlídá `density.test.ts` a `coast-regions.test.ts`. Rekvizita `signpost` má povinný `label_key` (jinde zakázaný),
+  1 720 mobů na zónu** (`MAX_ZONE_MOBS`, dnes 1 716 i se dvěma doupaty, z toho 438 na pobřeží a 230 na mělčinách, další až po změření tiku); skupiny po 6–8, okraje dvou skupin ≥ 12 m od sebe; hustotu kolem Lipovce i na pobřeží hlídá `density.test.ts` a `coast-regions.test.ts`. Rekvizita `signpost` má povinný `label_key` (jinde zakázaný),
   povrch `ford` je průchozí brod a jeho buňky nesmí být blokované.
 - **Lidé stojí u svého domu nebo věci, ne na hromadě** (ADR 0085): dva stojící aspoň 8 m od sebe, k obchodníkovi od kamene nebo návratu nejvýš 60 m chůze (`town-people.test.ts`),
   štít obchodu jde za nimi. Vozy skladu u západní brány tábora U Hlásky staví `camp-store.ts` jako úplně poslední krok generátoru mapy. Stráže (role `guard`) jen mluví, nebojují a žádný text to nesmí slibovat. Kde kdo stojí, říkají i čísla v `tools/e2e` a pár textů.
@@ -1244,8 +1263,9 @@ Před změnou čti: ADR 0003, 0020, README (env tabulka, nasazení), `ops/backup
   nebo značkou `desktop-v*` nad commitem v `main`, image `…-downloads:<verze aplikace>`, volitelná služba a profil `downloads` (síť
   `ronnage_downloads`, `RONNAGE_DOWNLOADS_TAG`), ven jen přes nginx klienta `/download/`. Klient aplikaci pozná jen podle
   User-Agentu `RonnAge/<verze>` a jen kvůli nabídce (`apps/client/src/desktop/`). Texty `cs.desktop.yaml`.
-- Návrat ke staršímu image po migraci `0013` jen s ručním rollbackem (README „Před nasazením…“); `0014` až `0021`
-  starší server snese beze změny. `0018` až `0021` při startu čekají na běžící zálohu: nikdy nenasazovat během ní.
+- Návrat ke staršímu image po migraci `0013` jen s ručním rollbackem (README „Před nasazením…“); `0014` až `0022`
+  starší server snese beze změny. `0018` až `0022` při startu čekají na běžící zálohu: nikdy nenasazovat během ní.
+  **Návrat na 20261227.0700 a starší ale bere úrovně:** starší obsah má strop 20, kdo je na 21 až 23, toho při vstupu uloží jako 20 bez zkušeností (`docs/CONTRACTS.md`, P1).
 
 ## Workflow
 

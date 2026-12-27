@@ -206,7 +206,8 @@ export function dressWest(ctx: SouthCtx): void {
   }
 }
 
-function hullHalf(v: number): number {
+/** Half width of the hull of a wreck at the knee, `v` metres along her length; −1 beyond her ends. */
+export function hullHalf(v: number): number {
   for (let k = 0; k + 1 < WRECK_HULL.length; k++) {
     const [v0, h0] = WRECK_HULL[k] as readonly [number, number];
     const [v1, h1] = WRECK_HULL[k + 1] as readonly [number, number];

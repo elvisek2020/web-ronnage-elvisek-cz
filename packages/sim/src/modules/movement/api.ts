@@ -28,6 +28,7 @@ import {
   MoveHold,
   MovePath,
   MoveSpeed,
+  Planted,
   SearchCredit,
   SpeedFactor,
   SpeedSources,
@@ -36,6 +37,7 @@ import {
 } from './components';
 import { PATH_SEARCH_SECTION, ROUTE_SEARCH_SECTION } from './constants';
 import { avoidedGroundIn } from './ground';
+import { groundPriceIn } from './ground-price';
 import {
   findPath,
   pathCostBound,
@@ -44,6 +46,7 @@ import {
   smoothPath,
   truncatePath,
 } from './pathfinding';
+import { pricedGraph } from './priced-route';
 import { findRoute, legTarget, routeLength } from './route';
 import {
   MOVEMENT_ERRORS,
@@ -272,8 +275,10 @@ export function planMove(
   }
   const { x, z } = parsedTarget.data;
   const { seq = 0, by, speed: speedOption, maxPathLengthM, allowPartial } = parsedOptions.data;
-  // 2b. immobile (dead)
-  if (ctx.world.has(mover.entity, Immobile)) return reject(MOVEMENT_ERRORS.immobile);
+  // 2b. immobile (dead), P4: or no walker at all
+  if (ctx.world.has(mover.entity, Immobile) || ctx.world.has(mover.entity, Planted)) {
+    return reject(MOVEMENT_ERRORS.immobile);
+  }
   // 2c. M4.9: held in place (seated). No search, no credit, no events, the state stays untouched.
   if (ctx.world.has(mover.entity, MoveHold)) return reject(MOVEMENT_ERRORS.held);
   const rules = ctx.content.balance.movement;
@@ -371,6 +376,7 @@ export function startPath(
     searchNodes,
     ...(partial ? { partial: true } : {}),
     ...routeInfo(path.route, points),
+    ...(path.ride ? { ride: true } : {}),
   });
 }
 
@@ -506,6 +512,14 @@ function graphOf(content: ContentBundle, grid: NavGrid, rules: RouteRules): Rout
   return routeGraph(grid, tileCells, hazardGridFor(content, grid.zoneId)?.cells);
 }
 
+/** P1: the same for this walker in this tick: with a price of its own on some ground (`registerGroundPrice`) the walk goes round it as a whole. */
+function graphFor(ctx: SimContext, entity: EntityId, grid: NavGrid, rules: RouteRules): RouteGraph {
+  const graph = graphOf(ctx.content, grid, rules);
+  const price = groundPriceIn(ctx, grid.zoneId);
+  const extra = price?.extraMetres(ctx, entity) ?? [];
+  return price && extra.some((metres) => metres > 0) ? pricedGraph(graph, price, extra) : graph;
+}
+
 /**
  * M4.15: builds everything `move_to` needs for `zoneId` ahead of time (walkable regions and, with
  * `balance.movement.route`, the coarse graph). The server calls it when the zone starts, so the
@@ -540,7 +554,7 @@ function planRoute(
 ): PlannedRoute {
   const { entity, position, grid } = mover;
   const movement = ctx.content.balance.movement;
-  const graph = graphOf(ctx.content, grid, rules);
+  const graph = graphFor(ctx, entity, grid, rules);
   // A character on a blocked cell (map change) starts in the part next to it.
   const free = nearestWalkable(grid, position.x, position.z, movement.snap_radius_m);
   const startCell = free ? cellAt(grid, free.x, free.z) : null;
@@ -609,7 +623,7 @@ function planLeg(
   const movement = ctx.content.balance.movement;
   const rules = movement.route;
   if (!rules) return { ok: false, reason: MOVEMENT_ERRORS.detour, expanded: 0 };
-  const graph = graphOf(ctx.content, grid, rules);
+  const graph = graphFor(ctx, entity, grid, rules);
   const { goal, nodes, next } = route;
   const limit = Math.max(movement.max_path_length_m, movement.max_detour_path_length_m);
   const legM = Math.min(movement.max_path_length_m, Math.max(rules.leg_min_m, speed * rules.leg_s));
@@ -744,6 +758,13 @@ export function setImmobile(world: World, entity: EntityId, immobile: boolean, b
   if (!world.exists(entity)) return;
   if (immobile) world.add(entity, Immobile, { by });
   else world.remove(entity, Immobile);
+}
+
+/** Turns somebody who stands to a heading (no event). Whoever is `Planted` never turns. */
+export function turnTo(world: World, entity: EntityId, heading: number): void {
+  const position = world.get(entity, Position);
+  if (!position || position.heading === heading || world.has(entity, Planted)) return;
+  world.add(entity, Position, { x: position.x, z: position.z, heading });
 }
 
 /**

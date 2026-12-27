@@ -32,6 +32,8 @@ const GROUND_BASE: Readonly<Record<GroundType, string>> = {
   snow: '#eef2f5',
   field: '#d2b565',
   salt: '#ebe7dc',
+  tideflat: '#c9cfae',
+  gully: '#8fb3a8',
 };
 
 /** Biome overrides of single ground types (everything else keeps `GROUND_BASE`, lightly tinted). */
@@ -83,6 +85,7 @@ const BIOME_TINT: Readonly<Record<Biome, string>> = {
   ash_waste: '#8a7f74',
   harbor_vale: '#9cae5e',
   salt_flats: '#b5ab8e',
+  tide_flats: '#a9b7a0',
   crow_cliffs: '#7d8a86',
 };
 
@@ -100,6 +103,7 @@ export const TREE_COLORS: Readonly<Record<Biome, Rgb>> = {
   ash_waste: hex('#4b4238'),
   harbor_vale: hex('#41632c'),
   salt_flats: hex('#55583c'),
+  tide_flats: hex('#4d5a4c'),
   crow_cliffs: hex('#33483a'),
 };
 

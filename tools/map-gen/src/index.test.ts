@@ -76,12 +76,13 @@ import {
   type Point,
   type Rect,
 } from './index';
+import { TIDE_SIGNPOSTS } from './tide-layout';
 import { hashInts } from './random';
 import { slopeAt, WALK_SLOPE } from './slope-rule';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
 const N = 2048; // nav columns, and the rows of the frozen north block (1024 m / 0.5 m)
-const ROWS_ALL = ZONE_ROWS; // nav rows of the whole zone (M6.3: 1536 m)
+const ROWS_ALL = ZONE_ROWS; // nav rows of the whole zone (P1: 2048 m)
 const W = 512; // cells of the old valley window per axis
 
 function compile(generated: GeneratedMap): ZoneMap {
@@ -210,7 +211,7 @@ beforeAll(() => {
   const gids = layerGids(generated, 'ground');
   groundAt = (x, z) =>
     GROUND_TYPES[(gids[Math.floor(z / 0.5) * N + Math.floor(x / 0.5)] as number) - 1];
-}, 120_000);
+});
 
 describe('generateGreenhollow: files', () => {
   it('matches the committed content/maps byte for byte (deterministic, up to date)', () => {
@@ -391,12 +392,12 @@ describe('M6.2 §3.1: the old valley window', () => {
 });
 
 describe('generateGreenhollow: M4 layout inside the window', () => {
-  it('imports cleanly as a 1024 x 1536 m map with 0.5 m cells, a height field and biomes', () => {
+  it('imports cleanly as a 1024 x 2048 m map with 0.5 m cells, a height field and biomes', () => {
     expect(map.width_m).toBe(1024);
     expect(map.depth_m).toBe(ZONE_DEPTH_M);
     expect(map.nav).toMatchObject({ cols: N, rows: ROWS_ALL, cell_size_m: MAP_CELL_SIZE_M });
     expect(map.height).toMatchObject({ cols: 257, rows: ZONE_HEIGHT_ROWS, spacing_m: 4 });
-    expect(map.biome).toMatchObject({ cols: 128, rows: 192, cell_size_m: 8 });
+    expect(map.biome).toMatchObject({ cols: 128, rows: ZONE_DEPTH_M / 8, cell_size_m: 8 });
     expect(map.spawns).toEqual([{ kind: 'player_spawn', name: 'market_square', x: 60, z: 140 }]);
     expect(
       map.areas.slice(0, 4).map((area) => [area.name, area.x, area.z, area.width, area.depth]),
@@ -519,6 +520,7 @@ describe('generateGreenhollow: M4 layout inside the window', () => {
       ...VALLEY_SIGNPOSTS,
       ...WORLD_SIGNPOSTS,
       ...SOUTH_SIGNPOSTS,
+      ...TIDE_SIGNPOSTS, // P1
     ]) {
       for (const board of post.boards) {
         const sign = signs[i++];

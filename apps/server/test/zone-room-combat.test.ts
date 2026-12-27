@@ -473,7 +473,7 @@ describe('ZoneRoom combat logout (M3 fix, ADR 0009)', () => {
       expect(harness.characters.savesOf(fighter.characterId).length).toBeGreaterThan(savesBefore),
     );
     await observer.room.leave();
-  }, 25_000);
+  });
 
   it(
     'lets the player rejoin the lingering character (same entity)',

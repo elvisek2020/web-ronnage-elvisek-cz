@@ -3,8 +3,17 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import type { ScatterInstance } from '@ronnage/shared';
-import { COLS, ROWS, type Canvas } from './canvas';
+import { BIOME_INDEX, COLS, GROUND_INDEX, ROWS, type Canvas } from './canvas';
+import { inPropFrame } from './decks';
+import { HEIGHT_SAMPLES } from './height-grid';
+import { DEFAULT_SEED, type GeneratedMap } from './index';
+import { landBiomeAt } from './join-land';
 import { CHANGED_LAND } from './rim-hills';
+import { buildZoneHeights } from './south-heights';
+import { southShape } from './south-shape';
+import { TIDE_STANDS } from './tide';
+import { TIDE_Z0 } from './tide-layout';
+import { tideShape } from './tide-shape';
 import { scatterFootprint, type PropSpec } from './world';
 
 /** Props without a collision of their own (docs/maps.md). */
@@ -41,7 +50,10 @@ export function standingCells(
   const stands = new Uint8Array(canvas.blocked.length);
   for (const tree of scatter) for (const index of scatterFootprint(canvas, tree)) stands[index] = 1;
   for (const prop of props) {
-    if (PASSABLE.has(prop.model) && prop.style !== 'boat_upturned') continue;
+    // A boat on the water is nobody's wall, one that lies on the sand is (P1).
+    const ashore = canvas.ground[canvas.indexAt(prop.x, prop.z)] !== GROUND_INDEX.water;
+    const hull = prop.model === 'boat' && prop.style !== 'boat_buoys' && ashore;
+    if (PASSABLE.has(prop.model) && !hull) continue;
     const scale = prop.scale ?? 1;
     const [width, depth] = SIZES[prop.model] ?? [3.2, 3.2];
     const w = (prop.width ?? width * scale) / 2 + 0.85;
@@ -59,6 +71,49 @@ export function standingCells(
     );
   }
   return stands;
+}
+
+/** What stands on the shoals: their props, the totem of Brodec is one of the totems, and what the client draws from the numbers of the zone. */
+export const tideProps = ({ south }: Pick<GeneratedMap, 'south'>): PropSpec[] => [
+  ...south.tideProps,
+  ...TIDE_STANDS.map((thing): PropSpec => ({ model: 'standing_stone', ...thing })),
+];
+
+/** The zone of before P1 ended here (m). */
+const OLD_DEPTH_M = 1536;
+/**
+ * The land of before P1 (z < 1536 m), made from the map of today: the shoals are the sea again and the first link of the chain is off the beach.
+ * Whoever compares it with an older release proves that the tide changed nothing else.
+ */
+export function beforeTide(
+  { canvas, heights }: Pick<GeneratedMap, 'canvas' | 'heights'>,
+  seed = DEFAULT_SEED,
+): { ground: Uint8Array; blocked: Uint8Array; biome: Uint8Array; samples: Uint16Array } {
+  const cells = COLS * OLD_DEPTH_M * 2;
+  const [ground, blocked, biome] = [canvas.ground, canvas.blocked, canvas.biome].map((layer) =>
+    layer.slice(0, cells),
+  ) as [Uint8Array, Uint8Array, Uint8Array];
+  const [shape, tide] = [southShape(seed), tideShape(seed)];
+  canvas.forRect({ x0: 0, z0: TIDE_Z0, x1: COLS / 2, z1: OLD_DEPTH_M }, (index, x, z) => {
+    biome[index] =
+      BIOME_INDEX[landBiomeAt(Math.floor(x / 8) * 8 + 4, Math.floor(z / 8) * 8 + 4, seed)];
+    const { surface } = tide.at(x, z);
+    if (surface === 'sea' || surface === 'breath' || shape.coastDistance(x, z) >= 0) return;
+    ground[index] = GROUND_INDEX.water;
+    blocked[index] = 1;
+  });
+  const [link] = TIDE_STANDS;
+  if (link)
+    canvas.forCircle(link.x, link.z, link.depth, (index, x, z) => {
+      const { u, v } = inPropFrame(link, x, z);
+      if (Math.abs(u) > link.width / 2 || Math.abs(v) > link.depth / 2) return;
+      if (shape.coastDistance(x, z) >= 0) blocked[index] = 0;
+    });
+  const { samples } = buildZoneHeights(heights, seed, shape, null);
+  return {
+    ...{ ground, blocked, biome },
+    samples: samples.slice(0, HEIGHT_SAMPLES * (OLD_DEPTH_M / 4 + 1)),
+  };
 }
 
 /** True where the hills of ./rim-hills and the bays of the outer mountains changed the land after release 20261226.1030. */

@@ -1,0 +1,17 @@
+# P2: mark of the Bdělý lucernář: the light of his lamp in one line.
+id: skill.vigil_beam
+name_key: skill.vigil_beam.name
+desc_key: skill.vigil_beam.desc
+icon: burst
+vfx: arcane
+level_required: 1
+mp_cost: 0
+cooldown_s: 10
+cast_time_s: 2
+range_m: 12
+target: enemy
+ground:
+  shape: { kind: line, len: 12, w: 3 }
+  at: self
+effects:
+  - { kind: damage, school: magic, power: 190, scaling: 1 }

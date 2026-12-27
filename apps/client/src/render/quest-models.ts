@@ -11,13 +11,10 @@ import {
   BufferGeometry,
   Color,
   ConeGeometry,
-  CylinderGeometry,
-  DodecahedronGeometry,
   Euler,
   Float32BufferAttribute,
   IcosahedronGeometry,
   LatheGeometry,
-  MathUtils,
   Matrix4,
   MeshLambertMaterial,
   OctahedronGeometry,
@@ -29,35 +26,25 @@ import {
   type BufferAttribute,
 } from 'three';
 import type { LoadedModel } from './assets/asset-registry';
+import {
+  deg,
+  IRON,
+  placed,
+  placeOf,
+  rock,
+  STONE,
+  STONE_DARK,
+  tube,
+  TURQUOISE,
+  WOOD,
+  WOOD_DARK,
+  type Part,
+  type QuestModelLook,
+} from './quest-model-parts';
+
+export type { QuestModelLook };
+import { isShoalShape, SHOAL_LOOKS, shoalParts } from './quest-models-shoals';
 import { templateParts } from './world/model-instances';
-
-const TURQUOISE = '#5ff0dc';
-const deg = MathUtils.degToRad;
-
-/** How an object shines: colours of the halo, height of its middle (m), and what it is for the hand. */
-export interface QuestModelLook {
-  /** Colour of the halo and the rising motes. */
-  readonly light: string;
-  /** Radius of the halo (m) and height of its middle above the ground (m). */
-  readonly haloM: number;
-  readonly haloY: number;
-  /** Strength of the halo: 1 for what is light itself, less for things one wants to see. */
-  readonly halo: number;
-  /** Pick volume and place of the label (m). */
-  readonly height: number;
-  /** Ring on the ground: plain, or the ripples of water. */
-  readonly ring: 'ring' | 'ripple';
-  readonly ringM: number;
-  /** Follows the slope of the ground (flat things), else it stands upright. */
-  readonly lies: boolean;
-  /** Stays after the use with its other look: a lantern burns, a banner stands again. */
-  readonly stays: boolean;
-  readonly shadow: boolean;
-  /** Size of the procedural model (small things are drawn larger than life to be found). */
-  readonly scale: number;
-  /** Shipped model with its scale, null = always procedural. */
-  readonly asset: { readonly id: string; readonly scale: number } | null;
-}
 
 const look = (own: Partial<QuestModelLook>): QuestModelLook => ({
   light: TURQUOISE,
@@ -189,6 +176,19 @@ export const QUEST_SHAPE_LOOKS: Readonly<Record<QuestShape, QuestModelLook>> = {
   last_page: look({ light: '#ffe0a0', haloY: 0.3, halo: 0.45, height: 0.8, scale: 1.3 }),
   fire_bowl: look({ haloM: 1.5, haloY: 0.5, height: 1.3, ringM: 1.2 }),
   keepers_bowl: look({ height: 1.5, shadow: true }),
+  // P2 to P5: the shoals.
+  lookout_lamp: look(SHOAL_LOOKS.lookout_lamp),
+  survey_pole: look(SHOAL_LOOKS.survey_pole),
+  oyster: look(SHOAL_LOOKS.oyster),
+  word_stone: look(SHOAL_LOOKS.word_stone),
+  shrine_lantern: look(SHOAL_LOOKS.shrine_lantern),
+  shore_stick: look(SHOAL_LOOKS.shore_stick),
+  fish_trap: look(SHOAL_LOOKS.fish_trap),
+  dam_stones: look(SHOAL_LOOKS.dam_stones),
+  sunk_coach: look(SHOAL_LOOKS.sunk_coach),
+  patrol_boat: look(SHOAL_LOOKS.patrol_boat),
+  oil_jar: look(SHOAL_LOOKS.oil_jar),
+  tide_lamp: look(SHOAL_LOOKS.tide_lamp),
   // R2.3: a fire of a step of an event (`event-fires/`), not of a quest.
   foreign_fire: look({
     light: '#ff8a3a',
@@ -205,23 +205,6 @@ export const QUEST_SHAPE_LOOKS: Readonly<Record<QuestShape, QuestModelLook>> = {
 };
 
 // --- merging --------------------------------------------------------------------------------------
-
-/** One piece of a model. */
-interface Part {
-  readonly geometry: BufferGeometry;
-  readonly color: string;
-  readonly at?: readonly [number, number, number];
-  /** Degrees around x, y, z. */
-  readonly turn?: readonly [number, number, number];
-  readonly scale?: number | readonly [number, number, number];
-  /** Own light, 1 = as bright as its colour in full daylight. */
-  readonly glow?: number;
-  /** Turns per minute around the middle of the object, and how far it floats up and down (m). */
-  readonly spin?: number;
-  readonly float?: number;
-  /** Uneven brightness of the faces (hand-made, weathered). */
-  readonly grain?: number;
-}
 
 /** Deterministic 0–1 value of a corner (weathering). */
 function noise(x: number, y: number, z: number): number {
@@ -298,17 +281,6 @@ class Merge {
     if (geometry.boundingSphere) geometry.boundingSphere.radius += 0.3;
     return geometry;
   }
-}
-
-const placeOf = ({ at = [0, 0, 0], turn = [0, 0, 0] }: Pick<Part, 'at' | 'turn'>): Matrix4 =>
-  new Matrix4()
-    .makeRotationFromEuler(new Euler(deg(turn[0]), deg(turn[1]), deg(turn[2])))
-    .setPosition(...at);
-
-/** The piece moved as a part of something bigger that leans or lies. */
-function placed(part: Part, matrix: Matrix4): Part {
-  part.geometry.applyMatrix4(placeOf(part).premultiply(matrix));
-  return { ...part, at: [0, 0, 0], turn: [0, 0, 0] };
 }
 
 function merged(parts: readonly Part[]): BufferGeometry {
@@ -416,16 +388,6 @@ function runeParts(
 }
 
 // --- the models -----------------------------------------------------------------------------------
-
-const STONE = '#77746c';
-const STONE_DARK = '#54524d';
-const WOOD = '#6d4a2c';
-const WOOD_DARK = '#4a321f';
-const IRON = '#3a3733';
-
-const rock = (r: number): BufferGeometry => new DodecahedronGeometry(r, 0);
-const tube = (top: number, bottom: number, height: number, sides = 8): BufferGeometry =>
-  new CylinderGeometry(top, bottom, height, sides, 1);
 
 function runeStone(sign: number): Part[] {
   return [
@@ -1311,6 +1273,7 @@ const keepersBowl = (): Part[] => {
 };
 
 function partsOf(shape: QuestShape, variant: number, used: boolean): Part[] {
+  if (isShoalShape(shape)) return shoalParts(shape, used);
   switch (shape) {
     case 'herb':
       return herb();

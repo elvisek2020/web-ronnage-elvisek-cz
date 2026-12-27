@@ -4,6 +4,7 @@ import { createChestMetrics, type ChestMetrics } from './chest-metrics'; // M6.5
 import { createNpcMetrics, type NpcMetrics } from './npc-metrics'; // M6
 import { createQuestMetrics, type QuestMetrics } from './quest-metrics'; // M6.1
 import { createEncounterMetrics, type EncounterMetrics } from './encounter-metrics'; // R2.4
+import { type ConnectionMetrics, createConnectionMetrics } from './connection-metrics';
 import { type ComfortMetrics, createComfortMetrics } from './comfort-metrics'; // M4.15
 import { createWorldMetrics, type WorldMetrics } from './world-metrics'; // M6.2
 
@@ -288,6 +289,8 @@ export interface ServerMetrics {
   readonly comfort: ComfortMetrics;
   /** M4.19: bots of the server (bot-metrics.ts). */
   readonly bots: BotMetrics;
+  /** Connections the room ends by itself (connection-metrics.ts). */
+  readonly connections: ConnectionMetrics;
 }
 
 /** Tick budget at 10 Hz is 100 ms; the PRD target is p99 < 30 ms. */
@@ -856,5 +859,6 @@ export function createMetrics(): ServerMetrics {
     encounters: createEncounterMetrics(registers), // R2.4
     comfort: createComfortMetrics(registers), // M4.15
     bots: createBotMetrics(registers), // M4.19
+    connections: createConnectionMetrics(registers),
   };
 }

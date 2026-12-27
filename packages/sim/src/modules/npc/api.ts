@@ -2,10 +2,10 @@ import type { ContentBundle, DialogueNode, DialogueOption } from '@ronnage/conte
 import { visibleOptions } from '@ronnage/shared';
 import type { EntityId, SimContext, World } from '../../core';
 import { isBot } from '../presence';
-import { InZone, Position } from '../spatial';
+import { Position } from '../spatial';
 import { NpcSession } from './components';
 import { dialogueFactsOf } from './facts';
-import { placeOf } from './walkers';
+import { placeFor } from './walkers';
 
 /** The running conversation of a player, undefined without one. */
 export function npcSessionOf(world: World, entity: EntityId): NpcSession | undefined {
@@ -95,13 +95,8 @@ function openStateOf(
 ): 'ok' | 'no_session' | 'out_of_range' {
   const session = npcSessionOf(world, entity);
   if (!session?.[what] || session.npcId !== npcId) return 'no_session';
-  const zoneId = world.get(entity, InZone)?.zoneId;
   const position = world.get(entity, Position);
-  const zone =
-    zoneId !== undefined && Object.hasOwn(content.zones, zoneId)
-      ? content.zones[zoneId]
-      : undefined;
-  const placement = zone && placeOf(world, zone, npcId);
+  const placement = placeFor({ world, content }, entity, npcId);
   if (!placement || !position) return 'no_session';
   const distance = Math.hypot(position.x - placement.x, position.z - placement.z);
   return distance <= content.balance.npc.leave_range_m ? 'ok' : 'out_of_range';

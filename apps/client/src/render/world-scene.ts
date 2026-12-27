@@ -44,6 +44,9 @@ import { createMountainRing, disposeMountainRing, setRingTextures } from './worl
 import { NIGHT_LIGHT_MODELS } from './world/region-props';
 import { isBowlFire } from '../encounters/encounter-guide';
 import { createSea, zoneOpenings, type SeaLayer } from './world/sea';
+import { seaSidesOf } from './world/sea-field';
+import { riseOf, tidalBoats } from './tide/boats';
+import { lowWaterOf } from './tide/low-water';
 import { createMeadowPatches } from './world/meadow-patches';
 import { ridgeScreenOf, type RidgeScreen, type ScreenBox } from './world/ridge-screen';
 import { createRoadMarks } from './world/road-marks';
@@ -545,7 +548,10 @@ export function createWorldScene(
         const grid = sceneCollision ?? collision;
         const reliefGrid = grid && gridFitsScene(grid, zoneScene) ? grid : null;
         if (reliefGrid) collision = reliefGrid;
-        const heights = createTerrainHeights(zoneScene, undefined, { collision: reliefGrid });
+        const heights = createTerrainHeights(zoneScene, undefined, {
+          collision: reliefGrid,
+          seaLevelM: lowWaterOf(zoneScene),
+        });
         const heightAt = (x: number, z: number) => terrainHeightAt(heights, x, z);
         const uniforms = atmosphere.uniforms;
         const terrain = createWorldTerrain(heights, {
@@ -579,6 +585,7 @@ export function createWorldScene(
           uniforms,
           towns,
           openings,
+          seaSidesOf(heights.ground),
         );
         // M6.3: rocks out in the sea are drawn by the sea layer, the others by the vegetation layer.
         const crags = new Set(zoneScene.props.filter((prop) => isSeaRock(prop, heights)));
@@ -612,7 +619,10 @@ export function createWorldScene(
           stallGoods: (x, z) => stallGoods(traders, x, z),
         });
         // M6.3 (docs/milestones/M6.3.md §6): the town kit (W3) and light and life (W4).
-        const sectors = planTownSectors(zoneScene.props);
+        // P1: the boats the tide lifts belong to `render/tide`.
+        const riseAt = lowWaterOf(zoneScene) === null ? null : riseOf(zoneScene);
+        const tidal = new Set(riseAt ? tidalBoats(zoneScene.props, riseAt) : []);
+        const sectors = planTownSectors(zoneScene.props.filter((prop) => !tidal.has(prop)));
         const townContext: TownContext = {
           scene: zoneScene,
           sectors,

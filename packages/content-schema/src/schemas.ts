@@ -27,9 +27,12 @@ import { MobFleeSchema, MobPackCallSchema, SkillRulesSchema } from './skills';
 import { GroundTypeSchema, MapId } from './maps';
 import { MarkRulesSchema } from './marks';
 import { MobPersonSchema } from './mob-person';
+import { MobFightersSchema, MobTenantShape } from './mob-tenant';
+import { LAMP_LIMITS, ZoneLampsSchema } from './lamps';
 import { ChestRulesSchema } from './chest';
 import { PORTAL_LIMITS, PortalSchema } from './portals';
 import { NpcPlacementSchema, NpcRulesSchema, ShopRulesSchema } from './npcs';
+import { SpawnPhaseSchema, TideRulesSchema, ZoneTideSchema } from './tide';
 import {
   AiDormancySchema,
   AreaDiscoverSchema,
@@ -87,6 +90,8 @@ export const MOB_MODELS = [
   'donkey',
   // --- R2.2: a dressed character (`MobAppearance.person`) ---
   'person',
+  // --- P4: a standing stone, drawn by the own code of the client (`MobAppearance.roof` and calls are for creatures that live) ---
+  'stone',
 ] as const;
 export const MobModelSchema = z.enum(MOB_MODELS);
 export type MobModel = z.output<typeof MobModelSchema>;
@@ -100,8 +105,24 @@ export const MobAppearanceSchema = z
     scale: Positive.max(5).default(1),
     /** R2.2: who the person is; exactly with `model: person`. */
     person: MobPersonSchema.optional(),
+    /** P2, P3: the house on its back, what it says and how it leaves (./mob-tenant.ts). Client only. */
+    ...MobTenantShape,
   })
   .superRefine((appearance, ctx) => {
+    if (appearance.person && (appearance.roof ?? appearance.calls ?? appearance.defeat)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['roof'],
+        message: 'roof, calls and defeat of a person stand in `person`',
+      });
+    }
+    if (appearance.defeat === 'moves_out' && !appearance.roof) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['defeat'],
+        message: 'nobody moves out without a roof',
+      });
+    }
     if ((appearance.model === 'person') !== (appearance.person !== undefined)) {
       ctx.addIssue({
         code: 'custom',
@@ -174,6 +195,8 @@ export const MobSchema = z.strictObject({
    * no way round them. Absent = it walks round like a player. No creature is ever hurt by the ground.
    */
   hazard_proof: z.array(z.string().min(1)).min(1).optional(),
+  /** P3 (docs/milestones/T2.md §4.3): an open strong creature takes less damage the more fight it. Absent = always all of it. */
+  fighters: MobFightersSchema.optional(),
 });
 
 /** M4.18: kinds of draughts, equal to `HOTBAR_DRAUGHT_KINDS` of @ronnage/protocol (a test compares them). */
@@ -263,6 +286,9 @@ export const ITEM_ICONS = [
   'fish',
   // R2.2
   'scarf',
+  // P2, P3: what the sea of Příliv I gives.
+  'driftwood',
+  'pearl',
 ] as const;
 export const ItemIconSchema = z.enum(ITEM_ICONS);
 export type ItemIcon = z.output<typeof ItemIconSchema>;
@@ -309,6 +335,11 @@ export const ItemSchema = z
     visual: AssetId.optional(),
     /** M6.5: family of clothes an armour piece is drawn as (`visuals.wardrobe`; content-build checks). */
     look: LookId.optional(),
+    /**
+     * P2: the cloth or the metal of `look` or `visual` in this colour instead of its own: another thing of the same shape (client only). Two things
+     * in the hand may share a model only with different ones.
+     */
+    dye: HexColor.optional(),
     /** M5: equippable only by these classes; absent = every class. */
     classes: z.array(ClassId).min(1).optional(),
     /** M5: minimum character level to equip (or use). */
@@ -340,6 +371,7 @@ export const ItemSchema = z
     if (!equipment && item.slot) issue('slot', `only weapon/armor may have a slot`);
     if (!equipment && item.stats) issue('stats', `only weapon/armor may have stats`);
     if (!equipment && item.visual) issue('visual', `only weapon/armor may have a visual`);
+    if (item.dye && !item.look && !item.visual) issue('dye', 'needs a look or a visual');
     if (item.look !== undefined && !(WEAR_SLOTS as readonly unknown[]).includes(item.slot)) {
       issue('look', `only armor worn on ${WEAR_SLOTS.join(', ')} may have a look`);
     }
@@ -414,6 +446,7 @@ export const ZoneSpawnSchema = z.union([
     count: PositiveInt,
     area: z.string().min(1),
     rare: RareSpawnSchema.optional(),
+    phase: SpawnPhaseSchema.optional(),
   }),
   z.strictObject({
     mob: MobId,
@@ -421,6 +454,7 @@ export const ZoneSpawnSchema = z.union([
     center: Vec2,
     radius: NonNegative,
     rare: RareSpawnSchema.optional(),
+    phase: SpawnPhaseSchema.optional(),
   }),
 ]);
 export type ZoneSpawn = z.output<typeof ZoneSpawnSchema>;
@@ -497,6 +531,10 @@ export const ZoneSchema = z
     respawn_points: z.array(RespawnPointSchema).optional(),
     /** R2.4: ways through the zone no feet can walk, see portals.ts; absent = none. */
     portals: z.array(PortalSchema).max(PORTAL_LIMITS.maxPerZone).optional(),
+    /** P1 (ADR 0095): the sea comes and goes, see tide.ts; absent = it stands still. */
+    tide: ZoneTideSchema.optional(),
+    /** P3: lamps anybody may light, see lamps.ts; absent = none. */
+    lamps: z.array(ZoneLampsSchema).max(LAMP_LIMITS.maxGroups).optional(),
   })
   .superRefine((zone, ctx) => {
     const inside = (point: Vec2, path: PropertyKey[]) => {
@@ -563,6 +601,24 @@ export const ZoneSchema = z
       inside(portal.at, ['portals', i, 'at']);
       inside(portal.arrive, ['portals', i, 'arrive']);
     });
+    const lines = [
+      ...(zone.tide?.gullies ?? []).map(({ line }, i) => ({ line, path: ['gullies', i, 'line'] })),
+      ...(zone.tide?.chain ? [{ line: zone.tide.chain.line, path: ['chain', 'line'] }] : []),
+    ];
+    for (const { line, path } of lines)
+      line.forEach(([x, z], i) => inside({ x, z }, ['tide', ...path, i]));
+    // P1: all of them share `character_discovery.ref_id`, and an older server reads a find as a landmark.
+    const finds = zone.tide?.finds;
+    finds?.ids.forEach((id, i) => {
+      if (!areaIds.has(id) && !stoneIds.has(id)) return;
+      ctx.addIssue({
+        code: 'custom',
+        path: ['tide', 'finds', 'ids', i],
+        message: `"${id}" is an area or a waystone already`,
+      });
+    });
+    finds?.places.forEach((place, i) => inside(place, ['tide', 'finds', 'places', i]));
+    if (finds) inside(finds.shelf, ['tide', 'finds', 'shelf']);
     const pointIds = new Set<string>();
     (zone.respawn_points ?? []).forEach((point, i) => {
       if (pointIds.has(point.id)) {
@@ -1091,6 +1147,8 @@ export const BalanceSchema = z.strictObject({
   marks: MarkRulesSchema.optional(),
   /** M6.5 (ADR 0083, optional): chests of characters and accounts; absent or `enabled: false` = none. */
   chest: ChestRulesSchema.optional(),
+  /** P1 (ADR 0095, optional): what the water of `zone.tide` does; content-build asks for both or none. */
+  tide: TideRulesSchema.optional(),
 });
 
 /**

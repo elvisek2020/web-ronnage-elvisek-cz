@@ -64,7 +64,7 @@ beforeAll(() => {
     ...watchTop,
   ]);
   reached = floodFrom(canvas, canvas.indexAt(60, 140));
-}, 120_000);
+});
 
 const groundAt = (index: number) =>
   GROUND_TYPES[generated.canvas.ground[index] as number] as string;

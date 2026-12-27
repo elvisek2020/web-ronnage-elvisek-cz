@@ -1,18 +1,23 @@
 /**
  * M4.19 after the merge with M4.18 (docs/modules/bots.md „Žhavá země“): ground that hurts, for bots that mind it.
  * The server leads a clicked path round it, but whoever stops there burns on. `pnpm loadtest` does not use this:
- * its bots stay as simple as they were. R2.1: the same reflex leaves attacks announced on the ground. Pure.
+ * its bots stay as simple as they were. R2.1: the same reflex leaves attacks announced on the ground. P1: a gully is no goal
+ * at any hour, and while its current runs nobody stops in it. No current takes a bot along (module `tide`), so it would stand
+ * there like a post in a river, in the way of whoever wants to ride. Pure.
  */
 import { decodeGroundRuns, type ContentBundle, type GroundType } from '@ronnage/content-schema';
 import type { GroundMarkMessage } from '@ronnage/protocol';
-import { insideMark, wayOut, type PlacedMark, type Random } from '@ronnage/shared';
+import { insideMark, tideKindAt, wayOut, type PlacedMark, type Random } from '@ronnage/shared';
 import { cellIndex, isReachable, type BotGrid, type Point } from './nav';
+import { gullyRunsAt, SeaClock, zoneSeaOf, type ZoneSea } from './sea';
 
 export interface HurtingGround {
   /** The zone without its hurting cells and their neighbours: `isReachable` = fit for a destination or a rest. */
   readonly grid: BotGrid;
   /** One byte per cell of `grid`: 1 = `balance.hazards` burns there. */
   readonly hurts: Uint8Array;
+  /** P1: absent = a zone without a tide. */
+  readonly sea?: ZoneSea;
 }
 
 /** Null when nothing in the zone hurts. */
@@ -20,10 +25,11 @@ export function hurtingGroundOf(content: ContentBundle, grid: BotGrid): HurtingG
   const rules = content.balance.hazards;
   const mapId = content.zones[grid.zoneId]?.map;
   const map = mapId === undefined ? undefined : content.maps[mapId];
-  if (!rules || !map) return null;
+  const sea = zoneSeaOf(content, grid.zoneId);
+  if ((!rules && !sea) || !map) return null;
   const { ground } = map;
   const types = decodeGroundRuns(ground.runs, ground.cols * ground.rows);
-  const burns = ground.palette.map((type: GroundType) => rules.grounds[type] !== undefined);
+  const burns = ground.palette.map((type: GroundType) => rules?.grounds[type] !== undefined);
   const { cols, rows, cellSize } = grid;
   const scale = ground.cell_size_m / cellSize;
   const hurts = new Uint8Array(cols * rows);
@@ -32,20 +38,33 @@ export function hurtingGroundOf(content: ContentBundle, grid: BotGrid): HurtingG
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
       const cell = Math.floor(row / scale) * ground.cols + Math.floor(col / scale);
-      if (!burns[types[cell] as number]) continue;
+      const isBurning = burns[types[cell] as number] === true;
+      const isGully =
+        sea !== null &&
+        tideKindAt(sea.ground, (col + 0.5) * cellSize, (row + 0.5) * cellSize) === 'gully';
+      if (!isBurning && !isGully) continue;
       some = true;
-      hurts[row * cols + col] = 1;
+      if (isBurning) hurts[row * cols + col] = 1;
       for (let r = Math.max(0, row - 1); r <= Math.min(rows - 1, row + 1); r++) {
         reachable.fill(0, r * cols + Math.max(0, col - 1), r * cols + Math.min(cols, col + 2));
       }
     }
   }
-  return some ? { grid: { ...grid, reachable }, hurts } : null;
+  return some ? { grid: { ...grid, reachable }, hurts, ...(sea ? { sea } : {}) } : null;
 }
 
-export function hurtsAt({ grid, hurts }: HurtingGround, x: number, z: number): boolean {
+/** `worldMs` = the time of the world: P1, a gully whose current runs is no place to stand either; null = nobody knows it, then no gully runs. */
+export function hurtsAt(
+  { grid, hurts, sea }: HurtingGround,
+  x: number,
+  z: number,
+  worldMs: number | null = null,
+): boolean {
   const index = cellIndex(grid, x, z);
-  return index >= 0 && hurts[index] === 1;
+  if (index < 0) return false;
+  return (
+    hurts[index] === 1 || (sea !== undefined && worldMs !== null && gullyRunsAt(sea, worldMs, x, z))
+  );
 }
 
 /** Cracks are a few metres wide; whoever finds nothing this near stays where it is. */
@@ -103,6 +122,8 @@ export class StepOff {
   /** The mark it stepped out of: no way back in before that one is over. */
   private left: number | null = null;
   private leavingUntilMs = -Infinity;
+  /** P1: what the server says about the time (`walkers`, `walker_state`). */
+  readonly clock = new SeaClock();
 
   /**
    * `ground` of the zone; null = nothing there hurts, or not known yet. `grid` = where it may stand; null = this bot minds no
@@ -148,7 +169,8 @@ export class StepOff {
     if (!ground || own.moving) return null;
     // The state is rounded to centimetres: burning on the very edge it seems to stand beside.
     const isOn =
-      hurtsAt(ground, own.x, own.z) || (this.burning && !isReachable(ground.grid, own.x, own.z));
+      hurtsAt(ground, own.x, own.z, this.clock.worldMs(nowMs)) ||
+      (this.burning && !isReachable(ground.grid, own.x, own.z));
     const to = isOn ? wayOff(ground, own) : null;
     if (!to) return null;
     this.untilMs = nowMs + ANSWER_MS + (Math.hypot(to.x - own.x, to.z - own.z) / PACE_MPS) * 1000;

@@ -380,7 +380,9 @@ export class ActionEffects {
     else {
       // R2.2: nobody lies there, it runs off into smoke.
       const at = this.thing(body.x + smoke.dx, body.z + smoke.dz);
-      this.stage.play(this.looks.moment('smoke_out'), at, this.now(), { delayS: smoke.afterS });
+      this.stage.play(this.lookOf(smoke.look ?? 'smoke_out'), at, this.now(), {
+        delayS: smoke.afterS,
+      });
     }
   }
 

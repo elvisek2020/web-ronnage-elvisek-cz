@@ -14,8 +14,12 @@ export function createDiscoveryRepository(db: Db): DiscoveryRepository {
     async load(characterId: string, zoneId: string): Promise<DiscoveryRow[]> {
       // A malformed id can own no rows (and would make postgres reject the uuid cast).
       if (!isUuid(characterId)) return [];
-      return db
-        .select({ kind: characterDiscovery.kind, refId: characterDiscovery.refId })
+      const rows = await db
+        .select({
+          kind: characterDiscovery.kind,
+          refId: characterDiscovery.refId,
+          at: characterDiscovery.discoveredAt,
+        })
         .from(characterDiscovery)
         .where(
           and(
@@ -24,13 +28,24 @@ export function createDiscoveryRepository(db: Db): DiscoveryRepository {
           ),
         )
         .orderBy(asc(characterDiscovery.kind), asc(characterDiscovery.refId));
+      return rows.map(({ at, kind, refId }) =>
+        kind === 'find' ? { kind, refId, foundAtMs: at.getTime() } : { kind, refId },
+      );
     },
 
     async add(characterId: string, zoneId: string, rows: readonly DiscoveryRow[]): Promise<void> {
       if (rows.length === 0) return;
       await db
         .insert(characterDiscovery)
-        .values(rows.map((row) => ({ characterId, zoneId, kind: row.kind, refId: row.refId })))
+        .values(
+          rows.map(({ foundAtMs, kind, refId }) => ({
+            characterId,
+            zoneId,
+            kind,
+            refId,
+            ...(foundAtMs === undefined ? {} : { discoveredAt: new Date(foundAtMs) }),
+          })),
+        )
         .onConflictDoNothing();
     },
   };

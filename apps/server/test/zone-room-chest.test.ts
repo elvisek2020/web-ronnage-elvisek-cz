@@ -515,5 +515,5 @@ describe('ZoneRoom chests over a bad day', () => {
     }
     expect(report.moved).toBeGreaterThan(10);
     expect(bad.met.lost + bad.met.thrown).toBeGreaterThan(0);
-  }, 60_000);
+  });
 });

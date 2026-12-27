@@ -45,7 +45,7 @@ const props = (model: string) => generated.south.props.filter((prop) => prop.mod
 beforeAll(() => {
   generated = generateGreenhollow();
   reached = floodFrom(generated.canvas, generated.canvas.indexAt(60, 140));
-}, 120_000);
+});
 
 const overlap = (a: Rect, b: Rect) =>
   Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 1e-9 &&

@@ -1,0 +1,16 @@
+# P1 (docs/milestones/T1.md §7.3): placed by zones/greenhollow.yaml.
+id: npc.sleepless_kaspar
+name_key: npc.sleepless_kaspar.name
+role: keeper
+role_key: npc.sleepless_kaspar.role
+look:
+  outfit: peasant
+  color: '#8b9297'
+  legs: '#57504a'
+  wear:
+    - { piece: cloak, color: '#77736b' }
+  appearance:
+    { body: slender, skin: pale, hair: parted, hair_color: ash, beard: full, outfit_color: slate }
+idle: stand
+kit: none
+dialogue: dialogue.sleepless_kaspar

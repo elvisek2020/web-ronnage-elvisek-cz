@@ -46,7 +46,7 @@ beforeAll(async () => {
   const result = await checkContent(CONTENT_DIR);
   if (!result.ok) throw new Error(formatIssues(result.issues));
   real = result.bundle;
-}, 900_000);
+});
 
 const report = (tick: number, events: EmittedEvent[] = [], tickMs = 100): TickReport => ({
   tick,
@@ -423,7 +423,7 @@ describe('cast_not_moving', () => {
         (m) =>
           ![
             ...['skills', 'effects', 'ai', 'rest', 'locomotion', 'events', 'travel'],
-            ...['encounters', 'npc', 'shop', 'quests', 'answers', 'chest'],
+            ...['encounters', 'npc', 'shop', 'quests', 'answers', 'chest', 'tide'],
           ].includes(m.id),
       ),
       content: real,
@@ -535,14 +535,14 @@ describe('skills scenario on the real content', () => {
     // The scenario never interrupts its own casts by moving or attacking.
     expect(skills.casts.interrupted['moved'] ?? 0).toBe(0);
     expect(summary.combat?.fighters).toBe(4);
-  }, 900_000);
+  });
 
   it('is deterministic per seed', () => {
     const a = run(7, 4, 300);
     const b = run(7, 4, 300);
     expect(a.result.digest).toBe(b.result.digest);
     expect(a.summary).toEqual(b.summary);
-  }, 900_000);
+  });
 
   it('R2.1: with every skill of the classes against creatures that cast and run, no invariant breaks', () => {
     const cast = { mp_cost: 0, target: 'enemy', cooldown_s: 6 } as const;
@@ -599,5 +599,5 @@ describe('skills scenario on the real content', () => {
     for (const id of learned) expect(skills.uses[id] ?? 0, id).toBeGreaterThan(0);
     for (const { id } of own) expect(skills.mobUses[id] ?? 0, id).toBeGreaterThan(0);
     expect(skills.casts.interrupted['interrupted'] ?? 0).toBeGreaterThan(0);
-  }, 900_000);
+  });
 });

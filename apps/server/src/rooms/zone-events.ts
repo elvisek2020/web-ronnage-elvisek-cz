@@ -236,8 +236,9 @@ interface ProgressSent {
 const progressKey = (slot: EventSlot, characterId: string): string => `${slot}:${characterId}`;
 
 /** What of a running step goes out at once when it changes. */
-const stepKeyOf = ({ done, wave, threat }: ChainRunView): string =>
-  `${done}|${wave}|${threat?.count ?? 0}|${threat?.lostAtMs ?? ''}`;
+/** P5: the deadline moves when the sea ends the step and its clock jumps. */
+const stepKeyOf = ({ deadlineMs, done, wave, threat }: ChainRunView): string =>
+  `${done}|${wave}|${threat?.count ?? 0}|${threat?.lostAtMs ?? ''}|${deadlineMs}`;
 
 /** The last word about a step of a chain. */
 const endedStateOf = ({

@@ -76,8 +76,9 @@ describe.skipIf(!hasContent)('the shipped gear', () => {
     const held = Object.values(items.items).filter(
       ({ slot }) => slot === 'right_hand' || slot === 'left_hand',
     );
-    expect(held).toHaveLength(45);
-    expect(new Set(held.map(({ visual }) => visual)).size).toBe(45);
+    // P2, P3: eight of them are the shape of another one in another colour (`dye`).
+    expect(held).toHaveLength(45 + 8);
+    expect(new Set(held.map(({ visual }) => visual)).size).toBe(49);
     for (const { id, slot, visual } of held) {
       const mount = render.visuals.characters.gear[visual as 'asset.staff'];
       expect(mount?.socket, id).toBe(slot === 'right_hand' ? 'hand_r' : 'hand_l');

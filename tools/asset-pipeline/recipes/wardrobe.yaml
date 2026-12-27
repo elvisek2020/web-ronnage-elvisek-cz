@@ -198,7 +198,7 @@ assets:
     kind: model
     pack: ronnage_wardrobe
     group: wear
-    max_bytes: 30000
+    max_bytes: 42000
     process:
       type: existing
       sources:
@@ -208,7 +208,7 @@ assets:
     kind: model
     pack: ronnage_wardrobe
     group: wear
-    max_bytes: 30000
+    max_bytes: 42000
     process:
       type: existing
       sources:
@@ -218,7 +218,7 @@ assets:
     kind: model
     pack: ronnage_wardrobe
     group: wear
-    max_bytes: 30000
+    max_bytes: 42000
     process:
       type: existing
       sources:
@@ -228,7 +228,7 @@ assets:
     kind: model
     pack: ronnage_wardrobe
     group: wear
-    max_bytes: 30000
+    max_bytes: 42000
     process:
       type: existing
       sources:
@@ -238,7 +238,7 @@ assets:
     kind: model
     pack: ronnage_wardrobe
     group: wear
-    max_bytes: 30000
+    max_bytes: 42000
     process:
       type: existing
       sources:
@@ -248,7 +248,7 @@ assets:
     kind: model
     pack: ronnage_wardrobe
     group: wear
-    max_bytes: 30000
+    max_bytes: 42000
     process:
       type: existing
       sources:
@@ -258,7 +258,7 @@ assets:
     kind: model
     pack: ronnage_wardrobe
     group: wear
-    max_bytes: 30000
+    max_bytes: 42000
     process:
       type: existing
       sources:
@@ -268,7 +268,7 @@ assets:
     kind: model
     pack: ronnage_wardrobe
     group: wear
-    max_bytes: 30000
+    max_bytes: 42000
     process:
       type: existing
       sources:
@@ -278,7 +278,7 @@ assets:
     kind: model
     pack: ronnage_wardrobe
     group: wear
-    max_bytes: 30000
+    max_bytes: 42000
     process:
       type: existing
       sources:
@@ -717,12 +717,22 @@ assets:
       type: existing
       sources:
         - icons-2026-12-22/raw/misc1.png
+  asset.weapon_sea_watch_mace:
+    file: game/wear/weapons/sea_watch_mace.glb
+    kind: model
+    pack: ronnage_weapons
+    group: wear
+    max_bytes: 50000
+    process:
+      type: existing
+      sources:
+        - icons-2026-12-22/raw/weapons.png
   asset.shield_stoneshell:
     file: game/wear/shields/stoneshell.glb
     kind: model
     pack: ronnage_weapons
     group: wear
-    max_bytes: 30000
+    max_bytes: 42000
     process:
       type: existing
       sources:
@@ -732,12 +742,22 @@ assets:
     kind: model
     pack: ronnage_weapons
     group: wear
-    max_bytes: 30000
+    max_bytes: 42000
     process:
       type: existing
       sources:
         - icons-2026-12-22/raw/beacon.png
         - icons-2026-12-22/raw/misc1.png
+  asset.shield_sea_watch:
+    file: game/wear/shields/sea_watch.glb
+    kind: model
+    pack: ronnage_weapons
+    group: wear
+    max_bytes: 42000
+    process:
+      type: existing
+      sources:
+        - icons-2026-12-22/raw/weapons.png
   asset.tex_wear_weapons:
     file: game/wear/weapons.webp
     kind: texture
@@ -975,6 +995,32 @@ assets:
       sources:
         - icons-2026-12-22/raw/beacon.png
         - icons-2026-12-22/raw/items_misc2.png
+        - icons-2026-12-22/raw/misc1.png
+  asset.sea_watch_staff:
+    file: game/wear/staffs/sea_watch_staff.glb
+    kind: model
+    pack: ronnage_weapons
+    group: wear
+    max_bytes: 50000
+    process:
+      type: existing
+      sources:
+        - icons-2026-12-22/raw/guild.png
+        - icons-2026-12-22/raw/items_misc2.png
+        - icons-2026-12-22/raw/lakeside.png
+        - icons-2026-12-22/raw/misc1.png
+  asset.sea_watch_focus:
+    file: game/wear/staffs/sea_watch_focus.glb
+    kind: model
+    pack: ronnage_weapons
+    group: wear
+    max_bytes: 50000
+    process:
+      type: existing
+      sources:
+        - icons-2026-12-22/raw/guild.png
+        - icons-2026-12-22/raw/items_misc2.png
+        - icons-2026-12-22/raw/lakeside.png
         - icons-2026-12-22/raw/misc1.png
   asset.tex_wear_staffs:
     file: game/wear/staffs.webp

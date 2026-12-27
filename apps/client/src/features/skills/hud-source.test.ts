@@ -176,10 +176,10 @@ it('R3: the own second shadow lies down, only a fire goes out', () => {
     ...{ people: { 'mob.shadow': people(true), 'mob.flame': people(false) } },
     visuals: { characters: { people: { fade: {} } } },
   };
-  const goes = (templateId: string) =>
+  const goes = (templateId: string, model = 'beetle') =>
     createHudSource(
       {
-        around: { targetId: 9, mob: () => ({ dead: true, templateId }) },
+        around: { targetId: 9, mob: () => ({ dead: true, templateId, model }) },
         me: { id: 1 },
       } as unknown as WorldContext,
       ...([{}, {}, {}, () => null, NO_ANSWER] as unknown as [
@@ -192,6 +192,8 @@ it('R3: the own second shadow lies down, only a fire goes out', () => {
     ).targetGoes?.();
   expect(goes('mob.shadow')).toBe('lies');
   expect(goes('mob.flame')).toBe('fades');
+  // P4: a stone was never alive.
+  expect(goes('mob.word_stone', 'stone')).toBe('stills');
   catalogOf = null;
 });
 

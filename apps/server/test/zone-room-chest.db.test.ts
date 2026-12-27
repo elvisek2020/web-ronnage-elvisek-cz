@@ -55,7 +55,7 @@ describe.skipIf(!url)('ZoneRoom chests with PostgreSQL', () => {
         inventory: bad.over(createInventoryRepository(database.db, inventoryRulesOf(CONTENT))),
       }),
     );
-  }, 60_000);
+  });
   afterAll(async () => {
     await harness?.colyseus.cleanup();
     await harness?.colyseus.shutdown();
@@ -180,7 +180,7 @@ describe.skipIf(!url)('ZoneRoom chests with PostgreSQL', () => {
     }
     expect(seen[0]).toEqual(seen[1]);
     expect(seen[0]?.currency).toBeGreaterThan(0);
-  }, 60_000);
+  });
 
   it('a storm: rubbish, lost answers and lost connections; then clean, and the pictures are true', async () => {
     const accounts = createAccountRepository(database.db);
@@ -218,5 +218,5 @@ describe.skipIf(!url)('ZoneRoom chests with PostgreSQL', () => {
       expect(pieces(MACE)).toHaveLength(count);
       expect(all.reduce((sum, { currency }) => sum + currency, 0)).toBe(40 * count);
     }
-  }, 90_000);
+  });
 });

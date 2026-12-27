@@ -302,6 +302,19 @@ i jeho dozvuk. Správa ukončí celý řetěz (pauza, žádný dozvuk). Údržba
 - **Metriky:** `ronnage_event_chain_steps_total{chain,step,outcome}`, `ronnage_event_chain_saves_total{result saved|failed|timeout}`,
   `ronnage_event_aftermath{chain,aftermath}`; `ronnage_events_started_total` má zdroje `presence|chain|restart`.
 
+### Řetěz, který začíná a končí mořem (P5)
+
+- **`start_tide`:** sám začne jen v okně téže části přílivu (`mayStartNow`). Kdo tam byl dřív, čeká; `stay_s` i pauza platí dál. Příkaz okno nezajímá. **Po restartu** čeká na okno i první krok, další kroky na nic (krok, který mezitím ukončilo moře, skončí, jakmile se rozběhne: `tideOfMomentSince`); kdo se okna nedočká do `resume.max_age_s`, odpočívá.
+  Velká voda má okno 2 minuty a žije 20 minut, příští okno přijde za necelých 25: pád serveru v prvním kroku tedy řetěz skončí. Je to schválně, lampy by svítil za jiného moře.
+- **`step.until`** (`defend`, `hunt`): krok končí v tom okamžiku toho přílivu, který byl nejblíž, když se krok ohlásil (`StepRun.seaTide`). `defend` je tím **vyhraný** (jinak ho prohraje jen `breach`), `hunt` prohraný.
+  Porazit všechny vlny nestačí: poslední chodí pořád dokola (`Run.repeats`), stejně rychle jako mezi vlnami (`wave_gap_s`, nejpozději `wave_interval_s`), znovu přepočtená podle počtu lidí a nejvýš `max_alive`.
+- **`duration_s` je strop.** Vyprší-li dřív než přijde moře (hodiny skočily zpátky, příkaz v jinou hodinu, návrat po restartu), `defend` je vyhraný a `hunt` prohraný. Skok hodin přes okamžik ukončí krok hned.
+- **`remainingMs`** počítá k moři. Čas světa klouže, proto se `deadlineMs` posune, až když se liší o 1,5 s; hráči o tom hned uslyší.
+- `need` a `done` u `defend` s `until` jsou vlny, které jsou v obsahu; poražené navíc se nepočítají.
+- **`events status`** ukáže u řetězu s oknem, za jak dlouho se otevře nebo jak dlouho ještě trvá, i když ještě nikdy neběžel (`--json`: `tideWindows`). Čte `WORLD_CLOCK_OFFSET_S` jako server.
+
+Testy `chain-tide.test.ts` (vymyšlený řetěz a moře v ruce), skutečná Velká voda v `tools/sim-runner/src/chain.test.ts` a `sim:run --scenario chain`: všechny čtyři cesty, i s pádem v každém kroku kromě prvního.
+
 ### Kontroly obsahu
 
 `tools/content-build/src/event-chains.ts`: jedinečná id událostí i věcí, místa dosažitelná pěšky, tvorové bez tabulky kořisti, skupina do `max_alive`, délka pochodu,

@@ -171,6 +171,14 @@ srážky za rozdíl úrovní, na stropu propadne jako u zabití, ale dokončení
 - **Tábor je na mapě jedno místo (R2.2):** dvojice téže skupiny (`pack_call.band`) do 20 m od sebe složí `questCatalogOf` do jednoho kruhu (`campsOf`). Samotná dvojice má
   metr a kompas by ukazoval na první z nich, i když postava bojuje u druhé nebo v jiném táboře.
 
+## Co otevírá moře (P3)
+
+- **`object.under_water`:** bod existuje a jde použít, jen dokud nad ním stojí příliv (`isUnderSea`, od `balance.tide.wade_from_m` vody). Jinak `quest_use` odpoví `not_needed`; je-li na dosah víc bodů, vezme se nejbližší otevřený. Když voda odejde pod rukama, kanál skončí `cancelled`.
+- V klientovi se suché body schovají na jednom místě (`QuestLogStore.setSea`, `withTide`): ve světě, na mapách, v kompasu i v cíli. Když je suchý každý, který zbývá, řekne to sledovaný úkol jednou větou (`GoalView.opensWithFlood`, `ui.quests_tide.opens_with_flood`).
+  Moře nikomu nic neposílá, proto se na něj `features/tide/quests.ts` dvakrát za vteřinu podívá (`lookAtSea`).
+- **Zakázka s `use`** patří dni: její použité body žijí v jejím postupu, takže s další zakázkou jsou zase volné.
+- **Lampy** (`zone.lamps`) nejsou úkol: `quest_use` je vezme bez deníku, viz [lamps.md](lamps.md).
+
 ## Testy
 
 - `quests/quests.test.ts`: pořadí odmítnutí, každý druh cíle, kroky, podíl na zabití (9 %, 10 %, poslední

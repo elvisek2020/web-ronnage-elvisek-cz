@@ -1,7 +1,10 @@
 # M6.3 (docs/milestones/M6.3.md §4): quest rows are drawn by the client; every node carries the same rows.
 id: dialogue.mayor_ctirad
 start:
+  # P4 (docs/milestones/T2.md §7.3): once the sea stands. Before `first_visit`, or everybody would hear the old thing again after a restart.
+  - { when: { quest_done: quest.last_row }, node: tide }
   - { when: { first_visit: true }, node: first }
+  - { when: { quest_done: quest.where_it_crosses }, node: chain }
   - { node: again }
 nodes:
   first:
@@ -11,3 +14,5 @@ nodes:
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   again: { text_key: npc_text.mayor_ctirad.again, options: *hub }
   anchor: { text_key: npc_text.mayor_ctirad.a_anchor, options: *hub }
+  chain: { text_key: npc_text.mayor_ctirad.chain, options: *hub }
+  tide: { text_key: npc_text.mayor_ctirad.tide, options: *hub }

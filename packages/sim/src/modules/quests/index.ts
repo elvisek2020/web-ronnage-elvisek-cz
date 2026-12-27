@@ -51,6 +51,7 @@ export const questsModule: GameModule = {
     'progression',
     'inventory',
     'spawn',
+    'lamps', // P3: a channel lights them
     'loot',
     'discovery',
     'travel',

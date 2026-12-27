@@ -1,0 +1,19 @@
+# P2: gold cast of the Bdělý nosič soli: a wall of salt for his people, unless somebody breaks it.
+id: skill.vigil_salt
+name_key: skill.vigil_salt.name
+desc_key: skill.vigil_salt.desc
+icon: ward
+vfx: guard
+level_required: 1
+mp_cost: 0
+cooldown_s: 16
+cast_time_s: 3
+range_m: 12
+target: enemy
+interruptible: true
+effects:
+  - kind: buff
+    on: self
+    modifiers: [{ stat: pdef, factor: 1.4 }, { stat: mdef, factor: 1.4 }]
+    duration_s: 10
+    area: { kind: circle, r: 10, max_targets: 4 }

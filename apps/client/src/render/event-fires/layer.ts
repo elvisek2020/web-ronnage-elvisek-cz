@@ -1,4 +1,5 @@
 /**
+ * P5: the same for lamps that went out and are lit again (`EventStepGuide.lights`): dark while there is something to do, burning once it is done, no smoke.
  * R2.3 (docs/modules/client-events.md „Řetěz“): the fires of a step of an event. Decoration of the client from the guide of the content:
  * no collision and no entity of the server. Everybody in the zone sees them from the announcement on, also who is below the level;
  * a fire that was put out is a black heap until the step is over. It hands on the air of an aftermath, too (`atmosphere/air.ts`). A layer of the 3D world (`world-layer.ts`), added by `features/event-chains`.
@@ -23,9 +24,11 @@ import { QUEST_SHAPE_LOOKS, questModelGeometry, questObjectMaterial } from '../q
 import type { RenderQuality } from '../render-quality';
 import { SpotPlate } from '../spot-plate';
 import type { LayerContext, LayerFrame, LayerPicks, WorldLayer } from '../world-layer';
+import { DragTrack, trackOf } from './drag-track';
 import { Plume, PUFF_LIFE_S } from './plume';
 
-const LOOK = QUEST_SHAPE_LOOKS.foreign_fire;
+type FireShape = 'foreign_fire' | 'tide_lamp';
+const lookOf = (one: { readonly shape: FireShape }) => QUEST_SHAPE_LOOKS[one.shape];
 /** The heap itself is drawn up to here (m), its smoke much farther (`PLUME_VIEW_M`). */
 const FIRE_VIEW_M = 130;
 /** The nearest open fire within this distance says what to do (m), as an object of a quest. */
@@ -45,10 +48,14 @@ const UP = new Vector3(0, 1, 0);
 const SINK_S = 0.9;
 
 /** The trace of the client reads it. */
-const nameOf = (index: number, burns: boolean) => `event-fire:${index}${burns ? '' : ' (out)'}`;
+const nameOf = (index: number, burns: boolean, shape: FireShape) =>
+  shape === 'tide_lamp'
+    ? `event-lamp:${index}${burns ? '' : ' (lit)'}`
+    : `event-fire:${index}${burns ? '' : ' (out)'}`;
 
 interface Shown {
   readonly key: string;
+  readonly shape: FireShape;
   readonly index: number;
   readonly x: number;
   readonly z: number;
@@ -57,7 +64,7 @@ interface Shown {
   y: number;
   /** Seconds of the layer; a fire that burnt before anybody looked was born long ago. */
   bornS: number;
-  /** Put out at. */
+  /** Put out at (a lamp: lit at). */
   outS: number | null;
   /** The step is over since. */
   overS: number | null;
@@ -67,6 +74,8 @@ interface Shown {
 export interface EventFiresOptions {
   /** What to do there. */
   readonly label: string;
+  /** The same for a lamp that went out. */
+  readonly lampLabel: string;
   /** The fire the key would put out now. */
   atHand(): number | null;
   /** The character is putting one out: the bar says it, no plate. */
@@ -84,16 +93,22 @@ export class EventFires implements WorldLayer {
       const { index } = this.plate;
       return index !== null && this.plate.contains(x, y) ? PICK_IDS.eventFire.id(index) : null;
     },
-    nameOf: (pickId) => (this.openAt(pickId) ? this.options.label : null),
+    nameOf: (pickId) => {
+      const one = this.openAt(pickId);
+      return one ? this.labelOf(one) : null;
+    },
     setHovered: (pickId) => void (this.hovered = pickId),
   };
   private readonly group = new Group();
   private readonly glow = new QuestGlow();
   private readonly plume: Plume;
+  private readonly track = new DragTrack();
   private readonly atmosphere: Atmosphere | null;
   private readonly look = questObjectMaterial();
-  private geometries: { readonly burning: BufferGeometry; readonly out: BufferGeometry } | null =
-    null;
+  private readonly geometries = new Map<
+    FireShape,
+    { readonly burning: BufferGeometry; readonly out: BufferGeometry }
+  >();
   private readonly plate: SpotPlate;
   private shown: Shown[] = [];
   private step: StepNow | null = null;
@@ -113,9 +128,9 @@ export class EventFires implements WorldLayer {
     this.plate = new SpotPlate({
       id: PICK_IDS.eventPlate.id(0),
       text: options.label,
-      bodyM: LOOK.height,
+      bodyM: QUEST_SHAPE_LOOKS.foreign_fire.height,
     });
-    this.group.add(this.glow.group, this.plume.mesh, this.plate.label);
+    this.group.add(this.glow.group, this.plume.mesh, this.plate.label, this.track.mesh);
     this.applyQuality(ctx.quality());
     ctx.scene.add(this.group);
   }
@@ -123,13 +138,16 @@ export class EventFires implements WorldLayer {
   /** What goes on now; `before` = it burnt already when the character came, so the smoke stands over it at once. */
   setStep(step: StepNow | null, before: boolean): void {
     this.step = step;
+    this.track.set(trackOf(step), before);
+    const shape: FireShape = step?.step.lights ? 'tide_lamp' : 'foreign_fire';
     const keyOf = (index: number) => `${step?.chain.id}:${step?.step.id}:${index}`;
     const fires = new Map((step?.fires ?? []).map((fire) => [keyOf(fire.index), fire]));
     for (const one of this.shown) {
       const fire = fires.get(one.key);
       if (!fire) {
         one.overS ??= this.timeS;
-        this.putOut(one);
+        if (one.shape === 'foreign_fire') this.putOut(one);
+        else this.shine(one);
       } else if (!fire.burns) this.putOut(one);
     }
     // The same step began once more: the old heaps go at once.
@@ -139,13 +157,9 @@ export class EventFires implements WorldLayer {
     });
     for (const [key, { burns, index, x, z }] of again) {
       this.drop((one) => one.key === key);
-      this.geometries ??= {
-        burning: questModelGeometry('foreign_fire'),
-        out: questModelGeometry('foreign_fire', 0, true),
-      };
-      const mesh = new Mesh(this.geometries[burns ? 'burning' : 'out'], this.look.material);
-      mesh.name = nameOf(index, burns);
-      mesh.castShadow = LOOK.shadow;
+      const mesh = new Mesh(this.geometryOf(shape)[burns ? 'burning' : 'out'], this.look.material);
+      mesh.name = nameOf(index, burns, shape);
+      mesh.castShadow = lookOf({ shape }).shadow;
       mesh.receiveShadow = true;
       mesh.position.set(x, 0, z);
       this.group.add(mesh);
@@ -153,7 +167,7 @@ export class EventFires implements WorldLayer {
       const outS = burns ? null : this.timeS - PUFF_LIFE_S;
       const normal = UP.clone();
       this.shown.push({
-        ...{ key, index, x, z, mesh, normal, bornS, outS },
+        ...{ key, shape, index, x, z, mesh, normal, bornS, outS },
         ...{ y: 0, overS: null, darken: null },
       });
       this.placed = false;
@@ -173,6 +187,7 @@ export class EventFires implements WorldLayer {
 
   setScene(): void {
     this.placed = false;
+    this.track.ground();
   }
 
   setPlatesHidden(hidden: boolean): void {
@@ -182,6 +197,7 @@ export class EventFires implements WorldLayer {
   update({ dtS, focus, heightAt, keyText, self }: LayerFrame): void {
     this.timeS += dtS;
     this.look.time.value = this.options.calm ? 0 : this.timeS;
+    this.track.update(dtS, heightAt);
     if (this.shown.length === 0) return;
     if (!this.placed) this.place(heightAt);
     this.drop(({ overS }) => overS !== null && this.timeS - overS >= SINK_S + GLOW_OUT_S);
@@ -198,6 +214,7 @@ export class EventFires implements WorldLayer {
 
   leave(): void {
     this.step = null;
+    this.track.set(null, true);
     this.drop(() => true);
     this.write();
     this.hovered = null;
@@ -210,13 +227,29 @@ export class EventFires implements WorldLayer {
     this.plate.remove();
     this.glow.dispose();
     this.plume.dispose();
-    this.geometries?.burning.dispose();
-    this.geometries?.out.dispose();
+    this.track.dispose();
+    for (const { burning, out } of this.geometries.values()) {
+      burning.dispose();
+      out.dispose();
+    }
     this.look.material.dispose();
     this.group.removeFromParent();
   }
 
   // --- parts -------------------------------------------------------------------------------------
+
+  private geometryOf(shape: FireShape) {
+    let pair = this.geometries.get(shape);
+    if (!pair) {
+      pair = { burning: questModelGeometry(shape), out: questModelGeometry(shape, 0, true) };
+      this.geometries.set(shape, pair);
+    }
+    return pair;
+  }
+
+  private labelOf({ shape }: Shown): string {
+    return shape === 'tide_lamp' ? this.options.lampLabel : this.options.label;
+  }
 
   /** Somebody of the level can put it out now. */
   private get open(): readonly Shown[] {
@@ -230,8 +263,9 @@ export class EventFires implements WorldLayer {
   }
 
   private *candidates(): Iterable<PickCandidate> {
-    const height = LOOK.height / PICK_PARTS;
-    for (const { index, x, y, z } of this.open) {
+    for (const one of this.open) {
+      const { index, x, y, z } = one;
+      const height = lookOf(one).height / PICK_PARTS;
       for (let i = 0; i < PICK_PARTS; i += 1) {
         yield {
           id: PICK_IDS.eventFire.id(index),
@@ -258,6 +292,8 @@ export class EventFires implements WorldLayer {
           heightAt(x, z - SLOPE_M) - heightAt(x, z + SLOPE_M),
         )
         .normalize();
+      // A post stands upright.
+      if (one.shape === 'tide_lamp') normal.copy(UP);
       const lean = new Quaternion().setFromUnitVectors(UP, normal);
       mesh.quaternion
         .identity()
@@ -266,20 +302,24 @@ export class EventFires implements WorldLayer {
         .multiply(new Quaternion().setFromAxisAngle(UP, one.index * 2.1));
       // The light stands on the ground, so it waits for it, too.
       one.darken?.();
-      one.darken =
-        one.outS === null
-          ? registerNightLight(one.x, one.y + LOOK.haloY, one.z, LOOK.light, LIGHT)
-          : null;
+      this.shine(one);
     }
   }
 
   private putOut(one: Shown): void {
     if (one.outS !== null) return;
     one.outS = this.timeS;
+    this.shine(one);
+    one.mesh.geometry = this.geometryOf(one.shape).out;
+    one.mesh.name = nameOf(one.index, false, one.shape);
+  }
+
+  /** A fire shines until it is out, a lamp from then on. */
+  private shine(one: Shown): void {
     one.darken?.();
-    one.darken = null;
-    if (this.geometries) one.mesh.geometry = this.geometries.out;
-    one.mesh.name = nameOf(one.index, false);
+    const { haloY, light } = lookOf(one);
+    const shines = (one.outS === null) !== (one.shape === 'tide_lamp') && one.overS === null;
+    one.darken = shines ? registerNightLight(one.x, one.y + haloY, one.z, light, LIGHT) : null;
   }
 
   private animate({ bornS, mesh, overS, x, z, y }: Shown, focus: LayerFrame['focus']): void {
@@ -297,25 +337,27 @@ export class EventFires implements WorldLayer {
     // The ring says „something to do here“: only for whoever can do it, and only while it burns.
     const mine = this.step?.mine === true;
     this.glow.setSources(
-      this.shown.map(({ bornS, normal, outS, x, y, z }): GlowSource => ({
-        x,
-        y,
-        z,
-        color: LOOK.light,
-        haloM: LOOK.haloM,
-        haloY: LOOK.haloY,
-        halo: LOOK.halo,
-        ring: LOOK.ring,
-        ringM: mine ? LOOK.ringM : 0,
-        normal,
-        bornS,
-        goneS: outS,
-        sparks: outS !== null,
-        active: false,
-      })),
+      this.shown.map((one): GlowSource => {
+        const { bornS, normal, outS, overS, shape, x, y, z } = one;
+        const { halo, haloM, haloY, light, ring, ringM } = lookOf(one);
+        const lamp = shape === 'tide_lamp';
+        // A lamp that burns stays bright until its post goes; a dark one has only the ring.
+        const lit = lamp && outS !== null;
+        return {
+          ...{ x, y, z, color: light, haloM, haloY, ring, normal },
+          halo: lamp ? (lit ? 1 : 0.12) : halo,
+          ringM: mine && !lit ? ringM : 0,
+          bornS: lit ? outS : bornS,
+          goneS: lamp ? overS : outS,
+          sparks: !lamp && outS !== null,
+          active: false,
+        };
+      }),
     );
     // Without motion the smoke stands still and goes with its fire.
-    const smoking = this.shown.filter(({ outS }) => !this.options.calm || outS === null);
+    const smoking = this.shown.filter(
+      ({ outS, shape }) => shape === 'foreign_fire' && (!this.options.calm || outS === null),
+    );
     this.plume.setSources(
       smoking.map(({ bornS, outS, x, y, z }) => ({
         x,
@@ -342,7 +384,12 @@ export class EventFires implements WorldLayer {
     if (!best) return this.plate.hide();
     const { index, x, y, z } = best;
     const key = this.options.atHand() === index ? keyText() : null;
-    this.plate.show({ index, x, y: y + LOOK.height + 0.35, z }, key, best === under);
+    this.plate.show(
+      { index, x, y: y + lookOf(best).height + 0.35, z },
+      key,
+      best === under,
+      this.labelOf(best),
+    );
   }
 
   private drop(which: (one: Shown) => boolean): void {

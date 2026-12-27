@@ -41,6 +41,9 @@ export const GROUND_COLORS: Readonly<Record<GroundType, number>> = {
   // The shader adds rows, strips of stubble and wind waves (`terrain-world-material.ts`).
   field: 0xcaa95c,
   salt: 0xe4e1d8,
+  // P1: wet sand and the mud of a gully, without the water (`render/tide`).
+  tideflat: 0xc4b184,
+  gully: 0x8a7a5c,
 };
 
 /** Half range of the cosmetic height noise per ground type (m); paths and the bridge stay flat. */
@@ -63,6 +66,8 @@ export const GROUND_HEIGHT_AMPLITUDE: Readonly<Record<GroundType, number>> = {
   snow: 0.25,
   field: 0.06,
   salt: 0.02,
+  tideflat: 0.04,
+  gully: 0.05,
 };
 
 /** Ground types that force a vertex to height 0 (walkways read better flat). */

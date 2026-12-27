@@ -22,6 +22,14 @@ const projects = [
   { name: 'coupling', dir: 'tools/coupling' },
 ] as const;
 
+/**
+ * A limit only ends a hang, it never judges the work: the long ones (simulated chapters, fights, the map, the whole content) take half a minute alone and
+ * many times that beside other builds. So no such test has a number of its own, and load never makes one red.
+ */
+const LONG = new Set(['sim-runner', 'map-gen', 'content-build', 'loadtest', 'bots']);
+const LONG_MS = 1_200_000;
+const LIMIT_MS = 240_000;
+
 /** M6.1: tests of the client read the real quest catalog (null without `pnpm content:build`). */
 const bundlePath = fileURLToPath(new URL('content/dist/content.bundle.json', import.meta.url));
 
@@ -34,11 +42,9 @@ export default defineConfig({
         name,
         include: [`${dir}/src/**/*.test.ts`, `${dir}/test/**/*.test.ts`, `${dir}/*.test.js`],
         environment: 'node',
-        // Generating the map, checking the whole content and long simulated runs share two to four cores on a CI
-        // runner: a check of one second took over 20 s there beside the map generator (M6.4).
-        testTimeout: 60_000,
-        // The same work also stands in `beforeAll` (R2.4: ten seconds were too short for the whole content under full load).
-        hookTimeout: 60_000,
+        testTimeout: LONG.has(name) ? LONG_MS : LIMIT_MS,
+        // The same work also stands in `beforeAll`.
+        hookTimeout: LONG.has(name) ? LONG_MS : LIMIT_MS,
       },
     })),
   },

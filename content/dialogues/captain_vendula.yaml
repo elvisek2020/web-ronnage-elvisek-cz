@@ -2,6 +2,7 @@
 id: dialogue.captain_vendula
 start:
   - { when: { first_visit: true }, node: first }
+  - { when: { quest_done: quest.lost_patrol_boat }, node: boat } # P3
   - { node: again }
 nodes:
   first:
@@ -11,3 +12,4 @@ nodes:
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   again: { text_key: npc_text.captain_vendula.again, options: *hub }
   fields: { text_key: npc_text.captain_vendula.a_fields, options: *hub }
+  boat: { text_key: npc_text.captain_vendula.boat, options: *hub }

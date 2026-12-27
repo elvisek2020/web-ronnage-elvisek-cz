@@ -5,6 +5,11 @@ start:
   - { when: { event: { id: event.foreign_fire }, quest_active: quest.last_ember }, node: fire_open }
   - { when: { event: { id: event.foreign_fire }, quest_done: quest.last_ember }, node: fire_open }
   - { when: { quest_active: quest.last_ember }, node: climb }
+  # P3: the letter of Eliáš, only while the rest of chapter 9 runs: his recorded `after` and the answers come back later.
+  - { when: { quest_active: quest.one_word, quest_done: quest.last_ember }, node: order }
+  - { when: { quest_active: quest.who_does_not_sleep, quest_done: quest.last_ember }, node: order }
+  - { when: { quest_active: quest.second_word, quest_done: quest.last_ember }, node: order }
+  - { when: { quest_active: quest.last_row, quest_done: quest.last_ember }, node: order }
   # R3.2: one line for each answer given at the old lamp.
   - { when: { answer: stay }, node: stays }
   - { when: { answer: go }, node: goes }
@@ -59,6 +64,7 @@ nodes:
         }
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   after: { text_key: npc_text.hermit_ignac.after, options: *open }
+  order: { text_key: npc_text.hermit_ignac.order, options: *open }
   stays: { text_key: npc_text.hermit_ignac.stays, options: *open }
   goes: { text_key: npc_text.hermit_ignac.goes, options: *open }
   fire_open: { text_key: npc_text.hermit_ignac.fire, options: *open }

@@ -30,6 +30,8 @@ export interface ItemCatalogEntry {
   visual: string | null;
   /** M6.5: family an armour piece is drawn as (`visuals.wardrobe`), absent = none. */
   look?: string;
+  /** P2: in this colour instead of its own (`#rrggbb`), absent = as painted. */
+  dye?: string;
   /** Classes that may equip it; null = every class. */
   classes: string[] | null;
   reqLevel: number;
@@ -120,6 +122,7 @@ function entryOf(
     icon: item.icon,
     visual: item.visual ?? null,
     ...(item.look ? { look: item.look } : {}),
+    ...(item.dye ? { dye: item.dye } : {}),
     classes: item.classes ? [...item.classes] : null,
     reqLevel: item.req_level,
     stats: item.stats ? { ...item.stats } : null,

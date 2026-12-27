@@ -15,7 +15,7 @@ beforeAll(async () => {
   if (!result.ok) throw new Error(JSON.stringify(result.issues.slice(0, 5)));
   content = result.bundle;
   texts = content.i18n.cs!;
-}, 120_000);
+});
 
 const STORY = [
   'quest.black_watch',

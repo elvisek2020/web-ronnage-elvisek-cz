@@ -195,7 +195,7 @@ describe('internal API of the bots', () => {
     socket.resume();
     await once(socket, 'close');
     expect(Date.now() - started).toBeLessThan(9_000);
-  }, 15_000);
+  });
 });
 
 describe('the game port on the network of the bots', () => {

@@ -24,9 +24,10 @@ export const COMPASS_POINTS: ReadonlyArray<{ deg: number; key: string; major: bo
 /**
  * M6.2 adds `waystone`: the nearest known waystone (when the character does not stand at it), M4.15
  * `route`: the end of the running walk (farther than `COMPASS_ROUTE_MIN_M`), M6.1 `quest`: the
- * first goal of the tracker the character is not at, R2.3 `event`: the step of an event that runs now.
+ * first goal of the tracker the character is not at, R2.3 `event`: the step of an event that runs now, P1 `find`: what
+ * the ebb left for the character today.
  */
-export type CompassMarkerId = 'target' | 'town' | 'waystone' | 'route' | 'quest' | 'event';
+export type CompassMarkerId = 'target' | 'town' | 'waystone' | 'route' | 'quest' | 'event' | 'find';
 
 /** M4.15: a nearer destination is in sight anyway (the marker on the ground). */
 export const COMPASS_ROUTE_MIN_M = 40;
@@ -37,6 +38,7 @@ const MARKER_PRIORITY: readonly CompassMarkerId[] = [
   'route',
   'quest',
   'event',
+  'find',
   'waystone',
   'town',
 ];

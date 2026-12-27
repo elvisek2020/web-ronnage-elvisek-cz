@@ -17,6 +17,7 @@ import {
   MoveHold,
   MovePath,
   MoveSpeed,
+  Planted,
   SearchCredit,
   SpeedFactor,
   SpeedSources,
@@ -30,6 +31,7 @@ export {
   MoveHold,
   MovePath,
   MoveSpeed,
+  Planted,
   SpeedFactor,
   SpeedSources,
   Steer,
@@ -48,9 +50,12 @@ export {
   stopMoving,
   stopSteering,
   teleport,
+  turnTo,
 } from './api';
 export { dash, isDashing, type DashOptions } from './dash';
 export { avoidsGroundAt, isWalkingOffGround } from './ground';
+export { registerGroundPrice, type GroundPrice, type GroundPriceProvider } from './ground-price'; // P1
+export { ride, type RideOptions } from './ride'; // P1
 export { isMoveHeld, isMoving, speedFactorOf, steerStateOf, steerVelocityOf } from './queries';
 export {
   findPath,
@@ -96,6 +101,7 @@ export const movementModule: GameModule = {
     balance: z.looseObject({
       movement: BalanceSchema.shape.movement,
       hazards: BalanceSchema.shape.hazards,
+      tide: BalanceSchema.shape.tide,
     }),
   },
   components: [
@@ -108,6 +114,7 @@ export const movementModule: GameModule = {
     Steer,
     MoveHold,
     GroundProof,
+    Planted,
   ],
   commands: [moveToCommand, stopCommand, steerCommand, steerResetCommand],
   systems: [advanceSystem, steerSystem, routeSystem],

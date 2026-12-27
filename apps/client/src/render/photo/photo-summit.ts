@@ -76,7 +76,8 @@ export function photoSummit(
   const startMs = performance.now();
   if (own && (bowl || arena || shimmer || guardian)) {
     const stage = new EncounterStage(ctx, {
-      label: '',
+      label: () => '',
+      own: () => null,
       atHand: () => null,
       fighters: () => (shimmer && figure ? [{ id: FIGHTER_ID, ...figure }] : []),
       guardian: () =>

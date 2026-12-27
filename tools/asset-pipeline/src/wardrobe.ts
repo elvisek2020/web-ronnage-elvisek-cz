@@ -77,7 +77,8 @@ const MAX_BYTES: Readonly<Record<string, number>> = {
   warden: 350_000,
   mage: 350_000,
   hair: 130_000,
-  shields: 30_000,
+  // T2: the one of the sea watch has planks, a rope and a porthole of its own.
+  shields: 42_000,
   weapons: 50_000,
   staffs: 50_000,
   '': 600_000,
@@ -89,10 +90,10 @@ const NOTES = {
   hair: 'haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from',
 } as const;
 
-/** Pack of a file: weapons, staffs and two of the shields have their own atlases; hair stays CC0. */
+/** Pack of a file: weapons, staffs and three of the shields have their own atlases; hair stays CC0. */
 export function wardrobePack(file: string): string {
   if (file.startsWith('hair/')) return BODIES_PACK;
-  if (/^(?:weapons|staffs)[./]|^shields\/(?:stoneshell|ninth_voice)\.glb$/.test(file)) {
+  if (/^(?:weapons|staffs)[./]|^shields\/(?:stoneshell|ninth_voice|sea_watch)\.glb$/.test(file)) {
     return WEAPONS_PACK;
   }
   return WARDROBE_PACK;

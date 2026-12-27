@@ -453,3 +453,48 @@ describe('SteerPredictor: desync under latency (event-time model)', () => {
     expect(max).toBeLessThanOrEqual(2 * fromSteerUnits(steerStepUnits(RUN, TICK_MS)) + 1e-9);
   });
 });
+
+describe('ground that slows (P1)', () => {
+  /** Water from x 20 on: nobody makes more than 5 m/s there. */
+  const make = (from = 20) => {
+    const state = { from };
+    const p = new SteerPredictor({
+      ...{ grid: openCollisionGrid(60, 40), tickMs: TICK_MS },
+      speedAt: (x, _z, dryMps) => (x >= state.from ? Math.min(WALK, dryMps) : dryMps),
+    });
+    p.reset(18, 20);
+    p.setIntent(1, E, RUN);
+    return { p, state };
+  };
+  const xOf = (p: SteerPredictor) => p.position.x;
+
+  it('a step is as fast as the place it begins at says', () => {
+    const { p } = make();
+    const xs = Array.from({ length: 6 }, () => (p.advance(TICK_MS), xOf(p)));
+    const steps = xs.map((x, i) => Math.round((x - (xs[i - 1] ?? 18)) * 10) / 10);
+    // The first call makes two steps, to 19.8; the third begins on dry ground and ends in the water.
+    expect(steps).toEqual([1.8, 0.9, 0.5, 0.5, 0.5, 0.5]);
+  });
+
+  it('a replay asks again: a correction over the waterline changes the steps behind it', () => {
+    const { p } = make();
+    for (let i = 0; i < 5; i++) p.advance(TICK_MS);
+    // Five steps ago the server was already in the water.
+    const result = p.reconcile(ack(1, 1, 20.1, 20));
+    expect(result.error).toBeGreaterThan(1);
+    expect(xOf(p)).toBeCloseTo(20.1 + 5 * 0.5, 2);
+  });
+
+  it('the sea may move while one stands in it, and a new speed counts on dry ground', () => {
+    const { p, state } = make(0);
+    p.advance(TICK_MS);
+    const wet = xOf(p);
+    state.from = 100;
+    p.advance(TICK_MS);
+    expect(xOf(p) - wet).toBeCloseTo(0.9, 2);
+    p.setSpeed(WALK);
+    const before = xOf(p);
+    p.advance(TICK_MS);
+    expect(xOf(p) - before).toBeCloseTo(0.5, 2);
+  });
+});

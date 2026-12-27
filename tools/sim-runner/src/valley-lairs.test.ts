@@ -38,7 +38,7 @@ beforeAll(async () => {
   if (!result.ok) throw new Error(`content invalid: ${JSON.stringify(result.issues.slice(0, 5))}`);
   content = result.bundle;
   zone = content.zones[ZONE_ID] as Zone;
-}, 900_000);
+});
 
 /** A home: a rectangle grown by `radius` (a circle = a point grown by its radius). */
 interface Home {

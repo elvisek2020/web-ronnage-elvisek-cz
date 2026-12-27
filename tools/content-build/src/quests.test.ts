@@ -65,10 +65,11 @@ async function issuesAfter(...edits: readonly Edit[]): Promise<string[]> {
   return issues.map(({ file, path, message }) => `${file} ${path}: ${message}`);
 }
 
-/** R2.3: what is reported of the two chains of events when there are no quests at all. */
+/** R2.3, P5: what is reported of the three chains of events when there are no quests at all. */
 const NEEDS_QUESTS = [
   ['events.yaml', 'chains.0.steps.smoke.object'],
-  ['events.yaml', 'chains.1.steps.spark.object'],
+  ['events.yaml', 'chains.1.steps.lamps.object'],
+  ['events.yaml', 'chains.2.steps.spark.object'],
 ];
 
 describe('quest content', () => {
@@ -81,15 +82,15 @@ describe('quest content', () => {
     expect(QUEST_LIMITS.maxDone).toBeGreaterThanOrEqual(QUEST_CONTENT_LIMITS.maxQuests);
   });
 
-  it('holds the story, side quests, boards and objects of M6.1 and of the coast (M6.3, M6.4), chapter 7 (R2.2, R2.4), the board of Ignác (R2.3), the exchange of embers (R2.4), the left hand of the ninth voice and the trial (R3)', async () => {
+  it('holds the story, side quests, boards and objects of M6.1 and of the coast (M6.3, M6.4), chapter 7 (R2.2, R2.4), the board of Ignác (R2.3), the exchange of embers (R2.4), the left hand of the ninth voice, the trial (R3) and the shoals (P2 to P5)', async () => {
     const { quests: content } = await bundleWith({});
     const main = content!.quests.filter((quest) => quest.category === 'main');
-    expect(main).toHaveLength(24 + 5 + 1);
-    expect(content!.quests).toHaveLength(65 + 6 + 4 + 5 + 4 + 1 + 1);
-    expect(content!.chapters.map(({ order }) => order)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
-    expect(content!.boards).toHaveLength(5 + 1 + 1);
-    expect(content!.boards.flatMap((board) => board.contracts)).toHaveLength(25 + 5 + 4 + 2);
-    expect(content!.objects).toHaveLength(22 + 2 + 2 + 5 + 4);
+    expect(main).toHaveLength(24 + 5 + 1 + 7);
+    expect(content!.quests).toHaveLength(65 + 6 + 4 + 5 + 4 + 1 + 1 + 7 + 16);
+    expect(content!.chapters.map(({ order }) => order)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(content!.boards).toHaveLength(5 + 1 + 1 + 2);
+    expect(content!.boards.flatMap((board) => board.contracts)).toHaveLength(25 + 5 + 4 + 2 + 9);
+    expect(content!.objects).toHaveLength(22 + 2 + 2 + 5 + 4 + 5 + 7);
   });
 
   it('takes a new region as one more file, with its texts in one more catalog file', async () => {
@@ -329,6 +330,18 @@ describe('checkQuests', () => {
           `${c7} quests.${i}.requires: quest.${id} does not follow from the first main quest quest.first_steps`,
       ),
       `${c8} quests.0.requires: quest.two_shadows does not follow from the first main quest quest.first_steps`,
+      ...[
+        'light_that_walks',
+        'where_it_crosses',
+        'the_order',
+        'one_word',
+        'who_does_not_sleep',
+        'second_word',
+        'last_row',
+      ].map(
+        (id, i) =>
+          `quests/chapter_9.yaml quests.${i}.requires: quest.${id} does not follow from the first main quest quest.first_steps`,
+      ),
     ]);
 
     // Chapter 2 opens for the mage anyway through `or_level`.
@@ -343,14 +356,15 @@ describe('checkQuests', () => {
   });
 
   it('checks the chapters and that the story varies', async () => {
-    expect(await issuesAfter([c8, 'order: 8', 'order: 9'])).toEqual([
-      `${c8} chapters.0.order: chapter orders must be unique and gapless from 1: expected 8`,
+    const c9 = 'quests/chapter_9.yaml';
+    expect(await issuesAfter([c9, 'order: 9', 'order: 10'])).toEqual([
+      `${c9} chapters.0.order: chapter orders must be unique and gapless from 1: expected 9`,
     ]);
     expect(
       await issuesAfter([
         c7,
         '- { id: who_fed_the_fire, order: 7 }',
-        '- { id: who_fed_the_fire, order: 7 }\n  - { id: runes_again, order: 9 }',
+        '- { id: who_fed_the_fire, order: 7 }\n  - { id: runes_again, order: 10 }',
       ]),
     ).toEqual([
       `${c7} chapters.1: i18n key "quest_chapter.runes_again.name" is missing in i18n/cs.yaml`,
@@ -394,15 +408,15 @@ describe('checkQuests', () => {
         [rules, 'max_active: 20', 'max_active: 4'],
         [rules, 'Europe/Prague', 'Europe/Lipovec'],
         [boards, 'max_level: 9', 'max_level: 3'],
-        [boards, 'max_level: 20', 'max_level: 21'],
+        [boards, 'max_level: 23', 'max_level: 24'],
         [side, 'min_level: 10', 'min_level: 30'],
       ),
     ).toEqual([
       `${boards} boards.0.contracts.3.min_level: 4 is above max_level 3: never offered`,
-      `${boards} boards.4.max_level: 21 is above the level cap 20`,
+      `${boards} boards.4.max_level: 24 is above the level cap 23`,
       `${rules} daily.timezone: unknown IANA time zone "Europe/Lipovec"`,
       `${rules} daily.max_per_day: 5 is above max_active (4)`,
-      `${side} quests.18.min_level: 30 is above the level cap 20`,
+      `${side} quests.18.min_level: 30 is above the level cap 23`,
     ]);
   });
 

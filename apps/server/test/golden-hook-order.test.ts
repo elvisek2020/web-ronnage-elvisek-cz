@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolveFeatures } from '@ronnage/shared';
 import type { Simulation } from '@ronnage/sim';
-import { TEST_WALK_PLAN } from '@ronnage/sim/testing';
+import { TEST_TIDE, TEST_WALK_PLAN } from '@ronnage/sim/testing';
 import { afterEach, expect, it, vi } from 'vitest';
 import { SERVER_FEATURES } from '../src/features';
 import { ZoneAnswers } from '../src/features/answers/zone-answers';
@@ -11,6 +11,7 @@ import { ZoneAims } from '../src/features/fights/zone-aims';
 import { ZoneMarks } from '../src/features/fights/zone-marks';
 import { ZoneBlinks } from '../src/features/fights/zone-blinks';
 import { ZoneShield } from '../src/features/fights/zone-shield';
+import { ZoneTide } from '../src/features/tide/zone-tide';
 import { ZoneWalkers } from '../src/features/walkers/zone-walkers';
 import { ZoneWorn } from '../src/features/worn/zone-worn';
 import {
@@ -29,6 +30,7 @@ import {
   QUEST_STORE,
   STORES,
   TokenMap,
+  WORLD_CLOCK_SETTINGS,
 } from '../src/rooms/host/tokens';
 import { ZoneChest } from '../src/features/chest/zone-chest';
 import { ZoneEvents } from '../src/rooms/zone-events';
@@ -62,6 +64,7 @@ const AREAS = {
   blinks: ZoneBlinks, // R2.2
   encounters: ZoneEncounters, // R2.4
   answers: ZoneAnswers, // R3
+  tide: ZoneTide, // P1: only in a zone with a tide
   bar: ZoneBar, // R2.1: out of the room, at its old place
 };
 
@@ -86,9 +89,11 @@ function watchAreas(calls: string[]): void {
 
 function realHost(): RoomHost {
   const deps = testDeps();
+  const { content, zoneId } = deps;
+  const zones = { [zoneId]: { ...content.zones[zoneId]!, tide: TEST_TIDE } };
   const room = {
     ...deps,
-    content: { ...deps.content, walks: { 'npc.test_carter': TEST_WALK_PLAN } },
+    content: { ...content, zones, walks: { 'npc.test_carter': TEST_WALK_PLAN } },
     sim: { bus: {} } as Simulation,
     log: deps.logger,
     now: () => 0,
@@ -104,6 +109,7 @@ function realHost(): RoomHost {
         .set(QUEST_STORE, none),
     )
     .set(EVENTS_SETTINGS, { pollIntervalS: 0, scheduleEnabled: false })
+    .set(WORLD_CLOCK_SETTINGS, { offsetMs: 0 }) // P1
     .set(PROGRESS_SAVES, none);
   return new RoomHost(resolveFeatures(SERVER_FEATURES), room, services);
 }

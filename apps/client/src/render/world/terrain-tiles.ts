@@ -112,6 +112,8 @@ const DEFAULT_CHANNEL: Readonly<Record<GroundType, number>> = {
   snow: 5,
   field: 2,
   salt: 6,
+  tideflat: 6,
+  gully: 2,
 };
 
 /**
@@ -281,6 +283,41 @@ function writeShare(out: Uint8Array, v: number, share: RegionShare): void {
   out[v * 4 + 2] = toByte(share.coast);
 }
 
+/** P1: the mud of a gully runs out into the sand over this distance from a ridge that crosses it (m). */
+const GULLY_END_M = [4, 9, 14] as const;
+/** P1: how much of the colour of the shoal a vertex in a gully takes near a ridge (0–1); null in a map without gullies. */
+function gullyEnds(
+  { cells, cellSize, cols, palette, rows }: TerrainHeights['ground'],
+  color: Float32Array,
+) {
+  const [mud, ridge, shoal] = [
+    palette.indexOf('gully'),
+    palette.indexOf('sand'),
+    palette.indexOf('tideflat'),
+  ];
+  if (mud < 0 || ridge < 0 || shoal < 0) return null;
+  const typeAt = (col: number, row: number): number =>
+    col < 0 || row < 0 || col >= cols || row >= rows ? -1 : (cells[row * cols + col] as number);
+  const at = (ix: number, iz: number): number => {
+    // The feathered border counts too, so ask a little around.
+    if (![-2, 0, 2].some((d) => typeAt(ix + d, iz) === mud || typeAt(ix, iz + d) === mud)) return 0;
+    let sum = 0;
+    for (const reach of GULLY_END_M) {
+      let met = 0;
+      for (let k = 0; k < 12; k++) {
+        const angle = (k * Math.PI) / 6;
+        const col = ix + Math.round((Math.sin(angle) * reach) / cellSize);
+        const row = iz + Math.round((Math.cos(angle) * reach) / cellSize);
+        if (typeAt(col, row) === ridge) met++;
+      }
+      sum += Math.min(met / 2, 1);
+    }
+    return (sum / GULLY_END_M.length) * 0.9;
+  };
+  const i = shoal * 3;
+  return { at, shoal: [color[i] ?? 0, color[i + 1] ?? 0, color[i + 2] ?? 0] as const };
+}
+
 /** Brightness jitter of vertex (ix, iz) (the M4.3 `vertexShade`). */
 function shadeOf(ix: number, iz: number): number {
   return 1 + (hash01(ix, iz, COLOR_SALT) * 2 - 1) * COLOR_JITTER;
@@ -360,6 +397,7 @@ export function buildTileArrays(
   const lookups = paletteLookups(extendedPalette(ground.palette), plan);
   CROP_KINDS.forEach((kind, i) => setLookupColor(lookups, sandBed + 1 + i, CROP_COLORS[kind]));
   const regions = regionLookups(ground.palette, lookups.color);
+  const gully = gullyEnds(ground, lookups.color);
   const share: RegionShare = { flats: 0, cliffs: 0, coast: 0 };
   const fieldShare = hasFieldShare(plan);
   const step = spec.step;
@@ -484,6 +522,12 @@ export function buildTileArrays(
           walkway += lookups.walkway[p] as number;
           count++;
         }
+      }
+      if (gully) {
+        const ends = gully.at(ix, iz);
+        r += (gully.shoal[0] * count - r) * ends;
+        g += (gully.shoal[1] * count - g) * ends;
+        b += (gully.shoal[2] * count - b) * ends;
       }
       if (count === 0) {
         weights[0] = 1;

@@ -6,6 +6,8 @@ import type { PeopleVisuals } from '@ronnage/content-schema';
 import { lerpAngle } from '../smoothing';
 
 export type FlightRules = PeopleVisuals['flight'];
+/** What the way itself needs: also for a crab that leaves its house (`tenant-figure.ts`). */
+export type RunRules = Pick<FlightRules, 'run_s' | 'speed_mps' | 'tear_s'>;
 export type Walkable = (x: number, z: number) => boolean;
 
 /** Away from whom it fought, then more and more to the sides (radians). */
@@ -33,7 +35,7 @@ export interface FlightPose {
 }
 
 /** Metres run after so long, if nothing is in the way. */
-function runMetres(seconds: number, { speed_mps, run_s }: FlightRules): number {
+function runMetres(seconds: number, { speed_mps, run_s }: RunRules): number {
   const s = Math.min(Math.max(seconds, 0), run_s);
   return s < START_S ? (speed_mps * s * s) / (2 * START_S) : speed_mps * (s - START_S / 2);
 }
@@ -78,7 +80,7 @@ const worthOf = (turn: number): number => (1 + Math.cos(turn)) / 2;
  */
 export function planFlight(
   at: Beaten,
-  rules: FlightRules,
+  rules: RunRules,
   walkable: Walkable | null,
   side: 1 | -1 = 1,
 ): FlightPlan {
@@ -100,7 +102,7 @@ export function planFlight(
 }
 
 /** Where it is so long after it was beaten. */
-export function flightPose(plan: FlightPlan, rules: FlightRules, seconds: number): FlightPose {
+export function flightPose(plan: FlightPlan, rules: RunRules, seconds: number): FlightPose {
   const running = seconds - rules.tear_s;
   return {
     metres: Math.min(runMetres(running, rules), plan.metres),
@@ -116,4 +118,5 @@ export function flightPose(plan: FlightPlan, rules: FlightRules, seconds: number
 /** The smoke bursts (s after it was beaten), and the figure is gone. */
 export const smokeAtS = ({ tear_s, run_s, smoke_s }: FlightRules): number =>
   tear_s + run_s - smoke_s;
-export const goneAtS = ({ tear_s, run_s }: FlightRules): number => tear_s + run_s;
+export const goneAtS = ({ tear_s, run_s }: Pick<RunRules, 'run_s' | 'tear_s'>): number =>
+  tear_s + run_s;

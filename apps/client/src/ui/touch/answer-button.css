@@ -1,11 +1,23 @@
 /*
- * R3 (ui/touch/answer-button.ts): the first button of the own answer, in the hollow left of „Stát“ and „Vzít“: 10 px from both, one arc of the
- * thumb further than they are. Measured on 13″, 11″, mini and upright (docs/modules/client-touch.md); no other size of the group changes.
+ * R3 (ui/touch/answer-button.ts): the first button of the own answer, left of the hollow between „Stát“ and „Vzít“: 25 px from both and 100 px
+ * from „Útok“, so that a thumb on the attack does not cast it (it was 10 and 83). Measured on 13″, 11″, mini and upright
+ * (docs/modules/client-touch.md); no other size of the group changes. Upright with a big interface, or beside the panel of a waystone, the chat
+ * ends there: the button goes only as far as 8 px from it, and never nearer to „Vzít“ than the 10 px of before.
  */
+html.is-touch .screen--world {
+  --answer-right: min(
+    196 * var(--thumb),
+    max(
+      178 * var(--thumb),
+      calc(var(--hud-width) - var(--grid-right) - 77 * var(--thumb) - 12px - var(--chat-w) - 8px)
+    )
+  );
+}
+
 .round--answer {
   /* A small iPad with a big interface: the group stands beside the minimap already and the own character would be under this one, so it
      leaves the page. */
-  right: calc(178 * var(--thumb) + 10000 * var(--grid-beside));
+  right: calc(var(--answer-right) + 10000 * var(--grid-beside));
   bottom: calc(58 * var(--thumb));
 }
 
@@ -29,7 +41,7 @@ html.is-touch
   .screen--world:has(.touch-grid--answer):has(.travel-panel:not([hidden])):not(
     :has(.character-window:not([hidden]), .hud__skills:not([hidden]))
   ) {
-  --channel-air: calc(var(--grid-right) + 256 * var(--thumb) + 12px);
+  --channel-air: calc(var(--grid-right) + var(--answer-right) + 78 * var(--thumb) + 12px);
 }
 
 .round__seconds {

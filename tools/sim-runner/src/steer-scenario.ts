@@ -21,6 +21,10 @@
  * - the client reconciles each ack (`SteerPredictor.reconcile`) and collects every non-null
  *   `error`. The summary reports count, p50, p95 and max; the CLI fails above `--max-desync-m`.
  *
+ * P1 (`tide`): everybody walks about on the shoals from the beginning of one part of the tide on. The client slows its predicted steps where it thinks the
+ * water stands: from its own layer of the map and a clock that is as late as the quickest message (`npc/server-clock.ts`). Whoever is carried away is put
+ * where the state says; how a ride is drawn is proved in the client (`render/self-motion-ride.test.ts`).
+ *
  * Pure and deterministic like the other scenarios: scenario and network randomness come from
  * PRNGs seeded from the run seed, never from the simulation's own Rng.
  */
@@ -28,21 +32,31 @@ import type { ContentBundle } from '@ronnage/content-schema';
 import {
   collisionGridFromRuns,
   composeSpeedMps,
+  floodedKindAt,
   openCollisionGrid,
   STEER_ANGLE_STEPS,
   SteerPredictor,
+  tideAt,
+  tideKindAt,
+  wadeStepOf,
+  wadingSpeedMps,
   type CollisionGrid,
+  type TidePhase,
 } from '@ronnage/shared';
 import {
   createRng,
   findPlayerEntity,
   GM_COMMANDS,
+  grantXp,
   LOCOMOTION_COMMANDS,
+  MovePath,
   MOVEMENT_COMMANDS,
+  NPC_WALK_COMMANDS,
   Position,
   PRESENCE_COMMANDS,
   runStateOf,
   steerStateOf,
+  tideGroundFor,
   VITALS_COMMANDS,
   type Command,
   type EntityId,
@@ -56,7 +70,9 @@ import {
   type SuperPayload,
   type TickReport,
 } from '@ronnage/sim';
+import { contextOf } from '@ronnage/sim/testing';
 import { cellIndexAt, reachableFrom, ScenarioError, scenarioGrid } from './nav';
+import { hourOf } from './tide-hour';
 import {
   pickScenarioZone,
   populateTracker,
@@ -109,6 +125,14 @@ export interface SteerScenarioOptions {
   latency?: { baseMs: number; jitterMs: number };
   /** M4.15: every walker uses the staff super mode with this speed factor (default 1 = off). */
   superFactor?: number;
+  /** P1: on the shoals, from the beginning of this part of the tide on. */
+  tide?: TidePhase;
+  /** … or so many seconds later (default 0). */
+  tideIntoS?: number;
+  /** Level of the walkers (default that of a new character); it says how fast they wade. */
+  level?: number;
+  /** P2: everybody reaches the next level in this tick, in the middle of a step; the client hears of it as late as of everything else. */
+  levelUpTick?: number;
 }
 
 /** The parts of a `steer_ack` (protocol `SteerAckMessage`). */
@@ -182,6 +206,8 @@ type Downlink =
   | { type: 'spawned'; x: number; z: number }
   | { type: 'ack'; ack: SteerAck }
   | { type: 'run_state'; run: boolean; locked: boolean }
+  | { type: 'level'; level: number }
+  | { type: 'carried'; x: number; z: number; ends: boolean }
   | { type: 'died' }
   | { type: 'respawned'; x: number; z: number };
 
@@ -210,6 +236,8 @@ interface SteerWalker {
   /** Run intent the client sent (`steer.run`) and the latest `run_state.locked`. */
   runIntent: boolean;
   locked: boolean;
+  /** What the last `progress` said. */
+  level: number;
   respawnAtMs: number | null;
   nextFrameMs: number;
   /** Client step phase as a fraction of a tick (decisions are not aligned with server ticks). */
@@ -226,6 +254,8 @@ interface SteerWalker {
   runSent: { run: boolean; locked: boolean } | null;
   /** Last seq the sim saw for this walker (heartbeat vs new intent). */
   serverSeq: number | null;
+  /** P1: the server said in its last tick that a current carries it. */
+  carried: boolean;
 }
 
 const bump = (record: Record<string, number>, key: string): void => {
@@ -264,7 +294,37 @@ export function createSteerScenario(options: SteerScenarioOptions): SteerScenari
   const net: Rng = createRng(options.seed ^ SCENARIO_SEED_SALT ^ STEER_NET_SEED_SALT);
   const populate = populateTracker(zoneId);
 
+  // P1: the sea as the server and as the client knows it.
+  const sea = options.tide ? zone.tide : undefined;
+  const shoals = sea ? tideGroundFor(content, zoneId) : null;
+  const tideRules = content.balance.tide;
+  if (options.tide && (!sea || !shoals || !tideRules)) {
+    throw new ScenarioError(`zone ${zoneId} has no tide`);
+  }
+  const startMs = sea && options.tide ? hourOf(sea, options.tide, options.tideIntoS) : 0;
+  const level = options.level ?? 1;
+  /** The time a client event happens at; the server says its time in tick 1, the client hears it `baseMs` later. */
+  let clientNowMs = 0;
+  const speedInWater = (own: SteerWalker, x: number, z: number, dryMps: number): number => {
+    if (!sea || !shoals || !tideRules) return dryMps;
+    const now = tideAt(sea, startMs + clientNowMs - tickMs - latency.baseMs);
+    const step =
+      floodedKindAt(shoals, now, x, z) === 'none'
+        ? null
+        : wadeStepOf(own.level, tideRules.step_mps, baseSpeed);
+    return wadingSpeedMps(dryMps, { walkMps: baseSpeed, runFactor, effects: 1 }, step);
+  };
+
   const pickStart = (): { x: number; z: number; heading: number } | null => {
+    if (shoals) {
+      const { bounds, cellSize } = shoals;
+      for (let attempt = 0; attempt < 4096; attempt++) {
+        const x = rng.float(bounds.c0 * cellSize, bounds.c1 * cellSize);
+        const z = rng.float(bounds.r0 * cellSize, bounds.r1 * cellSize);
+        if (tideKindAt(shoals, x, z) !== 'none' && isReachable(x, z)) return { x, z, heading: 0 };
+      }
+      return null;
+    }
     for (let attempt = 0; attempt < 256; attempt++) {
       const x = rng.float(0, grid.width);
       const z = rng.float(0, grid.depth);
@@ -290,6 +350,7 @@ export function createSteerScenario(options: SteerScenarioOptions): SteerScenari
       skipUntilMs: 0,
       runIntent: false,
       locked: false,
+      level,
       respawnAtMs: null,
       nextFrameMs: frameOffset,
       decisionPhase: rng.next(),
@@ -302,6 +363,7 @@ export function createSteerScenario(options: SteerScenarioOptions): SteerScenari
       steerSent: null,
       runSent: null,
       serverSeq: null,
+      carried: false,
     };
   });
   const byEntity = new Map<EntityId, SteerWalker>();
@@ -319,6 +381,7 @@ export function createSteerScenario(options: SteerScenarioOptions): SteerScenari
   const errors: number[] = [];
   let snaps = 0;
   let tickMs = 100;
+  let rides = 0;
 
   const randomAngle = (): number => rng.int(0, STEER_ANGLE_STEPS - 1);
   const oneWay = (): number => latency.baseMs + net.int(0, latency.jitterMs);
@@ -406,7 +469,10 @@ export function createSteerScenario(options: SteerScenarioOptions): SteerScenari
   const receive = (walker: SteerWalker, nowMs: number, message: Downlink): void => {
     switch (message.type) {
       case 'spawned':
-        walker.predictor = new SteerPredictor({ grid: collision, tickMs });
+        walker.predictor = new SteerPredictor({
+          ...{ grid: collision, tickMs },
+          ...(shoals ? { speedAt: (x, z, mps) => speedInWater(walker, x, z, mps) } : {}),
+        });
         walker.predictor.reset(message.x, message.z);
         walker.known = true;
         walker.alive = true;
@@ -416,6 +482,14 @@ export function createSteerScenario(options: SteerScenarioOptions): SteerScenari
       case 'run_state':
         walker.locked = message.locked;
         walker.predictor?.setSpeed(clientSpeed(walker));
+        return;
+      case 'level':
+        walker.level = message.level;
+        return;
+      case 'carried':
+        walker.predictor?.reset(message.x, message.z);
+        walker.angle = null;
+        walker.holdUntilMs = message.ends ? nowMs : Number.POSITIVE_INFINITY;
         return;
       case 'died':
         walker.alive = false;
@@ -459,6 +533,7 @@ export function createSteerScenario(options: SteerScenarioOptions): SteerScenari
       const arrivalAt = arrival ? arrival.arriveMs : Number.POSITIVE_INFINITY;
       const at = Math.min(frameAt, arrivalAt);
       if (at > untilMs) return;
+      clientNowMs = at;
       if (walker.predictor && at > walker.lastAdvanceMs) {
         walker.predictor.advance(at - walker.lastAdvanceMs);
       }
@@ -480,7 +555,10 @@ export function createSteerScenario(options: SteerScenarioOptions): SteerScenari
   const serverAfterTick = (sim: Simulation, report: TickReport): void => {
     const nowMs = report.tick * tickMs;
     for (const event of report.events) {
-      if (event.type === 'vitals.died') {
+      if (event.type === 'progression.leveled_up') {
+        const walker = byEntity.get(event.payload.entity);
+        if (walker) sendDown(walker, nowMs, { type: 'level', level: event.payload.level });
+      } else if (event.type === 'vitals.died') {
         const walker = byEntity.get(event.payload.entity);
         if (walker) sendDown(walker, nowMs, { type: 'died' });
       } else if (event.type === 'vitals.respawned') {
@@ -496,6 +574,13 @@ export function createSteerScenario(options: SteerScenarioOptions): SteerScenari
     for (const walker of walkers) {
       const entity = walker.entity;
       if (entity === undefined || !sim.world.exists(entity)) continue;
+      const isCarried = shoals !== null && sim.world.get(entity, MovePath)?.ride === true;
+      if (isCarried || walker.carried) {
+        const { x, z } = sim.world.require(entity, Position);
+        if (isCarried && !walker.carried) rides++;
+        walker.carried = isCarried;
+        sendDown(walker, nowMs, { type: 'carried', x, z, ends: !isCarried });
+      }
       const state = steerStateOf(sim.world, entity);
       if (state && shouldSendSteerAck(walker.steerSent, state)) {
         const { x, z } = sim.world.require(entity, Position);
@@ -563,17 +648,26 @@ export function createSteerScenario(options: SteerScenarioOptions): SteerScenari
       tickMs = sim.tickMs;
       if (tick === 1) {
         populate.enqueue(sim);
+        if (shoals) {
+          const payload = { epochMs: startMs };
+          sim.enqueue({ type: NPC_WALK_COMMANDS.worldClock, actor: null, payload });
+        }
         walkers.forEach((walker, i) => {
           const payload: SpawnPayload = {
             characterId: walker.characterId,
             name: walker.characterId,
             classId,
             zoneId,
-            position: i === 0 ? null : pickStart(),
+            position: i === 0 && !shoals ? null : pickStart(),
+            ...(options.level === undefined ? {} : { progress: { level, xp: 0, sp: 0 } }),
           };
           sim.enqueue({ type: PRESENCE_COMMANDS.spawn, actor: null, payload });
         });
         return;
+      }
+      if (tick === options.levelUpTick) {
+        const toNext = content.balance.progression.xp_to_next[level - 1] ?? 0;
+        for (const entity of byEntity.keys()) grantXp(contextOf(sim), entity, toNext, 0, null);
       }
       const horizon = tick * tickMs;
       for (const walker of walkers) {
@@ -625,6 +719,7 @@ export function createSteerScenario(options: SteerScenarioOptions): SteerScenari
           ...stats,
           intents: { ...stats.intents, rejected: { ...stats.intents.rejected } },
           ended: { ...stats.ended },
+          ...(shoals ? { rides } : {}),
         },
         desync: summarizeDesync(errors, snaps, latency),
       };
@@ -648,7 +743,8 @@ export function formatSteerStats(stats: SteerStats): string {
     `intents ${stats.intents.issued}: accepted ${stats.intents.accepted}` +
     (rejected ? ` (rejected: ${rejected})` : '') +
     `, heartbeats ${stats.heartbeats}, ended {${list(stats.ended)}}, acks ${stats.acks}` +
-    `, respawns ${stats.respawns}`
+    `, respawns ${stats.respawns}` +
+    (stats.rides === undefined ? '' : `, carried ${stats.rides}`)
   );
 }
 

@@ -227,3 +227,17 @@ snovačkami úrovně 2. Nepovinné `rare.lair { center, radius }` ji dá do vlas
   zůstává na louce.
 - `tools/sim-runner/src/valley-lairs.test.ts` hlídá každou dvojici: silný nebo aspoň o 3 úrovně vyšší agresivní tvor musí mít od
   domova slabších víc než svůj dosah (`aggro_range`, `pack_call`) a toulání obou (`wander_radius_m`).
+
+## Tvor, který přichází s přílivem (P3)
+
+`zone.spawns[].phase { from, to }` (`phases.ts`, [T2 §4.1](../milestones/T2.md)): slot se neřídí časem `respawn_s`, ale mořem.
+
+- **Přijde**, když začne `from`, **jednou za příliv** (`Slot.broughtTide` = číslo přílivu, ve kterém se okno otevřelo): poražený se vrátí až s příštím. Okno, které jde přes odliv, patří přílivu, ve kterém začalo. Start zóny uprostřed okna ho přivede hned.
+- **Odejde** (`removeMob`), když začne `to`. Kdo je v boji (`isInCombat`), až boj skončí. Mrtvola a kořist zůstanou jako po každém jiném.
+- **Hodiny, které skočí zpátky, nepřivedou nikoho podruhé**; přes půlnoc roku je číslo přílivu jen větší. Kdo se nevešel (žádné volné místo), zkouší to po 5 s.
+- `spawn.populate` takový slot jen založí, tvora přivede až `spawn.respawn`: teprve v ticku se ví, kolik je hodin.
+- Bez moře nepřijde nikdo. `rare` takový slot nemá (schéma) a `callRare` ho nepoužije. `holdRespawns` ho drží jako každý jiný.
+
+Obsah bez `phase` si netáhne ani o číslo náhody víc: otisky simulace se nezměnily. Testy `phases.test.ts`, scény `tide-visitor*` záznamu serveru.
+
+**`spawnMobAt(…, { exact: true })`** (P4) postaví tvora přesně tam, i na zavřenou zem. Smí to jen ten, kdo nechodí (`Planted`, viz [encounters](encounters.md#tvor-který-jen-stojí-p4)).

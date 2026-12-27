@@ -257,8 +257,8 @@ describe.skipIf(!existsSync(BUNDLE_URL))('chests on the real map', () => {
   const people = npcGuideOf(bundle).zones['zone.greenhollow']!;
   const keepers = people.filter(({ chest }) => chest);
 
-  it('all ten stand on free ground, off everybody, off the workplaces and the totems', () => {
-    expect(keepers).toHaveLength(10);
+  it('all eleven stand on free ground, off everybody, off the workplaces and the totems', () => {
+    expect(keepers).toHaveLength(11); // P1: Čeněk of Brodec
     for (const keeper of keepers) {
       const at = chestPlace(keeper);
       for (const [x, z] of [

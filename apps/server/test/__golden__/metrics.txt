@@ -24,6 +24,7 @@ counter ronnage_chest_opens_total
 counter ronnage_chest_rejected_total reason
 counter ronnage_combat_events_total kind
 counter ronnage_combat_rejected_total reason
+counter ronnage_connections_cut_total reason
 counter ronnage_currency_flow_total direction reason
 counter ronnage_deaths_total kind
 counter ronnage_discoveries_total kind

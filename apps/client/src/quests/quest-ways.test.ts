@@ -12,7 +12,7 @@ import { questGoals, trackedPlaces } from '../ui/nav/quest-map';
 import { TEST_WORLD_GUIDE } from '../world-guide';
 import { entry, logOf, testStore } from './quest-fixture';
 import { metresTo } from './quest-target';
-import { archToward, behindArch, sideOf } from './quest-ways';
+import { archToward, atlasArch, behindArch, sideOf } from './quest-ways';
 
 /** The wolves live on a rock: an arch leads up from the meadow and another one down again. */
 const { areas, town } = TEST_WORLD_GUIDE.zones['zone.test']!;
@@ -105,9 +105,13 @@ describe('the way to a goal beyond an arch (R2.4)', () => {
 
 const DIST = resolve(import.meta.dirname, '../../../../content/dist/content.bundle.json');
 describe.skipIf(!existsSync(DIST))('the real top of Černá Hláska', () => {
-  it('everything up there is reached through the arch beside Ignác', () => {
+  const open = () => {
     const bundle = JSON.parse(readFileSync(DIST, 'utf8')) as ContentBundle;
-    const guide = worldGuideOf(bundle).zones['zone.greenhollow']!;
+    return { bundle, guide: worldGuideOf(bundle).zones['zone.greenhollow']! };
+  };
+
+  it('everything up there is reached through the arch beside Ignác', () => {
+    const { bundle, guide } = open();
     const hints = questCatalogOf(bundle)!.hints;
     const ignac = bundle.zones['zone.greenhollow']!.npcs.find(
       ({ npc }) => npc === 'npc.hermit_ignac',
@@ -126,5 +130,49 @@ describe.skipIf(!existsSync(DIST))('the real top of Černá Hláska', () => {
     // The camp, and everything else of the watch, is walked to.
     expect(archToward(guide, ignac, { x: 828, z: 744 })).toBeNull();
     expect(archToward(guide, ignac, { x: 705, z: 565 })).toBeNull();
+  });
+
+  describe('the towns of the boat (P1)', () => {
+    const TOP = { x: 746, z: 613 };
+    const KOTVIN = { x: 471, z: 1431 };
+    const BRODEC = { x: 446, z: 1668 };
+    const LIPOVEC = { x: 60, z: 140 };
+
+    it.each([
+      ['Kotvín', 'the top', KOTVIN, TOP, 'hlaska_up'],
+      ['Brodec', 'the top', BRODEC, TOP, 'hlaska_up'],
+      ['the top', 'Kotvín', TOP, KOTVIN, 'hlaska_down'],
+      ['the top', 'Brodec', TOP, BRODEC, 'hlaska_down'],
+      // Between each other they have the boat, and everybody else walks.
+      ['Kotvín', 'Brodec', KOTVIN, BRODEC, 'boat_out'],
+      ['Brodec', 'Kotvín', BRODEC, KOTVIN, 'boat_home'],
+      ['Lipovec', 'Brodec', LIPOVEC, BRODEC, undefined],
+      ['Kotvín', 'Lipovec', KOTVIN, LIPOVEC, undefined],
+    ])('from %s to %s', (_from, _to, from, goal, id) => {
+      expect(archToward(open().guide, from, goal)?.id).toBe(id);
+    });
+
+    it('on the atlas the goal moves to the arch from below and stays where it is from the top', () => {
+      const { guide } = open();
+      const mark = (from: { x: number; z: number } | null, goal: { x: number; z: number }) =>
+        atlasArch(guide, from, goal)?.id;
+      expect([KOTVIN, BRODEC, LIPOVEC].map((from) => mark(from, TOP))).toEqual([
+        'hlaska_up',
+        'hlaska_up',
+        'hlaska_up',
+      ]);
+      expect([KOTVIN, BRODEC, LIPOVEC, TOP].map((goal) => mark(TOP, goal))).toEqual([
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+      ]);
+      expect([mark(KOTVIN, BRODEC), mark(BRODEC, KOTVIN)]).toEqual(['boat_out', 'boat_home']);
+      expect([mark(LIPOVEC, BRODEC), mark(BRODEC, LIPOVEC), mark(null, TOP)]).toEqual([
+        undefined,
+        undefined,
+        undefined,
+      ]);
+    });
   });
 });

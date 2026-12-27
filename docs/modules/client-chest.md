@@ -44,6 +44,10 @@ Do 860 px šířky ukazuje počet míst jen otevřená záložka (při hledání
 - **List** říká nahoře, kam věc půjde („Do společné truhly“), u výstroje rozdíl proti tomu, co má postava na sobě. Zlaté tlačítko je „Uložit 40×“ nebo „Vyzvednout“;
   když to nejde, je jeho nápisem důvod („Truhla je plná“, „Až od 5. úrovně“).
 - **Zlaťáky** má jen společná truhla: řádek pod ní otevře list s částkou. „vše“ u měšce a u truhly částku vyplní, `+` a `−` jdou po deseti.
+  V dotykovém režimu stojí tentýž řádek i pod vlastní truhlou, kterou se okno otevírá („Zlaťáky ve společné truhle“), a rovnou přepne na společnou s listem
+  částky (`ChestDesk.choose`). Bez něj tam o penězích nebylo ani slovo a hráč nepoznal, kam je dát. Na počítači je stránka vlastní truhly beze změny.
+- **Částka prstem:** dokud se do pole píše, nula v něm není (prst dá kurzor i před ni a z 500 by bylo 5 000); tlačítka pod polem zůstanou nad
+  softwarovou klávesnicí ([client-touch.md](client-touch.md) „Klávesnice“).
 - **Úroveň:** dokud postava na společnou truhlu nemá, stojí nad ní věta pravidla a obě rychlá tlačítka jsou vypnutá. Co se přesto pustí do truhly, neodejde a okno řekne proč.
   Vyzvednutí na obsazené místo v batohu je výměna, tedy i ukládání.
 - **Uložit suroviny** vezme všechny suroviny, **Doplnit hromádky** vše skládací, čeho už v otevřené truhle hromádka je (i lektvary). Co ještě chtějí rozdělané úkoly, zůstane

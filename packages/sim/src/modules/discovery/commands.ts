@@ -2,7 +2,8 @@ import { WORLD_LIMITS } from '@ronnage/content-schema';
 import { z } from 'zod';
 import type { CommandHandler, CommandResult } from '../../core';
 import { Player } from '../presence';
-import { Discoveries, DiscoveryUnknown } from './components';
+import { findsOf } from './api';
+import { Discoveries, DiscoveryUnknown, Finds } from './components';
 import { DISCOVERY_COMMANDS, DISCOVERY_ERRORS, type DiscoveryRestorePayload } from './types';
 import { discoverableAreaIds, zoneOfEntity } from './zone';
 
@@ -11,6 +12,10 @@ const RestorePayloadSchema = z.strictObject({
   waystones: z.array(z.string()).max(WORLD_LIMITS.maxDiscoverablesPerZone),
   landmarks: z.array(z.string()).max(WORLD_LIMITS.maxDiscoverablesPerZone),
   unknown: z.boolean().optional(),
+  finds: z
+    .array(z.strictObject({ id: z.string(), day: z.string() }))
+    .max(WORLD_LIMITS.maxDiscoverablesPerZone)
+    .optional(),
 });
 
 const reject = (reason: string): CommandResult => ({ ok: false, reason });
@@ -23,7 +28,7 @@ const reject = (reason: string): CommandResult => ({ ok: false, reason });
  * (waystone ids from `zone.waystones`, landmark ids from areas with `discover` or `vista`);
  * `known_by_default` stones are never stored. Review fix: `unknown: true` (the stored set could
  * not be loaded) marks the entity `DiscoveryUnknown`, so the scan pauses for it (no discovery, no
- * discovery XP paid twice); a later restore without `unknown` clears the mark. No event;
+ * discovery XP paid twice); a later restore without `unknown` clears the mark. P1: `finds` the same way, with the later day. No event;
  * `{ok: true}`.
  */
 export const restoreCommand: CommandHandler<DiscoveryRestorePayload> = {
@@ -32,7 +37,7 @@ export const restoreCommand: CommandHandler<DiscoveryRestorePayload> = {
     if (command.actor !== null) return reject(DISCOVERY_ERRORS.forbidden);
     const parsed = RestorePayloadSchema.safeParse(command.payload);
     if (!parsed.success) return reject(DISCOVERY_ERRORS.invalid_payload);
-    const { entity, waystones, landmarks, unknown } = parsed.data;
+    const { entity, waystones, landmarks, unknown, finds = [] } = parsed.data;
     const { world, content } = ctx;
     if (!world.exists(entity) || !world.has(entity, Player)) {
       return reject(DISCOVERY_ERRORS.not_found);
@@ -52,6 +57,13 @@ export const restoreCommand: CommandHandler<DiscoveryRestorePayload> = {
         ...new Set([...current.landmarks, ...landmarks.filter((id) => areas.has(id))]),
       ].sort(),
     });
+    const stored = finds.filter(({ id }) => zone.tide?.finds?.ids.includes(id));
+    if (stored.length > 0) {
+      const known = findsOf(world, entity);
+      const days = [known.lastDay, ...stored.map(({ day }) => day)].sort();
+      const ids = [...new Set([...known.ids, ...stored.map(({ id }) => id)])].sort();
+      world.add(entity, Finds, { ids, lastDay: days.at(-1) as string });
+    }
     if (unknown === true) world.add(entity, DiscoveryUnknown, {});
     else world.remove(entity, DiscoveryUnknown);
     return { ok: true };

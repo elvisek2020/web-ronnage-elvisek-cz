@@ -1,13 +1,15 @@
 /**
  * Bands of the quest rewards (docs/milestones/M6.1.md §12, §15) over the real content. They hold per
  * content pack (§12.2): the inland story of M6.1 is one pack, a later regional file
- * (`content/quests/coast.yaml`) brings its own bands; the rules for a single quest hold for all.
+ * (`content/quests/coast.yaml`) brings its own bands; the rules for a single quest hold for all. The third pack are the shoals with
+ * the levels 20 to 23 (docs/milestones/T2.md §8). What was written for the cap of 20 stays without XP, by name (`FOR_THE_OLD_CAP`).
  */
 import { readdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { checkContent } from '@ronnage/content-build';
 import {
   chainOf,
+  type ClassId,
   type ContentBundle,
   type Quest,
   type QuestsContent,
@@ -19,15 +21,35 @@ import { choiceQuality, comparePieces, goodsValue, paceOf, potionsValue } from '
 
 const CONTENT_DIR = resolve(import.meta.dirname, '../../../content');
 const CLASSES = ['class.warden', 'class.rune_mage'] as const;
-/** Files of the inland pack and of the coast (M6.3, its two regions M6.4). */
-const INLAND = /^(chapter_\d+|side_\d+|contracts)\.yaml$/;
+/** Files of the inland pack, of the coast (M6.3, its two regions M6.4) and of the shoals (T2). */
+const INLAND = /^(chapter_[1-8]|side_\d+|contracts)\.yaml$/;
 const COAST = /^coast(_west|_east)?\.yaml$/;
+const SHOALS = /^(chapter_9|shoals)\.yaml$/;
+/** The cap until the shoals came: the inland pack and the coast carry the levels below it, the shoals the ones from here on. */
+const OLD_CAP = 20;
+const CHAPTERS_OF_OLD_CAP: readonly string[] = ['who_fed_the_fire', 'when_it_gets_dark'];
+/** The one level these have is a level like others now, but they were paid with gold and gear alone, and so they stay. */
+const FOR_THE_OLD_CAP: readonly string[] = [
+  'quest.cold_footprints',
+  'quest.man_at_the_stone',
+  'quest.what_they_burn',
+  'quest.three_things',
+  'quest.last_ember',
+  'quest.two_shadows',
+  'quest.embers_for_boots',
+  'quest.embers_for_gloves',
+  'quest.embers_for_leggings',
+  'quest.embers_for_head',
+  'contract.kept_flame',
+];
+const PEARL = 'item.sea_pearl';
 
 let content: ContentBundle;
 let quests: QuestsContent;
-/** Quests of the inland pack and of the coast. */
+/** Quests of the inland pack, of the coast and of the shoals. */
 let inland: Quest[];
 let coast: Quest[];
+let shoals: Quest[];
 
 beforeAll(async () => {
   const result = await checkContent(CONTENT_DIR);
@@ -46,11 +68,18 @@ beforeAll(async () => {
   };
   inland = await packOf(INLAND);
   coast = await packOf(COAST);
-}, 900_000);
+  shoals = await packOf(SHOALS);
+});
 
 const share = (part: number, whole: number) => (whole === 0 ? 0 : part / whole);
 const objectivesOf = (quest: Quest) => quest.stages.flatMap((stage) => stage.objectives);
 const percent = (value: number) => `${(100 * value).toFixed(1)} %`;
+/** What costs pearls pays none of the usual rewards. */
+const costsPearls = (quest: Quest) =>
+  objectivesOf(quest).some((one) => one.kind === 'deliver' && one.item === PEARL);
+/** The levels the first two packs carry. */
+const oldPace = (played: Quest[], classId: ClassId) =>
+  paceOf(content, played, classId).slice(0, OLD_CAP - 1);
 
 describe('pace (M6.1.md §12.1)', () => {
   it('has the 65 quests of the story and its regions, five of chapter 7 (R2.2, R2.4) and the trial (R3)', () => {
@@ -61,7 +90,7 @@ describe('pace (M6.1.md §12.1)', () => {
   it.each(CLASSES)('%s: quests carry every level and never replace the hunting', (classId) => {
     const everyday = inland.filter((quest) => !quest.rare_hunt && !quest.group);
     const table = (played: Quest[]) => {
-      const pace = paceOf(content, played, classId);
+      const pace = oldPace(played, classId);
       const xp = pace.reduce(
         (sum, level) => ({ q: sum.q + level.questXp, all: sum.all + level.questXp + level.killXp }),
         { q: 0, all: 0 },
@@ -102,8 +131,13 @@ describe('pace (M6.1.md §12.1)', () => {
         broken.push(`${id}: ${xp} XP = ${percent(xp / needed)} of level ${level}`);
       }
     };
-    for (const { id, min_level: level, rewards, category, group } of quests.quests) {
+    for (const quest of quests.quests) {
+      const { id, min_level: level, rewards, category, group } = quest;
       const early = level < 5;
+      if (FOR_THE_OLD_CAP.includes(id) || costsPearls(quest)) {
+        if (rewards.xp !== 0) broken.push(`${id}: ${rewards.xp} XP`);
+        continue;
+      }
       if (category === 'main') {
         check(id, level, rewards.xp, early ? 0.4 : 0.17, early ? 1.2 : 0.28);
       } else {
@@ -111,6 +145,7 @@ describe('pace (M6.1.md §12.1)', () => {
       }
     }
     for (const { id, min_level: level, rewards } of quests.boards.flatMap((b) => b.contracts)) {
+      if (FOR_THE_OLD_CAP.includes(id)) continue;
       check(id, level, rewards.xp, 0.04, 0.05);
     }
     const all = [...quests.quests, ...quests.boards.flatMap((board) => board.contracts)];
@@ -125,13 +160,12 @@ describe('chapter 7 (R2.2 and R2.4, docs/milestones/R2.md §14.2, §27.2)', () =
   const CAP_BEFORE = 19;
   const chapter = () => quests.quests.filter((quest) => quest.chapter === 'who_fed_the_fire');
 
-  it('is for the level cap, one after the other behind the ninth voice, and gives no XP', () => {
-    const cap = content.balance.xp_curve.max_level;
+  it('is for the cap of its time, one after the other behind the ninth voice, and gives no XP', () => {
     let before = 'quest.ninth_voice';
     expect(chapter()).toHaveLength(5);
     for (const { id, min_level, requires, rewards } of chapter()) {
       expect([min_level, requires?.quests, requires?.or_level], id).toEqual([
-        cap,
+        OLD_CAP,
         [before],
         undefined,
       ]);
@@ -141,7 +175,7 @@ describe('chapter 7 (R2.2 and R2.4, docs/milestones/R2.md §14.2, §27.2)', () =
   });
 
   it('pays like the quests of the level before: gold under 30 %, potions under 20 % of its income', () => {
-    // At the cap there is no level to earn, so the last one is the measure.
+    // It was the cap, there was no level to earn: the last one before it stays the measure.
     const income = goldPerLevel(content, CAP_BEFORE);
     const sum = (of: (quest: Quest) => number) => chapter().reduce((total, q) => total + of(q), 0);
     const gold = sum((q) => q.rewards.currency - goodsValue(content, objectivesOf(q))) / income;
@@ -155,11 +189,11 @@ describe('chapter 7 (R2.2 and R2.4, docs/milestones/R2.md §14.2, §27.2)', () =
 describe('chapter 8, the trial (docs/milestones/R3.md §5)', () => {
   const chapter = () => quests.quests.filter((quest) => quest.chapter === 'when_it_gets_dark');
 
-  it('is one quest for the level cap behind the last ember: no XP, no SP, the candle and gold like a quest of chapter 7', () => {
+  it('is one quest for the cap of its time behind the last ember: no XP, no SP, the candle and gold like a quest of chapter 7', () => {
     expect(chapter().map(({ id }) => id)).toEqual(['quest.two_shadows']);
     const [{ min_level, requires, rewards, classes, stages }] = chapter() as [Quest];
     expect([min_level, requires?.quests, classes]).toEqual([
-      content.balance.xp_curve.max_level,
+      OLD_CAP,
       ['quest.last_ember'],
       undefined,
     ]);
@@ -197,8 +231,7 @@ describe('the coast on top of it (M6.3.md §5.3)', () => {
   });
 
   it.each(CLASSES)('%s: with both packs quests still never replace the hunting', (classId) => {
-    const pace = paceOf(
-      content,
+    const pace = oldPace(
       [...inland, ...coast].filter((quest) => !quest.rare_hunt && !quest.group),
       classId,
     );
@@ -257,7 +290,9 @@ describe('gold and potions (M6.1.md §12.2)', () => {
       content.balance.progression.xp_to_next.flatMap((_, i) => {
         const level = i + 1;
         if (level < from) return [];
-        const sum = inland
+        const sum = [...inland, ...shoals]
+          // Chapters 7 and 8 have a band of their own above: nobody levels by them.
+          .filter(({ chapter }) => !CHAPTERS_OF_OLD_CAP.includes(chapter ?? ''))
           .filter((quest) => quest.min_level === level)
           .filter((quest) => !quest.classes || quest.classes.includes(classId))
           .reduce((total, quest) => total + value(quest), 0);
@@ -297,14 +332,17 @@ describe('gold and potions (M6.1.md §12.2)', () => {
 });
 
 describe('contracts (M6.1.md §3 rule 6)', () => {
-  it('every board offers three a day (Ignác both of his) and every contract comes up within 60 days', () => {
+  /** Two a day: Ignác both of his; Čeněk, so that his and the three of Háta are the five one may take. */
+  const TWO_A_DAY = ['ignac_board', 'cenek_board'];
+
+  it('every board offers three a day (Ignác and Čeněk two) and every contract comes up within 60 days', () => {
     for (const board of quests.boards) {
       const seen = new Set<string>();
       for (let n = 0; n < 60; n++) {
         const [month, date] = [1 + Math.floor(n / 30), 1 + (n % 30)];
         const day = `2027-0${month}-${String(date).padStart(2, '0')}`;
         const offered = contractsOfDay(board, day).map((contract) => contract.id);
-        expect(offered).toHaveLength(board.id === 'ignac_board' ? 2 : 3);
+        expect(offered).toHaveLength(TWO_A_DAY.includes(board.id) ? 2 : 3);
         for (const id of offered) seen.add(id);
       }
       expect(seen.size, board.id).toBe(board.contracts.length);
@@ -327,10 +365,10 @@ describe('the board of Ignác (R2.3, docs/milestones/R2.md §20.2)', () => {
       objective: { kind: 'event', event: 'event.foreign_fire', outcome: 'any' },
       rewards: { items: [{ item: EMBER, qty: 2 }] },
     });
-    // R2.4: the same fight as in the last quest. For the last level, so there is no XP to give.
+    // R2.4: the same fight as in the last quest. For the last level of its time, so there is no XP to give.
     expect(guardian).toMatchObject({
       id: 'contract.kept_flame',
-      min_level: content.balance.xp_curve.max_level,
+      min_level: OLD_CAP,
       objective: { kind: 'encounter', encounter: 'encounter.kept_flame' },
       rewards: { xp: 0, sp: 0, items: [{ item: EMBER, qty: 3 }] },
     });
@@ -424,9 +462,9 @@ describe('the left hand of the ninth voice (feedback of 26 December)', () => {
     expect(own().classes).toBeUndefined();
   });
 
-  it('gives each class the one piece beside its weapon, better than any other left hand and from nowhere else', () => {
+  it('gives each class the one piece beside its weapon, better than any other left hand until 20 and from nowhere else', () => {
     const weapons = quests.quests.find(({ id }) => id === 'quest.ninth_voice')!.rewards.choice!;
-    const all = Object.values(content.items);
+    const all = Object.values(content.items).filter(({ req_level }) => req_level <= OLD_CAP);
     for (const classId of CLASSES) {
       const pieces = rewardChoice(own().rewards, classId, content.items);
       expect(pieces).toHaveLength(1);
@@ -463,7 +501,7 @@ describe('the left hand of the ninth voice (feedback of 26 December)', () => {
   it('on top of every other quest: they still never replace the hunting', () => {
     for (const classId of CLASSES) {
       const everyday = [...inland, ...coast, own()].filter((q) => !q.rare_hunt && !q.group);
-      const pace = paceOf(content, everyday, classId);
+      const pace = oldPace(everyday, classId);
       const total = share(
         pace.reduce((sum, level) => sum + level.questXp, 0),
         pace.reduce((sum, level) => sum + level.questXp + level.killXp, 0),
@@ -474,6 +512,126 @@ describe('the left hand of the ninth voice (feedback of 26 December)', () => {
       expect(at19, percent(at19)).toBeLessThanOrEqual(0.75);
     }
     expect(own().rewards.currency / goldPerLevel(content, 19)).toBeLessThanOrEqual(0.1);
+  });
+});
+
+describe('the shoals, levels 20 to 23 (docs/milestones/T2.md §8)', () => {
+  const contracts = () =>
+    quests.boards
+      .filter(({ id }) => ['cenek_board', 'hata_board'].includes(id))
+      .flatMap((board) => board.contracts.map((contract) => ({ ...contract, board: board.id })));
+  const all = () => quests.quests.filter(({ min_level }) => min_level <= 23);
+
+  it('have a chapter of seven, six side quests, two for the sea pair and eight lights', () => {
+    const [main, side] = (['main', 'side'] as const).map((kind) =>
+      shoals.filter(({ category }) => category === kind),
+    );
+    expect(main).toHaveLength(7);
+    expect(side!.filter(costsPearls)).toHaveLength(2 + 8);
+    expect(side!.filter((quest) => !costsPearls(quest))).toHaveLength(6);
+  });
+
+  it.each(CLASSES)('%s: quests give at most 45 %% of the XP from 20 to 23', (classId) => {
+    const pace = paceOf(
+      content,
+      all().filter((quest) => !quest.rare_hunt && !quest.group),
+      classId,
+    ).slice(OLD_CAP - 1);
+    expect(pace).toHaveLength(3);
+    const sum = (of: 'questXp' | 'killXp') => pace.reduce((total, level) => total + level[of], 0);
+    const total = share(sum('questXp'), sum('questXp') + sum('killXp'));
+    expect(total, percent(total)).toBeLessThanOrEqual(0.45);
+    expect(total, percent(total)).toBeGreaterThanOrEqual(0.3);
+    for (const { questXp, killXp, extraKills } of pace) {
+      expect(share(questXp, questXp + killXp)).toBeLessThanOrEqual(0.6);
+      expect(extraKills).toBeLessThanOrEqual(80);
+    }
+  });
+
+  it('at the cap nothing pays XP', () => {
+    const cap = content.balance.xp_curve.max_level;
+    for (const { id, min_level, rewards } of quests.quests)
+      if (min_level === cap) expect([rewards.xp, rewards.sp], id).toEqual([0, 0]);
+  });
+
+  it('pearls come from the board of Háta only, at most seven a day, and nobody sells or buys one', () => {
+    const givers = [...quests.quests, ...quests.boards.flatMap((board) => board.contracts)].filter(
+      ({ rewards }) =>
+        [...(rewards.items ?? []).map(({ item }) => item), ...(rewards.choice ?? [])].includes(
+          PEARL,
+        ),
+    );
+    const board = quests.boards.find(({ id }) => id === 'hata_board')!;
+    expect(givers.map(({ id }) => id)).toEqual(board.contracts.map(({ id }) => id));
+    const pearlsOf = (rewards: Quest['rewards']) =>
+      rewards.items!.find(({ item }) => item === PEARL)!.qty;
+    const day = board.contracts.reduce((sum, { rewards }) => sum + pearlsOf(rewards), 0);
+    expect([board.per_day, day]).toEqual([3, 7]);
+    const found = [
+      ...Object.values(content.drop_tables).flatMap(({ groups }) =>
+        groups.flatMap(({ items }) => items.map(({ item }) => item)),
+      ),
+      ...Object.values(content.shops).flatMap(({ stock }) => stock.map(({ item }) => item)),
+    ];
+    expect(found).not.toContain(PEARL);
+    expect(sellUnitPrice(content.items[PEARL]!, content.balance.shop)).toBe(0);
+  });
+
+  it('the sea pair costs 55 of them, the eight lights 72: all of it on the nineteenth day at the earliest', () => {
+    const priceOf = (quest: Quest) =>
+      objectivesOf(quest).reduce(
+        (sum, one) => sum + (one.kind === 'deliver' && one.item === PEARL ? one.count : 0),
+        0,
+      );
+    const [pair, lights] = [/^quest\.pearls_for_/, /^quest\.light_for_/].map((name) =>
+      shoals.filter(({ id }) => name.test(id)).reduce((sum, quest) => sum + priceOf(quest), 0),
+    ) as [number, number];
+    expect([pair, lights]).toEqual([20 + 35, 8 * 9]);
+    expect(Math.ceil((pair + lights) / 7)).toBe(19);
+  });
+
+  it('the sea pair: each piece better than everything of its slot since level 16, from a shop or from a quest', () => {
+    const own = shoals.filter(({ id }) => id.startsWith('quest.pearls_for_'));
+    const pieces = Object.values(content.items);
+    for (const classId of CLASSES) {
+      for (const { rewards } of own) {
+        const [id, ...more] = rewardChoice(rewards, classId, content.items);
+        expect(more).toEqual([]);
+        const piece = content.items[id!]!;
+        const rivals = pieces.filter(
+          (item) =>
+            item.slot === piece.slot &&
+            item !== piece &&
+            item.req_level >= 16 &&
+            wearable(item, classId),
+        );
+        expect(rivals.length).toBeGreaterThanOrEqual(4);
+        for (const rival of rivals) {
+          const verdict = comparePieces(piece, rival);
+          expect(verdict, `${piece.id} against ${rival.id}`).toBe('better');
+        }
+      }
+    }
+  });
+
+  it('five contracts a day bring at most a quarter of a level and a fifth of its gold', () => {
+    for (const level of [20, 21, 22]) {
+      const open = contracts().filter(({ min_level }) => min_level <= level);
+      const best = (board: string, count: number, of: (one: (typeof open)[number]) => number) =>
+        open
+          .filter((one) => one.board === board)
+          .map(of)
+          .sort((a, b) => b - a)
+          .slice(0, count)
+          .reduce((sum, value) => sum + value, 0);
+      const xp = ({ rewards }: (typeof open)[number]) => rewards.xp;
+      const gold = ({ rewards, objective }: (typeof open)[number]) =>
+        rewards.currency - goodsValue(content, [objective]);
+      const day = best('cenek_board', 2, xp) + best('hata_board', 3, xp);
+      expect(day / content.balance.progression.xp_to_next[level - 1]!).toBeLessThanOrEqual(0.25);
+      const paid = best('cenek_board', 2, gold) + best('hata_board', 3, gold);
+      expect(paid / goldPerLevel(content, level)).toBeLessThanOrEqual(0.2);
+    }
   });
 });
 

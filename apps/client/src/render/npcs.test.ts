@@ -1,6 +1,7 @@
 /** M6: people layer, plates, workplaces and the glue for the app (no WebGL, fake document). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NpcGuideEntry } from '@ronnage/content-schema';
+import { followStories } from '../npc/presence';
 import type { WalkerPlace } from '../npc/walkers';
 import { Object3D, Scene, Vector3 } from 'three';
 import { installFakeDocument, type FakeElement } from '../ui/admin/test-dom';
@@ -115,6 +116,47 @@ describe('people of the world', () => {
     const limits = { count: 2, distanceM: 40 };
     expect(chooseFigures([50, 5, 39, 1], () => false, limits)).toEqual([3, 1]);
     expect(chooseFigures([50, 41, 56], () => true, limits)).toEqual([1, 0]);
+  });
+
+  it('shows whoever has a condition only where the own stories have put him, under one id (P4)', () => {
+    const done = new Set<string>();
+    const kaspar = (x: number, when: NpcGuideEntry['when'] & object) => ({
+      ...person('kaspar', x, 10),
+      when,
+    });
+    const rows = [
+      person('alois', 10, 10),
+      kaspar(12, { quest_open: 'quest.word' }),
+      kaspar(16, { quest_done: 'quest.row' }),
+    ];
+    const stop = followStories(rows, { isDone: (id) => done.has(id) });
+    people.setPeople(rows);
+    people.setMarker('npc.kaspar', 'main');
+    const self = { x: 12, z: 11 };
+    const picked = () => [...people.pickCandidates()].map(({ id }) => id);
+    step(self);
+    expect(people.ids()).toEqual(['npc.alois', 'npc.kaspar']);
+    expect(picked()).toEqual([PICK_IDS.person.id(0), PICK_IDS.person.id(1)]);
+    expect(people.positionOf('npc.kaspar')).toEqual({ x: 12, z: 10 });
+    expect(people.idAt(2)).toBeNull();
+    // He is nowhere: no figure, no plate, nobody to talk to.
+    done.add('quest.word');
+    expect(people.nearest(12, 10, 1)).toBeNull();
+    step(self);
+    expect(picked()).toEqual([PICK_IDS.person.id(0)]);
+    expect(people.pickIdOf('npc.kaspar')).toBeNull();
+    expect(people.idAt(1)).toBeNull();
+    expect(shown()).toEqual([PICK_IDS.person.id(0)]);
+    // And beside Alois, with the mark somebody gave him meanwhile.
+    done.add('quest.row');
+    step(self);
+    expect(people.positionOf('npc.kaspar')).toEqual({ x: 16, z: 10 });
+    expect(people.pickIdOf('npc.kaspar')).toBe(PICK_IDS.person.id(2));
+    expect(people.nearest(16, 10, 1)).toBe('npc.kaspar');
+    // A closed log (another room, no answer) has finished nothing.
+    done.clear();
+    expect(people.positionOf('npc.kaspar')).toEqual({ x: 12, z: 10 });
+    stop();
   });
 
   it('gives near people a figure and a pick volume and drops far ones', () => {

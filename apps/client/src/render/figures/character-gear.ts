@@ -5,6 +5,7 @@
 import type { GearMount } from '@ronnage/content-schema';
 import {
   type Bone,
+  Color,
   MathUtils,
   Mesh,
   type Object3D,
@@ -83,6 +84,16 @@ export class HangingGear {
   }
 }
 
+/** P2: `item.dye` over the painted colour; the materials are the clone's own. */
+function dyeMaterials(mesh: Mesh, dye: string): void {
+  for (const material of [mesh.material].flat()) {
+    if (!('color' in material) || !(material.color instanceof Color)) continue;
+    material.color.set(dye);
+    // What the figure goes back to after a flash.
+    material.userData.baseColor = dye;
+  }
+}
+
 /** Hangs the gear on the bones; returns what has to be kept upright. */
 export function attachGear(
   figure: Object3D,
@@ -100,7 +111,10 @@ export function attachGear(
     node.rotation.set(x, y, z);
     node.scale.setScalar(mount.scale);
     node.traverse((child) => {
-      if (child instanceof Mesh) child.userData.role = 'gear';
+      if (!(child instanceof Mesh)) return;
+      const mesh = child as Mesh;
+      mesh.userData.role = 'gear';
+      if (piece.dye !== undefined) dyeMaterials(mesh, piece.dye);
     });
     // The long side of what a hand holds is its Y: a seated figure lays it across its lap (`sit-pose.ts`).
     node.userData.held = true;

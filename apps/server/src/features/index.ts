@@ -8,8 +8,10 @@ import { eventsFeature } from './events/feature';
 import { fightsFeature } from './fights/feature';
 import { hazardsFeature } from './hazards/feature';
 import { inventoryFeature } from './inventory/feature';
+import { lampsFeature } from './lamps/feature';
 import { npcFeature } from './npc/feature';
 import { questsFeature } from './quests/feature';
+import { tideFeature } from './tide/feature';
 import { walkersFeature } from './walkers/feature';
 import { worldFeature } from './world/feature';
 import { wornFeature } from './worn/feature';
@@ -23,8 +25,10 @@ export const SERVER_FEATURES: readonly ServerFeature[] = [
   fightsFeature,
   hazardsFeature,
   inventoryFeature,
+  lampsFeature,
   npcFeature,
   questsFeature,
+  tideFeature,
   walkersFeature,
   worldFeature,
   wornFeature,

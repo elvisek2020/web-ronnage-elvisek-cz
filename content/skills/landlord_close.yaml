@@ -1,0 +1,15 @@
+# Gold cast of mob.landlord (P3), open at Dvorek: „Zavírám krám!“, 5 % of his health unless somebody breaks it.
+id: skill.landlord_close
+name_key: skill.landlord_close.name
+desc_key: skill.landlord_close.desc
+icon: shield
+vfx: guard
+level_required: 1
+mp_cost: 0
+cooldown_s: 32
+cast_time_s: 3
+range_m: 20
+target: enemy
+interruptible: true
+effects:
+  - { kind: heal, on: self, power: 360, scaling: 0 }

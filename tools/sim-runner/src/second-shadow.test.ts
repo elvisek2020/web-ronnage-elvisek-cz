@@ -30,7 +30,7 @@ beforeAll(async () => {
   const result = await checkContent(resolve(import.meta.dirname, '../../../content'));
   if (!result.ok) throw new Error(`content invalid: ${JSON.stringify(result.issues.slice(0, 5))}`);
   content = result.bundle;
-}, 900_000);
+});
 
 const mean = (values: number[]) => values.reduce((sum, v) => sum + v, 0) / values.length;
 const lineOf = (all: GuardianFight[]) =>

@@ -14,6 +14,7 @@
 import { EAST_NPC_POINTS, EAST_QUEST_POINTS } from './east-layout';
 import { rect, type Point, type Rect } from './layout';
 import type { Front, TownBuilding } from './south-types';
+import { TIDE_NPC_POINTS } from './tide-layout';
 import { WEST_NPC_POINTS, WEST_QUEST_POINTS } from './west-layout';
 
 export type { Front, TownBuilding } from './south-types';
@@ -1174,6 +1175,7 @@ export const SOUTH_NPC_POINTS: Readonly<Record<string, Point>> = {
   gatherer_tonka: { x: 667, z: 1309 },
   ...WEST_NPC_POINTS,
   ...EAST_NPC_POINTS,
+  ...TIDE_NPC_POINTS,
 };
 export const SOUTH_QUEST_POINTS: Readonly<Record<string, readonly Point[]>> = {
   sea_lantern: [

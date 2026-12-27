@@ -28,7 +28,7 @@ beforeAll(async () => {
   if (!moderation) throw new Error('content/moderation.yaml is missing from the bundle');
   filter = moderation.filter;
   maxRepeated = moderation.chat.max_repeated_chars;
-}, 60_000);
+});
 
 /** What the server does before checking (collapse, then check). */
 const serverCheck = (text: string) =>

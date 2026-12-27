@@ -5,7 +5,7 @@
  *   docker compose exec server node dist/events.js start event.ashen_raid (production image)
  *
  * Reads DATABASE_URL, EVENTS_SCHEDULE_ENABLED / EVENTS_POLL_INTERVAL_S (whether `status` shows the
- * schedule) and CONTENT_BUNDLE (the schedule, bounds and the next invasion when readable). `start`/`stop`/`xp` insert a row into `event_request`; the running server applies it
+ * schedule), WORLD_CLOCK_OFFSET_S (when a chain may start with the tide) and CONTENT_BUNDLE (the schedule, bounds and the next invasion when readable). `start`/`stop`/`xp` insert a row into `event_request`; the running server applies it
  * within EVENTS_POLL_INTERVAL_S and the CLI waits for the result (`--wait`). Writes through
  * `process.stdout.write` / `process.stderr.write`. Exit codes: 0 ok, 1 error/refused/timeout,
  * 2 usage. Logic and formatting live in events-command.ts.
@@ -65,6 +65,12 @@ function scheduleEnabledFromEnv(env: NodeJS.ProcessEnv): boolean {
   return (flag.success ? flag.data : true) && !pollOff;
 }
 
+/** WORLD_CLOCK_OFFSET_S as the server reads it; anything it would refuse counts as 0. */
+function worldClockOffsetMs({ WORLD_CLOCK_OFFSET_S }: NodeJS.ProcessEnv): number {
+  const seconds = Number(WORLD_CLOCK_OFFSET_S?.trim() ?? 0);
+  return Number.isInteger(seconds) && seconds > 0 && seconds <= 86_400 ? seconds * 1000 : 0;
+}
+
 async function main(argv: readonly string[]): Promise<number> {
   const parsed = parseEventsArgs(argv);
   if (!parsed.ok) {
@@ -83,6 +89,7 @@ async function main(argv: readonly string[]): Promise<number> {
       repository: createEventRepository(database.db),
       content,
       now: Date.now,
+      worldClockOffsetMs: worldClockOffsetMs(process.env),
       scheduleEnabled: scheduleEnabledFromEnv(process.env),
       out,
       err,

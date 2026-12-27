@@ -16,6 +16,7 @@ import { walkLengthM, walkPoseAt } from '@ronnage/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { checkContent, formatIssues } from './index';
 import { blockedOn, walkGroundOf } from './maps/walk-routes';
+import { PEOPLE_WITHOUT_ART } from './people-without-art';
 import { silentVoiceLines, unrecordedGreetings } from './voices';
 
 const REAL_CONTENT = resolve(import.meta.dirname, '../../../content');
@@ -167,7 +168,7 @@ describe('people who walk (M6.5)', () => {
       const least = hour >= 7 && hour < 19 ? 2 : 0;
       expect(moving.length, `${hour} h`).toBeGreaterThanOrEqual(least);
     }
-  }, 60_000);
+  });
 
   it('get a way over free ground and the times of the game day in the bundle and in the guide', async () => {
     const bundle = await bundleOf(carter());
@@ -246,7 +247,7 @@ describe('people who walk (M6.5)', () => {
     expect(await route('speed_mps: 1.8', 'speed_mps: 3')).toContainEqual(
       expect.stringMatching(/npcs\.0\.route\.speed_mps: Too big/),
     );
-  }, 60_000);
+  });
 
   it('stay long enough, find a way and keep away from creatures', async () => {
     const route = (from: string, to: string) => issuesOf(carter({ route: [from, to] }));
@@ -277,7 +278,7 @@ describe('people who walk (M6.5)', () => {
         /passes [\d.]+ m from the sight of mob\.\w+ at \(\d+, \d+\) \(min 6 m\)$/,
       ),
     );
-  }, 60_000);
+  });
 
   it('stand well at every stop', async () => {
     const route = (from: string, to: string) => issuesOf(carter({ route: [from, to] }));
@@ -293,7 +294,7 @@ describe('people who walk (M6.5)', () => {
     expect(await route('x: 461, z: 131', 'x: 36, z: 111')).toContainEqual(
       at('.route.stops.1', `${WALKER} (stop "hut") is not on walkable ground`),
     );
-  }, 60_000);
+  });
 
   it('wear nothing stiff, carry nothing upright and have no things around', async () => {
     const person = (from: string, to: string) => issuesOf(carter({ person: [from, to] }));
@@ -318,7 +319,7 @@ describe('people who walk (M6.5)', () => {
         'carries "asset.weapon_spear", which is made for people who stand',
       ),
     ]);
-  }, 60_000);
+  });
 
   it('hold nothing that needs a place: no chest, no board, no main quest, no settlement', async () => {
     expect(
@@ -348,7 +349,7 @@ describe('people who walk (M6.5)', () => {
     expect(await issuesOf([...carter(), [ZONE, jarmil, '']])).toContainEqual(
       expect.stringMatching(/town "smolna_hut" has no NPC within 40 m$/),
     );
-  }, 60_000);
+  });
 
   it('need their rules, the day, and stops that the dialogue knows', async () => {
     const balance = await readFile(join(REAL_CONTENT, 'balance.yaml'), 'utf8');
@@ -368,12 +369,12 @@ describe('people who walk (M6.5)', () => {
     ).toEqual([
       'dialogues/smith_radim.yaml start.0.when.at_stop: npc.smith_radim does not walk: never true',
     ]);
-  }, 60_000);
+  });
 });
 
 // --- chests ---------------------------------------------------------------------------------------
 
-/** The ten keepers of the design. */
+/** The ten keepers of the design and the one of Brodec (P1). */
 const KEEPERS = [
   'innkeeper_hedvika',
   'armourer_johana',
@@ -385,6 +386,7 @@ const KEEPERS = [
   'trader_salomena',
   'trader_blazena',
   'trader_zora',
+  'tide_keeper_cenek',
 ];
 const CHEST_ROW = '      - { id: chest, kind: chest, text_key: ui.npc.option.chest }\n';
 /** The keeper `name` as anybody else: without the flag, without the rows. */
@@ -399,7 +401,7 @@ describe('keepers of the chests (M6.5)', () => {
     expect(CHEST_CONTENT_LIMITS.maxLines).toBe(CHEST_LIMITS.maxLines);
   });
 
-  it('are the ten of the design, in the guide only while the chests are on', async () => {
+  it('are the ten of the design and Čeněk of Brodec, in the guide only while the chests are on', async () => {
     const marked = async (enabled: boolean) => {
       const bundle = await bundleOf([]);
       expect(
@@ -415,7 +417,7 @@ describe('keepers of the chests (M6.5)', () => {
     };
     expect(await marked(false)).toEqual([]);
     expect((await marked(true)).sort()).toEqual([...KEEPERS].sort());
-  }, 60_000);
+  });
 
   it('stand in every settlement', async () => {
     expect(await issuesOf([noFlag('trader_zora'), noRow('trader_zora')])).toEqual([
@@ -443,7 +445,7 @@ describe('keepers of the chests (M6.5)', () => {
     expect(await issuesOf([[file, again, short]])).toEqual([
       `${file} nodes.again.options: the chest option is missing in this node`,
     ]);
-  }, 60_000);
+  });
 
   it('refuses a budget the largest move does not fit into', async () => {
     expect(await issuesOf([['balance.yaml', 'ledger_burst: 240', 'ledger_burst: 177']])).toEqual([
@@ -490,14 +492,14 @@ describe('spoken greetings (M6.5)', () => {
     expect(
       await issuesOf([['i18n/cs.yaml', 'Kovadlina je teplá.', 'Kovadlina je studená.']]),
     ).toHaveLength(1);
-  }, 60_000);
+  });
 
   it('are greetings and nothing else', async () => {
     const only = (key: string) =>
       `${file} lines.${key}: only the greeting of a dialogue is spoken (npc_text.<name>.first|again|after|road|quest|ember)`;
     for (const key of ['npc_text.smith_radim.a_edge', 'npc_text.nobody.first', 'ui.npc.close'])
       expect(await say(key, 'Vítej.')).toEqual([only(key)]);
-  }, 60_000);
+  });
 
   it('what people say in passing belongs to a person, is written down whole and has its rules', async () => {
     const key = 'npc_text.smith_radim.pass1';
@@ -515,9 +517,10 @@ describe('spoken greetings (M6.5)', () => {
     });
     // No greeting: nobody says it in a talk, and it is not loaded for one.
     expect(people['npc.smith_radim']).not.toHaveProperty([key]);
-    // Blanka and Ignác have no such words (yet).
+    // Blanka and Ignác have no such words (yet), nor has whoever has no voice at all.
     const silent = Object.keys(bundle.npcs).filter((id) => !(id in passing!.people));
-    expect(silent.sort()).toEqual(['npc.hermit_ignac', 'npc.runaway_blanka']);
+    const mute = PEOPLE_WITHOUT_ART.map((name) => `npc.${name}`);
+    expect(silent.sort()).toEqual([...mute, 'npc.hermit_ignac', 'npc.runaway_blanka'].sort());
     // Every one is read in a bubble: three short lines at most.
     for (const lines of Object.values(passing!.people))
       for (const textKey of Object.keys(lines)) {
@@ -527,7 +530,7 @@ describe('spoken greetings (M6.5)', () => {
     // Lines without their rules are nobody's.
     const { passing: _rules, ...without } = bundle.voices!;
     expect(voiceCatalogOf({ ...bundle, voices: without })).not.toHaveProperty('passing');
-  }, 60_000);
+  });
 
   it('of people who walk are also spoken on the road, by the same rules', async () => {
     const key = 'npc_text.carter_kveta.road';
@@ -542,29 +545,36 @@ describe('spoken greetings (M6.5)', () => {
       Object.keys(people[id]!).some((line) => line.endsWith('.road')),
     );
     expect(onTheRoad.sort()).toEqual(Object.keys(bundle.walks!).sort());
-  }, 60_000);
+  });
 
   it('are recorded for everybody; whoever comes without them is named in one summary, no fault', async () => {
     const { npcs, dialogues, voices } = await bundleOf([]);
-    const nobody = { people: [], greetings: 0 };
-    expect(unrecordedGreetings({ npcs, dialogues, voices })).toEqual(nobody);
+    // P1: three who wait for their voices, two greetings each (people-without-art.ts); nobody else, and nobody of them too long on that list.
+    const waiting = { people: [...PEOPLE_WITHOUT_ART], greetings: 2 * PEOPLE_WITHOUT_ART.length };
+    expect(unrecordedGreetings({ npcs, dialogues, voices })).toEqual(waiting);
     // Without the lines of two people. Bára's `beginner` is never spoken, so nobody misses it.
     const lines = Object.fromEntries(
       Object.entries(voices!.lines).filter(([key]) => !/\.(?:carter_kveta|guard_bara)\./.test(key)),
     );
     expect(unrecordedGreetings({ npcs, dialogues, voices: { ...voices!, lines } })).toEqual({
-      people: ['carter_kveta', 'guard_bara'],
-      greetings: 4 + 3,
+      people: ['carter_kveta', 'guard_bara', ...waiting.people].sort(),
+      greetings: 4 + 3 + waiting.greetings,
     });
-    expect(unrecordedGreetings({ npcs, dialogues })).toEqual(nobody);
-  }, 60_000);
+    expect(unrecordedGreetings({ npcs, dialogues })).toEqual({ people: [], greetings: 0 });
+  });
 
   it('reach the client by person: everybody has at least two greetings, each a beginning of the own dialogue', async () => {
     const bundle = await bundleOf([]);
     expect(silentVoiceLines(bundle)).toEqual([]);
     const { rules, people } = voiceCatalogOf(bundle)!;
     expect(rules).toEqual(bundle.voices!.rules);
-    expect(Object.keys(people).sort()).toEqual(Object.keys(bundle.npcs).sort());
+    const silent = PEOPLE_WITHOUT_ART.map((name) => `npc.${name}`);
+    expect(Object.keys(bundle.npcs)).toEqual(expect.arrayContaining(silent));
+    expect(Object.keys(people).sort()).toEqual(
+      Object.keys(bundle.npcs)
+        .filter((id) => !silent.includes(id))
+        .sort(),
+    );
     for (const [npcId, clips] of Object.entries(people)) {
       const { start, nodes } = bundle.dialogues[bundle.npcs[npcId]!.dialogue]!;
       const greetings = start.map(({ node }) => nodes[node]!.text_key);
@@ -575,7 +585,7 @@ describe('spoken greetings (M6.5)', () => {
       'npc_text.smith_radim.first': 'voices/smith_radim_first.m4a',
       'npc_text.smith_radim.again': 'voices/smith_radim_again.m4a',
     });
-  }, 60_000);
+  });
 
   it('are silent without a clip, and nobody speaks without any', async () => {
     const { voices, assets } = await bundleOf([]);
@@ -594,7 +604,7 @@ describe('spoken greetings (M6.5)', () => {
       calls: { rules: calls, clips: {} },
     });
     expect(voiceCatalogOf({ assets })).toBeNull();
-  }, 60_000);
+  });
 
   it('have no clip without a line', async () => {
     const assets = await readFile(join(REAL_CONTENT, 'assets.yaml'), 'utf8');

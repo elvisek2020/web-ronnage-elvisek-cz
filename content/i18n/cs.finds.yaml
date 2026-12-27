@@ -1,0 +1,23 @@
+# P1 (docs/milestones/T1.md §7.3): what the client says at the finds of the ebb and at their shelf. The finds themselves are in cs.tide.yaml.
+# Informal, gender-neutral. Required keys: tools/content-build/src/finds-i18n-keys.ts.
+ui.finds:
+  # Over the thing on the sand, only its owner sees it.
+  plate: Něco tu leží
+  # The bar while it is dug out.
+  digging: Vyhrabávání z písku
+  # On the map, the minimap and the compass.
+  marker: Dnešní nález
+  # The card: what stands over the name, and how many there are.
+  eyebrow: Moře ti něco nechalo
+  count: '{count} z {total} na polici v Brodci'
+  complete: Police v Brodci je plná
+  # A line of the Deník.
+  journal: 'Nález: {name}'
+  # The shelf in Brodec and its window.
+  shelf: Hubertova sbírka
+  intro: Každý den tu moře nechá jednu věc. Pokaždé jinde, vždycky na písku u řetězu.
+  today: Dnešní nález ještě leží na písku. Najdeš ho i na mapě.
+  done_today: Dnešní nález už na polici je. Další přinese moře ráno.
+  empty: Tady ještě zbylo místo
+  close: Zavřít sbírku
+  in_combat: Na sbírku se dá koukat jen v klidu.

@@ -25,10 +25,10 @@ const MAGE = 'class.rune_mage';
 const CLASSES = [WARDEN, MAGE] as const;
 const CRAFTED = GEAR_TIERS.filter((tier) => tier.crafted);
 
-/** M6.md §6.4 (levels 1–19). M6.1 pays its rewards from it, so a content change must not move it far. */
+/** M6.md §6.4 (levels 1–19), T2.md §8 (20–22). M6.1 pays its rewards from it, so a content change must not move it far. */
 const GOLD_PER_LEVEL = [
   20, 95, 241, 382, 540, 724, 956, 1189, 1479, 1868, 2367, 2908, 3440, 3929, 4550, 5607, 6944, 7965,
-  8780,
+  8780, 9190, 9690, 10500,
 ];
 const INCOME_TOLERANCE = 0.1;
 /** M6.md §6.4: gold per hour of the model, [warden, mage]. */
@@ -38,6 +38,7 @@ const GOLD_PER_HOUR: Readonly<Record<number, readonly [number, number]>> = {
   10: [7080, 4300],
   14: [9630, 5610],
   18: [12620, 7250],
+  22: [14050, 7180],
 };
 const HOURLY_TOLERANCE = 0.15;
 /** M6.md §6.6: price of a crafted weapon and of a full set in level incomes of its tier. */
@@ -50,7 +51,7 @@ beforeAll(async () => {
   const result = await checkContent(CONTENT_DIR);
   if (!result.ok) throw new Error(`content invalid: ${JSON.stringify(result.issues.slice(0, 5))}`);
   content = result.bundle;
-}, 900_000);
+});
 
 const setPrice = (tier: GearTier, classId: ClassId) =>
   tierSet(content, tier, classId).reduce((sum, item) => sum + item.price, 0);
@@ -65,7 +66,8 @@ describe('income (M6.md §6.4)', () => {
       );
       if (i > 0) expect(value).toBeGreaterThan(gold[i - 1] as number);
     });
-    expect(goldPerLevel(content, 20)).toBe(0);
+    expect(GOLD_PER_LEVEL).toHaveLength(content.balance.xp_curve.max_level - 1);
+    expect(goldPerLevel(content, content.balance.xp_curve.max_level)).toBe(0);
   });
 
   it('gold per hour stays near the published table', () => {
@@ -82,7 +84,7 @@ describe('income (M6.md §6.4)', () => {
   });
 
   it('every source of a kill grows with the level', () => {
-    const levels = [3, 6, 10, 14, 18].map((level) => meanKillValue(content, level));
+    const levels = [3, 6, 10, 14, 18, 22].map((level) => meanKillValue(content, level));
     for (let i = 1; i < levels.length; i++) {
       for (const source of ['money', 'materials', 'potions', 'gear'] as const) {
         expect(levels[i]![source]).toBeGreaterThanOrEqual(levels[i - 1]![source] * 0.99);
@@ -193,5 +195,45 @@ describe('the gear ladder (M6.md §6.1)', () => {
       shop.stock.some((entry) => entry.item.startsWith('item.beacon_')),
     );
     expect(sellers.map((shop) => shop.id)).toEqual(['shop.beacon_arms']);
+  });
+
+  // T2.md §3.2: for whoever has no keeper set at 21. It is one step of the ladder, and nobody throws a reward away for it.
+  it('the set of the shoals is sold by Háta only and beats no piece of the last keeper and of the ninth voice', () => {
+    const all = Object.values(content.items);
+    const shoal = all.filter(({ id }) => id.startsWith('item.shoal_'));
+    expect(shoal).toHaveLength(11);
+    for (const { id } of shoal) {
+      const sellers = Object.values(content.shops).filter(({ stock }) =>
+        stock.some(({ item }) => item === id),
+      );
+      expect(
+        sellers.map((shop) => shop.id),
+        id,
+      ).toEqual(['shop.ferry_chest']);
+    }
+    const rewards = all.filter(({ id }) => /^item\.(keeper|ninth_voice)_/.test(id));
+    for (const classId of CLASSES) {
+      const [own, best] = [shoal, rewards].map((pieces) =>
+        pieces.filter((item) => wearable(item, classId)),
+      ) as [typeof all, typeof all];
+      expect(best.map(({ slot }) => slot).sort()).toEqual(own.map(({ slot }) => slot).sort());
+      const whole = (pieces: typeof all) => statsWith(content, classId, 23, pieces);
+      const [sold, earned] = [whole(own), whole(best)];
+      for (const stat of ['maxHp', 'maxMp', 'pdef', 'mdef', 'matk', 'atkSpeed'] as const)
+        expect(sold[stat], `${classId} ${stat}`).toBeLessThanOrEqual(earned[stat]);
+      // A mage does not strike with the staff.
+      if (classId === WARDEN)
+        expect(sold.patk * sold.atkSpeed).toBeLessThanOrEqual(earned.patk * earned.atkSpeed);
+      // The clothes one by one: nothing of them is worth a change.
+      for (const piece of own) {
+        const { slot, stats } = piece;
+        if (slot === 'left_hand' || slot === 'right_hand') continue;
+        const other = best.find((item) => item.slot === slot)!;
+        for (const [stat, value] of Object.entries(stats ?? {}))
+          expect(value, `${piece.id} ${stat}`).toBeLessThanOrEqual(
+            other.stats?.[stat as 'pdef'] ?? 0,
+          );
+      }
+    }
   });
 });

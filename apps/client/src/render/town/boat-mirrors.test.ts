@@ -1,6 +1,13 @@
 import type { MapProp, PropStyle } from '@ronnage/content-schema';
 import { describe, expect, it } from 'vitest';
-import { boatMirrorGeometry, createBoatMirrors, planBoatMirrors } from './boat-mirrors';
+import type { ShaderMaterial } from 'three';
+import {
+  boatMirrorGeometry,
+  createBoatMirrors,
+  MIRROR_LIFT_M,
+  planBoatMirrors,
+  SHALLOW_M,
+} from './boat-mirrors';
 import { planTownSectors } from './town-plan';
 
 const boat = (x: number, style?: PropStyle): MapProp => ({
@@ -15,6 +22,7 @@ const boat = (x: number, style?: PropStyle): MapProp => ({
   ...(style ? { style } : {}),
 });
 const water = (x: number) => (x < 100 ? 0.2 : Number.NEGATIVE_INFINITY);
+const uniforms = {} as Parameters<typeof createBoatMirrors>[1];
 const plan = (props: MapProp[]) => planBoatMirrors(planTownSectors(props), water);
 
 describe('boats on the water (M6.3)', () => {
@@ -50,8 +58,34 @@ describe('boats on the water (M6.3)', () => {
     expect(geometry.getIndex()!.count / 3 / boats.length).toBeLessThan(70);
   });
 
+  it('lies at the height of its mesh in the world, which the tide moves, and nowhere at that of a vertex', () => {
+    const mirrors = createBoatMirrors(plan([boat(10)]), uniforms)!;
+    const { vertexShader } = mirrors.mesh.material as ShaderMaterial;
+    expect(vertexShader).toContain('float level = ( modelMatrix * vec4( position, 1.0 ) ).y;');
+    expect(vertexShader).toContain('cameraPosition.y - level');
+    expect(vertexShader).toContain(`vec4( p.x, level + ${MIRROR_LIFT_M}, p.y, 1.0 )`);
+    expect(vertexShader).not.toContain('position.y +');
+    expect(vertexShader.replace('cameraPosition.y', '')).not.toMatch(/position\.y/);
+    // The harbour bakes its water: its mesh stays where it is made.
+    expect(mirrors.mesh.position.toArray()).toEqual([0, 0, 0]);
+    mirrors.dispose();
+  });
+
+  it('fades in with the water a boat of the tide stands in, and is whole in a harbour', () => {
+    const beds = (bedAt?: (x: number) => number) => {
+      const boats = planBoatMirrors(planTownSectors([boat(10)]), water, bedAt);
+      return [...new Set(boatMirrorGeometry(boats)!.getAttribute('bed').array)];
+    };
+    expect(beds(() => -0.75)).toEqual([-0.75]);
+    expect(0.2 - beds()[0]!).toBeGreaterThan(SHALLOW_M.whole);
+    const mirrors = createBoatMirrors(plan([boat(10)]), uniforms)!;
+    expect((mirrors.mesh.material as ShaderMaterial).vertexShader).toContain(
+      'vAlpha *= smoothstep( 0.15, 0.30, level - bed );',
+    );
+    mirrors.dispose();
+  });
+
   it('is nothing without a boat', () => {
-    const uniforms = {} as Parameters<typeof createBoatMirrors>[1];
     expect(createBoatMirrors([], uniforms)).toBeNull();
   });
 });

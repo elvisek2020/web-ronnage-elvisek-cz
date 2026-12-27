@@ -1,0 +1,26 @@
+# P2 (docs/milestones/T2.md §3.1): Zpátky (P4), the stone at the end of the chain, only for encounter.one_word: it never moves, its health is called „Hlas“.
+# Numbers of the design (ladder of docs/world/greenhollow-world.md §9.3); lane CREATURES tunes them, sim-runner says whether they are right.
+id: mob.word_stone
+name_key: mob.word_stone.name
+level: 23
+appearance:
+  model: stone
+  color: '#7f8d90'
+  scale: 1
+stats:
+  {
+    hp: 7000,
+    mp: 0,
+    patk: 25,
+    pdef: 72,
+    matk: 0,
+    mdef: 66,
+    atk_speed: 0.8,
+    move_speed: 0.1,
+    attack_range: 2.6,
+  }
+ai: { type: passive, aggro_range: 0, leash_range: 40, leash_reset: true }
+xp: 0
+sp: 0
+respawn_s: 60
+skills: []

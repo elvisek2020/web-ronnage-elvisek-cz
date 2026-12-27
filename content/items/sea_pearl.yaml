@@ -1,0 +1,10 @@
+# P3: only the board of Háta gives it, at most seven a day (docs/milestones/T2.md §3.2). Worth nothing to a trader; it buys the sea pair and the string of lights,
+# what is left waits for later.
+id: item.sea_pearl
+name_key: item.sea_pearl.name
+description_key: item.sea_pearl.description
+type: material
+rarity: rare
+icon: pearl
+price: 0
+stackable: true

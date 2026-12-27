@@ -104,7 +104,7 @@ touch.ui.mouse.interact: Rozhovor, sebrání kořisti, použití věci
 touch.ui.mouse.interact_keys: Ťuknutí na člověka, kořist nebo věc
 touch.ui.keybind.fixed_action.loot_click_keys: Ťuknutí na kořist nebo její název
 touch.ui.keybind.fixed_action.loot_labels_keys: Podržení tlačítka Vzít
-touch.ui.controls.zoom_keys: Jen kolečkem myši
+touch.ui.controls.zoom_keys: Roztažení nebo sevření dvou prstů
 touch.ui.keybind.fixed_action.rotate_drag: Otočení kamery
 touch.ui.keybind.fixed_action.rotate_drag_keys: Tažení dvěma prsty do stran
 touch.ui.keybind.fixed_action.tilt_drag: Náklon pohledu
@@ -176,5 +176,5 @@ ui.touch.keys_two: Tažení dvěma prsty
 ui.touch.keys_two_text: Otočí kameru, nahoru a dolů ji nakloní.
 ui.touch.keys_look: Tažení vedle páčky
 ui.touch.keys_look_text: Dokud držíš páčku, stačí na kameru jeden prst.
-ui.touch.keys_pinch: Roztažení prstů
-ui.touch.keys_pinch_text: Kameru nepřiblíží, její vzdálenost je pevná. Mapu přiblížíš tlačítkem +.
+ui.touch.keys_pinch: Roztažení a sevření prstů
+ui.touch.keys_pinch_text: Přiblíží a oddálí kameru. Mapu přiblížíš tlačítkem +.

@@ -288,6 +288,6 @@ describe.skipIf(!url)('bug reports on PostgreSQL', () => {
       expect(purged.code, purged.err).toBe(0);
       expect(purged.out).toMatch(/^Deleted \d+ bug report\(s\) older than 3650 days/);
       expect((await repo.findByReference(record.id))[0]?.id).toBe(record.id);
-    }, 120_000);
+    });
   });
 });

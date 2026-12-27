@@ -15,6 +15,11 @@ export interface Run {
   lockedUntilMs: number;
   /** intent && not locked, as last applied through `setSpeedFactor` (change detection). */
   active: boolean;
+  /**
+   * P1 (ADR 0095): fastest step (m/s) in the water the character stands in (`setWadeStep`, module `tide`): the third reason beside the intent and
+   * the lockout. Absent = dry, or the water does not slow it.
+   */
+  wadeStep?: number;
 }
 
 export const Run = defineComponent<Run>('locomotion.run');

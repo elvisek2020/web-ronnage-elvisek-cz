@@ -11,12 +11,25 @@ const INTERRUPTED_MS = 700;
 const STALE_MS = 1_500;
 
 export class QuestUseCast {
-  private cast: { label: string; endsAtMs: number; castMs: number } | null = null;
+  private cast: { objectId: string; label: string; endsAtMs: number; castMs: number } | null = null;
   private brokenAtMs: number | null = null;
+  private readonly names = new Map<string, () => string>();
+
+  /** P1: the word in the bar for an object that belongs to no quest (the find of the ebb). */
+  name(objectId: string, label: () => string): void {
+    this.names.set(objectId, label);
+  }
+
+  /** P1: the object the own character works at now, null = none. */
+  objectAt(nowMs: number): string | null {
+    return this.cast && nowMs - this.cast.endsAtMs <= STALE_MS ? this.cast.objectId : null;
+  }
 
   apply(message: QuestUseStateMessage, label: string, nowMs: number): void {
     if (message.objectId !== null) {
-      this.cast = { label, endsAtMs: nowMs + message.remainingMs, castMs: message.castMs };
+      const { castMs, objectId, remainingMs } = message;
+      const named = label || (this.names.get(objectId)?.() ?? '');
+      this.cast = { objectId, label: named, endsAtMs: nowMs + remainingMs, castMs };
       this.brokenAtMs = null;
       return;
     }

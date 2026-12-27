@@ -29,7 +29,8 @@ export interface AshCamp {
   breaks: readonly Rect[];
 }
 
-const tent = (x: number, z: number): Rect => rect(x - 1.7, z - 1.5, x + 1.7, z + 1.5);
+/** Footprint of a tent with its middle here. */
+export const tent = (x: number, z: number): Rect => rect(x - 1.7, z - 1.5, x + 1.7, z + 1.5);
 
 export const ASH_CAMPS: readonly AshCamp[] = [
   {
@@ -100,7 +101,7 @@ const TRODDEN_WANDER_M = 3;
 const FIRE_RADIUS_M = 0.6;
 /** Closed discs under the goods, along their longer side (m); close to `SOLID_FOOTPRINTS` of ./south-solid, the test compares them. */
 const PILE = { radius: 0.85, along: [0] };
-const GOODS = {
+export const GOODS = {
   firewood: { radius: 0.6, along: [-0.75, 0, 0.75] },
   crates: PILE,
   barrels: PILE,
@@ -167,28 +168,35 @@ function breakOf(area: Rect): PropSpec {
   };
 }
 
+/** What stands in a camp beside its fire. */
+export function campProps({ breaks, goods, tents }: AshCamp): PropSpec[] {
+  return [
+    ...tents.map((area): PropSpec => ({
+      model: 'tent',
+      ...middleOf(area),
+      width: round2(area.x1 - area.x0),
+      depth: round2(area.z1 - area.z0),
+      height: TENT_HEIGHT_M,
+      rect: true,
+    })),
+    ...breaks.map(breakOf),
+    ...goods.map(({ x, z, style, turn }): PropSpec => ({
+      model: 'clutter',
+      style,
+      x,
+      z,
+      rotationDeg: turn,
+    })),
+  ];
+}
+
 /** The props of the camps and the arch, in the order of `ASH_CAMPS`. */
 export function ashCampProps(): PropSpec[] {
   const { at } = SLEEPING_ARCH;
   return [
     ...ASH_CAMPS.flatMap((camp): PropSpec[] => [
       { model: 'campfire', ...camp.fire },
-      ...camp.tents.map((area): PropSpec => ({
-        model: 'tent',
-        ...middleOf(area),
-        width: round2(area.x1 - area.x0),
-        depth: round2(area.z1 - area.z0),
-        height: TENT_HEIGHT_M,
-        rect: true,
-      })),
-      ...camp.breaks.map(breakOf),
-      ...camp.goods.map(({ x, z, style, turn }): PropSpec => ({
-        model: 'clutter',
-        style,
-        x,
-        z,
-        rotationDeg: turn,
-      })),
+      ...campProps(camp),
     ]),
     { model: 'ruin_arch', ...at, rotationDeg: facingDeg(-1, 0) },
   ];

@@ -1,0 +1,17 @@
+# P4: mark of mob.word_stone: a wave across the whole circle, to the side is the way.
+id: skill.word_wave
+name_key: skill.word_wave.name
+desc_key: skill.word_wave.desc
+icon: burst
+vfx: frost
+level_required: 1
+mp_cost: 0
+cooldown_s: 0
+cast_time_s: 2.2
+range_m: 40
+target: enemy
+ground:
+  shape: { kind: line, len: 28, w: 5 }
+  at: self
+effects:
+  - { kind: damage, school: magic, power: 0, scaling: 0, hp_share: 0.33 }

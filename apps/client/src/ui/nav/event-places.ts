@@ -11,6 +11,8 @@ export interface EventPlace {
   readonly z: number;
   /** Ground of the step (m); a fire is a point. */
   readonly radius: number;
+  /** P5: the open place is a lamp nobody has lit yet: a flame would say the opposite. */
+  readonly dark?: true;
   /** Words under the pointer and at the compass. */
   readonly label: string;
 }
@@ -32,6 +34,7 @@ export function eventPlacesOf(
         x,
         z,
         radius: 0,
+        ...(step.lights && { dark: true as const }),
         label: words.fire,
       })),
   ];

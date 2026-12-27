@@ -44,6 +44,6 @@ it('knows where the totem of Lipovec stands', () => {
   const totems = props
     .filter(({ type }) => type === 'fame_totem')
     .map(({ x, y }) => ({ x: x / 32, z: y / 32 }));
-  expect(totems).toHaveLength(10);
+  expect(totems).toHaveLength(11); // P1: Brodec
   expect(totems).toContainEqual(LIPOVEC_TOTEM);
 });

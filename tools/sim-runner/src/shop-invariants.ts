@@ -3,7 +3,7 @@
  * keep state between ticks: one fresh set per run. They read only the public sim API and events.
  */
 import type { ContentBundle } from '@ronnage/content-schema';
-import { Dead, InZone, Inventory, NpcSession, placeOf, Position } from '@ronnage/sim';
+import { Dead, InZone, Inventory, NpcSession, placeFor, Position } from '@ronnage/sim';
 import type { AutoCommitInventory } from '@ronnage/sim/testing';
 import type { Invariant } from './index';
 
@@ -89,7 +89,7 @@ function sessionInRange(content: ContentBundle): Invariant {
         const { npcId } = world.require(entity, NpcSession);
         const position = world.get(entity, Position);
         const zone = content.zones[world.get(entity, InZone)?.zoneId ?? ''];
-        const npc = zone && placeOf(world, zone, npcId);
+        const npc = zone && placeFor({ world, content }, entity, npcId);
         if (!npc || !position) offenders.push(`#${entity} talks to ${npcId}, who is not here`);
         else if (world.has(entity, Dead)) offenders.push(`#${entity} talks while dead`);
         else {

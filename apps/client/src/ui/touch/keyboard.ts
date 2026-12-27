@@ -11,6 +11,8 @@ import './keyboard.css';
 export const LEAST_KEYBOARD_PX = 200;
 /** What stays seen under a field when the page has to go up for it: the line of its rule or its error. */
 const AIR_PX = 40;
+/** The same under the buttons a count of a shop or a chest is written for: they stay seen with their field. */
+const BUTTONS_AIR_PX = 8;
 /** Boxes that end above the keyboard by themselves (keyboard.css); the first two scroll inside. */
 const PLACED = '.hud__overlays, .screen--center, .hud__left';
 
@@ -46,8 +48,10 @@ export function bindKeyboard(_page: TouchPage, page: KeyboardPage = globalThis):
     const placed = at.closest(PLACED) !== null;
     if (placed) at.scrollIntoView({ block: 'nearest' });
     const { top, bottom } = at.getBoundingClientRect();
-    const [upper, lower] = [top + win.scrollY, bottom + win.scrollY];
-    const free = root.clientHeight - keyboardPx - (placed ? 0 : AIR_PX);
+    const buttons = at.closest('.deal-paper')?.querySelector('.deal-actions') ?? null;
+    const end = buttons ? buttons.getBoundingClientRect().bottom + BUTTONS_AIR_PX : bottom + AIR_PX;
+    const [upper, lower] = [top + win.scrollY, (placed ? bottom : end) + win.scrollY];
+    const free = root.clientHeight - keyboardPx;
     return Math.max(0, Math.round(Math.min(lower - free, upper)));
   };
 

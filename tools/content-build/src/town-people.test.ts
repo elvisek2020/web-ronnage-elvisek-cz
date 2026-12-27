@@ -23,7 +23,7 @@ beforeAll(async () => {
   if (!result.ok) throw new Error(formatIssues(result.issues));
   bundle = result.bundle;
   towns = bundle.zones[ZONE_ID]!.areas.filter(({ kind }) => kind === 'town');
-}, 60_000);
+});
 
 interface Point {
   x: number;

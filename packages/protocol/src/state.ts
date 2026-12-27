@@ -87,6 +87,11 @@ export interface PlayerStateView {
    * staff lent itself, never the one of a fight at the lamp. Absent = the server does not say.
    */
   readonly answer?: string;
+  /**
+   * P1 (ADR 0095, additive in v11, LAST field of the Schema after `answer`): the current of a gully carries the character, it sits on a plank. Absent =
+   * the server does not say.
+   */
+  readonly ride?: boolean;
 }
 
 /**

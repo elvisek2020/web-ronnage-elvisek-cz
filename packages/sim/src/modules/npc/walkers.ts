@@ -11,8 +11,9 @@ import {
   type Zone,
   type ZoneArea,
 } from '@ronnage/content-schema';
-import { walkerPoseAt, type WalkerState, type WalkPose } from '@ronnage/shared';
-import type { Clock, SimContext, World } from '../../core';
+import { isPlacedFor, walkerPoseAt, type WalkerState, type WalkPose } from '@ronnage/shared';
+import type { Clock, EntityId, SimContext, World } from '../../core';
+import { InZone } from '../spatial';
 
 /** @internal Real time in ms, kept apart from the ticks: Colyseus drops the backlog after a hitch, so ticks fall behind. */
 export interface WorldClock {
@@ -155,13 +156,13 @@ export function goesPast(world: World, npcId: string): boolean {
   return walkerPoseOf(world, npcId)?.stop === null;
 }
 
-/** The row of `npcId` in the content: for a walker its first stop. Undefined when it is not placed in the zone. */
+/** The first row of `npcId` in the content: for a walker its first stop. Undefined when it is not placed in the zone. */
 export function npcAt(zone: Pick<Zone, 'npcs'>, npcId: string): NpcPlacement | undefined {
   return zone.npcs.find((placement) => placement.npc === npcId);
 }
 
 /**
- * `npcAt` with the place where the person is in this tick. Whoever measures a distance to a person asks this.
+ * `npcAt` with the place where the person is in this tick. Whoever measures a distance to a person asks this, or `placeFor` when it is about a character.
  */
 export function placeOf(
   world: World,
@@ -169,6 +170,35 @@ export function placeOf(
   npcId: string,
 ): NpcPlacement | undefined {
   const row = npcAt(zone, npcId);
+  const pose = row && walkerPoseOf(world, npcId);
+  return pose ? { ...row, x: pose.x, z: pose.z } : row;
+}
+
+/** P4: whether a character has finished a quest; a log nobody has read yet has finished none. */
+export type QuestsDone = (entity: EntityId, questId: string) => boolean;
+
+const questsDone = new WeakMap<World, QuestsDone>();
+
+/** P4: `quests` says it from its own `subscribe`, because `npc` stands below it. Without it nobody has finished anything. */
+export function registerQuestsDone(world: World, isDone: QuestsDone): void {
+  questsDone.set(world, isDone);
+}
+
+/**
+ * P4 (`NpcPlacement.when`): `placeOf` for one character, in its own zone. A person may stand somewhere else after a story, or nowhere: undefined, and for
+ * this character there is nobody then. Whoever knows the character asks this.
+ */
+export function placeFor(
+  { world, content }: Pick<SimContext, 'world' | 'content'>,
+  entity: EntityId,
+  npcId: string,
+): NpcPlacement | undefined {
+  const zoneId = world.exists(entity) ? world.get(entity, InZone)?.zoneId : undefined;
+  if (zoneId === undefined || !Object.hasOwn(content.zones, zoneId)) return undefined;
+  const isDone = (questId: string) => questsDone.get(world)?.(entity, questId) === true;
+  const row = content.zones[zoneId]?.npcs.find(
+    (one) => one.npc === npcId && isPlacedFor(one, isDone),
+  );
   const pose = row && walkerPoseOf(world, npcId);
   return pose ? { ...row, x: pose.x, z: pose.z } : row;
 }

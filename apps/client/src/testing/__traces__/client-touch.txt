@@ -93,6 +93,18 @@
   world.setCameraFollow({heading:3.142,forward:false})
   = windows: -; target: -
 
+=== two fingers go apart: the camera comes nearer
+> they go apart and are lifted
+  rig.rotateByPixels(-5)
+  rig.rotateByPixels(5)
+  rig.rotateByPixels(-5)
+  rig.rotateByPixels(5)
+  rig.zoomBy(0.961)
+  rig.zoomBy(0.962)
+  rig.zoomBy(0.964)
+  rig.zoomBy(0.965)
+  = windows: -; target: -
+
 === a finger that rests asks what is there
 > a finger rests on a creature
   = windows: -; target: -

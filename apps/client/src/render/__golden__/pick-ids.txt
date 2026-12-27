@@ -4,5 +4,7 @@ totem -300 … -499
 quest object -500 … -899
 fire of an event -903 … -910
 portal -913 … -920
-private fight -923 … -926
+private fight -929 … -936
+lamp -937 … -944
+find of the ebb -996 … -997
 person -1000 …

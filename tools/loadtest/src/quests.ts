@@ -21,6 +21,7 @@ import {
   acceptedTodayOf,
   contractAvailability,
   contractsOfDay,
+  isPlacedFor,
   isReady,
   npcMark,
   questAvailability,
@@ -77,7 +78,7 @@ export function questWorldOf(content: ContentBundle): QuestWorld | undefined {
       Object.values(content.zones).map((zone) => [
         zone.id,
         zone.npcs
-          .filter(({ npc, route }) => !route && wanted.has(npc))
+          .filter((one) => !one.route && isPlacedFor(one, () => false) && wanted.has(one.npc))
           .map(({ npc, x, z }) => ({ npcId: npc, x, z })),
       ]),
     ),

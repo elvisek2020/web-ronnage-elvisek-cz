@@ -313,6 +313,19 @@ export const NpcPlacementSchema = z.strictObject({
   face: Vec2,
   /** M6.5: it walks; `x`, `z` and `face` are then its first stop. */
   route: NpcRouteSchema.optional(),
+  /**
+   * P4: it stands here only for whoever has finished this quest, or has not (`isPlacedFor` of @ronnage/shared, asked by both sides about the log of
+   * the one who looks). A person may have two such rows, one of each kind for the same quest, never with a `route`.
+   */
+  when: z
+    .strictObject({ quest_done: QuestId.optional(), quest_open: QuestId.optional() })
+    .refine(
+      ({ quest_done, quest_open }) => (quest_done === undefined) !== (quest_open === undefined),
+      {
+        error: 'either quest_done or quest_open',
+      },
+    )
+    .optional(),
 });
 export type NpcPlacement = z.output<typeof NpcPlacementSchema>;
 

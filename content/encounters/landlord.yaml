@@ -1,0 +1,39 @@
+# P3 (docs/milestones/T2.md §3.4): Pan domácí of quest.the_order, everybody's own. He sleeps half in the sand of the bank west of the chain with only the cabin
+# out of it, far from Dvorek, where the open one comes with the flood. One knocks. Bands: sim-runner landlord.test.ts.
+id: encounter.landlord
+name_key: encounter.landlord.name
+zone: zone.greenhollow
+mob: mob.landlord_at_home
+arena: { center: { x: 312, z: 1692 }, radius: 15 }
+spawn: { at: { x: 312, z: 1688 }, face: { x: 312, z: 1698 } }
+object: { model: crab_cabin, at: { x: 312, z: 1688 }, use_radius_m: 3 }
+prelude_s: 4
+phases:
+  - id: rent
+    name_key: encounter.landlord.phase.rent
+    until_hp: 0.5
+    every_s: 7
+    moves:
+      [
+        { skills: [skill.home_barrel] },
+        { skills: [skill.home_claw] },
+        { skills: [skill.home_lamp] },
+      ]
+    special:
+      { skill: skill.home_close, first_s: 14, every_s: 32, broken: { kneel_s: 3, takes: 1.25 } }
+  - id: notice
+    name_key: encounter.landlord.phase.notice
+    until_hp: 0
+    every_s: 7
+    moves:
+      [
+        { skills: [skill.home_lamp] },
+        { skills: [skill.home_barrel] },
+        { skills: [skill.home_claw] },
+      ]
+    special:
+      { skill: skill.home_close, first_s: 10, every_s: 32, broken: { kneel_s: 3, takes: 1.25 } }
+hurry: { after_s: 360, factor: 0.67 }
+limit_s: 480
+absent_s: 20
+max_running: 8

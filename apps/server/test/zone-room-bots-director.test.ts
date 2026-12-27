@@ -227,7 +227,7 @@ it('a load test: gathered in sight of the admin, spread away from him, gone at o
     'gathered',
     3,
   ]);
-}, 30_000);
+});
 
 it('a bot that lingers after a fight goes at once too, and so does one whose service hangs', async () => {
   call();
@@ -268,7 +268,7 @@ it('a bot that lingers after a fight goes at once too, and so does one whose ser
   admin.room.send('gm_command', { cmd: 'bots_stop', what: 'life' });
   await eventually(() => expect(present()).toBe(1), 1_000);
   expect(frozen.log.all('error').at(-1)).toEqual(ERROR_CODES.kicked);
-}, 30_000);
+});
 
 it('the bots start again: out of the world, new characters, the character of the admin as it was', async () => {
   const life = { cmd: 'bots_life', on: true, hours: null, regions: [], minutes: null };
@@ -305,4 +305,4 @@ it('the bots start again: out of the world, new characters, the character of the
     }),
   );
   await expect(joinSlot(2)).rejects.toThrow('not_wanted');
-}, 30_000);
+});

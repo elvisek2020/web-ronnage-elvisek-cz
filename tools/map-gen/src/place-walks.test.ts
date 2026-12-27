@@ -5,105 +5,30 @@
  */
 import { resolve } from 'node:path';
 import { checkContent } from '@ronnage/content-build';
-import {
-  decodeBlockedRuns,
-  type ContentBundle,
-  type ZoneArea,
-  type ZoneMap,
-} from '@ronnage/content-schema';
-import {
-  CRATER_CLEAR,
-  fromSteerUnits,
-  steerStepUnits,
-  stepWithCollision,
-  toSteerUnits,
-  type CollisionGrid,
-} from '@ronnage/shared';
+import type { ContentBundle, ZoneArea, ZoneMap } from '@ronnage/content-schema';
+import { CRATER_CLEAR } from '@ronnage/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { pointAt, polylineLength } from './canvas';
 import { RIVERS, type Point } from './index';
 import { RIVER_STRIBRNICE } from './south-layout';
+import { walkGround, type WalkGround } from './walk-testing';
 
 const ZONE_ID = 'zone.greenhollow';
 let content: ContentBundle;
 let map: ZoneMap;
-let grid: CollisionGrid;
-let ground: Uint8Array;
+let walk: WalkGround;
+const groundAt: WalkGround['groundAt'] = (x, z) => walk.groundAt(x, z);
+const closed: WalkGround['closed'] = (x, z) => walk.closed(x, z);
+const keyWalk: WalkGround['keyWalk'] = (a, arrived, b) => walk.keyWalk(a, arrived, b);
+const shutOff: WalkGround['shutOff'] = (a, b) => walk.shutOff(a, b);
 
 beforeAll(async () => {
   const result = await checkContent(resolve(import.meta.dirname, '../../../content'));
   if (!result.ok) throw new Error(JSON.stringify(result.issues.slice(0, 5)));
   content = result.bundle;
   map = content.maps[content.zones[ZONE_ID]!.map!]!;
-  const { cols, rows, cell_size_m: cellSize } = map.nav;
-  grid = { cols, rows, cellSize, blocked: decodeBlockedRuns(map.nav.blocked_runs, cols * rows) };
-  ground = new Uint8Array(map.ground.cols * map.ground.rows);
-  let at = 0;
-  for (let i = 0; i < map.ground.runs.length; i += 2) {
-    const next = at + (map.ground.runs[i] as number);
-    ground.fill(map.ground.runs[i + 1] as number, at, next);
-    at = next;
-  }
-}, 60_000);
-
-const groundAt = (x: number, z: number): string =>
-  map.ground.palette[ground[Math.floor(z) * map.ground.cols + Math.floor(x)] as number] as string;
-const closed = (x: number, z: number): boolean =>
-  grid.blocked[Math.floor(z * 2) * grid.cols + Math.floor(x * 2)] !== 0;
-
-const TICK_MS = 100;
-const RUN_MPS = 9;
-const EIGHTH = 8192;
-/** Ticks one direction of the keys is held, and a step aside. */
-const HELD = 4;
-const ASIDE = 6;
-
-/** Walks by the keys from a to b; how often it had to step aside, null = it gave up. */
-function keyWalk(a: Point, arrived: (p: Point) => boolean, b: Point): number | null {
-  const step = steerStepUnits(RUN_MPS, TICK_MS);
-  let p = { x: toSteerUnits(a.x), z: toSteerUnits(a.z) };
-  const at = (): Point => ({ x: fromSteerUnits(p.x), z: fromSteerUnits(p.z) });
-  const hold = (angle: number, ticks: number): number => {
-    const from = at();
-    for (let k = 0; k < ticks && !arrived(at()); k++) {
-      p = stepWithCollision(grid, p.x, p.z, angle & 65_535, step);
-    }
-    return Math.hypot(at().x - from.x, at().z - from.z);
-  };
-  let asides = 0;
-  let side = 1;
-  for (let k = 0; k < 60; k++) {
-    const { x, z } = at();
-    if (arrived({ x, z })) return asides;
-    const towards = Math.round(Math.atan2(b.x - x, b.z - z) / (Math.PI / 4)) * EIGHTH;
-    if (hold(towards, HELD) > 1 || arrived(at())) continue;
-    if (asides === 3) return null;
-    asides += 1;
-    // Aside until it is free, then past the thing, before the eye goes back to the place.
-    if (hold(towards + side * 2 * EIGHTH, ASIDE) < 2) {
-      side = -side;
-      hold(towards + side * 2 * EIGHTH, ASIDE);
-    }
-    hold(towards, ASIDE);
-  }
-  return null;
-}
-
-/** Land itself is in the way: water, rock or a wall longer than 6 m on the straight line. */
-function shutOff(a: Point, b: Point): boolean {
-  const length = Math.hypot(b.x - a.x, b.z - a.z);
-  let run = 0;
-  for (let s = 0; s <= length; s += 0.25) {
-    const [x, z] = [a.x + ((b.x - a.x) * s) / length, a.z + ((b.z - a.z) * s) / length];
-    if (!closed(x, z)) {
-      run = 0;
-      continue;
-    }
-    run += 0.25;
-    if (['water', 'rock', 'snow'].includes(groundAt(x, z)) || run > 6) return true;
-  }
-  return false;
-}
+  walk = walkGround(map);
+});
 
 const inside = ({ rect }: ZoneArea, { x, z }: Point): boolean =>
   x >= rect.x && x < rect.x + rect.width && z >= rect.z && z < rect.z + rect.depth;
@@ -177,7 +102,7 @@ describe('places are found on foot', () => {
     }
     expect(walks).toBeGreaterThan(1500);
     expect(failed).toEqual([]);
-  }, 60_000);
+  });
 });
 
 describe('people are found on foot (M6.5)', () => {
@@ -199,7 +124,7 @@ describe('people are found on foot (M6.5)', () => {
       if (reached < 3 || reached < sides * 0.6) hard.push(`${npc}: ${reached} of ${sides} sides`);
     }
     expect(hard).toEqual([]);
-  }, 60_000);
+  });
 });
 
 describe('ground that hurts', () => {

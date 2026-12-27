@@ -783,6 +783,7 @@ a `docs/milestones/M6.1.md`. Tady je to, co musí platit i pro každý další t
 | 6   | Devátý hlas           | pustina        | 16–19  | maják svítí, oheň usíná, zpráva se vrací domů do Lipovce       |
 | 7   | Kdo přikládal         | pustina        | 20     | stopy bot, muž u oblouku, co Popeláři pálí a kdo zůstal nahoře |
 | 8   | Až se setmí           | celý svět      | 20     | dva stíny, otázka kamenů a dvě odpovědi (10.3)                 |
+| 9   | Kam chodí moře        | mělčiny        | 20–23  | kdo posílá moře pryč a které slovo mu chybí (17.11)            |
 
 Kapitola 7 má pět úkolů: Stopy v popelu, Muž u kamene, Co se tam pálí (R2.2), Tři věci po Eliášovi a Poslední uhlík (R2.4). Dává zlaťáky, lektvary a velký kus výstroje,
 **žádné XP** (je pro poslední úroveň a úkoly už jsou na hranici svého podílu). Po ní zůstávají čtyři malé výměny uhlíků u Ignáce.
@@ -1292,6 +1293,9 @@ Rákosná a Sedlo. Hláseckou sadu dál prodává jen Jitka a Kryštof to sám �
 chleba a čaj za běžnou cenu, Alois **uzenou rybu** (120 životů, od 10. úrovně, na zlaťák léčí hůř než silný
 odvar).
 
+**Kdo si všiml, že se moře vrací (P1, jen do konce kapitoly 9, potom 17.11):** Alois má na obzoru osmdesát hrbů a přísahá, že je to mořský had, „jen se nějak nehýbe“. Ambrož ví, že voda chodí až k Bludici, jenže k jeho prahu se zatím nedostala, takže jeho
+pozdrav platí dál. Lidé z mělčin jsou v 17.10.
+
 ### 17.7 Úkoly a zakázky
 
 | Úkol                | Úroveň | Od koho                  | Co                                                                          |
@@ -1316,7 +1320,7 @@ M6.4 přidalo čtyři úkoly a čtyři zakázky (`content/quests/coast_west.yaml
 | Bouře na útesech (3) | 19     | Zora     | Bouřný tur, pro skupinu; výběr z popelavé výbavy                                    |
 
 Co z toho plyne pro příběh: kotva na náměstí se otočila k Slaniskům, moře neutíká, ale jde za něčím, a Bludice vezla „světlo na
-sever a kámen zpátky“. Světlo byla nejspíš čočka pro Hlásku. Co je ten kámen a co volá moře, zůstává otevřené pro další díl.
+sever a kámen zpátky“. Světlo byla nejspíš čočka pro Hlásku. Co je ten kámen a co volá moře, řekne kapitola 9 (17.11).
 
 Tabule `kotvin` u Vavřince nabízí denně tři z devíti zakázek: Norníci v obilí, Kůže pro loděnici, Ticho v sadech, Býci bez
 pána, Kanci u hradeb, Sršně z přílivu, Rejdiště v soli, Smečka ve větru, Čedič na molo.
@@ -1364,3 +1368,130 @@ souboje `coast-fights.test.ts` v `tools/sim-runner`.
 Suroviny: **solný krystal** (31 zlaťáků) ze Slanisk a **čedičový úlomek** (40) z útesů. Výbava padá do úrovně 16 hřebenová, od
 17 popelavá, žádná nová sada nepřibyla. Obchody: Blažena, Zora a Libuše mají silné lektvary a horské boty s rukavicemi
 o 15 % dráž, Libuše i velké lektvary.
+
+### 17.10 Odlivové mělčiny (P1 až P5)
+
+Na jih od Slanisk leží dno moře. Z písku u vraku Bludice vylézá **řetěz s články velkými jako vůz** a vede půl kilometru ven, k tůni Nádech a ke kameni za ní. Moře se sem **zase vrací**: každých pětadvacet minut
+přijde (ve hře dvakrát za den), z písku udělá ostrovy, postojí a odejde. Než přijde, běží po řetězu světlo od kamene k zemi a v Brodci se rozhoupe zvon. Pravda pro všechny je jedna věta: „Mělčina zdržuje, stružka nese.“ Nikdo se neutopí a nikdo o nic
+nepřijde. **Kdo nehrál kapitolu 9, nesmí nikde slyšet, proč moře odchází**, kdo za tím je a co je to za kámen (hlídá `tools/content-build/src/sea-story.test.ts`).
+
+| Místo           | Co to je                                                                                  |
+| --------------- | ----------------------------------------------------------------------------------------- |
+| První článek    | vedle Bludice, u rozcestníku „Brodec, podél řetězu“                                       |
+| **Brodec**      | kopeček se šesti domy, zvonem, molem, kamenem a policí; člunem tři vteřiny od Kotvína     |
+| Dvorek          | rovná suchá duna jižně od Brodce, s přílivem na ni chodí Pan domácí; stojí u ní dvě lampy |
+| Nádech          | kulatá tůň, kde moře čeká, a za ní kámen Zpátky                                           |
+| Konec světa     | poslední duna s druhým kamenem a lavicí, z ní je vidět domů                               |
+| Lodní louka     | dva trupy a čluny na písku, bydlí v nich krysy a myslí si, že jsou posádka                |
+| Dlouhá kosa     | nejvyšší duna na západě, sedí na ní Bdělí                                                 |
+| Východní lavice | výhled na útesy a na moře, na kterém nic není; vede k ní hřbet s posledními čtyřmi světly |
+
+| Kdo                   | Kde                                    | Co dělá                       | Jak mluví                                                               |
+| --------------------- | -------------------------------------- | ----------------------------- | ----------------------------------------------------------------------- |
+| Čeněk, hlídač přílivu | Brodec, pod zvonem                     | počítá vodu, truhly, tabule   | v minutách, nikdy v metrech; na vodu je spoleh, na něj ne               |
+| Háta, převoznice      | Brodec, u paty mola                    | člun, bedna, tabule s perlami | cestu měří písničkami, perlami platí za sloky                           |
+| Kašpar, počítá vlny   | u kamene za Nádechem, pak vedle Aloise | do kapitoly 9 nic, jen počítá | dvě věty; doma tři. O tom, co zmeškal, mluví tak, jako by to bylo včera |
+
+Portréty a namluvené pozdravy zatím nemají (rozhodne majitel, až je uvidí): drží je jmenovitý seznam `PEOPLE_WITHOUT_ART` v `tools/content-build`, kdo je dostane, ze seznamu odejde.
+
+**Kde je Háta a kde zvonek:** na západním molu Kotvína nikdo nestojí, visí tam jen zvonek; kdo zazvoní, pro toho člun přijede. Háta stojí v Brodci. Texty se toho drží.
+
+**Hubertova sbírka.** Tonka jednou nechala na polici v Brodci kbelík Huberta, ať vidí moře. Od té doby tu voda každý den něco zapomene, pro každého jednu věc. Šestnáct jich je a drží se vtipů, které už svět
+zná: druhá půlka Tončiny židle, ta druhá bota, dřevěná noha Ondrova dědečka, Hubertovo víko. Nová věc má jméno do 40 znaků a jednu až tři věty do 180, nikdy nic neslibuje a nikdy nevysvětluje moře.
+Celou židli chce Tonka odnést na Konec světa: „Chybí tam něco pro toho, kdo zatím čeká.“ Rozhovor neví, co už na polici leží, její řádek proto musí platit před nálezem i po něm.
+
+**Kdo tu žije (úrovně 21–23).** Vtip kraje je bydlení: krabi bydlí v tom, co moře ztratilo.
+
+| Kdo                   | Co o něm texty říkají                                                                                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Nájemníčci, nájemníci | malý bydlí v kbelíku, větší v plážové kabině; když vyrostou, shánějí větší. „Úplně jako v Kotvíně, jen se u toho míň křičí.“                                        |
+| **Pan domácí**        | největší z nich, na zádech kajuta z Bludice i s lampou, chce nájem. Vyhnaný si do rána najde jiný dům: „Dobře, dobře. Nájem se ruší.“                               |
+| Hubertův bratranec    | nájemníček v červeném kbelíku s bílým H                                                                                                                             |
+| ropuchy, hadi, býci   | sbor, který přehluší zvon; had, který není provaz; býk, který si drbe hřbet o měřicí tyče                                                                           |
+| **Bdělí**             | nejtvrdší jádro Popelářů, žádná nová sekta. Nepálí nic, jen odmítají usnout: kdo neusne, tomu včerejšek neuteče. Jsou unavení, ne zlí. „Tak já si na chvíli lehnu.“ |
+
+### 17.11 Kam chodí moře (kapitola 9)
+
+Sedm úkolů (`content/quests/chapter_9.yaml`), vedlejší úkoly, tabule a světla (`shoals.yaml`), texty `content/i18n/cs.sea-story.yaml`, co lidé říkají při tom a potom `cs.tide.yaml`. Stavba a čísla: [T2](../milestones/T2.md).
+
+**Noc Bludice** (co se doopravdy stalo, musí to platit i pro každý další text):
+
+- V deníku stojí „Vezeme světlo na sever a kámen zpátky.“ Vavřinec to přečetl špatně, v čistopisu je velké písmeno: **Zpátky je jméno kamene.**
+- Před třiceti lety už **Eliáš** neunesl dříví. Neřekl to nikomu, ale napsal to mořské hlídce: „Pošlete světlo, do kterého se nemusí přikládat.“ O pomoc tedy řekl, jen ne těm vedle sebe.
+- Bludice vezla čočku a s ní kámen, který pošle domů, co se rozlije: moře i oheň. V mlze se plavčíkovi **Kašparovi**, dvanáct let, zastesklo a řekl vedle kamene nahlas: „Zpátky.“ Kámen poslechl a poslal domů moře. Loď si sedla na písek a kámen propadl
+  jejím dnem, pár kroků od konce řetězu.
+- Posádka sedla do dvou člunů a v každém si mysleli, že je kluk v tom druhém. Prázdnou loď vzala další voda k pláži Slanisk a tam se v ní Kašpar vzbudil sám. Proto leží vrak a kámen půl kilometru od sebe.
+- Kašpar to slovo opakuje každé ráno, protože chce zpátky **ten večer**, kdy ho máma volá z mola. Od té doby, co se probudily kameny, ho jeden z nich slyší, a moře ustupuje. **Moře neutíká, ono poslouchá.**
+- Druhé slovo je mámino: **„Pojď.“** Zná ho Alois, Kašparův bratr, který na molo chodí volat dál.
+- **Potom moře stojí.** Přichází a odchází, ale nic si už neodnáší. Kraj zůstává, jaký je, mění se jen to, co lidé říkají. Osm lidí z Bludice pořád chybí, řádek je zase otevřený.
+
+Co postava u předmětu sama vidí, čte nebo slyší, stojí v `quest_seen.*` (`cs.shoals-ui.yaml`) a zadavatel to potom jen potvrdí: světlo přešlapuje bokem, kámen říká „Zpátky“, na třetí tyčce je „Kam jdeš?“. Pan domácí si lampu z Bludice bere do každého domu.
+
+„Zpátky“ s velkým písmenem je kámen, s malým obyčejné slovo. **Dva Kašpaři o sobě nikdy nemluví:** v kraji je jen jeden, stojí u kamene, pak spí a není nikde, a po posledním úkolu stojí vedle Aloise. Tíhu úkolů 5 až 7 nesou Alois a Vavřinec, kdo přidá
+další vážnou větu, ať k ní dá jednu jejich.
+
+| #   | Úkol                | Od koho → komu   | Co se člověk dozví                                                                 |
+| --- | ------------------- | ---------------- | ---------------------------------------------------------------------------------- |
+| 1   | Světlo, které chodí | Vavřinec → Čeněk | po mělčinách v noci něco svítí a voda si pokaždé odnese o kousek víc, než přinesla |
+| 2   | Kde se to kříží     | Čeněk            | řetěz patří ke kotvě v Kotvíně a všechno ukazuje na kámen u Nádechu                |
+| 3   | Objednávka          | Čeněk → Ignác    | to světlo je Pan domácí a v jeho kajutě leží Eliášův dopis                         |
+| 4   | Jedno slovo         | Vavřinec         | kámen se jmenuje Zpátky a poslední jméno posádky je Aloisův bratr                  |
+| 5   | Kdo nespí           | Blanka → Čeněk   | kdo moře posílá pryč a že chtěl něco jiného                                        |
+| 6   | Druhé slovo         | Alois            | „Bylo to slyšet až na molo. Pojď! A ono šlo.“                                      |
+| 7   | Poslední řádek      | Alois → Vavřinec | „Kašpar, plavčík. Návrat: dnes.“                                                   |
+
+| Kdo      | Co říká, když moře stojí                                                                          |
+| -------- | ------------------------------------------------------------------------------------------------- |
+| Kašpar   | Spal jsem do oběda. A na otázku, jestli ještě počítá: „Dojdu tak k sedmé.“                        |
+| Alois    | Bratr je na ukázku, ryba na prodej. Mořský had byl řetěz, jen na řetěz by se nikdo podívat nešel. |
+| Vavřinec | Jeden návrat, racků sedm a moře, to píše zvlášť.                                                  |
+| Čeněk    | Přinesla přesně tolik, kolik si odnesla. Neví, co bude dělat odpoledne.                           |
+| Háta     | Kašpar jí cestou domů zpíval druhý hlas, falešně a o půl sloky napřed.                            |
+| Ambrož   | Moře stojí. Já taky. Nejlepší ráno za tři roky.                                                   |
+| Ctirad   | Zkusil kotvu zvednout z radosti. Teď má hole dvě.                                                 |
+| Blažena  | Jednomu klukovi se stýskalo. Sestře se omluvila, měsíc si počká.                                  |
+| Judita   | Kašparova lucerna nehoří a stojí mezi ostatními, aby věděly, že to jde.                           |
+| Matouš   | Kapitáni vyprávěli o noci v mlze. On řekl: „Třicet let.“                                          |
+| Tonka    | Moře teď nosí věci po dvou.                                                                       |
+| Ondra    | Moře stojí a mlha taky. Jedno z toho je pokrok.                                                   |
+
+- **Dřív, než je konec:** starosta ví po druhém úkolu, proč kotvu neuzvedl, Vavřinec má po třetím sloupec „Ostatní“ s jedním krabem, Ignác spí s dopisem pod polštářem (jen dokud kapitola běží, pak se vrátí jeho namluvený pozdrav), Alois po čtvrtém volá z mola
+  hlasitěji a po šestém šeptá. Kašpar po pátém zjistí, že jeho bratr prodává ryby, a splete se v počítání. Blanka po pátém ví, kam došli dva Bdělí.
+- Kdo má za Aloisem, Vavřincem, Ambrožem, Ctiradem, Ondrou, Juditou a Blaženou namluvený pozdrav, ten po kapitole mlčí: nový text nahrávku nemá.
+
+**Vedlejší úkoly** se otevřou po prvním úkolu a jde je vzít i na konci, žádný proto netvrdí, že moře pořád utíká: Alois (vrše, v jedné je hrnek od čaje, který Bdělí nosí Kašparovi), Ambrož (tři tyčky, na poslední se ptal moře „Kam jdeš?“), Blažena (hráz a jedna
+krevetka), Tonka (kočár Bedřich a rukavička do páru), Vendula (člun a býk s alibi), Judita (olej od někoho, kdo si myslel, že s ním bude svítit doma).
+
+**Perly** dává jen Hátina tabule, nejvýš sedm denně: Dvorek pana domácího tři, Velká voda dvě, Perlorodky pod vodou dvě. Platí tu totéž co o tyrkysových uhlících: musí to říct popis věci, shrnutí, nápověda i cíl každého úkolu a Hátina odpověď, i s čísly. Kupují se za ně
+dvě věci mořské hlídky, která „je hned zpátky“ od časů Hátiny babičky, a světla.
+
+**Velká voda** (`event.high_water`, `cs.high-water.yaml`). Začne pár minut po začátku odlivu a mluví o ní jen Čeněk a Háta, protože nikdo jiný v Brodci nebydlí:
+
+| Stav            | Co se děje                                    | Čeněk                                      | Háta                                 |
+| --------------- | --------------------------------------------- | ------------------------------------------ | ------------------------------------ |
+| Lucerny         | tři lucerny zhasly, rozsvítí je každý         | „To vítr neumí.“                           | jednou přistála Čeňkovi na střeše    |
+| Člun na mělčině | ubránit ho, dokud ho nezvedne voda            | „Netlač ho, váží jako moje svědomí.“       | je to její druhý člun                |
+| Stopa v písku   | Bdělí odtáhli náklad, stopa vydrží do přílivu | „Já bych běžel taky, ale kdo by tu měřil…“ | mouku by oželela, ponožky ne         |
+| Klidná voda     | lucerny svítí, řetěz varuje o minutu dřív     | neví, co s minutou navíc                   | zpívá samé pomalé                    |
+| Mlha            | Bdělí stojí vedle cest                        | podle sluchu mu vychází čtvrtek            | zpívá nahlas, aby člun věděl, kde je |
+
+### 17.12 Devět světel: písnička o devíti slokách
+
+Háta zná písničku, ve které má každá sloka jedno jméno. Myslela si, že si ta jména máma vymyslela, než jí Vavřinec přečetl posádku Bludice. Za devět perel, za každou sloku jednu, pověsí nad moře lucernu, vždycky o kus dál. Každý vidí jen tu svou řadu.
+
+| Sloka | Kdo                        | Co o něm písnička ví                                   | Kde visí                                    |
+| ----- | -------------------------- | ------------------------------------------------------ | ------------------------------------------- |
+| 1     | **Vojslav**, kapitán       | do člunu lezl poslední, protože napřed počítal ostatní | u řetězu, na půl cesty od vraku             |
+| 2     | **Radana**, kormidelnice   | držela kormidlo i na suchu, zatáčí doleva              | u řetězu                                    |
+| 3     | **Cyril**, kuchař          | jediná polévka, každý den jinak                        | u řetězu                                    |
+| 4     | **Oskar**, veslo vlevo     | vždycky o chvilku dřív                                 | u řetězu                                    |
+| 5     | **Benedikt**, veslo vpravo | vždycky o chvilku později; spolu jeli rovně            | u Brodce, od téhle chvíle má Fíka tři stíny |
+| 6     | **Jolana**, plachtařka     | plachty i ponožky se stejnou záplatou                  | na větrném hřbetu na východ                 |
+| 7     | **Emil**, počítal sudy     | jeden mu chyběl, třicet sedm                           | tamtéž                                      |
+| 8     | **Mína**, lodní kočka      | neztratila se, jen čeká, až si toho všimnete           | tamtéž; čeká, až se vrátí Kašpar            |
+| 9     | **Kašpar**, plavčík        | pověsil si ji sám, aby ostatní trefili                 | na konci hřbetu, po posledním úkolu         |
+
+Když svítí všech devět, odpoví večer něco z mlhy. Žádný text neříká co, jen Háta poradí dívat se **za** lucerny a Ondrovi „tam něco mrklo“. Kdo z posádky kde je, se neříká. Ve svatyni hoří lucerna za toho, kdo chybí, na moři pro toho, kdo má vidět cestu domů.
+
+**Jak přidat světlo** (nebo jiný řetěz výměn u Háty): 1. řádek na konec `zone.tide.lights` (místo, úkol), 2. úkol `deliver` v `shoals.yaml` s `requires` na předchozí, 3. texty `light.<id>.name` a `quest.light_for_<id>.*` s číslem sloky, řemeslem, větou o tom, kde bude viset, a s vlastním
+koncem, 4. `pnpm content:check` a `sea-story.test.ts`.

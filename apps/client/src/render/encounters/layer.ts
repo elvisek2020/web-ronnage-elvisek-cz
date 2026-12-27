@@ -4,8 +4,9 @@
  * to dawn, and what the fight does with the sky: it closes with every phase, and clears once he was let go (`release`). The creature is an ordinary one (`render/mobs.ts`), its marks lie in `render/ground-marks`. Added by `features/encounters`.
  */
 import type { EncounterGuide } from '@ronnage/content-schema';
-import { Group, Mesh, type BufferGeometry, type MeshLambertMaterial } from 'three';
+import { Group, Mesh, type BufferGeometry, type MeshLambertMaterial, type Scene } from 'three';
 import { BOWL_RIM_M } from '../../encounters/encounter-guide';
+import { fightKindOf } from '../../encounters/fight-kind';
 import type { PickCandidate } from '../../util/targeting';
 import {
   atmosphereOf,
@@ -21,9 +22,15 @@ import { PICK_IDS } from '../pick-ids';
 import { QUEST_SHAPE_LOOKS, questModelGeometry, questObjectMaterial } from '../quest-models';
 import type { RenderQuality } from '../render-quality';
 import { SpotPlate } from '../spot-plate';
+import { floatAt } from '../tide/surface';
 import type { LayerContext, LayerFrame, LayerPicks, WorldLayer } from '../world-layer';
+import { drawOnceCovered } from '../warm-draw';
+import { setWordRings, QUIET_RINGS, ringsOfHealth, SPENT_RINGS } from '../tide/word-rings';
+import { CABIN_TOP_M, CabinInSand } from './cabin';
 import { ArenaHem, BowlFire } from './flames';
+import { pebbleRing } from './pebbles';
 import { Shimmer, type Shimmering } from './shimmer';
+import { WordWater } from './word-water';
 
 /**
  * `low` = the old fire, nothing to do; `calling` = it wants this character; `empty` = the fire is out there in the shape of somebody;
@@ -64,6 +71,10 @@ const LIGHT_EDGE_M = 8;
 /** The drawn place of somebody else follows the one of the state (1/s), a leap is a leap (m). */
 const FOLLOW_RATE = 9;
 const LEAP_M = 6;
+/** P4: the plate beside the stone, not over its top (m), and how far its air reaches beyond the arena. */
+const STONE_PLATE_M = 2.5;
+const WORD_AIR_M = 45;
+type ShoalFrame = Pick<LayerFrame, 'dtS' | 'focus' | 'heightAt' | 'nowMs' | 'self'>;
 
 /** Where the state has somebody. */
 interface Placed {
@@ -73,8 +84,10 @@ interface Placed {
 }
 
 export interface EncounterStageOptions {
-  /** What the plate over a bowl that calls says. */
-  readonly label: string;
+  /** What the plate over a thing that calls says. */
+  label(guide: EncounterGuide): string;
+  /** P3, P4: until the creature of the own fight strikes (ms), null = no fight; and its health (0–1). */
+  own(nowMs: number): { readonly fightInMs: number; readonly health: number } | null;
   /** The bowl the key would take now. */
   atHand(): number | null;
   /** Others who fight, and where the state has them. */
@@ -85,14 +98,24 @@ export interface EncounterStageOptions {
   readonly calm: boolean;
 }
 
-interface Bowl {
+/** Whatever one begins a fight at. */
+interface Thing {
   readonly guide: EncounterGuide;
   /** Place in the guide (`PICK_IDS.encounter`). */
   readonly index: number;
-  readonly mesh: Mesh<BufferGeometry, MeshLambertMaterial>;
-  readonly fire: BowlFire;
   look: BowlLook;
   y: number;
+}
+
+/** P3, P4: a cabin in the sand, or the stone the shoals draw themselves. */
+interface Shoal extends Thing {
+  readonly cabin: CabinInSand | null;
+  readonly plateM: number;
+}
+
+interface Bowl extends Thing {
+  readonly mesh: Mesh<BufferGeometry, MeshLambertMaterial>;
+  readonly fire: BowlFire;
   power: number;
   calm: number;
   darken: { readonly look: BowlLook; readonly remove: (() => void) | null } | null;
@@ -107,7 +130,10 @@ export class EncounterStage implements WorldLayer {
       const { index } = this.plate;
       return index !== null && this.plate.contains(x, y) ? PICK_IDS.encounter.id(index) : null;
     },
-    nameOf: (pickId) => (this.callingAt(pickId) ? this.options.label : null),
+    nameOf: (pickId) => {
+      const thing = this.callingAt(pickId);
+      return thing ? this.options.label(thing.guide) : null;
+    },
     setHovered: (pickId) => void (this.hovered = pickId),
   };
   private readonly group = new Group();
@@ -118,6 +144,12 @@ export class EncounterStage implements WorldLayer {
   private readonly look = questObjectMaterial();
   private geometry: BufferGeometry | null = null;
   private bowls: Bowl[] = [];
+  private shoals: Shoal[] = [];
+  private water: WordWater | null = null;
+  private pebbles: Mesh | null = null;
+  private comes = false;
+  private surrounded = false;
+  private readonly scene: Scene;
   /** Arenas of all fights of the zone, also of those without a bowl (R3, the old lamp). */
   private arenas: readonly EncounterGuide[] = [];
   private hem: { readonly arena: EncounterGuide['arena']; mesh: ArenaHem | null } | null = null;
@@ -142,11 +174,12 @@ export class EncounterStage implements WorldLayer {
     private readonly options: EncounterStageOptions,
   ) {
     this.group.name = 'encounters';
+    this.scene = ctx.scene;
     this.gain = fxGainOf(ctx.quality());
     this.atmosphere = atmosphereOf(ctx.scene);
     this.plate = new SpotPlate({
       id: PICK_IDS.encounterPlate.id(0),
-      text: options.label,
+      text: '',
       bodyM: QUEST_SHAPE_LOOKS.keepers_bowl.height,
     });
     this.group.add(this.shimmer.mesh, this.cloak.mesh, this.plate.label);
@@ -158,7 +191,17 @@ export class EncounterStage implements WorldLayer {
     this.clear();
     this.arenas = encounters.map(({ guide }) => guide);
     for (const { guide, index } of encounters) {
-      if (guide.object.model !== 'fire_bowl') continue;
+      const kind = fightKindOf(guide);
+      if (kind === 'cabin' || kind === 'stone') {
+        const { x, z } = guide.object;
+        const cabin = kind === 'cabin' ? new CabinInSand(x, z) : null;
+        if (cabin) this.group.add(drawOnceCovered(cabin.mesh));
+        else this.group.add((this.water ??= new WordWater()).mesh);
+        if (this.water) drawOnceCovered(this.water.mesh);
+        const plateM = cabin ? CABIN_TOP_M + 0.5 : STONE_PLATE_M;
+        this.shoals.push({ guide, index, cabin, plateM, look: 'low', y: 0 });
+      }
+      if (kind !== 'fire') continue;
       this.geometry ??= questModelGeometry('keepers_bowl');
       const mesh = new Mesh(this.geometry, this.look.material);
       mesh.name = `encounter:${guide.id}`;
@@ -177,7 +220,7 @@ export class EncounterStage implements WorldLayer {
 
   /** `now` = it was so before the character came. */
   setBowl(id: string, look: BowlLook, now: boolean): void {
-    const bowl = this.bowls.find(({ guide }) => guide.id === id);
+    const bowl = [...this.bowls, ...this.shoals].find(({ guide }) => guide.id === id);
     if (!bowl) return;
     if (bowl.look !== look) {
       bowl.look = look;
@@ -211,6 +254,9 @@ export class EncounterStage implements WorldLayer {
 
   /** He was let go for good: the bowl burns high and turquoise, and so does the hem, once, all round. */
   release(id: string): void {
+    // P4: the word was said, the sea comes.
+    if (this.shoals.some(({ cabin, guide }) => !cabin && guide.id === id))
+      this.comes = !this.options.calm;
     const bowl = this.bowls.find(({ guide }) => guide.id === id);
     if (!bowl) return;
     this.released = { bowl, sinceS: 0 };
@@ -233,7 +279,7 @@ export class EncounterStage implements WorldLayer {
     this.platesHidden = hidden;
   }
 
-  update({ dtS, focus, heightAt, keyText, self }: LayerFrame): void {
+  update({ dtS, focus, heightAt, keyText, nowMs, self }: LayerFrame): void {
     this.timeS += this.options.calm ? 0 : dtS;
     this.look.time.value = this.timeS;
     const { gain } = fxLightNow(this.gain);
@@ -246,6 +292,7 @@ export class EncounterStage implements WorldLayer {
       if (this.released.sinceS > RELEASE.holdS + SURGE_S.down * 2) this.released = null;
     }
     for (const bowl of this.bowls) this.burn(bowl, focus, now ? Infinity : dtS, gain);
+    this.showShoals({ dtS, focus, heightAt, nowMs, self });
     this.showHem(dtS, gain, self, heightAt);
     this.shine(dtS, gain, heightAt);
     this.showPlate(self, keyText);
@@ -289,6 +336,12 @@ export class EncounterStage implements WorldLayer {
       mesh.removeFromParent();
     }
     this.bowls = [];
+    for (const { cabin } of this.shoals) cabin?.dispose();
+    this.shoals = [];
+    this.water?.dispose();
+    this.water = null;
+    this.dropPebbles();
+    setWordRings(QUIET_RINGS);
     this.hem?.mesh?.dispose();
     this.hem = null;
     this.hemOn = false;
@@ -301,6 +354,8 @@ export class EncounterStage implements WorldLayer {
     this.heat = 0;
     this.surgeS = Infinity;
     this.released = null;
+    this.comes = false;
+    this.water?.stop();
     this.glow?.light.remove();
     this.glow = null;
   }
@@ -317,11 +372,72 @@ export class EncounterStage implements WorldLayer {
             : [];
       return [{ ...at, look: 'summit' }, ...over];
     });
+    // P4: only over the fight for the word the air is another one.
+    const stone = this.shoals.find(({ cabin, guide }) => !cabin && this.hem?.arena === guide.arena);
+    if (this.hemOn && stone)
+      airs.push({
+        ...{ look: 'word', places: [stone.guide.arena], edgeM: WORD_AIR_M },
+        strength: SKY[0] + (SKY[1] - SKY[0]) * this.heat,
+      });
     this.atmosphere?.setAir(airs, now, this.id);
+  }
+
+  /** The cabin in the sand, the rings of the stone, the water round it. */
+  private showShoals({ dtS, focus, heightAt, nowMs, self }: ShoalFrame): void {
+    const own = this.hemOn ? this.options.own(nowMs) : null;
+    for (const { cabin, guide, look } of this.shoals) {
+      const isOwn = own !== null && this.hem?.arena === guide.arena;
+      if (cabin) {
+        cabin.update(
+          look === 'calling' || isOwn,
+          isOwn ? own.fightInMs : null,
+          nowMs,
+          this.options.calm,
+        );
+        continue;
+      }
+      const calls = 0.95 + (this.options.calm ? 0 : 0.35 * Math.sin(nowMs / 700));
+      setWordRings(
+        isOwn
+          ? ringsOfHealth(own.health)
+          : look === 'calling'
+            ? [calls, calls, calls]
+            : look === 'low'
+              ? QUIET_RINGS
+              : SPENT_RINGS,
+      );
+      const { arena } = guide;
+      const near = Math.hypot(arena.x - focus.x, arena.z - focus.z) <= VIEW_M;
+      if (near && !this.pebbles) this.group.add((this.pebbles = pebbleRing(arena, heightAt)));
+      if (this.pebbles) this.pebbles.visible = near;
+      if (!this.water) continue;
+      const seaAt = (x: number, z: number) => {
+        const y = heightAt(x, z);
+        return floatAt(this.scene, x, z, y) ?? y;
+      };
+      if (this.comes && self) {
+        this.comes = false;
+        this.water.come(self, seaAt);
+      }
+      if (isOwn && !this.surrounded) this.water.surround(arena, seaAt);
+      this.surrounded = isOwn;
+      this.water.update(dtS, nowMs / 1000, isOwn ? this.heat : null, self);
+    }
+  }
+
+  private dropPebbles(): void {
+    this.pebbles?.removeFromParent();
+    this.pebbles?.geometry.dispose();
+    this.pebbles = null;
   }
 
   private place(heightAt: LayerFrame['heightAt']): void {
     this.placed = true;
+    this.dropPebbles();
+    for (const shoal of this.shoals) {
+      shoal.y = heightAt(shoal.guide.object.x, shoal.guide.object.z);
+      shoal.cabin?.place(shoal.y);
+    }
     for (const bowl of this.bowls) {
       const { x, z } = bowl.guide.object;
       bowl.y = heightAt(x, z);
@@ -432,8 +548,8 @@ export class EncounterStage implements WorldLayer {
     this.glow.light.move(him.x, y, him.z);
   }
 
-  private callingNear(self: LayerFrame['self']): Bowl | undefined {
-    return this.bowls.find(
+  private callingNear(self: LayerFrame['self']): Thing | undefined {
+    return [...this.bowls, ...this.shoals].find(
       ({ guide: { object }, look }) =>
         look === 'calling' &&
         self !== null &&
@@ -441,13 +557,15 @@ export class EncounterStage implements WorldLayer {
     );
   }
 
-  private callingAt(pickId: number): Bowl | undefined {
+  private callingAt(pickId: number): Thing | undefined {
     const index = PICK_IDS.encounter.indexOf(pickId);
-    return this.bowls.find((bowl) => bowl.index === index && bowl.look === 'calling');
+    return [...this.bowls, ...this.shoals].find(
+      (thing) => thing.index === index && thing.look === 'calling',
+    );
   }
 
   private *candidates(): Iterable<PickCandidate> {
-    for (const { guide, index, look, y } of this.bowls) {
+    for (const { guide, index, look, y } of [...this.bowls, ...this.shoals]) {
       if (look !== 'calling') continue;
       const { x, z } = guide.object;
       for (let i = 0; i < PICK.parts; i += 1) {
@@ -470,6 +588,7 @@ export class EncounterStage implements WorldLayer {
     const { guide, index, y } = best;
     const key = this.options.atHand() === index ? keyText() : null;
     const { x, z } = guide.object;
-    this.plate.show({ index, x, y: y + BOWL_RIM_M + 1.5, z }, key, best === under);
+    const highM = this.shoals.find((one) => one === best)?.plateM ?? BOWL_RIM_M + 1.5;
+    this.plate.show({ index, x, y: y + highM, z }, key, best === under, this.options.label(guide));
   }
 }

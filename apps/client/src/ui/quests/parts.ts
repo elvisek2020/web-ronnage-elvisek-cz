@@ -140,7 +140,10 @@ export function goalRow(t: Translate, first: GoalView): GoalRow {
           ? t('ui.rare_hunt.count', { kills: waits.kills, after: waits.after })
           : '',
     );
-    hunt.hidden = waits === null;
+    // P3: the same line for a goal whose places lie dry now.
+    const forFlood = goal.opensWithFlood === true && !goal.done;
+    hunt.hidden = waits === null && !forFlood;
+    if (forFlood) setText(hunt, bindShort(t('ui.quests_tide.opens_with_flood')));
     element.classList.toggle('is-rare-here', waits?.here === true);
     if (waits) {
       const called = waits.kills >= waits.after ? 'ready' : 'calling';

@@ -2,7 +2,8 @@
  * R2.2 (docs/milestones/R2.md §14.2): one careful player against one pair of a camp of the Popeláři, in the real simulation at the
  * real place, with everybody of all three camps at home (what they call and what they see decides the fight as much as their blows);
  * the other creatures of the zone are left out. He comes from outside, begins with the weaker one of the pair, leaves four marks
- * of five and breaks what can be broken. Fights: camps.test.ts.
+ * of five and breaks what can be broken. Fights: camps.test.ts. P2 (docs/milestones/T2.md §8): the same for the pairs of the Bdělí on
+ * Dlouhá kosa, named by their band: vigil.test.ts.
  */
 import type { ClassId, ContentBundle, Zone } from '@ronnage/content-schema';
 import {
@@ -32,6 +33,7 @@ import { buttonsOf, HANDS, nextButton } from './duel';
 import { GEAR_TIERS, tierSet, type GearTier } from './economy';
 
 export const ASH_BAND = 'ash_people';
+export const VIGIL_BAND = 'vigil';
 const ZONE_ID = 'zone.greenhollow';
 const DRAUGHT = 'item.grand_healing_draught';
 const FIGHT_LIMIT_S = 180;
@@ -52,15 +54,15 @@ const metres = (a: Point2, b: Point2): number => Math.hypot(a.x - b.x, a.z - b.z
 const SAME_CAMP_M = 25;
 
 /** Spawns of the band in the zone. */
-const bandSpawns = (content: ContentBundle) =>
+const bandSpawns = (content: ContentBundle, band: string) =>
   content.zones[ZONE_ID]!.spawns.flatMap((spawn) =>
-    'center' in spawn && content.mobs[spawn.mob]!.ai.pack_call?.band === ASH_BAND ? [spawn] : [],
+    'center' in spawn && content.mobs[spawn.mob]!.ai.pack_call?.band === band ? [spawn] : [],
   );
 
 /** Every pair of the zone, in the order of the content. */
-export function pairsOf(content: ContentBundle): Pair[] {
+export function pairsOf(content: ContentBundle, band = ASH_BAND): Pair[] {
   const byPlace = new Map<string, { at: Point2; mobs: string[] }>();
-  for (const { center, mob } of bandSpawns(content)) {
+  for (const { center, mob } of bandSpawns(content, band)) {
     const key = `${center.x}|${center.z}`;
     const pair = byPlace.get(key) ?? { at: { x: center.x, z: center.z }, mobs: [] };
     pair.mobs.push(mob);
@@ -77,9 +79,9 @@ export function pairsOf(content: ContentBundle): Pair[] {
 }
 
 /** Only the three camps, everything else as it is. */
-export function campsOnly(content: ContentBundle): ContentBundle {
+export function campsOnly(content: ContentBundle, band = ASH_BAND): ContentBundle {
   const zone = content.zones[ZONE_ID]!;
-  const camps: Zone = { ...zone, spawns: bandSpawns(content) };
+  const camps: Zone = { ...zone, spawns: bandSpawns(content, band) };
   return { ...content, zones: { ...content.zones, [ZONE_ID]: camps } };
 }
 
@@ -92,6 +94,8 @@ export interface CampFight {
   seed: number;
   draughts?: number;
   dodge?: number;
+  /** Whose camps, absent = the Popeláři. */
+  band?: string;
 }
 export interface CampResult {
   won: boolean;
@@ -119,10 +123,11 @@ function approach(content: ContentBundle, { at, camp }: Pair, seed: number): Poi
 
 /** The camps with one player at `at`; nobody has seen him yet. */
 export function enterCamps(
-  { content, classId, level, gear, seed, draughts = 1 }: Omit<CampFight, 'pair' | 'dodge'>,
+  { content, classId, level, gear, seed, draughts = 1, band }: Omit<CampFight, 'pair' | 'dodge'>,
   at: Point2,
 ): { sim: Simulation; player: EntityId } {
-  const sim = createTestSimulation({ modules: GAME_MODULES, seed, content: campsOnly(content) });
+  const camps = campsOnly(content, band);
+  const sim = createTestSimulation({ modules: GAME_MODULES, seed, content: camps });
   autoCommitInventory(sim);
   const tier = GEAR_TIERS.find(({ name }) => name === gear)!;
   const items = [

@@ -16,6 +16,8 @@ export interface EncounterGuide {
   object: { model: EncounterObjectModel; x: number; z: number; useRadiusM: number };
   /** In their order: `encounter_state.phase` 1 = the first one. */
   phases: { id: string; nameKey: string }[];
+  /** P4: the creature takes no step and never turns. */
+  stands?: true;
   /** R3: the answer it lends (`encounter.lends`), and the quest after which it is free. */
   lends?: BranchAnswer;
   freeAfter?: string;
@@ -27,7 +29,7 @@ export function encounterGuideOf(
 ): EncounterGuide[] {
   return Object.values(encounters ?? {})
     .sort((a, b) => (a.id < b.id ? -1 : 1))
-    .map(({ id, name_key, zone, mob, arena, object, phases, lends, free_after }) => ({
+    .map(({ id, name_key, zone, mob, arena, object, phases, stands, lends, free_after }) => ({
       id,
       nameKey: name_key,
       zone,
@@ -35,6 +37,7 @@ export function encounterGuideOf(
       arena: { ...arena.center, radius: arena.radius },
       object: { model: object.model, ...object.at, useRadiusM: object.use_radius_m },
       phases: phases.map((phase) => ({ id: phase.id, nameKey: phase.name_key })),
+      ...(stands ? { stands } : {}),
       ...(lends === undefined ? {} : { lends }),
       ...(free_after === undefined ? {} : { freeAfter: free_after }),
     }));

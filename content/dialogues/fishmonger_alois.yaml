@@ -1,6 +1,10 @@
 # M6.3 (docs/milestones/M6.3.md §5.2): every node carries the same rows (`*hub`), quest rows are drawn by the client.
 id: dialogue.fishmonger_alois
 start:
+  # P4 (docs/milestones/T2.md §7.3): once the sea stands. Before `first_visit`, or everybody would hear the old thing again after a restart.
+  - { when: { quest_done: quest.last_row }, node: home }
+  - { when: { quest_done: quest.second_word }, node: whisper }
+  - { when: { quest_done: quest.one_word }, node: looking }
   - { when: { first_visit: true }, node: first }
   - { node: again }
 nodes:
@@ -9,6 +13,20 @@ nodes:
     options: &hub
       - { id: shop, kind: shop, text_key: ui.npc.option.shop_food }
       - { id: sea, kind: goto, node: sea, text_key: npc_text.fishmonger_alois.q_sea }
+      - { id: humps, kind: goto, node: humps, text_key: npc_text.fishmonger_alois.q_humps } # P1
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   again: { text_key: npc_text.fishmonger_alois.again, options: *hub }
   sea: { text_key: npc_text.fishmonger_alois.a_sea, options: *hub }
+  humps: { text_key: npc_text.fishmonger_alois.a_humps, options: *hub }
+  looking: { text_key: npc_text.fishmonger_alois.looking, options: *hub }
+  whisper: { text_key: npc_text.fishmonger_alois.whisper, options: *hub }
+  # The same questions, other answers: the fish bite and the sea snake is a chain.
+  home:
+    text_key: npc_text.fishmonger_alois.home
+    options: &home
+      - { id: shop, kind: shop, text_key: ui.npc.option.shop_food }
+      - { id: sea, kind: goto, node: sea_home, text_key: npc_text.fishmonger_alois.q_sea }
+      - { id: humps, kind: goto, node: humps_home, text_key: npc_text.fishmonger_alois.q_humps }
+      - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  sea_home: { text_key: npc_text.fishmonger_alois.a_sea_home, options: *home }
+  humps_home: { text_key: npc_text.fishmonger_alois.a_humps_home, options: *home }

@@ -8,6 +8,7 @@ import { conBand, type QuestMarkKind } from '@ronnage/shared';
 import { shownMetres } from '../../quests/quest-target';
 import { MINIMAP_ZOOM_RADII_M } from '../../settings/settings-schema';
 import { leadsToEvent, metresToEvent, type EventPlace } from './event-places';
+import { FIND_COLOR, type FindPlace } from './find-draw';
 import { clampToRadius, distance, projectToCircle, type CircleView } from './geometry';
 import {
   BOT_COLOR,
@@ -44,7 +45,8 @@ export interface MarkEntity {
  * the character is walking to), M6 `person` (somebody to talk to: the drawing of the role in a disc),
  * M6.1 `quest` (a quest mark: on a person instead of the role, or the goal of the tracked quest), M4.18
  * `rare` (the rare creature of an own hunt), ADR 0065 `totem` (a totem of the hall of fame), R2.3 `event` (the step of an
- * event that runs now) and `fire` (one of its fires that still burns), R2.4 `portal` (an open arch, only on the atlas).
+ * event that runs now) and `fire` (one of its fires that still burns), R2.4 `portal` (an open arch, only on the atlas),
+ * P1 `find` (what the ebb left for the character today).
  */
 export type MarkShape =
   | 'diamond'
@@ -59,7 +61,9 @@ export type MarkShape =
   | 'totem'
   | 'event'
   | 'fire'
-  | 'portal';
+  | 'dark_lamp' // P5
+  | 'portal'
+  | 'find';
 
 export interface MarkStyle {
   shape: MarkShape;
@@ -131,6 +135,8 @@ export interface CircleMarkOptions {
   rares?: ReadonlyArray<{ mobId: string; at: { x: number; z: number } | null }>;
   /** R2.3: the step of an event on the rim or in its middle, its fires inside the circle. */
   events?: readonly EventPlace[];
+  /** P1: today's find, on the rim or where it lies. */
+  find?: FindPlace | null;
   /** M4.15: where the character is walking to (gold flag, on the rim with its distance). */
   destination?: { x: number; z: number } | null;
 }
@@ -354,12 +360,20 @@ export function circleMarks(
     if (crowded && !at.clamped) delete goalMark.distanceM;
     marks.push({
       key: place.key,
-      shape: fire ? 'fire' : 'event',
+      shape: fire ? (place.dark ? 'dark_lamp' : 'fire') : 'event',
       color: EVENT_COLOR,
       faded: false,
       ring: false,
       ...at,
       ...(fire || crowded || options.destination ? {} : { distanceM: shownMetres(metres) }),
+    });
+  }
+  if (options.find?.near) {
+    const { x, z } = options.find;
+    const offset = projectToCircle(view, x, z);
+    marks.push({
+      ...{ key: 'find', shape: 'find', color: FIND_COLOR, faded: false, ring: false },
+      ...clampToRadius(offset.sx, offset.sy, Math.max(0, view.radiusPx - GOAL_INSET_PX)),
     });
   }
   if (options.destination) {

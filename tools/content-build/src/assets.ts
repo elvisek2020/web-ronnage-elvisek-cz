@@ -227,6 +227,8 @@ export function checkVisuals(input: VisualsCheckInput): ContentIssue[] {
     }
   }
   for (const model of MOB_MODELS) {
+    // P4: the client draws the stone itself, there is no model to name.
+    if (model === 'stone') continue;
     const creature = ch.creatures[model];
     if (!creature) {
       issues.push(issueAt(characters.source, ['creatures'], `missing creature entry ${model}`));

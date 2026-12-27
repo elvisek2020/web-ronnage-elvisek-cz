@@ -88,6 +88,9 @@ import { checkBots } from './bots';
 // M6.5 (docs/milestones/M6.5.md §3).
 import { checkChests } from './chests';
 import { checkVoices } from './voices';
+import { checkFinds } from './finds';
+import { checkShoals } from './shoals';
+import { compileTides } from './tide';
 import { compileWalks } from './walkers';
 import { checkEncounters, ENCOUNTERS_DIR } from './encounters'; // R2.4
 import { checkEvents } from './events';
@@ -120,6 +123,7 @@ export {
   REQUIRED_I18N_KEYS,
 } from './i18n';
 export * from './maps';
+export { ITEMS_WITHOUT_ART, PEOPLE_WITHOUT_ART } from './people-without-art';
 export { LOOK_I18N_KEYS } from './look-i18n-keys';
 export { NAV_I18N_KEYS } from './nav-i18n-keys';
 export { STEER_I18N_KEYS } from './steer-i18n-keys';
@@ -400,6 +404,29 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
     quests: quests.content,
   });
   issues.push(...walkIssues);
+  // P1 (docs/milestones/T1.md §4.3): where the sea comes and goes.
+  const tides = compileTides({ zones: loaded.zones, maps, balance });
+  issues.push(...tides.issues);
+  issues.push(
+    ...checkFinds({
+      zones: loaded.zones,
+      quests: quests.content,
+      events: events?.value,
+      catalogs: [...catalogs.values()],
+    }),
+  );
+  // P2 to P5 (docs/milestones/T2.md §4): phases, lamps, lights, who stands where after a story.
+  issues.push(
+    ...checkShoals({
+      zones: loaded.zones,
+      maps: tides.maps,
+      mobs: loaded.mobs,
+      balance: balance?.value,
+      quests: quests.content,
+      events: events ?? undefined,
+      catalogs: [...catalogs.values()],
+    }),
+  );
   if (voices) {
     issues.push(
       ...checkVoices({
@@ -567,7 +594,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
         Object.fromEntries([...collections[key]].map(([id, entry]) => [id, entry.value])),
       ]),
     ),
-    maps: Object.fromEntries(maps),
+    maps: Object.fromEntries(tides.maps),
     balance: balance.value,
     ...(audio ? { audio: audio.value } : {}),
     ...(moderation ? { moderation: moderation.value } : {}),

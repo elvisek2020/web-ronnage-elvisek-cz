@@ -173,7 +173,7 @@ describe.skipIf(!url)('ZoneRoom with PostgreSQL', () => {
       const row = await characters.findOwned(created.account.id, made.character.id);
       expect(row).toMatchObject({ ...target, version: made.character.version + 1 });
     });
-  }, 15_000);
+  });
 
   it('restores and saves level, XP and SP across a rejoin (M4.md §6)', async () => {
     const suffix = randomBytes(4).toString('hex');
@@ -299,5 +299,5 @@ describe.skipIf(!url)('Character list right after leaving, with PostgreSQL (M4.2
     expect(savesDone()).toBe(before);
     expect(await listedLevel(server, player)).toBe(2);
     expect(savesDone()).toBe(before + 1);
-  }, 20_000);
+  });
 });

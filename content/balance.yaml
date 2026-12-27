@@ -1,11 +1,11 @@
 # Tunable constants for @ronnage/shared formulas and the sim. Change numbers here, not in code.
 
 # XP curve parameters: xp_to_next(L) = round(base * L^exponent) (`xpToNext` in formulas.ts).
-# max_level is the level cap (M4: 20). The table actually used is progression.xp_to_next below.
+# max_level is the level cap (M4: 20, P2: 23). The table actually used is progression.xp_to_next below.
 xp_curve:
   base: 100
   exponent: 2.4
-  max_level: 20
+  max_level: 23
 
 # M5 (docs/milestones/M5.md §5.3, ADR 0027): the bag has `slots` places (bag:0 .. bag:39, 8 x 5 grid);
 # stackable items stack up to max_stack per place; one consumable every use_cooldown_s seconds.
@@ -104,8 +104,8 @@ movement:
     tile_m: 8
     # Clicks up to this route length get one exact path as before.
     direct_length_m: 110
-    # Longest route (m); more than enough for a 1024 x 1536 m zone.
-    max_length_m: 4000
+    # Longest route (m); more than twice the diagonal of the 1024 x 2048 m zone.
+    max_length_m: 4600
     # A leg covers at least 64 m or 7 s of walking; the next one is planned with 24 m or 2.5 s left.
     leg_min_m: 64
     leg_s: 7
@@ -237,7 +237,7 @@ ai:
 # Levels and experience (M4, sim module `progression`). XP is kept per level: a character has
 # `xp` points inside its level and levels up when xp reaches xp_to_next of that level.
 progression:
-  # XP needed to advance from level L to L + 1 (L = 1..19), generated with
+  # XP needed to advance from level L to L + 1 (L = 1..22), generated with
   # round(100 * L^2.4) from xp_curve. content:check requires max_level - 1 increasing entries.
   xp_to_next:
     [
@@ -260,6 +260,9 @@ progression:
       89759,
       102957,
       117222,
+      132578,
+      149048,
+      166653,
     ]
   # A mob more than free_levels below the killer gives less XP/SP: -25 % per further level,
   # never less than 10 %. Higher mobs give no bonus.
@@ -396,3 +399,11 @@ chest:
   shared_put_min_level: 5
   ledger_burst: 240
   ledger_per_s: 4
+
+# P1 (docs/milestones/T1.md): what the water of a zone with `tide` does to a player.
+tide:
+  wade_from_m: 0.2
+  step_mps: { 21: 6, 22: 7.2 }
+  carry_after_s: 4
+  ride_mps: 12
+  along_deg: 60

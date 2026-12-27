@@ -27,6 +27,13 @@ const ARCH_M = 1;
 const PLATE_M = 3.1;
 /** The arch as a column of balls (m): the opening, not the air beside it. */
 const PICK = { radius: 1.35, step: 1.5, parts: 3 } as const;
+/**
+ * The boats of a boat portal lie this near to it (m; `content:check` asks for the same). Whoever wants to sail taps the boat, not the plate: balls along
+ * the hull and, where there is a mast, up the sail.
+ */
+const BOAT_M = 8;
+/** Heights over the zero of the map: the tide lifts a boat by 70 cm, half of that is no question for a finger. */
+const HULL = { everyM: 1.8, middleM: 0, mastFromM: 4, sailM: [2.8, 5.4], sailRadius: 1.7 } as const;
 const LAMP = { color: '#6ff0dd', intensity: 9, height: 2.4 } as const;
 /** The gate changes its look, and lights up for somebody who goes through (1/s). */
 const LOOK_RATE = 1.6;
@@ -46,8 +53,34 @@ export interface PortalGatesOptions {
   readonly calm: boolean;
 }
 
+/** What a click on a boat meets, as balls: middle and radius (m). Pure (tested). */
+export function boatBalls(
+  props: ZoneScene['props'],
+  at: { readonly x: number; readonly z: number },
+): readonly { x: number; y: number; z: number; radius: number }[] {
+  return props
+    .filter((prop) => prop.model === 'boat' && Math.hypot(prop.x - at.x, prop.z - at.z) <= BOAT_M)
+    .flatMap(({ depth = 5, height = 1.5, rot, width = 2, x, z }) => {
+      const half = Math.max(0, (depth - width) / 2);
+      const count = 1 + Math.ceil((2 * half) / HULL.everyM);
+      const hull = Array.from({ length: count }, (_, i) => {
+        const along = count === 1 ? 0 : (2 * i * half) / (count - 1) - half;
+        return {
+          x: x + Math.sin(rot) * along,
+          z: z + Math.cos(rot) * along,
+          y: HULL.middleM,
+          radius: Math.max(1.2, width / 2),
+        };
+      });
+      const sail = height < HULL.mastFromM ? [] : HULL.sailM;
+      return [...hull, ...sail.map((y) => ({ x, y, z, radius: HULL.sailRadius }))];
+    });
+}
+
 interface Shown {
   readonly at: Pick<PortalNow, 'x' | 'z'>;
+  /** Of a boat portal: where a click meets its boats. */
+  boats: ReturnType<typeof boatBalls>;
   y: number;
   light: { calling: number; open: number; surge: number };
   darken: (() => void) | null;
@@ -104,6 +137,7 @@ export class PortalGates implements WorldLayer {
       this.dark();
       this.shown = portals.map(({ x, z }) => ({
         at: { x, z },
+        boats: [],
         y: 0,
         light: { calling: 0, open: 0, surge: 0 },
         darken: null,
@@ -134,13 +168,17 @@ export class PortalGates implements WorldLayer {
     const near = this.portals.some(({ x, z }) => Math.hypot(x - focus.x, z - focus.z) <= VIEW_M);
     const step = this.fresh ? 1 : Math.min(dtS * LOOK_RATE, 1);
     this.fresh = false;
-    this.portals.forEach(({ index, look }, i) => {
+    this.portals.forEach(({ boat, index, look }, i) => {
       const { light } = this.shown[i]!;
       const to = (value: number, goal: number, by: number) =>
         value + Math.min(Math.max(goal - value, -by), by);
-      light.calling = to(light.calling, look === 'calling' ? 1 : 0, step);
-      light.open = to(light.open, look === 'open' ? 1 : 0, step);
-      light.surge = to(light.surge, going?.index === index ? going.share : 0, dtS * SURGE_RATE);
+      light.calling = to(light.calling, look === 'calling' && !boat ? 1 : 0, step);
+      light.open = to(light.open, look === 'open' && !boat ? 1 : 0, step);
+      light.surge = to(
+        light.surge,
+        going?.index === index && !boat ? going.share : 0,
+        dtS * SURGE_RATE,
+      );
     });
     this.lamps();
     const { day, gain } = fxLightNow(this.gain);
@@ -194,12 +232,17 @@ export class PortalGates implements WorldLayer {
           reachM: PICK.radius,
         };
       }
+      for (const ball of this.shown[index]?.boats ?? [])
+        yield { id: PICK_IDS.portal.id(index), ...ball, height: 0, reachM: ball.radius };
     }
   }
 
   private place(heightAt: LayerFrame['heightAt']): void {
     this.placed = true;
     this.dark();
+    this.portals.forEach(({ boat, x, z }, i) => {
+      this.shown[i]!.boats = boat ? boatBalls(this.props, { x, z }) : [];
+    });
     this.sheets.setGates(
       this.shown.map((one) => {
         const { x, z } = one.at;
@@ -219,9 +262,9 @@ export class PortalGates implements WorldLayer {
 
   /** A lamp for each arch with light in it. */
   private lamps(): void {
-    this.portals.forEach(({ look, x, z }, i) => {
+    this.portals.forEach(({ boat, look, x, z }, i) => {
       const one = this.shown[i]!;
-      if (look === 'asleep') {
+      if (look === 'asleep' || boat) {
         one.darken?.();
         one.darken = null;
       } else

@@ -43,11 +43,19 @@ export interface MinimapFrame {
   showNorth: boolean;
 }
 
+/** What the sea does now, already in words. */
+export interface TideLine {
+  readonly text: string;
+  readonly hint: string;
+}
+
 export interface MinimapView {
   readonly element: HTMLElement;
   /** False hides the map and its buttons (the area label stays). */
   setMapVisible(visible: boolean): void;
   setAreaLabel(text: string): void;
+  /** P1: one line under the name, null = none. `hint` = what a pointer over it and a long press say. */
+  setTide(line: TideLine | null): void;
   setZoomState(zoom: number, maxZoom: number, rotate: boolean): void;
   /** Redraws; false when nothing was drawn (hidden or not laid out). */
   draw(frame: MinimapFrame | null): boolean;
@@ -110,6 +118,8 @@ export function createMinimapView(options: MinimapViewOptions): MinimapView {
   canvas.addEventListener('contextmenu', onContextMenu);
 
   let areaText = '';
+  /** Made with the first tide: a zone without one keeps the page of before. */
+  let tide: HTMLElement | null = null;
   let mapVisible = true;
   let drawn = false;
 
@@ -126,6 +136,17 @@ export function createMinimapView(options: MinimapViewOptions): MinimapView {
       areaText = text;
       area.textContent = text;
       area.classList.toggle('nav-minimap__area--long', text.length > LONG_NAME);
+    },
+    setTide(line) {
+      if (line && !tide) {
+        tide = el('p', { className: 'nav-minimap__tide' });
+        area.after(tide);
+      }
+      if (!tide) return;
+      if (tide.hidden !== (line === null)) tide.hidden = line === null;
+      if (!line) return;
+      if (tide.textContent !== line.text) tide.textContent = line.text;
+      if (tide.title !== line.hint) tide.title = line.hint;
     },
     setZoomState(zoom, maxZoom, rotateOn) {
       zoomIn.disabled = zoom <= 0;

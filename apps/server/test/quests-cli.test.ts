@@ -189,5 +189,5 @@ describe('quests CLI', () => {
     });
     expect(result.status).toBe(EXIT_USAGE);
     expect(result.stderr).toContain('unknown command: finish');
-  }, 30_000);
+  });
 });

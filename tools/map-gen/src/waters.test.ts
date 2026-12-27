@@ -23,7 +23,7 @@ let field: GeneratedMap['south']['field'];
 beforeAll(() => {
   generated = generateGreenhollow();
   field = generated.south.field;
-}, 120_000);
+});
 
 const groundAt = (x: number, z: number) =>
   GROUND_TYPES[generated.canvas.ground[generated.canvas.indexAt(x, z)] as number] as string;

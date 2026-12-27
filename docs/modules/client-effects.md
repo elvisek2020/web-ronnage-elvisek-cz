@@ -160,6 +160,10 @@ v `effects.yaml`. Na zemi leží po bodech asi 0,7 m od sebe, síť 5 × 5 výš
 - **Změřeno** (1373 × 889, `medium`, Mac mini M4, deset bojujících, šest ploch naráz včetně kruhu 12 m): 6 volání, asi 0,2 ms grafiky za všechny (desetkrát
   přes sebe, aby to bylo vidět), 0,015 ms výpočtu na snímek.
 
+## Mělčiny (P2 až P5)
+
+Voda není oheň: `word_*` je studená zeleň a bílá pěna, `vigil_*` bledé světlo lampy a sůl, sudy se rozpadnou na prkna, klepeto hází písek. Všechno jsou jen řádky `effects.yaml` a `audio.yaml`, zůstávají tři volání. Obraz kraje [client-shoals.md](client-shoals.md).
+
 ## Testy
 
 `render/ground-marks/layer.test.ts` (síť drží celý tvar, okraj pod nohama, past, dohasínání, barva strážce), scéna `client-fights`.

@@ -49,7 +49,7 @@ export function createHudSource(
   { around, find, me }: Pick<WorldContext, 'around' | 'find' | 'me'>,
   state: SkillClientState,
   bag: Pick<Bag, 'cooldown'>,
-  quest: QuestCasting,
+  quest: Pick<QuestCasting, 'viewAt'>,
   /** Known once every feature is there. */
   casts: () => CastsView | null,
   /** R3: what a button is now; everything the bar is told goes by its place. */
@@ -123,7 +123,7 @@ export function createHudSource(
       const mob = id === null ? null : around.mob(id);
       if (mob?.dead !== true) return null;
       const catalog = renderCatalog();
-      const how = goesHow(catalog, mob.templateId);
+      const how = goesHow(catalog, mob);
       // R3: a shadow is no fire.
       return how === 'fades' && mobPersonOf(catalog, mob.templateId)?.mirror ? 'lies' : how;
     },

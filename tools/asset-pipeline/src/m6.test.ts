@@ -2,6 +2,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Document } from '@gltf-transform/core';
+import { ITEMS_WITHOUT_ART, PEOPLE_WITHOUT_ART } from '@ronnage/content-build';
 import { AssetManifestSchema } from '@ronnage/content-schema';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
@@ -44,6 +45,11 @@ describe('art of the content', () => {
       ...(await names('npcs')).map((name) => `asset.portrait_${name}`),
       ...(await names('items')).map((name) => `asset.icon_item_${name}`),
     ];
-    expect(wanted.filter((id) => files.get(id)?.group !== 'lazy')).toEqual([]);
+    // P1, T2: these wait for theirs, by name, and show the sign of their role or kind; whoever gets one leaves the list.
+    const waiting = [
+      ...ITEMS_WITHOUT_ART.map((name) => `asset.icon_item_${name}`),
+      ...PEOPLE_WITHOUT_ART.map((name) => `asset.portrait_${name}`),
+    ].sort();
+    expect(wanted.filter((id) => files.get(id)?.group !== 'lazy').sort()).toEqual(waiting);
   });
 });

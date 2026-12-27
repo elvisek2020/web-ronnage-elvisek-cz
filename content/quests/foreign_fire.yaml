@@ -4,7 +4,7 @@ boards:
   - id: ignac_board
     npc: npc.hermit_ignac
     per_day: 2
-    max_level: 20
+    max_level: 23
     contracts:
       # Any step with any end: nobody waits a second time for a chain that was lost. Whoever takes it shortens the pause.
       - id: contract.foreign_fire

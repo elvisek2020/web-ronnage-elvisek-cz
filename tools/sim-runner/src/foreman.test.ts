@@ -31,7 +31,7 @@ beforeAll(async () => {
   const gate = content.quests?.quests.find((quest) => quest.id === GATE);
   if (!gate) throw new Error(`no ${GATE}`);
   level = gate.min_level;
-}, 900_000);
+});
 
 describe('the ash foreman of quest.black_watch (M6.1.md §12.4)', () => {
   it.each(Object.keys(HANDS))('%s beats him alone in at least four of five fights', (classId) => {

@@ -44,6 +44,9 @@ terrain:
     # M6.3 (docs/milestones/M6.3.md §3.1): grain fields and salt crust, tinted like the rest.
     field: asset.tex_dirt
     salt: asset.tex_pebbles
+    # P1 (docs/milestones/T1.md): the bottom of the sea.
+    tideflat: asset.tex_pebbles
+    gully: asset.tex_dirt
   outer: asset.tex_meadow
 
 water:

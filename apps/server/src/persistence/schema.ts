@@ -724,8 +724,8 @@ export const characterHotbar = pgTable(
   ],
 );
 
-/** M6.2: kinds of stored discoveries (protocol `DISCOVERY_KINDS`). */
-export const CHARACTER_DISCOVERY_KINDS = ['waystone', 'landmark'] as const;
+/** M6.2: kinds of stored discoveries (`SIM_DISCOVERY_KINDS`); P1: `find` = what the ebb left, one a day by `discovered_at`. */
+export const CHARACTER_DISCOVERY_KINDS = ['waystone', 'landmark', 'find'] as const;
 export type CharacterDiscoveryKind = (typeof CHARACTER_DISCOVERY_KINDS)[number];
 
 /**
@@ -748,7 +748,7 @@ export const characterDiscovery = pgTable(
   },
   (table) => [
     primaryKey({ columns: [table.characterId, table.zoneId, table.kind, table.refId] }),
-    check('character_discovery_kind_ck', sql`${table.kind} in ('waystone', 'landmark')`),
+    check('character_discovery_kind_ck', sql`${table.kind} in ('waystone', 'landmark', 'find')`),
     check('character_discovery_ref_ck', sql`char_length(${table.refId}) between 1 and 32`),
   ],
 );

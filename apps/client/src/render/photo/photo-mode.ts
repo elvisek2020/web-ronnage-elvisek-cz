@@ -9,6 +9,8 @@
  */
 import { DefaultLoadingManager, MathUtils, Mesh, RingGeometry, Vector3 } from 'three';
 import type { Translate } from '../../i18n/translator';
+import { openGullies } from '@ronnage/shared';
+import { bakedTideGuide } from '../../tide/tide-now';
 import { createWorldAtlas } from '../../ui/atlas';
 import { bakedNpcGuide, npcsOfZone } from '../../npc/npc-guide';
 import { WalkerStore, walksOf } from '../../npc/walkers';
@@ -34,10 +36,15 @@ import { loadMapCollision } from '../zone-collision';
 import { loadZoneScene } from '../zone-scenes';
 import { assignCrowdLod, crowdOf, CrowdWalk, rowOfFoes } from './photo-crowd';
 import type { PhotoParams, PhotoReadiness } from './photo-params';
+import { photoShoals } from './photo-shoals';
 import { photoSummit } from './photo-summit';
+import { photoTide } from './photo-tide';
 import { FpsWindow, PhotoReadinessTracker } from './photo-readiness';
 
 /** The zone photo mode shows (the only zone of M6.2). */
+/** P1: so long the ring of a picture stands still, half full (ms). */
+const HALF_CARRY_MS = 1e9;
+
 export const PHOTO_ZONE_ID = 'zone.greenhollow';
 /** `freeze=1`: animation time pinned to this (s) for repeatable shots. */
 export const PHOTO_FROZEN_TIME_S = 100;
@@ -135,7 +142,7 @@ function withQuestPoint(params: PhotoParams, object: OpenQuestObject | null): Ph
 }
 
 /** R2.3: a step with these fires, for nobody to put out. */
-function pretendedStep(points: PhotoParams['fires']): StepNow {
+function pretendedStep(points: PhotoParams['fires'], relit: boolean): StepNow {
   const place = { x: 0, z: 0, radius: 1 };
   return {
     chain: {
@@ -146,7 +153,7 @@ function pretendedStep(points: PhotoParams['fires']): StepNow {
       steps: [],
       aftermaths: [],
     },
-    step: { id: 'photo', kind: 'douse', nameKey: '', place },
+    step: { id: 'photo', kind: 'douse', nameKey: '', place, ...(relit ? { lights: true } : {}) },
     running: true,
     open: true,
     mine: true,
@@ -248,6 +255,7 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
     hpPct: 100,
     dead: false,
     sitting: params.figure === 'sit',
+    ...(params.ride ? { ride: true as const } : {}),
     appearance: person.appearance,
     weapon: person.weapon,
     offhand: person.offhand,
@@ -286,6 +294,18 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
   // R2.4: whoever goes out was there first.
   for (const foe of summit?.foes ?? []) foes?.upsert(foe, performance.now());
 
+  // P1: the sea over the shoals belongs to the land, so it is on every picture.
+  const tide = photoTide(params.tide, PHOTO_ZONE_ID, {
+    ...{ scene: world.scene, t, container },
+    quality: () => quality,
+  });
+  if (params.load) tide?.loadBoat({ x: params.x, z: params.z, radius: 20 });
+  const shoals =
+    params.shoals &&
+    photoShoals(params.shoals, PHOTO_ZONE_ID, {
+      ...{ scene: world.scene, t, container },
+      quality: () => quality,
+    });
   const walk = new CrowdWalk(crowd, params, moving ? speed : 0, params.figure === 'sit');
   let lodInS = 0;
 
@@ -314,10 +334,10 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
     params.fires.length > 0
       ? new EventFires(
           { scene: world.scene, t, container, quality: () => quality },
-          { label: '', atHand: () => null, busy: () => false, calm: false },
+          { label: '', lampLabel: '', atHand: () => null, busy: () => false, calm: false },
         )
       : null;
-  fires?.setStep(pretendedStep(params.fires), true);
+  fires?.setStep(pretendedStep(params.fires, params.relit), true);
   if (params.air) {
     atmosphere.setAir(
       [{ look: params.air, places: [{ x: params.x, z: params.z, radius: PHOTO_AIR_M }] }],
@@ -410,6 +430,13 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
       if (sceneReady)
         summit?.update({ dtS, nowMs, heightAt, self: null, focus: lookAt, keyText: () => null });
       if (sceneReady)
+        tide?.update({
+          ...{ dtS, nowMs, heightAt, focus: lookAt, keyText: () => null },
+          self: params.carry === null ? null : lookAt,
+        });
+      if (sceneReady)
+        shoals?.update({ dtS, nowMs, heightAt, self: null, focus: lookAt, keyText: () => null });
+      if (sceneReady)
         fires?.update({ dtS, nowMs, heightAt, self: null, focus: lookAt, keyText: () => null });
       folk?.update(
         dtS,
@@ -454,6 +481,14 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
   world.setZoneScene(zoneScene, zoneCollision);
   fires?.setScene();
   for (const layer of summit?.layers ?? []) layer.setScene?.(zoneScene, zoneCollision);
+  tide?.setScene(zoneScene);
+  // P1: a ring that stays half full.
+  if (params.carry !== null)
+    tide?.carry(
+      { dir: params.carry, remainingMs: 2 * HALF_CARRY_MS },
+      () => t('ui.tide.carry'),
+      performance.now() - HALF_CARRY_MS,
+    );
   setFreeGround(zoneCollision);
   folk?.setProps(zoneScene?.props ?? []);
   people?.setCollisionGrid(zoneCollision);
@@ -480,7 +515,14 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
         fog: null,
         zoneNameKey: `${PHOTO_ZONE_ID}.name`,
         conBands: bakedWorldGuide()?.conBands ?? null,
+        gullies: openGullies(bakedTideGuide()?.zones[PHOTO_ZONE_ID]?.gullies ?? []),
       });
+      atlas.setPortals(
+        (guide.portals ?? []).map(({ arrive, boat, id, nameKey, x, z }) => ({
+          ...{ id, label: t(nameKey), x, z },
+          ...(boat && { boatTo: arrive }),
+        })),
+      );
       if (params.discover === 'all') {
         const stones = new Set((guide.waystones ?? []).map((stone) => stone.id));
         const landmarks = new Set(

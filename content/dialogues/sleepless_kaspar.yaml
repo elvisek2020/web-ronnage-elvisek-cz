@@ -1,0 +1,25 @@
+# P1 (docs/milestones/T1.md §7.3), P4 (docs/milestones/T2.md §4.3): he sits at the stone, then he sleeps, then he stands beside his brother
+# (`zone.npcs[].when`). One dialogue for both places: with quest.last_row done nobody meets him at the stone any more.
+id: dialogue.sleepless_kaspar
+start:
+  - { when: { quest_done: quest.last_row }, node: home }
+  - { when: { quest_done: quest.who_does_not_sleep }, node: brother }
+  - { when: { first_visit: true }, node: first }
+  - { node: again }
+nodes:
+  first:
+    text_key: npc_text.sleepless_kaspar.first
+    options: &hub
+      - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  again: { text_key: npc_text.sleepless_kaspar.again, options: *hub }
+  brother: { text_key: npc_text.sleepless_kaspar.brother, options: *hub }
+  home:
+    text_key: npc_text.sleepless_kaspar.home
+    options: &home
+      - { id: crew, kind: goto, node: crew, text_key: npc_text.sleepless_kaspar.q_crew }
+      - { id: lamp, kind: goto, node: lamp, text_key: npc_text.sleepless_kaspar.q_lamp }
+      - { id: waves, kind: goto, node: waves, text_key: npc_text.sleepless_kaspar.q_waves }
+      - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  crew: { text_key: npc_text.sleepless_kaspar.a_crew, options: *home }
+  lamp: { text_key: npc_text.sleepless_kaspar.a_lamp, options: *home }
+  waves: { text_key: npc_text.sleepless_kaspar.a_waves, options: *home }

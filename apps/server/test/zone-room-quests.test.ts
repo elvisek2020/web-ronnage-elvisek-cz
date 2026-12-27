@@ -252,7 +252,7 @@ describe('writing progress', () => {
       expect(updates(a).at(-1)).toEqual({ change: 'abandoned', questId: HUNT, entry: null }),
     );
     await eventually(() => expect(storedRow(a, HUNT)).toBeUndefined());
-  }, 15_000);
+  });
 
   it('a slow counter write delays no change of the bag, and revives nothing', async () => {
     harness = await startQuestServer(db, { autosaveIntervalS: 0.3 });
@@ -416,7 +416,7 @@ describe('daily contracts', () => {
     await eventually(() => expect(lastLog(a)?.day).toBe(nextDay.day), 8000);
     expect(lastLog(a)).toMatchObject({ acceptedToday: 0, doneToday: [] });
     expect(lastLog(a)?.active.map((entry) => entry.period)).toEqual([day, day]);
-  }, 15_000);
+  });
 
   it('the limit of a day counts running and finished contracts, not abandoned ones', async () => {
     const content = structuredClone(QUEST_CONTENT);
@@ -486,5 +486,5 @@ describe('reconnection', () => {
     await a.log.next<SelfMessage>('self', 2, 8000);
     const log = await a.log.next('quest_log', 2);
     expect(log).toMatchObject({ available: true, active: [{ questId: TALK }] });
-  }, 12_000);
+  });
 });

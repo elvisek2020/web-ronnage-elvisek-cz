@@ -78,7 +78,7 @@ function freshChainPlayer(label: string): E2ePlayer {
 const operator = ['--wait', String(EVENTS_LIMITS.cliWaitS), '--operator', 'e2e'];
 
 /** `events start|stop <id>`, answered by the room. */
-async function order(kind: 'start' | 'stop', eventId: string): Promise<void> {
+export async function order(kind: 'start' | 'stop', eventId: string): Promise<void> {
   const { stdout } = await eventsCli([kind, eventId, ...operator]);
   check(cliSaidOk(stdout), `events ${kind} ${eventId}: ${stdout.slice(-300)}`);
 }

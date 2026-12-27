@@ -1,0 +1,30 @@
+# P2 (docs/milestones/T2.md §3.1): Hubertův bratranec: rare, instead of a nájemníček, at the latest after twenty of them for whoever hunts him.
+# Numbers of the design (ladder of docs/world/greenhollow-world.md §9.3); lane CREATURES tunes them, sim-runner says whether they are right.
+id: mob.bucket_cousin
+name_key: mob.bucket_cousin.name
+level: 22
+rank: rare
+appearance:
+  model: beetle
+  color: '#e0b24a'
+  scale: 1.6
+  roof: [bucket_painted]
+  defeat: moves_out
+stats:
+  {
+    hp: 2348,
+    mp: 0,
+    patk: 66,
+    pdef: 59,
+    matk: 0,
+    mdef: 47,
+    atk_speed: 0.8,
+    move_speed: 4.2,
+    attack_range: 1.9,
+  }
+ai: { type: aggressive, aggro_range: 6, leash_range: 30 }
+xp: 6364
+sp: 530
+drop_table: drop.tide_flats
+respawn_s: 15
+skills: []

@@ -1,6 +1,6 @@
 import type { CommandResult, EntityId, SimContext, World } from '../../core';
 import { resolveMover, startPath } from './api';
-import { Immobile, MoveHold, MovePath } from './components';
+import { Immobile, MoveHold, MovePath, Planted } from './components';
 import { straightReach } from './pathfinding';
 import { MOVEMENT_ERRORS } from './types';
 
@@ -28,7 +28,9 @@ export function dash(
   const { world } = ctx;
   const mover = resolveMover(entity, ctx);
   if (!mover) return { ok: false, reason: MOVEMENT_ERRORS.invalid_actor };
-  if (world.has(entity, Immobile)) return { ok: false, reason: MOVEMENT_ERRORS.immobile };
+  if (world.has(entity, Immobile) || world.has(entity, Planted)) {
+    return { ok: false, reason: MOVEMENT_ERRORS.immobile };
+  }
   if (world.has(entity, MoveHold)) return { ok: false, reason: MOVEMENT_ERRORS.held };
   const { x, z } = mover.position;
   const end = straightReach(mover.grid, { x, z }, to);

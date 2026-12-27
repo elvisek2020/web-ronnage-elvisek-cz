@@ -95,7 +95,7 @@ sfx:
     if (!loaded.ok) throw new Error('audio.yaml');
     const value = AudioManifestSchema.parse(loaded.yaml.data);
     const skills = Object.keys(value.skills ?? {});
-    expect(skills).toHaveLength(36 + 5);
+    expect(skills).toHaveLength(36 + 5 + 16); // P2 to P4: the Bdělí, Pan domácí twice, the stone
     // Nobody waits for them at the entry.
     for (const sounds of Object.values(value.skills ?? {}))
       for (const id of Object.values(sounds)) expect(value.sfx[id]?.late, id).toBe(true);

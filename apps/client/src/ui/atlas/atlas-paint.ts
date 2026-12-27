@@ -332,6 +332,8 @@ const EDGE_GROUP: Readonly<Record<GroundType, number>> = {
   snow: 12,
   field: 13,
   salt: 14,
+  tideflat: 8,
+  gully: 9,
 };
 
 /** Fill of a grove whose crowns close (the woods before M4.17). */

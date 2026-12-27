@@ -4,6 +4,7 @@ import type { CommandHandler, CommandResult, EntityId, SimContext } from '../../
 import { letGoOf } from '../ai';
 import { lendForTrial } from '../branches';
 import { stopAutoAttack } from '../combat';
+import { Planted } from '../movement';
 import { isBot, Player, Private } from '../presence';
 import { isSitting } from '../rest';
 import { cancelCast } from '../skills';
@@ -17,6 +18,7 @@ import { encounterOf, mobOf, runningMobs, writeRun } from './state';
 import {
   ENCOUNTERS_COMMANDS,
   ENCOUNTERS_ERRORS,
+  ENCOUNTERS_MODULE_ID,
   type EncounterAwayPayload,
   type EncounterCancelPayload,
   type EncounterStartPayload,
@@ -32,18 +34,20 @@ const CancelSchema = z.strictObject({ entity: EntitySchema });
 /** The creature stands up; nobody can strike before the prelude is over. False = there is no ground for it (broken content). */
 function begin(ctx: SimContext, fighter: EntityId, encounter: Encounter): boolean {
   const { world, bus, clock } = ctx;
-  const { spawn, prelude_s, phases } = encounter;
+  const { spawn, prelude_s, phases, stands } = encounter;
   const { at, face } = spawn;
   const mob = spawnMobAt(ctx, {
     templateId: encounter.mob,
     zoneId: encounter.zone,
     ...at,
     heading: Math.atan2(face.x - at.x, face.z - at.z),
+    ...(stands ? { exact: true as const } : {}),
   });
   if (mob === null) return false;
   const { characterId } = world.require(fighter, Player);
   world.add(mob, Private, { characterIds: [characterId] });
   letGoOf(world, mob);
+  if (stands) world.add(mob, Planted, { by: ENCOUNTERS_MODULE_ID });
   joinFaction(world, mob, null);
   const now = clock.nowMs;
   const preludeEndsMs = now + prelude_s * 1000;

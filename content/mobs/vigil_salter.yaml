@@ -1,0 +1,62 @@
+# P2 (docs/milestones/T2.md §3.1): Bdělý nosič soli: hides his people behind salt.
+# Numbers of the design (ladder of docs/world/greenhollow-world.md §9.3); lane CREATURES tunes them, sim-runner says whether they are right.
+id: mob.vigil_salter
+name_key: mob.vigil_salter.name
+level: 23
+appearance:
+  model: person
+  color: '#b9b2a4'
+  person:
+    class: class.warden
+    body: sturdy
+    hair: short
+    hair_color: black
+    skin_color: '#9d9084'
+    worn:
+      {
+        head: item.leather_cap,
+        chest: item.quilted_vest,
+        legs: item.wool_trousers,
+        hands: item.work_gloves,
+        feet: item.worn_boots,
+      }
+    weapon: asset.weapon_iron_studded_club
+    offhand: asset.shield_hide
+    scarf: '#e6e0d2'
+    defeat: flee
+    calls:
+      {
+        fight:
+          [
+            { text_key: mob_call.vigil.call1 },
+            { text_key: mob_call.vigil.call2 },
+            { text_key: mob_call.vigil.call3 },
+          ],
+        flee: { text_key: mob_call.vigil.flee },
+      }
+stats:
+  {
+    hp: 1241,
+    mp: 0,
+    patk: 60,
+    pdef: 64,
+    matk: 60,
+    mdef: 51,
+    atk_speed: 0.9,
+    move_speed: 4.6,
+    attack_range: 2.0,
+  }
+ai:
+  {
+    type: aggressive,
+    aggro_range: 7,
+    leash_range: 30,
+    pack_call: { radius_m: 6, band: vigil },
+    wander_m: 1.5,
+    skill_gap_s: 6,
+  }
+xp: 1697
+sp: 141
+drop_table: drop.tide_flats
+respawn_s: 60
+skills: [skill.vigil_salt]

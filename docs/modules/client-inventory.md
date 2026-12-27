@@ -47,6 +47,8 @@ zničení, oznámení „Získáno“, lišta akcí, výběr předmětu ve Sprá
 - `inventory-controller.ts` posílá oznámení jako `LootToastContent {text, itemId, icon}`.
 - Test: `ui/art-icon.test.ts`.
 
+Vektorová ikona předmětu s `dye` má jeho barvu (`itemIcon(id, třída, dye)`), malovaná se nebarví.
+
 ## Soubory
 
 | Oblast           | Soubor (`apps/client/src/`)                                                                                                                                                                                 |

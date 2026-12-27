@@ -232,7 +232,7 @@ describe.skipIf(!existsSync(BUNDLE_URL))('totems on the real map', () => {
     const { nav, props } = bundle.maps['map.greenhollow']!;
     const grid = collisionGridFromRuns(nav.cols, nav.rows, nav.cell_size_m, nav.blocked_runs);
     const totems = props.filter(({ model }) => model === 'fame_totem');
-    expect(totems.length).toBe(10);
+    expect(totems.length).toBe(11); // P1: Brodec
     for (const totem of totems) {
       const geometry = totemGeometry(totem, 0.03, 'near');
       const p = geometry.getAttribute('position');

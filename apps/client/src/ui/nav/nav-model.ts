@@ -3,12 +3,8 @@
  * its guide, the area tracker and the explored-area fog (load, reveal, throttled save). The facade (`index.ts`) owns timers and DOM and calls `tick()` at the
  * nav rate; tests drive this class directly with a fake clock and a memory storage.
  */
-import type {
-  WorldGuide,
-  WorldGuideArea,
-  WorldGuideZone,
-  ZoneScene,
-} from '@ronnage/content-schema';
+import { decodeGroundRuns, type Biome, type ZoneScene } from '@ronnage/content-schema';
+import type { WorldGuide, WorldGuideArea, WorldGuideZone } from '@ronnage/content-schema';
 import type { ZoneInfo } from '@ronnage/protocol';
 import { zoneGuideOf } from '../../world-guide';
 import { AreaTracker, type AreaUpdate } from './area-tracker';
@@ -55,6 +51,8 @@ export class NavModel {
   private regions: ZoneRegions | null = null;
   private discovered: ReadonlySet<string> = new Set();
   private known: ReadonlySet<number> = new Set();
+  private biomes: ZoneScene['biome'] | null = null;
+  private biomeCells: ArrayLike<number> = [];
   private regionsVersion = 0;
   private shown: { version: number; fog: ShownFog } | null = null;
 
@@ -99,6 +97,19 @@ export class NavModel {
   setScene(scene: Pick<ZoneScene, 'biome'> | null): void {
     this.regions = zoneRegionsOf(scene, this.zoneGuideValue.waystones ?? []);
     this.updateRegions();
+    this.biomes = scene?.biome ?? null;
+    this.biomeCells = this.biomes
+      ? decodeGroundRuns(this.biomes.runs, this.biomes.cols * this.biomes.rows)
+      : [];
+  }
+
+  /** P1: the biome under a point, null outside of the zone and before its scene is loaded. */
+  biomeAt(x: number, z: number): Biome | null {
+    if (!this.biomes) return null;
+    const { cell_size_m: cellM, cols, palette, rows } = this.biomes;
+    const [col, row] = [Math.floor(x / cellM), Math.floor(z / cellM)];
+    if (col < 0 || row < 0 || col >= cols || row >= rows) return null;
+    return palette[this.biomeCells[row * cols + col] ?? -1] ?? null;
   }
 
   /** M4.17: waystones the server remembers. True when they uncover another region. */
@@ -151,6 +162,7 @@ export class NavModel {
     this.lastFogSave = nowMs;
     this.fogVersion++;
     this.regions = null;
+    this.biomes = null;
     this.updateRegions();
   }
 

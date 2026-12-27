@@ -70,6 +70,8 @@ export interface NpcGuideEntry {
   chest?: true;
   /** M6.5: absent = stands for good. */
   walk?: NpcGuideWalk;
+  /** P4: stands there only for whoever has finished a quest, or has not (`isPlacedFor` of @ronnage/shared). Two rows may have one `id`. */
+  when?: { quest_done?: string; quest_open?: string };
 }
 
 export interface NpcGuide {
@@ -167,6 +169,7 @@ export function npcGuideOf(bundle: NpcGuideSource): NpcGuide {
           sells: npc.shop !== undefined,
           ...(npc.chest && bundle.balance.chest?.enabled ? { chest: true as const } : {}),
           ...(walk ? { walk } : {}),
+          ...(placement.when ? { when: placement.when } : {}),
         },
       ];
     });

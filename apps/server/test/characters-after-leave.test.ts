@@ -111,7 +111,7 @@ describe('GET /api/characters right after leaving the world (M4.2 finding 7)', (
     } finally {
       stuck();
     }
-  }, 10_000);
+  });
 
   it(
     'releases the hold when the leave save fails (no lasting wait)',

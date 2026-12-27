@@ -20,7 +20,7 @@ export interface WorldRoute {
 
 const p = (x: number, z: number): RoutePoint => ({ x, z });
 
-/** The road graph of `zone.greenhollow` (1024 × 1536 m; since M6.3 with the coast of Kotvín, since M6.4 with both regions beside it). */
+/** The road graph of `zone.greenhollow` (1024 × 2048 m; since M6.3 with the coast of Kotvín, since M6.4 with both regions beside it, since P1 with the shoals). */
 export const GREENHOLLOW_ROUTES: readonly WorldRoute[] = [
   {
     id: 'old_trade_road',
@@ -234,4 +234,50 @@ export const GREENHOLLOW_ROUTES: readonly WorldRoute[] = [
     points: [p(812, 1190), p(860, 1216), p(904, 1238)],
   },
   { id: 'mill_lane', points: [p(524, 1170), p(470, 1180), p(424, 1191)] },
+  {
+    // P1: from the wreck of the Bludice beside the chain to Brodec.
+    id: 'tide_in',
+    points: [
+      p(209, 1434),
+      p(240, 1449),
+      p(262, 1470),
+      p(276, 1510),
+      p(304, 1552),
+      p(340, 1604),
+      p(382, 1646),
+      p(396, 1690),
+    ],
+  },
+  {
+    // P1: on beside the chain, over the ridge behind Nádech to Konec světa.
+    id: 'tide_chain',
+    points: [
+      p(396, 1690),
+      p(394, 1730),
+      p(374, 1770),
+      p(346, 1826),
+      p(360, 1900),
+      p(356, 1950),
+      p(334, 1966),
+    ],
+  },
+  {
+    // P1: through Brodec and over the ridge to Východní lavice.
+    id: 'tide_east',
+    points: [
+      p(396, 1690),
+      p(420, 1690),
+      p(446, 1670),
+      p(446, 1692),
+      p(506, 1746),
+      p(560, 1764),
+      p(612, 1752),
+      p(650, 1738),
+    ],
+  },
+  {
+    // P1: over the ridge to Dlouhá kosa.
+    id: 'tide_west',
+    points: [p(396, 1690), p(344, 1716), p(286, 1744), p(212, 1766), p(150, 1762), p(104, 1740)],
+  },
 ];

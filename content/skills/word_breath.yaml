@@ -1,0 +1,15 @@
+# P4: gold cast of mob.word_stone: it breathes in for its word, 6 % of 7 000 unless somebody breaks it.
+id: skill.word_breath
+name_key: skill.word_breath.name
+desc_key: skill.word_breath.desc
+icon: hush
+vfx: guard
+level_required: 1
+mp_cost: 0
+cooldown_s: 0
+cast_time_s: 3
+range_m: 40
+target: enemy
+interruptible: true
+effects:
+  - { kind: heal, on: self, power: 420, scaling: 0 }

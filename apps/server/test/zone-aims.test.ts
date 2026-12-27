@@ -40,5 +40,5 @@ describe('whom a casting creature fights, in the room', () => {
     const from = seen.findIndex(({ targetId }) => targetId !== 0);
     expect(from).toBeGreaterThanOrEqual(0);
     expect(new Set(seen.slice(from).map(({ targetId }) => targetId))).toEqual(new Set([entityId]));
-  }, 20_000);
+  });
 });

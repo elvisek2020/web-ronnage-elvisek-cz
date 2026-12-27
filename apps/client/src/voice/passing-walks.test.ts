@@ -89,7 +89,7 @@ describe.skipIf(!existsSync(BUNDLE))('people talk to who walks past, on the real
       }
       return said;
     };
-  }, 60_000);
+  });
 
   /** So long at one place, with a step to the side now and then as somebody does who looks into his bag. */
   const stand = ({ x, z }: GroundPoint, seconds: number): Walk =>

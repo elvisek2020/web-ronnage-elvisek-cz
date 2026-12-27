@@ -8,6 +8,8 @@ export interface PortalPlace {
   readonly label: string;
   readonly x: number;
   readonly z: number;
+  /** P1: a boat, and where it goes: a dotted line instead of an arch. */
+  readonly boatTo?: { readonly x: number; readonly z: number };
 }
 
 export const PORTAL_COLOR = '#8ff5e4';
@@ -48,5 +50,42 @@ export function drawPortalMark(
   ctx.lineJoin = 'round';
   ctx.strokeStyle = '#e8e2d0';
   ctx.stroke();
+  ctx.restore();
+}
+
+/** P1: a boat that takes passengers, in the same dark disc. */
+export function drawBoatMark(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  radius: number,
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(6, 26, 28, 0.94)';
+  ctx.fill();
+  ctx.strokeStyle = OUTLINE_COLOR;
+  ctx.lineWidth = 3.5;
+  ctx.stroke();
+  ctx.strokeStyle = '#f4ecd6';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  // Hull, mast and sail.
+  const r = radius;
+  ctx.fillStyle = '#e8e2d0';
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.66, r * 0.16);
+  ctx.lineTo(r * 0.66, r * 0.16);
+  ctx.quadraticCurveTo(r * 0.5, r * 0.56, r * 0.26, r * 0.56);
+  ctx.lineTo(-r * 0.3, r * 0.56);
+  ctx.quadraticCurveTo(-r * 0.54, r * 0.5, -r * 0.66, r * 0.16);
+  ctx.closePath();
+  ctx.moveTo(-r * 0.02, -r * 0.68);
+  ctx.lineTo(r * 0.46, r * 0.02);
+  ctx.lineTo(-r * 0.02, r * 0.02);
+  ctx.closePath();
+  ctx.fill();
   ctx.restore();
 }

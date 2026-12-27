@@ -13,6 +13,8 @@ import type { EventProgressMessage, EventRewardMessage, EventStateMessage } from
 import type { InventoryServerMessages } from './inventory';
 import type { EncounterServerMessages } from './encounters'; // R2.4
 import type { BranchServerMessages } from './branches'; // R3
+import type { TideServerMessages } from './tide'; // P1
+import type { LampServerMessages } from './lamps'; // P3
 import type { EventChainServerMessages } from './event-chains';
 import type { FightServerMessages } from './fights';
 import type { HazardServerMessages } from './hazards';
@@ -311,6 +313,11 @@ export interface PathMessage {
    * the last leg. The client goes on without a stop; it is no new answer to a click.
    */
   extended?: boolean;
+  /**
+   * P1 (ADR 0095), additive: `true` = the current of a gully carries the character along these points, no wish of its own. `seq` is the last one
+   * the server heard. Any own step, attack or skill ends it; a held stick that points along does not.
+   */
+  ride?: boolean;
 }
 
 /**
@@ -392,6 +399,7 @@ export interface SelfMessage {
  * R2.1 (protocol v11, additive): `ground_mark`, `ground_mark_end`, `shield_state` (./fights.ts).
  * R2.4 (protocol v11, additive): `encounter_state`, `encounter_rejected`, `encounter_fighters` (./encounters.ts).
  * R3 (protocol v11, additive): `branch_state`, `branch_rejected` (./branches.ts).
+ * P1 (protocol v11, additive): `tide_carry`, `finds`, `find_found` (./tide.ts), `path.ride`.
  */
 export interface ServerMessages
   extends
@@ -412,7 +420,9 @@ export interface ServerMessages
     FightServerMessages,
     EventChainServerMessages,
     EncounterServerMessages,
-    BranchServerMessages {
+    BranchServerMessages,
+    TideServerMessages,
+    LampServerMessages {
   welcome: WelcomeMessage;
   self: SelfMessage;
   path: PathMessage;

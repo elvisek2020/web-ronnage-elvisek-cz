@@ -132,6 +132,6 @@ describe('day-cycle atmosphere (M6.2 §11)', () => {
   });
 
   it('covers every biome in the shipped YAML (content:check validates the file)', () => {
-    expect(BIOMES.length).toBe(13); // M6.3: three regions of the coast
+    expect(BIOMES.length).toBe(14); // M6.3: three regions of the coast, P1: the bottom of the sea
   });
 });

@@ -43,6 +43,12 @@
  * - R2.4, on the top of Černá Hláska and at its foot (`photo-summit.ts`): `portal=asleep|calling|open` = the light in all arches,
  *   `bowl=low|calling|empty|quiet` = the fire bowl, `guardian=stands|rises|kneels|fades` with `heat=<0–1>`, `mark=spark|sweep|beam|
  *   cinder|breath`, `arena=1` = the hem of the arena, `shimmer=1` = light round the figure; `share=<0–1>` holds what goes on.
+ * - `tide=<0–1>` (P1) = how high the sea stands over the shoals (0 = low water, the default), `rising=1` = the current runs home, else out,
+ *   `wave=<0–1>` = the light on the chain is there (0 = the stone, 1 = the beach), absent = it is dark. `carry=<deg>` = the ring of the four
+ *   seconds round the figure, half full, its arrow there (as `look`: 0 = south); `ride=1` = the figure is carried.
+ * - P2 to P5 (`photo-shoals.ts`): `cabin=1` = the cabin in the sand, `cabin=<s>` = so long before Pan domácí strikes; `word=calls|fight|over|said` = the stone
+ *   Zpátky, with `heat=<0–1>`; `lamps=<n>` = so many of the lamps beside Dvorek burn, `left=<0–1>` of their time; `lights=<0–9>` = the lights over the
+ *   sea, `far=1` = the lamp of Pan domácí from afar; `load=1` = the boat west of Brodec with its goods; `relit=1` = the `fires` are lamps, the `cold` ones burn again.
  * - `freeze=1` pins animation time (water, clouds, wind, particles) to 100 s for repeatable shots.
  * - `awaken=<s>` (W4 addition) shows the waystone awakening burst at (x, z), held that many
  *   seconds in (0–3.6; bible §11 shot "probuzení cestovního kamene").
@@ -63,7 +69,9 @@ import {
 import { encodeWorn, WORN_SLOTS } from '@ronnage/protocol';
 import type { RenderQuality } from '../render-quality';
 import { photoModeRequested } from './photo-flag';
+import { PHOTO_WORDS, type PhotoShoals } from './photo-shoals';
 import type { PhotoSummit } from './photo-summit';
+import type { PhotoTide } from './photo-tide';
 import { PHOTO_ZONE_SIZE_M, PHOTO_VIEWS, type PhotoView } from './views';
 
 export type PhotoQuality = 'low' | 'medium' | 'high';
@@ -125,10 +133,21 @@ export interface PhotoParams {
   quest: { objectId: string; point: number } | null;
   /** R2.3: fires of an event (`fires=801,655;806,660`), the first `cold` of them put out. */
   fires: readonly { readonly x: number; readonly z: number; readonly burns: boolean }[];
+  /** P5: they are lamps. */
+  relit: boolean;
+  /** P2 to P5; null = nothing of it is asked for. */
+  shoals: PhotoShoals | null;
   /** R2.3: the air of an aftermath around the point the camera looks at (`air=calm`, `air=smoke`), null = as always. */
   air: AftermathLook | null;
   /** R2.4: arches, bowl, guardian, marks; null = none of them is asked for. */
   summit: PhotoSummit | null;
+  /** P1: the hour of the sea. */
+  tide: PhotoTide;
+  /** P5: the boat west of Brodec is loaded. */
+  load: boolean;
+  /** P1: heading of the ring round the figure (radians), null = none, and whether a current carries it. */
+  carry: number | null;
+  ride: boolean;
   /** Seconds into the waystone awakening burst to show at (x, z); null = none. */
   awaken: number | null;
   /**
@@ -230,6 +249,35 @@ function summitOf(params: URLSearchParams): PhotoSummit | null {
   };
 }
 
+const SHOAL_PARAMS = ['cabin', 'word', 'lamps', 'lights', 'far'] as const;
+
+/** P2 to P5. */
+function shoalsOf(given: URLSearchParams, preset: PhotoView): PhotoShoals | null {
+  const params = new URLSearchParams(preset.shoals);
+  for (const [name, value] of given) params.set(name, value);
+  if (!SHOAL_PARAMS.some((name) => params.has(name))) return null;
+  const cabin = params.get('cabin');
+  return {
+    cabinS: cabin === null ? null : cabin === '1' ? Infinity : num(cabin, 0, 4, 4),
+    word: PHOTO_WORDS.find((word) => word === params.get('word')) ?? null,
+    heat: num(params.get('heat'), 0, 1, 0),
+    lamps: params.has('lamps') ? Math.round(num(params.get('lamps'), 0, 8, 0)) : null,
+    left: num(params.get('left'), 0, 1, 1),
+    lights: Math.round(num(params.get('lights'), 0, 9, 0)),
+    far: params.get('far') === '1',
+  };
+}
+
+/** P1. */
+function tideOf(params: URLSearchParams, preset: PhotoView): PhotoTide {
+  const wave = num(params.get('wave'), 0, 1, preset.wave ?? -1);
+  return {
+    share: num(params.get('tide'), 0, 1, preset.tide ?? 0),
+    wave: wave < 0 ? null : wave,
+    rising: params.has('rising') ? params.get('rising') === '1' : (preset.rising ?? false),
+  };
+}
+
 /** Parses the photo parameters (null when photo mode is off). Unknown values fall back. Pure. */
 export function parsePhotoParams(search: string): PhotoParams | null {
   if (!photoModeRequested(search)) return null;
@@ -271,7 +319,7 @@ export function parsePhotoParams(search: string): PhotoParams | null {
     person: personOf(params),
     turn: num(params.get('turn'), -360, 720, 0),
     crowd: Math.round(num(params.get('crowd'), 0, MAX_CROWD, 0)),
-    foes: (params.get('foes') ?? '')
+    foes: (params.get('foes') ?? preset.foes ?? '')
       .split(',')
       .filter((name) => /^[a-z0-9_]+$/.test(name))
       .map((name) => `mob.${name}`),
@@ -284,8 +332,14 @@ export function parsePhotoParams(search: string): PhotoParams | null {
         ? { objectId: quest, point: Math.round(num(params.get('point'), 0, 7, 0)) }
         : null,
     fires: firesOf(params),
-    air: AFTERMATH_LOOKS.find((look) => look === params.get('air')) ?? null,
+    relit: params.get('relit') === '1',
+    shoals: shoalsOf(params, preset),
+    air: AFTERMATH_LOOKS.find((look) => look === (params.get('air') ?? preset.air)) ?? null,
     summit: summitOf(params),
+    tide: tideOf(params, preset),
+    load: params.get('load') === '1',
+    carry: params.has('carry') ? (num(params.get('carry'), -360, 360, 0) * Math.PI) / 180 : null,
+    ride: params.get('ride') === '1',
     freeze: params.get('freeze') === '1',
     awaken: params.get('awaken') === null ? null : num(params.get('awaken'), 0, 3.6, 1.2),
     fixedRes: params.get('fixedres') === '1',

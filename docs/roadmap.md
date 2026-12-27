@@ -405,7 +405,9 @@ start|stop|xp` a CLI `events` (fronta `event_request`). Odloženo: poškození m
 Pořadí po 25. 12. 2026, každý krok dostane vlastní specifikaci, než začne:
 
 1. **Zkouška na úrovni 20:** dvě větve na povolání a využití SP (z M11).
-2. **Příliv I a Příliv II:** nové kraje na jihu, ve druhém díle vylepšování výbavy (z M8). Předtím změřit tik: zóna má 1 488 tvorů z nejvýš 1 490.
+2. **Příliv I a Příliv II:** nové kraje na jihu, ve druhém díle vylepšování výbavy (z M8). Zóna má 1 716 tvorů z nejvýš 1 720, tik je o 10 až 14 % delší (p99, 300 chodců), další tvory tedy až po zrychlení.
+   Příliv I má šest vydání, první **P1 „Moře se vrací“** (země, příliv, Brodec a nálezy, bez nepřátel, [spec](milestones/T1.md), [ADR 0095](adr/0095-the-sea-has-a-clock.md)) a P2 až P5 podle
+   [T2](milestones/T2.md) vyšly najednou 20261227.1430. Zbývá P6 (další hodnosti odpovědi).
 3. **Dřímající Výheň** a návrat do starých krajů se srovnanou úrovní (M8.1).
 4. **Podvěží:** první oddělené místo (M10), po něm družina (M8) a další kraje (M11).
 5. Úrovně 31–40 až potom.

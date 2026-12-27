@@ -221,7 +221,7 @@ describe('map_watch through the room', () => {
       { command: 'map_watch', result: 'ok', applied: true, params: { on: true } },
     ]);
     expect(maps(far)).toEqual([]);
-  }, 12_000);
+  });
 
   it('keeps who lost the connection on the map; a resumed page asks again itself', async () => {
     const gm = await player('Vypadla', 'gm');
@@ -247,7 +247,7 @@ describe('map_watch through the room', () => {
     await send(gm, true);
     expect(maps(gm)).toHaveLength(count + 1);
     expect(auditOf(gm)).toHaveLength(2);
-  }, 15_000);
+  });
 
   it('gives an ordinary player nothing', async () => {
     const someone = await player('Zvedava');
@@ -256,7 +256,7 @@ describe('map_watch through the room', () => {
     await new Promise((resolve) => setTimeout(resolve, STAFF_MAP_INTERVAL_MS + 300));
     expect(maps(someone)).toEqual([]);
     expect(auditOf(someone)).toEqual([]);
-  }, 10_000);
+  });
 
   it('shows nothing when the audit row cannot be written', async () => {
     const gm = await player('Bezzaznamu', 'gm');
@@ -264,7 +264,7 @@ describe('map_watch through the room', () => {
     expect(await send(gm, true)).toMatchObject({ ok: false, reason: 'error' });
     await new Promise((resolve) => setTimeout(resolve, STAFF_MAP_INTERVAL_MS + 300));
     expect(maps(gm)).toEqual([]);
-  }, 10_000);
+  });
 
   it('stops with the role', async () => {
     const gm = await player('Byvala', 'gm');
@@ -277,7 +277,7 @@ describe('map_watch through the room', () => {
     await new Promise((resolve) => setTimeout(resolve, STAFF_MAP_INTERVAL_MS * 2 + 300));
     expect(maps(gm)).toHaveLength(count);
     expect(await send(gm, true)).toMatchObject({ ok: false, reason: 'forbidden' });
-  }, 15_000);
+  });
 
   it('a banned gm gets no list and is sent away', async () => {
     const gm = await player('Zakazana', 'gm');

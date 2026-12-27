@@ -15,7 +15,7 @@ let reached: Uint8Array;
 beforeAll(() => {
   generated = generateGreenhollow();
   reached = floodFrom(generated.canvas, generated.canvas.indexAt(60, 140));
-}, 120_000);
+});
 
 const index = (x: number, z: number) => generated.canvas.indexAt(x, z);
 const ground = (x: number, z: number) =>
@@ -75,26 +75,29 @@ describe('the wreck', () => {
 });
 
 describe('the tideways', () => {
-  it('wind to the sea: mud one can wade through, water only in the two inlets', () => {
+  it('wind to the sea: mud one can wade through, water only in the western inlet, wet sand in the middle one (P1)', () => {
     let mud = 0;
     let waded = 0;
-    let inlet = 0;
-    for (let z = 1110; z < 1440; z += 1) {
+    const inlet = { water: 0, sand: 0 };
+    for (let z = 1110; z < 1500; z += 1) {
       for (let x = 36; x < 316; x += 1) {
         if (distanceToRect(SALT_PANS.area, x, z) === 0) continue;
         const creek = creekDistance(x, z, DEFAULT_SEED);
-        if (creek < -0.8 && ground(x, z) === 'mud') {
+        if (z < 1440 && creek < -0.8 && ground(x, z) === 'mud') {
           mud++;
           if (reached[index(x, z)]) waded++;
         }
         if (inletDistance(x, z, DEFAULT_SEED) < -0.8) {
-          expect(ground(x, z), `(${x}, ${z})`).toBe('water');
-          inlet++;
+          // The sea behind the middle one falls dry with the tide (./tide-shape): no water stands in it any more.
+          const west = x < 220;
+          expect(ground(x, z) === 'water', `(${x}, ${z})`).toBe(west);
+          inlet[west ? 'water' : 'sand']++;
         }
       }
     }
     expect(mud).toBeGreaterThan(1200);
     expect(waded / mud).toBeGreaterThan(0.97);
-    expect(inlet).toBeGreaterThan(20);
+    expect(inlet.water).toBeGreaterThan(20);
+    expect(inlet.sand).toBeGreaterThan(20);
   });
 });

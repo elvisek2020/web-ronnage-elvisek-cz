@@ -35,6 +35,7 @@ import {
   isSitting,
   isSkillReady,
   isTravelling,
+  isUnderSea,
   isUsingQuestObject,
   knownSkillsOf,
   Mana,
@@ -43,7 +44,7 @@ import {
   NPC_COMMANDS,
   NpcApproach,
   npcSessionOf,
-  placeOf,
+  placeFor,
   PendingTurnIn,
   Position,
   Private,
@@ -327,7 +328,7 @@ export function playStep(
   /** Talks to a person; true while the conversation is open. */
   const talkTo = (npcId: string): boolean => {
     if (npcSessionOf(world, entity)?.npcId === npcId) return true;
-    const npc = placeOf(world, map.zone, npcId);
+    const npc = placeFor({ world, content }, entity, npcId);
     if (!npc || world.has(entity, NpcApproach) || isInCombat(sim, entity)) return false;
     // Still where it called from: a wall stands between them, and the way round is longer than the last metres the server walks.
     const { called } = player;
@@ -384,6 +385,8 @@ export function playStep(
         const used = progress.points[objective.id] ?? [];
         const point = (object?.points ?? [])
           .filter((_, i) => !used.includes(i))
+          // P3: an oyster is open only under water; while all are dry there is nothing to do but wait for the sea.
+          .filter((own) => object?.under_water !== true || isUnderSea(sim, map.zone.id, own))
           .sort((a, b) => gap(own, a) - gap(own, b))[0];
         if (!point) return;
         if (gap(own, point) > quests.rules.use_radius_m * 0.7) walkTo(point);
@@ -436,7 +439,8 @@ export function playStep(
     const task = questTaskOf(quests, id);
     return task ? [{ task, progress, ready: isReady(task, progress, bagCount) }] : [];
   });
-  const distanceTo = (npcId: string): number => gap(own, placeOf(world, map.zone, npcId) ?? own);
+  const distanceTo = (npcId: string): number =>
+    gap(own, placeFor({ world, content }, entity, npcId) ?? own);
 
   // Hand in, then take what is offered, then the work: what is near first, the story before the rest.
   const ready = running

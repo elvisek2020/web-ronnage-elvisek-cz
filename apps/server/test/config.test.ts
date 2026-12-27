@@ -75,6 +75,44 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ COOKIE_SECURE: 'yes' })).toThrow(/COOKIE_SECURE/);
   });
 
+  describe('WORLD_CLOCK_OFFSET_S (P1)', () => {
+    const production = {
+      NODE_ENV: 'production',
+      JWT_SECRET: 'x'.repeat(40),
+      SMTP_HOST: 'mail',
+      SMTP_FROM: 'noreply@ronnage.test',
+      PUBLIC_BASE_URL: 'https://ronnage.example.com',
+    };
+    const offset = (over: Record<string, string>) => loadConfig(over).WORLD_CLOCK_OFFSET_S;
+
+    it('is 0, and moves the clock of a developer', () => {
+      expect([offset({}), offset({ WORLD_CLOCK_OFFSET_S: '740' })]).toEqual([0, 740]);
+      expect(() => offset({ WORLD_CLOCK_OFFSET_S: '-1' })).toThrow(/WORLD_CLOCK_OFFSET_S/);
+      expect(() => offset({ WORLD_CLOCK_OFFSET_S: '86401' })).toThrow(/WORLD_CLOCK_OFFSET_S/);
+    });
+
+    it('production starts only without it, the local stack (a loopback address) also with it', () => {
+      const moved = { ...production, WORLD_CLOCK_OFFSET_S: '740' };
+      expect(offset(production)).toBe(0);
+      for (const PUBLIC_BASE_URL of [
+        production.PUBLIC_BASE_URL,
+        'http://10.1.2.3:8080',
+        'http://127.0.0.1.example.com',
+        'https://localhost.example.com',
+        '',
+      ])
+        expect(() => offset({ ...moved, PUBLIC_BASE_URL }), PUBLIC_BASE_URL).toThrow(
+          /only for tests on this machine/,
+        );
+      for (const PUBLIC_BASE_URL of [
+        'http://127.0.0.1:8080',
+        'http://localhost:8080',
+        'http://[::1]',
+      ])
+        expect(offset({ ...moved, PUBLIC_BASE_URL })).toBe(740);
+    });
+  });
+
   describe('HTTP_RATE_LIMIT_SCALE (M2)', () => {
     it('defaults to 1', () => {
       expect(loadConfig({}).HTTP_RATE_LIMIT_SCALE).toBe(1);

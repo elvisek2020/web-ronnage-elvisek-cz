@@ -103,7 +103,7 @@ boards:
   - id: hlaska
     npc: npc.warden_drahomira
     per_day: 3
-    max_level: 20
+    max_level: 23
     contracts:
       - id: contract.ember_night
         min_level: 17

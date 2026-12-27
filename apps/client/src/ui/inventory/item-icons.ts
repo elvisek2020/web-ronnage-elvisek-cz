@@ -5,6 +5,7 @@
  * panel. Built with `createElementNS` (presentation attributes, no inline style: CSP-safe).
  */
 import { ITEM_ICONS, type ItemIcon } from '@ronnage/content-schema';
+import { multiplyColors } from '../../render/figures/colors';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -185,6 +186,27 @@ const DRAWN = {
     }),
     ['circle', { cx: '6.6', cy: '17.4', r: '0.9', fill: '#1d232b' }],
   ],
+  // P2: a bleached branch with a stump of another one, worn round by the sea.
+  driftwood: [
+    p(
+      'M3 17.5C5.5 14.5 8.5 14.8 11 12.6L10 7.5C10.8 6 12.6 6.2 13 7.6L14.2 10.4C16.4 9 17.6 6.4 20 5.6 21.6 6.2 21.6 8 20.4 9 17.6 11.4 16 15 12 16.8 9 18.2 6.6 18.4 4.4 20 2.8 20 2.2 18.6 3 17.5Z',
+      '#b9a88c',
+    ),
+    p('M6 17.6C9 16.6 12 15.6 14.6 13M12 9.5 12.8 12M17 10.6 19 8.4', 'none', {
+      stroke: DARK_WOOD,
+      'stroke-width': '1.1',
+    }),
+  ],
+  // P3: in the lower half of its shell.
+  pearl: [
+    p(
+      'M2.8 13.5C4.5 19 8 21 12 21S19.5 19 21.2 13.5C18.5 15.4 15.5 16.2 12 16.2S5.5 15.4 2.8 13.5Z',
+      '#7d8a96',
+    ),
+    p('M7 16.2 8.4 20M12 16.6V20.8M17 16.2 15.6 20', 'none', { 'stroke-width': '1.1' }),
+    ['circle', { cx: '12', cy: '10.4', r: '5.6', fill: '#eef3f4' }],
+    p('M9 9.4C9.4 7.8 10.6 6.9 12 6.8', 'none', { stroke: '#8fd3d6', 'stroke-width': '1.5' }),
+  ],
   // R2.2: rolled around itself, one torn end down.
   scarf: [
     p('M4 8C4 4.5 8 3 12 3S20 4.5 20 8 16 13 12 13 4 11.5 4 8Z', CLOTH),
@@ -226,7 +248,7 @@ export function isItemIcon(value: string): value is ItemIcon {
 }
 
 /** The SVG of an icon id (`junk` for unknown ids), `aria-hidden` (the slot carries the name). */
-export function itemIcon(id: string, className = 'item-icon'): SVGSVGElement {
+export function itemIcon(id: string, className = 'item-icon', dye?: string): SVGSVGElement {
   const shapes = ICON_SHAPES[isItemIcon(id) ? id : 'junk'];
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
@@ -239,6 +261,10 @@ export function itemIcon(id: string, className = 'item-icon'): SVGSVGElement {
     node.setAttribute('stroke-width', '1');
     node.setAttribute('stroke-linejoin', 'round');
     for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
+    const { fill } = attrs;
+    // P2: the drawing of its kind in the colour of the thing (`item.dye`).
+    if (dye !== undefined && fill?.startsWith('#'))
+      node.setAttribute('fill', multiplyColors(fill, dye));
     svg.append(node);
   }
   return svg;

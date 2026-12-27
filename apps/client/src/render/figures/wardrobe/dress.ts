@@ -7,6 +7,7 @@
 import { BufferAttribute, BufferGeometry, Matrix4, Vector3 } from 'three';
 import { OUTFIT_TINT_ATTRIBUTE } from '../outfit-tint';
 import { restMatrix, type BodyRig, type BoundPart } from './body-rig';
+import { srgbToLinear } from './both-bodies';
 import type { AtlasPlace } from './head-atlas';
 
 /** Clothes in their painted colours. */
@@ -41,6 +42,8 @@ export interface HeadTone {
 /** A finished piece of clothing, or a part of the head with its place in the head atlas. */
 export interface DressPart extends BoundPart {
   readonly head?: { readonly tone: HeadTone; readonly place: AtlasPlace };
+  /** P2: colour over the painted one (`item.dye`); the surface of metal is in the texture and stays. */
+  readonly dye?: string;
 }
 
 export interface Dress {
@@ -66,6 +69,17 @@ function drawnVertices(geometry: BufferGeometry): {
     corners.push(places[vertex]!);
   }
   return { vertices, corners };
+}
+
+/** A painted channel under a dye, both sRGB: the renderer would multiply them as light. */
+export function dyedChannel(paint: number, dye: number): number {
+  const light = srgbToLinear(paint) * srgbToLinear(dye);
+  return light <= 0.0031308 ? light * 12.92 : 1.055 * light ** (1 / 2.4) - 0.055;
+}
+
+function channelsOf(dye: string): [number, number, number] {
+  const value = Number.parseInt(dye.slice(1), 16);
+  return [((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255];
 }
 
 const byte = (share: number): number => Math.round(Math.min(Math.max(share, 0), 1) * 255);
@@ -101,6 +115,7 @@ export function joinDress(parts: readonly DressPart[], rig: BodyRig): Dress {
     const [offsetU, offsetV] = part.head?.place.offset ?? [0, 0];
     const { position: at, normal: up, uv: st, color, skinIndex, skinWeight } = attributes;
     const dyed = part.head ? undefined : attributes[OUTFIT_TINT_ATTRIBUTE];
+    const over = part.dye === undefined ? null : channelsOf(part.dye);
     for (const corn of corners) index[corner++] = vertex + corn;
     for (const from of vertices) {
       point.fromBufferAttribute(at!, from).applyMatrix4(matrix);
@@ -121,6 +136,9 @@ export function joinDress(parts: readonly DressPart[], rig: BodyRig): Dress {
       dress[o] = color ? byte(color.getX(from)) : 255;
       dress[o + 1] = color ? byte(color.getY(from)) : 255;
       dress[o + 2] = color ? byte(color.getZ(from)) : 255;
+      if (over)
+        for (let c = 0; c < 3; c += 1)
+          dress[o + c] = byte(dyedChannel(dress[o + c]! / 255, over[c]!));
       dress[o + 3] = dyed && dyed.getX(from) > 0 ? TONE_DYED : tone;
       for (let k = 0; k < 4; k += 1) {
         const weight = byte(skinWeight?.getComponent(from, k) ?? 0);

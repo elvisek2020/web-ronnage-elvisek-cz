@@ -155,6 +155,18 @@
   color: #ffb48f;
 }
 
+/* P1: what the ebb left for the character today: a shell. */
+.nav-compass__marker--find .nav-compass__glyph {
+  width: 15px;
+  height: 13px;
+  background: #ffd9a0;
+  clip-path: polygon(50% 100%, 0 38%, 14% 14%, 34% 2%, 50% 0, 66% 2%, 86% 14%, 100% 38%);
+}
+
+.nav-compass__marker--find .nav-compass__distance {
+  color: #ffe6c2;
+}
+
 /* M4.15: where the character is walking to. */
 .nav-compass__marker--route .nav-compass__glyph {
   width: 11px;
@@ -317,6 +329,24 @@
 }
 
 .nav-minimap__area:empty {
+  display: none;
+}
+
+.nav-minimap__tide {
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: #9fe3da;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 90%);
+  pointer-events: auto;
+}
+
+.nav-minimap__tide[hidden] {
   display: none;
 }
 
@@ -722,6 +752,27 @@ html.is-touch .nav-minimap__button::before {
   content: '';
   position: absolute;
   inset: calc(min(0px, 28px - var(--tap)) / 2);
+}
+
+/*
+ * P1: a finger that rests on the line about the tide reads its rule. The line is 14 px high, so the name above it belongs to it too, and the place of the
+ * buttons below moves down by as much as it reached over the words: a tap on them must not turn the map.
+ */
+html.is-touch .nav-minimap__tide {
+  margin-top: -20px;
+  padding-top: 20px;
+}
+
+/* Something that answers a press: otherwise Chrome gives a finger on the words to the button beside them. */
+html.is-touch .nav-minimap__tide:active {
+  color: #d6fff9;
+}
+
+html.is-touch
+  .nav-minimap__tide:not([hidden])
+  ~ .nav-minimap__controls
+  > .nav-minimap__button::before {
+  transform: translateY(clamp(0px, (var(--tap) - 28px) / 2 - 4px, 8px));
 }
 
 html.is-touch .nav-minimap__button:active:not(:disabled) {

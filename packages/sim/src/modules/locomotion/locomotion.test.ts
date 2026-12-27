@@ -25,6 +25,7 @@ import {
   TEST_COMBAT_RULES,
 } from '../../testing';
 import { aiModule } from '../ai';
+import { lampsModule } from '../lamps';
 import { branchesModule } from '../branches';
 import { COMBAT_COMMANDS, combatModule, startAutoAttack } from '../combat';
 import {
@@ -70,6 +71,7 @@ const MODULES = [
   gmModule,
   hazardsModule,
   marksModule,
+  lampsModule,
   aiModule,
   locomotionModule,
 ];

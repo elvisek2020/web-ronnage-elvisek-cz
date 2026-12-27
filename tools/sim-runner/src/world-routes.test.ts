@@ -21,7 +21,7 @@ beforeAll(async () => {
   if (!zone) throw new Error(ZONE_ID);
   grid = scenarioGrid(result.bundle, ZONE_ID);
   reached = reachableFrom(grid, zone.spawn_point.x, zone.spawn_point.z);
-}, 900_000);
+});
 
 describe('road graph of zone.greenhollow', () => {
   it('leads to the places M4.17 opened: crater floor, islet, ledge and alder wood', () => {
@@ -49,6 +49,11 @@ describe('road graph of zone.greenhollow', () => {
       'raven_path',
       'ridge_path',
       'mill_lane',
+      // P1: on the shoals, by feet only.
+      'tide_in',
+      'tide_chain',
+      'tide_east',
+      'tide_west',
     ]);
     for (const { id, points } of coast) {
       points.forEach((point, i) => {

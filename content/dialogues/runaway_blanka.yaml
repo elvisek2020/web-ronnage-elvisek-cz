@@ -16,6 +16,14 @@ nodes:
       - { id: them, kind: goto, node: them, text_key: npc_text.runaway_blanka.q_them }
       - { id: scarf, kind: goto, node: scarf, text_key: npc_text.runaway_blanka.q_scarf }
       - { id: days, kind: goto, node: days, text_key: npc_text.runaway_blanka.q_days }
+      # P4: whom the quest sent to sleep (docs/milestones/T2.md §7.3).
+      - {
+          id: vigil,
+          kind: goto,
+          node: vigil,
+          text_key: npc_text.runaway_blanka.q_vigil,
+          when: { quest_done: quest.who_does_not_sleep },
+        }
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   again: { text_key: npc_text.runaway_blanka.again, options: *hub }
   after: { text_key: npc_text.runaway_blanka.after, options: *hub }
@@ -25,3 +33,4 @@ nodes:
   them: { text_key: npc_text.runaway_blanka.a_them, options: *hub }
   scarf: { text_key: npc_text.runaway_blanka.a_scarf, options: *hub }
   days: { text_key: npc_text.runaway_blanka.a_days, options: *hub }
+  vigil: { text_key: npc_text.runaway_blanka.a_vigil, options: *hub }

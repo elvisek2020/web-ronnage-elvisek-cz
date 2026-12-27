@@ -201,6 +201,7 @@ if (world) {
       stop: () => app.stopMoving(),
       rotateByPixels: (dx) => view.rig.rotateByPixels(scaleDragPixels(dx, settings.get().camera)),
       tiltByPixels: (dy) => view.rig.tiltByPixels(scaleTiltPixels(dy, settings.get().camera)),
+      zoomBy: (factor) => view.rig.zoomBy(factor),
       pick: (x, y, reachPx) => view.pick(x, y, reachPx),
       // M6.2: clicks hit the terrain surface, not the y = 0 plane.
       groundHeight: (x, z) => view.heightAt(x, z),

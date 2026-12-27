@@ -5,7 +5,13 @@
 import type { EntityId, SimContext } from '../../core';
 import { hazardAt, hazardGridFor, InZone, Position, type Point2 } from '../spatial';
 import { GroundProof, MovePath } from './components';
+import { groundPriceIn, joinAvoided } from './ground-price';
 import { STEP_COST, truncatePath, type AvoidedGround, type SearchWindow } from './pathfinding';
+
+type Bounds = Pick<SearchWindow, 'c0' | 'r0' | 'c1' | 'r1'>;
+
+const meets = ({ c0, r0, c1, r1 }: Bounds, win: SearchWindow): boolean =>
+  c1 >= win.c0 && c0 <= win.c1 && r1 >= win.r0 && r0 <= win.r1;
 
 /**
  * @internal The ground `entity` goes round in a search inside `win`; undefined when there is none in it (the search is
@@ -17,11 +23,35 @@ export function avoidedGroundIn(
   zoneId: string,
   win: SearchWindow,
 ): AvoidedGround | undefined {
-  const { content, world } = ctx;
+  const hurting = groundThatHurtsIn(ctx, entity, zoneId, win);
+  const slow = groundThatSlowsIn(ctx, entity, zoneId, win);
+  return hurting && slow ? joinAvoided(hurting, slow) : (hurting ?? slow);
+}
+
+/** P1: ground with a price of its own (`registerGroundPrice`). */
+function groundThatSlowsIn(
+  ctx: SimContext,
+  entity: EntityId,
+  zoneId: string,
+  win: SearchWindow,
+): AvoidedGround | undefined {
+  const price = groundPriceIn(ctx, zoneId);
+  if (!price || !meets(price.bounds, win)) return undefined;
+  const extra = price
+    .extraMetres(ctx, entity)
+    .map((metres, code) => (code === 0 ? 0 : Math.round(metres * STEP_COST.straight)));
+  return extra.some((cost) => cost > 0) ? { cells: price.cells, extra } : undefined;
+}
+
+/** M4.18: ground that hurts. */
+function groundThatHurtsIn(
+  { content, world }: SimContext,
+  entity: EntityId,
+  zoneId: string,
+  win: SearchWindow,
+): AvoidedGround | undefined {
   const grid = hazardGridFor(content, zoneId);
-  if (!grid) return undefined;
-  const { c0, r0, c1, r1 } = grid.bounds;
-  if (c1 < win.c0 || c0 > win.c1 || r1 < win.r0 || r0 > win.r1) return undefined;
+  if (!grid || !meets(grid.bounds, win)) return undefined;
   const proof = world.get(entity, GroundProof)?.ids ?? [];
   const grounds = content.balance.hazards?.grounds ?? {};
   // One metre through it counts as `path_cost_m` more metres; both are the same number of cells.

@@ -1,0 +1,16 @@
+# P2 (docs/milestones/T2.md §3.2): shop set of level 21, sold only by npc.ferrywoman_hata. A way in for whoever has no set of the last keeper, never better
+# than it. Wears the family of Rákosná in another colour (`dye`).
+id: item.shoal_robe
+name_key: item.shoal_robe.name
+type: armor
+slot: chest
+rarity: rare
+icon: robe
+look: lakeside
+dye: '#c98f5a'
+classes: [class.rune_mage]
+req_level: 21
+stats: { pdef: 16, matk: 11, mdef: 21, max_mp: 68 }
+price: 4130
+stackable: false
+enchantable: false

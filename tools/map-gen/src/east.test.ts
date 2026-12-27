@@ -23,7 +23,7 @@ let reached: Uint8Array;
 beforeAll(() => {
   generated = generateGreenhollow();
   reached = floodFrom(generated.canvas, generated.canvas.indexAt(60, 140));
-}, 120_000);
+});
 
 const index = (x: number, z: number) => generated.canvas.indexAt(x, z);
 const ground = (x: number, z: number) =>

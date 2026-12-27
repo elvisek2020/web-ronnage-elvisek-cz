@@ -16,7 +16,7 @@ import { WorldLayers, type WorldLayer } from '../render/world-layer';
 import { qualityProfile } from '../settings/quality';
 import type { FakeElement } from '../ui/admin/test-dom';
 import { VIEW, classesOf, type TraceElement } from './fake-browser';
-import type { NpcGuideEntry } from '@ronnage/content-schema';
+import type { NpcGuideEntry, ZoneScene } from '@ronnage/content-schema';
 import type { WalkerSource } from '../npc/walkers';
 import { ITEMS, NPCS, PEOPLE, SCENE, TOTEMS } from './fake-room';
 
@@ -127,6 +127,7 @@ export interface WorldDouble {
 export function createWorldDouble(
   trace: Trace,
   residents: readonly NpcGuideEntry[] = PEOPLE,
+  scene: ZoneScene = SCENE,
 ): WorldDouble {
   const players = new Map<number, PlayerSnapshot>();
   const mobs = new Map<number, MobSnapshot>();
@@ -146,6 +147,7 @@ export function createWorldDouble(
   let prompts = '';
   let marks = '';
   let fires = '';
+  let finds = '';
   let turning = '0 0 false';
   const input: { yaw?: () => number; pitch?: () => number; rotating?: () => boolean } = {};
   const repeated = new Map<string, string>();
@@ -256,7 +258,7 @@ export function createWorldDouble(
   });
   layers.setScene(
     {
-      ...SCENE,
+      ...scene,
       props: TOTEMS.map(({ x, z }) => ({ model: 'fame_totem', x, z, rot: 0, scale: 1 })),
     },
     null,
@@ -302,6 +304,8 @@ export function createWorldDouble(
     npcs: people,
     questObjects,
     rig,
+    // P1: what the feature `tide` tells the own figure; the figure itself has tests of its own (render/self-motion*.test.ts).
+    motion: recorder<WorldView['motion']>(trace, 'motion', { pending: false }),
     camera,
     readyShare: 0.5,
     readyBuilt: true,
@@ -458,6 +462,16 @@ export function createWorldDouble(
     return found.join(', ');
   };
 
+  /** P1: what the ebb left, and the shelf, as their layer draws them. */
+  const findsNow = (): string => {
+    const found: string[] = [];
+    ground.traverse(({ name, position: { x, z } }) => {
+      if (name === 'find:thing') found.push(`a thing at ${x} ${z}`);
+      if (name === 'find:shelf') found.push('the shelf');
+    });
+    return found.sort().join(', ');
+  };
+
   /** What the plates in the world say about the key: who would get it now. */
   const promptsNow = (): string => {
     const at = double.pose;
@@ -508,6 +522,9 @@ export function createWorldDouble(
       const firesSeen = firesNow();
       if (firesSeen !== fires) trace.log(`fires: ${firesSeen || '-'}`);
       fires = firesSeen;
+      const findsSeen = findsNow();
+      if (findsSeen !== finds) trace.log(`left by the ebb: ${findsSeen || '-'}`);
+      finds = findsSeen;
       const now = promptsNow();
       if (now === prompts) return;
       prompts = now;
@@ -525,7 +542,14 @@ export function createWorldDouble(
 
 /** `listeners`: who wants to hear about the state of the sound; a world that was left must be gone from it. */
 export function createAudioDouble(trace: Trace, listeners: Set<unknown>): GameAudio {
+  // P1: the feature `tide` says five times a second how loud the surf is: only a change is a line.
+  let surf = 'null';
   return recorder<GameAudio>(trace, 'audio', {
+    setSurf(level) {
+      if (show(level) === surf) return;
+      trace.call('audio.setSurf', [level]);
+      surf = show(level);
+    },
     state: 'running',
     speaking: false,
     onStateChange: (listener) => {
@@ -700,6 +724,10 @@ const PIECES: Readonly<
       .replace(/ · ui\.events\.banner_time_left.*$/u, ''),
   'event on the compass': (shown) =>
     (shown('nav-compass__marker--event') as TraceElement | undefined)?.title ?? '',
+  // P1: what the ebb left for him.
+  find: (shown) => words(shown('find-card')),
+  'find on the compass': (shown) =>
+    (shown('nav-compass__marker--find') as TraceElement | undefined)?.title ?? '',
   // R2.4: the own private fight.
   encounter: (shown) => words(shown('encounter-banner')),
   // Only of an arch: the channel of a waystone has its line under `travel`.

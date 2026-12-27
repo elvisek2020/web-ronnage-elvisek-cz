@@ -13,6 +13,8 @@ Hráč má na první pohled poznat, jestli oblouk spí, jestli ho zrovna volá, 
 | `calling` | úkol portálu běží                    | jeden svislý paprsek uprostřed, světlo se do něj stahuje, na zemi kruh        |
 | `open`    | úkol je hotový, nebo žádný nemá      | plná hladina s kruhy a runami po obvodu; jen tahle podoba má značku na atlasu |
 
+**Člun** (P1, `portal.look: boat`, `PortalNow.boat`): tentýž portál s jiným vzhledem. Jmenovka, `F`, klik i průchod jsou jako u oblouku, světlo, hladina ani noční lampa ne; v mapě místo oblouku leží do 8 m rekvizita `boat`.
+
 ## Soubory (`apps/client/src/`)
 
 | Oblast         | Soubor                                                                                                                             |
@@ -39,10 +41,18 @@ Hráč má na první pohled poznat, jestli oblouk spí, jestli ho zrovna volá, 
 
 Nahoru nikdo nedojde pěšky, proto všechno, co ukazuje cestu, ukazuje **na oblouk**, dokud postava stojí na druhé straně: sledované úkoly, deník, kompas, minimapa i místo na atlasu. Jméno místa je
 jméno oblouku („Na vrchol Hlásky“), slova cíle zůstávají. Shora k Ignácovi vede stejně oblouk dolů. Na atlasu se k oblouku stěhuje jen to, co leží nahoře: kdo stojí na vrcholu, vidí místa ostatních
-úkolů v kraji tam, kde jsou.
+úkolů v kraji tam, kde jsou (`atlasArch`).
 
 Rozhoduje čistý `quests/quest-ways.ts` (`behindArch`, `archToward`), ptá se ho `targetOfTask`, `targetOfGiver` a atlas. „Za obloukem“ = oblast, ve které stojí jeho `arrive` a ve které on sám není
 (`hlaska_top`). Kdo přidá další oblouk, potřebuje oblast, která drží přesně celou zem, kam se pěšky nedojde; u vrcholu to hlídá `watch-top.test.ts`.
+
+**Loď je také portál, ale do obou jejích měst se dojde pěšky.** `archToward` proto nejdřív hledá portál přímo mezi oběma stranami (Kotvín a Brodec spojí loď), a když žádný není, zeptá se podruhé bez lodí: z Kotvína i z Brodce vede
+cíl na vrcholu k oblouku u Ignáce a shora k nim oblouk dolů.
+
+## Loď (P1)
+
+Portál s `boat` nemá světlo oblouku, má loď u mola. Na atlasu je to znak lodi s `boatTo` (kde se vystupuje). Slova příjezdu a přerušení jsou `ui.portal.boat.*`: `TravelModel` pozná loď podle `zone.portals`
+a změna nese `boat: true`. **Klik a ťuknutí platí i na loď samotnou** (`boatBalls`: trup a plachta každé rekvizity `boat` do 8 m), ne jen na jmenovku: ukázat na loď je první, co kdo zkusí, a dřív se z toho stala chůze nebo „Na tohle místo se nedá dojít.“
 
 ## Pasti
 

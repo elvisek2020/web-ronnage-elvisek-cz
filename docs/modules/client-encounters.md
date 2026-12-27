@@ -92,6 +92,11 @@ ještě jednou, jakmile arénu zná; bez toho by poslední výdech po výpadku n
 
 `object.model: old_lamp` není ohniště: mísu ani klik tu nemá, kartu vlastní funkce `lamp` a slova, lem i zvuky jsou jiné ([client-answers.md](client-answers.md#karta-u-staré-lampy-r32)).
 
+## Kajuta a kámen (P3, P4)
+
+O jaký souboj jde, říká jen `fightKindOf` z `object.model`: `fire`, `shadow`, `cabin`, nebo `stone`. Podle toho se liší předmět, první slova pruhu, chvíle fází i oznámení o výhře; stav, kroky i klávesa jsou společné. Kámen je v zóně pořád,
+proto ho vrstva souboje nekreslí, jen říká jeho kruhům, jak mají svítit, a cíli dá pruh se jménem „Hlas“ (`CombatHud.setTargetBarName`). Podrobnosti [client-shoals.md](client-shoals.md).
+
 ## Cena
 
 Ohniště 2 volání, během souboje a při utišení + 1 lem, + 1 prameny kolem strážce, + 1 sloup při posledním výdechu, ostatní bojující + 1. Bez souborů obrázků, jediný nový model je klip pokleku (45 kB).

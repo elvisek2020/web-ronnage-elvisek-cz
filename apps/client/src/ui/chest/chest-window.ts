@@ -259,15 +259,17 @@ export function createChestWindow(options: ChestWindowOptions): ChestWindow {
   const rule = h('span');
   const ruleLine = h('p', 'chest-rule', {}, lineIcon('lock'), rule);
   const stored = h('span');
+  const goldLabel = h('span');
   const gold = h(
     'button',
     'chest-gold',
     { type: 'button' },
-    h('span', '', {}, t('ui.chest.gold')),
+    goldLabel,
     h('span', 'rl-money', {}, stored, coin()),
   );
   gold.dataset.testid = 'chest-gold';
   gold.addEventListener('click', () => {
+    if (desk.chest === 'own') chestGrid.element.scrollTop = 0;
     desk.choose({ side: 'gold' });
     // On a tablet the field would call the keyboard at once.
     if (isTouchMode()) return;
@@ -436,7 +438,9 @@ export function createChestWindow(options: ChestWindowOptions): ChestWindow {
     setOff(sort, desk.things('chest').length < 2);
     ruleLine.hidden = desk.rule === null;
     if (desk.rule) setText(rule, bindShort(t(desk.rule.key, desk.rule.params)));
-    gold.hidden = desk.chest === 'own';
+    // Under the own chest only for fingers: the page of a computer stays as it was.
+    gold.hidden = desk.chest === 'own' && !isTouchMode();
+    setText(goldLabel, t(desk.chest === 'own' ? 'ui.chest.gold_shared' : 'ui.chest.gold'));
     gold.setAttribute('aria-pressed', String(desk.pick?.side === 'gold'));
     setText(stored, num(chests.currency('shared')));
 

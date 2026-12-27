@@ -6,6 +6,7 @@ import type { ClipRef, ItemCatalog, MobPerson, PeopleVisuals } from '@ronnage/co
 import type { RenderCatalog } from '../assets/catalog';
 import { equippedGearOf, resolveLook, type CharacterLook } from './appearance-render';
 import type { Mirrored } from './mirror-state';
+import { movesOutWhenBeaten } from './mob-tenant';
 import { piecesOf, piecesOfWorn, WORN_SLOTS, wornItemsOf } from './wardrobe/pieces';
 
 /** The person behind a template, null = an ordinary creature. */
@@ -19,12 +20,17 @@ export const fleesWhenBeaten = (catalog: RenderCatalog | null, templateId: strin
   mobPersonOf(catalog, templateId)?.defeat === 'flee' &&
   catalog?.visuals.characters.people !== undefined;
 
-/** R2.4: how it goes when it is beaten, for the words of the target frame; null = it lies there like every creature. */
+/**
+ * R2.4: how it goes when it is beaten, for the words of the target frame; null = it lies there like every creature. P4: a stone was never alive, it only falls silent.
+ */
 export const goesHow = (
   catalog: RenderCatalog | null,
-  templateId: string,
-): 'flees' | 'fades' | null => {
+  { model, templateId }: { readonly model?: string; readonly templateId: string },
+): 'flees' | 'fades' | 'stills' | null => {
+  if (model === 'stone') return 'stills';
   if (fleesWhenBeaten(catalog, templateId)) return 'flees';
+  // P2: a crab leaves its house and hurries off.
+  if (movesOutWhenBeaten(catalog, templateId)) return 'flees';
   const fades = mobPersonOf(catalog, templateId)?.defeat === 'fade';
   return fades && catalog?.visuals.characters.people?.fade ? 'fades' : null;
 };

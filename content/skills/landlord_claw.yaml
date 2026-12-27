@@ -1,0 +1,17 @@
+# Mark of mob.landlord (P3), open at Dvorek: a wide sweep of the claw.
+id: skill.landlord_claw
+name_key: skill.landlord_claw.name
+desc_key: skill.landlord_claw.desc
+icon: sweep
+vfx: physical
+level_required: 1
+mp_cost: 0
+cooldown_s: 10
+cast_time_s: 1.9
+range_m: 6
+target: enemy
+ground:
+  shape: { kind: cone, r: 7, deg: 100 }
+  at: self
+effects:
+  - { kind: damage, school: magic, power: 0, scaling: 0, hp_share: 0.3 }

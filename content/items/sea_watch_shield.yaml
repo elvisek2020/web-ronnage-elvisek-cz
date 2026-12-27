@@ -1,0 +1,16 @@
+# P3 (docs/milestones/T2.md §3.2): „Výzbroj mořské hlídky“, for pearls at Háta, never sold, never dropped. Wet wood, tarred rope, brass and turquoise
+# glass (tools/wardrobe `sea-watch.js`).
+id: item.sea_watch_shield
+name_key: item.sea_watch_shield.name
+description_key: item.sea_watch_shield.description
+type: armor
+slot: left_hand
+rarity: epic
+icon: shield_crest
+visual: asset.shield_sea_watch
+classes: [class.warden]
+req_level: 22
+stats: { pdef: 30, mdef: 11, max_hp: 25 }
+price: 0
+stackable: false
+enchantable: false

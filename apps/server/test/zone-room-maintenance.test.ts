@@ -180,7 +180,7 @@ describe('ZoneRoom announced maintenance', () => {
     );
     expect(notices(again!)).toEqual([]);
     await again!.room.leave();
-  }, 15_000);
+  });
 
   it('a join whose seat was reserved before T but whose websocket arrives after it gets 4010', async () => {
     // Keeps the room alive through the drain.
@@ -209,7 +209,7 @@ describe('ZoneRoom announced maintenance', () => {
     });
     // The refused join never entered the world and was not saved.
     expect(leftWorldSaves(character)).toHaveLength(0);
-  }, 10_000);
+  });
 
   it('saves a character lingering in combat and one waiting for reconnection', async () => {
     // Fighter: attacks the weak mob, then leaves in combat (linger).
@@ -248,5 +248,5 @@ describe('ZoneRoom announced maintenance', () => {
     expect(await shutdownSaves()).toBe(savesBefore + 3);
     // The pending reconnection was ended by the drain.
     await expect(harness.colyseus.sdk.reconnect(token)).rejects.toBeDefined();
-  }, 20_000);
+  });
 });

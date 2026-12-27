@@ -27,6 +27,7 @@ export const CHEST_I18N_KEYS = [
   'ui.chest.fill_stacks',
   'ui.chest.quick_left',
   'ui.chest.gold',
+  'ui.chest.gold_shared',
   'ui.chest.amount',
   'ui.chest.in_chest',
   'ui.chest.gold_none',

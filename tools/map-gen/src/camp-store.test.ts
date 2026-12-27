@@ -24,7 +24,7 @@ beforeAll(async () => {
   const result = await checkContent(resolve(import.meta.dirname, '../../../content'));
   if (!result.ok) throw new Error(JSON.stringify(result.issues.slice(0, 5)));
   content = result.bundle;
-}, 120_000);
+});
 
 const metres = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 

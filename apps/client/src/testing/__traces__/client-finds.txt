@@ -1,0 +1,217 @@
+=== the find of the day and the shelf
+> server finds {"found":["boot"],"place":0}
+  left by the ebb: a thing at 30 60, the shelf
+  hud find on the compass: ui.finds.marker
+  = windows: -; target: -
+> the character stands in sight of it
+  world.upsert player 7 {z:50}
+  audio.setSelfPosition(30, 50)
+  = windows: -; target: -
+> key KeyF (the character walks there)
+  send move_to {"x":30,"z":60,"seq":1,"run":true}
+  world.moveIntent(30, 60, 1)
+  the key is taken
+  = windows: -; target: -
+> click the ground instead
+  send move_to {"x":40,"z":50,"seq":2,"run":true}
+  world.moveIntent(40, 50, 2)
+  = windows: -; target: -
+> the character stands at it all the same
+  world.upsert player 7 {z:58}
+  audio.setSelfPosition(30, 58)
+  = windows: -; target: -
+> 300 ms pass (he did not come for it)
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(80) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: -
+> key KeyF (now he digs)
+  send quest_use {"objectId":"tide_find"}
+  the key is taken
+  = windows: -; target: -
+> server quest_use_state {"objectId":"tide_find","castMs":2000,"remainingMs":2000}
+  world.setUsing(true, null)
+  objects.setActive("tide_find", {x:30,z:58,heading:0})
+  world.setUsing(true, {id:"gull",place:0,x:30,z:60})
+  = windows: -; target: -
+> 200 ms pass
+  = windows: -; target: -
+> look at the bar
+  bar: 1: skill.heavy_blow off | 2: skill.spark_rune off | 3: skill.iron_skin | 4: skill.ward_rune | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: ui.finds.digging ui.cast.remaining(1.8)
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+> key KeyF (nothing to pick up meanwhile)
+  the key is taken
+  = windows: -; target: -
+> server quest_use_state {"objectId":null,"castMs":0,"remainingMs":0,"reason":"moved"}
+  world.setUsing(false)
+  objects.setActive(null, null)
+  = windows: -; target: -
+> 1000 ms pass
+  http PUT /api/settings tracking
+  = windows: -; target: -
+> click the thing
+  send quest_use {"objectId":"tide_find"}
+  = windows: -; target: -
+> server quest_use_state {"objectId":"tide_find","castMs":2000,"remainingMs":2000}
+  world.setUsing(true, null)
+  objects.setActive("tide_find", {x:30,z:58,heading:0})
+  world.setUsing(true, {id:"gull",place:0,x:30,z:60})
+  = windows: -; target: -
+> 2000 ms pass
+  hud area: -
+  = windows: -; target: -
+> server: found, stored, told
+  objects.used("tide_find", 0, 4500)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  left by the ebb: the shelf
+  hud find on the compass: -
+  chat: ui.finds.journal(find.gull.name)
+  = windows: -; target: -
+> 300 ms pass
+  audio.ui("quest_progress")
+  hud find: ui.finds.eyebrow find.gull.name find.gull.desc ui.finds.count(2,3)
+  = windows: -; target: -
+> key KeyF (nothing lies there any more)
+  send loot_pickup_nearest {"seq":3}
+  world.expectPath(3)
+  the key is taken
+  = windows: -; target: -
+> 7000 ms pass (the card is read)
+  hud find: -
+  = windows: -; target: -
+> the character stands near the shelf
+  world.upsert player 7 {x:20,z:86}
+  audio.setSelfPosition(20, 86)
+  = windows: -; target: -
+> click the shelf
+  send move_to {"x":20,"z":81.5,"seq":4,"run":true}
+  world.moveIntent(20, 81.5, 4)
+  = windows: -; target: -
+> the character stands before the shelf
+  world.upsert player 7 {z:81.5}
+  audio.setSelfPosition(20, 81.5)
+  people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
+  totems.setPlatesHidden(true)
+  finds.setPlatesHidden(true)
+  tide.setPlatesHidden(true)
+  audio.ui("menu_open")
+  world.lookAt({index:1,x:20,z:80})
+  hud scrim: is-on
+  = windows: -; target: -
+> 300 ms pass
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(100) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: -
+> look at the shelf
+  reads: ui.finds.shelf ui.finds.intro find.gull.name find.gull.desc ui.finds.done_today 2 / 3
+  chosen: 
+  = windows: -; target: -
+> key ArrowRight (the next niche)
+  the key is taken
+  = windows: -; target: -
+> look at its words
+  reads: ui.finds.empty
+  = windows: -; target: -
+> server finds {"found":["boot","gull"],"place":1}
+  left by the ebb: a thing at 60 40, the shelf
+  hud find on the compass: ui.finds.marker
+  = windows: -; target: -
+> look at four in the morning
+  reads: ui.finds.today 2 / 3
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  finds.setPlatesHidden(false)
+  tide.setPlatesHidden(false)
+  the key is taken
+  hud scrim: -
+  = windows: -; target: -
+> 700 ms pass
+  hud area: area.trace.wood ui.nav.area_levels_label(2,4)
+  = windows: -; target: -
+> key KeyF (at hand it opens at once)
+  people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
+  totems.setPlatesHidden(true)
+  finds.setPlatesHidden(true)
+  tide.setPlatesHidden(true)
+  audio.ui("menu_open")
+  world.lookAt({index:1,x:20,z:80})
+  the key is taken
+  hud scrim: is-on
+  = windows: -; target: -
+> the character stands seven metres away
+  world.upsert player 7 {z:89}
+  audio.setSelfPosition(20, 89)
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  finds.setPlatesHidden(false)
+  tide.setPlatesHidden(false)
+  hud scrim: -
+  = windows: -; target: -
+> 300 ms pass (it closes behind him)
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(105) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: -
+> the character stands at the last thing
+  world.upsert player 7 {x:60,z:41}
+  audio.setSelfPosition(60, 41)
+  = windows: -; target: -
+> server: dug out, the database does not answer
+  world.setUsing(false)
+  objects.setActive(null, null)
+  left by the ebb: the shelf
+  hud find on the compass: -
+  = windows: -; target: -
+> 500 ms pass
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(45) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: -
+> server find_found {"id":"lid"}
+  chat: ui.finds.journal(find.lid.name)
+  = windows: -; target: -
+> 300 ms pass
+  audio.ui("quest_complete")
+  hud find: ui.finds.eyebrow find.lid.name find.lid.desc ui.finds.complete
+  hud area: area.trace.town ui.nav.area_safe
+  = windows: -; target: -
+> listeners and timers of the page
+  window: blur blur* contextmenu error focusin focusin* keydown keydown keydown keydown keydown keydown* keydown* keydown* keydown* keydown* keydown* keydown* keydown* keyup keyup* mousedown online pagehide pageshow pointercancel* pointerdown pointerdown* pointerdown* pointerdown* pointerdown* pointermove* pointerup* resize storage unhandledrejection wheel wheel* wheel*
+  document: fullscreenchange fullscreenchange visibilitychange visibilitychange
+  timers: 6, frames: 2
+  listeners of the sound: 1
+  = windows: -; target: -
+
+=== the same content far from the shore
+> the character stands far away
+  world.upsert player 7 {z:900}
+  audio.setSelfPosition(30, 900)
+  = windows: -; target: -
+> server finds {"found":[],"place":0}
+  left by the ebb: a thing at 30 60, the shelf
+  = windows: -; target: -
+> 1500 ms pass
+  http PUT /api/settings tracking
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(885) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: -
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  left by the ebb: the shelf
+  hud notice: error.server_unavailable
+  hud area: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  = windows: -; target: -

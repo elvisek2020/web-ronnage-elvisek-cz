@@ -28,4 +28,6 @@ export * from './modules/chest';
 export * from './modules/marks';
 export * from './modules/encounters';
 export * from './modules/branches';
+export * from './modules/tide'; // P1
+export * from './modules/lamps'; // P3
 export * from './modules/answers';

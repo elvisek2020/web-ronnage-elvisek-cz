@@ -15,6 +15,9 @@ describe('long walk messages (M4.15)', () => {
       expect(isPathMessage({ ...path, route: bad })).toBe(false);
     }
     expect(isPathMessage({ ...path, extended: 1 })).toBe(false);
+    // P1: a current carries the character.
+    expect(isPathMessage({ ...path, ride: true })).toBe(true);
+    expect(isPathMessage({ ...path, ride: 'yes' })).toBe(false);
   });
 
   it('route_ended takes its text from the protocol, never from the wire', () => {

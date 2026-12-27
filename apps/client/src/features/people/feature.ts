@@ -3,7 +3,7 @@
  * beaten ones run off (`render/figures/free-ground.ts`). The figures themselves are drawn by `render/mobs.ts`. R2.4: the creature of the
  * own private fight has words for its moments (`callOfFight`), not by chance.
  */
-import type { MobPerson } from '@ronnage/content-schema';
+import { voiceCallOf } from '@ronnage/content-schema';
 import { defineClientFeature } from '../../host/context';
 import type { MobSnapshot } from '../../net';
 import { renderCatalog } from '../../render/assets/catalog';
@@ -16,9 +16,10 @@ import {
 } from '../../render/figures/free-ground';
 import { figureRulesOf } from '../../render/figures/figure-rules';
 import { mobPersonOf } from '../../render/figures/mob-person';
+import { mobTenantOf } from '../../render/figures/mob-tenant';
 import { ShoutBubbles } from '../../render/shout-bubbles';
 import { bakedVoiceCatalog } from '../../voice/catalog';
-import { callOfFight, Shouts, type Shout } from '../../voice/shouts';
+import { callOfFight, Shouts, type Calls, type Shout } from '../../voice/shouts';
 import type { OwnEncounter } from '../../encounters/encounter-store';
 import { ENCOUNTERS } from '../encounters/public';
 import { FIGHTS } from '../fights/public';
@@ -29,11 +30,22 @@ const LATE_MS = 500;
 /** R2.4: so long after it was called the creature of a private fight speaks (ms). */
 const FIRST_WORD_MS = 1_600;
 
-interface Seen {
-  readonly person: MobPerson;
-  fights: boolean;
-  dead: boolean;
+/** Who has something to say: a person, or (P2) a creature that lives in something. `smokes` = beaten, it is gone in smoke. */
+interface Speaker {
+  readonly calls: Calls;
+  readonly fades: boolean;
+  readonly smokes: boolean;
 }
+
+interface Seen {
+  readonly speaker: Speaker;
+  readonly fights: boolean;
+  readonly dead: boolean;
+  readonly casting: string;
+}
+
+/** The Bdělí go into the fog: nothing hisses. */
+const QUIET_LEAVERS = 'vigil';
 
 export const peopleFeature = defineClientFeature({
   id: 'people',
@@ -43,6 +55,16 @@ export const peopleFeature = defineClientFeature({
     if (Object.keys(catalog?.people ?? {}).length === 0) return {};
     const calls = bakedVoiceCatalog()?.calls;
     const shouts = calls && new Shouts({ ...calls, random: Math.random });
+    const speakerOf = (templateId: string): Speaker | null => {
+      const person = mobPersonOf(catalog, templateId);
+      if (person) {
+        const voice = voiceCallOf(person.calls?.fight[0]?.text_key ?? '')?.voice;
+        const smokes = person.defeat === 'flee' && voice !== QUIET_LEAVERS;
+        return { calls: person.calls, fades: person.defeat === 'fade', smokes };
+      }
+      const calls = mobTenantOf(catalog, templateId)?.calls;
+      return calls ? { calls, fades: false, smokes: false } : null;
+    };
     const height = figureRulesOf(catalog).character_height_m;
     const seen = new Map<number, Seen>();
     const bubbles =
@@ -112,8 +134,8 @@ export const peopleFeature = defineClientFeature({
       if (own?.mob === id) sayAt('broken', own);
     });
     /** The clips of a voice are asked for before the first word, or it would come too late. */
-    const prepare = (person: MobPerson, metres: number) => {
-      const clips = shouts?.clipsOf(person.calls) ?? [];
+    const prepare = (words: Calls, metres: number) => {
+      const clips = shouts?.clipsOf(words) ?? [];
       const [first] = clips;
       if (!calls || first === undefined || first === ready || talking) return;
       if (metres > calls.rules.radius_m * 1.5) return;
@@ -134,24 +156,27 @@ export const peopleFeature = defineClientFeature({
       bodyChanged(body) {
         if (!('templateId' in body)) return;
         const before = seen.get(body.id);
-        const person = before?.person ?? mobPersonOf(catalog, body.templateId);
-        if (!person) return;
-        const now = { person, fights: body.targetId !== 0, dead: body.dead };
+        const speaker = before?.speaker ?? speakerOf(body.templateId);
+        if (!speaker) return;
+        const { dead, casting } = body;
+        const now = { speaker, fights: body.targetId !== 0, dead, casting };
         seen.set(body.id, now);
         const nowMs = performance.now();
-        if (!before && person.defeat === 'fade') prepare(person, metresTo(body));
+        if (!before && speaker.fades) prepare(speaker.calls, metresTo(body));
         const { flight } = catalog?.visuals.characters.people ?? {};
-        if (before && !before.dead && now.dead && person.defeat === 'flee' && flight)
+        if (before && !before.dead && now.dead && speaker.smokes && flight)
           smokes.push({ x: body.x, z: body.z, atMs: nowMs + smokeAtS(flight) * 1000 });
         // Whoever comes into sight in the middle of a fight has said it already.
         if (!before || !shouts) return;
         const metres = metresTo(body);
-        prepare(person, metres);
-        if (person.defeat === 'fade') return;
+        prepare(speaker.calls, metres);
+        if (speaker.fades) return;
         if (now.dead && !before.dead) {
-          say(body.id, shouts.flees(person.calls, metres, nowMs, talking));
+          say(body.id, shouts.flees(speaker.calls, metres, nowMs, talking));
         } else if (now.fights && !before.fights && !now.dead)
-          say(body.id, shouts.finds(person.calls, metres, nowMs, talking));
+          say(body.id, shouts.finds(speaker.calls, metres, nowMs, talking));
+        else if (now.casting !== '' && now.casting !== before.casting && !now.dead)
+          say(body.id, shouts.casts(speaker.calls, now.casting, metres, nowMs, talking));
       },
       bodyGone(id) {
         seen.delete(id);

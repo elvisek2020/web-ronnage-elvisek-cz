@@ -84,6 +84,7 @@ import { WalkPlanSchema } from './walks';
  * `npc.chest`, `npc.route` of a placement, the dialogue option `chest`, the condition `at_stop`, two roles.
  * R2.4 adds only optional things: parts `encounters` and `sets`, `zone.portals`, `damage.hp_share`, `ground.at: near`, the quest
  * objective `encounter`.
+ * P1 (ADR 0095) adds only optional things: `zone.tide`, `balance.tide`, `map.tide`, `portal.look`, two ground types and a biome.
  */
 export const CONTENT_FORMAT_VERSION = 13;
 

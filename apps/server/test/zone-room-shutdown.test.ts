@@ -92,5 +92,5 @@ describe('ZoneRoom graceful shutdown (SIGTERM)', () => {
     expect(
       await counterValue(harness.deps.metrics.maintenanceNotices, { kind: 'restarting' }),
     ).toBe(1);
-  }, 15_000);
+  });
 });

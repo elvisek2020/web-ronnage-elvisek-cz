@@ -31,3 +31,9 @@ export * from './ground-marks';
 export * from './gear-sets';
 // R3 (ADR 0093)
 export * from './branches';
+// P1 (ADR 0095): the sea comes and goes
+export * from './tide';
+export * from './tide-lines';
+// P2 to P5 (docs/milestones/T2.md)
+export * from './tide-moments';
+export * from './tenants';

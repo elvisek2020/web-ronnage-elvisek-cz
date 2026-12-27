@@ -10,12 +10,13 @@ import { z } from 'zod';
 import type { GameModule } from '../../core';
 import './events';
 import { restoreCommand } from './commands';
-import { Discoveries, DiscoveryEntered, DiscoveryUnknown } from './components';
+import { Discoveries, DiscoveryEntered, DiscoveryUnknown, Finds } from './components';
 import { subscribeDiscovery } from './subscriptions';
 import { scanSystem } from './systems';
 
 export { Discoveries } from './components';
-export { discoveriesOf, hasDiscoveredWaystone } from './api';
+export { addFind, discoveriesOf, findsOf, hasDiscoveredWaystone } from './api';
+export { areFindsKnown, findPlaceOfDay, openFindOf, type OpenFind } from './finds';
 export {
   DISCOVERY_COMMANDS,
   DISCOVERY_ERRORS,
@@ -24,6 +25,7 @@ export {
   type DiscoveryRestorePayload,
   type DiscoveryState,
   type SimDiscoveryKind,
+  type StoredFind,
 } from './types';
 
 export const discoveryModule: GameModule = {
@@ -34,7 +36,7 @@ export const discoveryModule: GameModule = {
     // `world` is optional: without it the scan does nothing.
     balance: z.looseObject({ world: BalanceSchema.shape.world }),
   },
-  components: [Discoveries, DiscoveryEntered, DiscoveryUnknown],
+  components: [Discoveries, DiscoveryEntered, DiscoveryUnknown, Finds],
   commands: [restoreCommand],
   systems: [scanSystem],
   subscribe: subscribeDiscovery,

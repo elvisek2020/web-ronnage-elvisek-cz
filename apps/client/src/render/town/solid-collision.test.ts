@@ -153,5 +153,5 @@ describe.skipIf(!existsSync(BUNDLE_URL))('the town on the real map (walkability 
     }
     expect(solid).toBeGreaterThan(2500);
     expect(open / solid, `${open} of ${solid} solid cells are walkable`).toBeLessThan(0.08);
-  }, 60_000);
+  });
 });

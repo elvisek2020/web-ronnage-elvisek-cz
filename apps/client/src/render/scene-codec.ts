@@ -8,7 +8,7 @@
  * Used by vite.config.ts at build time (encoding, Node) and by `zone-scenes.ts` /
  * `zone-collision.ts` in the browser (decoding). Pure: no Node or DOM APIs, only type imports.
  */
-import type { BiomeGrid, GroundGrid, ZoneScene } from '@ronnage/content-schema';
+import type { BiomeGrid, GroundGrid, TideGrid, ZoneScene } from '@ronnage/content-schema';
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 const LOOKUP = (() => {
@@ -116,9 +116,11 @@ export function unpackRuns(packed: string): number[] {
 type PackedGrid<T extends { runs: number[] }> = Omit<T, 'runs'> & { runs: string };
 
 /** A `ZoneScene` with its run arrays packed (shape of one `virtual:ronnage-zone-scenes` entry). */
-export type PackedZoneScene = Omit<ZoneScene, 'ground' | 'biome'> & {
+export type PackedZoneScene = Omit<ZoneScene, 'ground' | 'biome' | 'tide'> & {
   ground: PackedGrid<GroundGrid>;
   biome?: PackedGrid<BiomeGrid>;
+  /** P1: the layer of the tide, both of its run arrays packed. */
+  tide?: PackedGrid<Omit<TideGrid, 'rise'>> & { rise: PackedGrid<TideGrid['rise']> };
 };
 
 /** One `virtual:ronnage-zone-collision` entry: the zone's nav grid with packed blocked runs. */
@@ -132,20 +134,31 @@ export interface PackedZoneCollision {
   blockedRuns: string;
 }
 
+const packGrid = <T extends { runs: number[] }>(grid: T) => ({
+  ...grid,
+  runs: packRuns(grid.runs),
+});
+const unpackGrid = <T extends { runs: string }>(grid: T) => ({
+  ...grid,
+  runs: unpackRuns(grid.runs),
+});
+
 export function packZoneScene(scene: ZoneScene): PackedZoneScene {
-  const { ground, biome, ...rest } = scene;
+  const { ground, biome, tide, ...rest } = scene;
   return {
     ...rest,
-    ground: { ...ground, runs: packRuns(ground.runs) },
-    ...(biome ? { biome: { ...biome, runs: packRuns(biome.runs) } } : {}),
+    ground: packGrid(ground),
+    ...(biome ? { biome: packGrid(biome) } : {}),
+    ...(tide ? { tide: { ...packGrid(tide), rise: packGrid(tide.rise) } } : {}),
   };
 }
 
 export function unpackZoneScene(packed: PackedZoneScene): ZoneScene {
-  const { ground, biome, ...rest } = packed;
+  const { ground, biome, tide, ...rest } = packed;
   return {
     ...rest,
-    ground: { ...ground, runs: unpackRuns(ground.runs) },
-    ...(biome ? { biome: { ...biome, runs: unpackRuns(biome.runs) } } : {}),
+    ground: unpackGrid(ground),
+    ...(biome ? { biome: unpackGrid(biome) } : {}),
+    ...(tide ? { tide: { ...unpackGrid(tide), rise: unpackGrid(tide.rise) } } : {}),
   };
 }

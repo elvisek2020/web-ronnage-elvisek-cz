@@ -120,5 +120,5 @@ describe.skipIf(!url)('graceful shutdown with PostgreSQL', () => {
     expect(player.log.all<ServerNoticeMessage>('server_notice').at(-1)).toMatchObject({
       kind: 'restarting',
     });
-  }, 30_000);
+  });
 });

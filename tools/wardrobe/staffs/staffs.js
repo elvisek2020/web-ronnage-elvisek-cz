@@ -1,7 +1,7 @@
 // The twelve staffs. y = 0 is the fist, the foot stands at FOOT, heads are built as on the icon (front = +Z) and turned outwards by `turn`.
 import { clamp, mix, rad, rnd, V } from './mesh.js';
 
-const FOOT = -0.87;
+export const FOOT = -0.87;
 const lerpList = (list, y) => {
   let i = 1;
   while (i < list.length - 1 && list[i][0] < y) i += 1;
@@ -9,7 +9,7 @@ const lerpList = (list, y) => {
   return mix(a[1], b[1], clamp((y - a[0]) / (b[0] - a[0])));
 };
 /** Place in a cell for height y, the picture running to and fro. `per` = metres of one picture. */
-const pingpong = (y, per, from = 0) => {
+export const pingpong = (y, per, from = 0) => {
   const f = ((((y - from) / per) % 2) + 2) % 2;
   return f > 1 ? 2 - f : f;
 };
@@ -17,7 +17,7 @@ const pingpong = (y, per, from = 0) => {
  * The stick from y0 to y1: `radius` = [[y, r], ...]; `knots` = rings between the turns of the picture; `twist` turns a metre with `lobes` strands;
  * `rough` = how far the bark leaves the circle; `sway` = metres it leaves the line.
  */
-function stick(
+export function stick(
   s,
   cell,
   y0,

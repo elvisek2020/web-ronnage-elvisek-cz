@@ -8,7 +8,7 @@
  * in, unless it was cached or the world is covered (same rules as `character-figure.ts`).
  */
 import type { CreatureClip } from '@ronnage/content-schema';
-import { type AnimationClip, Box3, Color, Group, type Material, Mesh } from 'three';
+import { type AnimationClip, Box3, Color, Group, type Material, Mesh, SkinnedMesh } from 'three';
 import {
   cloneModel,
   disposeClone,
@@ -64,6 +64,8 @@ interface CreatureModelInstance {
   readonly animator: Animator;
   readonly fx: EntityFx;
   readonly meshCount: number;
+  /** The one skinned mesh it is made of, null = it has more or none. */
+  readonly skin: SkinnedMesh | null;
 }
 
 export interface CreatureFigureOptions {
@@ -76,6 +78,8 @@ export interface CreatureFigureOptions {
    * ground speed, like `run` does; without it a creature walks at the one speed of its clip.
    */
   readonly walkClipMps?: number;
+  /** Once for every body of a fresh model, before it is drawn. */
+  readonly prepareSkin?: (skin: SkinnedMesh) => void;
 }
 
 export class CreatureFigure {
@@ -143,6 +147,11 @@ export class CreatureFigure {
 
   get meshCount(): number {
     return this.instance ? this.instance.meshCount : this.procedural.materials.length;
+  }
+
+  /** The body of the model when it is one skinned mesh and wholly there (not fading in), else null. */
+  get skin(): SkinnedMesh | null {
+    return this.instance && !this.instance.fx.appearing ? this.instance.skin : null;
   }
 
   setModels(enabled: boolean): void {
@@ -271,9 +280,12 @@ export class CreatureFigure {
     const materials: Material[] = [];
     const tint = visual.tint ? paletteColor(this.color) : null;
     let meshCount = 0;
+    let skin: SkinnedMesh | null = null;
     object.traverse((node) => {
       if (!(node instanceof Mesh)) return;
       meshCount += 1;
+      skin = meshCount === 1 && node instanceof SkinnedMesh ? node : null;
+      if (node instanceof SkinnedMesh) this.options.prepareSkin?.(node as SkinnedMesh);
       node.castShadow = true;
       node.receiveShadow = false;
       const mesh = node as Mesh;
@@ -290,7 +302,7 @@ export class CreatureFigure {
     });
     const fx = new EntityFx(object, materials, { fade: true, motion: false });
     fx.setDead(this.dead, 0, this.proceduralFx.deadSinceMs);
-    this.instance = { object, materials, animator, fx, meshCount };
+    this.instance = { object, materials, animator, fx, meshCount, skin };
     this.root.add(object);
     // Fixed culling sphere in mob-scale-1 metres (covers the body lying on its side).
     setCullingSphere(

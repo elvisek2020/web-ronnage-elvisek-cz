@@ -302,3 +302,13 @@ Testy: `skills/fights.test.ts`.
 | `setExposed(ctx, entity, factor, ms)`    | po tu dobu ji každá rána bolí `factor`×, i jed (komponenta `vitals.exposed`, `exposedDamage`). Počítá se v `lethalHit`, tedy dřív než štít |
 | `shieldHoldOf(ctx, entity)`              | R3: kdo a čím dal štít, do kterého se smí udeřit celá plocha (`Shield.holds`, pátý parametr `setShield`); ví o něm jen `skills`            |
 | `holdRegen(ctx, entity, ms)`             | po tu dobu se neregeneruje, ať v boji je, nebo není; delší pauzu nikdy nezkrátí                                                            |
+
+## Čím víc jich bojuje, tím míň rána vezme (P3)
+
+- **`registerDamageFactor(world, (target) => number)`** (`factor.ts`): modul nad `vitals` řekne ze svého `subscribe`, čím se rána do tohoto cíle násobí. Víc důvodů se násobí mezi sebou, na ničem nezáleží pořadí a nikdo netahá náhodu.
+- **`takenDamage(ctx, entity, amount)`** = `exposedDamage` a pak tyto důvody: celé číslo, žádná rána se nezmění na 0. Ptají se jí `lethalHit` (údery, dovednosti, plochy) a tik jedu, tedy každý, kdo ránu hlásí **před** `applyDamage`. Samo `applyDamage` už nic nedělí:
+  číslo nad hlavou, podíl na kořisti, body události i zásluha jsou tak vždy to, co se opravdu vzalo. Kdo přidá další zdroj ran do tvorů, zeptá se jí také.
+- Jediný důvod dnes dává `progression` (`fighters.ts`, `mob.fighters`): ÷ `fightersFactorOf(…)`. Počítá se hráč (ne bot), který tvora zranil v posledních `within_s`, žije a je do `within_m`; nejsilnější je zdarma, každý další přidá podíl podle úrovně, nejvýš `max`
+  lidí. Paměť je komponenta `progression.fighters` na tvorovi a zmizí s ním. První rána nového spolubojovníka se ještě nepočítá.
+
+Test `progression/fighters.test.ts`.

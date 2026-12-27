@@ -1,0 +1,267 @@
+/*
+ * P1 (docs/modules/client-finds.md): the card „Moře ti něco nechalo“ and the window of the shelf in Brodec. Lengths are local HUD px; the window
+ * stands where „Síň slávy“ stands (ui/fame/fame.css), the card in the lane of the big moments (ui/quests/quest-hud.css) and never over one of them.
+ */
+.find-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.find-art > path {
+  stroke: #17130c;
+  stroke-width: 1.1;
+  stroke-linejoin: round;
+}
+.find-art__body {
+  fill: #b98650;
+}
+.find-art__dark {
+  fill: #7d5a3a;
+}
+.find-art__light {
+  fill: #f1e6cd;
+}
+.find-art__red {
+  fill: #c03d31;
+}
+.find-art__glass {
+  fill: #7fb8a4;
+}
+.find-art__metal {
+  fill: #cfc7ae;
+}
+
+/* --- the card ------------------------------------------------------------------------------------- */
+.find-lane {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  container: find-lane / size;
+  pointer-events: none;
+}
+.find-lane:empty {
+  display: none;
+}
+.screen--world[data-quest-moment] .find-lane {
+  visibility: hidden;
+}
+.screen--world:has(.find-card) :is(.hud__events, .hud__target) {
+  opacity: 0;
+}
+.find-card {
+  position: absolute;
+  top: 46px;
+  right: 0;
+  left: 0;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(100% - 420px, 560px);
+  margin: 0 auto;
+  padding: 10px 44px 12px 38px;
+  color: var(--rl-fg);
+  font: 400 15px / 1.35 var(--rl-text);
+  font-variant-numeric: lining-nums;
+  border: 1px solid;
+  border-width: 1px 0;
+  border-image: linear-gradient(90deg, transparent, #7fb0a8 20% 80%, transparent) 1;
+  background: linear-gradient(90deg, transparent, rgb(8 14 16 / 92%) 9% 91%, transparent);
+  animation: find-card-in 0.45s var(--rl-ease) both;
+}
+.find-card__art {
+  flex: none;
+  width: 68px;
+  height: 68px;
+}
+.find-card__text {
+  min-width: 0;
+}
+.find-card__text > * {
+  margin: 0;
+}
+.find-card h2 {
+  color: #ffe9c4;
+  font: 600 1.3em / 1.2 var(--rl-head);
+}
+.find-card__eyebrow {
+  color: #a5dcd2;
+  font-weight: 700;
+}
+.find-card__desc {
+  margin-top: 3px;
+}
+.find-card__count {
+  margin-top: 3px;
+  color: var(--rl-fg-2);
+  font-size: 0.93em;
+}
+@container find-lane (max-width: 900px) {
+  .find-card {
+    max-width: calc(100% - 300px);
+    font-size: 14px;
+  }
+  .find-card__art {
+    width: 52px;
+    height: 52px;
+  }
+}
+@keyframes find-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .find-card {
+    animation: none;
+  }
+}
+
+/* --- the shelf ------------------------------------------------------------------------------------- */
+.rl-frame.find-shelf {
+  top: 6px;
+  right: 208px;
+  bottom: 6px;
+  left: auto;
+  width: min(100cqw - 216px, 520px);
+  height: fit-content;
+  max-height: calc(100% - 12px);
+  margin: auto 0 0;
+  row-gap: 10px;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+}
+@container rl-room (min-width: 1500px) and (min-height: 780px) {
+  .rl-frame.find-shelf {
+    top: 12px;
+    bottom: 12px;
+    width: 620px;
+  }
+}
+@container rl-room (max-width: 1000px) {
+  .rl-frame.find-shelf {
+    right: 6px;
+    bottom: 4px;
+    width: min(100cqw - 12px, 500px);
+  }
+}
+.find-shelf__head {
+  display: flex;
+  gap: 1em;
+  align-items: flex-start;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 0 0 0.2em 1.2em;
+}
+.find-shelf__head > div {
+  min-width: 0;
+}
+.find-grid {
+  display: grid;
+  gap: 6px;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+/* Every row stands on a board. */
+.find-niche {
+  display: grid;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 84px;
+  padding: 7px 6px 9px;
+  border: 1px solid #3b2d1b;
+  border-bottom: 5px solid #8b6a3f;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(#1d1811, #2c2317);
+  cursor: pointer;
+  place-items: center;
+}
+.find-niche > .find-art {
+  width: 56px;
+  height: 56px;
+}
+/* All four rows without scrolling: a laptop and the iPad of 11 inches, then the lowest windows. */
+@container rl-room (max-height: 640px) {
+  .find-niche {
+    height: 64px;
+    padding: 5px 6px 6px;
+  }
+  .find-niche > .find-art {
+    width: 44px;
+    height: 44px;
+  }
+  .find-shelf__words {
+    min-height: 4.6em;
+  }
+}
+@container rl-room (max-height: 520px) {
+  .find-niche {
+    height: 48px;
+    padding: 2px 6px 3px;
+  }
+  .find-niche > .find-art {
+    width: 36px;
+    height: 36px;
+  }
+}
+.find-niche.is-empty {
+  background: #15120d;
+  border-bottom-color: #56452d;
+}
+.find-niche.is-empty::before {
+  width: 26px;
+  height: 5px;
+  border-radius: 50%;
+  background: #2b2419;
+  content: '';
+  align-self: end;
+}
+.find-niche[aria-pressed='true'] {
+  border-color: var(--rl-bronze-hi);
+  border-bottom-color: #c29a4f;
+  background: linear-gradient(#2b2416, #45371f);
+}
+.find-niche:hover:not([aria-pressed='true']) {
+  border-color: #7d633a;
+}
+.find-niche:focus-visible {
+  outline: 2px solid #ffe9ad;
+  outline-offset: 1px;
+}
+.find-shelf__paper > .rl-paper__body {
+  padding: 1em 1.3em 0.8em;
+}
+.find-shelf__words {
+  min-height: 5.6em;
+}
+.find-shelf__words > * {
+  margin: 0;
+}
+.find-shelf__words > h3 {
+  color: var(--rl-ink);
+  font: 600 1.15em / 1.25 var(--rl-head);
+}
+.find-shelf__words > p {
+  margin-top: 0.3em;
+  color: var(--rl-ink);
+}
+.find-shelf__foot {
+  display: flex;
+  gap: 1em;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 0.6em;
+  padding-top: 0.5em;
+  color: var(--rl-ink-2);
+  border-top: 1px solid var(--rl-ink-line);
+}
+.find-shelf__line {
+  margin: 0;
+}
+.find-shelf__count {
+  flex: none;
+}

@@ -404,7 +404,8 @@ bundle, testy) klient vypadá jako v M4.3.
   a materiál střechy (`props:glb:house:roof:<i>`). `roofsToFade` (bez alokací, test úsečky
   kamera → bod sledování zvednutý o 1 m proti kvádru střechy s poloměrem 0,5 m, plus půdorys)
   vybere střechy, které se za 0,25 s ztlumí na průhlednost 0,2 (`stepOpacity`); ztlumená střecha
-  je `transparent` s vypnutým `depthWrite` a dál vrhá stín. Jen vzhled GLB, procedurální domy
+  je `transparent` s vypnutým `depthWrite` a dál vrhá stín. Pod ní je vidět strop: zeď končí o 1 cm výš než
+  trámy pod okapem (`WALL_LID_M` v `house-model.ts`), ve stejné výšce se obě plochy praly o každý bod a blikaly. Jen vzhled GLB, procedurální domy
   na `low` jsou sloučené a neztlumují se, proto má `low` `roofFade: false`.
 - **LOD stromů** (`treeLodDistanceM`): každá dávka (varianta × chunk 32 m) má vzdálené dvojče
   z `far_variants` se stejnými maticemi a barvami; chunk přepne na vzdálené dál než L + 4 m
@@ -787,7 +788,8 @@ po `calmAfterS` (3 s) stačí `calmFps` 30 snímků, se „Šetřit baterii“ 1
 - **Pod nabídkou, panelem a vedle velkého okna** stačí `coveredFps` 30 hned, i když postava jde nebo hráč kliká; v boji a 3 s po něm nikdy. Které okno to je, funkce neví
   (`Windows.largeOpen`, `ready()`). Atlas má dál vlastní pravidlo (`world-occlusion.ts`, svět 5 snímků, mapa naplno).
 - Mění se jen takt. Voda, oheň i mraky se počítají z času. `DynamicResolution` v klidu neměří (`hold`), „Monitor výkonu“ píše „klid: 30 FPS“ a nejhorší snímky nečervená.
-- Takt má dva hlasy, nižší platí: nastavení (`setFrameCap`) a klid (`easeFrames`, volá ho jen tato funkce). Nová věc, na které je pomalejší obraz vidět, patří do `calm.ts`.
+- Takt má dva hlasy, nižší platí: nastavení (`setFrameCap`) a klid (`easeFrames`, volá ho jen tato funkce). Nová věc, na které je pomalejší obraz vidět, patří do `calm.ts`;
+  funkce, která ukazuje něco běžícího, zatímco postava jen stojí, si plný počet vezme sama: `ctx.find(PACE)?.keep(ms)` (`features/calm/public.ts`, dnes kruh před svezením proudem).
 
 ## Zvuk
 
@@ -828,6 +830,7 @@ po `calmAfterS` (3 s) stačí `calmFps` 30 snímků, se „Šetřit baterii“ 1
   R2.1: `skills` v `content/audio.yaml` říká, jak zní která dovednost: `hit` místo obyčejného zásahu (jednou za rozmach, i když zasáhne víc tvorů),
   `lay` když se objeví její plocha nebo past, `land` když udeří, `gain` když se zavře vlastní štít (`GameAudio.skillSound`, na místě tlumené jako rána).
   `cast_broken` hraje `soundAt`, ránu, kterou celou vzal štít, `absorb`.
+  P1: `setSurf(podíl | null)` mění hlasitost smyčky přístavu podle vody a `seaTone(bell|clank|creak, místo)` hraje zvon, řetěz a loď spočítané v kódu (`audio/sea-tones.ts`, bez souborů, [client-tide.md](client-tide.md#zvuky)).
   M6.1: `quest_accept|progress|complete|chapter`; `levelUp()` čeká na konec melodie splněného úkolu.
   UI: klik, najetí na velké položky nabídky, otevření a zavření nabídky; `level_up`,
   `player_death`.

@@ -228,9 +228,14 @@ export class CameraRig {
 
   /** Positive steps zoom out, negative zoom in; each step scales the distance by 10 %. */
   zoom(steps: number): void {
-    if (!Number.isFinite(steps)) return;
+    if (Number.isFinite(steps)) this.zoomBy(1.1 ** steps);
+  }
+
+  /** The distance times `factor`, within the limits (two fingers: `input/pinch.ts`). */
+  zoomBy(factor: number): void {
+    if (!Number.isFinite(factor)) return;
     const { minDistance, maxDistance } = this.options;
-    this.distance = MathUtils.clamp(this.distance * 1.1 ** steps, minDistance, maxDistance);
+    this.distance = MathUtils.clamp(this.distance * factor, minDistance, maxDistance);
   }
 
   /** Turns the view by `radians` (positive = counter-clockwise seen from above), any amount. */

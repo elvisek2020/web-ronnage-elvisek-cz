@@ -9,6 +9,17 @@ error.encounter_too_far: Postav se blíž k ohništi.
 error.encounter_running: Tvůj souboj už začal.
 error.encounter_not_needed: Oheň jen tiše praská. Teď od tebe nic nechce.
 error.encounter_busy: Oheň si právě povídá s jinými. Zkus to za chvilku.
+# The same refusals at a cabin in the sand and at a stone (`encounter.object.model`, docs/milestones/T2.md §3.7); what is missing here is said as above.
+error.encounter_unknown.crab_cabin: Tady žádná kajuta není.
+error.encounter_in_combat.crab_cabin: Uprostřed boje se neklepe. Počkej, až boj utichne.
+error.encounter_too_far.crab_cabin: Postav se blíž ke kajutě.
+error.encounter_not_needed.crab_cabin: Nikdo neotvírá. Asi tu zrovna nikdo nebydlí.
+error.encounter_busy.crab_cabin: Je tu fronta nájemníků. Zkus to za chvilku.
+error.encounter_unknown.word_stone: Tenhle kámen tu není.
+error.encounter_in_combat.word_stone: Uprostřed boje kámen neuslyšíš. Počkej, až boj utichne.
+error.encounter_too_far.word_stone: Postav se blíž ke kameni.
+error.encounter_not_needed.word_stone: Kámen mlčí. Teď od tebe nic nechce.
+error.encounter_busy.word_stone: Kámen právě poslouchá jiné. Zkus to za chvilku.
 # What the guardian says, exactly as it was recorded (docs/milestones/R2.md, part „R2.4“): a changed word needs a new recording.
 mob_call.ember_guardian.call1: Ještě jedno poleno.
 mob_call.ember_guardian.call2: Kdo je tam dole?

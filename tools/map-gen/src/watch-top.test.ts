@@ -40,7 +40,7 @@ beforeAll(async () => {
   if (!result.ok) throw new Error(JSON.stringify(result.issues.slice(0, 5)));
   content = result.bundle;
   zone = content.zones['zone.greenhollow']!;
-}, 120_000);
+});
 
 const metres = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -226,7 +226,9 @@ describe('the old land around it', () => {
 describe('the portals of Černá Hláska', () => {
   it('lead where the generator opened the land, with free ground around both ends', () => {
     const { canvas } = generated;
-    expect(zone.portals?.map(({ id }) => id)).toEqual(['hlaska_up', 'hlaska_down']);
+    // The boats of P1 are the other two (./tide.test.ts).
+    const arches = zone.portals?.filter(({ look }) => look !== 'boat').map(({ id }) => id);
+    expect(arches).toEqual(['hlaska_up', 'hlaska_down']);
     const [up, down] = zone.portals as [Portal, Portal];
     expect(up.at).toEqual(SLEEPING_ARCH.at);
     expect(down.at).toEqual(WATCH_TOP.arch);

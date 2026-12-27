@@ -1,0 +1,53 @@
+# P2 (docs/milestones/T2.md §3.1): twin of mob.vigil_lamplighter for the chain `event.high_water` only: weaker, no drop table, a part of the XP.
+# Numbers of the design (ladder of docs/world/greenhollow-world.md §9.3); lane CREATURES tunes them, sim-runner says whether they are right.
+id: mob.flood_lamplighter
+name_key: mob.flood_lamplighter.name
+level: 20
+appearance:
+  model: person
+  color: '#b9b2a4'
+  person:
+    class: class.warden
+    body: sturdy
+    hair: short
+    hair_color: ash
+    skin_color: '#a89a8c'
+    worn: { chest: item.quilted_vest, legs: item.wool_trousers, feet: item.worn_boots }
+    weapon: asset.weapon_cudgel
+    scarf: '#d9d2c2'
+    defeat: flee
+    calls:
+      {
+        fight:
+          [
+            { text_key: mob_call.vigil.call1 },
+            { text_key: mob_call.vigil.call2 },
+            { text_key: mob_call.vigil.call3 },
+          ],
+        flee: { text_key: mob_call.vigil.flee },
+      }
+stats:
+  {
+    hp: 521,
+    mp: 0,
+    patk: 42,
+    pdef: 41,
+    matk: 42,
+    mdef: 33,
+    atk_speed: 0.9,
+    move_speed: 4.6,
+    attack_range: 2.0,
+  }
+ai:
+  {
+    type: aggressive,
+    aggro_range: 7,
+    leash_range: 30,
+    pack_call: { radius_m: 6, band: vigil_raiders },
+    wander_m: 1.5,
+    skill_gap_s: 6,
+  }
+xp: 485
+sp: 40
+respawn_s: 60
+skills: [skill.vigil_beam]

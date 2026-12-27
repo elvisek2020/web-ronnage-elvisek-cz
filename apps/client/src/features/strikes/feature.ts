@@ -4,11 +4,10 @@
  * are earlier (`features/combat`).
  */
 import { defineClientFeature } from '../../host/context';
+import { bakedEncounterGuide } from '../../encounters/encounter-guide';
 import { on } from '../../host/messages';
 import { toLevelUp } from '../../net/progress-messages';
-import { renderCatalog } from '../../render/assets/catalog';
 import { floatingTextsFor } from '../../render/combat-fx';
-import { goesHow } from '../../render/figures/mob-person';
 import { skillOf } from '../../skills/catalog';
 import { MOVE_NOTICE_MS } from '../../ui';
 import { BURNS } from '../hazards/public';
@@ -20,6 +19,7 @@ export const strikesFeature = defineClientFeature({
   create({ around, find, me, notice, t, use, world }) {
     const { catalog } = use(SKILLS);
     const burns = find(BURNS);
+    const ownFights = new Set(bakedEncounterGuide().map(({ mob }) => mob));
     /** The notice of a new level stands: the one of the kill in the same tick must not hide it. */
     let levelUpAtMs = Number.NEGATIVE_INFINITY;
     return {
@@ -43,8 +43,8 @@ export const strikesFeature = defineClientFeature({
             }
             if (!event.killed || event.src !== me.id) continue;
             const victim = around.mob(event.dst);
-            // R2.4: somebody who goes out like a fire was let go, not beaten; `features/encounters` says it.
-            if (victim && goesHow(renderCatalog(), victim.templateId) === 'fades') continue;
+            // R2.4: a fight of one's own ends in its own words (`features/encounters`): one notice hides the other.
+            if (victim && ownFights.has(victim.templateId)) continue;
             if (victim && performance.now() - levelUpAtMs >= MOVE_NOTICE_MS)
               notice('ui.combat.you_killed', { name: t(victim.nameKey) });
           }

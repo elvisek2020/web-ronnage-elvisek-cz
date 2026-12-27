@@ -182,5 +182,5 @@ describe.skipIf(!existsSync(BUNDLE))('everybody starts again', () => {
     expect(busiest).toBeLessThanOrEqual(life.beginners!.hunters + 3);
     expect(quietest).toBeGreaterThanOrEqual(7);
     expect(fewestFree).toBeGreaterThan(0.85);
-  }, 60_000);
+  });
 });

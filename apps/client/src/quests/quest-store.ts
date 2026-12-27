@@ -42,9 +42,12 @@ import type {
 import {
   targetOfGiver,
   targetOfTask,
+  tidalGoals,
   withEvents,
+  withTide,
   withWalkers,
   type EventPlaceOf,
+  type UnderWater,
 } from './quest-target';
 import type { QuestWords } from './quest-text';
 import { trackedOrder, type QuestTracking } from './quest-tracking';
@@ -86,6 +89,8 @@ export interface GoalView {
     /** It was called and comes within seconds. */
     readonly coming?: true;
   };
+  /** P3: every place that is left lies dry now: they open with the flood. */
+  opensWithFlood?: true;
 }
 
 /** Id of the hand-in among the `steps` (objective ids are single letters). */
@@ -135,6 +140,11 @@ export class QuestLogStore implements QuestStore {
   private readonly called = new Set<string>();
   /** R2.3: where the step of an event runs now. */
   private eventAt: EventPlaceOf = () => null;
+  /** P3: what the sea covers now; without a sea everything `under_water` is shut, as for the server. */
+  private isUnder: UnderWater = () => false;
+  /** Objects of the catalog the sea opens, and which of their points were open when somebody looked last. */
+  private tidal: ReadonlySet<string> = new Set();
+  private openByTide = '';
   private readonly listeners = new Set<() => void>();
   private readonly now: () => number;
   private readonly stopBag: () => void;
@@ -154,7 +164,12 @@ export class QuestLogStore implements QuestStore {
   /** The catalog chunk has loaded (messages that came before are kept). */
   setCatalog(catalog: QuestCatalog | null): void {
     this.catalogValue =
-      catalog && withEvents(withWalkers(catalog, this.words), (eventId) => this.eventAt(eventId));
+      catalog &&
+      withTide(
+        withEvents(withWalkers(catalog, this.words), (eventId) => this.eventAt(eventId)),
+        (at) => this.isUnder(at),
+      );
+    this.tidal = new Set(catalog && tidalGoals(catalog).map(({ object }) => object.id));
     this.readyBefore = null;
     this.changed();
   }
@@ -228,6 +243,32 @@ export class QuestLogStore implements QuestStore {
         .some(({ kind }) => kind === 'event'),
     );
     if (asks) this.changed();
+  }
+
+  /** P3: who knows the sea (`features/tide`). */
+  setSea(isUnder: UnderWater): void {
+    this.isUnder = isUnder;
+    this.lookAtSea();
+  }
+
+  /** P3: the sea goes on by itself and tells nobody: asked a few times a second, everybody hears of it when a wanted place opened or shut. */
+  lookAtSea(): void {
+    if (this.tidal.size === 0) return;
+    const { objects = [] } = this.catalogValue ?? {};
+    const wanted = new Set(
+      [...(this.who()?.active.keys() ?? [])].flatMap((questId) =>
+        this.openObjectives(questId).flatMap((one) =>
+          one.kind === 'use' && this.tidal.has(one.object) ? [one.object] : [],
+        ),
+      ),
+    );
+    const now = objects
+      .filter(({ id }) => wanted.has(id))
+      .map(({ id, points }) => `${id}:${points.map((at) => (this.isUnder(at) ? 1 : 0)).join('')}`)
+      .join();
+    if (now === this.openByTide) return;
+    this.openByTide = now;
+    this.changed();
   }
 
   /** Also for a quest the open log already lists as done (XP paid after a return). */
@@ -339,6 +380,9 @@ export class QuestLogStore implements QuestStore {
             ...(index < stage ? { done: true } : {}),
             later: index > stage,
             ...(index === stage ? this.huntOf(questId, objective.id) : {}),
+            ...(index === stage && this.waitsForFlood(questId, objective.id)
+              ? { opensWithFlood: true as const }
+              : {}),
           })),
     );
   }
@@ -473,6 +517,14 @@ export class QuestLogStore implements QuestStore {
     return { hunt: { kills, after, here: at !== null, ...(coming && { coming }) } };
   }
 
+  /** P3: an open goal whose places are all shut. */
+  private waitsForFlood(questId: string, objectiveId: string): boolean {
+    const goal = this.openObjects().find(
+      (one) => one.questId === questId && one.objectiveId === objectiveId,
+    );
+    return goal !== undefined && this.tidal.has(goal.objectId) && goal.points.length === 0;
+  }
+
   private noteCalled(questId: string, entry: QuestUpdateMessage['entry']): void {
     for (const { mobId } of Object.values(this.catalogValue?.hunts?.[questId] ?? {})) {
       if (entry?.coming) this.called.add(mobId);
@@ -540,7 +592,9 @@ export class QuestLogStore implements QuestStore {
             model: object.model,
             label: this.words.objective(questId, objective),
             points: object.points.flatMap(({ x, z }, index) =>
-              used.includes(index) ? [] : [{ x, z, index }],
+              used.includes(index) || (object.under_water && !this.isUnder({ x, z }))
+                ? []
+                : [{ x, z, index }],
             ),
           },
         ];

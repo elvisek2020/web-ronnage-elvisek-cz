@@ -262,7 +262,9 @@ error.banned` (fatal for the client, no retry).
   kicked clients, during shutdown or with window 0); `onReconnect` rebinds the client, re-sends
   `self` and counts `ronnage_zone_reconnects_total`; an expired window despawns and saves with
   trigger `leave`. Saves of one character are serialised (`rooms/character-saver.ts`), so autosave
-  → leave chains versions without gaps; a `version_conflict` is logged and counted, never retried.
+  → leave chains versions without gaps; a `version_conflict` is logged and counted, never retried, with one
+  exception (T2): after a write without an answer (timeout, connection lost after the commit) the row may be one version ahead by that very write, so the
+  save is tried once more with the next version. Before that such a character could not be saved until it left.
   `CharacterSaver.save` resolves with the record version known afterwards.
   **Quick rejoin (M2):** the despawn and the leave save run one tick after `onLeave`. A join of a
   character whose previous entity is still leaving defers its spawn command until
@@ -308,7 +310,8 @@ are in-memory per process (M1.md §3.9); the client IP is `X-Real-IP` from nginx
   - `/api/` → `server:2567/api/` with the path **kept** (`X-Real-IP`, `X-Forwarded-For`,
     `X-Forwarded-Proto`, `Cache-Control: no-store`).
   - `/ws/api/` → 404 (the API must not be reachable a second way through the stripping proxy),
-    likewise `/metrics` and `/ws/metrics`.
+    likewise `/metrics` and `/ws/metrics`, the ones behind `/ws/` in any spelling (`/ws/API/`, `/ws/%61pi/`).
+  - `X-Forwarded-Proto` for the server is `http` or `https` (the first one of a chain), anything else becomes the scheme of nginx.
   - `/health` → `server:2567/health`.
   - The client connects to `` `${location.origin}/ws` `` and calls `` `${location.origin}/api/…` ``.
   - Vite dev on 127.0.0.1:5173 proxies `/ws`, `/api` and `/health` the same way to
@@ -319,7 +322,9 @@ are in-memory per process (M1.md §3.9); the client IP is `X-Real-IP` from nginx
   it on 2567 would expose it publicly as `/ws/metrics` through the prefix-stripping proxy. In
   compose it binds to `METRICS_HOST=server-metrics`, an alias that exists only on `ronnage_obs`,
   so Prometheus scrapes `server-metrics:9464` while the client container (on `ronnage_net`)
-  cannot reach it. Per-type message rate limits are counted in `ronnage_msgs_rate_limited_total`.
+  cannot reach it. Per-type message rate limits are counted in `ronnage_msgs_rate_limited_total`,
+  connections the server ends by itself in `ronnage_connections_cut_total{reason=held_bytes|unconfirmed|unused_frame|not_joined}`
+  (`rooms/connection-guard.ts`, `transport.ts`, `docs/modules/host.md`).
   M1 adds `ronnage_auth_{registrations,logins,refreshes}_total{result}`,
   `ronnage_http_rate_limited_total{route}`, `ronnage_characters_created_total{result}`,
   `ronnage_zone_joins_total{result}`, `ronnage_zone_duplicate_kicks_total`,
@@ -4093,6 +4098,26 @@ Full text: `docs/milestones/R3.md` §4, `docs/modules/branches.md`, ADR 0093. R3
 - `gm_command bots_reset` (admin, audit first): every bot leaves, its character is retired like a deleted one and a new one of level 1 takes its name, look and slot. `bots_life.count` = most characters in the game, people
   and bots together; `gm_bots` carries `people`.
 
+## P1 contracts: the sea that comes and goes (protocol v11 additions, content v13 optional parts, DB migration 0022, settings v8)
+
+Spec, names and owners: [T1.md](milestones/T1.md). Decision: [ADR 0095](adr/0095-the-sea-has-a-clock.md). Module: [tide.md](modules/tide.md). **State: joined (P1.5).** Without a
+`tide` in the zone nothing of this is read, sent or drawn.
+
+- **Protocol (additive, `tide.ts`):** S→C to the owner `tide_carry {carry: {remainingMs, dir} | null}` (on a change and after `self` while it counts), `finds {found, place | null}`, `find_found {id}` (after it is stored; a `find` never comes as `discovery_found`);
+  `path.ride?: true`; `PlayerState.ride` (last field, optional: absent = no). Nothing from the client.
+- **Content (optional):** `zone.tide {sea_m, phases_s, warning_s, current_from_m, reach, gullies, chain?, finds?}`, `balance.tide {wade_from_m, step_mps, carry_after_s, ride_mps, along_deg}` (both or none, and somebody with `npcs[].route`: the time of the world comes with them), `portal.look: arch | boat` (a boat needs a prop `boat` within
+  8 m instead of the arch), ground types `tideflat`, `gully`, biome `tide_flats`. Compiled: `map.tide {cell_size_m, cols, rows, runs, rise {cols, rows, runs}}` (`compileTides`). `FIND_OBJECT_ID` = `tide_find`.
+- **DB (migration `0022_p1_tide_finds`, additive):** `character_discovery.kind` + `find`. An older server takes it for a landmark and drops the unknown id; its hall of fame counts it as a place, the new one does not. The day of a find comes from `discovered_at`.
+- **The way back is not free (T2, tried on 27 December 2026 with both images over one database):** the schema is no trouble, but the content up to 20261227.0700 ends at level 20. A character of 21 to 23 that joins an older server is clamped to 20 with 0 XP and **saved so**; a newer
+  server does not give the levels back. The rows of its quests and its things stay. After the first level 21 repair forwards; if an older image has to run, first write down `id, level, xp` of `character` with `level > 20` and put them back, with the server stopped, before the newer one starts.
+- **Shared:** `tide.ts` (`tideAt`, `seaLevelAt`, `openTideGround`, `floodedKindAt`, `wadeStepOf`, `runFactorOf`, `wadingSpeedMps`), `tide-lines.ts` (`smoothLine`, `openGullies`, `nearestGully`, `chainLinksOf`); `encodeHeightField` of content-schema.
+- **Sim:** module `tide` (system `tide.water`, `pre_update` 19; events `tide.carry_changed`, `tide.ride_changed`; an own clicked way out of the gully within two seconds is let go), `registerGroundPrice` and `ride` of `movement`, `setWadeStep` of `locomotion`, `MovePath.ride`, `addFind`, `findsOf`, `discovery.restore.finds`.
+- **Client:** define `__TIDE_GUIDE__`, features `tide` (token `TIDE`) and `finds`, layer `render/tide`, `WorldView.motion`, `PlayerSnapshot.ride`, `PortalNow.boat`; texts `cs.tide-ui.yaml` (`tide-ui-i18n-keys.ts`).
+- **Finds (P1.4):** the day is the contract day, the place of a day the same for everybody, `quest_use {objectId: 'tide_find'}` with radius and time of `quests.rules`; refusals `not_needed`, `too_far`, `unavailable` (discoveries not loaded). `finds` after every
+  `self` (once the discoveries are known), after a find, when the day changes. Texts `find.<id>.name|desc` (`content:check`, 40 and 180 characters), `ui.finds.*` in `cs.finds.yaml` (`finds-i18n-keys.ts`). Client: `NavHud.setFind`, [client-finds.md](modules/client-finds.md).
+- **Server config:** `WORLD_CLOCK_OFFSET_S` (0, int 0–86 400; tests only): added to the clock `features/walkers` gives the simulation, so sea, day and walkers move together; the contract day does not. With `NODE_ENV=production` refused unless `PUBLIC_BASE_URL` is a loopback
+  address, `docker-compose.prod.yml` pins 0. E2E `tide` (in `game` and `all` after `answers`, before `maintenance`; mail sink and test database) uses it through `RONNAGE_E2E_WORLD_CLOCK_CMD`.
+
 ## Commands
 
 Run everything from the repo root (`P="npx --yes pnpm@12.30.1"`).
@@ -4172,3 +4197,16 @@ Spec `docs/milestones/M6.7.md` (§4 = the frozen contracts), module `docs/module
   `FX_MOMENTS`). `checkEffects`: every name leads somewhere, no look is left over. Absent = nothing is drawn.
 - **Client:** `render/fx/` (`FxStage.play | fly | begin | end | zone`), feature `effects` (hears `combat_events`, reads `effects` and
   `quest_update` after the core). Details: [client-effects.md](modules/client-effects.md).
+
+## T2 contracts: the shoals inhabited (P2 to P5, additive in v11, content format 13)
+
+Spec with every id and field: [`docs/milestones/T2.md`](milestones/T2.md) §3 and §4.
+
+- **S→C `lamps { groups: [{ id, lit: [{ point, leftMs }] }] }`** (`packages/protocol/src/lamps.ts`): every group of `zone.lamps` and which of its lamps burn; to the zone when one is lit or goes out, and after every `self` in a zone that has lamps. Lighting one is `quest_use { objectId: <group> }`.
+  `LAMP_WIRE_LIMITS` equals `LAMP_LIMITS` of the content (`shoals.test.ts`).
+- **Reasons that got a new case, no new words:** `quest_use` of a lamp answers like one of a fire (`not_needed` for a bot, `too_far`, `in_combat`), of a point with `under_water` that lies dry `not_needed`, and a channel the water leaves ends `cancelled`; `npc_interact` with somebody whose `when` does not hold for the character `not_found`. `event_state.remainingMs` of a step with `until` counts to the sea and is sent again when its clock jumps.
+- **Simulation:** `registerDamageFactor`, `takenDamage` (`vitals`), `fightersOf` (`progression`), `seaNowIn`, `isUnderSea` (`spatial`), `placeFor`, `registerQuestsDone`, `endTalkWithNobody` (`npc`), `Planted`, `turnTo` (`movement`), `spawnMobAt … exact`, `StepRun.seaTide`, `Run.repeats` (`events`). Client: `isHere`, `followStories` (`npc/presence.ts`), `QuestLogStore.setSea`, `lookAtSea`, `GoalView.opensWithFlood`.
+- **CLI:** `events status` says when the window of a chain opens (`tideWindows` in `--json`) and reads `WORLD_CLOCK_OFFSET_S`.
+- **Content, all optional:** `zone.spawns[].phase`, `zone.lamps`, `zone.npcs[].when`, `zone.tide.lights`, `mob.fighters`, `mob.appearance.{roof, calls, defeat}`, model `stone`, `encounter.stands`, `item.dye`, `quest object.under_water`, contracts with `kind: use`, `chain.start_tide`, `step.until`, `step.lights`, `aftermath.warning_more_s`.
+  `damage.hp_share` is allowed to encounters and to creatures with `fighters`.
+- **Client defines:** `RenderCatalog.tenants`, `EventStepGuide.{lights, until}`, `EventAftermathGuide.warningMoreMs`, `EncounterGuide.stands`, `NpcGuideEntry.when`, `ItemCatalogEntry.dye`.

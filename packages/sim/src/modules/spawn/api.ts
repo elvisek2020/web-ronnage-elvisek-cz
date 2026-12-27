@@ -31,6 +31,8 @@ export interface SpawnMobAtOptions {
   z: number;
   /** Default: 0. */
   heading?: number;
+  /** P4: exactly there, also on closed ground: it is `Planted` and needs none to walk on. */
+  exact?: true;
 }
 
 /**
@@ -49,7 +51,10 @@ export function spawnMobAt(ctx: SimContext, options: SpawnMobAtOptions): EntityI
     : undefined;
   if (!template) throw new Error(`spawn: unknown mob "${options.templateId}"`);
   const grid = navGridFor(content, options.zoneId);
-  const point = nearestWalkable(grid, options.x, options.z, content.balance.movement.snap_radius_m);
+  const { x, z, exact } = options;
+  const point = exact
+    ? { x, z }
+    : nearestWalkable(grid, x, z, content.balance.movement.snap_radius_m);
   if (!point) return null;
   const heading = options.heading ?? 0;
   const entity = createMobEntity(ctx, template, options.zoneId, LOOSE_SLOT, point, heading);
@@ -101,7 +106,7 @@ export function isSameBand(a: MobTemplate, b: MobTemplate): boolean {
  * that ground (`rareGroundsOf`). It comes where the mob `victim` has just died; on a ground with a strong mob of its own
  * only into the slot that has it as `rare`, so two strong mobs never stand side by side. False (nothing happens) for a mob
  * without a slot, while no such slot is empty or a strong mob lives there, for an unknown template, and while such a mob
- * lives in the zone or was called already.
+ * lives in the zone or was called already, and for the victim of a slot with a phase of the tide.
  */
 export function callRare(
   ctx: SimContext,
@@ -113,7 +118,8 @@ export function callRare(
   const mob = world.exists(victim) ? world.get(victim, Mob) : undefined;
   const { slots } = spawnStateOf(world);
   const own = mob && mob.slot >= 0 ? slots[mob.slot] : undefined;
-  if (!own || !Object.hasOwn(content.mobs, templateId)) return false;
+  // P3: a slot that follows the tide brings its own creature, once a tide.
+  if (!own || own.phase !== null || !Object.hasOwn(content.mobs, templateId)) return false;
   const { zoneId } = own;
   const isStrong = (id: string | null) => {
     const template = id !== null && Object.hasOwn(content.mobs, id) ? content.mobs[id] : undefined;

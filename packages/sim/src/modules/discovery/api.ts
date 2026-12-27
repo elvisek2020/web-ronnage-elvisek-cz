@@ -1,8 +1,9 @@
 import type { ContentBundle } from '@ronnage/content-schema';
-import type { EntityId, World } from '../../core';
+import type { EntityId, SimContext, World } from '../../core';
 import { InZone } from '../spatial';
-import { Discoveries } from './components';
+import { Discoveries, Finds } from './components';
 import type { DiscoveryState } from './types';
+import { insertSorted } from './zone';
 
 /**
  * What the character knows: stored discoveries plus the zone's `known_by_default` stones, ids
@@ -34,4 +35,28 @@ export function hasDiscoveredWaystone(
   id: string,
 ): boolean {
   return discoveriesOf(world, content, entity).waystones.includes(id);
+}
+
+const NO_FINDS: Readonly<Finds> = { ids: [], lastDay: '' };
+
+/** P1: the finds of a character and the day of the last one. Pure read. */
+export function findsOf(world: World, entity: EntityId): Readonly<Finds> {
+  return (world.exists(entity) && world.get(entity, Finds)) || NO_FINDS;
+}
+
+/**
+ * P1: the character has found `id` on `day`: remembered and `discovery.found {kind: 'find', xp: 0}` emitted, which the server stores. False = it
+ * has it already. Which one is next, that there is one a day and where it lies is the business of whoever calls this.
+ */
+export function addFind(
+  { bus, world }: Pick<SimContext, 'bus' | 'world'>,
+  entity: EntityId,
+  id: string,
+  day: string,
+): boolean {
+  const { ids, lastDay } = findsOf(world, entity);
+  if (ids.includes(id)) return false;
+  world.add(entity, Finds, { ids: insertSorted(ids, id), lastDay: day > lastDay ? day : lastDay });
+  bus.emit('discovery.found', { entity, kind: 'find', id, xp: 0, day });
+  return true;
 }

@@ -5,6 +5,7 @@
 import type { EncounterGuide } from '@ronnage/content-schema';
 import type { EncounterRejectedMessage } from '@ronnage/protocol';
 import { isLampFight } from '../answers/lamp';
+import { fightKindOf, SHOAL_FIGHT_KEYS } from '../encounters/fight-kind';
 import type { OwnEncounter } from '../encounters/encounter-store';
 import { formatClock, type EventText } from './event-banner-model';
 
@@ -68,8 +69,13 @@ export const LAMP_FIGHT_KEYS = {
 export function encounterRefusalKey(
   guide: readonly EncounterGuide[],
   { i18nKey, id, reason }: EncounterRejectedMessage,
+  /** P3, P4: is there a text of this key? `error.encounter_<reason>.<model>` speaks of a cabin or a stone, the plain one of a fire. */
+  has: (key: string) => boolean = () => false,
 ): string {
-  const isLamp = isLampFight(guide.find((one) => one.id === id));
+  const encounter = guide.find((one) => one.id === id);
+  const own = `${i18nKey}.${encounter?.object.model ?? ''}`;
+  if (encounter && has(own)) return own;
+  const isLamp = isLampFight(encounter);
   return (isLamp ? LAMP_FIGHT_KEYS.refused[reason] : undefined) ?? i18nKey;
 }
 
@@ -110,7 +116,13 @@ export function encounterBannerView(
   };
   const isLamp = isLampFight(encounter);
   if (nowMs < fightsAtMs) {
-    const key = isLamp ? LAMP_FIGHT_KEYS.rises : ENCOUNTER_KEYS.rises;
+    const kind = fightKindOf(encounter);
+    const key =
+      kind === 'cabin' || kind === 'stone'
+        ? SHOAL_FIGHT_KEYS[kind].rises
+        : isLamp
+          ? LAMP_FIGHT_KEYS.rises
+          : ENCOUNTER_KEYS.rises;
     return { ...base, tone: 'rises', status: { key } };
   }
   if (gold) return { ...base, tone: 'break', status: { key: ENCOUNTER_KEYS.break } };

@@ -56,7 +56,10 @@ function hintTarget(questId: string, hint: QuestHint, label: string, goal: strin
   }
 }
 
-/** Hints of an objective that are still open (`use`: without the points already used). */
+/** P3: a hint of a place the sea opens and shuts; `isShut` answers for this moment. */
+type TidalHint = QuestHint & { readonly isShut?: boolean };
+
+/** Hints of an objective that are still open (`use`: without the points already used, P3: and without those the sea has left dry). */
 export function openHints(
   catalog: Pick<QuestCatalog, 'hints'>,
   questId: string,
@@ -65,7 +68,11 @@ export function openHints(
 ): readonly QuestHint[] {
   const hints = catalog.hints[questId]?.[objectiveId] ?? [];
   const used = progress?.points[objectiveId];
-  return used ? hints.filter((_, index) => !used.includes(index)) : hints;
+  const isTidal = hints.some((hint: TidalHint) => hint.isShut !== undefined);
+  if (!used && !isTidal) return hints;
+  return hints.filter(
+    (hint: TidalHint, index) => used?.includes(index) !== true && hint.isShut !== true,
+  );
 }
 
 /**
@@ -148,6 +155,49 @@ export function withEvents(catalog: QuestCatalog, placeOf: EventPlaceOf): QuestC
     hints[id] = { ...hints[id], [objective.id]: live };
   }
   return found ? { ...catalog, hints } : catalog;
+}
+
+/** P3 (`object.under_water`): whether the tide stands over a point now, by the one rule the server has (`isUnderWater`). */
+export type UnderWater = (at: GroundPoint) => boolean;
+
+/** Goals (quest or contract, objective) that ask for a thing the sea opens, with the object. */
+export function tidalGoals({
+  boards,
+  objects,
+  quests,
+}: Pick<QuestCatalog, 'boards' | 'objects' | 'quests'>) {
+  const wet = new Map(objects.filter((one) => one.under_water).map((one) => [one.id, one]));
+  if (wet.size === 0) return [];
+  const ofQuests = quests.flatMap(({ id, stages }) =>
+    stages.flatMap(({ objectives }) => objectives.map((objective) => ({ id, objective }))),
+  );
+  const ofBoards = boards.flatMap(({ contracts }) =>
+    contracts.map(({ id, objective }) => ({ id, objective })),
+  );
+  return [...ofQuests, ...ofBoards].flatMap(({ id, objective }) => {
+    const object = objective.kind === 'use' ? wet.get(objective.object) : undefined;
+    return object ? [{ questId: id, objectiveId: objective.id, object }] : [];
+  });
+}
+
+/** P3: places the sea opens leave the maps, the compass and the tracker while they are dry. Live like `withWalkers`; the same catalog without such a goal. */
+export function withTide(catalog: QuestCatalog, isUnder: UnderWater): QuestCatalog {
+  const goals = tidalGoals(catalog);
+  if (goals.length === 0) return catalog;
+  const hints = { ...catalog.hints };
+  for (const { questId, objectiveId } of goals) {
+    const live = (hints[questId]?.[objectiveId] ?? []).map((hint): TidalHint => {
+      if (hint.shape !== 'point') return hint;
+      return {
+        ...hint,
+        get isShut() {
+          return !isUnder({ x: hint.x, z: hint.z });
+        },
+      };
+    });
+    hints[questId] = { ...hints[questId], [objectiveId]: live };
+  }
+  return { ...catalog, hints };
 }
 
 /** R2.4: what lies beyond an arch is reached through it: the same goal in words, at the place of the arch. */

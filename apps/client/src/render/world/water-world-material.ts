@@ -27,6 +27,7 @@ import {
   SEA_GLITTER_GLSL,
   SEA_GRAD_GLSL,
   SEA_PARS_GLSL,
+  harbourGlsl,
 } from './sea-shader';
 import { WATER_ATTRIBUTES, WATER_DRIFT, WATER_SHORE_DEPTH } from './water-surfaces';
 
@@ -383,11 +384,11 @@ export function createPlainWaterMaterial(
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        `#include <common>\nvarying vec3 vPlain;\n${sea ? `attribute vec3 ${WATER_ATTRIBUTES.sea};` : ''}`,
+        `#include <common>\nvarying vec4 vPlain;\n${sea ? `attribute vec3 ${WATER_ATTRIBUTES.sea};` : ''}`,
       )
       .replace(
         '#include <begin_vertex>',
-        `#include <begin_vertex>\nvPlain = vec3(${sea ? `${WATER_ATTRIBUTES.sea}.xy` : '0.0, 0.0'}, position.z);`,
+        `#include <begin_vertex>\nvPlain = vec4(${sea ? `${WATER_ATTRIBUTES.sea}.xy` : '0.0, 0.0'}, position.z, ${sea ? `${WATER_ATTRIBUTES.sea}.z` : '1.0'});`,
       );
     const [r, g, b] = [PLAIN_SEA_DEEP.r, PLAIN_SEA_DEEP.g, PLAIN_SEA_DEEP.b].map((v) =>
       f(Number(v.toFixed(4))),
@@ -395,13 +396,13 @@ export function createPlainWaterMaterial(
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying vec3 vPlain;\nuniform float uPlainNight;',
+        '#include <common>\nvarying vec4 vPlain;\nuniform float uPlainNight;',
       )
       .replace(
         '#include <color_fragment>',
         [
           '#include <color_fragment>',
-          `float plainOut = clamp(vPlain.x, 0.0, 1.0) * smoothstep(${f(PLAIN_SEA_OPAQUE_M[0])}, ${f(PLAIN_SEA_OPAQUE_M[1])}, vPlain.y);`,
+          `float plainOut = clamp(vPlain.x, 0.0, 1.0) * max(smoothstep(${f(PLAIN_SEA_OPAQUE_M[0])}, ${f(PLAIN_SEA_OPAQUE_M[1])}, vPlain.y), ${harbourGlsl('vPlain.w')});`,
           `diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${r}, ${g}, ${b}), clamp(vPlain.x, 0.0, 1.0) * smoothstep(${f(PLAIN_SEA_DEEP_M[0])}, ${f(PLAIN_SEA_DEEP_M[1])}, vPlain.y));`,
           coast.outer
             ? 'diffuseColor.a = 1.0;'

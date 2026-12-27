@@ -78,7 +78,7 @@ beforeAll(async () => {
   if (!result.ok)
     throw new Error(`content with the fixture class invalid:\n${formatIssues(result.issues)}`);
   content = result.bundle;
-}, 900_000);
+});
 
 afterAll(async () => {
   if (tempDir) await rm(tempDir, { recursive: true, force: true });

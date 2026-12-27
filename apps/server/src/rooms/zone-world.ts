@@ -19,6 +19,8 @@
  *   `ON CONFLICT DO NOTHING`) and sends `discovery_found` once the insert settled; failed rows stay
  *   in memory, are merged into a later restore of the character in this process and retried on
  *   every autosave until stored;
+ * - P1: a find of the ebb goes the same way, but its owner hears of it (`find_found`) only once it is stored, however late; `finds` (what he
+ *   has, where today's lies) follows every `discoveries`, every find and the change of the day;
  * - forwards `travel.started` / `travel.ended` as `travel_state`, counts respawn points, and queues
  *   `travel.cancel` for takeover, combat-logout linger and maintenance drain;
  * - after each step updates the dormant mob gauge and the A* window histogram.
@@ -31,7 +33,6 @@
 import type { ContentBundle } from '@ronnage/content-schema';
 import {
   TRAVEL_REJECT_REASONS,
-  type DiscoveryKind,
   type PortalUseMessage,
   type ServerMessages,
   type TravelEndReason,
@@ -41,10 +42,17 @@ import {
   type WaystoneTravelMessage,
 } from '@ronnage/protocol';
 import {
+  areFindsKnown,
   DISCOVERY_COMMANDS,
   discoveriesOf,
   dormantMobCount,
   drainPathWindowSamples,
+  findsOf,
+  isBot,
+  openFindOf,
+  Player,
+  questDayOf,
+  QUESTS_COMMANDS,
   TRAVEL_COMMANDS,
   travelStateOf,
   type Command,
@@ -59,6 +67,7 @@ import {
   type TravelPortalPayload,
   type TravelStartPayload,
 } from '@ronnage/sim';
+import { questDay } from '../characters/quest-day';
 import type { CharacterRecord } from '../characters/types';
 import type { DiscoveryRepository, DiscoveryRow } from '../characters/discoveries';
 import { type Logger, loggableError } from '../logger';
@@ -68,7 +77,9 @@ import type { DISCOVERY_KINDS, TRAVEL_END_REASONS } from '@ronnage/protocol';
 // --- compile-time guard: the sim mirrors the protocol vocabulary (docs/milestones/M6.2.md §5) ----
 
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
-const KINDS_MATCH: Same<typeof SIM_DISCOVERY_KINDS, typeof DISCOVERY_KINDS> = true;
+/** P1: a `find` has messages of its own (`find_found`). */
+type PlaceKind = Exclude<(typeof SIM_DISCOVERY_KINDS)[number], 'find'>;
+const KINDS_MATCH: Same<PlaceKind, (typeof DISCOVERY_KINDS)[number]> = true;
 const END_REASONS_MATCH: Same<typeof SIM_TRAVEL_END_REASONS, typeof TRAVEL_END_REASONS> = true;
 void [KINDS_MATCH, END_REASONS_MATCH];
 
@@ -90,6 +101,8 @@ export interface ZoneWorldHost {
   ): boolean;
   /** Character id of a spawned player entity (lingering ones included), else undefined. */
   characterIdOf(entity: EntityId): string | undefined;
+  /** Epoch ms. */
+  now(): number;
 }
 
 export interface ZoneWorldDeps {
@@ -148,7 +161,20 @@ export async function loadJoinDiscoveries(
   }
 }
 
+/** P1: the simulation hears of a new day at most this late (ms). */
+const LATE_DAY_MS = 600_000;
+
 const rowKey = (row: DiscoveryRow) => `${row.kind}:${row.refId}`;
+
+/** Character id → `rowKey` → row. */
+type RowsByCharacter = Map<string, Map<string, DiscoveryRow>>;
+
+/** Adds rows to those of a character. */
+function keep(map: RowsByCharacter, characterId: string, rows: readonly DiscoveryRow[]): void {
+  const kept = map.get(characterId) ?? new Map<string, DiscoveryRow>();
+  for (const row of rows) kept.set(rowKey(row), row);
+  map.set(characterId, kept);
+}
 
 /** A found discovery waiting for its insert (and the owner's `discovery_found`). */
 interface FoundRow {
@@ -165,7 +191,14 @@ export class ZoneWorld {
   /** Discoveries of the current step per character (flushed after the step, one insert each). */
   private found = new Map<string, FoundRow[]>();
   /** Rows not yet confirmed stored per character id (merged into restores, retried on autosave). */
-  private readonly unsaved = new Map<string, Map<string, DiscoveryRow>>();
+  private readonly unsaved: RowsByCharacter = new Map();
+  /**
+   * Rows stored since the last and since the last but one autosave: whoever comes back while his insert runs may have been read before it, and a
+   * restore without them would lay the find of the day out again (and pay the XP of a place twice).
+   */
+  private justStored: [recent: RowsByCharacter, older: RowsByCharacter] = [new Map(), new Map()];
+  /** P1: where a character with an unsaved find is now; it hears of it once it is stored. */
+  private readonly finders = new Map<string, EntityId>();
   /**
    * Rows loaded in onAuth per character id, until its entity spawned (`restoreOnSpawn`); null =
    * the load failed (the stored set is unknown).
@@ -219,10 +252,11 @@ export class ZoneWorld {
     const unknown = staged === null;
     if (unknown) this.unloaded.set(characterId, entity);
     else this.unloaded.delete(characterId);
+    if (this.finders.has(characterId)) this.finders.set(characterId, entity);
     this.queueRestore(characterId, entity, staged ?? [], unknown);
   }
 
-  /** Queues `discovery.restore` with `loaded` plus the character's rows still waiting for their insert. */
+  /** Queues `discovery.restore` with `loaded` plus the character's rows still waiting for their insert or stored a moment ago. */
   private queueRestore(
     characterId: string,
     entity: EntityId,
@@ -230,12 +264,15 @@ export class ZoneWorld {
     unknown: boolean,
   ): void {
     const rows = new Map<string, DiscoveryRow>();
+    // What was read wins over what is only remembered.
+    for (const map of [...this.justStored, this.unsaved])
+      for (const [key, row] of map.get(characterId) ?? []) rows.set(key, row);
     for (const row of loaded) rows.set(rowKey(row), row);
-    for (const [key, row] of this.unsaved.get(characterId) ?? []) rows.set(key, row);
     const payload: DiscoveryRestorePayload = { entity, waystones: [], landmarks: [] };
     for (const row of rows.values()) {
       if (row.kind === 'waystone') payload.waystones.push(row.refId);
-      else payload.landmarks.push(row.refId);
+      else if (row.kind === 'landmark') payload.landmarks.push(row.refId);
+      else (payload.finds ??= []).push({ id: row.refId, day: this.dayOf(row.foundAtMs) });
     }
     if (unknown) payload.unknown = true;
     const command: Command<DiscoveryRestorePayload> = {
@@ -247,13 +284,43 @@ export class ZoneWorld {
     this.deps.sim.enqueue(command);
   }
 
+  /** P1: the day a find belongs to: the one of the contracts (04:00 in Prague), so everything new comes at one hour. */
+  private dayOf(foundAtMs = this.host.now()): string {
+    const daily = this.deps.content.quests?.rules.daily;
+    return daily ? questDay(foundAtMs, daily).day : new Date(foundAtMs).toISOString().slice(0, 10);
+  }
+
+  /** P1: the moment to store for a find of `day`: now, or the end of that day when the simulation has not heard of the new one yet. */
+  private foundAt(day: string | undefined): number {
+    const now = this.host.now();
+    const daily = this.deps.content.quests?.rules.daily;
+    if (!daily || day === undefined || day === this.dayOf(now)) return now;
+    const before = questDay(now - LATE_DAY_MS, daily);
+    return before.day === day ? before.endsAtMs - 1 : now;
+  }
+
+  /** P1: what the character has and where today's find lies; not in a zone without finds, for a bot, or while nobody knows. */
+  private sendFinds(entity: EntityId): void {
+    const { content, sim, zoneId } = this.deps;
+    const finds = content.zones[zoneId]?.tide?.finds;
+    if (!finds || !areFindsKnown(sim, entity) || isBot(sim.world, entity)) return;
+    const { ids } = findsOf(sim.world, entity);
+    this.host.sendToEntity(entity, 'finds', {
+      found: finds.ids.filter((id) => ids.includes(id)),
+      place: openFindOf(sim, entity, questDayOf(sim.world))?.place ?? null,
+    });
+  }
+
   /**
    * After a `self` of a takeover or reconnection (the entity already has its discoveries): sends
    * `discoveries` and `travel_state` now. A fresh spawn gets `travel_state` now and `discoveries`
    * when its restore ran (`fresh`).
    */
   sendJoinState(client: WorldClient, entity: EntityId, fresh = false): void {
-    if (!fresh) client.send('discoveries', this.discoveriesMessage(entity));
+    if (!fresh) {
+      client.send('discoveries', this.discoveriesMessage(entity));
+      this.sendFinds(entity);
+    }
     client.send('travel_state', this.travelState(entity));
   }
 
@@ -301,9 +368,17 @@ export class ZoneWorld {
         const entity = this.restores.get(command);
         if (entity === undefined) continue;
         this.restores.delete(command);
-        if (result.ok)
+        if (result.ok) {
           this.host.sendToEntity(entity, 'discoveries', this.discoveriesMessage(entity));
-        else this.deps.log.warn({ entity, reason: result.reason }, 'discovery restore refused');
+          this.sendFinds(entity);
+        } else this.deps.log.warn({ entity, reason: result.reason }, 'discovery restore refused');
+        continue;
+      }
+      if (command.type === QUESTS_COMMANDS.dayChanged && result.ok) {
+        // Whoever has just come hears of it once what he has stored is known.
+        const waiting = new Set(this.restores.values());
+        for (const entity of this.deps.sim.world.query(Player))
+          if (!waiting.has(entity)) this.sendFinds(entity);
         continue;
       }
       if (!this.starts.has(command)) continue;
@@ -344,6 +419,7 @@ export class ZoneWorld {
    */
   autosave(): void {
     this.reloadUnknown();
+    this.justStored = [new Map(), this.justStored[0]];
     for (const [characterId, rows] of this.unsaved) {
       if (rows.size === 0 || this.chains.has(characterId)) continue;
       this.persist(
@@ -423,20 +499,20 @@ export class ZoneWorld {
   }
 
   private onFound(event: SimEvents['discovery.found']): void {
-    const kind: DiscoveryKind = event.kind;
+    const { kind } = event;
     this.deps.metrics.world.discoveries.inc({ kind });
     const characterId = this.host.characterIdOf(event.entity);
     if (characterId === undefined) {
       this.deps.log.warn({ entity: event.entity, id: event.id }, 'discovery of an unknown entity');
       return;
     }
-    const row: DiscoveryRow = { kind, refId: event.id };
-    let pending = this.unsaved.get(characterId);
-    if (!pending) {
-      pending = new Map();
-      this.unsaved.set(characterId, pending);
-    }
-    pending.set(rowKey(row), row);
+    const row: DiscoveryRow = {
+      kind,
+      refId: event.id,
+      ...(kind === 'find' && { foundAtMs: this.foundAt(event.day) }),
+    };
+    if (kind === 'find') this.finders.set(characterId, event.entity);
+    keep(this.unsaved, characterId, [row]);
     const list = this.found.get(characterId);
     const found: FoundRow = { entity: event.entity, row, xp: event.xp };
     if (list) list.push(found);
@@ -446,7 +522,8 @@ export class ZoneWorld {
   /**
    * One insert per call, chained per character. On success the rows leave `unsaved`; either way
    * the owner then gets `discovery_found` for the rows found in this step (`notify`): the
-   * discovery is real for the session (the sim knows it) and a failed insert is retried.
+   * discovery is real for the session (the sim knows it) and a failed insert is retried. P1: a find is told only once it is stored,
+   * so a failed one with the retry.
    */
   private persist(characterId: string, found: readonly FoundRow[], notify = true): void {
     const { repository, zoneId, log, metrics } = this.deps;
@@ -459,6 +536,8 @@ export class ZoneWorld {
           const pending = this.unsaved.get(characterId);
           for (const row of rows) pending?.delete(rowKey(row));
           if (pending?.size === 0) this.unsaved.delete(characterId);
+          keep(this.justStored[0], characterId, rows);
+          this.tellFinds(characterId, rows);
         },
         (err: unknown) => {
           metrics.world.discoveryWriteFailures.inc();
@@ -466,22 +545,34 @@ export class ZoneWorld {
             { err: loggableError(err), characterId, rows: rows.length },
             'storing discoveries failed, retrying on the next autosave',
           );
+          // It lies there no more, although nobody says „found“ yet.
+          const finder = this.finders.get(characterId);
+          if (notify && !this.disposed && finder !== undefined) this.sendFinds(finder);
         },
       )
       .then(() => {
         if (!notify || this.disposed) return;
-        for (const f of found) {
-          this.host.sendToEntity(f.entity, 'discovery_found', {
-            kind: f.row.kind,
-            id: f.row.refId,
-            xp: f.xp,
-          });
+        for (const { entity, row, xp } of found) {
+          const { kind, refId: id } = row;
+          if (kind !== 'find') this.host.sendToEntity(entity, 'discovery_found', { kind, id, xp });
         }
       })
       .finally(() => {
         if (this.chains.get(characterId) === chain) this.chains.delete(characterId);
       });
     this.chains.set(characterId, chain);
+  }
+
+  /** P1: stored now. Its owner may be somewhere else than when he found it, or gone. */
+  private tellFinds(characterId: string, rows: readonly DiscoveryRow[]): void {
+    const finds = rows.filter(({ kind }) => kind === 'find');
+    const entity = this.finders.get(characterId);
+    if (finds.length === 0 || entity === undefined) return;
+    if (![...(this.unsaved.get(characterId)?.values() ?? [])].some(({ kind }) => kind === 'find'))
+      this.finders.delete(characterId);
+    if (this.disposed || this.host.characterIdOf(entity) !== characterId) return;
+    for (const { refId: id } of finds) this.host.sendToEntity(entity, 'find_found', { id });
+    this.sendFinds(entity);
   }
 
   private onTravelStarted(event: SimEvents['travel.started']): void {

@@ -6,15 +6,24 @@ import { describe, expect, it } from 'vitest';
 import type { Command, EntityId, Simulation } from '../../core';
 import {
   contextOf,
+  createTestSimulation,
   createWorldTestSimulation,
   eventLog,
   runTicks,
   spawnWorldPlayer,
+  TEST_TIDE,
 } from '../../testing';
 import { Experience } from '../progression';
 import { Position } from '../spatial';
 import { applyDamage } from '../vitals';
-import { Discoveries, DISCOVERY_COMMANDS, discoveriesOf, hasDiscoveredWaystone } from './index';
+import {
+  addFind,
+  Discoveries,
+  DISCOVERY_COMMANDS,
+  discoveriesOf,
+  findsOf,
+  hasDiscoveredWaystone,
+} from './index';
 
 const restore = (
   entity: number,
@@ -98,6 +107,52 @@ describe('discovery: components and restore', () => {
       ok: false,
       reason: 'not_found',
     });
+  });
+});
+
+describe('discovery: finds of the ebb (P1)', () => {
+  const finds = { ids: ['boot', 'gull', 'spoon'], places: [{ x: 1, z: 1 }], shelf: { x: 1, z: 1 } };
+  const make = () => {
+    const { content, modules } = createWorldTestSimulation();
+    const zones = Object.fromEntries(
+      Object.entries(content.zones).map(([id, zone]) => [
+        id,
+        { ...zone, tide: { ...TEST_TIDE, finds } },
+      ]),
+    );
+    return createTestSimulation({ modules, content: { ...content, zones } });
+  };
+
+  it('a character starts with none, finds each once, and it is no place', () => {
+    const sim = make();
+    const hero = spawnWorldPlayer(sim, 'char-a', { x: 20, z: 30 });
+    expect(findsOf(sim.world, hero)).toEqual({ ids: [], lastDay: '' });
+    const found: unknown[] = [];
+    sim.bus.on('discovery.found', (event) => found.push(event));
+    expect(addFind(sim, hero, 'gull', '2026-12-26')).toBe(true);
+    expect(addFind(sim, hero, 'gull', '2026-12-27')).toBe(false);
+    expect(addFind(sim, hero, 'boot', '2026-12-25')).toBe(true);
+    expect(findsOf(sim.world, hero)).toEqual({ ids: ['boot', 'gull'], lastDay: '2026-12-26' });
+    expect(found).toEqual([
+      { entity: hero, kind: 'find', id: 'gull', xp: 0, day: '2026-12-26' },
+      { entity: hero, kind: 'find', id: 'boot', xp: 0, day: '2026-12-25' },
+    ]);
+    expect(sim.world.require(hero, Discoveries)).toEqual({ waystones: [], landmarks: [] });
+  });
+
+  it('restore joins the stored ones, forgets nothing, keeps the later day and drops unknown ids', () => {
+    const sim = make();
+    const hero = spawnWorldPlayer(sim, 'char-a', { x: 20, z: 30 });
+    addFind(sim, hero, 'gull', '2026-12-26');
+    const command = restore(hero, [], []);
+    Object.assign(command.payload as object, {
+      finds: [
+        { id: 'spoon', day: '2026-12-20' },
+        { id: 'atlantis', day: '2027-01-01' },
+      ],
+    });
+    expect(restoreResult(sim, command)).toEqual({ ok: true });
+    expect(findsOf(sim.world, hero)).toEqual({ ids: ['gull', 'spoon'], lastDay: '2026-12-26' });
   });
 });
 

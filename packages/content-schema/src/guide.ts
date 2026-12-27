@@ -52,6 +52,8 @@ export interface WorldGuidePortal {
   arrive: { x: number; z: number };
   /** Asleep without it, calls while it runs, open after it; null = always open. */
   quest: string | null;
+  /** P1: a boat at a pier instead of an arch; absent = an arch. */
+  boat?: true;
 }
 
 export interface WorldGuideZone {
@@ -159,6 +161,7 @@ export function worldGuideOf(bundle: WorldGuideSource): WorldGuide {
           useRadiusM: portal.use_radius_m,
           arrive: { ...portal.arrive },
           quest: portal.requires?.quest ?? null,
+          ...(portal.look === 'boat' ? { boat: true as const } : {}),
         })),
       }),
     };

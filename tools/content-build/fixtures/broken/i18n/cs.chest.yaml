@@ -23,6 +23,7 @@ ui.chest.put_materials: x
 ui.chest.fill_stacks: x
 ui.chest.quick_left: x
 ui.chest.gold: x
+ui.chest.gold_shared: x
 ui.chest.amount: x
 ui.chest.in_chest: x
 ui.chest.gold_none: x

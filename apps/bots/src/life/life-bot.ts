@@ -44,6 +44,8 @@ import {
   type SkillRejectedMessage,
   type SkillsMessage,
   type VitalsMessage,
+  type WalkersMessage,
+  type WalkerStateMessage,
   type WelcomeMessage,
   ZONE_ROOM_NAME,
   type ZoneStateView,
@@ -397,6 +399,11 @@ export class LifeBot implements BotPlayer {
       this.chain = active ? chainPlaceKey(message.id, message.step ?? '') : null;
     });
     on<HazardStateMessage>('hazard_state', (message) => this.stepOff.onState(message.hazard));
+    // P1: what time it is says when the gullies run.
+    on<WalkersMessage>('walkers', ({ worldMs }) => this.stepOff.clock.hear(worldMs, now()));
+    on<WalkerStateMessage>('walker_state', ({ worldMs }) => {
+      this.stepOff.clock.hear(worldMs, now());
+    });
     on<GroundMarkMessage>('ground_mark', (message) => this.stepOff.onMark(now(), message));
     on<GroundMarkEndMessage>('ground_mark_end', ({ id }) => this.stepOff.onMarkEnd(id));
     on<SkillsMessage>('skills', (message) => this.skills.onSkills(message.known));

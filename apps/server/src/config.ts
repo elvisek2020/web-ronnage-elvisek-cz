@@ -253,6 +253,13 @@ const BaseConfigSchema = z.object({
    * (false: only GM and CLI start events, e.g. on a test server). Default true.
    */
   EVENTS_SCHEDULE_ENABLED: BooleanFlag(true),
+  // --- P1 (ADR 0095, docs/milestones/T1.md §7.3) ---
+  /**
+   * Moves the time of the world (sea, day and night, people who walk) forwards by this many seconds, so a test need not wait for the water.
+   * The day of the contracts and of the finds stays the real one. **Tests only:** in production refused unless PUBLIC_BASE_URL is this very
+   * machine, which is how a local compose stack runs (docker-compose.prod.yml pins 0).
+   */
+  WORLD_CLOCK_OFFSET_S: z.coerce.number().int().min(0).max(86_400).default(0),
   // --- M4.19 (ADR 0064, docs/milestones/M4.19.md §3) ---
   /**
    * Shared secret of the service `bots` (`apps/bots`), at least 32 characters. Empty = the bots of the
@@ -280,6 +287,13 @@ const BaseConfigSchema = z.object({
   SMTP_VERIFY_CERT: OptionalString,
 });
 
+/** Nobody else can open such an address: a server behind it is a test. */
+export function isLoopbackUrl(url: string | undefined): boolean {
+  if (url === undefined || !URL.canParse(url)) return false;
+  const { hostname } = new URL(url);
+  return hostname === 'localhost' || hostname === '[::1]' || /^127(?:\.\d+){3}$/.test(hostname);
+}
+
 export const ConfigSchema = BaseConfigSchema.superRefine((config, ctx) => {
   const production = config.NODE_ENV === 'production';
   if (production && config.JWT_SECRET === undefined) {
@@ -287,6 +301,13 @@ export const ConfigSchema = BaseConfigSchema.superRefine((config, ctx) => {
       code: 'custom',
       path: ['JWT_SECRET'],
       message: `JWT_SECRET is required in production (at least ${JWT_SECRET_MIN_LENGTH} characters)`,
+    });
+  }
+  if (production && config.WORLD_CLOCK_OFFSET_S !== 0 && !isLoopbackUrl(config.PUBLIC_BASE_URL)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['WORLD_CLOCK_OFFSET_S'],
+      message: 'WORLD_CLOCK_OFFSET_S is only for tests on this machine; production must keep 0',
     });
   }
   // M4.1 (ADR 0011 §6): production with verification must be able to send real e-mails.

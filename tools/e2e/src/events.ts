@@ -38,7 +38,10 @@ export const RAID_CONTENT = {
   xpShare: 0.04,
   minXp: 30,
   /** Gold by level, level 1 first. */
-  gold: [10, 12, 15, 20, 27, 36, 48, 60, 75, 95, 120, 145, 170, 195, 230, 280, 345, 400, 440, 440],
+  gold: [
+    10, 12, 15, 20, 27, 36, 48, 60, 75, 95, 120, 145, 170, 195, 230, 280, 345, 400, 440, 440, 440,
+    440, 440,
+  ],
 } as const;
 export const RAID_LIMITS = {
   /** announce_s 60 + a poll of slack. */

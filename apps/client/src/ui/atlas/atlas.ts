@@ -38,7 +38,8 @@ import { personStyle, spreadPeople, type MarkStyle } from '../nav/marks';
 import { EVENT_CHAIN_KEYS } from '../event-banner-model';
 import { drawEventArea } from '../nav/event-draw';
 import { metresToEvent, type EventPlace } from '../nav/event-places';
-import { PORTAL_COLOR, type PortalPlace } from '../nav/portal-draw';
+import { FIND_COLOR, type FindPlace } from '../nav/find-draw';
+import { drawBoatMark, PORTAL_COLOR, type PortalPlace } from '../nav/portal-draw';
 import { drawQuestArea } from '../nav/quest-draw';
 import type { QuestPlace, TrackedQuest } from '../nav/quest-map';
 import {
@@ -106,6 +107,7 @@ import {
   type LabelBox,
   type LabelSide,
 } from './atlas-label-layout';
+import { boatWays, drawBoatWay, drawGullyArrows, gullyArrows } from './atlas-tide';
 import { atlasDrawings, atlasTownOps, drawAtlasTown } from './atlas-town';
 import {
   NO_MAP_RIGHTS,
@@ -650,6 +652,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     painter = null;
     paintedAll = true;
     if (baseCtx) {
+      if (options.gullies?.length) drawGullyArrows(baseCtx, gullyArrows(options.gullies), pxPerM);
       for (const op of propsWhere((x, z) => !secrets.some(({ near }) => near(x, z))))
         drawProp(baseCtx, op);
       drawSecrets();
@@ -805,6 +808,10 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   // R2.4: only once an arch is open.
   const portalLegend = legendItem('portal', t('ui.portal.legend'));
   portalLegend.hidden = true;
+  const boatLegend = legendItem('boat', t('ui.portal.boat.legend'));
+  boatLegend.hidden = true;
+  const findLegend = legendItem('find', t('ui.finds.marker')); // P1
+  findLegend.hidden = true;
   const showQuestLegend = (shown: boolean) => {
     for (const item of questItems) item.hidden = !shown;
   };
@@ -850,6 +857,8 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       legendItem('waystone', t('ui.atlas.legend_waystone')),
       legendItem('waystone-unknown', t('ui.atlas.legend_waystone_unknown')),
       portalLegend,
+      boatLegend,
+      findLegend,
       legendItem('respawn', t('ui.atlas.legend_respawn')),
       legendItem('self', t('ui.atlas.legend_you')),
       routeLegend,
@@ -997,6 +1006,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   let rares: readonly QuestHuntView[] = [];
   let events: readonly EventPlace[] = [];
   let portals: readonly PortalPlace[] = [];
+  let find: FindPlace | null = null;
   /** Places with a number; the other points of a quest are drawn small. */
   let leading: ReadonlySet<QuestPlace> = new Set();
   let questRows: { quest: TrackedQuest; node: HTMLElement; goal: HTMLElement; far: HTMLElement }[] =
@@ -1915,8 +1925,18 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       ctx.stroke();
       ctx.restore();
     }
-    for (const { x, z } of portals) {
+    for (const { from, to } of boatWays(portals))
+      drawBoatWay(
+        ctx,
+        worldToScreen(view, vp, from.x, from.z),
+        worldToScreen(view, vp, to.x, to.z),
+      );
+    for (const { boatTo, x, z } of portals) {
       const { sx, sy } = worldToScreen(view, vp, x, z);
+      if (boatTo) {
+        drawBoatMark(ctx, sx, sy, personSize() * 1.45);
+        continue;
+      }
       const style: MarkStyle = {
         shape: 'portal',
         color: PORTAL_COLOR,
@@ -1924,6 +1944,10 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
         ring: false,
       };
       drawMark(ctx, sx, sy, style, personSize() * 0.8);
+    }
+    if (find) {
+      const { sx, sy } = worldToScreen(view, vp, find.x, find.z);
+      drawMark(ctx, sx, sy, { shape: 'find', color: FIND_COLOR, faded: false, ring: false }, 6);
     }
     for (const mark of marks) drawStone(ctx, mark, time);
     const { persons, posts } = placedMarks();
@@ -1947,9 +1971,9 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       const { sx, sy } = worldToScreen(view, vp, at.x, at.z);
       drawMark(ctx, sx, sy, { shape: 'rare', color: RARE_COLOR, faded: false, ring: false }, 6);
     }
-    for (const { kind, x, z } of events) {
+    for (const { dark, kind, x, z } of events) {
       const { sx, sy } = worldToScreen(view, vp, x, z);
-      const shape = kind === 'fire' ? 'fire' : 'event';
+      const shape = kind === 'fire' ? (dark ? 'dark_lamp' : 'fire') : 'event';
       // From near the fires say where it is, the sign of the step would lie over them.
       const apart = events.length > 1 && viewScale(view, vp) > EVENT_FIRES_FROM;
       if (apart !== (kind === 'fire')) continue;
@@ -2139,7 +2163,9 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
         : [];
     });
     if (here.length > 0) return here;
-    const gates = portals.filter((gate) => Math.hypot(gate.x - x, gate.z - z) <= reach);
+    const gates = [...portals, ...(find ? [find] : [])].filter(
+      (gate) => Math.hypot(gate.x - x, gate.z - z) <= reach,
+    );
     // A fire says more than the ground around it.
     const fires = events.filter(
       (place) => place.kind === 'fire' && metresToEvent(place, { x, z }) <= reach,
@@ -2588,7 +2614,13 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     },
     setPortals(next) {
       portals = next;
-      portalLegend.hidden = next.length === 0;
+      portalLegend.hidden = next.every(({ boatTo }) => boatTo);
+      boatLegend.hidden = !next.some(({ boatTo }) => boatTo);
+      if (open) requestRender();
+    },
+    setFind(next) {
+      find = next;
+      findLegend.hidden = next === null;
       if (open) requestRender();
     },
     focusPlace(target) {

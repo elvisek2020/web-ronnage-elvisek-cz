@@ -41,7 +41,8 @@ export function createMemoryDiscoveryRepository(): MemoryDiscoveryRepository {
       const stored = rows.get(key) ?? [];
       for (const row of added) {
         if (!stored.some((s) => s.kind === row.kind && s.refId === row.refId)) {
-          stored.push({ kind: row.kind, refId: row.refId });
+          const { foundAtMs = Date.now(), kind, refId } = row;
+          stored.push(kind === 'find' ? { kind, refId, foundAtMs } : { kind, refId });
         }
       }
       rows.set(key, stored.sort(order));

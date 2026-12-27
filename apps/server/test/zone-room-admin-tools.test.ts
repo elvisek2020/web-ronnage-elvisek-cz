@@ -227,7 +227,7 @@ describe('in-game ban (M4.12)', () => {
     expect(
       await counterValue(harness.deps.metrics.gmCommands, { cmd: 'ban', result: 'ok' }),
     ).toBeGreaterThanOrEqual(1);
-  }, 20_000);
+  });
 
   it('bans an offline character permanently (own key) and refuses its later join', async () => {
     const staff = await joinNew('Hlidac', { role: 'admin' });
@@ -245,7 +245,7 @@ describe('in-game ban (M4.12)', () => {
       result: 'ok',
     });
     await expect(joinAs(harness, away)).rejects.toMatchObject({ code: ERROR_CODES.banned.code });
-  }, 15_000);
+  });
 
   it('a connection still joining when the ban commits is refused too (no poll needed)', async () => {
     const staff = await joinNew('Pohotovy', { role: 'gm' });
@@ -276,7 +276,7 @@ describe('in-game ban (M4.12)', () => {
     // After an unban the account joins again at once.
     expect(await gm(staff, { cmd: 'unban', target: early.name })).toMatchObject({ ok: true });
     await join(early);
-  }, 20_000);
+  });
 
   it('a reused name: the lookup warns, `account` reaches the former owner, the audit says deleted', async () => {
     const staff = await joinNew('Patrac', { role: 'gm' });
@@ -331,7 +331,7 @@ describe('in-game ban (M4.12)', () => {
     expect(await gm(staff, { cmd: 'player_lookup', target, account: '00000000' })).toMatchObject({
       reason: 'not_found',
     });
-  }, 20_000);
+  });
 
   it('only a lower role: gm → player; admin → player and gm; nobody → admin; never the own account', async () => {
     const staff = await joinNew('Dozor', { role: 'gm' });
@@ -372,7 +372,7 @@ describe('in-game ban (M4.12)', () => {
       params: { name: otherGm.name },
     });
     expect(moderation.bannedUntilOf(otherGm.accountId)).toBeNull();
-  }, 20_000);
+  });
 
   it('unban: not_banned when no ban is in force (audited); unknown name → not_found', async () => {
     const staff = await joinNew('Smirce', { role: 'gm' });
@@ -399,7 +399,7 @@ describe('in-game ban (M4.12)', () => {
       targetAccountId: null,
       targetLabel: 'Nikdotakovy',
     });
-  }, 15_000);
+  });
 
   it('a missing reason is refused by the schema (invalid_message, no audit)', async () => {
     const staff = await joinNew('Formalni', { role: 'gm' });
@@ -476,7 +476,7 @@ describe('in-game ban (M4.12)', () => {
     ).toMatchObject({ ok: true });
     await eventually(() => expect(stateOf(staff.room).playerCount).toBe(1), 2000);
     await expect(harness.colyseus.sdk.reconnect(token)).rejects.toBeDefined();
-  }, 15_000);
+  });
 });
 
 describe('offline mute and unmute (M4.12)', () => {
@@ -521,7 +521,7 @@ describe('offline mute and unmute (M4.12)', () => {
       (await live.log.next<ChatStatusMessage>('chat_status', statusCount + 2)).mutedUntil,
     ).toBeNull();
     expect(sanctionsOf(live.character.accountId)[0]?.revokedAt).not.toBeNull();
-  }, 15_000);
+  });
 
   it('self (own account, also its other character online or offline) and protected apply offline', async () => {
     const staff = await joinNew('Uzkostny', { role: 'gm' });
@@ -542,7 +542,7 @@ describe('offline mute and unmute (M4.12)', () => {
       params: { name: peer.name },
     });
     expect(sanctionsOf(staff.character.accountId)).toEqual([]);
-  }, 15_000);
+  });
 
   it('kick stays online-only; an unknown name is not_found for mute (audited)', async () => {
     const staff = await joinNew('Vyhazovac', { role: 'gm' });
@@ -672,7 +672,7 @@ describe('player lookup (M4.12)', () => {
       online: false,
       role: 'admin',
     });
-  }, 15_000);
+  });
 
   it('a failing sanction read after the audit writes a second audit row and answers error', async () => {
     const staff = await joinNew('Smolar', { role: 'gm' });
@@ -819,7 +819,7 @@ describe('bug report inbox (M4.12)', () => {
       { status: 'resolved', limit: 50 },
     ]);
     expect(JSON.stringify(staff.log.all('gm_bug_reports'))).not.toContain('@');
-  }, 20_000);
+  });
 
   it('shows a report in full without changing its status; marks it (audited, counts updated)', async () => {
     const staff = await joinNew('Opravar', { role: 'admin' });
@@ -870,7 +870,7 @@ describe('bug report inbox (M4.12)', () => {
       params: { id: report.id, status: 'seen' },
       applied: true,
     });
-  }, 15_000);
+  });
 
   it('a gm marks too; an unknown id → bug_report_not_found (audited); a deleted character keeps its name', async () => {
     const staff = await joinNew('Pomocnik', { role: 'gm' });
@@ -904,7 +904,7 @@ describe('bug report inbox (M4.12)', () => {
       }),
       expect.objectContaining({ command: 'bug_report_mark', result: 'bug_report_not_found' }),
     ]);
-  }, 15_000);
+  });
 
   it('a read error after the audit writes a second audit row; before the audit none', async () => {
     const staff = await joinNew('Nestastny', { role: 'gm' });

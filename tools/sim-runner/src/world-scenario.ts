@@ -533,7 +533,8 @@ export function createWorldScenario(options: WorldOptions): Scenario {
       for (const event of report.events) {
         switch (event.type) {
           case 'discovery.found':
-            stats.discoveries[event.payload.kind]++;
+            // Nobody looks for what the ebb left (P1).
+            if (event.payload.kind !== 'find') stats.discoveries[event.payload.kind]++;
             break;
           case 'travel.ended': {
             const { reason, entity } = event.payload;

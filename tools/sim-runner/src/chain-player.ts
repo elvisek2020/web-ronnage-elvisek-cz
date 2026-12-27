@@ -20,6 +20,7 @@ import {
   chainStateOf,
   COMBAT_COMMANDS,
   Dead,
+  DISCOVERY_COMMANDS,
   EventMob,
   EVENTS_COMMANDS,
   findPlayerEntity,
@@ -34,6 +35,7 @@ import {
   Mana,
   Mob,
   MOVEMENT_COMMANDS,
+  NPC_WALK_COMMANDS,
   pendingEventRewards,
   Position,
   PRESENCE_COMMANDS,
@@ -62,17 +64,44 @@ import {
 } from './index';
 import { createInventoryInvariants } from './invariants';
 import { scenarioInvariants } from './scenario';
+import { hourOf } from './tide-hour';
 
 export const FOREIGN_FIRE = 'event.foreign_fire';
+/** P5: the chain the sea begins and ends. */
+export const HIGH_WATER = 'event.high_water';
 const DRAUGHT = 'item.grand_healing_draught';
 /** Creatures farther than this from every place of the chain are left out (m); they would only sleep. */
 const FIELD_M = 90;
-/** The way to the trail that Hanuš tells: along the cliff, not through the hounds of `ash_watch` (whoever is east of it goes there first). */
-const ALONG_THE_CLIFF: Point2 = { x: 768, z: 633 };
-/** They wait for the Popelmistr there, out of his sight (19 m). */
-const BEFORE_THE_TRAIL: Point2 = { x: 706, z: 628 };
-/** Where they wait for the chain: on the road beside the smoke. */
-const ROAD: Point2 = { x: 839, z: 656 };
+
+/** What a party knows of the land of a chain. */
+interface ChainLand {
+  /** Where they wait for it. */
+  readonly waits: Point2;
+  /** A step that nobody may win: they leave it alone from here. */
+  readonly away: Point2;
+  /** Where they wait for the target of a hunt, out of its sight; absent = in the middle of the mark. */
+  readonly beforeHunt?: Point2;
+  /** The way there leads through here for whoever is east of it. */
+  readonly via?: Point2;
+  /** Stones they know: where a beaten one comes back. */
+  readonly stones?: readonly string[];
+}
+const LANDS: Readonly<Record<string, ChainLand>> = {
+  [FOREIGN_FIRE]: {
+    // On the road beside the smoke.
+    waits: { x: 839, z: 656 },
+    away: { x: 838, z: 690 },
+    beforeHunt: { x: 706, z: 628 },
+    // The way that Hanuš tells: along the cliff, not through the hounds of `ash_watch`.
+    via: { x: 768, z: 633 },
+  },
+  // P5: from the edge of Brodec, where nobody counts for a step.
+  [HIGH_WATER]: {
+    waits: { x: 444, z: 1663 },
+    away: { x: 442, z: 1666 },
+    stones: ['brodec'],
+  },
+};
 /** How near an enemy is their business (m). */
 const ENGAGE_M = 26;
 /** Nobody douses while an enemy stands this near (m). */
@@ -81,10 +110,10 @@ const CLEAR_M = 12;
 const REST = { below: 0.65, above: 0.92 } as const;
 /** A dead one looks at the screen for a moment (ms). */
 const LIE_MS = 3000;
-/** A step that nobody may win: they leave it alone from here (m away from its place). */
-const AWAY: Point2 = { x: 838, z: 690 };
 /** Beginning of the ids the stand-in of the database gives to new things (`fakeInstanceId`). */
 const MADE_BY_DATABASE = '00000000-0000-4000-8000-';
+/** So long the server is down after it fell (ms). */
+const DOWN_MS = 20_000;
 /** One step with everything around it is over long before (s). */
 const LIMIT_S = 3600;
 
@@ -98,6 +127,8 @@ export interface ChainPlayOptions {
   level: number;
   /** Worn set by name (`GEAR_TIERS`). */
   gear: GearTier['name'];
+  /** T2: level and set of each of the party instead of `level` and `gear`; `null` = wears nothing. */
+  members?: readonly { level: number; gear: GearTier['name'] | null }[];
   seed: number;
   orders?: Orders;
   chainId?: string;
@@ -111,6 +142,8 @@ export interface ChainPlayOptions {
   only?: string;
   /** With every creature of the zone (default: only those around the places). */
   wholeZone?: boolean;
+  /** P5: seconds after the beginning of an ebb at which a chain with a window begins to be waited for (default: two minutes before the window). */
+  tideIntoS?: number;
   /** Others of the same level who stand here from the beginning to the end and do nothing (a town is full of them). */
   bystanders?: readonly Point2[];
 }
@@ -124,6 +157,8 @@ export interface PlayedStep {
   /** Lowest share of health of anybody who was alive. */
   lowest: number;
   mostAlive: number;
+  /** T2: the longest time in a row with nobody of the chain alive (s): nothing to do but wait. */
+  quietS: number;
 }
 export interface PlayedReward {
   step: string;
@@ -172,6 +207,12 @@ interface Stored {
 
 const metres = (a: Point2, b: Point2): number => Math.hypot(a.x - b.x, a.z - b.z);
 
+function landOf({ chainId = FOREIGN_FIRE }: Pick<ChainPlayOptions, 'chainId'>): ChainLand {
+  const land = LANDS[chainId];
+  if (!land) throw new Error(`nobody knows the land of ${chainId}`);
+  return land;
+}
+
 /** The zone with only what lives around the places of the chain. */
 export function fieldOf(content: ContentBundle, chain: EventChain): ContentBundle {
   const zone = content.zones[chain.zone]!;
@@ -189,10 +230,12 @@ export function fieldOf(content: ContentBundle, chain: EventChain): ContentBundl
 }
 
 function newMember(options: ChainPlayOptions, classId: string, i: number): Member {
-  const { content, level, draughts = 1 } = options;
-  const tier = GEAR_TIERS.find(({ name }) => name === options.gear)!;
+  const { content, draughts = 1 } = options;
+  const { gear, level } = options.members?.[i] ?? options;
+  const land = landOf(options);
+  const tier = GEAR_TIERS.find(({ name }) => name === gear);
   const items = [
-    ...tierSet(content, tier, classId as ClassId).map((item) => ({
+    ...(tier ? tierSet(content, tier, classId as ClassId) : []).map((item) => ({
       slot: `equip:${item.slot!}`,
       instanceId: `worn-${i}-${item.slot!}`,
       itemId: item.id,
@@ -208,7 +251,7 @@ function newMember(options: ChainPlayOptions, classId: string, i: number): Membe
     buttons: buttonsOf(content, classId, level),
     progress: { level, xp: 0, sp: 0 },
     inventory: { revision: 1, currency: 0, items },
-    at: { x: ROAD.x, z: ROAD.z + 1.5 * i },
+    at: { x: land.waits.x, z: land.waits.z + 1.5 * i },
     seq: 0,
     target: null,
     dodger: null,
@@ -219,12 +262,16 @@ function newMember(options: ChainPlayOptions, classId: string, i: number): Membe
 
 /** The party with one simulation: what it sees and does before every tick. */
 class PartyHands {
+  private readonly land: ChainLand;
+
   constructor(
     private readonly sim: Simulation,
     private readonly chain: EventChain,
     private readonly members: readonly Member[],
     private readonly options: ChainPlayOptions,
-  ) {}
+  ) {
+    this.land = landOf(options);
+  }
 
   act(): void {
     const { sim, chain, members } = this;
@@ -376,12 +423,12 @@ class PartyHands {
       if (order === 'lose') return null;
       if (step.kind === 'douse') return { at: step.place.center, fights: false };
       if (step.kind === 'defend') return { at: step.target, fights: false };
-      return { at: BEFORE_THE_TRAIL, fights: false, via: ALONG_THE_CLIFF };
+      return this.around({ at: this.land.beforeHunt ?? step.place.center, fights: false });
     }
     if (run.phase !== 'running') return null;
     if (step.kind === 'douse') {
       // Whoever loses it on purpose puts one fire out, so that the lost step has a reward, and goes.
-      if (order === 'lose' && run.out.length > 0) return { at: AWAY, fights: false };
+      if (order === 'lose' && run.out.length > 0) return { at: this.land.away, fights: false };
       const from = this.whereWeAre();
       const [fire] = step.object.points
         .filter((_, point) => !run.out.includes(point))
@@ -392,10 +439,15 @@ class PartyHands {
       // The first wave is fought, then they let the others through.
       return step.kind === 'defend' && run.wave < 2
         ? { at: step.target, fights: true }
-        : { at: AWAY, fights: false };
+        : { at: this.land.away, fights: false };
     }
     if (step.kind === 'defend') return { at: step.target, fights: true };
-    return { at: step.spawn.center, fights: true, via: ALONG_THE_CLIFF };
+    return this.around({ at: step.spawn.center, fights: true });
+  }
+
+  private around(goal: Goal): Goal {
+    const { via } = this.land;
+    return via ? { ...goal, via } : goal;
   }
 
   /** After a restart the step goes on once somebody is there: they walk back to its place. */
@@ -411,7 +463,7 @@ class PartyHands {
       const entity = findPlayerEntity(world, id);
       if (entity !== undefined && !world.has(entity, Dead)) return world.require(entity, Position);
     }
-    return ROAD;
+    return this.land.waits;
   }
 
   private follow(member: Member, entity: EntityId, goal: Goal): void {
@@ -470,6 +522,10 @@ export function playChain(options: ChainPlayOptions): ChainPlay {
   const fallenIn = new Set<string>();
   /** Gold the ledger has for the rewards of the event, by character. */
   const ledger = new Map<string, number>();
+  // P5: the sea goes on while the server is down.
+  const { tide } = content.zones[chain.zone]!;
+  const intoS = options.tideIntoS ?? Math.max(0, (chain.start_tide?.from_s ?? 0) - 120);
+  let worldMs = tide && chain.start_tide ? hourOf(tide, 'ebb', intoS) : null;
 
   for (let isOver = false; !isOver;) {
     const life = liveOnce({
@@ -481,8 +537,12 @@ export function playChain(options: ChainPlayOptions): ChainPlay {
       stored,
       play,
       ledger,
-      mayFall: (where) => restarts && !fallenIn.has(where),
+      worldMs,
+      // P5: whoever loses the server in the first step of a chain with a window waits for the next tide and longer than it lives.
+      mayFall: (where) =>
+        restarts && !fallenIn.has(where) && !(chain.start_tide && where === chain.start),
     });
+    if (worldMs !== null) worldMs += life.ticks * 100 + DOWN_MS;
     play.lives += 1;
     play.ticks += life.ticks;
     digests.push(life.digest);
@@ -526,6 +586,8 @@ interface LifeOptions {
   stored: Stored | null;
   play: ChainPlay;
   ledger: Map<string, number>;
+  /** P5: the time of the world when it starts, null = nobody asks. */
+  worldMs: number | null;
   mayFall(where: string): boolean;
 }
 
@@ -539,6 +601,7 @@ function liveOnce(life: LifeOptions) {
   let current: PlayedStep | null = null;
   let startedAtMs = 0;
   let restingSinceMs: number | null = null;
+  let quietSinceMs: number | null = null;
   const stepOfRun = new Map<number, string>();
   const zoneId = chain.zone;
   // The stand-in of the database counts its ids from one in every life: what an older one made needs another name.
@@ -553,6 +616,7 @@ function liveOnce(life: LifeOptions) {
     service = autoCommitInventory(sim);
     hands = new PartyHands(sim, chain, members, options);
     const system = (type: string, payload: unknown) => sim.enqueue({ type, actor: null, payload });
+    if (life.worldMs !== null) system(NPC_WALK_COMMANDS.worldClock, { epochMs: life.worldMs });
     system(SPAWN_COMMANDS.populate, { zoneId });
     system(EVENTS_COMMANDS.chainHold, { hold: true });
     if (stored) {
@@ -625,7 +689,15 @@ function liveOnce(life: LifeOptions) {
         stepOfRun.set(runId, step);
         if (phase === 'running') {
           startedAtMs = clock.nowMs;
-          current = { step, outcome: 'failure', seconds: 0, deaths: 0, lowest: 1, mostAlive: 0 };
+          current = {
+            step,
+            outcome: 'failure',
+            seconds: 0,
+            deaths: 0,
+            lowest: 1,
+            mostAlive: 0,
+            quietS: 0,
+          };
         } else if ((phase === 'success' || phase === 'failure') && current) {
           play.steps.push({
             ...current,
@@ -649,7 +721,11 @@ function liveOnce(life: LifeOptions) {
       }
     }
     if (current) {
-      current.mostAlive = Math.max(current.mostAlive, chainRunOf(world)?.mobsLeft ?? 0);
+      const alive = chainRunOf(world)?.mobsLeft ?? 0;
+      current.mostAlive = Math.max(current.mostAlive, alive);
+      quietSinceMs = alive > 0 ? null : (quietSinceMs ?? clock.nowMs);
+      if (quietSinceMs !== null)
+        current.quietS = Math.max(current.quietS, (clock.nowMs - quietSinceMs) / 1000);
       for (const { id } of members) {
         const entity = findPlayerEntity(world, id);
         if (entity === undefined || world.has(entity, Dead)) continue;
@@ -663,8 +739,10 @@ function liveOnce(life: LifeOptions) {
   const falls = (sim: Simulation): string | null => {
     const run = chainRunOf(sim.world);
     if (run?.phase === 'running') {
-      const { duration_s } = chain.steps[run.step]!;
-      const isMiddle = run.done > 0 || sim.clock.nowMs - startedAtMs > (duration_s * 1000) / 10;
+      const { duration_s, until } = chain.steps[run.step]!;
+      // T2: where the sea ends the step, `duration_s` is only a limit for a clock that jumped, and one alone may be done in less than a tenth of it.
+      const middleMs = until ? 20_000 : (duration_s * 1000) / 10;
+      const isMiddle = run.done > 0 || sim.clock.nowMs - startedAtMs > middleMs;
       return isMiddle && life.mayFall(run.step) ? run.step : null;
     }
     const isResting = run === null && chainStateOf(sim.world, chain.id)?.aftermath != null;
@@ -696,6 +774,13 @@ function liveOnce(life: LifeOptions) {
               type: LOCOMOTION_COMMANDS.setRun,
               actor: entity,
               payload: { run: true },
+            });
+          const { stones } = landOf(options);
+          if (entity !== undefined && stones)
+            sim.enqueue({
+              type: DISCOVERY_COMMANDS.restore,
+              actor: null,
+              payload: { entity, waystones: stones, landmarks: [] },
             });
         }
       }

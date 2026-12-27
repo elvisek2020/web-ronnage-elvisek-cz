@@ -44,8 +44,8 @@ kořist nebo člověka zahodí klik na zem čekající v omezovači (jinak by po
 jako každý útok.
 
 **Prsty** (iPad a jiné dotykové obrazovky, `input/touch-gestures.ts`): ťuknutí = levé kliknutí, rozhoduje se až při
-zvednutí prstu (do 24 px pohybu). Tažení dvěma prsty otáčí a naklání kameru, tažení jedním nedělá nic (jen vlevo dole je z něj páčka) a přiblížení
-gesto nemá (rozhodnutí uživatele, [ADR 0087](../adr/0087-touch-tap-hold-carry.md)). Zvednutí dvou prstů nikdy neklikne. Platí jen pro `pointerType` `touch`,
+zvednutí prstu (do 24 px pohybu). Tažení dvěma prsty otáčí a naklání kameru, roztažení a sevření ji přiblíží a oddálí (`input/pinch.ts`,
+[client-touch.md](client-touch.md#přiblížení)), tažení jedním nedělá nic (jen vlevo dole je z něj páčka, [ADR 0087](../adr/0087-touch-tap-hold-carry.md)). Zvednutí dvou prstů nikdy neklikne. Platí jen pro `pointerType` `touch`,
 trackpad a pero se chovají jako myš. Plátno má `touch-action: none`, jinak by gesto vzal prohlížeč. Prst na liště,
 v batohu, v truhle a v knize dovedností popisuje [client-hud.md](client-hud.md) „Přetahování“. Podržení prstu ve světě nic neoznačí ani neukáže lupu a dva
 prsty na panelu stránku nezvětší, viz [client-shell.md](client-shell.md) „Prsty a prohlížeč“. Podržení, páčku a tlačítka pod palci popisuje [client-touch.md](client-touch.md).

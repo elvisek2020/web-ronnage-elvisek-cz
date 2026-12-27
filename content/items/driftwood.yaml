@@ -1,0 +1,9 @@
+# P2: regional material of the shoals (docs/milestones/T2.md §3.2).
+id: item.driftwood
+name_key: item.driftwood.name
+description_key: item.driftwood.description
+type: material
+rarity: common
+icon: driftwood
+price: 44
+stackable: true

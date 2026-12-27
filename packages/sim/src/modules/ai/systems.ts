@@ -3,6 +3,7 @@ import { profiled, type EntityId, type SimContext, type SystemDef, type World } 
 import { mayMeet } from '../aoi';
 import { autoAttackTargetOf, startAutoAttack, stopAutoAttack } from '../combat';
 import { isStaggered } from '../effects';
+import { isQuieted } from '../lamps';
 import { avoidsGroundAt, isDashing, isMoving, planMove } from '../movement';
 import { InZone, Position } from '../spatial';
 import { cancelCast, castingOf, isSkillReady, useSkill } from '../skills';
@@ -101,7 +102,7 @@ function wander(ctx: SimContext, mob: EntityId, brain: Brain, template: MobTempl
  * M7 (M7.md §6.3 d): an engaged mob with template `skills` and a living enemy draws exactly one
  * `rng.next()`; below `balance.skills.mob_use_chance` it tries its skills in template order and
  * uses the first ready one that `useSkill` accepts (out of range, cooldown etc. fall through). R2.2: none while
- * `ai.skill_gap_s` runs since its last one; the draw happens all the same.
+ * `ai.skill_gap_s` runs since its last one; the draw happens all the same. P3: a skill its lamps quiet falls through too.
  */
 function useMobSkill(
   ctx: SimContext,
@@ -114,7 +115,7 @@ function useMobSkill(
   const now = ctx.clock.nowMs;
   if (now < (ctx.world.get(mob, SkillRest)?.untilMs ?? 0)) return;
   for (const skillId of template.skills) {
-    if (!isSkillReady(ctx.world, mob, skillId, now)) continue;
+    if (isQuieted(ctx, mob, skillId) || !isSkillReady(ctx.world, mob, skillId, now)) continue;
     if (useSkill(ctx, mob, skillId, { targetId: enemy }).ok) return;
   }
 }

@@ -20,6 +20,7 @@ export {
   type Point2,
 } from './nav';
 export { routeGraph, type RouteGraph } from './route-graph';
+export { isUnderSea, registerSea, seaNowIn, type SeaSource } from './sea'; // P3
 export { hazardAt, hazardGridFor, type HazardGrid } from './hazard-grid';
 
 export const spatialModule: GameModule = {

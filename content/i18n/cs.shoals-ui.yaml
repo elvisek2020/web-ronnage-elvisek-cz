@@ -1,0 +1,76 @@
+# P3 to P5 (docs/milestones/T2.md §7.4): what the client itself says on the inhabited shoals. The loader merges this file with cs.yaml. Creatures, people, quests and the
+# names of the steps are in cs.shoals.yaml, cs.sea-story.yaml and cs.high-water.yaml. Informal, gender-neutral, nobody drowns. Required keys:
+# tools/content-build/src/shoals-ui-i18n-keys.ts.
+ui.shoals:
+  # A notice and a line of the diary a moment after a new level, only for those from which the water holds one back less.
+  step: 'Voda tě zdržuje méně než dřív.'
+  step_none: 'Voda tě už nezdrží.'
+  lamp:
+    # The plate over a lamp and the bar while it is being lit.
+    light: Rozsviť lampu
+    lighting: Rozsvěcení lampy
+    # What the two lamps beside Dvorek are good for, once whoever stands near sees one lit.
+    one: 'Svítí jedna ze dvou. Když rozsvítíš i druhou, Pan domácí nechá svou lampu zhasnutou.'
+    both: 'Obě lampy svítí. Pan domácí teď svou nerozsvítí.'
+  # The banner of „Velká voda“; the time left follows from ui.events.
+  chain:
+    light: '{need, plural, =1 {Rozsviť lucernu} other {Rozsviť lucerny {done} / {need}}}'
+    hold: Vydrž, dokud voda člun nezvedne
+    follow: 'Jdi po stopě a zažeň: {name}'
+    threat_near: 'U člunu stojí {count} / {need}'
+    threat: 'Člun odtáhnou za {time}!'
+    lamp: Rozsviť lucernu
+    marker_lamp: Zhaslá lucerna
+  # The private fights: the plate over the cabin in the sand and over the stone, the bar of the voice, and what the banner says.
+  cabin:
+    call: Zaklepat
+    rises: Kajuta se třese. Někdo pod ní vstává…
+    won: Pan domácí se stěhuje. V kajutě po něm zbyl dopis a kus lodního deníku.
+    died: Pan domácí má zase zavřeno. Počká na tebe.
+    left: Souboj skončil. Pan domácí se zahrabal zpátky do písku.
+    time: Pan domácí zavřel krám. Zaklepat jde znovu.
+    cancelled: Souboj skončil. Zaklepat jde hned znovu.
+  stone:
+    call: Oslovit kámen
+    voice: Hlas
+    # In the frame of the target instead of „Bez života“.
+    target: Mlčí
+    rises: Kruhy na kameni se rozsvěcejí…
+    won: Kruhy na kameni zhasly. Je ticho.
+    died: Kámen ztichl. Počká na tebe.
+    left: Souboj skončil. Kámen zase jen poslouchá.
+    time: Kámen ztichl. Zkus to znovu.
+    cancelled: Souboj skončil. Kámen jde hned oslovit znovu.
+    # Once in a life, after the word „Pojď.“; only in the diary.
+    said: Moře přišlo ze všech stran a zastavilo se ti u nohou.
+  # Atlas and compass, only while he is there and the contract runs.
+  landlord_marker: Pan domácí
+# What one sees, reads or hears at the object of a quest, right after it was used: `quest_seen.<object>.<how many of its points were used>`. Whoever pays for it says
+# the same (cs.sea-story.yaml), so change both. An object without words here says nothing.
+quest_seen:
+  brodec_lookout:
+    '1': 'Na jihu se po písku pohybuje světlo.'
+    '2': 'Světlo se zastavilo. A teď jde dál, bokem.'
+    '3': 'Loď to není. Lodě nepřešlapují.'
+  tide_survey:
+    '1': 'První čára míří na jih. Řetěz taky.'
+    '2': 'Druhá čára míří k té samé tůni.'
+    '3': 'Čáry i řetěz se sbíhají u jedné hluboké tůně.'
+  stone_listen:
+    '1': 'Kámen opakuje pořád dokola: „Zpátky.“'
+  stone_word:
+    '1': 'Říkáš kameni: „Pojď.“'
+  kaspar_lantern:
+    '1': 'Kašparova lucerna zhasla. Ostatní hoří dál.'
+  fish_traps:
+    '1': 'Ve vrši je bota.'
+    '2': 'Ve vrši je hrnek od čaje.'
+    '3': 'Ve vrši sedí krab a tváří se uraženě.'
+  shore_sticks:
+    '1': 'Na tyčce je vyryto: „Až sem.“'
+    '2': 'I na téhle tyčce je vyryto: „Až sem.“'
+    '3': 'Na poslední tyčce je vyryto: „Kam jdeš?“'
+  sunk_coach:
+    '1': 'V kapse u dveří je rukavička. Jen jedna.'
+  patrol_boat:
+    '1': 'Kotva chybí, veslo taky. Po svačině zbyly drobky.'

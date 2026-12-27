@@ -14,7 +14,7 @@ import type {
   ShopBuybackListMessage,
   ShopOpenMessage,
 } from '@ronnage/protocol';
-import { isJunk, sellTotal, sellUnitPrice } from '@ronnage/shared';
+import { isJunk, isPlacedFor, sellTotal, sellUnitPrice } from '@ronnage/shared';
 import type { Point, Random } from './nav';
 import { isRunningBot } from './run';
 
@@ -53,7 +53,12 @@ export function shopWorldOf(content: ContentBundle): ShopWorld {
       Object.values(content.zones).map((zone) => [
         zone.id,
         zone.npcs
-          .filter(({ npc, route }) => !route && content.npcs[npc]?.shop !== undefined)
+          .filter(
+            (one) =>
+              !one.route &&
+              isPlacedFor(one, () => false) &&
+              content.npcs[one.npc]?.shop !== undefined,
+          )
           .map(({ npc, x, z }) => ({ npcId: npc, x, z })),
       ]),
     ),

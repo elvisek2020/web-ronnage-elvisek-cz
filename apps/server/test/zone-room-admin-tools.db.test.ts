@@ -206,7 +206,7 @@ describe.skipIf(!url)('M4.12 admin tools through the room on PostgreSQL', () => 
 
     expect(await send({ cmd: 'unban', target: playerCharacter.name })).toMatchObject({ ok: true });
     expect((await auth.login(playerEmail, password)).ok).toBe(true);
-  }, 30_000);
+  });
 
   it('M4.15: super_mode writes its audit rows, also the automatic switch-off on leave', async () => {
     const staffId = await newAccount(testEmail('m415gm'), 'x');
@@ -229,5 +229,5 @@ describe.skipIf(!url)('M4.12 admin tools through the room on PostgreSQL', () => 
         ['super_mode', { speed: true, health: false, oneHit: true }, 'ok', true],
       ]);
     });
-  }, 30_000);
+  });
 });

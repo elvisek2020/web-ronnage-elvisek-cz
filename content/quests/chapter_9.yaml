@@ -1,0 +1,144 @@
+# P2 to P4 (docs/milestones/T2.md §3.3): main line, chapter 9 „Kam chodí moře“. Open to whoever has let the last ember go or has reached level 21. 17 % of a level each, the least the rule
+# allows; the last two are for the cap and pay no XP. No quest of it waits for the tide, for another player or for the open Pan domácí.
+chapters:
+  - { id: where_the_sea_goes, order: 9 }
+quests:
+  - id: quest.light_that_walks
+    category: main
+    chapter: where_the_sea_goes
+    min_level: 20
+    giver: npc.harbormaster_vavrinec
+    turn_in: npc.tide_keeper_cenek
+    requires: { quests: [quest.last_ember], or_level: 21 }
+    stages:
+      - objectives:
+          - { id: a, kind: visit, area: brodec }
+      - objectives:
+          - { id: b, kind: use, object: brodec_lookout, count: 3 }
+    rewards:
+      xp: 22500
+      sp: 1875
+      currency: 600
+
+  - id: quest.where_it_crosses
+    category: main
+    chapter: where_the_sea_goes
+    min_level: 20
+    giver: npc.tide_keeper_cenek
+    requires: { quests: [quest.light_that_walks] }
+    stages:
+      - objectives:
+          - { id: a, kind: use, object: tide_survey, count: 3 }
+          - {
+              id: b,
+              kind: kill,
+              mobs: [mob.salt_adder, mob.tenant_crab, mob.bucket_crab, mob.mud_toad],
+              count: 8,
+            }
+    rewards:
+      xp: 22500
+      sp: 1875
+      currency: 600
+      items: [{ item: item.grand_healing_draught, qty: 2 }, { item: item.grand_mana_tonic, qty: 1 }]
+
+  - id: quest.the_order
+    category: main
+    chapter: where_the_sea_goes
+    min_level: 21
+    giver: npc.tide_keeper_cenek
+    turn_in: npc.hermit_ignac
+    requires: { quests: [quest.where_it_crosses] }
+    stages:
+      - objectives:
+          - { id: a, kind: encounter, encounter: encounter.landlord }
+    rewards:
+      xp: 25300
+      sp: 2108
+      currency: 600
+      items: [{ item: item.grand_healing_draught, qty: 2 }, { item: item.grand_mana_tonic, qty: 1 }]
+
+  - id: quest.one_word
+    category: main
+    chapter: where_the_sea_goes
+    min_level: 21
+    giver: npc.harbormaster_vavrinec
+    requires: { quests: [quest.the_order] }
+    stages:
+      - objectives:
+          - { id: a, kind: talk, npc: npc.fishmonger_alois }
+      - objectives:
+          - { id: b, kind: use, object: stone_listen, count: 1 }
+    rewards:
+      xp: 25300
+      sp: 2108
+      currency: 600
+
+  - id: quest.who_does_not_sleep
+    category: main
+    chapter: where_the_sea_goes
+    min_level: 22
+    giver: npc.runaway_blanka
+    turn_in: npc.tide_keeper_cenek
+    requires: { quests: [quest.one_word] }
+    stages:
+      - objectives:
+          - {
+              id: a,
+              kind: kill,
+              mobs: [mob.vigil_lamplighter, mob.vigil_poler, mob.vigil_salter, mob.vigil_singer],
+              count: 10,
+            }
+      - objectives:
+          - { id: b, kind: talk, npc: npc.sleepless_kaspar }
+    rewards:
+      xp: 28300
+      sp: 2358
+      currency: 600
+      items: [{ item: item.grand_healing_draught, qty: 2 }, { item: item.grand_mana_tonic, qty: 1 }]
+
+  - id: quest.second_word
+    category: main
+    chapter: where_the_sea_goes
+    min_level: 23
+    giver: npc.fishmonger_alois
+    requires: { quests: [quest.who_does_not_sleep] }
+    stages:
+      - objectives:
+          - { id: a, kind: encounter, encounter: encounter.one_word }
+      - objectives:
+          - { id: b, kind: use, object: stone_word, count: 1 }
+    rewards:
+      xp: 0
+      sp: 0
+      currency: 600
+
+  - id: quest.last_row
+    category: main
+    chapter: where_the_sea_goes
+    min_level: 23
+    giver: npc.fishmonger_alois
+    turn_in: npc.harbormaster_vavrinec
+    requires: { quests: [quest.second_word] }
+    stages:
+      - objectives:
+          - { id: a, kind: use, object: kaspar_lantern, count: 1 }
+    rewards:
+      xp: 0
+      sp: 0
+      currency: 600
+objects:
+  - {
+      id: brodec_lookout,
+      model: lookout_lamp,
+      points: [{ x: 410, z: 1676 }, { x: 450, z: 1694 }, { x: 482, z: 1674 }],
+    }
+  # Beside the chain south of Brodec, on the ridge to the west, before Nádech.
+  - {
+      id: tide_survey,
+      model: survey_pole,
+      points: [{ x: 408, z: 1756 }, { x: 286, z: 1746 }, { x: 338, z: 1868 }],
+    }
+  # The stone itself, twice: one listens to it, and tells it the second word once it is silent. It is closed ground, one stands beside it.
+  - { id: stone_listen, model: word_stone, points: [{ x: 346, z: 1938 }] }
+  - { id: stone_word, model: word_stone, points: [{ x: 346, z: 1938 }] }
+  - { id: kaspar_lantern, model: shrine_lantern, points: [{ x: 466.5, z: 1296.5 }] }

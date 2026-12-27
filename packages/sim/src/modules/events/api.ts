@@ -50,7 +50,8 @@ export function chainRunOf(world: World): ChainRunView | null {
   const { need, done } = {
     douse: { need: step.kind === 'douse' ? step.object.points.length : 1, done: out.size },
     hunt: { need: 1, done: targetFell ? 1 : 0 },
-    defend: { need: run.waves, done: run.wavesCleared },
+    // P5: a last wave that comes again and again is beaten more than once.
+    defend: { need: run.waves, done: Math.min(run.waves, run.wavesCleared) },
   }[step.kind];
   return {
     ...viewOfRun(run),

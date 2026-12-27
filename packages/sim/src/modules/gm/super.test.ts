@@ -21,6 +21,7 @@ import {
   testEffect,
 } from '../../testing';
 import { aiModule } from '../ai';
+import { lampsModule } from '../lamps';
 import { branchesModule } from '../branches';
 import { COMBAT_COMMANDS, combatModule, startAutoAttack } from '../combat';
 import { effectsModule } from '../effects';
@@ -68,6 +69,7 @@ const MODULES = [
   skillsModule,
   hazardsModule,
   marksModule,
+  lampsModule,
   aiModule,
   locomotionModule,
   gmModule,

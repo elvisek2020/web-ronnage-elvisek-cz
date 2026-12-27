@@ -5,13 +5,15 @@
  *
  * FINAL CONTRACT (designer). The drizzle implementation (persistence/discoveries.ts) is W2's.
  */
-import type { DiscoveryKind } from '@ronnage/protocol';
+import type { SimDiscoveryKind } from '@ronnage/sim';
 
 /** One stored discovery. */
 export interface DiscoveryRow {
-  kind: DiscoveryKind;
-  /** Waystone id or landmark area id (snake_case, 1–32 characters). */
+  kind: SimDiscoveryKind;
+  /** Waystone id, landmark area id or id of a find (snake_case, 1–32 characters). */
   refId: string;
+  /** P1: only a `find` has it: there is one a day (epoch ms). */
+  foundAtMs?: number;
 }
 
 export interface DiscoveryRepository {

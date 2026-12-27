@@ -73,6 +73,7 @@ export {
   setRegenFactor,
   setStatModifiers,
   spendMana,
+  takenDamage,
   withStatModifiers,
   type DamageResult,
   type HitOutcome,
@@ -87,6 +88,7 @@ export {
   registerFightSource,
   type FightSource,
 } from './fight';
+export { registerDamageFactor, type DamageFactor } from './factor'; // P3
 export { setShield, shieldHoldOf, shieldOf, soakOf } from './shield';
 export { VITALS_COMMANDS, VITALS_ERRORS, type RespawnPayload, type VitalsError } from './types';
 

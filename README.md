@@ -8,12 +8,16 @@ Server je autoritativní (Colyseus 0.18, Node 26). Herní logika žije v čisté
 `packages/sim` a obsah (moby, předměty, skilly, dropy) v YAML souborech validovaných schématem.
 Klient je Vite + three s HTML overlay UI.
 
-**Stav:** aktuální vydání je **20261227.0700** (27. 12. 2026, protokol v11, obsah formátu 13, nastavení klienta 8, bez migrace). Přináší
+**Stav:** aktuální vydání je **20261227.1430** (27. 12. 2026, protokol v11, obsah formátu 13, nastavení klienta 8, migrace `0022_p1_tide_finds`). Přináší
+celý **Příliv I (P1 až P5) – Kam chodí moře**: mořské dno jižně od Slanisk s přílivem každých 25 minut, vesnici Brodec a člun z Kotvína ([T1](docs/milestones/T1.md),
+[ADR 0095](docs/adr/0095-the-sea-has-a-clock.md), [tide.md](docs/modules/tide.md)), úrovně 21 až 23, nové tvory s Panem domácím, 9. kapitolu, řetěz událostí Velká voda a devět světel ([T2](docs/milestones/T2.md)).
+
+Předchozí vydání **20261227.0700** (27. 12. 2026, protokol v11, obsah formátu 13, nastavení klienta 8, bez migrace) přineslo
 **R3.2 – Dva stíny**: zkoušku na úrovni 20 u staré lampy, dvě odpovědi pro každou třídu a tlačítka za dovednostní body ([R3](docs/milestones/R3.md), [ADR 0093](docs/adr/0093-a-branch-is-a-changed-button.md)),
 **hlášky kolemjdoucích** od 56 lidí ([client-voice.md](docs/modules/client-voice.md)), **Popelný kotel jako spící sopku**, sezení se zkříženýma nohama, souvislé moře v atlasu a úspory
 baterie: levnější terén a klid, který kreslí polovinu snímků ([client-render-world.md](docs/modules/client-render-world.md)).
 
-Předchozí vydání **20261226.1700** (26. 12. 2026, protokol v11, obsah formátu 13, nastavení klienta 8, migrace `0021_r3_answers`) přineslo
+Vydání **20261226.1700** (26. 12. 2026, protokol v11, obsah formátu 13, nastavení klienta 8, migrace `0021_r3_answers`) přineslo
 opravy z hraní na iPadu: **kopce místo rovných hradeb** kolem Zelené úžlabiny a Jeleních pasek ([ADR 0094](docs/adr/0094-hills-round-the-valley.md)), **runu a štít devátého hlasu**,
 přednačítání prvních setkání, volbu **Šetřit baterii**, novou záložku **Boti** a tři stálé přepínače super režimu. Uvnitř spí **R3.1**, tlačítka čtyř odpovědí: půjčit si je umí
 jen správa ([R3](docs/milestones/R3.md), [ADR 0093](docs/adr/0093-a-branch-is-a-changed-button.md)).
@@ -487,7 +491,7 @@ Specifikace a měření v [docs/milestones/R2.md](docs/milestones/R2.md), pravid
 
 - **Jedno pravidlo:** ťuknutí věc udělá, podržení (0,4 s) o ní řekne, podržení s tažením ji přenese ([ADR 0087](docs/adr/0087-touch-tap-hold-carry.md)).
 - **Chůze:** ťuknutí na zem, nebo páčka, která se objeví pod palcem vlevo dole: malé vychýlení je chůze, větší běh.
-- **Kamera:** tažení dvěma prsty. Dokud levá ruka drží páčku, stačí jeden prst. Její vzdálenost prsty změnit nejde.
+- **Kamera:** tažení dvěma prsty. Dokud levá ruka drží páčku, stačí jeden prst. Roztažení prstů ji přiblíží, sevření oddálí.
 - **Pod pravým palcem** jsou kulatá tlačítka Útok a Další cíl, vedle nich se podle potřeby ukáže Vzít (Promluvit, Použít, Číst) a Stát. Vlevo dole je sezení a běh.
 - **Stránka:** hra uhne softwarové klávesnici, obrazovka při hraní nezhasne, a když tablet vezme stránce obraz, hra to řekne a obnoví ho.
 - **Texty** v prvních krocích, v nápovědách i v Nastavení mluví o prstech. Přehled gest je v Nastavení → Ovládání, „Prsty“.
@@ -1095,6 +1099,12 @@ Nové v M5.1 (události, [ADR 0033](docs/adr/0033-events-lite.md)), obě nepovin
 | `EVENTS_POLL_INTERVAL_S`  | `5`     | jak často server přepočítá násobek XP a rozvrh invazí a čte požadavky CLI `events` (0–300 s, 0 = vypnuto: rozvrh ani CLI nefungují, příkazy `/gm event` a konec ručního násobku ano) |
 | `EVENTS_SCHEDULE_ENABLED` | `true`  | automatické invaze a víkendová okna z `content/events.yaml`; `false` nechá jen ruční spuštění (GM, CLI)                                                                              |
 
+Nové v P1 (příliv, [ADR 0095](docs/adr/0095-the-sea-has-a-clock.md)), nepovinné a **jen pro testy**:
+
+| Proměnná               | Výchozí | Význam                                                                                                                                                                                        |
+| ---------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `WORLD_CLOCK_OFFSET_S` | `0`     | posune čas světa (moře, den a noc, chodci) o 0–86 400 s dopředu; den zakázek a nálezů zůstává skutečný. V produkci server odmítne start, když `PUBLIC_BASE_URL` není tento počítač (loopback) |
+
 Vlny, odměny, okna zvýšených XP a rozvrh jsou obsah v [`content/events.yaml`](content/events.yaml)
 (časy v pásmu `timezone`, Europe/Prague).
 
@@ -1217,7 +1227,7 @@ v [docs/adr](docs/adr), postup přidání herního systému v
 
 Jediný veřejný vstup je kontejner **client** (nginx, port 8080). Servíruje klienta a proxuje
 `/ws/` na Colyseus server (WebSockety, prefix se odřízne), `/api/` na HTTP API serveru (cesta
-zůstává) a `/health` na server. `/ws/api/` je zablokované (404), aby API nešlo obejít druhou
+zůstává) a `/health` na server. `/ws/api/` je zablokované (404, v každém zápisu), aby API nešlo obejít druhou
 cestou. Matchmaking Colyseus (`/ws/matchmake/`) má v nginx rate limit 2 požadavky/s na adresu
 (burst 20) a server z něj vystavuje jen `joinOrCreate` a `reconnect` (zóna je jediná room). Server a databáze nejsou publikované. `/metrics` běží na samostatném portu 9464 jen v síti `ronnage_obs` (Prometheus),
 z klientského kontejneru dostupný není. Server posílá ověřovací e-maily (M4.1) přes vlastní síť
@@ -1503,6 +1513,20 @@ postup je stejný jako u 20261225.1200. Volba složeného chatu, použitá páč
 
 **Před nasazením 20261225.1330** (dvě opravy prstů na iPadu; protokol v11, obsah formátu 13, žádná migrace ani nová proměnná): stejný postup jako u 20261225.1200,
 nic navíc.
+
+**Před nasazením 20261227.1430** (Příliv I, díly P1 až P5; protokol v11, obsah formátu 13, nastavení klienta 8, migrace **`0022_p1_tide_finds`**, nová nepovinná proměnná `WORLD_CLOCK_OFFSET_S`, kterou produkce nenastavuje):
+
+- Změnil se obsah, mapa i assety: server, klient i boti jen z jednoho commitu (`RONNAGE_TAG`, `check-images.sh`). Soubory `docker-compose.yml` a `docker-compose.prod.yml` mají nový řádek
+  (`WORLD_CLOCK_OFFSET_S`, v produkci pevně 0): **přenes je na server** před `up -d`. `ops/` se nemění.
+- **Migrace** jen rozšíří kontrolu tabulky `character_discovery` o druh `find`, žádný řádek nemění. Čeká na běžící zálohu, proto **nikdy během ní**.
+- **Strop úrovně je 23.** Kdo stál na 20, začne dostávat zkušenosti za tvory hned.
+- **Bezpečnost** ([přehled](docs/security-2026-12-27.md)): vydání zavírá díru, kterou šlo zvenku zaplnit paměť serveru a ukončit hru všem, i bez účtu. Starší verze ji mají, návrat ji proto znovu otevře.
+  Hlídač spojení počítá zásahy v `ronnage_connections_cut_total`; po vydání má zůstat na nule nebo skoro na nule.
+- **Z hlášení 27. 12.:** peníze do truhly jsou na dotyku vidět i z vlastní truhly, kamera se oddaluje dvěma prsty, tlačítko odpovědi je dál od „Útok“, strážce na Hlásce má 4 500 života.
+- **Uložené pozice:** země na jihu se otevřela, starý kraj se nemění.
+- Zkouška po vydání: člun na konci západního mola v Kotvíně vede do Brodce, pod minimapou je řádek s vodou a Vavřinec má pro úroveň 20 po „Posledním uhlíku“ úkol „Světlo, které chodí“.
+- **Návrat na 20261227.0700 bere úrovně:** starší obsah končí úrovní 20 a postavu z 21 až 23 uloží jako 20 s nulou zkušeností. Jakmile někdo dosáhne 21, oprav to raději novým vydáním. Když návrat musí být, nejdřív si
+  se zastaveným serverem vypiš `id, level, xp` z `character` s `level > 20` a před dalším novým vydáním je vrať. Schéma starší server snese, nálezy v síni slávy počítá jako místa.
 
 **Před nasazením 20261227.0700** (R3.2, zkouška „Dva stíny“, hlášky kolemjdoucích, sopka a úspory baterie; protokol v11, obsah formátu 13, nastavení klienta 8, **žádná migrace** ani nová proměnná):
 
@@ -2331,6 +2355,8 @@ Další pořadí, zdůvodnění a zásobník nápadů jsou v [docs/roadmap.md](d
 | M6.7   | ★ ovládání prsty na iPadu: páčka a kulatá tlačítka u palců, podržení, velká místa v oknech, softwarová klávesnice, texty bez kláves ([spec](docs/milestones/M6.7.md), [ADR 0087](docs/adr/0087-touch-tap-hold-carry.md))                                                                                                    | celá hra na iPadu bez klávesnice a myši, na počítači beze změny                                                    | hotové, vydáno 20261225.2030                                                                                                                               |
 | R2     | souboje: útoky ohlášené na zemi, přerušení, dvanáct dovedností pro 10.–20. úroveň, druhá stránka lišty; pak lidští nepřátelé, řetěz událostí a vrchol Hlásky ([spec](docs/milestones/R2.md))                                                                                                                                | kdo vidí značku, stihne z ní odejít i se zpožděním 200 ms                                                          | hotovo, vydané celé (R2.1 až R2.4)                                                                                                                         |
 | R3     | zkouška na úrovni 20: dvě odpovědi pro každou třídu, proměněná tlačítka a využití dovednostních bodů ([spec](docs/milestones/R3.md))                                                                                                                                                                                        | hotovo: R3.1 vydáno 20261226.1700, R3.2 vydáno 20261227.0700                                                       |
+| T1     | Příliv I, první díl P1 „Moře se vrací“: dno moře jižně od Slanisk, příliv každých 25 minut, vesnice Brodec, člun z Kotvína a šestnáct nálezů, bez nepřátel ([spec](docs/milestones/T1.md), [ADR 0095](docs/adr/0095-the-sea-has-a-clock.md))                                                                                | dva celé přílivy na iPadu vlastníka, jízda proudem a nález (E2E `tide`)                                            | vydáno 20261227.1430, migrace `0022_p1_tide_finds`                                                                                                         |
+| T2     | Příliv I, díly P2 až P5 „Kam chodí moře“: úrovně 21 až 23, krabi v kbelících a kajutách, Pan domácí, 9. kapitola, řetěz Velká voda a devět světel ([spec](docs/milestones/T2.md))                                                                                                                                           | vydáno 20261227.1430                                                                                               |
 | M8     | party, přátelé, enchant (F2)                                                                                                                                                                                                                                                                                                | testy šancí se seedem                                                                                              | plán                                                                                                                                                       |
 | M8.1   | světový boss, podíl na boji, sezónní akce                                                                                                                                                                                                                                                                                   | scénář `boss` v `sim:run`, kořist podle podílu                                                                     | plán                                                                                                                                                       |
 | M9     | trade, craft, klany (F3), žebříčky, kosmetika                                                                                                                                                                                                                                                                               | trade bez duplikace (test souběhu)                                                                                 | plán                                                                                                                                                       |

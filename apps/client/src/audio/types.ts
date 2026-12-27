@@ -13,6 +13,7 @@ import type {
 } from '@ronnage/content-schema';
 import type { CombatEventsMessage } from '@ronnage/protocol';
 import type { AudioSettings } from '../settings/settings-schema';
+import type { SeaTone } from './sea-tones';
 
 export type { AmbientId, MusicContext, SfxId };
 
@@ -87,6 +88,13 @@ export interface GameAudio {
   skillSound(skillId: string, part: SkillSoundPart, at: Point2 | null): void;
   /** R2.1: one sound of a fight at a place, null = the own character. */
   soundAt(sound: SfxId, at: Point2 | null): void;
+  /**
+   * P1: how loud the surf is where the character stands (1 = as the river of the port), null = no tide here. The surf takes the
+   * place of the birds.
+   */
+  setSurf(level: number | null): void;
+  /** P1: a bell, a link of the chain, a boat: tones made in code, attenuated by their own distances. */
+  seaTone(tone: SeaTone, at: Point2): void;
   /** Own `level_up`. M6.1: a quest completed in the same moment sounds first, whichever comes first. */
   levelUp(): void;
   /** Own `died` (also ends combat music). */

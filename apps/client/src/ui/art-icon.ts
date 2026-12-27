@@ -9,6 +9,7 @@
  */
 import type { SkillIcon } from '@ronnage/content-schema';
 import { bakedBranchGuide } from '../answers/branch-guide';
+import { bakedItemCatalog } from '../inventory/item-catalog';
 import { assetUrl, renderCatalog } from '../render/assets/catalog';
 import { el } from './dom';
 import { icon, skillIcon } from './icons';
@@ -108,11 +109,17 @@ function artIcon(id: string, standIn: Element, className: string): HTMLElement {
 
 const VECTOR = 'art-icon__vector';
 
+/** P2: `item.dye` of this build. */
+function dyeOf(itemId: string): string | undefined {
+  const items = bakedItemCatalog()?.items;
+  return items && Object.hasOwn(items, itemId) ? items[itemId]?.dye : undefined;
+}
+
 /** Painted icon of an item (or of the currency id); `iconId` is the vector icon of its content. */
 export function itemArt(itemId: string, iconId: string, className = 'item-icon'): HTMLElement {
   const standIn = itemId.startsWith('currency.')
     ? el('span', { className: `${VECTOR} art-icon__coin` })
-    : itemIcon(iconId, VECTOR);
+    : itemIcon(iconId, VECTOR, dyeOf(itemId));
   return artIcon(itemId, standIn, className);
 }
 

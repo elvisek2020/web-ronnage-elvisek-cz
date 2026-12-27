@@ -39,7 +39,7 @@ beforeAll(async () => {
   const result = await checkContent(CONTENT_DIR);
   if (!result.ok) throw new Error(`content invalid: ${JSON.stringify(result.issues.slice(0, 5))}`);
   content = result.bundle;
-}, 900_000);
+});
 
 function play(walkers: number, seed: number, ticks: number = QUEST_DEFAULTS.ticks) {
   const scenario = createQuestScenario({ content, seed, walkers });
@@ -68,13 +68,13 @@ describe('scenario quests', () => {
     // One of them lost its connection behind every hand-in of the chapter.
     expect(stats.drops).toBeGreaterThanOrEqual(story.length);
     expect(stats.completed).toBeGreaterThanOrEqual(4 * story.length);
-  }, 900_000);
+  });
 
   it('repeats itself for one seed', () => {
     const [a, b] = [play(3, 5, 1500), play(3, 5, 1500)];
     expect(a.result.digest).toBe(b.result.digest);
     expect(a.stats).toEqual(b.stats);
-  }, 900_000);
+  });
 
   it('is known to the CLI', () => {
     expect(parseCliArgs(['--scenario', 'quests'], 'x')).toMatchObject({

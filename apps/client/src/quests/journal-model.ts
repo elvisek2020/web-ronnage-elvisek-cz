@@ -348,9 +348,14 @@ export function storyHintLines(
   if (hint.kind === 'level') {
     return { title: t('ui.quests.story_from', { level: hint.level }), step: null };
   }
+  const task = store.isReady(hint.questId) ? store.task(hint.questId) : null;
   return {
     title: store.words.name(hint.questId),
-    step: hint.running ? goalNote(store, hint.questId, t).note : store.words.talkTo(hint.giver),
+    step: task
+      ? store.words.goTo(task)
+      : hint.running
+        ? goalNote(store, hint.questId, t).note
+        : store.words.talkTo(hint.giver),
   };
 }
 

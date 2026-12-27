@@ -92,7 +92,7 @@ describe('creatures that are people', () => {
       rules: result.bundle.voices!.calls,
       clips: { 'mob_call.ash_raider_f.call1': 'voices/ash_raider_f_call1.m4a' },
     });
-  }, 60_000);
+  });
 
   it('wear what there is, where it belongs', async () => {
     const at = `${STOKER} appearance.person.`;
@@ -113,7 +113,7 @@ describe('creatures that are people', () => {
       `${at}worn.feet: unknown item "item.seven_league_boots"`,
       `${at}weapon: asset.creature_donkey has no gear mount (content/visuals/characters.yaml)`,
     ]);
-  }, 60_000);
+  });
 
   it('shout words the catalog and the voices know', async () => {
     const calls = `${STOKER} appearance.person.calls.`;
@@ -141,14 +141,14 @@ describe('creatures that are people', () => {
     const changed = await issuesOf(['voices.yaml', 'Do ohně s tím!', 'Do vody s tím!']);
     expect(changed).toHaveLength(1);
     expect(changed[0]).toContain('no longer one piece of the text');
-  }, 60_000);
+  });
 
   it('a band is more than one kind of creature', async () => {
     expect(await issuesOf([SMOKER, 'band: test_people', 'band: test_peple'])).toEqual([
       `${SMOKER} ai.pack_call.band: nobody else belongs to the band "test_peple"`,
       `${STOKER} ai.pack_call.band: nobody else belongs to the band "test_people"`,
     ]);
-  }, 60_000);
+  });
 });
 
 describe('the Popeláři', () => {
@@ -166,7 +166,8 @@ describe('the Popeláři', () => {
       'mob.ash_stoker',
     ]);
     // R2.3: and four who carry the fire of the chain „Cizí oheň“, with a band of their own. R2.4: the guardian, who is alone. R3: two shadows.
-    expect(Object.keys(mobPeopleOf(mobs))).toHaveLength(band.length + 4 + 1 + 2);
+    // P2, P5: the Bdělí, four at home and four of the chain „Velká voda“.
+    expect(Object.keys(mobPeopleOf(mobs))).toHaveLength(band.length + 4 + 1 + 2 + 4 + 4);
     for (const { id, level, appearance, ai, skills: own, drop_table } of band) {
       const { person } = appearance;
       expect([level >= 17 && level <= 19, person?.defeat, ai.wander_m], id).toEqual([
@@ -196,7 +197,7 @@ describe('the Popeláři', () => {
       expect(ground !== undefined || interruptible === true, id).toBe(true);
     }
     const count = zones['zone.greenhollow']!.spawns.reduce((sum, spawn) => sum + spawn.count, 0);
-    expect(count).toBe(1486); // and two rare ones in their lairs
+    expect(count).toBe(1486 + 220 + 10); // and two rare ones in their lairs; P2: Odlivové mělčiny with Pan domácí, and ten crabs of Slaniska on the way there
   });
 
   it('are beaten, never killed: no text about them says that somebody dies', async () => {

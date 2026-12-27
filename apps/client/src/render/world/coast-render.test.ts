@@ -32,6 +32,7 @@ import { wantedTiles } from './world-terrain';
 import { DEFAULT_TERRAIN_DETAIL, tileChannels, tileFragmentCode } from './terrain-world-material';
 import { WATER_DRIFT, buildWaterArrays, buildWaterBlocks, waterMask } from './water-surfaces';
 import { FALL_VIEW_M, createWaterfalls } from './waterfalls';
+import { harbourGlsl } from './sea-shader';
 import { DEFAULT_WATER_DETAIL, createWorldWaterMaterial } from './water-world-material';
 
 const heights = createTerrainHeights(coastScene());
@@ -109,6 +110,8 @@ describe('water surface of the coast (M6.3 §3.4)', () => {
     expect(open.fragmentShader).toContain('ronnageFogScatter');
     expect(open.vertexShader).toContain('attribute vec3 waterSea');
     expect(open.key).not.toBe(lake.key);
+    // Beside masonry the water hides the steep bed, off a beach it does not.
+    expect(open.fragmentShader).toContain(harbourGlsl('vWaterSea.z'));
   });
 });
 

@@ -185,7 +185,7 @@ describe.skipIf(!hasContent)('a figure in worn pieces', () => {
         expect(await trianglesOf(look), head?.itemId).toBeLessThan(18_000);
       }
     }
-  }, 60_000);
+  });
 
   it('dyes simple cloth and colours skin and hair in place, on a shared shape', async () => {
     const registry = shippedRegistry(render);
@@ -373,7 +373,7 @@ describe.skipIf(!hasContent)('a figure in worn pieces', () => {
     expect(cache.size).toBeLessThanOrEqual(UNUSED_DRESSES);
     expect(seen.material).toBeGreaterThan(400);
     expect(seen.shape).toBeGreaterThan(150);
-  }, 60_000);
+  });
 
   it('dresses the players of the world in what they wear', async () => {
     const registry = shippedRegistry(render);

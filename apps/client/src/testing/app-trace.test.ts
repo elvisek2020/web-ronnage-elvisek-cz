@@ -32,6 +32,7 @@ import type {
 import type { GameAudio } from '../audio';
 import { testBranchGuide } from '../answers/answers-fixture';
 import { chainState, TEST_FIRE, TEST_GUIDE } from '../events/chain-fixture';
+import { shoalScene, TEST_TIDE_GUIDE, TEST_TIDE_ZONE } from '../tide/tide-fixture';
 import {
   encounterState,
   TEST_ENCOUNTER,
@@ -113,6 +114,8 @@ const seam: {
   marks: FxGround | null;
   /** R2.4: more quests of the content. */
   quests: QuestCatalog['quests'];
+  /** P1: the land of the zone, `SCENE` or the bottom of the sea. */
+  scene: ZoneScene | null;
 } = vi.hoisted(() => ({}) as never);
 
 vi.mock('@colyseus/sdk', () => sdkDouble(() => seam.server));
@@ -138,7 +141,9 @@ vi.mock('../render/character-preview', async (original) => ({
   createCharacterPreview: (options: CharacterPreviewOptions) =>
     createPreviewDouble(seam.trace, options),
 }));
-vi.mock('../render/zone-scenes', () => ({ loadZoneScene: () => Promise.resolve(SCENE) }));
+vi.mock('../render/zone-scenes', () => ({
+  loadZoneScene: () => Promise.resolve(seam.scene ?? SCENE),
+}));
 vi.mock('../render/zone-collision', () => {
   const grid = () => {
     const open = openCollisionGrid(200, 200);
@@ -480,6 +485,28 @@ const TEST_BRANCHES = testBranchGuide(CHARACTER.classId, {
   ],
 });
 
+/** P1: the sea of the tests with two things to find, a few steps from the meadow. */
+const FINDS = {
+  ids: ['boot', 'gull', 'lid'],
+  places: [
+    { x: 30, z: 60 },
+    { x: 60, z: 40 },
+  ],
+  shelf: { x: 20, z: 80 },
+};
+const TIDE = {
+  ...TEST_TIDE_GUIDE,
+  zones: { [ZONE]: { ...TEST_TIDE_GUIDE.zones[TEST_TIDE_ZONE]!, finds: FINDS } },
+};
+
+/** P1: the meadow as the bottom of the sea: a gully from (50, 90) to (50, 10), shoals 20 m beside it. */
+const SHOALS: ZoneScene = {
+  ...SCENE,
+  height: shoalScene().height,
+  tide: shoalScene().tide,
+  biome: { cell_size_m: 8, cols: 25, rows: 25, palette: ['tide_flats'], runs: [625, 0] },
+};
+
 /** R3.2: the old lamp of the small world, both its fights and the quest that asks for them. */
 const TRIAL_QUEST = 'quest.trial';
 const TRIAL_BRANCHES = {
@@ -509,6 +536,78 @@ const TRIAL: QuestCatalog['quests'][number] = {
     },
     { objectives: [{ id: 'f', kind: 'answer' }] },
   ],
+};
+
+/** P2 to P5: two lamps, a cabin in the sand, a stone with a voice, a string of two lights and a crab in a bucket. */
+const SHORE_QUEST = 'quest.shore';
+const CABIN = { x: 90, z: 60 };
+const WORD = { x: 90, z: 30 };
+const shoreFight = (id: string, model: 'crab_cabin' | 'word_stone', at: At) => ({
+  ...{ id, nameKey: `${id}.name`, zone: ZONE, mob: `mob.${model}` },
+  arena: { ...at, radius: 17 },
+  object: { model, ...at, useRadiusM: 3 },
+  phases: ['one', 'two'].map((phase) => ({ id: phase, nameKey: `${id}.phase.${phase}` })),
+});
+const SHORE_FIGHTS = [
+  shoreFight('encounter.cabin', 'crab_cabin', CABIN),
+  shoreFight('encounter.stone', 'word_stone', WORD),
+];
+const SHORE_QUESTS: QuestCatalog['quests'] = [
+  {
+    ...TEST_LAST_QUEST,
+    id: SHORE_QUEST,
+    stages: [
+      { objectives: [{ id: 'a', kind: 'encounter', encounter: 'encounter.cabin' }] },
+      { objectives: [{ id: 'b', kind: 'encounter', encounter: 'encounter.stone' }] },
+      {
+        objectives: [
+          { id: 'c', kind: 'kill', mobs: ['mob.landlord'], count: 1 },
+          { id: 'd', kind: 'talk', npc: 'npc.reeve' },
+        ],
+      },
+    ],
+  },
+];
+const SHORE_LAMPS = {
+  ...{ id: 'pair', name_key: 'lamp.pair.name', use_s: 2, use_radius_m: 3, burn_s: 60 },
+  points: [
+    { x: 80, z: 80 },
+    { x: 86, z: 80 },
+  ],
+  quiets: { mob: 'mob.landlord', skill: 'skill.close' },
+};
+const SHORE_GUIDE = {
+  [ZONE]: {
+    lamps: [SHORE_LAMPS],
+    tidal: [{ mob: 'mob.landlord', at: { x: 90, z: 90 }, phase: { from: 'flood', to: 'ebb' } }],
+  },
+};
+const SHORE_TIDE = {
+  ...TIDE,
+  zones: {
+    [ZONE]: {
+      ...TIDE.zones[ZONE],
+      lights: [
+        { id: 'first', at: { x: 10, z: 150 }, quest: SHORE_QUEST },
+        { id: 'second', at: { x: 20, z: 150 }, quest: 'quest.none' },
+      ],
+    },
+  },
+};
+const TENANTS: Partial<RenderCatalog> = {
+  ...RAIDERS,
+  people: {},
+  tenants: {
+    'mob.tenant': {
+      roof: ['bucket'],
+      defeat: 'moves_out',
+      calls: {
+        fight: [{ text_key: 'mob_call.tenant.call1' }],
+        flee: { text_key: 'mob_call.tenant.flee' },
+      },
+    },
+    'mob.landlord': { roof: ['ship_cabin'], defeat: 'moves_out' },
+  } as unknown as NonNullable<RenderCatalog['tenants']>,
 };
 
 /** Who comes into the world. */
@@ -542,6 +641,12 @@ interface Visit {
   readonly sets?: boolean;
   /** R2.4: the content has two arches and a private fight. */
   readonly summit?: boolean;
+  /** P1: the sea of the zone comes and goes, and leaves something. */
+  readonly tide?: boolean;
+  /** P1: and he stands on the bottom of it (`SHOALS`). */
+  readonly shoals?: boolean;
+  /** P2 to P5: and on it are lamps, two private fights, a light over the sea and creatures that live in something. */
+  readonly shore?: boolean;
   /** R3: the class has two answers, each changes two of its buttons. */
   readonly branches?: boolean;
   /** R3.2: and the trial that asks for them. */
@@ -578,6 +683,9 @@ class Play {
       summit,
       records,
       sets,
+      shoals = false,
+      shore,
+      tide,
       trial,
       walks = {},
     }: Visit = {},
@@ -606,7 +714,7 @@ class Play {
       ...one,
       ...(walks[one.id] && { walk: walks[one.id] }),
     }));
-    this.world = createWorldDouble(trace, people);
+    this.world = createWorldDouble(trace, people, shoals ? SHOALS : SCENE);
     this.api = new ApiDouble(trace, {
       'GET /api/meta': META,
       'POST /api/auth/refresh': SESSION,
@@ -618,12 +726,13 @@ class Play {
       'GET /api/hall-of-fame': FAME,
     });
     Object.assign(seam, {
+      scene: shoals ? SHOALS : null,
       server: this.server,
       trace,
       world: this.world,
       audio: createAudioDouble(trace, this.soundListeners),
       marks: fights || late || summit ? MARK_LOOK : null,
-      quests: summit ? [TEST_LAST_QUEST] : trial ? [TRIAL] : [],
+      quests: summit ? [TEST_LAST_QUEST] : trial ? [TRIAL] : shore ? SHORE_QUESTS : [],
     });
     let skills = SKILLS;
     if (fights) skills = FIGHT_SKILLS;
@@ -635,12 +744,20 @@ class Play {
       __APP_VERSION__: 'client',
       __CONTENT_HASH__: 'content',
       __AUDIO_MANIFEST__: null,
-      __RENDER_CATALOG__: raiders ? RAIDERS : summit ? GUARDIANS : null,
+      __RENDER_CATALOG__: raiders ? RAIDERS : summit ? GUARDIANS : shore ? TENANTS : null,
       ...(raiders ? { __VOICE_CATALOG__: RAIDER_VOICES } : {}),
       ...(summit
         ? { __VOICE_CATALOG__: GUARDIAN_VOICES, __ENCOUNTER_GUIDE__: TEST_ENCOUNTERS }
         : {}),
       ...(chain ? { __EVENT_GUIDE__: TEST_GUIDE } : {}),
+      ...(tide ? { __TIDE_GUIDE__: TIDE } : {}),
+      ...(shore
+        ? {
+            __TIDE_GUIDE__: SHORE_TIDE,
+            __SHOAL_GUIDE__: SHORE_GUIDE,
+            __ENCOUNTER_GUIDE__: SHORE_FIGHTS,
+          }
+        : {}),
       ...(sets ? { __GEAR_SETS__: TEST_SETS } : {}),
       ...(branches ? { __BRANCH_GUIDE__: TEST_BRANCHES, __MARK_BLOWS__: TEST_BLOWS } : {}),
       ...(trial ? { __BRANCH_GUIDE__: TRIAL_BRANCHES, __ENCOUNTER_GUIDE__: TRIAL_ENCOUNTERS } : {}),
@@ -3849,6 +3966,19 @@ describe('client trace (M4.20)', () => {
     });
     await play.release('KeyW');
 
+    play = await world(trace, 'two fingers go apart: the camera comes nearer');
+    await play.act('they go apart and are lifted', () => {
+      const way = (dx: number) => {
+        play.finger('pointermove', MEADOW, { dx: -dx });
+        play.finger('pointermove', second, { id: 2, dx });
+      };
+      play.finger('pointerdown', MEADOW);
+      play.finger('pointerdown', second, { id: 2 });
+      for (const dx of [10, 20, 30, 40]) way(dx);
+      play.finger('pointerup', MEADOW, { dx: -40 });
+      play.finger('pointerup', second, { id: 2, dx: 40 });
+    });
+
     /** A finger on a part of the HUD; `at` in points of the screen (without a layout the bar lies at 0, 0). */
     const onHud = (type: string, selector: string, id = 1, at = { clientX: 0, clientY: 0 }) => {
       const part = play.page.hud.querySelector<TraceElement>(selector);
@@ -5479,6 +5609,35 @@ describe('client trace (M4.20)', () => {
     }
   });
 
+  it('the own chest leads to the money of the shared one, for fingers only', async () => {
+    const money = '[data-testid="chest-gold"]';
+    const visit = async (search: string) => {
+      const play = await world(new Trace(), 'the chests', { search });
+      await play.click('the chest of the smith', CHEST);
+      await play.say('chest_open', {
+        npcId: 'npc.smith',
+        own: { slots: 12, revision: 3, currency: 0, items: [] },
+        shared: { slots: 12, revision: 8, currency: 250, items: [] },
+        sharedPutLevel: 5,
+      });
+      return { play, line: play.page.hud.querySelector<TraceElement>(money) };
+    };
+    const mouse = await visit('');
+    expect(mouse.line?.hidden).toBe(true);
+    await mouse.play.button('[data-tab="shared"]');
+    expect([mouse.line?.hidden, words(mouse.line ?? undefined)]).toEqual([
+      false,
+      'ui.chest.gold 250',
+    ]);
+
+    const { play, line } = await visit('?touch=1');
+    expect([line?.hidden, words(line ?? undefined)]).toEqual([false, 'ui.chest.gold_shared 250']);
+    await play.button(money);
+    expect(words(line ?? undefined)).toBe('ui.chest.gold 250');
+    expect(play.page.hud.querySelector('.deal-qty__step input')).not.toBeNull();
+    closePage();
+  });
+
   /** M6.5: the real window of the chests in the real client; the server is the scene. */
   file('chest', async (trace) => {
     const smith = 'npc.smith';
@@ -6313,6 +6472,261 @@ describe('client trace (M4.20)', () => {
     await play.say('branch_state', { answer: null, rank: 0 });
     await play.look('the card', '.admin-answer');
     await thumb();
+    await play.leftovers();
+  });
+
+  /** P1 (docs/modules/client-finds.md): what the ebb leaves, over a database that is slow, and the shelf. */
+  file('finds', async (trace) => {
+    let play = await world(trace, 'the find of the day and the shelf', { tide: true, diary: true });
+    await play.say('finds', { found: ['boot'], place: 0 });
+    await play.stand('in sight of it', { x: 30, z: 50 });
+    await play.press('KeyF', 'the character walks there');
+    await play.click('the ground instead', { x: 40, z: 50 });
+    await play.stand('at it all the same', { x: 30, z: 58 });
+    await play.wait(300, 'he did not come for it');
+    await play.press('KeyF', 'now he digs');
+    const channel = { objectId: 'tide_find', castMs: 2000, remainingMs: 2000 };
+    await play.say('quest_use_state', channel);
+    await play.wait(200);
+    await play.lookAtBar();
+    await play.press('KeyF', 'nothing to pick up meanwhile');
+    const over = { objectId: null, castMs: 0, remainingMs: 0 };
+    await play.say('quest_use_state', { ...over, reason: 'moved' });
+    await play.wait(1000);
+    await play.click('the thing', { x: 30, z: 60 });
+    await play.say('quest_use_state', channel);
+    await play.wait(2000);
+    await play.sayAll('found, stored, told', (room) => {
+      room.emit('quest_use_state', { ...over, reason: 'done' });
+      room.emit('find_found', { id: 'gull' });
+      room.emit('finds', { found: ['boot', 'gull'], place: null });
+    });
+    await play.wait(300);
+    await play.press('KeyF', 'nothing lies there any more');
+    await play.wait(7000, 'the card is read');
+
+    await play.stand('near the shelf', { x: 20, z: 86 });
+    await play.click('the shelf', { x: 20, z: 80 });
+    await play.stand('before the shelf', { x: 20, z: 81.5 });
+    await play.wait(300);
+    await play.look('the shelf', '.find-shelf');
+    await play.press('ArrowRight', 'the next niche');
+    await play.look('its words', '.find-shelf__words');
+    await play.say('finds', { found: ['boot', 'gull'], place: 1 });
+    await play.look('four in the morning', '.find-shelf__foot');
+    await play.press('Escape');
+    await play.wait(700);
+    await play.press('KeyF', 'at hand it opens at once');
+    await play.stand('seven metres away', { x: 20, z: 89 });
+    await play.wait(300, 'it closes behind him');
+
+    await play.stand('at the last thing', { x: 60, z: 41 });
+    await play.sayAll('dug out, the database does not answer', (room) => {
+      room.emit('quest_use_state', { ...over, reason: 'done' });
+      room.emit('finds', { found: ['boot', 'gull', 'lid'], place: null });
+    });
+    await play.wait(500);
+    await play.say('find_found', { id: 'lid' });
+    await play.wait(300);
+    await play.leftovers();
+
+    play = await world(trace, 'the same content far from the shore', { tide: true });
+    await play.stand('far away', { x: 30, z: 900 });
+    await play.say('finds', { found: [], place: 0 });
+    await play.wait(1500);
+    await play.act('the connection is over', () => play.room.close());
+  });
+
+  /** P1 (docs/modules/tide.md, client-tide.md): the clock of the sea under the minimap, the surf, the four seconds and three ends of a ride. */
+  file('tide', async (trace) => {
+    const play = await world(trace, 'the water comes and takes him along', {
+      tide: true,
+      shoals: true,
+    });
+    const line = () => play.look('the line under the minimap', '.nav-minimap__tide');
+    /** So many seconds after the ebb began. */
+    const sea = async (what: string, seconds: number) => {
+      await play.act(what, () => play.room.emit('walkers', { worldMs: seconds * 1000, list: [] }));
+      await play.wait(500);
+      await line();
+    };
+    const riding = (on: boolean) =>
+      play.room.state.change('players', SELF, { ride: on ? true : undefined });
+    const along = () =>
+      play.sayAll('taken along', (room) => {
+        room.emit('tide_carry', { carry: null });
+        room.emit('path', {
+          ...{ seq: play.seq, tick: 10, speed: 12, ride: true },
+          points: [50, 60, 50, 40, 50, 10],
+        });
+        riding(true);
+      });
+    const stands = () => play.act('the server says he stands', () => riding(false));
+
+    await play.stand('in the gully', { x: 50, z: 60 });
+    await sea('the ebb', 600);
+    await sea('its last minute', 700);
+    await sea('the water rises', 830);
+    await sea('high water', 905);
+    await play.say('tide_carry', { carry: { remainingMs: 4000, dir: Math.PI } });
+    await play.wait(2000);
+    await play.say('tide_carry', { carry: null });
+    await play.wait(300, 'he stepped out');
+    await play.say('tide_carry', { carry: { remainingMs: 4000, dir: Math.PI } });
+    await play.wait(4000);
+    await along();
+    await play.wait(1000);
+    await play.click('the shoal beside it: an own way ends the ride', { x: 58, z: 48 });
+    await stands();
+    await play.wait(300);
+
+    await play.hold('KeyW');
+    await play.wait(300, 'a held key');
+    await along();
+    await play.say('steer_ack', {
+      ...{ seq: play.seq, steps: 3, tick: 10, x: 50, z: 60 },
+      ...{ active: false, ended: 'superseded' },
+    });
+    await play.wait(500);
+    await stands();
+    await play.wait(300, 'over by itself: the held key counts again');
+    await play.release('KeyW');
+    await play.wait(300);
+
+    await sea('the water goes', 1300);
+    await sea('the ebb again', 1500);
+
+    // Who stands there sees half as many pictures, but not while the ring fills (`features/calm`).
+    const { frameCap } = await import('../util/frame-pace');
+    const pace = () => trace.log(`pace: ${frameCap() ?? 'full'}`);
+    await play.sayAll('a wolf in sight gives up', (room) =>
+      room.state.change('mobs', FAR_WOLF, { targetId: 0 }),
+    );
+    await play.wait(3200, 'nothing happens');
+    pace();
+    await play.say('tide_carry', { carry: { remainingMs: 4000, dir: Math.PI } });
+    await play.wait(3700, 'he only stands there');
+    pace();
+    await play.say('tide_carry', { carry: null });
+    await play.wait(3700, 'and still does');
+    pace();
+    await play.leftovers();
+  });
+
+  /** P2 to P5 (docs/milestones/T2.md §7.4): a tenant moves out, a lamp, the cabin in the sand, the stone, Pan domácí on the maps, a light over the sea. */
+  file('shoals', async (trace) => {
+    const play = await world(trace, 'a tenant moves out of its bucket', {
+      ...{ tide: true, shoals: true, shore: true, diary: true },
+      quests: [SHORE_QUEST],
+    });
+    const quest = (change: 'progress' | 'stage', stage: number, counts = {}) =>
+      play.say('quest_update', {
+        ...{ change, questId: SHORE_QUEST },
+        entry: { questId: SHORE_QUEST, stage, counts, period: '' },
+      });
+    const change = (why: string, id: number, over: Parameters<typeof mob>[1]) =>
+      play.sayAll(why, ({ state }) => state.change('mobs', id, over ?? {}));
+    const TENANT = 910;
+    await play.wait(3000, 'what comes now is news');
+    const tenant = { templateId: 'mob.tenant', nameKey: 'mob.tenant.name', x: 34, z: 42 };
+    await play.sayAll('it stands there', ({ state }) => state.add('mobs', mob(TENANT, tenant)));
+    await change('it has found somebody', TENANT, { targetId: SELF });
+    await play.click('it', { x: 34, z: 42 });
+    await play.sayAll('it is beaten', (room) => {
+      const event = blow({ src: SELF, dst: TENANT, dmg: 40, killed: true });
+      room.emit('combat_events', { tick: 2, events: [event] });
+      room.state.change('mobs', TENANT, { dead: true, hpPct: 0 });
+    });
+    await play.wait(4000, 'it hurries off');
+    await play.sayAll('it is gone', ({ state }) => state.remove('mobs', TENANT));
+
+    trace.scene('two lamps');
+    const [first, second] = SHORE_LAMPS.points as [At, At];
+    const lit = (...points: number[]) =>
+      play.say('lamps', {
+        groups: [{ id: 'pair', lit: points.map((point) => ({ point, leftMs: 60_000 })) }],
+      });
+    await play.stand('a few steps away', { x: first.x - 9, z: first.z });
+    await play.click('the first lamp', first);
+    await play.stand('at the lamp', { x: first.x - 1.5, z: first.z });
+    await play.wait(100);
+    await play.say('quest_use_state', { objectId: 'pair', castMs: 2000, remainingMs: 2000 });
+    await play.wait(200);
+    await play.lookAtBar();
+    await play.press('KeyF', 'he lights it already');
+    await play.wait(1800);
+    await play.sayAll('it burns', (room) => {
+      const done = { castMs: 0, remainingMs: 0, reason: 'done' } as const;
+      room.emit('quest_use_state', { objectId: null, ...done });
+      room.emit('lamps', { groups: [{ id: 'pair', lit: [{ point: 0, leftMs: 60_000 }] }] });
+    });
+    await play.press('KeyF', 'a fresh one is not lit again');
+    await play.wait(31_000, 'half of its time is over');
+    await play.press('KeyF', 'now it begins anew');
+    await lit(0, 1);
+    await play.click('the other one', second);
+
+    trace.scene('the cabin in the sand');
+    await play.click('the cabin', CABIN);
+    await play.stand('at the cabin', { x: CABIN.x, z: CABIN.z + 2 });
+    await play.wait(100);
+    await play.say('encounter_rejected', {
+      ...{ id: 'encounter.cabin', reason: 'busy', i18nKey: 'error.encounter_busy' },
+    });
+    await play.wait(1200);
+    await play.press('KeyF', 'once more');
+    const fight = (id: string, over = {}) => encounterState({ id, phases: 2, ...over });
+    await play.say('encounter_state', fight('encounter.cabin', { preludeMs: 4000 }));
+    const crab = { templateId: 'mob.crab_cabin', ...CABIN, hpPct: 100 };
+    await play.act('the state has him', () => play.room.state.add('mobs', mob(900, crab)));
+    await play.wait(4100, 'he can strike');
+    await play.say('encounter_state', fight('encounter.cabin', { phase: 2 }));
+    await play.sayAll('he gives in', (room) => {
+      room.state.change('mobs', 900, { dead: true, hpPct: 0 });
+      room.emit('encounter_state', fight('encounter.cabin', { phase: 2, result: 'won' }));
+    });
+    await quest('stage', 1);
+    await play.wait(4000);
+    await play.act('he is gone', () => play.room.state.remove('mobs', 900));
+
+    trace.scene('the stone that knows one word');
+    await play.click('the stone', WORD);
+    await play.stand('at the stone', { x: WORD.x, z: WORD.z + 2 });
+    await play.wait(100);
+    await play.say('encounter_state', fight('encounter.stone', { mob: 901, preludeMs: 4000 }));
+    const stone = { templateId: 'mob.word_stone', ...WORD, hpPct: 100 };
+    await play.act('the state has it', () => play.room.state.add('mobs', mob(901, stone)));
+    await play.wait(4100, 'it can strike');
+    await play.click('the stone', WORD);
+    await play.look('the bar of the target', '.bar--target');
+    await play.say('encounter_state', fight('encounter.stone', { mob: 901, phase: 2 }));
+    await play.sayAll('its voice is gone', (room) => {
+      room.state.change('mobs', 901, { dead: true, hpPct: 0 });
+      const won = { mob: 901, phase: 2, remainingMs: 0, result: 'won' };
+      room.emit('encounter_state', fight('encounter.stone', won));
+    });
+    await quest('stage', 2);
+    await play.wait(4000);
+
+    trace.scene('who comes with the flood');
+    const sea = (what: string, seconds: number) =>
+      play.act(what, () => play.room.emit('walkers', { worldMs: seconds * 1000, list: [] }));
+    await sea('the ebb', 600);
+    await play.wait(600);
+    await sea('high water: he is at home', 905);
+    await play.wait(600);
+    await play.sayAll('he is there', ({ state }) =>
+      state.add('mobs', mob(920, { templateId: 'mob.landlord', x: 90, z: 90 })),
+    );
+    await play.wait(600);
+    await change('he is beaten', 920, { dead: true, hpPct: 0 });
+    await play.wait(600, 'no mark any more');
+
+    trace.scene('a light over the sea');
+    await play.say('quest_completed', {
+      ...{ questId: SHORE_QUEST, period: '', xp: 0, sp: 0, currency: 5, items: [], next: null },
+    });
+    await play.wait(6000);
     await play.leftovers();
   });
 

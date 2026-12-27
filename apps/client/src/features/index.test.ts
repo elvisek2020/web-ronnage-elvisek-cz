@@ -20,14 +20,19 @@ it('in this order the features hear everything (M4.20): a changed line is a chan
     'event-chains', // R2.3: an object of a quest at hand has the key before a fire
     'fame',
     'fights', // R2.1
+    'finds', // P1: only for a content with finds of the ebb
     'hazards',
     'lamp', // R3: behind `encounters`, whose fights it begins
+    'lamps', // P3: nobody asks it but its own layer
+    'lights', // P5: behind the log of quests
     'look',
     'map',
     'passing', // people say something to whoever walks past, once `encounters` and `events` can be asked
     'people',
     'portals', // R2.4: before `travel`, which owns the messages and asks it
+    'seen', // P2: hears the log of quests, nobody asks it
     'strikes', // R2.1: draws the blows once everybody has heard of them, as the app did
+    'tide', // P1: after `skills`, which knows the speed; only for a content with a tide
     'touch',
     'travel',
     'voices',

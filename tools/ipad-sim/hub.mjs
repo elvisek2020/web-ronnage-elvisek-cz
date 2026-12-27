@@ -1,5 +1,7 @@
 // Between the Mac, the driver in the simulator (/command) and the pages in Safari (/script): both ask for work and
-// answer to /answer. Only on 127.0.0.1 (docs/touch-tools.md).
+// answer to /answer. Only on 127.0.0.1 (docs/touch-tools.md), and only below a path made up at every start: any page
+// open in a browser of this Mac can reach the port. In the path, because the page asks without a preflight.
+import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import { sleep } from '../touch-check/lab/lab.mjs';
@@ -8,6 +10,7 @@ import { sleep } from '../touch-check/lab/lab.mjs';
 const WAIT_MS = 10_000;
 
 export async function startHub(port) {
+  const secret = `/${randomBytes(32).toString('hex')}`;
   const lines = [];
   const answers = new Map();
   const commands = [];
@@ -41,7 +44,12 @@ export async function startHub(port) {
   };
 
   const server = http.createServer(async (request, response) => {
-    const url = new URL(request.url, 'http://hub');
+    if (!request.url.startsWith(`${secret}/`)) {
+      // Before a byte of the body is read; the connection goes with it.
+      response.writeHead(403, { connection: 'close' }).end();
+      return;
+    }
+    const url = new URL(request.url.slice(secret.length), 'http://hub');
     response.setHeader('access-control-allow-origin', '*');
     response.setHeader('cache-control', 'no-store');
     let body = '';
@@ -87,7 +95,7 @@ export async function startHub(port) {
   await new Promise((up, failed) => server.once('error', failed).listen(port, '127.0.0.1', up));
 
   return {
-    url: `http://127.0.0.1:${port}`,
+    url: `http://127.0.0.1:${port}${secret}`,
     /** Everything the pages said from `from` on, without the name of the page. */
     log: (from = 0) => lines.slice(from).map((line) => line.slice(line.indexOf(' ') + 1)),
     get length() {

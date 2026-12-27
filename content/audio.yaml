@@ -121,6 +121,23 @@ skills:
   skill.kept_cinder: { lay: mark_warn, land: ash_land }
   skill.kept_stoke: { lay: bell, land: flame_rise }
   skill.kept_breath: { lay: flame_rise, land: flame_roar }
+  # P2 to P4: the recordings there are, chosen by what they are made of: wood and sand for Pan domácí, water without any fire for the stone.
+  skill.vigil_beam: { lay: mark_warn, land: hush }
+  skill.vigil_pole: { lay: mark_warn, land: sweep }
+  skill.vigil_salt: { lay: bell, land: absorb }
+  skill.vigil_lullaby: { lay: bell, land: hush }
+  skill.word_wave: { lay: mark_warn, land: rush }
+  skill.word_splash: { lay: mark_warn, land: step }
+  skill.word_flood: { lay: gate_wake, land: smoke }
+  skill.word_breath: { lay: gate_open, land: choir }
+  skill.landlord_barrel: { lay: mark_warn, land: stones_land }
+  skill.landlord_claw: { lay: mark_warn, land: sweep }
+  skill.landlord_lamp: { lay: mark_warn, land: charge }
+  skill.landlord_close: { lay: stance, land: shield_knock }
+  skill.home_barrel: { lay: mark_warn, land: stones_land }
+  skill.home_claw: { lay: mark_warn, land: sweep }
+  skill.home_lamp: { lay: mark_warn, land: charge }
+  skill.home_close: { lay: stance, land: shield_knock }
   # R3: the two shadows at the old lamp.
   skill.shadow_step: { lay: mark_warn, land: smoke }
   skill.shadow_path: { lay: mark_warn, land: charge }

@@ -161,7 +161,7 @@ describe('ZoneRoom telemetry', () => {
       fighter.log.all<CombatEventsMessage>('combat_events').flatMap((m) => m.events),
     ).toContainEqual(expect.objectContaining({ dst: mobId, killed: true }));
     await fighter.room.leave();
-  }, 20_000);
+  });
 
   it('does not count a first kill for a character that already has XP', async () => {
     const kills = await funnel('first_kill');
@@ -176,7 +176,7 @@ describe('ZoneRoom telemetry', () => {
     await veteran.log.next('xp_gain', 1, 10_000);
     expect(await funnel('first_kill')).toBe(kills);
     await veteran.room.leave();
-  }, 20_000);
+  });
 
   it('does not count the funnel of an alternative character of an account (M4.9)', async () => {
     const [kills, level2] = await Promise.all([funnel('first_kill'), funnel('level_2')]);
@@ -194,7 +194,7 @@ describe('ZoneRoom telemetry', () => {
     expect(await funnel('first_kill')).toBe(kills);
     expect(await funnel('level_2')).toBe(level2);
     await alt.room.leave();
-  }, 20_000);
+  });
 
   it('counts a death by a mob and the session length', async () => {
     const [deaths, sessions] = await Promise.all([
@@ -210,7 +210,7 @@ describe('ZoneRoom telemetry', () => {
     await eventually(async () =>
       expect(await histogramCount(metrics.sessionDuration)).toBe(sessions + 1),
     );
-  }, 15_000);
+  });
 
   it('leaves the bots of the server out of everything about players (M4.19)', async () => {
     const numbers = async () => ({
@@ -260,7 +260,7 @@ describe('ZoneRoom telemetry', () => {
     director.want({ mode: 'off', count: 0 });
     await eventually(async () => expect(await counterValue(metrics.bots.online)).toBe(0));
     expect(await numbers()).toEqual(before);
-  }, 25_000);
+  });
 
   it('samples players per area and the heat map without any ids', async () => {
     const player = await joinAt(TOWN.x + 1, TOWN.z + 1);
@@ -288,5 +288,5 @@ describe('ZoneRoom telemetry', () => {
     expect(text).not.toContain(player.character.accountId);
     expect(text).not.toContain(player.character.name);
     await player.room.leave();
-  }, 10_000);
+  });
 });

@@ -151,7 +151,7 @@ beforeAll(async () => {
     const text = await readFile(join(REAL_CONTENT, `items/${from}.yaml`), 'utf8');
     base.set(`items/${own}.yaml`, text.replace(`id: item.${from}`, `id: item.${own}`));
   }
-}, 60_000);
+});
 afterAll(() => rm(dir, { recursive: true, force: true }));
 
 type Edit = readonly [file: string, from: string, to: string];
@@ -201,7 +201,7 @@ describe('a fight of one character alone', () => {
       { shape: 'point', zone: 'zone.greenhollow', x: 801, z: 654 },
     ]);
     expect(sets!.map(({ id }) => id)).toEqual(['set.test']);
-  }, 60_000);
+  });
 
   it('whoever sees a mark can leave it, and only here it takes a share of the health', async () => {
     const at = `${FIGHT} phases.`;
@@ -222,7 +222,7 @@ describe('a fight of one character alone', () => {
       `${at}1.special.skill: skill "skill.test_breath" must warn for at least 2.04 s (cast_time_s 2)`,
       `${MOB} skills.0: mob skill "skill.test_spark" must warn for at least 1.64 s (cast_time_s 1.5), takes a share of the health, only an encounter may`,
     ]);
-  }, 60_000);
+  });
 
   it('stands where somebody gets to, alone in its arena', async () => {
     expect(
@@ -247,7 +247,7 @@ describe('a fight of one character alone', () => {
       `${FIGHT} phases.1.moves.0.skills.0: "skill.test_stoke" is no mark on the ground`,
       `${BOARD} boards.0.contracts.0.objective.encounter: unknown encounter "encounter.nobody"`,
     ]);
-  }, 60_000);
+  });
 
   it('embers of a daily contract may be asked for, though nothing drops or sells them', async () => {
     const at = 'objective: { id: a, kind: encounter, encounter: encounter.test_flame }';
@@ -255,7 +255,7 @@ describe('a fight of one character alone', () => {
       `objective: { id: a, kind: deliver, item: ${item}, count: 6 }`;
     expect(await issuesOf([BOARD, at, deliver('item.turquoise_ember')])).toEqual([]);
     expect(await issuesOf([BOARD, at, deliver('item.ninth_voice_mace')])).toHaveLength(2);
-  }, 60_000);
+  });
 
   it('its bounds are those of the wire', () => {
     expect(ENCOUNTER_WIRE_LIMITS.maxPhases).toBe(ENCOUNTER_LIMITS.maxPhases);
@@ -281,7 +281,7 @@ it('a set is worn by its class, one piece a slot, and nobody sells or drops it',
   ]);
   // The helm of the ashen gear falls in the ash waste.
   expect(issues.join('\n')).toContain(`item.ashen_helm ${never} dropped`);
-}, 60_000);
+});
 
 describe('portals', () => {
   // Two yards with a wall between them (columns 10 and 11), an arch in each.

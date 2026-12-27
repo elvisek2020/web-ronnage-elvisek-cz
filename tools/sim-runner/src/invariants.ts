@@ -278,7 +278,8 @@ function aoiSymmetric(): Invariant {
 /**
  * `route_state_valid` (M4.15, ADR 0048): a long walk belongs to an own `move_to` (no `by`), its
  * destination is walkable, `next` points into the coarse route and the remaining estimate is a
- * finite length; every path keeps at least one waypoint and at most `max_waypoints`.
+ * finite length; every path keeps at least one waypoint and at most `max_waypoints` (P1: a ride follows
+ * the whole line of its gully, nobody searched for it).
  */
 function routeStateValid(content: ContentBundle): Invariant {
   const maxWaypoints = content.balance.movement.max_waypoints;
@@ -288,8 +289,8 @@ function routeStateValid(content: ContentBundle): Invariant {
     check({ world }) {
       const offenders: string[] = [];
       for (const entity of world.query(MovePath, InZone)) {
-        const { route, waypoints, by } = world.require(entity, MovePath);
-        if (waypoints.length < 1 || waypoints.length > maxWaypoints) {
+        const { route, waypoints, by, ride } = world.require(entity, MovePath);
+        if (waypoints.length < 1 || (waypoints.length > maxWaypoints && !ride)) {
           offenders.push(`#${entity} has ${waypoints.length} waypoints`);
         }
         if (!route) continue;

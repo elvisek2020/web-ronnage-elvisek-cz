@@ -79,7 +79,7 @@ describe('content/bots.yaml', () => {
   let content: Awaited<ReturnType<typeof checkContent>>;
   beforeAll(async () => {
     content = await checkContent(contentDir);
-  }, 60_000);
+  });
 
   it('has a name for every slot and enough spare ones', () => {
     expect(content.issues).toEqual([]);

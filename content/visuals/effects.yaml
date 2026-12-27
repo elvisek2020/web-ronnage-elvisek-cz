@@ -77,6 +77,12 @@ palettes:
   volt: { light: '#f0fbff', deep: '#35c8ff', matter: '#5a7076' }
   soot: { light: '#b9aca0', deep: '#5e534c', matter: '#322c2a' }
   brass: { light: '#fff0b8', deep: '#e8952a', matter: '#6d5a3c' }
+  # P2 to P4: water that obeys, salt and pale lamps of the Bdělí, sand, and the staves of a barrel.
+  sea: { light: '#eafff6', deep: '#3fb59a', matter: '#d5ece6' }
+  salt: { light: '#fbf8ee', deep: '#d8cfae', matter: '#efe9da' }
+  mist: { light: '#eef3f2', deep: '#a9b8b6', matter: '#c3cecb' }
+  sand: { light: '#fff0c4', deep: '#d9a85a', matter: '#c9ad78' }
+  stave: { light: '#ffe2a8', deep: '#b9793a', matter: '#8a5f38' }
   # R2.4
   pyre: { light: '#ffeab0', deep: '#ff7422', matter: '#3a3230' }
 
@@ -1017,6 +1023,173 @@ looks:
       - { as: mark, draw: runes, radius_m: 1.6, life_s: 4, out_s: 2, write_s: 1.4, spin_dps: 8, strength: 0.9, solid: 0.45 }
       - { as: light, intensity: 9, height_m: 2, life_s: 3 }
 
+  # --- the Bdělí (P2) ---------------------------------------------------------------------------------------
+  # A lamp that is held up, no fire: pale and quiet.
+  pale_aim:
+    palette: salt
+    layers:
+      - { as: mark, draw: runes, radius_m: 1.1, hold: true, write_s: cast, out_s: 0.3, spin_dps: 14, strength: 0.8, solid: 0.5 }
+      - { as: motes, draw: glow, tint: light, count: 2, way: in, from: hand, spread_m: [0.6, 1.2], up_mps: [-0.3, 0.5], swirl_dps: 90, size_m: [0.05, 0.14], life_s: [0.5, 0.8], every_s: 0.12, strength: 1.3, solid: 0.5 }
+  pale_beam:
+    palette: salt
+    layers:
+      - { as: motes, draw: glow, tint: light, count: 30, from: ground, way: along, spread_m: [0.4, 11.8], aside_m: 1.1, along_mps: 60, up_mps: [0.5, 1.6], size_m: [0.6, 0.14], life_s: [0.35, 0.7], strength: 1.4, solid: 0.45 }
+      - { as: motes, draw: smoke, tint: matter, count: 14, from: ground, way: along, spread_m: [0.6, 11.6], aside_m: 1.1, along_mps: 60, up_mps: [0.2, 0.7], drag: 1.6, size_m: [0.7, 1.7], life_s: [0.6, 1.1], strength: 0.6, solid: 0.5 }
+      - { as: light, intensity: 7, height_m: 1.4, life_s: 0.4 }
+  pole_gather:
+    palette: sand
+    layers:
+      - { as: motes, draw: smoke, tint: matter, count: 1, from: ground, spread_m: [0.3, 0.8], speed_mps: [0.3, 0.9], up_mps: [0.1, 0.5], drag: 2, size_m: [0.25, 0.7], life_s: [0.5, 0.8], every_s: 0.16, solid: 0.6 }
+  pole_swept:
+    palette: sand
+    layers:
+      - { as: ribbon, draw: slash, radius_m: 5.7, width_m: 1.5, sweep_deg: 104, tilt_deg: 4, life_s: 0.4, strength: 0.8, solid: 0.5 }
+      - { as: motes, draw: smoke, tint: matter, count: 18, from: ground, way: front, spread_m: [1, 5.7], speed_mps: [0.8, 2.2], up_mps: [0.3, 1], drag: 2, size_m: [0.7, 1.7], life_s: [0.5, 1], strength: 0.8, solid: 0.65 }
+      - { as: motes, draw: spark, tint: deep, count: 16, from: ground, way: front, spread_m: [0.8, 5.8], speed_mps: [1, 2.8], up_mps: [1.2, 3], gravity: 9, size_m: [0.07, 0.03], life_s: [0.35, 0.7], strength: 0.9, solid: 0.8 }
+  # Grains fall out of the hand in a ring.
+  salt_cast:
+    palette: salt
+    layers:
+      - { as: mark, draw: runes, radius_m: 1.3, hold: true, write_s: cast, out_s: 0.3, spin_dps: -16, strength: 0.9, solid: 0.6 }
+      - { as: motes, draw: spark, tint: light, count: 3, from: hand, spread_m: [0.1, 0.9], up_mps: [0.2, 1], swirl_dps: 60, gravity: 5, size_m: [0.05, 0.03], life_s: [0.5, 0.9], every_s: 0.1, strength: 1.2, solid: 0.8 }
+  salt_thrown:
+    palette: salt
+    layers:
+      - { as: mark, draw: wave, radius_m: 7, life_s: 0.8, strength: 0.8, solid: 0.5 }
+      - { as: motes, draw: spark, tint: light, count: 30, from: body, spread_m: [0.2, 0.8], speed_mps: [2.4, 6], up_mps: [1, 3], gravity: 7, size_m: [0.07, 0.03], life_s: [0.5, 0.9], strength: 1.2, solid: 0.8 }
+      - { as: motes, draw: smoke, tint: matter, count: 8, from: ground, spread_m: [0.6, 3], up_mps: [0.2, 0.7], drag: 2, size_m: [0.6, 1.6], life_s: [0.5, 1], strength: 0.6, solid: 0.5, rich: true }
+  salt_gain:
+    palette: salt
+    layers:
+      - { as: mark, draw: plates, radius_m: 1.1, life_s: 1.2, out_s: 0.6, write_s: 0.2, strength: 0.9, solid: 0.6 }
+  salt_aura:
+    palette: salt
+    layers:
+      - { as: motes, draw: spark, tint: light, count: 1, from: body, spread_m: [0.3, 0.6], up_mps: [-0.5, 0.2], swirl_dps: 40, size_m: [0.05, 0.03], life_s: [0.7, 1.1], every_s: 0.24, strength: 1.1, solid: 0.7, follow: true }
+  # A song that makes one tired: rings that come slowly, and fog.
+  lullaby_cast:
+    palette: mist
+    layers:
+      - { as: mark, draw: wave, radius_m: 3.4, life_s: 1.4, every_s: 0.9, strength: 0.6, solid: 0.4 }
+      - { as: mark, draw: runes, radius_m: 1.3, hold: true, write_s: cast, out_s: 0.4, spin_dps: 9, strength: 0.8, solid: 0.5 }
+      - { as: motes, draw: smoke, tint: matter, count: 1, way: in, from: head, spread_m: [0.7, 1.3], up_mps: [-0.2, 0.3], swirl_dps: 50, size_m: [0.3, 0.7], life_s: [0.7, 1.1], every_s: 0.18, strength: 0.7, solid: 0.5 }
+  # Also where one of them is gone in the fog.
+  mist_out:
+    palette: mist
+    layers:
+      - { as: motes, draw: smoke, tint: matter, count: 18, from: ground, spread_m: [0.1, 1.2], speed_mps: [0.2, 0.8], up_mps: [0.1, 0.6], drag: 1.4, size_m: [1, 2.8], life_s: [1.2, 2.2], strength: 0.6, solid: 0.6 }
+      - { as: motes, draw: smoke, tint: matter, count: 7, from: body, spread_m: [0, 0.5], speed_mps: [0.1, 0.5], up_mps: [0.1, 0.5], drag: 1.4, size_m: [0.9, 2.2], life_s: [1, 1.8], strength: 0.6, solid: 0.6 }
+  lullaby_hit:
+    palette: mist
+    layers:
+      - { as: motes, draw: smoke, tint: matter, count: 7, from: head, spread_m: [0.1, 0.4], speed_mps: [0.1, 0.4], up_mps: [-0.2, 0.3], size_m: [0.35, 1], life_s: [0.8, 1.4], strength: 0.7, solid: 0.5, follow: true }
+  lullaby_aura:
+    palette: mist
+    layers:
+      - { as: motes, draw: glow, tint: deep, count: 1, from: head, spread_m: [0.2, 0.4], up_mps: [0.1, 0.4], swirl_dps: 40, size_m: [0.14, 0.05], life_s: [0.9, 1.4], every_s: 0.4, strength: 0.9, solid: 0.5, follow: true }
+
+  # --- Pan domácí (P3) ----------------------------------------------------------------------------------------
+  heave_stave:
+    palette: stave
+    layers:
+      - { as: motes, draw: smoke, tint: matter, count: 2, from: ground, spread_m: [0.8, 2.2], speed_mps: [0.4, 1], up_mps: [0.2, 0.7], drag: 2, size_m: [0.5, 1.3], life_s: [0.5, 0.9], every_s: 0.14, solid: 0.6 }
+      - { as: motes, draw: spark, tint: deep, count: 1, from: body, spread_m: [0.4, 1.2], up_mps: [-0.4, 0.6], gravity: 6, size_m: [0.1, 0.06], life_s: [0.4, 0.7], every_s: 0.16, strength: 0.8, solid: 0.9 }
+  # The barrel bursts: staves fly, whatever was in it splashes.
+  barrel_bursts:
+    palette: stave
+    layers:
+      - { as: mark, draw: wave, radius_m: 3.1, life_s: 0.45, strength: 0.9, solid: 0.5 }
+      - { as: mark, draw: cracks, radius_m: 2.3, life_s: 1.2, out_s: 0.7, strength: 0.6, solid: 0.5 }
+      - { as: motes, draw: chip, tint: deep, count: 14, from: ground, spread_m: [0.1, 0.9], speed_mps: [1.6, 4.4], up_mps: [2.6, 5.6], gravity: 11, size_m: [0.34, 0.22], life_s: [0.6, 1], strength: 0.9, solid: 0.95 }
+      - { as: motes, draw: spark, tint: light, count: 18, from: ground, spread_m: [0.1, 1.6], speed_mps: [1, 3], up_mps: [1.6, 4.4], gravity: 10, size_m: [0.08, 0.03], life_s: [0.4, 0.8], strength: 1, solid: 0.8 }
+      - { as: motes, draw: smoke, tint: matter, count: 12, from: ground, spread_m: [0.4, 2.5], up_mps: [0.5, 1.4], drag: 1.6, size_m: [0.7, 1.8], life_s: [0.5, 1], strength: 0.7, solid: 0.6 }
+  claw_drawn:
+    palette: sand
+    layers:
+      - { as: motes, draw: smoke, tint: matter, count: 2, from: ground, spread_m: [1, 2.6], speed_mps: [0.3, 1], up_mps: [0.2, 0.6], drag: 2, size_m: [0.5, 1.4], life_s: [0.5, 0.9], every_s: 0.13, solid: 0.65 }
+  # A fan of sand.
+  claw_swept:
+    palette: sand
+    layers:
+      - { as: ribbon, draw: slash, radius_m: 6.7, width_m: 2.4, sweep_deg: 104, tilt_deg: 4, life_s: 0.44, strength: 0.9, solid: 0.55 }
+      - { as: motes, draw: smoke, tint: matter, count: 30, from: ground, way: front, spread_m: [1.4, 6.7], speed_mps: [1.4, 3.4], up_mps: [0.6, 2], drag: 1.8, size_m: [1, 2.6], life_s: [0.6, 1.2], strength: 0.85, solid: 0.7 }
+      - { as: motes, draw: spark, tint: deep, count: 34, from: ground, way: front, spread_m: [1, 6.9], speed_mps: [1.4, 4], up_mps: [1.8, 4.4], gravity: 10, size_m: [0.09, 0.03], life_s: [0.4, 0.8], strength: 1, solid: 0.85 }
+  lamp_turned:
+    palette: lantern
+    layers:
+      - { as: mark, draw: runes, radius_m: 2.4, hold: true, write_s: cast, out_s: 0.3, spin_dps: 12, strength: 0.9, solid: 0.5 }
+      - { as: motes, draw: glow, tint: light, count: 4, way: in, from: head, spread_m: [1, 2.2], up_mps: [-0.4, 0.4], swirl_dps: 120, size_m: [0.08, 0.24], life_s: [0.4, 0.7], every_s: 0.09, strength: 1.6, solid: 0.5 }
+  lamp_beam:
+    palette: lantern
+    layers:
+      - { as: motes, draw: glow, tint: light, count: 56, from: ground, way: along, spread_m: [0.6, 23.6], aside_m: 1.5, along_mps: 85, up_mps: [0.8, 2.4], size_m: [0.9, 0.2], life_s: [0.35, 0.7], strength: 1.6, solid: 0.45 }
+      - { as: motes, draw: smoke, tint: matter, count: 22, from: ground, way: along, spread_m: [0.8, 23.4], aside_m: 1.6, along_mps: 85, up_mps: [0.3, 1], drag: 1.6, size_m: [1, 2.2], life_s: [0.5, 1], strength: 0.5, solid: 0.45, rich: true }
+      - { as: light, intensity: 14, height_m: 2, life_s: 0.45 }
+  # „Zavírám krám!“: planks close round him.
+  shop_closes:
+    palette: stave
+    layers:
+      - { as: mark, draw: runes, radius_m: 2.6, hold: true, write_s: cast, out_s: 0.3, spin_dps: 10, strength: 1, solid: 0.6 }
+      - { as: ribbon, draw: helix, tint: deep, radius_m: 2.1, width_m: 0.3, height_m: 2.6, sweep_deg: 420, count: 2, life_s: 1, every_s: 0.7, strength: 0.7, solid: 0.6 }
+      - { as: motes, draw: chip, tint: deep, count: 1, way: in, from: body, spread_m: [1.8, 3], up_mps: [-0.2, 0.7], swirl_dps: 60, size_m: [0.2, 0.3], life_s: [0.6, 0.9], every_s: 0.14, strength: 0.8, solid: 0.9 }
+  shop_closed:
+    palette: lantern
+    layers:
+      - { as: mark, draw: wave, radius_m: 4.4, life_s: 0.7, strength: 0.8, solid: 0.4 }
+      - { as: motes, draw: glow, tint: light, count: 16, from: ground, spread_m: [0.8, 2.4], up_mps: [0.8, 2], swirl_dps: 40, size_m: [0.2, 0.06], life_s: [0.8, 1.4], strength: 1.4, solid: 0.5, follow: true }
+      - { as: light, intensity: 8, height_m: 2, life_s: 0.7 }
+
+  # --- the stone Zpátky (P4): water that does what it is told ---------------------------------------------------
+  water_draws:
+    palette: sea
+    layers:
+      - { as: mark, draw: swirl, radius_m: 2.8, hold: true, write_s: 0.5, out_s: 0.3, spin_dps: -80, strength: 0.8, solid: 0.5 }
+      - { as: motes, draw: glow, tint: light, count: 3, way: in, from: ground, spread_m: [2, 4], up_mps: [0, 0.8], swirl_dps: 60, size_m: [0.08, 0.2], life_s: [0.5, 0.9], every_s: 0.1, strength: 1.1, solid: 0.6 }
+  # A wall of water runs down the line and falls to foam.
+  water_runs:
+    palette: sea
+    layers:
+      - { as: motes, draw: smoke, tint: matter, count: 48, from: ground, way: along, spread_m: [0.6, 27.6], aside_m: 2, along_mps: 60, up_mps: [1.2, 3], gravity: 4, drag: 1, size_m: [1.1, 2.4], life_s: [0.6, 1.1], strength: 0.85, solid: 0.75 }
+      - { as: motes, draw: glow, tint: deep, count: 34, from: ground, way: along, spread_m: [0.4, 27.4], aside_m: 1.8, along_mps: 60, up_mps: [0.4, 1.6], size_m: [1, 0.3], life_s: [0.5, 0.9], strength: 0.9, solid: 0.6 }
+      - { as: motes, draw: spark, tint: light, count: 40, from: ground, way: along, spread_m: [0.4, 27.8], aside_m: 2.4, along_mps: 60, up_mps: [2.4, 5], gravity: 10, size_m: [0.08, 0.03], life_s: [0.5, 0.9], strength: 1.2, solid: 0.7, rich: true }
+  water_falls:
+    palette: sea
+    layers:
+      - { as: mark, draw: wave, radius_m: 3.2, life_s: 0.6, strength: 1, solid: 0.5 }
+      - { as: ribbon, draw: pillar, tint: deep, width_m: 2.6, height_m: 3.6, life_s: 0.5, out_s: 0.4, strength: 0.7, solid: 0.5 }
+      - { as: motes, draw: spark, tint: light, count: 30, from: ground, spread_m: [0.1, 2.6], speed_mps: [0.4, 2], up_mps: [2.6, 5.4], gravity: 11, size_m: [0.09, 0.03], life_s: [0.45, 0.85], strength: 1.2, solid: 0.75 }
+      - { as: motes, draw: smoke, tint: matter, count: 12, from: ground, spread_m: [0.3, 2.6], up_mps: [0.5, 1.5], drag: 1.6, size_m: [0.7, 1.7], life_s: [0.5, 1], strength: 0.75, solid: 0.65 }
+  # The sea goes back first: everybody knows what that means.
+  water_leaves:
+    palette: sea
+    layers:
+      - { as: mark, draw: swirl, radius_m: 5, hold: true, write_s: 0.6, out_s: 0.3, spin_dps: 60, strength: 0.9, solid: 0.5 }
+      - { as: motes, draw: smoke, tint: matter, count: 4, way: in, from: ground, spread_m: [6, 15], up_mps: [0, 0.3], swirl_dps: 12, size_m: [0.9, 2], life_s: [0.8, 1.3], every_s: 0.1, strength: 0.6, solid: 0.6 }
+  water_covers:
+    palette: sea
+    layers:
+      - { as: mark, draw: wave, radius_m: 18, life_s: 0.9, strength: 1.1, solid: 0.55 }
+      - { as: mark, draw: wave, radius_m: 14, life_s: 0.9, delay_s: 0.12, strength: 0.7, solid: 0.45 }
+      - { as: motes, draw: smoke, tint: matter, count: 64, from: ground, spread_m: [4.8, 17], up_mps: [1.4, 3.6], gravity: 3, drag: 1, size_m: [1.4, 3.2], life_s: [0.7, 1.4], strength: 0.85, solid: 0.7 }
+      - { as: motes, draw: spark, tint: light, count: 60, from: ground, spread_m: [4.6, 17], up_mps: [3, 7], gravity: 10, size_m: [0.1, 0.03], life_s: [0.6, 1.2], strength: 1.2, solid: 0.7, rich: true }
+  # The voice takes breath: rings of rune light round the slab.
+  word_said:
+    palette: sea
+    layers:
+      - { as: mark, draw: runes, radius_m: 2.8, hold: true, write_s: cast, out_s: 0.3, spin_dps: 12, strength: 1.1, solid: 0.55 }
+      - { as: ribbon, draw: helix, tint: deep, radius_m: 1.7, width_m: 0.24, height_m: 4.4, sweep_deg: 500, count: 2, life_s: 1.1, every_s: 0.7, strength: 0.8, solid: 0.45 }
+  word_heard:
+    palette: sea
+    layers:
+      - { as: mark, draw: wave, radius_m: 5, life_s: 0.8, strength: 0.9, solid: 0.45 }
+      - { as: motes, draw: rune, tint: deep, count: 10, from: body, spread_m: [1.5, 2], up_mps: [0.6, 1.4], size_m: [0.36, 0.2], life_s: [1, 1.6], strength: 1.4, solid: 0.6 }
+      - { as: light, intensity: 7, height_m: 2.4, life_s: 0.7 }
+  struck_water:
+    palette: sea
+    layers:
+      - { as: motes, draw: glint, count: 1, size_m: [0.9, 0.4], life_s: [0.14, 0.2], solid: 0.3 }
+      - { as: motes, draw: spark, tint: light, count: 12, spread_m: [0, 0.3], speed_mps: [1.4, 3.6], up_mps: [1, 3.4], gravity: 10, size_m: [0.07, 0.03], life_s: [0.3, 0.6], strength: 1.2, solid: 0.7 }
+
 families:
   physical: { release: strike, hit: hit }
   arcane:
@@ -1073,6 +1246,24 @@ skills:
   skill.kept_cinder: { cast: kept_gather, land: sparks_fall, hit: struck_ash }
   skill.kept_stoke: { cast: kept_feed, heal: kept_fed }
   skill.kept_breath: { cast: kept_inhale, land: breath_out, hit: struck_ash }
+  # P2 to P4: borrowed from others until lane PICTURE makes their own (docs/milestones/T2.md §7.4).
+  skill.vigil_beam: { cast: pale_aim, land: pale_beam, hit: hit }
+  skill.vigil_pole: { cast: pole_gather, land: pole_swept, hit: hit }
+  skill.vigil_salt: { cast: salt_cast, land: salt_thrown, gain: salt_gain, aura: salt_aura }
+  skill.vigil_lullaby:
+    { cast: lullaby_cast, land: mist_out, gain: lullaby_hit, tick: lullaby_hit, aura: lullaby_aura }
+  skill.word_wave: { cast: water_draws, land: water_runs, hit: struck_water }
+  skill.word_splash: { cast: water_draws, land: water_falls, hit: struck_water }
+  skill.word_flood: { cast: water_leaves, land: water_covers, hit: struck_water }
+  skill.word_breath: { cast: word_said, heal: word_heard }
+  skill.landlord_barrel: { cast: heave_stave, land: barrel_bursts, hit: struck_stone }
+  skill.landlord_claw: { cast: claw_drawn, land: claw_swept, hit: struck_stone }
+  skill.landlord_lamp: { cast: lamp_turned, land: lamp_beam, hit: hit }
+  skill.landlord_close: { cast: shop_closes, heal: shop_closed }
+  skill.home_barrel: { cast: heave_stave, land: barrel_bursts, hit: struck_stone }
+  skill.home_claw: { cast: claw_drawn, land: claw_swept, hit: struck_stone }
+  skill.home_lamp: { cast: lamp_turned, land: lamp_beam, hit: hit }
+  skill.home_close: { cast: shop_closes, heal: shop_closed }
   # R3: the five blows of the two shadows at the old lamp.
   skill.shadow_step: { cast: shade_gather, land: shade_step, hit: struck_shade }
   skill.shadow_path: { cast: shade_gather, land: shade_path, hit: struck_shade }

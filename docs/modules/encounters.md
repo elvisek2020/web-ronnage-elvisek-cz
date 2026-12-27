@@ -118,9 +118,12 @@ rozmyšlenou). `guardian.test.ts` drží pásma na padesáti:
 
 | Opustí ploch       | všechny |  4 z 5  |  65 %   | 2 z 5  |
 | ------------------ | :-----: | :-----: | :-----: | :----: |
-| strážný vyhraje    |  100 %  |  87 %   |  46 %   |  2 %   |
-| runový mág vyhraje |  100 %  |  98 %   |  55 %   |  1 %   |
-| délka (s)          | 138/229 | 135/234 | 125/215 | 99/159 |
+| strážný vyhraje    |  100 %  |  98 %   |  62 %   |  6 %   |
+| runový mág vyhraje |  100 %  |  100 %  |  84 %   |  20 %  |
+| délka (s)          | 113/178 | 114/184 | 108/182 | 91/151 |
+
+Tahle tabulka platí od 27. 12. (4 500 života, padesát soubojů na pole). Předtím měl 5 300 a majitel hry chtěl, aby vydržel míň (hlášení 57431180); při 65 % ploch tehdy vyhrál strážný 46 % a mág 55 %.
+Následující tabulka je ještě s původním zdravím, dnes jsou všechna její čísla lepší.
 
 Slabší výbava a méně lektvarů, totéž měření (výbava `ashen` vychází stejně jako `beacon`):
 
@@ -147,7 +150,20 @@ Kdo opustí všechny, toho ve 2 400 soubojích nezasáhla ani jedna. Strážném
 
 Lucerna projde, i když se na zem nepodívá: od lampy má k stínu daleko a její světlo, štít a léčivá runa unesou všechno.
 
+## Tvor, který jen stojí (P4)
+
+`encounter.stands`: kámen na konci řetězu. Vznikne přesně v `spawn.at`, i na zavřené zemi (`spawnMobAt … exact`), a dostane komponentu `movement.planted`.
+
+- **Neudělá krok a nikdy se neotočí:** `planMove` i `dash` odpoví `immobile`, natočení mění jen `turnTo` (`movement`) a ten stojícího vynechá. Nový kód, který tvora otáčí, volá `turnTo`, nikdy nepíše `Position` sám.
+- **Není to `Immobile`:** ten znamená „nemůže jednat“ a plochy takového šetří. Kámen bojuje a plocha hráče (past mága) ho zasáhne.
+- Plocha `at: self` míří na hráče, i když se kámen neotočí. Rány hráče na něj dosáhnou ze všech stran: útok dojde k jeho okraji (`planApproach` přichytí cíl v zavřené zemi).
+- Jeho obyčejná rána má `attack_range` + 0,5 m od **středu**, u skutečného kamene (poloměr 1,3 m) tedy 1,8 m od okraje.
+
+Test `stands.test.ts`.
+
 ## Testy
+
+Oba souboje mělčin (P3, P4) drží v tajnosti `apps/server/test/private-shoals.test.ts` se skutečnými tvory a dovednostmi: každá rána každé fáze, výhra a soused, který neuslyší nic. Přidáš-li další souboj, přidej ho do `PLACES`.
 
 - `encounters.test.ts` (pořadí kontrol, fáze, tah, přerušení, dech, spěch, všechny konce, výpadek), `aoi/private.test.ts` (kdo koho najde), `travel.test.ts` (portály).
 - `apps/server/test/private.test.ts` (druhý klient přes skutečné sokety nezjistí nic), `encounters-room.test.ts` (konec ve stejném kroku jako rána, výpadek ve špatnou

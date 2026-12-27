@@ -149,7 +149,7 @@ describe('answers in a storm', () => {
     expect(Math.max(...all.map(({ learned }) => learned))).toBe(3);
     expect(Math.max(...all.map(({ changes }) => changes))).toBeGreaterThan(1);
     expect(Math.max(...all.map(({ left }) => left))).toBeGreaterThan(1);
-  }, 120_000);
+  });
 
   it('a row read before the points were spent cannot give them back, not even when nobody is there yet (`newerRecord`)', async () => {
     const t = new Trace({ deps: { content: withLampQuestion(TRACE_CONTENT) } });

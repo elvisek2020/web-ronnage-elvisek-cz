@@ -13,6 +13,7 @@ import {
   EVENT_CHAIN_KEYS,
   EVENT_UI_KEYS,
   EVENT_URGENT_MS,
+  stepWordsOf,
   formatClock,
   type EventBannerView,
   type EventText,
@@ -25,13 +26,17 @@ function taskOf(
   t: Translate,
 ): EventText | null {
   const known = stepGuideOf(guide, id, step);
+  const { task } = stepWordsOf(id, step);
   switch (known?.kind) {
     case 'douse':
-      return { key: EVENT_CHAIN_KEYS.douse, params: { done, need } };
+      return { key: task ?? EVENT_CHAIN_KEYS.douse, params: { done, need } };
     case 'hunt':
-      return { key: EVENT_CHAIN_KEYS.hunt, params: { name: t(`${known.target ?? ''}.name`) } };
+      return {
+        key: task ?? EVENT_CHAIN_KEYS.hunt,
+        params: { name: t(`${known.target ?? ''}.name`) },
+      };
     case 'defend':
-      return { key: EVENT_CHAIN_KEYS.defend, params: { wave, waves } };
+      return { key: task ?? EVENT_CHAIN_KEYS.defend, params: { wave, waves } };
     case undefined:
       return null;
   }
@@ -75,17 +80,24 @@ export function chainBannerView(
     case 'running': {
       const { mobsLeft, threat } = state;
       const task = taskOf(state, guide, t);
+      const words = stepWordsOf(state.id, state.step);
       const losing = threat?.remainingMs !== undefined;
       const parts: EventText[] = [];
       if (losing) {
         const left = Math.max(0, chain.receivedAtMs + (threat.remainingMs ?? 0) - nowMs);
-        parts.push({ key: EVENT_CHAIN_KEYS.threat, params: { time: formatClock(left) } });
+        parts.push({
+          key: words.threat ?? EVENT_CHAIN_KEYS.threat,
+          params: { time: formatClock(left) },
+        });
       } else {
         if (task) parts.push(task);
         // The line holds three things: who stands at the store matters more than how many are on their way.
         if (threat) {
           const { count, need } = threat;
-          parts.push({ key: EVENT_CHAIN_KEYS.threatNear, params: { count, need } });
+          parts.push({
+            key: words.threatNear ?? EVENT_CHAIN_KEYS.threatNear,
+            params: { count, need },
+          });
         } else if (step?.kind === 'defend' && mobsLeft !== undefined)
           parts.push({ key: EVENT_UI_KEYS.bannerMobsLeft, params: { count: mobsLeft } });
       }
