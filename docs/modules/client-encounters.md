@@ -97,9 +97,23 @@ ještě jednou, jakmile arénu zná; bez toho by poslední výdech po výpadku n
 O jaký souboj jde, říká jen `fightKindOf` z `object.model`: `fire`, `shadow`, `cabin`, nebo `stone`. Podle toho se liší předmět, první slova pruhu, chvíle fází i oznámení o výhře; stav, kroky i klávesa jsou společné. Kámen je v zóně pořád,
 proto ho vrstva souboje nekreslí, jen říká jeho kruhům, jak mají svítit, a cíli dá pruh se jménem „Hlas“ (`CombatHud.setTargetBarName`). Podrobnosti [client-shoals.md](client-shoals.md).
 
+## Sen (V1)
+
+`object.model: warm_ground` je teplá země (`render/encounters/warm-ground.ts`): popraskaná, dýchá s horou (`uVolcanoBreath`) a stoupá z ní tenký kouř. Bez okraje a bez pohybu, aby nevypadala jako země, která pálí. Druh souboje `dream`, slova `DREAM_FIGHT_KEYS`
+(`cs.dreams-ui.yaml`), odmítnutí `error.encounter_<důvod>.warm_ground`.
+
+- **Místo, které spí (`EncounterGuide.asleep`), vidí jen správa.** Funkce si čte `chat_status` (jen když v obsahu něco spí), `isStaffRole` rozhoduje místo deníku. Bez role není co vidět, na co kliknout ani co stisknout; ztráta role místo hned
+  sebere. O tom, kdo smí začít, rozhoduje server. V2 smaže `asleep` a pak platí deník jako u ohniště: `low` u teplé země dnes znamená „není tu nic“, tehdy bude potřebovat vlastní podobu.
+- Během souboje teplo zmizí: vstalo. Žhnoucí praskliny pod kůrou by jinak říkaly, že taje.
+- **Tělo** (`figures/dream-figure.ts`) je obyčejný tvor (`CreatureFigure`) z černé škváry se žárem ve spárách (shader strážce, `uEmberGrain` = spáry stejně široké jako u člověka). Na hřbetě nese věc, o které sen je; čí, říká `DREAMS` v `figures/mob-dream.ts`, sen
+  bez řádku nenese nic. Vstává od nohou nahoru, usmířený nepadá: sklopí hlavu, zhasne od nohou a věc zůstane ležet na zemi. Rámeček cíle říká „Spí dál“.
+- Tělo se chystá předem (`MobFigures.expectedOf`) z modelu a barvy v `DREAMS`; že sedí s obsahem, hlídá `dream-figure.test.ts`.
+- Lem arény je ohnivý jako u strážce, ne tyrkysový: tyrkys znamená bezpečí. Pruh říká v první fázi pravidlo („Kam to udeří, tam je pak bezpečno“), ve druhé, kdy přejít na další kůru: až ta pod nohama praskne potřetí (`CRACK_STEPS`). Slova a kresba musí mluvit o téže chvíli, kdo přejde při prvním prasknutí, stojí na konci žáru bez kůry.
+- Kůry, žár a slovo „Na kůru!“ jsou v [client-effects.md](client-effects.md#kůra-hrouda-a-žár-v1).
+
 ## Cena
 
-Ohniště 2 volání, během souboje a při utišení + 1 lem, + 1 prameny kolem strážce, + 1 sloup při posledním výdechu, ostatní bojující + 1. Bez souborů obrázků, jediný nový model je klip pokleku (45 kB).
+Ohniště i teplá země 2 volání, během souboje a při utišení + 1 lem, + 1 prameny kolem strážce, + 1 sloup při posledním výdechu, ostatní bojující + 1. Bez souborů obrázků, jediný nový model je klip pokleku (45 kB).
 Zvuky `gate_wake`, `gate_open`, `flame_rise`, `flame_roar`, `flame_out` (105 kB) jsou `late`, stáhnou se až po vstupu.
 
 ## Testy

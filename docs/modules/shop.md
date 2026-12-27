@@ -68,6 +68,8 @@ komu odpovědět) událost nepřijde. `missing` = kolik zlaťáků chybí.
 - Dvojí výběr téže položky (dvojklik, odchod a rychlý návrat) zastaví klíč
   `buyback:<instance roomu>:<položka>` v `loot_claim`: druhá transakce skončí `already_claimed`, položka
   zmizí a hráč dostane `buyback_gone`.
+- Odkup má rozpočet řádků knihy na účet (server, `inventory/ledger-budget.ts`, ADR 0027, dodatek): prodej a odkup za stejnou cenu nic nestojí, skript by jimi zaplnil
+  disk. Po 60 odkupech v řadě přijde `too_fast`, položka v seznamu zůstane.
 - Po odchodu ze zóny seznam vydrží `buyback_keep_s` (900 s), restart serveru ho zahodí. Vrácený předmět je
   nová instance (nové UUID); očarování (M8) musí do položky přidat vlastnosti předmětu.
 

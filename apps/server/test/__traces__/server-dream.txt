@@ -1,0 +1,1132 @@
+dream: a fight that sleeps: nobody but the staff wakes it; blows leave crusts, a flood spares whoever stands on one, he hops through the long one, and whoever leaves ends it
+
+=== Alfa joins
+db moderation.joinProfile "<account of Alfa>" T+0s
+db moderation.joinProfile -> {accountId: "<account of Alfa>", bannedUntil: null, blocks: [], kind: "player", mute: null, role: "player"}
+db characters.findOwned "<account of Alfa>" "<Alfa>"
+db characters.findOwned -> {accountId: "<account of Alfa>", appearance: {}, classId: "class.test_fighter", createdAt: T-1798023600s, heading: 0.5, hp: 100, id: "<Alfa>", karma: 0, lastPlayedAt: null, level: 1, mp: 50, name: "Al…
+db inventory.load "<Alfa>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
+db inventory.load -> {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_…
+db hotbars.load "<Alfa>"
+db hotbars.load -> {offered: 5, rows: []}
+db discoveries.load "<Alfa>" "zone.test_meadow"
+db discoveries.load -> []
+db quests.load "<Alfa>" {contractsSince: "2026-12-22"}
+db quests.load -> {active: [], contractsDone: [], done: [], unpaid: []}
+db events.openRuns "zone.test_meadow"
+db events.openRuns -> []
+cmd events.set_xp_boost - {factor: 1, source: null}
+Alfa.1 < welcome {playerSpeedMps: 5, protocolVersion: 11, runFactor: 1.4, serverVersion: "-", tickRateHz: 10, zone: {depth: 100, id: "zone.test_meadow", nameKey: "zone.test_meadow.name", spawnX: 50, spawnZ: 50, width: 100}}
+cmd presence.spawn - {characterId: "<Alfa>", classId: "class.test_fighter", inventory: {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#4", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}, name: "Alfa", position: {heading: 0.5, x: 25, z: 34}, progress: {level: 1, sp: 0, xp: 0}, vitals: {hp: 100, mp: 50}, zoneId: "zone.test_meadow"}
+state + zone {characterCount: 0, playerCount: 0}
+
+=== Beta joins
+db moderation.joinProfile "<account of Beta>" T+0s
+db moderation.joinProfile -> {accountId: "<account of Beta>", bannedUntil: null, blocks: [], kind: "player", mute: null, role: "player"}
+db characters.findOwned "<account of Beta>" "<Beta>"
+db characters.findOwned -> {accountId: "<account of Beta>", appearance: {}, classId: "class.test_fighter", createdAt: T-1798023600s, heading: 0.5, hp: 100, id: "<Beta>", karma: 0, lastPlayedAt: null, level: 1, mp: 50, name: "Be…
+db inventory.load "<Beta>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
+db inventory.load -> {currency: 0, items: [{instanceId: "#5", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#6", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#7", itemId: "item.test_…
+db hotbars.load "<Beta>"
+db hotbars.load -> {offered: 5, rows: []}
+db discoveries.load "<Beta>" "zone.test_meadow"
+db discoveries.load -> []
+db quests.load "<Beta>" {contractsSince: "2026-12-22"}
+db quests.load -> {active: [], contractsDone: [], done: [], unpaid: []}
+Beta.1 < welcome {playerSpeedMps: 5, protocolVersion: 11, runFactor: 1.4, serverVersion: "-", tickRateHz: 10, zone: {depth: 100, id: "zone.test_meadow", nameKey: "zone.test_meadow.name", spawnX: 50, spawnZ: 50, width: 100}}
+cmd presence.spawn - {characterId: "<Beta>", classId: "class.test_fighter", inventory: {currency: 0, items: [{instanceId: "#5", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#6", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#7", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#8", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}, name: "Beta", position: {heading: 0.5, x: 27, z: 35}, progress: {level: 1, sp: 0, xp: 0}, vitals: {hp: 100, mp: 50}, zoneId: "zone.test_meadow"}
+
+--- step 1
+cmd discovery.restore - {entity: 3, landmarks: [], waystones: []}
+cmd quests.restore - {active: [], done: [], doneToday: [], entity: 3, unpaid: []}
+Alfa.1 < self {entityId: 3}
+Alfa.1 < chat_status {mutedUntil: null, role: "player"}
+Alfa.1 < block_list {entries: [], max: 100}
+Alfa.1 < system_msg {i18nKey: "system.welcome"}
+Alfa.1 < travel_state {castMs: 0, cooldownMs: 0, remainingMs: 0, to: null}
+Alfa.1 < hazard_state {hazard: null}
+cmd hazards.shelter - {away: false, entity: 3}
+Alfa.1 < inventory {bagSlots: 20, currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#4", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}
+cmd discovery.restore - {entity: 4, landmarks: [], waystones: []}
+cmd quests.restore - {active: [], done: [], doneToday: [], entity: 4, unpaid: []}
+Beta.1 < self {entityId: 4}
+Beta.1 < chat_status {mutedUntil: null, role: "player"}
+Beta.1 < block_list {entries: [], max: 100}
+Beta.1 < system_msg {i18nKey: "system.welcome"}
+Beta.1 < travel_state {castMs: 0, cooldownMs: 0, remainingMs: 0, to: null}
+Beta.1 < hazard_state {hazard: null}
+cmd hazards.shelter - {away: false, entity: 4}
+Beta.1 < inventory {bagSlots: 20, currency: 0, items: [{instanceId: "#5", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#6", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#7", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#8", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}
+cmd (at the start) quests.day_changed {day: "2026-12-23"}
+cmd (at the start) spawn.populate {zoneId: "zone.test_meadow"}
+Alfa.1 < vitals {hp: 100, maxHp: 100, maxMp: 50, mp: 50}
+Beta.1 < vitals {hp: 100, maxHp: 100, maxMp: 50, mp: 50}
+Alfa.1 < progress {level: 1, sp: 0, xp: 0, xpToNext: 100}
+Alfa.1 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 1, matk: 0, maxHp: 100, maxMp: 50, mdef: 0, patk: 19, pdef: 13}
+Beta.1 < progress {level: 1, sp: 0, xp: 0, xpToNext: 100}
+Beta.1 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 1, matk: 0, maxHp: 100, maxMp: 50, mdef: 0, patk: 19, pdef: 13}
+Alfa.1 < run_state {locked: false, run: false}
+Beta.1 < run_state {locked: false, run: false}
+Alfa.1 < sit_state {regenFactor: 3, sitting: false}
+Beta.1 < sit_state {regenFactor: 3, sitting: false}
+Alfa.1 < hotbar {slots: [{id: "skill.test_strike", type: "skill"}, {id: "skill.test_guard", type: "skill"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]}
+Alfa.1 < skills {known: ["skill.test_strike", "skill.test_guard", "skill.test_bolt", "skill.test_slow"]}
+Alfa.1 < cooldowns {entries: [], gcdMs: 0, gcdTotalMs: 0}
+Alfa.1 < effects {entity: 3, list: [], moveFactor: 1}
+Beta.1 < hotbar {slots: [{id: "skill.test_strike", type: "skill"}, {id: "skill.test_guard", type: "skill"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]}
+Beta.1 < skills {known: ["skill.test_strike", "skill.test_guard", "skill.test_bolt", "skill.test_slow"]}
+Beta.1 < cooldowns {entries: [], gcdMs: 0, gcdTotalMs: 0}
+Beta.1 < effects {entity: 4, list: [], moveFactor: 1}
+state + players 3 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 3, level: 1, moving: false, name: "Alfa", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", worn: "", x: 25, z: 34.001}
+state + players 4 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 4, level: 1, moving: false, name: "Beta", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", worn: "", x: 27, z: 35.001}
+state + mobs 1 {aggressive: false, castMs: 0, casting: "", color: "#7a5230", dead: false, eventMob: false, heading: 5.588, hpPct: 100, id: 1, level: 1, model: "boar", moving: false, nameKey: "mob.trace_dummy.name", rare: false, scale: 1.25, targetId: 0, templateId: "mob.trace_dummy", x: 82.001, z: 60.001}
+state + mobs 2 {aggressive: false, castMs: 0, casting: "", color: "#7a5230", dead: false, eventMob: false, heading: 3.363, hpPct: 100, id: 2, level: 1, model: "boar", moving: false, nameKey: "mob.trace_prey.name", rare: false, scale: 1.25, targetId: 0, templateId: "mob.trace_prey", x: 50.001, z: 80.001}
+state zone {characterCount: 2, playerCount: 2}
+view Alfa.1 +players 3, +players 4, +mobs 2
+view Beta.1 +players 3, +players 4, +mobs 2
+
+--- step 2
+Alfa.1 < discoveries {landmarks: [], waystones: ["home"]}
+Beta.1 < discoveries {landmarks: [], waystones: ["home"]}
+Alfa.1 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12-23", done: [], doneToday: [], resetInS: 57600}
+Beta.1 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12-23", done: [], doneToday: [], resetInS: 57600}
+
+=== Alfa.1 > encounter_start {id: "encounter.test_dream"}
+db moderation.staffStatusOf "<account of Alfa>" T+0.2s
+db moderation.staffStatusOf -> {bannedUntil: null, role: "player"}
+cmd encounters.start 3 {id: "encounter.test_dream"}
+
+--- step 3
+cmd refused encounters.start: unknown
+Alfa.1 < encounter_rejected {i18nKey: "error.encounter_unknown", id: "encounter.test_dream", reason: "unknown"}
+
+=== Alfa.1 > encounter_start {id: "encounter.test_dream"}
+db moderation.staffStatusOf "<account of Alfa>" T+1.4s
+db moderation.staffStatusOf -> {bannedUntil: null, role: "gm"}
+cmd encounters.start 3 {id: "encounter.test_dream", staff: true}
+
+--- step 15
+Alfa.1 < encounter_state {id: "encounter.test_dream", mob: 5, phase: 1, phases: 2, preludeMs: 1000, remainingMs: 90000}
+Beta.1 < encounter_fighters {entities: [3]}
+state + mobs 5 {aggressive: false, castMs: 0, casting: "", color: "#808080", dead: false, eventMob: false, heading: 0, hpPct: 100, id: 5, level: 1, model: "wolf", moving: false, nameKey: "mob.test_dreamer.name", rare: false, scale: 1, targetId: 0, templateId: "mob.test_dreamer", x: 24, z: 30}
+view Alfa.1 +mobs 5
+
+--- step 25
+Alfa.1 < ground_mark {heading: 0.245, id: 6, remainingMs: 1800, shape: {kind: "circle", r: 3}, side: "mob", skillId: "skill.test_dream_fall", source: 5, totalMs: 1800, x: 25, z: 34}
+state mobs 5 {castMs: 1800, casting: "skill.test_dream_fall", heading: 0.245}
+
+=== Beta.1 > attack {entityId: 5, seq: 1}
+cmd combat.attack 4 {entityId: 5, seq: 1}
+
+=== Alfa.1 > move_to {seq: 1, x: 29, z: 34}
+cmd movement.move_to 3 {seq: 1, x: 29, z: 34}
+
+--- step 27
+Alfa.1 < path {points: [25, 34, 29, 34], seq: 1, speed: 5, tick: 27}
+cmd refused combat.attack: not_found
+Beta.1 < combat_rejected {action: "attack", i18nKey: "error.target_not_found", reason: "not_found"}
+state players 3 {heading: 1.571, moving: true, x: 25.5}
+
+--- step 28
+state players 3 {x: 26}
+
+--- step 29
+state players 3 {x: 26.5}
+
+--- step 30
+state players 3 {x: 27}
+
+--- step 31
+state players 3 {x: 27.5}
+
+--- step 32
+state players 3 {x: 28}
+
+--- step 33
+state players 3 {x: 28.5}
+
+--- step 34
+state players 3 {moving: false, x: 29}
+
+--- step 43
+Alfa.1 < ground_mark_end {id: 6, result: "landed"}
+Alfa.1 < ground_mark {crust: {}, heading: 0, id: 7, remainingMs: 10000, shape: {kind: "circle", r: 3}, side: "mob", skillId: "skill.test_dream_fall", source: 5, totalMs: 10000, x: 25, z: 34}
+state mobs 5 {castMs: 0, casting: ""}
+
+=== Alfa.1 > move_to {seq: 2, x: 30, z: 42}
+cmd movement.move_to 3 {seq: 2, x: 30, z: 42}
+
+--- step 44
+Alfa.1 < path {points: [29, 34, 30, 42], seq: 2, speed: 5, tick: 44}
+state players 3 {heading: 0.124, moving: true, x: 29.063, z: 34.501}
+state mobs 5 {moving: true, targetId: 3}
+
+--- step 45
+state players 3 {x: 29.125, z: 35.001}
+state mobs 5 {heading: 0.656, x: 24.188, z: 30.25}
+
+--- step 46
+state players 3 {x: 29.188, z: 35.501}
+state mobs 5 {x: 24.375, z: 30.469}
+
+--- step 47
+state players 3 {x: 29.25, z: 35.969}
+state mobs 5 {x: 24.563, z: 30.719}
+
+--- step 48
+state players 3 {x: 29.313, z: 36.469}
+state mobs 5 {x: 24.719, z: 30.938}
+
+--- step 49
+state players 3 {x: 29.375, z: 36.969}
+state mobs 5 {x: 24.907, z: 31.188}
+
+--- step 50
+state players 3 {x: 29.438, z: 37.469}
+state mobs 5 {x: 25.094, z: 31.438}
+
+--- step 51
+state players 3 {x: 29.5, z: 37.969}
+state mobs 5 {x: 25.282, z: 31.657}
+
+--- step 52
+state players 3 {x: 29.563, z: 38.469}
+state mobs 5 {heading: 0.476, x: 25.407, z: 31.938}
+
+--- step 53
+state players 3 {x: 29.625, z: 38.969}
+state mobs 5 {x: 25.563, z: 32.188}
+
+--- step 54
+state players 3 {x: 29.688, z: 39.469}
+state mobs 5 {x: 25.688, z: 32.469}
+
+--- step 55
+state players 3 {x: 29.75, z: 39.938}
+state mobs 5 {x: 25.844, z: 32.719}
+
+--- step 56
+state players 3 {x: 29.813, z: 40.438}
+state mobs 5 {x: 25.969, z: 33.001}
+
+--- step 57
+state players 3 {x: 29.875, z: 40.938}
+state mobs 5 {x: 26.094, z: 33.251}
+
+--- step 58
+state players 3 {x: 29.938, z: 41.438}
+state mobs 5 {x: 26.25, z: 33.532}
+
+--- step 59
+state players 3 {x: 30, z: 41.938}
+state mobs 5 {heading: 0.418, x: 26.375, z: 33.813}
+
+--- step 60
+state players 3 {moving: false, z: 42.001}
+state mobs 5 {x: 26.5, z: 34.094}
+
+--- step 61
+state mobs 5 {x: 26.594, z: 34.344}
+
+--- step 62
+state mobs 5 {x: 26.719, z: 34.626}
+
+--- step 63
+state mobs 5 {x: 26.844, z: 34.907}
+
+--- step 64
+state mobs 5 {x: 26.969, z: 35.188}
+
+--- step 65
+state mobs 5 {x: 27.094, z: 35.438}
+
+--- step 66
+state mobs 5 {x: 27.219, z: 35.719}
+
+--- step 67
+state mobs 5 {x: 27.344, z: 36.001}
+
+--- step 68
+state mobs 5 {x: 27.469, z: 36.282}
+
+--- step 69
+state mobs 5 {x: 27.594, z: 36.532}
+
+--- step 70
+state mobs 5 {x: 27.688, z: 36.813}
+
+--- step 71
+state mobs 5 {x: 27.813, z: 37.094}
+
+--- step 72
+state mobs 5 {x: 27.938, z: 37.376}
+
+--- step 73
+state mobs 5 {x: 28.063, z: 37.657}
+
+--- step 74
+state mobs 5 {x: 28.188, z: 37.907}
+
+--- step 75
+state mobs 5 {x: 28.313, z: 38.188}
+
+--- step 76
+state mobs 5 {x: 28.438, z: 38.469}
+
+--- step 77
+state mobs 5 {x: 28.563, z: 38.751}
+
+--- step 78
+state mobs 5 {x: 28.688, z: 39.001}
+
+--- step 79
+state mobs 5 {x: 28.813, z: 39.282}
+
+--- step 80
+Alfa.1 < vitals {hp: 97, maxHp: 100, maxMp: 50, mp: 50}
+Alfa.1 < run_state {locked: true, run: false}
+Alfa.1 < combat_events {events: [{crit: false, dmg: 3, dst: 3, killed: false, miss: false, src: 5}], tick: 80}
+state players 3 {hpPct: 97}
+state mobs 5 {moving: false, x: 28.907, z: 39.563}
+
+--- step 85
+Alfa.1 < ground_mark {heading: 0.418, id: 8, remainingMs: 3400, shape: {kind: "flood", r: 30}, side: "mob", skillId: "skill.test_dream_glow", source: 5, totalMs: 3400, x: 28.919, z: 39.564}
+Alfa.1 < ground_mark {crust: {clod: true}, heading: 0, id: 9, remainingMs: 5400, shape: {kind: "circle", r: 3}, side: "mob", skillId: "skill.test_dream_glow", source: 5, totalMs: 5400, x: 25.229, z: 38.361}
+state mobs 5 {castMs: 3400, casting: "skill.test_dream_glow"}
+
+=== Alfa.1 > move_to {seq: 3, x: 25, z: 34}
+cmd movement.move_to 3 {seq: 3, x: 25, z: 34}
+
+--- step 86
+Alfa.1 < path {points: [30, 42, 25, 34], seq: 3, speed: 5, tick: 86}
+state players 3 {heading: 3.7, moving: true, x: 29.75, z: 41.563}
+
+--- step 87
+state players 3 {x: 29.469, z: 41.157}
+
+--- step 88
+state players 3 {x: 29.219, z: 40.719}
+
+--- step 89
+state players 3 {x: 28.938, z: 40.313}
+
+--- step 90
+state players 3 {x: 28.688, z: 39.876}
+
+--- step 91
+state players 3 {x: 28.407, z: 39.469}
+
+--- step 92
+state players 3 {x: 28.157, z: 39.032}
+
+--- step 93
+state players 3 {x: 27.875, z: 38.594}
+
+--- step 94
+state players 3 {x: 27.625, z: 38.188}
+
+--- step 95
+state players 3 {x: 27.344, z: 37.751}
+
+--- step 96
+state players 3 {x: 27.094, z: 37.344}
+
+--- step 97
+state players 3 {x: 26.813, z: 36.907}
+
+--- step 98
+state players 3 {x: 26.563, z: 36.501}
+
+--- step 99
+state players 3 {x: 26.282, z: 36.063}
+
+--- step 100
+state players 3 {x: 26.032, z: 35.626}
+
+--- step 101
+state players 3 {x: 25.75, z: 35.219}
+
+--- step 102
+state players 3 {x: 25.5, z: 34.782}
+
+--- step 103
+state players 3 {x: 25.219, z: 34.376}
+
+--- step 104
+state players 3 {moving: false, x: 25, z: 34.001}
+
+--- step 119
+Alfa.1 < ground_mark_end {id: 8, result: "landed"}
+Alfa.1 < ground_mark {crust: {carriesMs: 2000}, heading: 0, id: 7, remainingMs: 2000, shape: {kind: "circle", r: 3}, side: "mob", skillId: "skill.test_dream_fall", source: 5, totalMs: 2000, x: 25, z: 34}
+Alfa.1 < ground_mark {hazard: "ember", heading: 0.418, id: 10, remainingMs: 2000, shape: {kind: "flood", r: 30}, side: "mob", skillId: "skill.test_dream_glow", source: 5, totalMs: 2000, x: 28.919, z: 39.564}
+state mobs 5 {castMs: 0, casting: ""}
+
+--- step 120
+Alfa.1 < run_state {locked: false, run: false}
+state mobs 5 {moving: true}
+
+--- step 121
+state mobs 5 {heading: 3.755, x: 28.75, z: 39.313}
+
+--- step 122
+state mobs 5 {x: 28.563, z: 39.063}
+
+--- step 123
+state mobs 5 {x: 28.407, z: 38.813}
+
+--- step 124
+state mobs 5 {x: 28.219, z: 38.594}
+
+--- step 125
+state mobs 5 {x: 28.063, z: 38.344}
+
+--- step 126
+state mobs 5 {x: 27.875, z: 38.094}
+
+--- step 127
+state mobs 5 {x: 27.719, z: 37.844}
+
+--- step 128
+state mobs 5 {x: 27.532, z: 37.594}
+
+--- step 129
+state mobs 5 {x: 27.375, z: 37.344}
+
+--- step 130
+state mobs 5 {x: 27.188, z: 37.126}
+
+--- step 131
+state mobs 5 {x: 27.032, z: 36.876}
+
+--- step 132
+state mobs 5 {x: 26.844, z: 36.626}
+
+--- step 133
+state mobs 5 {x: 26.688, z: 36.376}
+
+--- step 134
+Alfa.1 < vitals {hp: 94, maxHp: 100, maxMp: 50, mp: 50}
+Alfa.1 < run_state {locked: true, run: false}
+Alfa.1 < combat_events {events: [{crit: false, dmg: 3, dst: 3, killed: false, miss: false, src: 5}], tick: 134}
+state players 3 {hpPct: 94}
+state mobs 5 {moving: false, x: 26.5, z: 36.126}
+
+--- step 139
+Alfa.1 < ground_mark_end {id: 10, result: "over"}
+Alfa.1 < ground_mark_end {id: 7, result: "over"}
+Alfa.1 < ground_mark_end {id: 9, result: "over"}
+
+=== Alfa.1 > attack {entityId: 5, seq: 4}
+cmd combat.attack 3 {entityId: 5, seq: 4}
+
+--- step 145
+Alfa.1 < auto_attack {target: 5}
+Alfa.1 < path {points: [25, 34, 25.522, 34.74], seq: 4, speed: 5, tick: 145}
+Alfa.1 < ground_mark {heading: -2.528, id: 11, remainingMs: 1800, shape: {kind: "circle", r: 3}, side: "mob", skillId: "skill.test_dream_fall", source: 5, totalMs: 1800, x: 25, z: 34}
+Alfa.1 < effects {entity: 5, list: []}
+state players 3 {moving: true, targetId: 5}
+state mobs 5 {castMs: 1800, casting: "skill.test_dream_fall"}
+
+--- step 146
+Alfa.1 < combat_events {events: [{crit: false, dmg: 19, dst: 5, killed: false, miss: false, src: 3}], tick: 146}
+state players 3 {heading: 0.614, moving: false, x: 25.282, z: 34.407}
+state mobs 5 {hpPct: 96}
+
+--- step 156
+Alfa.1 < combat_events {events: [{crit: false, dmg: 19, dst: 5, killed: false, miss: false, src: 3}], tick: 156}
+state mobs 5 {hpPct: 91}
+
+--- step 163
+Alfa.1 < ground_mark_end {id: 11, result: "landed"}
+Alfa.1 < ground_mark {crust: {}, heading: 0, id: 12, remainingMs: 10000, shape: {kind: "circle", r: 3}, side: "mob", skillId: "skill.test_dream_fall", source: 5, totalMs: 10000, x: 25, z: 34}
+Alfa.1 < vitals {hp: 74, maxHp: 100, maxMp: 50, mp: 50}
+Alfa.1 < combat_events {events: [{crit: false, dmg: 20, dst: 3, killed: false, mark: true, miss: false, skill: "skill.test_dream_fall", src: 5}], tick: 163}
+state players 3 {hpPct: 74}
+state mobs 5 {castMs: 0, casting: ""}
+
+--- step 164
+Alfa.1 < vitals {hp: 71, maxHp: 100, maxMp: 50, mp: 50}
+Alfa.1 < combat_events {events: [{crit: false, dmg: 3, dst: 3, killed: false, miss: false, src: 5}], tick: 164}
+state players 3 {hpPct: 71}
+
+--- step 166
+Alfa.1 < combat_events {events: [{crit: false, dmg: 19, dst: 5, killed: false, miss: false, src: 3}], tick: 166}
+state mobs 5 {hpPct: 86}
+
+--- step 176
+Alfa.1 < combat_events {events: [{crit: false, dmg: 19, dst: 5, killed: false, miss: false, src: 3}], tick: 176}
+state mobs 5 {hpPct: 81}
+
+--- step 179
+Alfa.1 < vitals {hp: 68, maxHp: 100, maxMp: 50, mp: 50}
+Alfa.1 < combat_events {events: [{crit: false, dmg: 3, dst: 3, killed: false, miss: false, src: 5}], tick: 179}
+state players 3 {hpPct: 68}
+
+--- step 186
+Alfa.1 < combat_events {events: [{crit: false, dmg: 19, dst: 5, killed: false, miss: false, src: 3}], tick: 186}
+state mobs 5 {hpPct: 77}
+
+--- step 194
+Alfa.1 < vitals {hp: 65, maxHp: 100, maxMp: 50, mp: 50}
+Alfa.1 < combat_events {events: [{crit: false, dmg: 3, dst: 3, killed: false, miss: false, src: 5}], tick: 194}
+state players 3 {hpPct: 65}
+
+--- step 196
+Alfa.1 < combat_events {events: [{crit: false, dmg: 19, dst: 5, killed: false, miss: false, src: 3}], tick: 196}
+state mobs 5 {hpPct: 72}
+
+--- step 205
+Alfa.1 < ground_mark {heading: -2.528, id: 13, remainingMs: 3400, shape: {kind: "flood", r: 30}, side: "mob", skillId: "skill.test_dream_glow", source: 5, totalMs: 3400, x: 26.5, z: 36.13}
+state mobs 5 {castMs: 3400, casting: "skill.test_dream_glow"}
+
+--- step 206
+Alfa.1 < combat_events {events: [{crit: false, dmg: 19, dst: 5, killed: false, miss: false, src: 3}], tick: 206}
+state mobs 5 {hpPct: 67}
+
+--- step 216
+Alfa.1 < combat_events {events: [{crit: false, dmg: 19, dst: 5, killed: false, miss: false, src: 3}], tick: 216}
+state mobs 5 {hpPct: 62}
+
+--- step 226
+Alfa.1 < combat_events {events: [{crit: false, dmg: 19, dst: 5, killed: false, miss: false, src: 3}], tick: 226}
+state mobs 5 {hpPct: 58}
+
+--- step 236
+Alfa.1 < combat_events {events: [{crit: false, dmg: 19, dst: 5, killed: false, miss: false, src: 3}], tick: 236}
+state mobs 5 {hpPct: 53}
+
+--- step 239
+Alfa.1 < ground_mark_end {id: 13, result: "landed"}
+Alfa.1 < ground_mark {crust: {carriesMs: 2000}, heading: 0, id: 12, remainingMs: 2000, shape: {kind: "circle", r: 3}, side: "mob", skillId: "skill.test_dream_fall", source: 5, totalMs: 2000, x: 25, z: 34}
+Alfa.1 < ground_mark {hazard: "ember", heading: -2.528, id: 14, remainingMs: 2000, shape: {kind: "flood", r: 30}, side: "mob", skillId: "skill.test_dream_glow", source: 5, totalMs: 2000, x: 26.5, z: 36.13}
+state mobs 5 {castMs: 0, casting: ""}
+
+--- step 240
+Alfa.1 < vitals {hp: 62, maxHp: 100, maxMp: 50, mp: 50}
+Alfa.1 < combat_events {events: [{crit: false, dmg: 3, dst: 3, killed: false, miss: false, src: 5}], tick: 240}
+state players 3 {hpPct: 62}
+
+--- step 246
+Alfa.1 < combat_events {events: [{crit: false, dmg: 19, dst: 5, killed: false, miss: false, src: 3}], tick: 246}
+state mobs 5 {hpPct: 48}
+
+--- step 247
+Alfa.1 < encounter_state {id: "encounter.test_dream", mob: 5, phase: 2, phases: 2, remainingMs: 66800}
+
+=== Alfa.1 > stop {seq: 5}
+cmd movement.stop 3 {seq: 5}
+
+--- step 248
+Alfa.1 < auto_attack {reason: "command", target: null}
+
+--- step 255
+Alfa.1 < vitals {hp: 59, maxHp: 100, maxMp: 50, mp: 50}
+Alfa.1 < combat_events {events: [{crit: false, dmg: 3, dst: 3, killed: false, miss: false, src: 5}], tick: 255}
+state players 3 {hpPct: 59}
+
+--- step 259
+Alfa.1 < ground_mark_end {id: 14, result: "over"}
+Alfa.1 < ground_mark_end {id: 12, result: "over"}
+
+--- step 265
+Alfa.1 < ground_mark {heading: -2.528, id: 15, remainingMs: 1800, shape: {deg: 90, kind: "cone", r: 7}, side: "mob", skillId: "skill.test_dream_sweep", source: 5, totalMs: 1800, x: 26.5, z: 36.13}
+state mobs 5 {castMs: 1800, casting: "skill.test_dream_sweep"}
+
+=== Alfa.1 > move_to {seq: 6, x: 20, z: 30}
+cmd movement.move_to 3 {seq: 6, x: 20, z: 30}
+
+--- step 266
+Alfa.1 < path {points: [25.288, 34.409, 20, 30], seq: 6, speed: 5, tick: 266}
+state players 3 {heading: 4.017, moving: true, x: 24.907, z: 34.094}
+
+--- step 267
+state players 3 {x: 24.532, z: 33.782}
+
+--- step 268
+state players 3 {x: 24.125, z: 33.438}
+
+--- step 269
+state players 3 {x: 23.75, z: 33.126}
+
+--- step 270
+state players 3 {x: 23.375, z: 32.813}
+
+--- step 271
+state players 3 {x: 22.969, z: 32.5}
+
+--- step 272
+state players 3 {x: 22.594, z: 32.157}
+
+--- step 273
+state players 3 {x: 22.219, z: 31.844}
+
+--- step 274
+state players 3 {x: 21.844, z: 31.532}
+
+--- step 275
+state players 3 {x: 21.438, z: 31.219}
+
+--- step 276
+state players 3 {x: 21.063, z: 30.875}
+
+--- step 277
+state players 3 {x: 20.688, z: 30.563}
+
+--- step 278
+state players 3 {x: 20.282, z: 30.25}
+
+--- step 279
+state players 3 {moving: false, x: 20, z: 30}
+
+--- step 283
+Alfa.1 < ground_mark_end {id: 15, result: "landed"}
+Alfa.1 < ground_mark {crust: {}, heading: 0, id: 16, remainingMs: 10000, shape: {kind: "circle", r: 3}, side: "mob", skillId: "skill.test_dream_sweep", source: 5, totalMs: 10000, x: 25.288, z: 34.409}
+state mobs 5 {castMs: 0, casting: ""}
+
+--- step 284
+state mobs 5 {moving: true}
+
+--- step 285
+state mobs 5 {heading: 3.956, x: 26.282, z: 35.938}
+
+--- step 286
+state mobs 5 {x: 26.063, z: 35.719}
+
+--- step 287
+state mobs 5 {x: 25.844, z: 35.501}
+
+--- step 288
+state mobs 5 {x: 25.625, z: 35.313}
+
+--- step 289
+state mobs 5 {x: 25.407, z: 35.094}
+
+--- step 290
+state mobs 5 {x: 25.188, z: 34.907}
+
+--- step 291
+state mobs 5 {x: 24.969, z: 34.688}
+
+--- step 292
+state mobs 5 {x: 24.75, z: 34.469}
+
+--- step 293
+state mobs 5 {x: 24.532, z: 34.282}
+
+--- step 294
+state mobs 5 {x: 24.313, z: 34.063}
+
+--- step 295
+Alfa.1 < run_state {locked: false, run: false}
+state mobs 5 {x: 24.094, z: 33.876}
+
+--- step 296
+state mobs 5 {x: 23.875, z: 33.657}
+
+--- step 297
+state mobs 5 {x: 23.657, z: 33.469}
+
+--- step 298
+state mobs 5 {x: 23.438, z: 33.251}
+
+--- step 299
+state mobs 5 {x: 23.219, z: 33.032}
+
+--- step 300
+state mobs 5 {x: 23, z: 32.844}
+
+--- step 301
+state mobs 5 {x: 22.782, z: 32.625}
+
+--- step 302
+state mobs 5 {x: 22.563, z: 32.438}
+
+--- step 303
+state mobs 5 {x: 22.344, z: 32.219}
+
+--- step 304
+state mobs 5 {x: 22.125, z: 32}
+
+--- step 305
+Alfa.1 < vitals {hp: 56, maxHp: 100, maxMp: 50, mp: 50}
+Alfa.1 < run_state {locked: true, run: false}
+Alfa.1 < combat_events {events: [{crit: false, dmg: 3, dst: 3, killed: false, miss: false, src: 5}], tick: 305}
+state players 3 {hpPct: 57}
+state mobs 5 {moving: false, x: 21.907, z: 31.813}
+
+--- step 320
+Alfa.1 < vitals {hp: 53, maxHp: 100, maxMp: 50, mp: 50}
+Alfa.1 < combat_events {events: [{crit: false, dmg: 3, dst: 3, killed: false, miss: false, src: 5}], tick: 320}
+state players 3 {hpPct: 53}
+
+--- step 325
+Alfa.1 < ground_mark {heading: -2.327, id: 17, remainingMs: 1800, shape: {kind: "line", len: 14, w: 3}, side: "mob", skillId: "skill.test_dream_path", source: 5, totalMs: 1800, x: 21.917, z: 31.808}
+state mobs 5 {castMs: 1800, casting: "skill.test_dream_path"}
+
+=== Alfa.1 > move_to {seq: 7, x: 22, z: 35}
+cmd movement.move_to 3 {seq: 7, x: 22, z: 35}
+
+--- step 326
+Alfa.1 < path {points: [20, 30, 22, 35], seq: 7, speed: 5, tick: 326}
+state players 3 {heading: 0.381, moving: true, x: 20.188, z: 30.469}
+
+--- step 327
+state players 3 {x: 20.375, z: 30.938}
+
+--- step 328
+state players 3 {x: 20.563, z: 31.407}
+
+--- step 329
+state players 3 {x: 20.75, z: 31.844}
+
+--- step 330
+state players 3 {x: 20.938, z: 32.313}
+
+--- step 331
+state players 3 {x: 21.125, z: 32.782}
+
+--- step 332
+state players 3 {x: 21.313, z: 33.251}
+
+--- step 333
+state players 3 {x: 21.5, z: 33.719}
+
+--- step 334
+state players 3 {x: 21.657, z: 34.188}
+
+--- step 335
+state players 3 {x: 21.844, z: 34.657}
+
+--- step 336
+state players 3 {moving: false, x: 22, z: 35.001}
+
+--- step 343
+Alfa.1 < ground_mark_end {id: 17, result: "landed"}
+Alfa.1 < ground_mark {crust: {}, heading: 0, id: 18, remainingMs: 10000, shape: {kind: "circle", r: 3}, side: "mob", skillId: "skill.test_dream_path", source: 5, totalMs: 10000, x: 20, z: 30}
+state mobs 5 {castMs: 0, casting: ""}
+
+--- step 344
+state mobs 5 {moving: true}
+
+--- step 345
+Alfa.1 < vitals {hp: 50, maxHp: 100, maxMp: 50, mp: 50}
+Alfa.1 < combat_events {events: [{crit: false, dmg: 3, dst: 3, killed: false, miss: false, src: 5}], tick: 345}
+state players 3 {hpPct: 50}
+state mobs 5 {heading: 0.026, moving: false, x: 21.938, z: 32.094}
+
+--- step 360
+Alfa.1 < vitals {hp: 47, maxHp: 100, maxMp: 50, mp: 50}
+Alfa.1 < combat_events {events: [{crit: false, dmg: 3, dst: 3, killed: false, miss: false, src: 5}], tick: 360}
+state players 3 {hpPct: 47}
+
+--- step 375
+Alfa.1 < vitals {hp: 44, maxHp: 100, maxMp: 50, mp: 50}
+Alfa.1 < combat_events {events: [{crit: false, dmg: 3, dst: 3, killed: false, miss: false, src: 5}], tick: 375}
+state players 3 {hpPct: 44}
+
+--- step 383
+Alfa.1 < ground_mark_end {id: 16, result: "over"}
+
+--- step 385
+Alfa.1 < ground_mark {crust: {}, heading: 0, id: 18, remainingMs: 7400, shape: {kind: "circle", r: 3}, side: "mob", skillId: "skill.test_dream_path", source: 5, totalMs: 11600, x: 20, z: 30}
+Alfa.1 < ground_mark {heading: 0.026, id: 19, remainingMs: 3400, shape: {kind: "flood", r: 30}, side: "mob", skillId: "skill.test_dream_glow_long", source: 5, totalMs: 3400, x: 21.925, z: 32.108}
+Alfa.1 < ground_mark {crust: {clod: true}, heading: 0, id: 20, remainingMs: 7400, shape: {kind: "circle", r: 3}, side: "mob", skillId: "skill.test_dream_glow_long", source: 5, totalMs: 7400, x: 13.921, z: 33.471}
+state mobs 5 {castMs: 3400, casting: "skill.test_dream_glow_long"}
+
+=== Alfa.1 > move_to {seq: 8, x: 20, z: 30}
+cmd movement.move_to 3 {seq: 8, x: 20, z: 30}
+
+--- step 386
+Alfa.1 < path {points: [22, 35, 20, 30], seq: 8, speed: 5, tick: 386}
+state players 3 {heading: 3.522, moving: true, x: 21.813, z: 34.532}
+
+--- step 387
+state players 3 {x: 21.625, z: 34.063}
+
+--- step 388
+state players 3 {x: 21.438, z: 33.594}
+
+--- step 389
+state players 3 {x: 21.25, z: 33.157}
+
+--- step 390
+state players 3 {x: 21.063, z: 32.688}
+
+--- step 391
+state players 3 {x: 20.875, z: 32.219}
+
+--- step 392
+state players 3 {x: 20.688, z: 31.75}
+
+--- step 393
+state players 3 {x: 20.5, z: 31.282}
+
+--- step 394
+state players 3 {x: 20.344, z: 30.813}
+
+--- step 395
+state players 3 {x: 20.157, z: 30.344}
+
+--- step 396
+state players 3 {moving: false, x: 20, z: 30}
+
+--- step 415
+Alfa.1 < run_state {locked: false, run: false}
+
+--- step 419
+Alfa.1 < ground_mark_end {id: 19, result: "landed"}
+Alfa.1 < ground_mark {crust: {carriesMs: 2000}, heading: 0, id: 18, remainingMs: 2000, shape: {kind: "circle", r: 3}, side: "mob", skillId: "skill.test_dream_path", source: 5, totalMs: 2000, x: 20, z: 30}
+Alfa.1 < ground_mark {hazard: "ember", heading: 0.026, id: 21, remainingMs: 4000, shape: {kind: "flood", r: 30}, side: "mob", skillId: "skill.test_dream_glow_long", source: 5, totalMs: 4000, x: 21.925, z: 32.108}
+state mobs 5 {castMs: 0, casting: ""}
+
+--- step 420
+Alfa.1 < vitals {hp: 41, maxHp: 100, maxMp: 50, mp: 50}
+Alfa.1 < run_state {locked: true, run: false}
+Alfa.1 < combat_events {events: [{crit: false, dmg: 3, dst: 3, killed: false, miss: false, src: 5}], tick: 420}
+state players 3 {hpPct: 41}
+state mobs 5 {heading: 3.882}
+
+=== Alfa.1 > move_to {seq: 9, x: 13.921, z: 33.471}
+cmd movement.move_to 3 {seq: 9, x: 13.921, z: 33.471}
+
+--- step 432
+Alfa.1 < path {points: [20, 30, 13.921, 33.471], seq: 9, speed: 5, tick: 432}
+state players 3 {heading: 5.231, moving: true, x: 19.563, z: 30.25}
+state mobs 5 {moving: true}
+
+--- step 433
+state players 3 {x: 19.125, z: 30.5}
+state mobs 5 {heading: 4.576, x: 21.625, z: 32.063}
+
+--- step 434
+state players 3 {x: 18.688, z: 30.75}
+state mobs 5 {x: 21.344, z: 32.032}
+
+--- step 435
+state players 3 {x: 18.25, z: 31}
+state mobs 5 {x: 21.032, z: 32}
+
+--- step 436
+state players 3 {x: 17.844, z: 31.25}
+state mobs 5 {x: 20.75, z: 31.938}
+
+--- step 437
+state players 3 {x: 17.407, z: 31.5}
+state mobs 5 {x: 20.438, z: 31.907}
+
+--- step 438
+Alfa.1 < hazard_state {hazard: "ember"}
+Alfa.1 < combat_events {events: [{crit: false, dmg: 2, dst: 3, hazard: "ember", killed: false, miss: false, src: 0}], tick: 438}
+Alfa.1 < vitals {hp: 39, maxHp: 100, maxMp: 50, mp: 50}
+state players 3 {hpPct: 39, x: 16.969, z: 31.75}
+state mobs 5 {x: 20.157, z: 31.875}
+
+--- step 439
+Alfa.1 < ground_mark_end {id: 18, result: "over"}
+Alfa.1 < ground_mark {crust: {carriesMs: 2000, clod: true}, heading: 0, id: 20, remainingMs: 2000, shape: {kind: "circle", r: 3}, side: "mob", skillId: "skill.test_dream_glow_long", source: 5, totalMs: 2000, x: 13.921, z: 33.471}
+state players 3 {x: 16.532, z: 31.969}
+state mobs 5 {x: 19.844, z: 31.813}
+
+--- step 440
+state players 3 {x: 16.094, z: 32.219}
+state mobs 5 {heading: 4.962, x: 19.563, z: 31.907}
+
+--- step 441
+state players 3 {x: 15.656, z: 32.469}
+state mobs 5 {x: 19.25, z: 31.969}
+
+--- step 442
+state players 3 {x: 15.219, z: 32.719}
+state mobs 5 {x: 18.969, z: 32.032}
+
+--- step 443
+Alfa.1 < hazard_state {hazard: null}
+state players 3 {x: 14.781, z: 32.969}
+state mobs 5 {x: 18.688, z: 32.125}
+
+--- step 444
+state players 3 {x: 14.344, z: 33.219}
+state mobs 5 {x: 18.375, z: 32.188}
+
+--- step 445
+Alfa.1 < ground_mark {heading: -1.321, id: 22, remainingMs: 1800, shape: {deg: 90, kind: "cone", r: 7}, side: "mob", skillId: "skill.test_dream_sweep", source: 5, totalMs: 1800, x: 18.391, z: 32.194}
+state players 3 {x: 13.906, z: 33.469}
+state mobs 5 {castMs: 1800, casting: "skill.test_dream_sweep", moving: false}
+
+--- step 446
+state players 3 {moving: false}
+
+=== Alfa.1 > move_to {seq: 10, x: 40, z: 34}
+cmd movement.move_to 3 {seq: 10, x: 40, z: 34}
+
+--- step 447
+Alfa.1 < path {points: [13.921, 33.471, 40, 34], seq: 10, speed: 5, tick: 447}
+state players 3 {heading: 1.55, moving: true, x: 14.406}
+
+--- step 448
+state players 3 {x: 14.906, z: 33.501}
+
+--- step 449
+state players 3 {x: 15.406}
+
+--- step 450
+state players 3 {x: 15.906}
+
+--- step 451
+state players 3 {x: 16.407, z: 33.532}
+
+--- step 452
+state players 3 {x: 16.907}
+
+--- step 453
+Alfa.1 < hazard_state {hazard: "ember"}
+Alfa.1 < combat_events {events: [{crit: false, dmg: 2, dst: 3, hazard: "ember", killed: false, miss: false, src: 0}], tick: 453}
+Alfa.1 < vitals {hp: 37, maxHp: 100, maxMp: 50, mp: 50}
+state players 3 {hpPct: 37, x: 17.407}
+
+--- step 454
+state players 3 {x: 17.907, z: 33.563}
+
+--- step 455
+state players 3 {x: 18.407}
+
+--- step 456
+Alfa.1 < combat_events {events: [{crit: false, dmg: 2, dst: 3, hazard: "ember", killed: false, miss: false, src: 0}], tick: 456}
+Alfa.1 < vitals {hp: 35, maxHp: 100, maxMp: 50, mp: 50}
+state players 3 {hpPct: 35, x: 18.907}
+
+--- step 457
+state players 3 {x: 19.407, z: 33.594}
+
+--- step 458
+state players 3 {x: 19.907}
+
+--- step 459
+Alfa.1 < ground_mark_end {id: 21, result: "over"}
+Alfa.1 < ground_mark_end {id: 20, result: "over"}
+state players 3 {x: 20.407}
+
+--- step 460
+Alfa.1 < run_state {locked: false, run: false}
+state players 3 {x: 20.907, z: 33.626}
+
+--- step 461
+state players 3 {x: 21.407}
+
+--- step 462
+Alfa.1 < hazard_state {hazard: null}
+state players 3 {x: 21.907}
+
+--- step 463
+Alfa.1 < ground_mark_end {id: 22, result: "landed"}
+Alfa.1 < ground_mark {crust: {}, heading: 0, id: 23, remainingMs: 10000, shape: {kind: "circle", r: 3}, side: "mob", skillId: "skill.test_dream_sweep", source: 5, totalMs: 10000, x: 14.355, z: 33.223}
+state players 3 {x: 22.407, z: 33.657}
+state mobs 5 {castMs: 0, casting: ""}
+
+--- step 464
+state players 3 {x: 22.907}
+state mobs 5 {moving: true}
+
+--- step 465
+state players 3 {x: 23.407}
+state mobs 5 {heading: 1.359, x: 18.688, z: 32.25}
+
+--- step 466
+state players 3 {x: 23.907, z: 33.688}
+state mobs 5 {x: 18.969, z: 32.313}
+
+--- step 467
+state players 3 {x: 24.407}
+state mobs 5 {x: 19.282, z: 32.375}
+
+--- step 468
+state players 3 {x: 24.907}
+state mobs 5 {x: 19.563, z: 32.438}
+
+--- step 469
+state players 3 {x: 25.407, z: 33.719}
+state mobs 5 {x: 19.844, z: 32.5}
+
+--- step 470
+state players 3 {x: 25.907}
+state mobs 5 {x: 20.157, z: 32.563}
+
+--- step 471
+state players 3 {x: 26.407}
+state mobs 5 {x: 20.438, z: 32.625}
+
+--- step 472
+state players 3 {x: 26.907}
+state mobs 5 {heading: 1.437, x: 20.75, z: 32.688}
+
+--- step 473
+state players 3 {x: 27.407, z: 33.751}
+state mobs 5 {x: 21.032, z: 32.719}
+
+--- step 474
+state players 3 {x: 27.907}
+state mobs 5 {x: 21.344, z: 32.75}
+
+--- step 475
+state players 3 {x: 28.407}
+state mobs 5 {x: 21.625, z: 32.782}
+
+--- step 476
+state players 3 {x: 28.907, z: 33.782}
+state mobs 5 {x: 21.938, z: 32.844}
+
+--- step 477
+state players 3 {x: 29.407}
+state mobs 5 {x: 22.219, z: 32.876}
+
+--- step 478
+state players 3 {x: 29.907}
+state mobs 5 {x: 22.532, z: 32.907}
+
+--- step 479
+state players 3 {x: 30.407, z: 33.813}
+state mobs 5 {heading: 1.477, x: 22.813, z: 32.938}
+
+--- step 480
+state players 3 {x: 30.907}
+state mobs 5 {x: 23.125, z: 32.969}
+
+--- step 481
+state players 3 {x: 31.407}
+state mobs 5 {x: 23.407, z: 33.001}
+
+--- step 482
+state players 3 {x: 31.907, z: 33.844}
+state mobs 5 {x: 23.719, z: 33.032}
+
+--- step 483
+state players 3 {x: 32.407}
+state mobs 5 {x: 24.032, z: 33.063}
+
+--- step 484
+state players 3 {x: 32.907}
+state mobs 5 {x: 24.313, z: 33.094}
+
+--- step 485
+state players 3 {x: 33.407, z: 33.876}
+state mobs 5 {x: 24.625, z: 33.126}
+
+--- step 486
+state players 3 {x: 33.907}
+state mobs 5 {x: 24.907}
+
+--- step 487
+state players 3 {x: 34.407}
+state mobs 5 {heading: 1.502, x: 25.219, z: 33.157}
+view Alfa.1 +mobs 1
+
+--- step 488
+state players 3 {x: 34.907, z: 33.907}
+state mobs 5 {x: 25.5, z: 33.188}
+
+--- step 489
+state players 3 {x: 35.407}
+state mobs 5 {x: 25.813}
+
+--- step 490
+state players 3 {x: 35.907}
+state mobs 5 {x: 26.125, z: 33.219}
+
+--- step 491
+state players 3 {x: 36.407, z: 33.938}
+state mobs 5 {x: 26.407, z: 33.251}
+
+--- step 492
+state players 3 {x: 36.907}
+state mobs 5 {x: 26.719}
+
+--- step 493
+state players 3 {x: 37.407}
+state mobs 5 {x: 27, z: 33.282}
+
+--- step 494
+state players 3 {x: 37.907, z: 33.969}
+state mobs 5 {x: 27.313, z: 33.313}
+
+--- step 495
+state players 3 {x: 38.407}
+state mobs 5 {heading: 1.516, x: 27.594}
+
+--- step 496
+Alfa.1 < ground_mark_end {id: 23, result: "cancelled"}
+Alfa.1 < encounter_state {id: "encounter.test_dream", mob: 5, phase: 2, phases: 2, remainingMs: 0, result: "left"}
+Beta.1 < encounter_fighters {entities: []}
+state players 3 {x: 38.907}
+state mobs 5 {moving: false, targetId: 0}
+
+=== Beta.1 > encounter_start {id: "encounter.test_dream"}
+db moderation.staffStatusOf "<account of Beta>" T+49.6s
+db moderation.staffStatusOf -> {bannedUntil: null, role: "player"}
+cmd encounters.start 4 {id: "encounter.test_dream"}
+
+--- step 497
+cmd refused encounters.start: unknown
+Beta.1 < encounter_rejected {i18nKey: "error.encounter_unknown", id: "encounter.test_dream", reason: "unknown"}
+state players 3 {targetId: 0, x: 39.407, z: 34.001}
+state - mobs 5
+view Alfa.1 -mobs 5
+
+--- step 498
+state players 3 {x: 39.907}
+
+=== Alfa.1 leaves
+cmd presence.despawn - {characterId: "<Alfa>", reason: "leave"}
+Alfa.1 closed by the server 4000
+view Alfa.1 -players 3, -players 4, -mobs 1, -mobs 2
+
+=== Beta.1 leaves
+cmd presence.despawn - {characterId: "<Beta>", reason: "leave"}
+Beta.1 closed by the server 4000
+view Beta.1 -players 3, -players 4, -mobs 2
+
+--- step 499
+db characters.saveState {characterId: "<Alfa>", expectedVersion: 1, heading: 1.551, hp: 35, leftWorld: true, level: 1, mp: 50, sp: 0, x: 39.916, xp: 0, z: 33.998, zoneId: "zone.test_meadow"}
+db characters.saveState {characterId: "<Beta>", expectedVersion: 1, heading: 0.5, hp: 100, leftWorld: true, level: 1, mp: 50, sp: 0, x: 27, xp: 0, z: 35, zoneId: "zone.test_meadow"}
+db characters.saveState -> {ok: true, version: 2}
+db characters.saveState -> {ok: true, version: 2}
+state zone {characterCount: 0, playerCount: 0}
+state - players 3
+state - players 4
+
+=== stored
+Alfa {hp: 35, level: 1, mp: 50, sp: 0, version: 2, x: 39.916, xp: 0, z: 33.998}
+Alfa has 0 gold, revision 1, bag:0 item.test_draught 1, bag:1 item.test_axe 1, equip:right_hand item.test_club 1, equip:left_hand item.test_buckler 1
+Beta {hp: 100, level: 1, mp: 50, sp: 0, version: 2, x: 27, xp: 0, z: 35}
+Beta has 0 gold, revision 1, bag:0 item.test_draught 1, bag:1 item.test_axe 1, equip:right_hand item.test_club 1, equip:left_hand item.test_buckler 1
+
+=== counters
+ronnage_ai_tick_duration_ms {zone: "zone.test_meadow"} 500
+ronnage_aoi_cells {zone: "zone.test_meadow"} 2
+ronnage_aoi_events_total {kind: "entered"} 8
+ronnage_bots_mode {mode: "off"} 1
+ronnage_character_saves_total {result: "ok", trigger: "leave"} 2
+ronnage_combat_events_total {kind: "hit"} 24
+ronnage_combat_rejected_total {reason: "not_found"} 1
+ronnage_encounters_ended_total {encounter: "encounter.test_dream", result: "left"} 1
+ronnage_encounters_started_total {encounter: "encounter.test_dream"} 1
+ronnage_entities_per_zone {zone: "zone.test_meadow"} 2
+ronnage_event_mobs_alive {zone: "zone.test_meadow"} 0
+ronnage_loot_on_ground {zone: "zone.test_meadow"} 0
+ronnage_mob_skill_uses_total {skill: "skill.test_dream_fall"} 2
+ronnage_mob_skill_uses_total {skill: "skill.test_dream_glow"} 2
+ronnage_mob_skill_uses_total {skill: "skill.test_dream_glow_long"} 1
+ronnage_mob_skill_uses_total {skill: "skill.test_dream_path"} 1
+ronnage_mob_skill_uses_total {skill: "skill.test_dream_sweep"} 2
+ronnage_mobs_alive {zone: "zone.test_meadow"} 2
+ronnage_mobs_dormant {zone: "zone.test_meadow"} 0
+ronnage_msgs_in_total {} 14
+ronnage_path_search_duration_ms {zone: "zone.test_meadow"} 28
+ronnage_path_search_nodes {zone: "zone.test_meadow"} 28
+ronnage_path_search_tick_ms {zone: "zone.test_meadow"} 500
+ronnage_path_searches_total {result: "ok"} 8
+ronnage_path_window_cells {zone: "zone.test_meadow"} 28
+ronnage_run_lockouts_total {} 4
+ronnage_skill_casts_total {result: "completed"} 8
+ronnage_tick_duration_ms {zone: "zone.test_meadow"} 500
+ronnage_xp_boost_factor {zone: "zone.test_meadow"} 1
+ronnage_zone_joins_total {result: "ok"} 2

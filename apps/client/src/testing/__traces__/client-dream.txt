@@ -1,0 +1,165 @@
+=== warm ground nobody else sees
+> 3000 ms pass (what comes now is news)
+  http PUT /api/settings tracking
+  hud area: -
+  = windows: -; target: -
+> the character stands on the spot
+  world.upsert player 7 {x:90,z:62}
+  audio.setSelfPosition(90, 62)
+  = windows: -; target: -
+> key KeyF (there is nothing)
+  send loot_pickup_nearest {"seq":1}
+  world.expectPath(1)
+  the key is taken
+  = windows: -; target: -
+> click the ground
+  send move_to {"x":90,"z":60,"seq":2,"run":true}
+  world.moveIntent(90, 60, 2)
+  = windows: -; target: -
+> server chat_status {"role":"gm","mutedUntil":null}
+  world.expectPeople("encounters", ["mob.dream_hlaska"])
+  hud super: off
+  = windows: -; target: -
+> key KeyF (it can be woken)
+  send encounter_start {"id":"encounter.dream"}
+  the key is taken
+  = windows: -; target: -
+> server chat_status {"role":"player","mutedUntil":null}
+  world.expectPeople("encounters", [])
+  hud super: -
+  = windows: -; target: -
+> 1200 ms pass
+  hud area: area.trace.wood ui.nav.area_levels_label(2,4)
+  hud tracker: ui.quests.title ui.quests.talk(npc.reeve.name) ui.quests.distance(80) J quest.herbs.name ui.quests.talk(npc.reeve.name)
+  = windows: -; target: -
+> key KeyF (gone with the role)
+  send loot_pickup_nearest {"seq":3}
+  world.expectPath(3)
+  the key is taken
+  = windows: -; target: -
+> server chat_status {"role":"gm","mutedUntil":null}
+  world.expectPeople("encounters", ["mob.dream_hlaska"])
+  hud super: off
+  = windows: -; target: -
+> key KeyF (once more)
+  send encounter_start {"id":"encounter.dream"}
+  the key is taken
+  = windows: -; target: -
+> server encounter_state {"id":"encounter.dream","mob":900,"phase":1,"phases":2,"remainingMs":480000,"preludeMs":4000}
+  hud encounter: encounter.dream.name encounter.dream.phase.dozes ui.dream.rises
+  = windows: -; target: -
+> the state has it
+  world.upsert mob 900 {id:900,templateId:"mob.dream_hlaska",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:90,z:56,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false}
+  world.showMomentAt("flame_phase", 90, 56, 0)
+  audio.soundAt("flame_rise", {x:90,z:56})
+  = windows: -; target: -
+> 4100 ms pass (it can strike)
+  hud encounter: encounter.dream.name encounter.dream.phase.dozes ui.dream.hint.dozes
+  hud area: -
+  = windows: -; target: -
+
+=== every blow leaves a crust
+> server ground_mark {"id":700,"source":900,"skillId":"skill.mark","side":"mob","heading":0,"shape":{"kind":"circle","r":3},"x":90,"z":62,"remainingMs":1800,"totalMs":1800}
+  audio.skillSound("skill.mark", "lay", {x:90,z:62})
+  on the ground: 700
+  = windows: -; target: -
+> server: it strikes
+  world.showMomentAt("skill.mark", 90, 62, 0)
+  audio.skillSound("skill.mark", "land", {x:90,z:62})
+  world.showSwing(900, 900, true)
+  on the ground: -
+  = windows: -; target: -
+> 300 ms pass
+  = windows: -; target: -
+> look at on a crust nothing is said
+  reads: -
+  = windows: -; target: -
+
+=== the glow rises
+> the character stands off the crust
+  world.upsert player 7 {x:98,z:60}
+  audio.setSelfPosition(98, 60)
+  = windows: -; target: -
+> server: a flood is announced, a clod falls
+  audio.skillSound("skill.mark", "lay", {x:90,z:56})
+  = windows: -; target: -
+> 100 ms pass
+  hud tracker: ui.quests.title ui.quests.talk(npc.reeve.name) ui.quests.distance(90) J quest.herbs.name ui.quests.talk(npc.reeve.name)
+  = windows: -; target: -
+> look at the word
+  reads: ui.dream.onto_crust
+  = windows: -; target: -
+> 500 ms pass (the clod lies there)
+  audio.soundAt("stones_land", {x:98,z:66})
+  = windows: -; target: -
+> the character stands on the clod
+  world.upsert player 7 {z:65}
+  audio.setSelfPosition(98, 65)
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> look at no word
+  reads: -
+  = windows: -; target: -
+> server: it strikes and glows, the clod melts
+  world.showMomentAt("skill.mark", 90, 56, 0)
+  audio.skillSound("skill.mark", "land", {x:90,z:56})
+  world.showSwing(900, 900, true)
+  audio.soundAt("step", {x:98,z:66})
+  = windows: -; target: -
+> 2800 ms pass (it cracks)
+  audio.soundAt("shield_knock", {x:98,z:66})
+  audio.soundAt("stones_land", {x:98,z:66})
+  = windows: -; target: -
+> the character stands too soon off it
+  world.upsert player 7 {z:60}
+  audio.setSelfPosition(98, 60)
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> look at the word
+  reads: ui.dream.onto_crust
+  = windows: -; target: -
+> server: the glow falls
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> look at no word
+  reads: -
+  = windows: -; target: -
+> server encounter_state {"id":"encounter.dream","mob":900,"phase":2,"phases":2,"remainingMs":480000}
+  world.showMomentAt("flame_phase", 90, 56, 0)
+  audio.soundAt("flame_rise", {x:90,z:56})
+  hud encounter: encounter.dream.name encounter.dream.phase.turns ui.dream.hint.turns
+  = windows: -; target: -
+> server: the same room after a lost connection
+  world.setUsing(false)
+  objects.setActive(null, null)
+  send set_look {"hideHead":false}
+  world.setSelf(7)
+  audio.setSelfPosition(98, 60)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  world.expectPeople("encounters", ["mob.dream_hlaska"])
+  = windows: -; target: -
+
+=== it sleeps on
+> server: it is settled
+  world.upsert mob 900 {hpPct:0,dead:true}
+  audio.soundAt("flame_out", {id:900,templateId:"mob.dream_hlaska",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:90,z:56,heading:0,moving:false,hpPct:0,dead:true,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false})
+  hud encounter: -
+  = windows: -; target: -
+> 3500 ms pass (it goes out)
+  world.showMomentAt("flame_out", 90, 56)
+  notice ui.dream.won
+  hud toast: ui.dream.won
+  = windows: -; target: -
+> the character stands on the spot
+  world.upsert player 7 {x:90,z:62}
+  audio.setSelfPosition(90, 62)
+  = windows: -; target: -
+> key KeyF (it can be woken again)
+  send encounter_start {"id":"encounter.dream"}
+  the key is taken
+  = windows: -; target: -

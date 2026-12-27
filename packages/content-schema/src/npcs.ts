@@ -125,6 +125,10 @@ export const NpcSchema = z.strictObject({
    * is found where it was yesterday.
    */
   chest: z.literal(true).optional(),
+  /** V3 (ADR 0097): tempers buckles for whoever talks to it, while `balance.buckles` is on. No option of the dialogue: the client draws a tab. */
+  buckles: z.literal(true).optional(),
+  /** R3 (ADR 0093, addendum): teaches the next button of an answer, while `question` of content/branches.yaml is there. A tab of the client, too. */
+  answers: z.literal(true).optional(),
 });
 export type Npc = z.output<typeof NpcSchema>;
 
@@ -326,6 +330,8 @@ export const NpcPlacementSchema = z.strictObject({
       },
     )
     .optional(),
+  /** What it says under the name here instead of `role_key` of the person: after a story one may be somebody else. */
+  role_key: I18nKey.optional(),
 });
 export type NpcPlacement = z.output<typeof NpcPlacementSchema>;
 

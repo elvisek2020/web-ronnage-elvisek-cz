@@ -227,6 +227,7 @@ describe('gear bonuses', () => {
       ],
       ITEMS,
       undefined,
+      undefined,
     );
     expect(bonus).toEqual({ ...ZERO_GEAR, patk: 4, pdef: 2, atkSpeedPct: 10, maxHp: 10 });
   });

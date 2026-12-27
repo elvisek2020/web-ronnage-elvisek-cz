@@ -117,8 +117,29 @@ describe('start_tide', () => {
     byCommand.until(() => byCommand.run()?.phase === 'running');
   });
 
-  it('after a restart the first step waits for the window as well, a later one for nothing', () => {
-    const first = coast(700, {});
+  it('after a restart the first step begins again in the same ebb while the whole of it still fits in', () => {
+    const cause = (atS: number, ageS: number) => {
+      const w = coast(atS, {});
+      w.hero();
+      w.restore({ step: 'smoke', ageMs: ageS * 1000 });
+      w.seconds(3);
+      return w.run()?.cause ?? null;
+    };
+    const { resume, result_s, steps } = tidal(
+      coast(0).sim.content.events!.chains!.find(({ id }) => id === TEST_CHAIN_ID)!,
+    );
+    // The ebb lasts 750 s.
+    const latest = 750 - resume.announce_s - steps['smoke']!.duration_s - result_s;
+    expect(latest).toBeGreaterThan(WINDOW.to_s);
+    expect(cause(WINDOW.to_s + 10, 60)).toBe('resume');
+    expect(cause(latest - 4, 60)).toBe('resume');
+    expect(cause(latest + 1, 60)).toBeNull();
+    // Before the window it waits for it.
+    expect(cause(100, 60)).toBeNull();
+  });
+
+  it('after a restart too late in the ebb the first step waits for the window, a later one for nothing', () => {
+    const first = coast(745, {});
     first.hero();
     first.restore({ step: 'smoke', ageMs: 5000 });
     first.seconds(10);
@@ -150,7 +171,7 @@ describe('start_tide', () => {
   });
 
   it('gives a first step up that nobody can begin in time', () => {
-    const w = coast(700, {});
+    const w = coast(745, {});
     w.hero();
     w.restore({ step: 'smoke', ageMs: 0 });
     w.seconds(102); // `max_age_s` 100

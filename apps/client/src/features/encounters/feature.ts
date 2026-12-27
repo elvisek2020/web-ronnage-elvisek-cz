@@ -1,10 +1,12 @@
 /**
  * Fights that belong to one character (R2.4, docs/modules/client-encounters.md): the bowl that begins one, the banner, the fire in its
  * creature, the arena, the words of an end and the shimmer round others who fight. The creature itself and its blows come by the
- * ordinary messages. It stands before `fights`, `people` and `strikes`: they ask it (`ENCOUNTERS`), it asks them only while the
+ * ordinary messages. V1: a place that sleeps (`EncounterGuide.asleep`) is there for staff alone, as long as they are. It stands before `fights`, `people` and `strikes`: they ask it (`ENCOUNTERS`), it asks them only while the
  * world runs, or they would move in the order of the features. A content without encounters: only the store.
  */
+import { isStaffRole } from '../../admin/admin-model';
 import { isLampFight } from '../../answers/lamp';
+import { toChatStatus } from '../../chat/chat-net';
 import { bakedEncounterGuide } from '../../encounters/encounter-guide';
 import {
   EncounterStore,
@@ -13,6 +15,7 @@ import {
 } from '../../encounters/encounter-store';
 import {
   CABIN_RISES_MS,
+  DREAM_FIGHT_KEYS,
   fightKindOf,
   SHOAL_FIGHT_KEYS,
   VOICE_KEY,
@@ -65,8 +68,17 @@ const SHOAL_NEWS = {
   stone: { moment: 'skill.word_splash', sound: 'gate_wake', won: 'choir' },
 } as const;
 const HURRIED: Readonly<Record<FightKind, 'flame_rise' | 'charge' | 'choir'>> = {
-  ...{ fire: 'flame_rise', shadow: 'flame_rise', cabin: 'charge', stone: 'choir' },
+  ...{
+    fire: 'flame_rise',
+    shadow: 'flame_rise',
+    cabin: 'charge',
+    stone: 'choir',
+    dream: 'flame_rise',
+  },
 };
+
+/** V1: a dream begins, burns and goes out like the fire of the bowl, in words of its own. */
+const fireKeys = (kind: FightKind) => (kind === 'dream' ? DREAM_FIGHT_KEYS : ENCOUNTER_KEYS);
 
 interface Bowl extends Spot {
   readonly index: number;
@@ -123,10 +135,15 @@ export const encountersFeature = defineClientFeature({
     /** P3, P4: what the fight is about: a fire, a shadow, a cabin or a stone. */
     const kindOf = (id: string | undefined) => fightKindOf(guide.find((one) => one.id === id));
 
-    const calls = (id: string) => store.own() === null && spark === null && isWanted(log, id);
+    /** V1: these are there for staff alone; the server asks the database at every start, here the role only says whether to show them. */
+    const asleep: ReadonlySet<string> = new Set(guide.flatMap((one) => (one.asleep ? one.id : [])));
+    let isStaff = false;
+    const wants = (id: string) => (asleep.has(id) ? isStaff : isWanted(log, id));
+    const calls = (id: string) => store.own() === null && spark === null && wants(id);
     const lookOf = (id: string): BowlLook => {
       // He is out there, also while he goes out.
       if (store.own()?.id === id || spark?.id === id) return 'empty';
+      if (asleep.has(id)) return isStaff ? 'calling' : 'low';
       // A closed log (a quick return, an answer got lost) knows nothing: the bowl stays as it was.
       if (log?.who() === null) return looks.get(id) ?? 'low';
       const look = isWanted(log, id)
@@ -162,6 +179,7 @@ export const encountersFeature = defineClientFeature({
           new EncounterStage(layers, {
             label(one) {
               const kind = fightKindOf(one);
+              if (kind === 'dream') return t(DREAM_FIGHT_KEYS.start);
               return t(
                 kind === 'cabin' || kind === 'stone'
                   ? SHOAL_FIGHT_KEYS[kind].start
@@ -260,7 +278,9 @@ export const encountersFeature = defineClientFeature({
         return;
       }
       const shadow = kind === 'shadow';
-      if (body) world?.showMomentAt(shadow ? 'blink_in' : moment, body.x, body.z, body.heading);
+      // V1: no runes call a dream, the ground only breaks open.
+      const look = shadow ? 'blink_in' : kind === 'dream' ? 'flame_phase' : moment;
+      if (body) world?.showMomentAt(look, body.x, body.z, body.heading);
       audio.soundAt(shadow ? 'smoke' : 'flame_rise', body ? { x: body.x, z: body.z } : null);
     };
 
@@ -317,17 +337,17 @@ export const encountersFeature = defineClientFeature({
             const outMs = ((fade?.kneel_s ?? 0) + (fade?.out_s ?? 0)) * 1000;
             if (body) {
               spark = { id: fight.id, x: body.x, z: body.z, atMs: nowMs + outMs };
-              holdBowl(spark.atMs);
+              if (kind !== 'dream') holdBowl(spark.atMs);
             }
             audio.soundAt('flame_out', body);
-            journal({ i18nKey: ENCOUNTER_KEYS.results.won });
+            journal({ i18nKey: fireKeys(kind).results.won });
             // His last words first: the notice comes with the spark.
-            if (!body) notice(ENCOUNTER_KEYS.results.won);
+            if (!body) notice(fireKeys(kind).results.won);
           } else {
             // He is gone at once: the fire falls back into the bowl.
             if (body) world?.showMomentAt('flame_phase', body.x, body.z);
             forgetEmbers();
-            notice(ENCOUNTER_KEYS.results[change]);
+            notice(fireKeys(kind).results[change]);
           }
         }
       }
@@ -380,7 +400,7 @@ export const encountersFeature = defineClientFeature({
         if (metresTo(object, self) > EXPECTED_M) return false;
         // R3: once won, or after its quest, a fight may be tried again at any time.
         const isFree = freeAfter !== undefined && (log?.isDone(freeAfter) || isOver(log, id));
-        return id === own || isFree || isWanted(log, id);
+        return id === own || isFree || wants(id);
       });
       const mobs = soon.map(({ mob }) => mob);
       // R3: a shadow wears what the character wears, so other clothes are another body.
@@ -427,8 +447,16 @@ export const encountersFeature = defineClientFeature({
       ctx.hud.combat.setTargetBarName(isStone ? t(VOICE_KEY) : null);
     };
 
+    /** The core has read it first. A role that is lost takes the place away at once. */
+    const chat_status = on(toChatStatus, ({ role }) => {
+      if (isStaffRole(role) === isStaff) return;
+      isStaff = isStaffRole(role);
+      showBowls();
+    });
+
     return {
-      messages,
+      // Nobody asks for the role where nothing sleeps.
+      messages: asleep.size > 0 ? { ...messages, chat_status } : messages,
       targetChanged: nameBar,
       hears: {
         // The server says how long he is on his knees, once he is the target.
@@ -478,7 +506,11 @@ export const encountersFeature = defineClientFeature({
         forget();
         showBowls();
       },
-      roomChanged: forget,
+      roomChanged() {
+        // It is told anew in the next room.
+        isStaff = false;
+        forget();
+      },
       zoneChanged() {
         const own = guide.flatMap((one, index) =>
           one.zone === me.zoneId ? [{ guide: one, index }] : [],
@@ -504,11 +536,11 @@ export const encountersFeature = defineClientFeature({
           shadowEnd = null;
         }
         if (!spark || spark.atMs > nowMs) return;
-        const { x, z } = spark;
+        const { id, x, z } = spark;
         spark = null;
         showBowls();
         world?.showMomentAt('flame_out', x, z);
-        notice(ENCOUNTER_KEYS.results.won);
+        notice(fireKeys(kindOf(id)).results.won);
       },
       dispose() {
         stopFight();

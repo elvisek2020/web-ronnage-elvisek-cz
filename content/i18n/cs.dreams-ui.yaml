@@ -1,0 +1,24 @@
+# V1 „První sen“ (docs/milestones/V1.md §7), lane „picture“: what the client itself says about the warm ground, the crusts and how a dream ends. The loader
+# merges this file with cs.yaml. Names of the dream, its phases, its blows and the refusals: cs.dreams.yaml. Informal, gender-neutral; nobody dies, a dream
+# lies down and sleeps on. No text here names a key or a click, so none needs a twin in cs.touch.yaml. Required keys:
+# tools/content-build/src/dreams-ui-i18n-keys.ts.
+ui.dream:
+  # The plate over the warm ground.
+  call: Probuď ten sen
+  # Over the bar while the glow comes and nothing carries the character; the first three floods only.
+  onto_crust: Na kůru!
+  # The banner. A line of a hint follows the name of its phase (`encounter.dream_hlaska.phase.*`).
+  rises: Něco se zvedá ze země…
+  hurried: Sen se převaluje, další rány přijdou dřív
+  hint:
+    dozes: Kam to udeří, tam je pak bezpečno
+    # A crust cracks three times (`CRACK_STEPS` of the client): whoever goes at the first one has nothing under him at the end.
+    turns: Až kůra praskne potřetí, přejdi na další
+  # How it ended.
+  won: Sen si lehl a spí dál.
+  died: Sen si lehl zpátky do tepla. Počká na tebe.
+  left: Souboj skončil. Sen se vrátil do země.
+  time: Sen si lehl zpátky do tepla. Zkus to znovu.
+  cancelled: Souboj skončil. Sen jde hned probudit znovu.
+  # What the frame of the target calls one that is settled.
+  target: Spí dál

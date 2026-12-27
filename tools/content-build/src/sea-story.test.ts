@@ -4,7 +4,12 @@
  */
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { chainOf, type ContentBundle, type DialogueNode } from '@ronnage/content-schema';
+import {
+  chainOf,
+  npcGuideOf,
+  type ContentBundle,
+  type DialogueNode,
+} from '@ronnage/content-schema';
 import { startNodeOf, visibleOptions, type ChainFacts, type DialogueFacts } from '@ronnage/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
@@ -184,6 +189,12 @@ describe('once the sea stands', () => {
       { quest_open: 'quest.second_word' },
       { quest_done: 'quest.last_row' },
     ]);
+    // Beside his brother he counts no waves any more, and the plate says so.
+    const guide = npcGuideOf(bundle).zones[ZONE]!.filter(({ id }) => id === 'npc.sleepless_kaspar');
+    expect(guide.map(({ roleKey }) => bundle.i18n.cs[roleKey])).toEqual([
+      'Počítá vlny',
+      'Aloisův bratr',
+    ]);
   });
 });
 
@@ -288,12 +299,12 @@ describe('pearls', () => {
   });
 });
 
-it('a refusal at a cabin and at a stone does not speak of a fire (§3.7)', () => {
+it('a refusal at a cabin, at a stone (§3.7) and at warm ground (V1) does not speak of a fire', () => {
   const own = Object.keys(bundle.i18n.cs).filter((key) => /^error\.encounter_\w+\.\w+$/.test(key));
   const models = new Set<string>(
     Object.values(bundle.encounters ?? {}).map(({ object }) => object.model),
   );
-  expect(own).toHaveLength(10);
+  expect(own).toHaveLength(15);
   for (const key of own) {
     const [reason, model] = key.slice('error.'.length).split('.');
     expect(say(`error.${reason!}`)).toBeTruthy();

@@ -11,6 +11,7 @@ import {
   type QuestObjective,
   type QuestText,
   type WorldGuide,
+  type WorldGuideArea,
 } from '@ronnage/content-schema';
 import { areaAt, type QuestTask } from '@ronnage/shared';
 import type { Walkers } from '../features/walkers/public';
@@ -68,10 +69,14 @@ export class QuestWords {
     return area ? this.source.t(area.nameKey) : '';
   }
 
+  /** Areas of the zone, the first one that holds a place wins. */
+  areas(): readonly WorldGuideArea[] {
+    return zoneGuideOf(this.source.world, this.source.zoneId()).areas;
+  }
+
   /** Name of a zone area by its id, '' = unknown. */
   area(areaId: string): string {
-    const { areas } = zoneGuideOf(this.source.world, this.source.zoneId());
-    const area = areas.find(({ id }) => id === areaId);
+    const area = this.areas().find(({ id }) => id === areaId);
     return area ? this.source.t(area.nameKey) : '';
   }
 

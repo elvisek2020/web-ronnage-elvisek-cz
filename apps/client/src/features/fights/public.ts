@@ -2,6 +2,7 @@
 import type { BlinkedMessage } from '@ronnage/protocol';
 import { serviceToken } from '@ronnage/shared';
 import type { CastsView } from '../../fights/casts';
+import type { FightWord } from '../../fights/dodge-word';
 import type { GroundMarksView } from '../../fights/ground-marks';
 import type { ShieldView } from '../../fights/shield';
 
@@ -12,8 +13,8 @@ export interface Fights {
   shield(): ShieldView;
   /** The own figure is drawn inside a mark that hits or burns players. */
   inDanger(): boolean;
-  /** „Uhni!“ stands over the bar now. */
-  dodge(): boolean;
+  /** The word that stands over the bar now: „Uhni!“, V1 „Na kůru!“; null = none. */
+  word(): FightWord | null;
   /** R2.2: somebody, maybe the own character, is suddenly elsewhere by its own skill. Returns the end of listening. */
   blinked(heard: (blink: BlinkedMessage) => void): () => void;
 }

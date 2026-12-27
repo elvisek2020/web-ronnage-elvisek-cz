@@ -310,7 +310,7 @@ export function createMemoryCharacterRepository(
           level: update.level ?? stored.record.level,
           xp: update.xp ?? stored.record.xp,
           sp: update.sp ?? stored.record.sp,
-          answer: update.answered?.answer ?? stored.record.answer,
+          answer: stored.record.answer ?? update.answered?.answer ?? null,
           answerRank: update.answered?.rank ?? stored.record.answerRank,
           version,
           lastPlayedAt: new Date(now()),

@@ -12,6 +12,7 @@
  * implementations (`test/moderation-repository-cases.ts`).
  */
 import type { AccountRole, ChatMessageChannel, ReportCategory } from '@ronnage/protocol';
+import type { PasswordChanges } from '../auth/password-changes';
 import type {
   AccountKind,
   PlayerReportContextLine,
@@ -196,6 +197,11 @@ export interface PlayerReportRecord extends NewPlayerReportInput {
 
 /** Zone room + housekeeping operations. Every method may reject on a database error. */
 export interface ModerationRepository {
+  /**
+   * What the HTTP API tells the room: whoever holds the same repository hears the same news. It lives here because both have
+   * this one anyway and ending a connection is the room's moderation (`ZoneSocial`).
+   */
+  readonly passwordChanges: PasswordChanges;
   /** Status + block list of an account; null when the account does not exist. */
   joinProfile(accountId: string, now: Date): Promise<JoinModerationProfile | null>;
   /**

@@ -33,6 +33,8 @@ const SHAPES: readonly [shape: MarkShape, wayM: number, warnS: number][] = [
   [{ kind: 'line', len: 28, w: 4 }, 1.7, 1.5],
   [{ kind: 'line', len: 2, w: 6 }, 0.7, 1.5],
   [{ kind: 'ring', inner: 5, r: 14 }, 4.2, 2],
+  // V1: without a crust it is a circle; with one crusts.test.ts takes over.
+  [{ kind: 'flood', r: 5 }, 4.7, 2.1],
 ];
 
 /** The shape in words, without any edge: distance and angle from the origin, metres along the view and across. */
@@ -44,6 +46,7 @@ function byHand(shape: MarkShape, x: number, z: number, heading: number): boolea
   const across = away * Math.sin(off);
   switch (shape.kind) {
     case 'circle':
+    case 'flood':
       return away <= shape.r;
     case 'ring':
       return away <= shape.r && away >= shape.inner;

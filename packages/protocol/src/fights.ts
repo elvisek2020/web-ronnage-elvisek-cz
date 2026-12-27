@@ -7,13 +7,15 @@
 /**
  * Metres, seen from the origin `x, z` of the mark: `circle` around it, `cone` (`deg` = whole opening) and `line` (`len`
  * forward, `w` across) along `heading`, `ring` between `inner` and `r`. Equal to `MarkShape` of @ronnage/content-schema.
- * R2.4: a ring may reach over a whole arena; whoever wants to live runs into its middle.
+ * R2.4: a ring may reach over a whole arena; whoever wants to live runs into its middle. V1: a `flood` hits everybody within `r` who stands on
+ * no crust; as a warning it creeps in from its edge.
  */
 export type GroundMarkShape =
   | { kind: 'circle'; r: number }
   | { kind: 'cone'; r: number; deg: number }
   | { kind: 'line'; len: number; w: number }
-  | { kind: 'ring'; inner: number; r: number };
+  | { kind: 'ring'; inner: number; r: number }
+  | { kind: 'flood'; r: number };
 
 /** Who laid a mark: it hits the other side only. */
 export type GroundMarkSide = 'mob' | 'player';
@@ -25,6 +27,8 @@ export type GroundMarkSide = 'mob' | 'player';
  * Three kinds: a **warning** (hits once when `remainingMs` is over), a **trap** (`armedInMs`: harmless that long, then
  * whoever enters sets it off) and a **burning patch** (`hazard`: hurts all the time, `remainingMs` = until it is gone).
  * The client only draws; who is hit comes in `combat_events`.
+ *
+ * V1 adds a fourth: a **crust** (`crust`), the only one that is safe ground. The glow of a flood is a burning patch with the shape `flood`.
  */
 export interface GroundMarkMessage {
   /** Unique in this room. */
@@ -51,11 +55,28 @@ export interface GroundMarkMessage {
    * A mark of its own that follows the warning, as a burning patch does; `remainingMs` = until the last strike.
    */
   pulses?: { left: number; everyMs: number; nextInMs: number };
+  /**
+   * V1: a crust (`shape` is a circle, `side` that of the blow): nobody burns on it and no flood hits there. It never hits anybody and never
+   * comes with `hazard`, `armedInMs` or `pulses`. `remainingMs` = until it is gone, as far as the server knows now.
+   */
+  crust?: GroundCrust;
+}
+
+/** V1: told again (the same `id`) whenever one of these or `remainingMs` changes otherwise than by time, and after every `self`. */
+export interface GroundCrust {
+  /**
+   * It carries somebody through a flood and melts: so much of the glow it still takes (ms). Then `remainingMs` says the same, or less when the
+   * flood falls sooner, and `totalMs` is all it could carry: the share for the cracks. Absent = nobody has used it, it holds.
+   */
+  carriesMs?: number;
+  /** A clod: it fell for the flood that is announced and is gone with it. Absent = a blow left it. */
+  clod?: true;
 }
 
 /**
  * Why a mark is gone: `landed` = it hit whoever stood in it (or nobody), `cancelled` = the cast was broken or its owner
- * died, `over` = a trap nobody entered, a patch that burned out or the last strike of one with `pulses`.
+ * died, `over` = a trap nobody entered, a patch that burned out or the last strike of one with `pulses`. V1, of a crust: `over` = it melted or
+ * crumbled, `cancelled` = it was struck again and broke, or the fight is over.
  */
 export const GROUND_MARK_RESULTS = ['landed', 'cancelled', 'over'] as const;
 export type GroundMarkResult = (typeof GROUND_MARK_RESULTS)[number];

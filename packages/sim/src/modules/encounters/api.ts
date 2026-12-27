@@ -1,7 +1,7 @@
 import type { EntityId, SimContext, World } from '../../core';
 import { lendForTrial } from '../branches';
 import { autoAttackTargetOf, stopAutoAttack } from '../combat';
-import { endPatchesOf } from '../hazards';
+import { endCrustsOf, endPatchesOf } from '../hazards';
 import { cancelCast, castingOf } from '../skills';
 import { joinFaction } from '../vitals';
 import { EncounterRun } from './components';
@@ -63,6 +63,7 @@ export function endRun(ctx: SimContext, mob: EntityId, result: SimEncounterResul
   cancelCast(ctx, mob, 'died');
   stopAutoAttack(ctx, mob, 'command');
   endPatchesOf(ctx, mob);
+  endCrustsOf(ctx, mob);
   if (result !== 'won') {
     // The end comes before the blows of its tick: none of them may beat him afterwards.
     standBack(ctx, mob, run.fighter);

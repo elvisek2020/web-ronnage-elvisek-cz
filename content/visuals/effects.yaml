@@ -928,6 +928,32 @@ looks:
       - { as: motes, draw: smoke, tint: matter, count: 9, from: body, spread_m: [0, 0.4], speed_mps: [0.2, 0.7], up_mps: [0.2, 1], drag: 1.6, size_m: [0.7, 1.9], life_s: [0.6, 1.2], strength: 0.9, solid: 0.85 }
       - { as: motes, draw: spark, tint: deep, count: 10, from: ground, spread_m: [0.1, 0.7], speed_mps: [0.3, 1], up_mps: [1.4, 3], gravity: 4, size_m: [0.06, 0.02], life_s: [0.5, 0.9], strength: 1.5, solid: 0.6, rich: true }
 
+  # --- the dreams of the volcano (V1) ------------------------------------------------------------------------
+  # What falls out of a dream is stone that is still warm: it throws clods and soot, not flames, for a crust is left of it. The glow is drawn by
+  # `render/ground-marks/flood.ts`; here is only the moment in which it closes: sparks over all of the arena.
+  dream_gather:
+    palette: ash
+    layers:
+      - { as: motes, draw: chip, tint: matter, count: 2, way: in, from: body, spread_m: [0.9, 1.7], up_mps: [0.1, 1.2], swirl_dps: 150, size_m: [0.1, 0.07], life_s: [0.5, 0.8], every_s: 0.12, solid: 1 }
+      - { as: motes, draw: glow, tint: deep, count: 2, way: in, from: body, spread_m: [0.7, 1.4], up_mps: [-0.3, 0.8], swirl_dps: 130, size_m: [0.06, 0.15], life_s: [0.45, 0.75], every_s: 0.14, strength: 1.5, solid: 0.6 }
+  dream_falls:
+    palette: ash
+    layers:
+      - { as: mark, draw: wave, tint: matter, radius_m: 4.4, life_s: 0.5, strength: 0.7, solid: 0.5 }
+      - { as: motes, draw: chip, tint: matter, count: 20, from: ground, spread_m: [0.6, 2.7], speed_mps: [1, 3], up_mps: [2.6, 5.4], gravity: 13, size_m: [0.16, 0.1], life_s: [0.6, 1.1], solid: 1 }
+      - { as: motes, draw: smoke, tint: matter, count: 16, from: ground, spread_m: [1.6, 3], speed_mps: [1.2, 2.6], up_mps: [0.3, 0.9], drag: 2.2, size_m: [0.7, 1.7], life_s: [0.5, 1], strength: 0.8, solid: 0.6 }
+      - { as: motes, draw: spark, tint: deep, count: 16, from: ground, spread_m: [0.2, 2.8], speed_mps: [0.4, 1.6], up_mps: [1.6, 4], gravity: 9, size_m: [0.08, 0.02], life_s: [0.3, 0.7], strength: 1.7, solid: 0.6, rich: true }
+  dream_draws:
+    palette: ash
+    layers:
+      - { as: mark, draw: swirl, radius_m: 2.4, hold: true, write_s: 0.4, out_s: 0.3, spin_dps: -120, strength: 0.8, solid: 0.45 }
+      - { as: motes, draw: glow, tint: deep, count: 4, way: in, from: ground, spread_m: [1.6, 3.6], up_mps: [0.1, 0.8], swirl_dps: 80, size_m: [0.08, 0.18], life_s: [0.6, 1], every_s: 0.12, strength: 1.5, solid: 0.55 }
+  dream_glows:
+    palette: ash
+    layers:
+      - { as: motes, draw: spark, tint: deep, count: 60, from: ground, spread_m: [1, 13], up_mps: [1.8, 4.6], gravity: 5, size_m: [0.09, 0.02], life_s: [0.5, 1.2], strength: 1.8, solid: 0.6 }
+      - { as: motes, draw: glow, tint: deep, count: 36, from: ground, spread_m: [1, 12.5], up_mps: [0.8, 2.2], size_m: [0.5, 0.12], life_s: [0.5, 1], strength: 1.2, solid: 0.45, rich: true }
+
   # --- the guardian of Černá Hláska (R2.4) ------------------------------------------------------------------
   # He draws the fire of thirty years together, lets it fall, sweeps it out, sends it across the top; and he breathes out.
   kept_gather:
@@ -1246,6 +1272,10 @@ skills:
   skill.kept_cinder: { cast: kept_gather, land: sparks_fall, hit: struck_ash }
   skill.kept_stoke: { cast: kept_feed, heal: kept_fed }
   skill.kept_breath: { cast: kept_inhale, land: breath_out, hit: struck_ash }
+  # V1: the dreams of the volcano.
+  skill.dream_fall: { cast: dream_gather, land: dream_falls, hit: struck_ash }
+  skill.dream_glow: { cast: dream_draws, land: dream_glows, hit: struck_ash }
+  skill.dream_glow_long: { cast: dream_draws, land: dream_glows, hit: struck_ash }
   # P2 to P4: borrowed from others until lane PICTURE makes their own (docs/milestones/T2.md §7.4).
   skill.vigil_beam: { cast: pale_aim, land: pale_beam, hit: hit }
   skill.vigil_pole: { cast: pole_gather, land: pole_swept, hit: hit }

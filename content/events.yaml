@@ -260,7 +260,8 @@ chains:
           - { center: { x: 660, z: 983 }, radius: 25 }
           - { center: { x: 948, z: 1004 }, radius: 25 }
         respawn: { band: ash_people, keep_every: 2 }
-      # A pair beside every road into the camp, out of sight of whoever stays on the road. Nothing closes, nothing gets dearer.
+      # A pair beside every road into the camp, out of sight of whoever stays on the road. Nothing closes, nothing gets dearer. The
+      # western one stands 25 m from the warm ground (encounters/dream_hlaska.yaml): nearer it would strike into the dream.
       smother:
         name_key: event.foreign_fire.smother.name
         notice_key: event.foreign_fire.smother.notice
@@ -274,7 +275,7 @@ chains:
             }
           - {
               mobs: [{ mob: mob.raid_stoker, count: 1 }, { mob: mob.raid_brander, count: 1 }],
-              spawn: { center: { x: 800, z: 777 }, radius: 2 },
+              spawn: { center: { x: 792, z: 781 }, radius: 2 },
             }
           - {
               mobs: [{ mob: mob.raid_stoker, count: 1 }, { mob: mob.raid_brander, count: 1 }],

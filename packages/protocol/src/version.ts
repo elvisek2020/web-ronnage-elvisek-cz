@@ -107,6 +107,8 @@
  * `encounter_fighters` (encounters.ts), `travel_state.portal?` and two reasons of `travel_rejected`: additive.
  * R3 adds C->S `branch_choose` and `branch_learn`, S->C `branch_state` and `branch_rejected` (branches.ts), the `gm_command` `answer`, the last
  * field `answer` of the player state: additive.
+ * V3 adds C->S `buckle_temper`, S->C `buckles` and `buckle_rejected` (buckles.ts), the reason `temper` of `inventory_delta` and the last field
+ * `buckles` of the player state: additive, nothing of it is said while the content keeps buckles asleep.
  */
 export const PROTOCOL_VERSION = 11;
 

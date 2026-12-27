@@ -31,6 +31,9 @@ nenechal zabíjení na ní. Modul neřeší cesty (cenu takové země zná `move
 - **Dočasná plocha** (R2.1, [ADR 0088](../adr/0088-marks-on-the-ground.md)): `addPatch` položí hořící zem ve tvaru plochy na daný čas (`HazardPatch`, vlastní entita). Druhý
   zdroj doteku vedle mapy, jinak platí všechno výš. Hrana má stejnou milost jako rána (`balance.marks.grace_m`). Plocha položená v tomto ticku pálí jen toho,
   kdo v ní skončil, ne toho, kdo z ní právě vyšel. Cesty ji neobcházejí. Pokládá ji `marks`, konec řídí `marks.patches` (`endPatches`).
+- **Kůra** (V1, [ADR 0096](../adr/0096-the-blow-makes-the-ground-safe.md), `crusts.ts`): vlastní entita `HazardCrust` se soukromím svého tvora. Kdo na ní stojí, toho nepálí nic, ani prasklina z mapy; cizímu nepomůže. Jestli to na místě pálí, říká jen `burnsAt` z `@ronnage/shared`
+  (tady `burningAt`, `hurtingGroundIn`).
+- **Žár** (`HazardPatch.glow {hpPctPerS, carriesMs}`): hořící zem s vlastním číslem místo toho z `balance.hazards.grounds`. Kůra pod tím, koho by pálil, začne tát (`carries`) a taje dál i bez něj. Kdo je znehybněný, bez spojení nebo právě přišel, netaví nic.
 - Mrtvá postava ani super režim „Zdraví a mana“ se nepálí.
 
 ## Příkazy
@@ -41,11 +44,13 @@ nenechal zabíjení na ní. Modul neřeší cesty (cenu takové země zná `move
 
 ## Události
 
-| Událost               | Payload                                        | Kdo poslouchá                                                                                                                                   |
-| --------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hazards.burned`      | `{ entity, hazard, amount, killed, private? }` | server (`combat_events` se `src` 0 a `hazard`), vždy před `vitals.*`; `private` (R2.4) = od země soukromého souboje, zpráva jde jen vlastníkovi |
-| `hazards.changed`     | `{ entity, hazard \| null }`                   | server (`hazard_state`), konec `release_ms` po posledním doteku                                                                                 |
-| `hazards.patch_ended` | `{ patch }`                                    | server (`ground_mark_end` s `over`); entita hned potom zanikne                                                                                  |
+| Událost                 | Payload                                        | Kdo poslouchá                                                                                                                                   |
+| ----------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hazards.burned`        | `{ entity, hazard, amount, killed, private? }` | server (`combat_events` se `src` 0 a `hazard`), vždy před `vitals.*`; `private` (R2.4) = od země soukromého souboje, zpráva jde jen vlastníkovi |
+| `hazards.changed`       | `{ entity, hazard \| null }`                   | server (`hazard_state`), konec `release_ms` po posledním doteku                                                                                 |
+| `hazards.patch_ended`   | `{ patch }`                                    | server (`ground_mark_end` s `over`); entita hned potom zanikne                                                                                  |
+| `hazards.crust_changed` | `{ crust }`                                    | server (`ground_mark` s týmž id): začala tát, nebo leží jinak dlouho, než se řeklo                                                              |
+| `hazards.crust_ended`   | `{ crust, result }`                            | server (`ground_mark_end`): `over` roztála nebo zestárla, `cancelled` praskla novou ranou nebo skončil souboj                                   |
 
 `vitals.damaged`, `vitals.died` a `Dead` nesou `hazard` také; `killer` je `null`, zásluhu nemá nikdo.
 
@@ -53,6 +58,11 @@ nenechal zabíjení na ní. Modul neřeší cesty (cenu takové země zná `move
 
 `hazards.burn`, fáze `update`, `order` 30: po pohybu, bojích a účincích ticku, před kanály `travel.channel` (50) a `quests.use` (51), které
 popálení přeruší. Kdo stojí na neškodné zemi a nehýbe se, nestojí skoro nic (žádný zápis).
+
+`hazards.crusts` (V1), `update` 31, hned po něm: kůry, kterým došel čas, zmizí a ta pod nohama toho, kdo stojí v žáru, začne tát. Až po popálení, proto se mezi dvěma kůrami, které se dotýkají, nikdo nespálí. Bez kůr se hned vrátí.
+
+**Čí co je, se čte jednou před průchodem postavami** (`crustsByCharacter`, `patchesByCharacter`), nikdy až uprostřed: kdo v žáru zemře, tomu souboj skončí ještě v tomtéž průchodu a jeho kůry i žár zmizí. Zničená entita nemá `Private`, takže by patřila všem, a dotaz na její
+komponentu by shodil krok celé zóny.
 
 ## Jak přidat další zem
 

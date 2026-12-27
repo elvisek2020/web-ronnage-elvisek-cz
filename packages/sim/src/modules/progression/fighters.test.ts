@@ -34,6 +34,11 @@ const STRONG = {
   }),
   fighters: { by_level: { 5: 0.5, 8: 1 }, max: 3, within_m: 20, within_s: 10 },
 };
+const FAIR = {
+  ...STRONG,
+  id: 'mob.test_fair' as const,
+  fighters: { ...STRONG.fighters, fair_share: 0.4 },
+};
 const POISON = createTestSkill({ id: 'skill.test_poison', effects: [testEffect.dot(40, 5, 1)] });
 
 function meadow() {
@@ -47,7 +52,7 @@ function meadow() {
     content: createTestContent({
       zones: { [ZONE]: zone },
       classes: { [cls.id]: cls },
-      mobs: { [STRONG.id]: STRONG, [PLAIN.id]: PLAIN },
+      mobs: { [STRONG.id]: STRONG, [PLAIN.id]: PLAIN, [FAIR.id]: FAIR },
       skills: { [POISON.id]: POISON },
     }),
   });
@@ -121,6 +126,41 @@ describe('mob.fighters', () => {
     applyDamage(ctx, boss, 1, hero);
     expect(blow(hero, boss)).toBe(50);
     runTicks(sim, 10);
+    expect(blow(hero, boss)).toBe(100);
+  });
+
+  it('strangers who only scratch it make it no tougher, a friend who fights does (security review 2026-12-27, GAP-3)', () => {
+    const { sim, ctx, mob, friend, blow } = meadow();
+    const boss = mob(FAIR.id);
+    const [hero, ...strangers] = ['hero', 'a', 'b', 'c'].map((id) => friend(id, 9)) as [
+      EntityId,
+      ...EntityId[],
+    ];
+    for (let round = 0; round < 3; round++) {
+      for (const one of strangers) applyDamage(ctx, boss, 30, one);
+      for (let i = 0; i < 9; i++) {
+        applyDamage(ctx, boss, blow(hero, boss), hero);
+        runTicks(sim, 10);
+      }
+      expect(fightersOf(ctx, boss)).toEqual([hero]);
+      expect(blow(hero, boss)).toBe(100);
+    }
+    // One of them fights now: he counts as soon as he has done his part, and only he.
+    const helper = strangers[0] as EntityId;
+    for (let i = 0; i < 5; i++) applyDamage(ctx, boss, blow(helper, boss), helper);
+    expect(fightersOf(ctx, boss)).toEqual([hero, helper]);
+    expect(blow(hero, boss)).toBe(50);
+    // Halved blows of both compare as before: he does not fall out because he came later.
+    for (let i = 0; i < 9; i++) {
+      for (const one of [hero, helper]) applyDamage(ctx, boss, blow(one, boss), one);
+      runTicks(sim, 10);
+    }
+    expect(fightersOf(ctx, boss)).toHaveLength(2);
+    // He has had enough: ten seconds later the fight is the hero's own again.
+    for (let i = 0; i < 11; i++) {
+      applyDamage(ctx, boss, blow(hero, boss), hero);
+      runTicks(sim, 10);
+    }
     expect(blow(hero, boss)).toBe(100);
   });
 

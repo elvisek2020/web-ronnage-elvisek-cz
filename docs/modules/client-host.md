@@ -29,7 +29,7 @@ Funkce ve složkách (`features/<id>/`): `answers` (odpověď zkoušky a co je k
 `calm` (méně snímků, když se nic neděje, [client-shell.md](client-shell.md#klid)),
 `effects` (co 3D světu řekne o ranách, účincích a úkolech, [client-effects.md](client-effects.md)), `events`, `event-chains` (ohně, značky a vzduch řetězu událostí,
 [client-events.md](client-events.md#řetěz-událostí-r23)), `fame`,
-`fights` (útoky ohlášené na zemi, štít, kdo co sesílá, [R2 §6](../milestones/R2.md)), `hazards`,
+`creatures` (hlasy tvorů, [client-creatures.md](client-creatures.md)), `fights` (útoky ohlášené na zemi, štít, kdo co sesílá, [R2 §6](../milestones/R2.md)), `hazards`,
 `look` (skrytá přilba, [client-armour.md](client-armour.md)), `npc` (rozhovor a obchod), `touch` (prsty, [client-touch.md](client-touch.md)), `skills` (lišta, sesílání, účinky a kniha, [client-skills.md](client-skills.md)),
 `passing` (hlášky lidí, když jdeš kolem, [client-voice.md](client-voice.md#hlášky-lidí-když-jdeš-kolem)), `strikes` (jak vypadá rána: rozmach, zásah, číslo), `travel`, `voices` (pozdravy, [client-voice.md](client-voice.md))
 a `walkers` (lidé na cestách, [walkers.md](walkers.md)). `App.enterWorld` zatím sám skládá části
@@ -74,8 +74,8 @@ a `walkers` (lidé na cestách, [walkers.md](walkers.md)). `App.enterWorld` zat�
 3. Projdi si otázky: co zmizí při `self`, v nové místnosti, po smrti a při odchodu? Který vlastní záměr hráče to ukončí? Patří tomu `F`?
 4. Napiš scénu do záznamu klienta ([M4.20](../milestones/M4.20.md#the-trace-of-the-client)) a uprav pořadí v `features/index.test.ts`.
 
-**Pořadí** určuje `after`, při shodě id, a platí pro všechny háčky: answers → calm → character → combat → events → npc → chest → skills → effects → quests → encounters → event-chains → fame → fights → finds → hazards → lamp → lamps → lights → look → map → passing → people →
-portals → seen → strikes → tide → touch → travel → voices → walkers. `strikes` je za vším, co poslouchá `combat_events`: rány se kreslí, až o nich všichni vědí. (`npc` má v `after` `combat` a `events` jen proto, aby je nová funkce za `npc` s brzkým id neprohodila.)
+**Pořadí** určuje `after`, při shodě id, a platí pro všechny háčky: answers → buckles → calm → character → combat → events → npc → chest → skills → effects → quests → encounters → event-chains → fame → fights → finds → hazards → lamp → lamps → lessons → lights → look → map → passing → people →
+portals → seen → smith → strikes → tide → touch → travel → voices → walkers. `strikes` je za vším, co poslouchá `combat_events`: rány se kreslí, až o nich všichni vědí. (`npc` má v `after` `combat` a `events` jen proto, aby je nová funkce za `npc` s brzkým id neprohodila.)
 `dispose` jde pozpátku. Kdo se nepodaří vytvořit, toho klient ohlásí a svět běží bez něj (v testu je to chyba); jeho tokeny pak nikdo nedodá, proto
 se na ně jádro ptá přes `find`. Co taková funkce stihla vložit do HUD nebo do 3D světa, už nikdo neuklidí: vrstvu a prvky přidávej až za tím, co může selhat.
 

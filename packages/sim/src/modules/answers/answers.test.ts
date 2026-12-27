@@ -10,18 +10,21 @@ import {
   TEST_BRANCH_PRICES,
   TEST_ENCOUNTER_ID,
   TEST_ENCOUNTER_QUEST_ID,
+  TEST_TEACHER_ID,
   testFormOf,
   withTestBranches,
   withTestEncounter,
   withTestQuestion,
+  withTestTeacher,
   WORLD_TEST_ZONE_ID,
 } from '../../testing';
 import { eventsOf, testInventory } from '../../testing/inventory-fixture';
-import { questWorld } from '../../testing/quest-world';
+import { questWorld, TEST_KEEPER_ID } from '../../testing/quest-world';
 import { BRANCHES_COMMANDS, branchStateOf, skillFormOf } from '../branches';
 import { ENCOUNTERS_COMMANDS, encounterStateOf } from '../encounters';
 import { HazardShelter } from '../hazards';
 import { INVENTORY_COMMANDS, inventoryOf } from '../inventory';
+import { NPC_COMMANDS } from '../npc';
 import { Player, PRESENCE_COMMANDS } from '../presence';
 import { grantXp, progressOf } from '../progression';
 import { questLogOf } from '../quests';
@@ -30,6 +33,8 @@ import { applyDamage, isInCombat, markInCombat } from '../vitals';
 import { ANSWERS_COMMANDS, ANSWERS_ERRORS } from './index';
 
 const LAMP = { x: 100, z: 60 };
+/** Too far from the lamp to talk across. */
+const TEACHER = { x: 100, z: 72 };
 const CANDLE = 'item.test_fur';
 const [SECOND, THIRD] = TEST_BRANCH_PRICES;
 const OK: CommandResult = { ok: true };
@@ -39,7 +44,8 @@ function lampWorld({ hasQuestion = true, delayTicks = 0 } = {}) {
   const world = questWorld({
     delayTicks,
     change: (content) => {
-      const full = withTestBranches(withTestEncounter(content, WORLD_TEST_ZONE_ID, LAMP));
+      const world = withTestTeacher(content, WORLD_TEST_ZONE_ID, TEACHER);
+      const full = withTestBranches(withTestEncounter(world, WORLD_TEST_ZONE_ID, LAMP));
       return hasQuestion ? withTestQuestion(full, CANDLE) : full;
     },
   });
@@ -69,6 +75,11 @@ function lampWorld({ hasQuestion = true, delayTicks = 0 } = {}) {
     ecs: sim.world,
     choose: (entity: EntityId | null, answer: unknown) => choose(entity, { answer }),
     learn: (entity: EntityId | null, rank: unknown) => learn(entity, { rank }),
+    /** Stands before the teacher and talks to her. */
+    visit(entity: EntityId) {
+      world.place(entity, { x: TEACHER.x, z: TEACHER.z + 2 });
+      expect(world.talk(entity, TEST_TEACHER_ID)).toEqual(OK);
+    },
     stateOf: (entity: EntityId) => branchStateOf(sim.world, entity),
     spOf: (entity: EntityId) => progressOf(sim.world, sim.content, entity)?.sp,
     candlesOf: (entity: EntityId) =>
@@ -137,7 +148,9 @@ describe('an answer at the lamp', () => {
     const hero = w.enter('hero', { candles: 2, sp: SECOND });
     expect(w.choose(hero, 'stay')).toBe('ok');
     expect(w.candlesOf(hero)).toBe(2);
+    w.visit(hero);
     expect(w.learn(hero, 2)).toBe('ok');
+    w.place(hero, LAMP);
     expect(w.choose(hero, 'stay')).toBe('same_answer');
     expect(w.choose(hero, 'go')).toBe('ok');
     w.sim.step();
@@ -240,12 +253,12 @@ describe('a candle whose answer was lost', () => {
 });
 
 describe('a button for skill points', () => {
-  it('only the next one, for its price, in one step with the points, anywhere', () => {
+  it('only the next one, for its price, in one step with the points', () => {
     const w = lampWorld();
     const hero = w.enter('hero', { sp: SECOND + THIRD - 1 });
     expect(w.learn(hero, 2)).toBe('no_answer');
     w.choose(hero, 'go');
-    w.place(hero, { x: 60, z: 60 });
+    w.visit(hero);
     expect(w.learn(hero, 1)).toBe('not_next');
     expect(w.learn(hero, 3)).toBe('not_next');
     const seen: (number | undefined)[] = [];
@@ -265,12 +278,37 @@ describe('a button for skill points', () => {
     expect(w.learn(hero, 3)).toBe('not_next');
   });
 
+  it('only while talking to whoever teaches it, near enough', () => {
+    const w = lampWorld();
+    const hero = w.enter('hero', { sp: SECOND + THIRD });
+    w.choose(hero, 'go');
+    // At the lamp, where the answer itself was said.
+    expect(w.learn(hero, 2)).toBe('no_teacher');
+    // Beside her, but nobody has said a word; somebody else, who teaches nothing; the talk is over.
+    w.place(hero, { x: TEACHER.x, z: TEACHER.z + 2 });
+    expect(w.learn(hero, 2)).toBe('no_teacher');
+    w.place(hero, { x: 52, z: 51 });
+    expect(w.talk(hero, TEST_KEEPER_ID)).toEqual(OK);
+    expect(w.learn(hero, 2)).toBe('no_teacher');
+    w.visit(hero);
+    w.run(NPC_COMMANDS.close, hero, {});
+    expect(w.learn(hero, 2)).toBe('no_teacher');
+    // Pushed away in the very step in which the message comes: the leash of `npc` has not run yet.
+    w.visit(hero);
+    w.place(hero, { x: TEACHER.x, z: TEACHER.z + 30 });
+    expect(w.learn(hero, 2)).toBe('no_teacher');
+    expect([w.stateOf(hero)?.rank, w.spOf(hero)]).toEqual([1, SECOND + THIRD]);
+    w.visit(hero);
+    expect(w.learn(hero, 2)).toBe('ok');
+  });
+
   it('a lent answer is nobody’s own: it neither can be learned further nor changes what is asked', () => {
     const w = lampWorld();
     const hero = w.enter('hero', { sp: 1000 });
     w.run(BRANCHES_COMMANDS.lend, null, { entity: hero, answer: 'stay', rank: 2 });
     expect(w.learn(hero, 3)).toBe('no_answer');
     expect(w.choose(hero, 'stay')).toBe('ok');
+    w.visit(hero);
     expect(w.learn(hero, 2)).toBe('ok');
     expect(w.stateOf(hero)).toMatchObject({ answer: 'stay', rank: 2, lent: { rank: 2 } });
     expect(w.spOf(hero)).toBe(1000 - SECOND);

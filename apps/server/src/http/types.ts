@@ -34,7 +34,12 @@ export interface RateLimitRule {
 export interface HttpRateLimits {
   readonly registerPerIp: RateLimitRule;
   readonly loginPerIp: RateLimitRule;
-  /** Counts only failed logins; a successful login clears the e-mail's counter. */
+  /**
+   * Failed logins of one e-mail from one address (`clientLoginKey`); a successful login clears it. Strict, because it stops only the one who
+   * guesses (login-attempts.ts).
+   */
+  readonly loginFailuresPerEmailAndIp: RateLimitRule;
+  /** Failed logins of one e-mail from everywhere: much higher, or anybody could lock the owner out. */
   readonly loginFailuresPerEmail: RateLimitRule;
   readonly refreshPerIp: RateLimitRule;
   readonly createCharacterPerAccount: RateLimitRule;
@@ -126,8 +131,11 @@ export interface ApiDeps {
   readonly composePasswordResetEmail: PasswordResetEmailComposer;
   /** P1: bug report storage. */
   readonly bugReports: BugReportRepository;
-  /** Staff roles (bug reports without a limit); absent (HTTP-only tests) = nobody is staff. */
-  readonly moderation?: Pick<ModerationRepository, 'staffStatusOf'>;
+  /**
+   * Staff roles (bug reports without a limit) and the way to the room when a password changes (it must be the room's own
+   * repository); absent (HTTP-only tests) = nobody is staff, there is no room.
+   */
+  readonly moderation?: Pick<ModerationRepository, 'staffStatusOf' | 'passwordChanges'>;
   /** M4.16 (ADR 0056): settings that follow the player. */
   readonly accountSettings: AccountSettingsRepository;
   /** M4.19 (ADR 0065): „Síň slávy“. */

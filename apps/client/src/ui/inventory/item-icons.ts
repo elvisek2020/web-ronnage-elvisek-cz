@@ -207,6 +207,20 @@ const DRAWN = {
     ['circle', { cx: '12', cy: '10.4', r: '5.6', fill: '#eef3f4' }],
     p('M9 9.4C9.4 7.8 10.6 6.9 12 6.8', 'none', { stroke: '#8fd3d6', 'stroke-width': '1.5' }),
   ],
+  // V3: a grain of what a volcano dreamt: a dark crust with cracks that still glow.
+  ember_grain: [
+    [
+      'circle',
+      { cx: '12', cy: '12.4', r: '10', fill: '#ff8a2b', 'fill-opacity': '0.22', stroke: 'none' },
+    ],
+    p('M12 3.4 17.2 6.6 19.6 12.8 16.8 18.8 11 20.8 5.8 17.6 4.2 11.2 7.2 5.8Z', '#4a2415'),
+    p('M12 6.6 15.8 9 17.2 13 15.2 16.8 11.2 18 7.8 15.8 6.8 11.6 8.8 8Z', '#ff8a2b'),
+    p('M12 9.4 14.4 11.4 14.2 14 11.8 15.4 9.6 13.6 9.8 11Z', '#ffe9a8'),
+    p('M12 3.4 12 6.6M19.6 12.8 17.2 13M5.8 17.6 7.8 15.8', 'none', {
+      stroke: '#ffb765',
+      'stroke-width': '1.2',
+    }),
+  ],
   // R2.2: rolled around itself, one torn end down.
   scarf: [
     p('M4 8C4 4.5 8 3 12 3S20 4.5 20 8 16 13 12 13 4 11.5 4 8Z', CLOTH),

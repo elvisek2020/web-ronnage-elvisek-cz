@@ -7,7 +7,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import type { PackSource } from './archive';
-import { type Codec, macCodec } from './codec';
+import { type Codec, macCodec, withoutFree } from './codec';
 import { gained, loudnessOf, pieceOf, type Sound, truePeakOf } from './pcm';
 import type { ProcessOf, SoundLayer } from './recipes';
 import { splitSource } from './recipes';
@@ -95,7 +95,8 @@ export async function processSound(
       await writeFile(file, await (await resolve(pack)).read(path));
       layers.push({ sound: layerOf(await codec.decode(file), layer), atMs: layer.at_ms });
     }
-    return { bytes: await codec.encode(mixOf(layers, { lufs: p.lufs, peakDb: p.peak_db })) };
+    const bytes = await codec.encode(mixOf(layers, { lufs: p.lufs, peakDb: p.peak_db }));
+    return { bytes: p.lean ? withoutFree(bytes) : bytes };
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

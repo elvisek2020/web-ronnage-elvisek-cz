@@ -349,6 +349,22 @@
   background: linear-gradient(90deg, #8a6a1f, var(--hud-accent));
 }
 
+/* V3: what the buckles add together, already in the numbers above. */
+.cw-stats__buckles {
+  margin: 0;
+  color: #ffb765;
+  font-size: 0.94em;
+  line-height: 1.25;
+  text-wrap: pretty;
+}
+
+/* On an 11″ the window would grow over „Herní nabídka“; every place still says its own. */
+@container character-room (height < 520px) {
+  .cw-stats__buckles {
+    display: none;
+  }
+}
+
 /* --- figure and equipment --------------------------------------------------------------------- */
 
 .character-window__figure {

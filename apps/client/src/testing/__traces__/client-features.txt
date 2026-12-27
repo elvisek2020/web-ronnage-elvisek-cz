@@ -240,14 +240,14 @@
   audio.ui("click")
   = windows: panel ui.admin.title; target: -
 > look at the events
-  reads: ui.admin.title ui.admin.close ui.admin.tab_players ui.admin.super.tab ui.admin.bugs.tab ui.admin.tab_announce ui.admin.tab_events ui.admin.tab_bots ui.admin.tab_maintenance ui.admin.events_invasions ui.admin.events_stop ui.admin.events_state_none ui.admin.events_none ui.admin.events_xp_label ui.admin.events_xp_none ui.admin.form.xp_factor(3) ui.admin.events_xp_set ui.admin.events_xp_off ui.admin.events_xp_hint(3)
+  reads: ui.admin.title ui.admin.close ui.admin.tab_players ui.admin.super.tab ui.admin.bugs.tab ui.admin.tab_announce ui.admin.tab_events ui.admin.tab_quests ui.admin.tab_bots ui.admin.tab_maintenance ui.admin.events_invasions ui.admin.events_stop ui.admin.events_state_none ui.admin.events_none ui.admin.events_xp_label ui.admin.events_xp_none ui.admin.form.xp_factor(3) ui.admin.events_xp_set ui.admin.events_xp_off ui.admin.events_xp_hint(3)
   chosen: ui.admin.tab_events | ui.admin.bugs.filter_new | ui.admin.duration.minutes(10)
   = windows: panel ui.admin.title; target: -
 > server event_state {"id":"event.raid","kind":"invasion","nameKey":"event.raid.name","phase":"announced","wave":0,"waves":2,"remainingMs":60000}
   hud event: ui.events.banner_label | event.raid.name
   = windows: panel ui.admin.title; target: -
 > look at the events
-  reads: ui.admin.title ui.admin.close ui.admin.tab_players ui.admin.super.tab ui.admin.bugs.tab ui.admin.tab_announce ui.admin.tab_events ui.admin.tab_bots ui.admin.tab_maintenance ui.admin.events_invasions ui.admin.events_stop ui.admin.events_state(event.raid.name) ui.admin.events_none ui.admin.events_xp_label ui.admin.events_xp_none ui.admin.form.xp_factor(3) ui.admin.events_xp_set ui.admin.events_xp_off ui.admin.events_xp_hint(3)
+  reads: ui.admin.title ui.admin.close ui.admin.tab_players ui.admin.super.tab ui.admin.bugs.tab ui.admin.tab_announce ui.admin.tab_events ui.admin.tab_quests ui.admin.tab_bots ui.admin.tab_maintenance ui.admin.events_invasions ui.admin.events_stop ui.admin.events_state(event.raid.name) ui.admin.events_none ui.admin.events_xp_label ui.admin.events_xp_none ui.admin.form.xp_factor(3) ui.admin.events_xp_set ui.admin.events_xp_off ui.admin.events_xp_hint(3)
   chosen: ui.admin.tab_events | ui.admin.bugs.filter_new | ui.admin.duration.minutes(10)
   = windows: panel ui.admin.title; target: -
 

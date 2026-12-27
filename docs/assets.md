@@ -313,6 +313,23 @@ rubberduck, artisticdude, starninjas (CC0). Staví je proces `sound`, vlastní v
 - Jen některé: `pnpm assets:build -- --only asset.sfx_sweep`. V pracovním stromu bez balíčků stačí na tu chvíli odkaz `assets/vendor`.
 - Poslechnout je musí člověk: měření řekne hlasitost a délku, ne jestli zvuk sedí.
 
+## Zvuky tvorů
+
+153 krátkých klipů `asset.mob_<druh>_<okamžik>_<číslo>` (`audio/creatures/`, dohromady 1,2 MB, skupina `lazy`). Kdy a jak hrají: [client-creatures.md](modules/client-creatures.md).
+Předpis je `tools/asset-pipeline/recipes/creatures.yaml`, píše se ručně: `<druh>.<okamžik>` je seznam klipů a klip je seznam vrstev téhož procesu `sound` jako u zvuků boje.
+Id a jméno souboru plynou z místa. Vyrobí je `pnpm assets:build` (jen macOS). Vlastník je schválil 27. 12. 2026, jejich otisk drží `APPROVED` v `creatures.test.ts`: jiný klip se nejdřív poslechne, pak se mění otisk.
+
+- **Zdroje:** 33 klipů jen z balíčků CC0 (rubberduck, artisticdude): pavouci, brouci a pár vrčení. 120 klipů má v sobě kus vlastních nahrávek `ronnage_creatures`: vlk, liška, kanec, býk,
+  jelen, laň, žába, had, sršeň a hlodavec. Balíčky taková zvířata nemají, jejich „zvířecí“ zvuky dělají většinou lidská ústa.
+- **Vlastní nahrávky** (13 souborů, 97 kreditů, OpenArt „Text to Sound Effect“) leží v `assets/vendor/audio/ronnage-creatures/<datum>/`, nikdy v gitu; nepřejmenovat, nemazat. Vlastní balíček
+  s `recordings` v `packs.yaml` smí mít recept `sound` a build ověří SHA-256 každé použité nahrávky proti důkazu `content/licenses/ronnage-creatures.txt`.
+  Licence `LicenseRef-RonnAge-NC` jako u ikon a hlasů. Klip s kouskem vlastní nahrávky je celý vlastní dílo, o ostatních vrstvách mluví jeho `sources`.
+- **Hlasitost** −20 LUFS a špička nejvýš −1,5 dBTP. Nejtišší obyčejná rána má −19,4 LUFS a hraje s hlasitostí 0,8, hlasy s nižší: rána je vždy hlasitější. Krátká křupnutí (pavouk, brouk)
+  zůstala o 2 až 6 dB tišší, protože se špička nestlačuje.
+- **Malý reproduktor:** hlasy jelena a býka leží nízko, iPad by z nich zahrál málo. Jejich vrstvy proto mají `above_hz`.
+- `lean: true` vyjme prázdné místo kodéru jako u hlasů, na klip asi 2,7 kB.
+- Druh se změní úpravou předpisu a `pnpm assets:build -- --only asset.mob_fox_notice_1,…`; nové číslo klipu patří i do `content/audio.yaml`. **Pak ho musí někdo poslechnout.**
+
 ## Rozpočty
 
 `budget` v `recipes/assets.yaml` (přenáší se do manifestu): všechny doručené soubory ≤ 128 MB (do 26. 12. 2026 40 MB, rozhodnutí vlastníka),

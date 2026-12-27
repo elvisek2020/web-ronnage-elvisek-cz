@@ -49,4 +49,5 @@ export * from './encounters';
 export * from './branches'; // R3 (docs/milestones/R3.md)
 export * from './tide'; // P1 (docs/milestones/T1.md)
 export * from './lamps'; // P3 (docs/milestones/T2.md)
+export * from './buckles'; // V3 (docs/milestones/V3.md)
 export * from './fights'; // R2.1 (docs/milestones/R2.md): marks on the ground, shield

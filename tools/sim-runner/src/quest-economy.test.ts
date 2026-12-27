@@ -16,7 +16,7 @@ import {
 } from '@ronnage/content-schema';
 import { contractsOfDay, nextMainQuest, rewardChoice, sellUnitPrice } from '@ronnage/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { goldPerLevel, wearable } from './economy';
+import { goldPerHour, goldPerLevel, wearable } from './economy';
 import { choiceQuality, comparePieces, goodsValue, paceOf, potionsValue } from './quest-economy';
 
 const CONTENT_DIR = resolve(import.meta.dirname, '../../../content');
@@ -632,6 +632,47 @@ describe('the shoals, levels 20 to 23 (docs/milestones/T2.md §8)', () => {
       const paid = best('cenek_board', 2, gold) + best('hata_board', 3, gold);
       expect(paid / goldPerLevel(content, level)).toBeLessThanOrEqual(0.2);
     }
+  });
+});
+
+describe('the seven buckles (V3, docs/milestones/V3.md, ADR 0097)', () => {
+  const rulesOf = () => content.balance.buckles!;
+
+  it('cost 17 500, 38 500 and 84 000 gold with 7, 21 and 42 grains, 140 000 and 70 together', () => {
+    const { steps } = rulesOf();
+    const seven = steps.map(({ gold, grains }) => [7 * gold, 7 * grains]);
+    expect(seven).toEqual([
+      [17_500, 7],
+      [38_500, 21],
+      [84_000, 42],
+    ]);
+  });
+
+  it('are the great sink of the cap: 8 to 22 hours of nothing but hunting at 23 for all of them, under three for the first seven steps', () => {
+    for (const classId of CLASSES) {
+      const perHour = goldPerHour(content, classId, 23);
+      const line = `${classId}: ${perHour.toFixed(0)} gold an hour`;
+      // By the generous model of economy.ts: a warden 9.9 hours, a mage 19.3 (27 December 2026).
+      expect(140_000 / perHour, line).toBeGreaterThan(8);
+      expect(140_000 / perHour, line).toBeLessThan(22);
+      expect(17_500 / perHour, line).toBeLessThan(3);
+    }
+  });
+
+  it('nobody can pay with bought grains: nothing gives, sells or buys one while the buckles are asleep', () => {
+    const { grain, enabled } = rulesOf();
+    const item = content.items[grain]!;
+    expect(sellUnitPrice(item, content.balance.shop)).toBe(0);
+    const rewards = [...quests.quests, ...quests.boards.flatMap((board) => board.contracts)];
+    const giving = rewards.filter(({ rewards: { items } }) =>
+      items?.some((entry) => entry.item === grain),
+    );
+    const sold = Object.values(content.shops).filter(({ stock }) =>
+      stock.some((entry) => entry.item === grain),
+    );
+    expect(sold).toEqual([]);
+    // V2 brings the dreams and turns both sides round.
+    expect({ enabled, giving: giving.length > 0 }).toEqual({ enabled: false, giving: false });
   });
 });
 

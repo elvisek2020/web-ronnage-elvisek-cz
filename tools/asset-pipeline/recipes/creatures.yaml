@@ -1,0 +1,1380 @@
+# Voices of the creatures (docs/assets.md „Zvuky tvorů“), written by hand and made by `pnpm assets:build` (macOS). `<kind>.<moment>` is a list of
+# clips, a clip is a list of layers; its id is `asset.mob_<kind>_<moment>_<n>`, its file audio/creatures/<kind>_<moment>_<n>.m4a. Which one is
+# heard when is said by `creatures` in content/audio.yaml. Nobody has heard them while they were cut: chosen by their spectrum, length and name.
+# Loudness: the quietest ordinary hit (sfx/hit_1.ogg) has -19.4 LUFS at volume 0.8; no clip may be louder.
+lufs: -20
+kinds:
+  wolf:
+    notice:
+      - [{ source: 'ronnage_creatures:2026-12-26/wolf.wav', cut: [620, 1420], fade_ms: [15, 250] }]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/wolf.wav',
+            cut: [960, 1700],
+            rate: 1.12,
+            fade_ms: [40, 250],
+          },
+        ]
+      - [
+          {
+            source: 'artisticdude_rpg_sound_pack:RPG Sound Pack/NPC/gutteral beast/mnstr9.wav',
+            rate: 0.95,
+            fade_ms: [10, 120],
+          },
+        ]
+    hurt:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/wolf_yelp.wav',
+            cut: [320, 680],
+            rate: 1.05,
+            fade_ms: [4, 120],
+          },
+        ]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/wolf_yelp.wav',
+            cut: [1980, 2360],
+            rate: 1.12,
+            fade_ms: [4, 140],
+          },
+        ]
+      - [
+          {
+            source: 'artisticdude_rpg_sound_pack:RPG Sound Pack/NPC/gutteral beast/mnstr3.wav',
+            rate: 1.1,
+            fade_ms: [4, 60],
+          },
+        ]
+    fall:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/wolf_yelp.wav',
+            cut: [1980, 2790],
+            rate: 0.86,
+            fade_ms: [4, 200],
+          },
+        ]
+      - - {
+            source: 'ronnage_creatures:2026-12-26/wolf_yelp.wav',
+            cut: [320, 780],
+            rate: 0.74,
+            fade_ms: [4, 150],
+          }
+        - {
+            source: 'ronnage_creatures:2026-12-26/wolf.wav',
+            cut: [1150, 1900],
+            rate: 0.9,
+            at_ms: 260,
+            gain_db: -9,
+            fade_ms: [80, 350],
+          }
+    calm:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/wolf.wav',
+            cut: [5880, 7580],
+            rate: 0.95,
+            fade_ms: [250, 600],
+          },
+        ]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/wolf.wav',
+            cut: [6250, 7580],
+            rate: 1.16,
+            fade_ms: [250, 500],
+          },
+        ]
+    strong_notice:
+      - - {
+            source: 'ronnage_creatures:2026-12-26/wolf.wav',
+            cut: [620, 1700],
+            rate: 0.8,
+            fade_ms: [15, 350],
+          }
+        - {
+            source: 'artisticdude_rpg_sound_pack:RPG Sound Pack/NPC/giant/giant1.wav',
+            rate: 0.9,
+            at_ms: 60,
+            gain_db: -9,
+            fade_ms: [30, 150],
+          }
+      - - {
+            source: 'artisticdude_rpg_sound_pack:RPG Sound Pack/NPC/gutteral beast/mnstr5.wav',
+            rate: 0.78,
+            fade_ms: [15, 200],
+          }
+        - {
+            source: 'ronnage_creatures:2026-12-26/wolf.wav',
+            cut: [960, 1700],
+            rate: 0.8,
+            at_ms: 250,
+            gain_db: -3,
+            fade_ms: [80, 250],
+          }
+    strong_fall:
+      - - {
+            source: 'ronnage_creatures:2026-12-26/wolf_yelp.wav',
+            cut: [1980, 2790],
+            rate: 0.68,
+            fade_ms: [4, 250],
+          }
+        - {
+            source: 'ronnage_creatures:2026-12-26/wolf.wav',
+            cut: [1000, 1800],
+            rate: 0.75,
+            at_ms: 450,
+            gain_db: -8,
+            fade_ms: [150, 400],
+          }
+      - - {
+            source: 'artisticdude_rpg_sound_pack:RPG Sound Pack/NPC/gutteral beast/mnstr14.wav',
+            rate: 0.72,
+            fade_ms: [10, 250],
+          }
+        - {
+            source: 'ronnage_creatures:2026-12-26/wolf_yelp.wav',
+            cut: [320, 780],
+            rate: 0.62,
+            at_ms: 80,
+            gain_db: -4,
+            fade_ms: [4, 200],
+          }
+  fox:
+    notice:
+      - [{ source: 'ronnage_creatures:2026-12-26/fox.wav', cut: [340, 540], fade_ms: [3, 60] }]
+      - [{ source: 'ronnage_creatures:2026-12-26/fox.wav', cut: [5720, 6230], fade_ms: [3, 60] }]
+    hurt:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/fox.wav',
+            cut: [6750, 7010],
+            rate: 1.06,
+            fade_ms: [4, 60],
+          },
+        ]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/fox.wav',
+            cut: [6050, 6220],
+            rate: 1.15,
+            fade_ms: [3, 50],
+          },
+        ]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/fox.wav',
+            cut: [3570, 3720],
+            rate: 1.1,
+            fade_ms: [4, 40],
+          },
+        ]
+    fall:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/fox.wav',
+            cut: [6750, 7010],
+            rate: 0.8,
+            fade_ms: [4, 120],
+          },
+        ]
+      - - {
+            source: 'ronnage_creatures:2026-12-26/fox.wav',
+            cut: [6050, 6220],
+            rate: 0.95,
+            fade_ms: [3, 50],
+          }
+        - {
+            source: 'ronnage_creatures:2026-12-26/fox.wav',
+            cut: [6750, 7010],
+            rate: 0.7,
+            at_ms: 190,
+            gain_db: -3,
+            fade_ms: [10, 180],
+          }
+    calm:
+      - - {
+            source: 'ronnage_creatures:2026-12-26/fox.wav',
+            cut: [3570, 3720],
+            rate: 0.9,
+            fade_ms: [6, 50],
+          }
+        - {
+            source: 'ronnage_creatures:2026-12-26/fox.wav',
+            cut: [5040, 5210],
+            rate: 0.92,
+            at_ms: 420,
+            gain_db: -2,
+            fade_ms: [6, 60],
+          }
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/fox.wav',
+            cut: [5040, 5210],
+            rate: 0.95,
+            fade_ms: [6, 60],
+          },
+        ]
+  boar:
+    notice:
+      - [{ source: 'ronnage_creatures:2026-12-26/boar.wav', cut: [6090, 6600], fade_ms: [8, 140] }]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/boar.wav',
+            cut: [6560, 7180],
+            rate: 1.05,
+            fade_ms: [25, 120],
+          },
+        ]
+      - [{ source: 'ronnage_creatures:2026-12-26/boar.wav', cut: [560, 1150], fade_ms: [40, 160] }]
+    hurt:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/boar_squeal.wav',
+            cut: [170, 560],
+            rate: 0.95,
+            fade_ms: [8, 90],
+          },
+        ]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/boar_squeal.wav',
+            cut: [800, 1180],
+            rate: 1.02,
+            fade_ms: [6, 120],
+          },
+        ]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/boar.wav',
+            cut: [1050, 1400],
+            rate: 1.12,
+            fade_ms: [15, 110],
+          },
+        ]
+    fall:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/boar_squeal.wav',
+            cut: [1890, 2420],
+            rate: 0.82,
+            fade_ms: [6, 220],
+          },
+        ]
+      - - {
+            source: 'ronnage_creatures:2026-12-26/boar_squeal.wav',
+            cut: [800, 1340],
+            rate: 0.74,
+            fade_ms: [6, 200],
+          }
+        - {
+            source: 'ronnage_creatures:2026-12-26/boar.wav',
+            cut: [6850, 7300],
+            rate: 0.85,
+            at_ms: 420,
+            gain_db: -4,
+            fade_ms: [60, 200],
+          }
+    calm:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/boar.wav',
+            cut: [5110, 5520],
+            rate: 1.15,
+            fade_ms: [8, 120],
+          },
+        ]
+      - - {
+            source: 'ronnage_creatures:2026-12-26/boar.wav',
+            cut: [6880, 7220],
+            rate: 1.2,
+            below_hz: 2200,
+            above_hz: 500,
+            fade_ms: [20, 120],
+          }
+        - {
+            source: 'ronnage_creatures:2026-12-26/boar.wav',
+            cut: [6880, 7220],
+            rate: 1.12,
+            at_ms: 430,
+            gain_db: -3,
+            below_hz: 2000,
+            above_hz: 500,
+            fade_ms: [20, 120],
+          }
+    strong_notice:
+      - - {
+            source: 'ronnage_creatures:2026-12-26/boar.wav',
+            cut: [6090, 7250],
+            rate: 0.78,
+            fade_ms: [10, 300],
+          }
+        - {
+            source: 'rubberduck_creature_sfx:roar_02.ogg',
+            rate: 0.95,
+            at_ms: 40,
+            gain_db: -8,
+            fade_ms: [30, 200],
+          }
+      - - {
+            source: 'ronnage_creatures:2026-12-26/boar.wav',
+            cut: [700, 1740],
+            rate: 0.72,
+            fade_ms: [40, 200],
+          }
+        - {
+            source: 'artisticdude_rpg_sound_pack:RPG Sound Pack/NPC/giant/giant5.wav',
+            rate: 0.8,
+            gain_db: -8,
+            fade_ms: [20, 150],
+          }
+    strong_fall:
+      - - {
+            source: 'ronnage_creatures:2026-12-26/boar_squeal.wav',
+            cut: [1890, 2420],
+            rate: 0.6,
+            fade_ms: [6, 250],
+          }
+        - {
+            source: 'ronnage_creatures:2026-12-26/boar.wav',
+            cut: [6090, 7000],
+            rate: 0.66,
+            at_ms: 350,
+            gain_db: -3,
+            fade_ms: [80, 400],
+          }
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/boar.wav',
+            cut: [700, 1740],
+            rate: 0.6,
+            fade_ms: [20, 600],
+          },
+        ]
+  bull:
+    notice:
+      - [{ source: 'ronnage_creatures:2026-12-26/bull.wav', cut: [1700, 2300], fade_ms: [12, 180] }]
+      - [{ source: 'ronnage_creatures:2026-12-26/bull.wav', cut: [4980, 5720], fade_ms: [20, 200] }]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/bull.wav',
+            cut: [300, 920],
+            rate: 1.05,
+            fade_ms: [20, 180],
+          },
+        ]
+    hurt:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/bull.wav',
+            cut: [5560, 5960],
+            rate: 1.12,
+            fade_ms: [12, 130],
+          },
+        ]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/bull.wav',
+            cut: [6760, 7240],
+            rate: 1.12,
+            fade_ms: [12, 120],
+          },
+        ]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/bull.wav',
+            cut: [2060, 2460],
+            rate: 1.12,
+            fade_ms: [12, 120],
+          },
+        ]
+    fall:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/bull.wav',
+            cut: [6050, 7260],
+            rate: 0.84,
+            above_hz: 700,
+            fade_ms: [20, 350],
+          },
+        ]
+      - - {
+            source: 'ronnage_creatures:2026-12-26/bull.wav',
+            cut: [950, 1700],
+            rate: 0.8,
+            above_hz: 700,
+            fade_ms: [20, 350],
+          }
+        - {
+            source: 'ronnage_creatures:2026-12-26/bull.wav',
+            cut: [1900, 2560],
+            rate: 0.8,
+            at_ms: 800,
+            gain_db: -5,
+            fade_ms: [80, 300],
+          }
+    calm:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/bull.wav',
+            cut: [940, 1690],
+            above_hz: 700,
+            fade_ms: [90, 200],
+          },
+        ]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/bull.wav',
+            cut: [5640, 6700],
+            rate: 0.86,
+            fade_ms: [150, 300],
+          },
+        ]
+    strong_notice:
+      - - {
+            source: 'ronnage_creatures:2026-12-26/bull.wav',
+            cut: [4980, 6700],
+            rate: 0.76,
+            fade_ms: [20, 450],
+          }
+        - {
+            source: 'rubberduck_creature_sfx_2:roar_05.ogg',
+            rate: 0.9,
+            at_ms: 60,
+            gain_db: -9,
+            fade_ms: [40, 250],
+          }
+      - - {
+            source: 'ronnage_creatures:2026-12-26/bull.wav',
+            cut: [1700, 2560],
+            rate: 0.75,
+            fade_ms: [10, 150],
+          }
+        - {
+            source: 'ronnage_creatures:2026-12-26/bull.wav',
+            cut: [5560, 6400],
+            rate: 0.74,
+            at_ms: 850,
+            fade_ms: [40, 350],
+          }
+    strong_fall:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/bull.wav',
+            cut: [5900, 7260],
+            rate: 0.64,
+            above_hz: 700,
+            fade_ms: [20, 700],
+          },
+        ]
+      - - {
+            source: 'ronnage_creatures:2026-12-26/bull.wav',
+            cut: [4980, 6500],
+            rate: 0.62,
+            fade_ms: [20, 800],
+          }
+        - {
+            source: 'rubberduck_creature_sfx:monster_07.ogg',
+            rate: 0.8,
+            at_ms: 500,
+            gain_db: -9,
+            fade_ms: [80, 300],
+          }
+  stag:
+    notice:
+      - [{ source: 'ronnage_creatures:2026-12-26/stag.wav', cut: [980, 1650], fade_ms: [20, 220] }]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/stag.wav',
+            cut: [4540, 5180],
+            rate: 1.04,
+            above_hz: 1000,
+            fade_ms: [20, 200],
+          },
+        ]
+      - [{ source: 'ronnage_creatures:2026-12-26/stag.wav', cut: [1690, 2170], fade_ms: [15, 120] }]
+    hurt:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/stag.wav',
+            cut: [1700, 2100],
+            rate: 1.2,
+            fade_ms: [10, 120],
+          },
+        ]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/deer_bark.wav',
+            cut: [200, 490],
+            rate: 0.72,
+            fade_ms: [5, 90],
+          },
+        ]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/stag.wav',
+            cut: [4560, 4960],
+            rate: 1.25,
+            above_hz: 1000,
+            fade_ms: [10, 140],
+          },
+        ]
+    fall:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/stag.wav',
+            cut: [980, 2180],
+            rate: 0.84,
+            fade_ms: [20, 300],
+          },
+        ]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/stag.wav',
+            cut: [5250, 6320],
+            rate: 0.86,
+            above_hz: 1000,
+            fade_ms: [20, 350],
+          },
+        ]
+    calm:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/stag.wav',
+            cut: [1050, 1560],
+            rate: 1.12,
+            above_hz: 220,
+            fade_ms: [80, 220],
+          },
+        ]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/stag.wav',
+            cut: [1700, 2170],
+            rate: 0.92,
+            above_hz: 220,
+            fade_ms: [80, 200],
+          },
+        ]
+    strong_notice:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/stag.wav',
+            cut: [900, 2180],
+            rate: 0.76,
+            fade_ms: [30, 300],
+          },
+        ]
+      - - {
+            source: 'ronnage_creatures:2026-12-26/stag.wav',
+            cut: [4540, 6320],
+            rate: 0.8,
+            above_hz: 1000,
+            fade_ms: [30, 400],
+          }
+        - {
+            source: 'rubberduck_creature_sfx_2:roar_04.ogg',
+            rate: 0.85,
+            at_ms: 100,
+            gain_db: -9,
+            fade_ms: [40, 200],
+          }
+    strong_fall:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/stag.wav',
+            cut: [4540, 6320],
+            rate: 0.62,
+            above_hz: 1000,
+            fade_ms: [20, 900],
+          },
+        ]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/stag.wav',
+            cut: [1250, 2180],
+            rate: 0.62,
+            above_hz: 220,
+            fade_ms: [20, 500],
+          },
+        ]
+  deer:
+    notice:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/deer_bark.wav',
+            cut: [200, 500],
+            fade_ms: [4, 90],
+          },
+        ]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/deer_bark.wav',
+            cut: [1170, 1460],
+            fade_ms: [4, 90],
+          },
+        ]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/deer_bark.wav',
+            cut: [2120, 2420],
+            fade_ms: [4, 90],
+          },
+        ]
+    hurt:
+      - [{ source: 'ronnage_creatures:2026-12-26/deer.wav', cut: [3960, 4300], fade_ms: [6, 120] }]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/deer.wav',
+            cut: [270, 560],
+            rate: 1.25,
+            fade_ms: [6, 120],
+          },
+        ]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/deer.wav',
+            cut: [4650, 4950],
+            rate: 1.2,
+            fade_ms: [10, 110],
+          },
+        ]
+    fall:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/deer.wav',
+            cut: [4020, 4990],
+            rate: 0.86,
+            fade_ms: [8, 250],
+          },
+        ]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/deer.wav',
+            cut: [270, 900],
+            rate: 0.88,
+            fade_ms: [6, 250],
+          },
+        ]
+    calm:
+      - [{ source: 'ronnage_creatures:2026-12-26/deer.wav', cut: [2310, 2720], fade_ms: [40, 120] }]
+      - [{ source: 'ronnage_creatures:2026-12-26/deer.wav', cut: [5650, 6280], fade_ms: [60, 200] }]
+  frog:
+    notice:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/frog.wav',
+            cut: [4900, 5480],
+            rate: 0.72,
+            fade_ms: [5, 150],
+          },
+        ]
+      - - {
+            source: 'ronnage_creatures:2026-12-26/frog.wav',
+            cut: [1220, 1500],
+            rate: 0.62,
+            fade_ms: [5, 80],
+          }
+        - {
+            source: 'ronnage_creatures:2026-12-26/frog.wav',
+            cut: [260, 560],
+            rate: 0.6,
+            at_ms: 480,
+            fade_ms: [5, 90],
+          }
+      - - { source: 'rubberduck_creature_sfx:burp_01.ogg', rate: 1.15, fade_ms: [8, 80] }
+        - {
+            source: 'ronnage_creatures:2026-12-26/frog.wav',
+            cut: [4300, 4700],
+            rate: 0.6,
+            gain_db: -6,
+            fade_ms: [10, 120],
+          }
+    hurt:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/frog.wav',
+            cut: [260, 560],
+            rate: 0.95,
+            fade_ms: [4, 80],
+          },
+        ]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/frog.wav',
+            cut: [1220, 1500],
+            rate: 1.05,
+            fade_ms: [4, 80],
+          },
+        ]
+      - [{ source: 'rubberduck_rpg_sfx:creature_slime_02.ogg', rate: 1.1, fade_ms: [4, 80] }]
+    fall:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/frog.wav',
+            cut: [5900, 6700],
+            rate: 0.56,
+            fade_ms: [5, 600],
+          },
+        ]
+      - - {
+            source: 'ronnage_creatures:2026-12-26/frog.wav',
+            cut: [1220, 1500],
+            rate: 0.5,
+            fade_ms: [5, 150],
+          }
+        - {
+            source: 'rubberduck_rpg_sfx:creature_slime_01.ogg',
+            rate: 0.9,
+            at_ms: 220,
+            gain_db: -6,
+            fade_ms: [10, 200],
+          }
+    calm:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/frog.wav',
+            cut: [3950, 4800],
+            rate: 0.8,
+            fade_ms: [80, 200],
+          },
+        ]
+      - - {
+            source: 'ronnage_creatures:2026-12-26/frog.wav',
+            cut: [260, 560],
+            rate: 0.7,
+            fade_ms: [6, 80],
+          }
+        - {
+            source: 'ronnage_creatures:2026-12-26/frog.wav',
+            cut: [1220, 1500],
+            rate: 0.7,
+            at_ms: 560,
+            gain_db: -2,
+            fade_ms: [6, 80],
+          }
+    strong_notice:
+      - - { source: 'rubberduck_creature_sfx:burp_02.ogg', rate: 0.95, fade_ms: [10, 150] }
+        - {
+            source: 'ronnage_creatures:2026-12-26/frog.wav',
+            cut: [5000, 5900],
+            rate: 0.5,
+            gain_db: -5,
+            fade_ms: [20, 300],
+          }
+      - - {
+            source: 'ronnage_creatures:2026-12-26/frog.wav',
+            cut: [5000, 6000],
+            rate: 0.48,
+            fade_ms: [10, 350],
+          }
+        - {
+            source: 'artisticdude_rpg_sound_pack:RPG Sound Pack/NPC/giant/giant2.wav',
+            rate: 0.8,
+            gain_db: -7,
+            fade_ms: [20, 150],
+          }
+    strong_fall:
+      - - {
+            source: 'ronnage_creatures:2026-12-26/frog.wav',
+            cut: [5800, 6700],
+            rate: 0.42,
+            fade_ms: [10, 1100],
+          }
+        - {
+            source: 'rubberduck_rpg_sfx:creature_slime_04.ogg',
+            rate: 0.7,
+            at_ms: 300,
+            gain_db: -7,
+            fade_ms: [20, 250],
+          }
+      - - {
+            source: 'rubberduck_creature_sfx:burp_02.ogg',
+            rate: 0.72,
+            above_hz: 800,
+            fade_ms: [10, 350],
+          }
+        - {
+            source: 'rubberduck_rpg_sfx:creature_slime_01.ogg',
+            rate: 0.7,
+            at_ms: 350,
+            gain_db: -5,
+            fade_ms: [10, 250],
+          }
+  snake:
+    notice:
+      - [{ source: 'ronnage_creatures:2026-12-26/snake.wav', cut: [640, 1250], fade_ms: [20, 250] }]
+      - [{ source: 'ronnage_creatures:2026-12-26/snake.wav', cut: [4700, 5250], fade_ms: [6, 250] }]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/snake.wav',
+            cut: [900, 1500],
+            rate: 1.12,
+            fade_ms: [60, 200],
+          },
+        ]
+    hurt:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/snake.wav',
+            cut: [4740, 5000],
+            rate: 1.18,
+            fade_ms: [4, 130],
+          },
+        ]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/snake.wav',
+            cut: [740, 1000],
+            rate: 1.22,
+            fade_ms: [4, 120],
+          },
+        ]
+      - [{ source: 'rubberduck_creature_sfx:spit_01.ogg', fade_ms: [4, 80] }]
+    fall:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/snake.wav',
+            cut: [5200, 6500],
+            rate: 0.92,
+            fade_ms: [6, 900],
+          },
+        ]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/snake.wav',
+            cut: [1000, 1760],
+            rate: 0.8,
+            fade_ms: [6, 600],
+          },
+        ]
+    calm:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/snake.wav',
+            cut: [5800, 6500],
+            rate: 1.05,
+            fade_ms: [200, 350],
+          },
+        ]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/snake.wav',
+            cut: [1300, 1760],
+            fade_ms: [150, 250],
+          },
+        ]
+    strong_notice:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/snake.wav',
+            cut: [640, 1740],
+            rate: 0.72,
+            fade_ms: [20, 400],
+          },
+        ]
+      - - {
+            source: 'ronnage_creatures:2026-12-26/snake.wav',
+            cut: [4700, 6000],
+            rate: 0.74,
+            fade_ms: [6, 600],
+          }
+        - {
+            source: 'rubberduck_creature_sfx_2:monster_16.ogg',
+            rate: 0.8,
+            gain_db: -7,
+            fade_ms: [20, 200],
+          }
+    strong_fall:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/snake.wav',
+            cut: [4800, 6500],
+            rate: 0.64,
+            fade_ms: [6, 1500],
+          },
+        ]
+      - - {
+            source: 'ronnage_creatures:2026-12-26/snake.wav',
+            cut: [900, 1760],
+            rate: 0.6,
+            fade_ms: [6, 900],
+          }
+        - {
+            source: 'rubberduck_creature_sfx_2:monster_16.ogg',
+            rate: 0.65,
+            gain_db: -7,
+            fade_ms: [20, 300],
+          }
+  spider:
+    notice:
+      - - { source: 'rubberduck_creature_sfx:bug_02.ogg', rate: 0.9, fade_ms: [2, 60] }
+        - {
+            source: 'rubberduck_creature_sfx_2:bug_07.ogg',
+            rate: 0.9,
+            at_ms: 60,
+            gain_db: -4,
+            fade_ms: [10, 100],
+          }
+      - - { source: 'rubberduck_creature_sfx_2:bug_05.ogg', rate: 0.85, fade_ms: [4, 60] }
+        - {
+            source: 'rubberduck_creature_sfx_2:bug_05.ogg',
+            rate: 0.95,
+            at_ms: 230,
+            fade_ms: [4, 60],
+          }
+      - [{ source: 'rubberduck_rpg_sfx:creature_misc_06.ogg', rate: 0.85, fade_ms: [10, 80] }]
+    hurt:
+      - [{ source: 'rubberduck_creature_sfx_2:bug_12.ogg', fade_ms: [2, 50] }]
+      - [{ source: 'rubberduck_creature_sfx_2:bug_06.ogg', fade_ms: [2, 60] }]
+      - [{ source: 'rubberduck_rpg_sfx:creature_misc_07.ogg', rate: 0.95, fade_ms: [2, 60] }]
+    fall:
+      - - { source: 'rubberduck_creature_sfx_2:bug_10.ogg', rate: 0.72, fade_ms: [4, 150] }
+        - {
+            source: 'artisticdude_rpg_sound_pack:RPG Sound Pack/NPC/beetle/bite-small.wav',
+            rate: 0.8,
+            at_ms: 200,
+            gain_db: -2,
+            fade_ms: [2, 120],
+          }
+      - - { source: 'rubberduck_creature_sfx_2:alien_11.ogg', rate: 0.62, fade_ms: [4, 150] }
+        - {
+            source: 'rubberduck_creature_sfx:bug_01.ogg',
+            rate: 0.8,
+            at_ms: 260,
+            gain_db: -3,
+            fade_ms: [2, 60],
+          }
+    calm:
+      - [{ source: 'rubberduck_creature_sfx:bug_02.ogg', rate: 1.15, fade_ms: [2, 60] }]
+      - [
+          {
+            source: 'artisticdude_rpg_sound_pack:RPG Sound Pack/NPC/beetle/bite-small2.wav',
+            rate: 1.15,
+            fade_ms: [2, 80],
+          },
+        ]
+    strong_notice:
+      - - { source: 'rubberduck_creature_sfx_2:alien_09.ogg', rate: 0.6, fade_ms: [20, 250] }
+        - {
+            source: 'rubberduck_creature_sfx:bug_02.ogg',
+            rate: 0.62,
+            at_ms: 80,
+            gain_db: -3,
+            fade_ms: [2, 80],
+          }
+      - - { source: 'rubberduck_creature_sfx:monster_02.ogg', rate: 0.72, fade_ms: [15, 200] }
+        - {
+            source: 'rubberduck_creature_sfx_2:bug_05.ogg',
+            rate: 0.6,
+            at_ms: 60,
+            gain_db: -4,
+            fade_ms: [4, 80],
+          }
+    strong_fall:
+      - - { source: 'rubberduck_creature_sfx_2:monster_16.ogg', rate: 0.6, fade_ms: [10, 400] }
+        - {
+            source: 'artisticdude_rpg_sound_pack:RPG Sound Pack/NPC/beetle/bite-small3.wav',
+            rate: 0.6,
+            at_ms: 350,
+            gain_db: -2,
+            fade_ms: [2, 150],
+          }
+      - - { source: 'rubberduck_creature_sfx_2:bug_10.ogg', rate: 0.5, fade_ms: [4, 250] }
+        - {
+            source: 'rubberduck_creature_sfx_2:alien_09.ogg',
+            rate: 0.5,
+            at_ms: 120,
+            gain_db: -4,
+            fade_ms: [40, 400],
+          }
+  beetle:
+    notice:
+      - - { source: 'rubberduck_creature_sfx:bug_04.ogg', rate: 0.72, fade_ms: [8, 80] }
+        - {
+            source: 'rubberduck_rpg_sfx:item_stone_02.ogg',
+            rate: 0.8,
+            gain_db: -6,
+            fade_ms: [8, 80],
+          }
+      - - { source: 'rubberduck_creature_sfx_2:bug_08.ogg', rate: 0.68, fade_ms: [4, 80] }
+        - {
+            source: 'rubberduck_creature_sfx_2:bug_08.ogg',
+            rate: 0.75,
+            at_ms: 340,
+            gain_db: -2,
+            fade_ms: [4, 80],
+          }
+      - - { source: 'rubberduck_creature_sfx_2:bug_13.ogg', rate: 0.62, fade_ms: [2, 80] }
+        - {
+            source: 'rubberduck_rpg_sfx:item_stone_04.ogg',
+            rate: 0.8,
+            at_ms: 90,
+            gain_db: -5,
+            fade_ms: [8, 80],
+          }
+    hurt:
+      - [{ source: 'rubberduck_creature_sfx_2:bug_09.ogg', rate: 0.85, fade_ms: [2, 60] }]
+      - [{ source: 'rubberduck_creature_sfx_2:bug_11.ogg', rate: 0.75, fade_ms: [2, 50] }]
+      - - { source: 'rubberduck_rpg_sfx:item_stone_04.ogg', fade_ms: [1, 60] }
+        - {
+            source: 'rubberduck_creature_sfx_2:bug_06.ogg',
+            rate: 0.75,
+            gain_db: -2,
+            fade_ms: [2, 60],
+          }
+    fall:
+      - - { source: 'rubberduck_creature_sfx:bug_04.ogg', rate: 0.52, fade_ms: [6, 250] }
+        - {
+            source: 'rubberduck_rpg_sfx:stones_04.ogg',
+            rate: 0.9,
+            at_ms: 260,
+            gain_db: -4,
+            fade_ms: [5, 250],
+          }
+      - - { source: 'rubberduck_creature_sfx_2:bug_08.ogg', rate: 0.5, fade_ms: [4, 150] }
+        - {
+            source: 'rubberduck_rpg_sfx:item_stone_01.ogg',
+            rate: 0.8,
+            at_ms: 220,
+            gain_db: -3,
+            fade_ms: [2, 250],
+          }
+    calm:
+      - [
+          {
+            source: 'artisticdude_rpg_sound_pack:RPG Sound Pack/NPC/beetle/bite-small3.wav',
+            rate: 0.95,
+            fade_ms: [2, 80],
+          },
+        ]
+      - - { source: 'rubberduck_creature_sfx_2:bug_09.ogg', rate: 1.1, fade_ms: [2, 60] }
+        - {
+            source: 'rubberduck_creature_sfx_2:bug_09.ogg',
+            at_ms: 380,
+            gain_db: -3,
+            fade_ms: [2, 60],
+          }
+    strong_notice:
+      - - {
+            source: 'rubberduck_rpg_sfx:stones_02.ogg',
+            cut: [50, 900],
+            rate: 0.7,
+            fade_ms: [40, 250],
+          }
+        - {
+            source: 'artisticdude_rpg_sound_pack:RPG Sound Pack/NPC/giant/giant2.wav',
+            rate: 0.78,
+            at_ms: 80,
+            gain_db: -2,
+            fade_ms: [40, 200],
+          }
+      - - { source: 'rubberduck_rpg_sfx:stones_01.ogg', rate: 0.7, fade_ms: [10, 200] }
+        - {
+            source: 'rubberduck_creature_sfx:bug_04.ogg',
+            rate: 0.42,
+            at_ms: 60,
+            gain_db: -1,
+            fade_ms: [10, 200],
+          }
+        - {
+            source: 'rubberduck_creature_sfx_2:roar_05.ogg',
+            rate: 0.8,
+            at_ms: 120,
+            gain_db: -7,
+            fade_ms: [80, 300],
+          }
+    strong_fall:
+      - - {
+            source: 'artisticdude_rpg_sound_pack:RPG Sound Pack/NPC/giant/giant5.wav',
+            rate: 0.6,
+            above_hz: 200,
+            fade_ms: [10, 300],
+          }
+        - {
+            source: 'rubberduck_rpg_sfx:stones_03.ogg',
+            rate: 0.75,
+            at_ms: 350,
+            gain_db: -2,
+            fade_ms: [10, 400],
+          }
+      - - { source: 'rubberduck_creature_sfx:bug_04.ogg', rate: 0.36, fade_ms: [6, 350] }
+        - {
+            source: 'rubberduck_rpg_sfx:stones_01.ogg',
+            rate: 0.6,
+            at_ms: 400,
+            gain_db: -2,
+            fade_ms: [10, 350],
+          }
+  wasp:
+    notice:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/wasp.wav',
+            cut: [5000, 5650],
+            rate: 1.25,
+            above_hz: 200,
+            fade_ms: [50, 140],
+          },
+        ]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/wasp.wav',
+            cut: [2190, 2790],
+            rate: 1.36,
+            above_hz: 200,
+            fade_ms: [30, 160],
+          },
+        ]
+    hurt:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/wasp.wav',
+            cut: [5150, 5480],
+            rate: 1.62,
+            above_hz: 250,
+            fade_ms: [6, 90],
+          },
+        ]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/wasp.wav',
+            cut: [2280, 2600],
+            rate: 1.78,
+            above_hz: 250,
+            fade_ms: [6, 90],
+          },
+        ]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/wasp.wav',
+            cut: [5600, 5900],
+            rate: 1.5,
+            above_hz: 250,
+            fade_ms: [6, 120],
+          },
+        ]
+    fall:
+      - - {
+            source: 'ronnage_creatures:2026-12-26/wasp.wav',
+            cut: [5000, 5350],
+            rate: 1.3,
+            above_hz: 200,
+            fade_ms: [8, 120],
+          }
+        - {
+            source: 'ronnage_creatures:2026-12-26/wasp.wav',
+            cut: [5300, 5600],
+            rate: 1.05,
+            at_ms: 190,
+            gain_db: -2,
+            above_hz: 180,
+            fade_ms: [80, 120],
+          }
+        - {
+            source: 'ronnage_creatures:2026-12-26/wasp.wav',
+            cut: [5500, 5900],
+            rate: 0.8,
+            at_ms: 400,
+            gain_db: -5,
+            above_hz: 150,
+            fade_ms: [100, 380],
+          }
+      - - {
+            source: 'ronnage_creatures:2026-12-26/wasp.wav',
+            cut: [2190, 2560],
+            rate: 1.45,
+            above_hz: 200,
+            fade_ms: [8, 110],
+          }
+        - {
+            source: 'ronnage_creatures:2026-12-26/wasp.wav',
+            cut: [2300, 2660],
+            rate: 1.15,
+            at_ms: 150,
+            gain_db: -2,
+            above_hz: 200,
+            fade_ms: [100, 130],
+          }
+        - {
+            source: 'ronnage_creatures:2026-12-26/wasp.wav',
+            cut: [2350, 2780],
+            rate: 0.85,
+            at_ms: 330,
+            gain_db: -5,
+            above_hz: 150,
+            fade_ms: [130, 340],
+          }
+    calm:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/wasp.wav',
+            cut: [5000, 6100],
+            above_hz: 150,
+            fade_ms: [450, 500],
+          },
+        ]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/wasp.wav',
+            cut: [5000, 6000],
+            rate: 1.1,
+            above_hz: 150,
+            fade_ms: [300, 550],
+          },
+        ]
+    strong_notice:
+      - - {
+            source: 'ronnage_creatures:2026-12-26/wasp.wav',
+            cut: [5000, 6100],
+            rate: 0.82,
+            above_hz: 130,
+            fade_ms: [60, 300],
+          }
+        - {
+            source: 'ronnage_creatures:2026-12-26/wasp.wav',
+            cut: [5000, 6050],
+            rate: 0.86,
+            gain_db: -3,
+            above_hz: 130,
+            fade_ms: [60, 300],
+          }
+      - - {
+            source: 'ronnage_creatures:2026-12-26/wasp.wav',
+            cut: [2190, 2790],
+            rate: 0.92,
+            above_hz: 130,
+            fade_ms: [30, 200],
+          }
+        - {
+            source: 'ronnage_creatures:2026-12-26/wasp.wav',
+            cut: [5000, 5900],
+            rate: 0.8,
+            at_ms: 350,
+            above_hz: 130,
+            fade_ms: [100, 300],
+          }
+    strong_fall:
+      - - {
+            source: 'ronnage_creatures:2026-12-26/wasp.wav',
+            cut: [5000, 5500],
+            rate: 0.95,
+            above_hz: 150,
+            fade_ms: [8, 150],
+          }
+        - {
+            source: 'ronnage_creatures:2026-12-26/wasp.wav',
+            cut: [5300, 5800],
+            rate: 0.76,
+            at_ms: 400,
+            gain_db: -1,
+            above_hz: 130,
+            fade_ms: [120, 150],
+          }
+        - {
+            source: 'ronnage_creatures:2026-12-26/wasp.wav',
+            cut: [5500, 6050],
+            rate: 0.58,
+            at_ms: 880,
+            gain_db: -4,
+            above_hz: 110,
+            fade_ms: [150, 700],
+          }
+      - - {
+            source: 'ronnage_creatures:2026-12-26/wasp.wav',
+            cut: [2190, 2790],
+            rate: 0.8,
+            above_hz: 130,
+            fade_ms: [8, 200],
+          }
+        - {
+            source: 'ronnage_creatures:2026-12-26/wasp.wav',
+            cut: [5400, 6050],
+            rate: 0.6,
+            at_ms: 600,
+            gain_db: -3,
+            above_hz: 110,
+            fade_ms: [150, 800],
+          }
+  critter:
+    notice:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/critter.wav',
+            cut: [1190, 1520],
+            rate: 0.95,
+            fade_ms: [4, 60],
+          },
+        ]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/critter.wav',
+            cut: [2580, 3040],
+            fade_ms: [4, 80],
+          },
+        ]
+    hurt:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/critter.wav',
+            cut: [1200, 1400],
+            rate: 1.12,
+            fade_ms: [3, 60],
+          },
+        ]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/critter.wav',
+            cut: [2620, 2850],
+            rate: 1.08,
+            fade_ms: [3, 70],
+          },
+        ]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/critter.wav',
+            cut: [4090, 4350],
+            rate: 1.08,
+            fade_ms: [3, 70],
+          },
+        ]
+    fall:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/critter.wav',
+            cut: [4080, 4740],
+            rate: 0.86,
+            fade_ms: [4, 200],
+          },
+        ]
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/critter.wav',
+            cut: [2580, 3040],
+            rate: 0.8,
+            fade_ms: [4, 180],
+          },
+        ]
+    calm:
+      - [
+          {
+            source: 'ronnage_creatures:2026-12-26/critter.wav',
+            cut: [5220, 5640],
+            rate: 0.95,
+            fade_ms: [6, 60],
+          },
+        ]
+      - - {
+            source: 'ronnage_creatures:2026-12-26/critter.wav',
+            cut: [5430, 5640],
+            rate: 0.92,
+            fade_ms: [6, 50],
+          }
+        - {
+            source: 'ronnage_creatures:2026-12-26/critter.wav',
+            cut: [5220, 5360],
+            rate: 0.9,
+            at_ms: 330,
+            fade_ms: [6, 40],
+          }

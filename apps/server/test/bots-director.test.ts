@@ -418,6 +418,15 @@ describe('starting again', () => {
     expect(session.ok && session.session.characterId).toBe(fresh[1]);
   });
 
+  it('waits for no further call of the service after one in the same millisecond', async () => {
+    call();
+    meanwhile = () => (nowMs += 100);
+    const reset = director.reset();
+    expect(call().plan.mode).toBe('off');
+    expect(await reset).toEqual({ ok: true, count: 3 });
+    expect(paused).toBe(0);
+  });
+
   it('changes nothing when somebody stays in the world, or the database is away', async () => {
     const before = await ids();
     present.add(before[2]!);

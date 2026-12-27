@@ -160,13 +160,35 @@ v `effects.yaml`. Na zemi leží po bodech asi 0,7 m od sebe, síť 5 × 5 výš
 - **Změřeno** (1373 × 889, `medium`, Mac mini M4, deset bojujících, šest ploch naráz včetně kruhu 12 m): 6 volání, asi 0,2 ms grafiky za všechny (desetkrát
   přes sebe, aby to bylo vidět), 0,015 ms výpočtu na snímek.
 
+### Kůra, hrouda a žár (V1)
+
+„Kam to udeří, tam je pak bezpečno.“ ([V1](../milestones/V1.md) §7, [ADR 0096](../adr/0096-the-blow-makes-the-ground-safe.md)). Vrstva `GroundMarksLayer` je dává dvěma vlastním kresbám, ostatní plochy o nich nevědí.
+
+| Co           | Soubor      | Jak se pozná bez barvy                                                                                                             |
+| ------------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| kůra         | `crusts.ts` | jediná plocha, která má výšku: tmavá deska z kamenných ker se studeným okrajem, stojí a nehýbe se. Svítí na ni slunce, vrhá stín   |
+| kůra taje    | `crusts.ts` | praskne ve třech krocích (`crackStep`): vlasové pukliny, mezery se žárem, volné kry; pokaždé klesne a z okraje ubude               |
+| hrouda       | `crusts.ts` | tatáž deska, která padá (0,45 s): malá, převrací se a **okraj dostane, až leží**. Co letí a svítí, by vypadalo jako rána           |
+| žár se blíží | `flood.ts`  | břeh světla se plíží od kraje a zavírá se kolem **všech kůr**, dorazí k nim přesně ve chvíli úderu. Tmavá zem je, kde je ještě čas |
+| žár          | `flood.ts`  | svítí všechno kromě kůr, nejjasnější tam, kde se jich dotýká. Když padá, vrací se k okraji                                         |
+
+- **Nic bezpečného nikdy nehoří:** po ráně, která nechala kůru, zůstane jen záblesk 0,16 s (`CRUSTED_MS`), ne spálená zem; teplá země snu během souboje zmizí.
+- Kreslené místo kůry nikde nepřesahuje to, které soudí server. Kdo na ní stojí, stojí na desce (`raised.ts`: `raisedAt` pro `players.ts` a `mobs.ts`), jinak by mu zakryla nohy a kruh.
+- Rána, která padá na kůru, leží nad ní celá (`OVER_CRUSTS_M`) a říká „Uhni!“ jako vždy.
+- Žár je jedna síť přes arénu a jedno volání, nejdál 20 m kolem postavy (`AROUND_M`). Kůra je jedno volání a jeden stín, nejvýš jich leží sedm (`MAX_CRUSTS` 8 v shaderu žáru). Na `low` chybí jen jemné
+  čáry. Žádné nové světlo; oba materiály mají `mustBeSeen` a kreslí se jednou za clonou.
+- Barvy jsou z `ground.safe` a `ground.patch`, rozměry desky a časy v souborech samých: patří k tvaru, který hlídá `layer.test.ts`.
+- **„Na kůru!“** (`FightWords` v `fights/dodge-word.ts`, `ronnage.crust.v1.<id postavy>`) platí pro první tři žáry postavy, i když pod ní kůra dojde uprostřed žáru. Žár nikdy neříká „Uhni!“, kdo stojí na kůře,
+  neslyší nic, a rána pod nohama má přednost. Štít, který vezme celou ránu, slovo nezakryje: žár trvá déle než on.
+- Praskliny jsou slyšet (`step`, `shield_knock`, `stones_land`), hrouda při dopadu (`stones_land`). Klient tání **nepočítá**, jen kreslí, co řekl server (`crust.carriesMs`).
+
 ## Mělčiny (P2 až P5)
 
 Voda není oheň: `word_*` je studená zeleň a bílá pěna, `vigil_*` bledé světlo lampy a sůl, sudy se rozpadnou na prkna, klepeto hází písek. Všechno jsou jen řádky `effects.yaml` a `audio.yaml`, zůstávají tři volání. Obraz kraje [client-shoals.md](client-shoals.md).
 
 ## Testy
 
-`render/ground-marks/layer.test.ts` (síť drží celý tvar, okraj pod nohama, past, dohasínání, barva strážce), scéna `client-fights`.
+`render/ground-marks/layer.test.ts` (síť drží celý tvar, okraj pod nohama, past, dohasínání, barva strážce, kůra, hrouda a břeh žáru), `fights/*.test.ts`, scény `client-fights` a `client-dream`. Pohledem `dream=` v [režimu fotografie](client-photo-mode.md).
 
 `render/fx/pool.test.ts`, `fx-stage.test.ts` (tři volání, tisíc efektů nic nenechá, skrytá karta, kvalita, omezený pohyb, lampy, uvolnění),
 `action-effects.test.ts` (co se kdy zahraje), `features/effects/feature.test.ts`, `tools/content-build/src/effects.test.ts` (nad skutečným YAML).

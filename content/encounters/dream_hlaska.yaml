@@ -1,0 +1,37 @@
+# V1 „První sen“ (ADR 0096, docs/milestones/V1.md): the dream beside the stone U Hlásky, everybody's own. Blow after blow leaves a crust, then the
+# glow rises and the crusts are the only islands. It sleeps: only staff may wake it. The place is free ground, 77 m from the nearest creature that
+# strikes. Bands: sim-runner dreams.test.ts, change numbers here, never the bands there.
+id: encounter.dream_hlaska
+name_key: encounter.dream_hlaska.name
+zone: zone.greenhollow
+mob: mob.dream_hlaska
+arena: { center: { x: 817, z: 776 }, radius: 13 }
+spawn: { at: { x: 817, z: 772 }, face: { x: 817, z: 776 } }
+object: { model: warm_ground, at: { x: 817, z: 776 }, use_radius_m: 3 }
+asleep: true
+prelude_s: 4
+phases:
+  - id: dozes
+    name_key: encounter.dream_hlaska.phase.dozes
+    until_hp: 0.6
+    every_s: 7
+    moves:
+      [
+        { skills: [skill.dream_fall, skill.dream_fall], gap_s: 0.4 },
+        { skills: [skill.dream_fall] },
+        { skills: [skill.dream_glow] },
+      ]
+  # The glow outlasts a crust: a second one is needed.
+  - id: turns
+    name_key: encounter.dream_hlaska.phase.turns
+    until_hp: 0
+    every_s: 7
+    moves:
+      [
+        { skills: [skill.dream_fall, skill.dream_fall], gap_s: 0.4 },
+        { skills: [skill.dream_fall] },
+        { skills: [skill.dream_glow_long] },
+      ]
+limit_s: 420
+absent_s: 20
+max_running: 8

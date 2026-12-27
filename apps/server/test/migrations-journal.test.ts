@@ -8,7 +8,13 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { EVENT_KINDS, SKILL_PROTOCOL_LIMITS } from '@ronnage/protocol';
+import {
+  BUCKLE_WIRE_LIMITS,
+  EQUIP_SLOTS,
+  EVENT_KINDS,
+  INVENTORY_REASONS,
+  SKILL_PROTOCOL_LIMITS,
+} from '@ronnage/protocol';
 import { FIRST_SKILLS } from '@ronnage/shared';
 import { describe, expect, it } from 'vitest';
 
@@ -68,6 +74,8 @@ describe('drizzle migration journal', () => {
       '0021_r3_answers',
       // P1: `character_discovery.kind` takes `find`.
       '0022_p1_tide_finds',
+      // V3: character_buckle, ledger reason `temper`.
+      '0023_v3_buckles',
     ]);
     // The local P1.2/M5 dev databases recorded 0008 with this `created_at`: 0009 must be later.
     expect(journal.entries[9]!.when).toBeGreaterThan(1797886772477);
@@ -96,9 +104,37 @@ describe('drizzle migration journal', () => {
       'public.item_chest',
       // R2.3
       'public.event_chain',
+      // V3
+      'public.character_buckle',
     ]) {
       expect(last.tables).toHaveProperty([table]);
     }
+  });
+
+  it('has every table counted by the restore test of the backups, or a reason why not', () => {
+    const script = readFileSync(
+      fileURLToPath(new URL('../../../ops/backup/restore-test.sh', import.meta.url)),
+      'utf8',
+    );
+    const counted = /^TABLES='([^']+)'$/m.exec(script)![1]!.split(' ');
+    // Queues, notes that expire and what the operators keep: no player loses anything he has with them.
+    const others = [
+      'public.account_block',
+      'public.account_sanction',
+      'public.event_request',
+      'public.gm_audit',
+      'public.loot_claim',
+      'public.maintenance_window',
+      'public.player_report',
+      'public.telemetry_heat',
+    ];
+    expect(new Set(counted).size).toBe(counted.length);
+    expect([...counted, ...others].sort()).toEqual(
+      [
+        'drizzle.__drizzle_migrations',
+        ...Object.keys(snapshot(journal.entries.length - 1).tables),
+      ].sort(),
+    );
   });
 
   it('0008 only creates objects IF NOT EXISTS (it re-runs on the local P1.2 dev database)', () => {
@@ -193,6 +229,25 @@ describe('drizzle migration journal', () => {
       'ALTER TABLE "event_run" ADD COLUMN "step" text',
       `ALTER TABLE "event_run" ADD CONSTRAINT "event_run_kind_ck" CHECK ("event_run"."kind" in (${EVENT_KINDS.map((kind) => `'${kind}'`).join(', ')}))`,
     ]);
+  });
+
+  it('0023 adds a table and one ledger reason and never checks the old ledger again (V3)', () => {
+    const sql = readFileSync(`${DIR}/0023_v3_buckles.sql`, 'utf8');
+    const statements = sql
+      .replace(/^--.*$/gm, '')
+      .split(/;(?:--> statement-breakpoint)?/)
+      .map((statement) => statement.trim())
+      .filter((statement) => statement !== '');
+    expect(statements).toHaveLength(4);
+    expect(statements[0]).toMatch(/^CREATE TABLE "character_buckle" \(/);
+    expect(statements[0]).toContain('PRIMARY KEY("character_id","slot")');
+    expect(statements[0]).toContain(`between 1 and ${BUCKLE_WIRE_LIMITS.maxSteps})`);
+    expect(statements[0]).toContain(`in (${EQUIP_SLOTS.map((slot) => `'${slot}'`).join(', ')})`);
+    expect(statements[1]).toBe('ALTER TABLE "item_ledger" DROP CONSTRAINT "item_ledger_reason_ck"');
+    expect(statements[2]).toMatch(/^ALTER TABLE "character_buckle" ADD CONSTRAINT .* FOREIGN KEY/);
+    expect(statements[3]).toBe(
+      `ALTER TABLE "item_ledger" ADD CONSTRAINT "item_ledger_reason_ck" CHECK ("item_ledger"."reason" in (${INVENTORY_REASONS.map((reason) => `'${reason}'`).join(', ')})) NOT VALID`,
+    );
   });
 
   it('0015 only adds the two quest tables (M6.1)', () => {

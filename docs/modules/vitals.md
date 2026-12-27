@@ -308,7 +308,7 @@ Testy: `skills/fights.test.ts`.
 - **`registerDamageFactor(world, (target) => number)`** (`factor.ts`): modul nad `vitals` řekne ze svého `subscribe`, čím se rána do tohoto cíle násobí. Víc důvodů se násobí mezi sebou, na ničem nezáleží pořadí a nikdo netahá náhodu.
 - **`takenDamage(ctx, entity, amount)`** = `exposedDamage` a pak tyto důvody: celé číslo, žádná rána se nezmění na 0. Ptají se jí `lethalHit` (údery, dovednosti, plochy) a tik jedu, tedy každý, kdo ránu hlásí **před** `applyDamage`. Samo `applyDamage` už nic nedělí:
   číslo nad hlavou, podíl na kořisti, body události i zásluha jsou tak vždy to, co se opravdu vzalo. Kdo přidá další zdroj ran do tvorů, zeptá se jí také.
-- Jediný důvod dnes dává `progression` (`fighters.ts`, `mob.fighters`): ÷ `fightersFactorOf(…)`. Počítá se hráč (ne bot), který tvora zranil v posledních `within_s`, žije a je do `within_m`; nejsilnější je zdarma, každý další přidá podíl podle úrovně, nejvýš `max`
+- Jediný důvod dnes dává `progression` (`fighters.ts`, `mob.fighters`): ÷ `fightersFactorOf(…)`. Počítá se hráč (ne bot), který tvora zranil v posledních `within_s`, žije, je do `within_m` a za tu dobu udělal aspoň `fair_share` (u Pana domácího 0,4) poškození toho, kdo ho dělá nejvíc (cizí, kdo si jen občas sekne, tak souboj nikomu neztíží); nejsilnější je zdarma, každý další přidá podíl podle úrovně, nejvýš `max`
   lidí. Paměť je komponenta `progression.fighters` na tvorovi a zmizí s ním. První rána nového spolubojovníka se ještě nepočítá.
 
 Test `progression/fighters.test.ts`.

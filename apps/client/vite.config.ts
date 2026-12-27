@@ -93,7 +93,12 @@ interface ClientBundleView {
    * M4.5: `balance.ui.con_bands` (world guide); M5: `inventory`, `currency`, rarity colours;
    * M7: `balance.skills` (skill catalog).
    */
-  balance?: { ui?: unknown; inventory?: unknown; skills?: unknown };
+  balance?: {
+    ui?: unknown;
+    inventory?: unknown;
+    skills?: unknown;
+    buckles?: { enabled?: boolean };
+  };
   /** M5: item templates (item catalog). */
   items?: Record<string, unknown>;
   /** M7: skills (content/skills/*.yaml), validated by content-build. */
@@ -435,6 +440,10 @@ export default defineConfig(({ mode }) => {
       // P3: lamps and tidal creatures of the zones ({} without any).
       __SHOAL_GUIDE__: JSON.stringify(
         shoalGuideOf(bundle as unknown as Parameters<typeof shoalGuideOf>[0]),
+      ),
+      // V3: prices and numbers of the buckles, null while they are asleep (`activeBuckles` of @ronnage/shared cannot be loaded here).
+      __BUCKLE_RULES__: JSON.stringify(
+        bundle.balance?.buckles?.enabled ? bundle.balance.buckles : null,
       ),
       __GEAR_SETS__: JSON.stringify(bundle.sets ?? []),
       // R3: the answers of every class and the buttons they change (null without any).

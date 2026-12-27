@@ -43,15 +43,18 @@ import { CastPlate } from './cast-plate';
 import { sharedAssetRegistry, type AssetRegistry } from './assets/asset-registry';
 import { renderCatalog, type RenderCatalog } from './assets/catalog';
 import { CreatureFigure } from './figures/creature-figure';
+import { DreamFigure } from './figures/dream-figure';
 import { emberOf } from './figures/ember-state';
 import { beatenBy, forgetBeaten, setRunningAt } from './figures/free-ground';
 import type { MobBody } from './figures/mob-body';
+import { dreamOf } from './figures/mob-dream';
 import { mobPersonOf } from './figures/mob-person';
 import { mobTenantOf } from './figures/mob-tenant';
 import { STONE_MODEL, StoneBody } from './figures/stone-body';
 import { TenantFigure } from './figures/tenant-figure';
 import { PersonMobFigure } from './figures/person-mob-figure';
 import type { Body } from './fx/fx-stage';
+import { raisedAt } from './ground-marks/raised';
 import { InterpolationBuffer } from './interpolation';
 import { WorldLabel } from './label-layer';
 import type { NameplateRef, OwnedNameplateRef } from './nameplate-declutter';
@@ -486,7 +489,7 @@ export class MobFigures {
         moving = pose.moving && !figure.last.dead;
         figure.heading = lerpAngle(figure.heading, pose.heading, turn);
       }
-      figure.y = heightAt(figure.x, figure.z);
+      figure.y = heightAt(figure.x, figure.z) + raisedAt(this.scene, figure.x, figure.z);
       figure.root.position.set(figure.x, figure.y, figure.z);
       this.fadeIns.apply(id, figure.root, figure.nameplate, nowMs); // M6.2 fade-in
       figure.root.rotation.y = figure.heading;
@@ -546,6 +549,9 @@ export class MobFigures {
     // P4: the stone stands there anyway.
     if (model === STONE_MODEL) return new StoneBody();
     const options = { registry, catalog, models };
+    // V1: cinder with the glow in its seams.
+    const dream = dreamOf(templateId);
+    if (dream) return new DreamFigure(model, safeColor(color), { ...options, look: dream, id });
     const tenant = mobTenantOf(catalog, templateId);
     if (!tenant?.roof) return new CreatureFigure(model, safeColor(color), options);
     return new TenantFigure(model, safeColor(color), {
@@ -553,6 +559,15 @@ export class MobFigures {
       roof: roofOf(tenant.roof, id),
       risesAtMs: () => emberOf(id).risesAtMs,
     });
+  }
+
+  /** One that waits out of sight until the state has it (`expected-bodies.ts`): a person or (V1) a dream, null = nobody has to wait for this one. */
+  expectedOf(templateId: string): MobBody | null {
+    const look = dreamOf(templateId);
+    if (!look) return this.personOf(templateId);
+    if (!look.body) return null;
+    const { catalog, models, registry } = this;
+    return new DreamFigure(look.body.model, look.body.color, { registry, catalog, models, look });
   }
 
   /** The body of a creature that is a person, null = this one is none; without `id` one that waits out of sight (`expected-bodies.ts`). */

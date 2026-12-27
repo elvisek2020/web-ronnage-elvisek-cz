@@ -195,24 +195,56 @@ it('says when a cast is broken and when nothing breaks it', () => {
 });
 
 it('„Uhni!“ stands while he is inside an announced attack, never on burning ground or when he is dead', () => {
-  const dodge = () => {
+  const word = () => {
     part.frame!(now);
-    return fights.dodge();
+    return fights.word();
   };
   say('ground_mark', { ...MARK, hazard: 'ember' });
-  expect(dodge()).toBe(false);
+  expect(word()).toBeNull();
   say('ground_mark', MARK);
-  expect(dodge()).toBe(true);
+  expect(word()).toBe('dodge');
   at.x = 6;
-  expect(dodge()).toBe(false);
+  expect(word()).toBeNull();
   at.x = 3;
-  expect(dodge()).toBe(true);
+  expect(word()).toBe('dodge');
   me.dead = true;
-  expect(dodge()).toBe(false);
+  expect(word()).toBeNull();
   me.dead = false;
   expect(kept.get('ronnage.dodge.v1.a')).toBe('1');
   part.selfReady!();
-  expect(fights.dodge()).toBe(false);
+  expect(fights.word()).toBeNull();
+});
+
+it('V1: a melting crust is heard in three steps, a clod when it lies, and no other crust says anything', () => {
+  const crust = (id: number, over: Partial<GroundMarkMessage> = {}) =>
+    say('ground_mark', {
+      ...{ ...MARK, id, skillId: 'skill.fall', shape: { kind: 'circle', r: 3 } },
+      ...{ remainingMs: 45_000, totalMs: 45_000, crust: {}, ...over },
+    });
+  const frame = (atMs: number) => {
+    now = atMs;
+    part.frame!(now);
+    return heard();
+  };
+  crust(1);
+  expect(frame(1100)).toEqual([]);
+  crust(1, { remainingMs: 3000, totalMs: 3000, crust: { carriesMs: 3000 } });
+  expect(frame(1200)).toEqual(['step']);
+  expect(frame(2000)).toEqual([]);
+  expect(frame(2200)).toEqual(['shield_knock']);
+  // Told once more after a lost connection it goes on where it was.
+  crust(1, { remainingMs: 1700, totalMs: 3000, crust: { carriesMs: 1700 } });
+  expect(frame(2300)).toEqual([]);
+  expect(frame(3300)).toEqual(['stones_land']);
+  say('ground_mark_end', { id: 1, result: 'over' });
+  expect(heard()).toEqual([]);
+  crust(2, { remainingMs: 7400, totalMs: 7400, crust: { clod: true } });
+  expect(frame(3400)).toEqual([]);
+  expect(frame(3900)).toEqual(['stones_land']);
+  expect(frame(4000)).toEqual([]);
+  // Behind a hidden page: what was missed is old news.
+  crust(3, { remainingMs: 3000, totalMs: 3000, crust: { carriesMs: 3000 } });
+  expect(frame(6900)).toEqual([]);
 });
 
 it('R2.2: passes on who is suddenly elsewhere, until nobody listens any more', () => {

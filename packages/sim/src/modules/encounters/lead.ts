@@ -3,10 +3,12 @@
  * phases of the content. It strikes plainly whenever it does nothing else.
  */
 import type { Encounter, EncounterPhase, SkillGround } from '@ronnage/content-schema';
-import { createRng, type EntityId, type SimContext, type SystemDef } from '../../core';
+import { clodPlaces, type Crust, needsHop, wayToCrust } from '@ronnage/shared';
+import { createRng, type EntityId, type Rng, type SimContext, type SystemDef } from '../../core';
 import { autoAttackTargetOf, startAutoAttack } from '../combat';
 import { isStaggered } from '../effects';
-import { castingOf, SKILLS_ERRORS, useSkill } from '../skills';
+import { crustsOf } from '../hazards';
+import { castingOf, SKILLS_ERRORS, useSkill, type UseSkillOptions } from '../skills';
 import { isWalkable, navGridFor, Position } from '../spatial';
 import { removeMob } from '../spawn';
 import { Dead, Faction, Health, holdRegen, joinFaction } from '../vitals';
@@ -17,6 +19,8 @@ import { ENCOUNTERS_SYSTEMS } from './types';
 
 /** Places tried for the middle of a ring before it is left out this time. */
 const NEAR_TRIES = 24;
+/** V1: directions tried for the clods of a flood before it is left out this time. */
+const CLOD_TRIES = 8;
 
 const msOf = (seconds: number): number => Math.round(seconds * 1000);
 
@@ -42,9 +46,45 @@ function intervalMs(
   return busyMs + Math.max(0, msOf(every_s) - busyMs) * factor;
 }
 
+/** A stream of its own for this creature and tick, so nothing else changes its rolls. */
+const ownRng = ({ rng, clock }: SimContext, mob: EntityId): Rng =>
+  createRng(((rng.seed >>> 0) ^ Math.imul(clock.tick, 0x9e3779b1) ^ mob) >>> 0);
+
+/**
+ * V1: the clods that fall when a flood is announced: none, one or two (`clodPlaces`), again and again with another direction tried first.
+ * Only crusts he can walk to count, and a clod lies on open ground with all of it in the arena.
+ */
+function* clodsFor(
+  ctx: SimContext,
+  mob: EntityId,
+  encounter: Encounter,
+  { glow }: SkillGround,
+  from: { x: number; z: number },
+): Generator<readonly Crust[]> {
+  const rules = ctx.content.balance.marks?.crusts;
+  if (!glow || !rules) return;
+  const { center, radius } = encounter.arena;
+  const { clods } = rules;
+  const grid = navGridFor(ctx.content, encounter.zone);
+  const walkable = (x: number, z: number) => isWalkable(grid, x, z);
+  const isReached = (crust: Crust, maxM: number) =>
+    wayToCrust([crust], from, { walkable, maxM }) !== null;
+  const crusts = crustsOf(ctx.world, mob).filter((crust) => isReached(crust, 2 * radius));
+  const isFree = (x: number, z: number) =>
+    Math.hypot(x - center.x, z - center.z) <= radius - clods.r && walkable(x, z);
+  const rng = ownRng(ctx, mob);
+  for (let i = 0; i < CLOD_TRIES; i++) {
+    const options = { hop: needsHop(glow), isFree, turn: rng.next() };
+    const fallen = clodPlaces(from, crusts, clods, options);
+    yield fallen;
+    // Another direction changes nothing.
+    if (fallen.length === 0) return;
+  }
+}
+
 /**
  * Free places for the safe middle of a ring: whoever sees it has to go there (`inner` to `near_m` from the character), and the
- * whole of it lies in the arena, or it would lead out of the fight. A stream of its own, so nothing else changes its rolls.
+ * whole of it lies in the arena, or it would lead out of the fight.
  */
 function* placesNear(
   ctx: SimContext,
@@ -55,8 +95,7 @@ function* placesNear(
 ): Generator<{ x: number; z: number }> {
   const inner = shape.kind === 'ring' ? shape.inner : 0;
   const grid = navGridFor(ctx.content, encounter.zone);
-  const seed = (ctx.rng.seed >>> 0) ^ Math.imul(ctx.clock.tick, 0x9e3779b1) ^ mob;
-  const rng = createRng(seed >>> 0);
+  const rng = ownRng(ctx, mob);
   const { center, radius } = encounter.arena;
   for (let i = 0; i < NEAR_TRIES; i++) {
     const angle = rng.float(0, 2 * Math.PI);
@@ -77,15 +116,21 @@ function use(
 ): 'used' | 'skip' | 'wait' {
   const { world, content } = ctx;
   const { ground } = content.skills[skillId] ?? {};
-  const cast = (near?: { x: number; z: number }) => {
-    const options = { targetId: fighter, led: true as const, ...(near ? { near } : {}) };
-    const result = useSkill(ctx, mob, skillId, options);
+  const cast = (chosen: Pick<UseSkillOptions, 'near' | 'clods'> = {}) => {
+    const result = useSkill(ctx, mob, skillId, { targetId: fighter, led: true, ...chosen });
     if (result.ok) return 'used';
     return result.reason === SKILLS_ERRORS.no_way_out ? 'skip' : 'wait';
   };
-  if (ground?.at !== 'near') return cast();
-  for (const near of placesNear(ctx, mob, encounter, ground, world.require(fighter, Position))) {
-    const answer = cast(near);
+  const places = function* () {
+    const at = world.require(fighter, Position);
+    if (ground?.at === 'near') {
+      for (const near of placesNear(ctx, mob, encounter, ground, at)) yield { near };
+    } else if (ground?.glow) {
+      for (const clods of clodsFor(ctx, mob, encounter, ground, at)) yield { clods };
+    } else yield {};
+  };
+  for (const chosen of places()) {
+    const answer = cast(chosen);
     if (answer !== 'skip') return answer;
   }
   return 'skip';

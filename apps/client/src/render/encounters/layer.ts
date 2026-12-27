@@ -30,11 +30,12 @@ import { CABIN_TOP_M, CabinInSand } from './cabin';
 import { ArenaHem, BowlFire } from './flames';
 import { pebbleRing } from './pebbles';
 import { Shimmer, type Shimmering } from './shimmer';
+import { WARM_PLATE_M, WarmGround } from './warm-ground';
 import { WordWater } from './word-water';
 
 /**
  * `low` = the old fire, nothing to do; `calling` = it wants this character; `empty` = the fire is out there in the shape of somebody;
- * `quiet` = it was let go.
+ * `quiet` = it was let go. V1, warm ground: `low` = nothing of it is there, for nobody but staff may wake it.
  */
 export type BowlLook = 'low' | 'calling' | 'empty' | 'quiet';
 
@@ -113,6 +114,13 @@ interface Shoal extends Thing {
   readonly plateM: number;
 }
 
+/** V1: the warm place where something dreams. */
+interface Dream extends Thing {
+  readonly ground: WarmGround;
+}
+/** How much of the warm ground is there. In the fight none: its warmth got up, and cracks that glow are what a crust has when it gives way. */
+const WARMTH: Readonly<Record<BowlLook, number>> = { low: 0, calling: 1, empty: 0, quiet: 0 };
+
 interface Bowl extends Thing {
   readonly mesh: Mesh<BufferGeometry, MeshLambertMaterial>;
   readonly fire: BowlFire;
@@ -145,6 +153,7 @@ export class EncounterStage implements WorldLayer {
   private geometry: BufferGeometry | null = null;
   private bowls: Bowl[] = [];
   private shoals: Shoal[] = [];
+  private dreams: Dream[] = [];
   private water: WordWater | null = null;
   private pebbles: Mesh | null = null;
   private comes = false;
@@ -201,6 +210,11 @@ export class EncounterStage implements WorldLayer {
         const plateM = cabin ? CABIN_TOP_M + 0.5 : STONE_PLATE_M;
         this.shoals.push({ guide, index, cabin, plateM, look: 'low', y: 0 });
       }
+      if (kind === 'dream') {
+        const ground = new WarmGround(guide.object.x, guide.object.z);
+        this.group.add(...ground.meshes);
+        this.dreams.push({ guide, index, ground, look: 'low', y: 0 });
+      }
       if (kind !== 'fire') continue;
       this.geometry ??= questModelGeometry('keepers_bowl');
       const mesh = new Mesh(this.geometry, this.look.material);
@@ -220,7 +234,7 @@ export class EncounterStage implements WorldLayer {
 
   /** `now` = it was so before the character came. */
   setBowl(id: string, look: BowlLook, now: boolean): void {
-    const bowl = [...this.bowls, ...this.shoals].find(({ guide }) => guide.id === id);
+    const bowl = this.things.find(({ guide }) => guide.id === id);
     if (!bowl) return;
     if (bowl.look !== look) {
       bowl.look = look;
@@ -237,7 +251,9 @@ export class EncounterStage implements WorldLayer {
     const fight = this.arenas.find((guide) => guide.id === id);
     const arena = fight?.arena;
     // R3: no fire burns round the own shadow, the hem is the calm one of the stones.
-    this.hemCalm = fight !== undefined && fight.object.model !== 'fire_bowl';
+    // V1: a dream is a fire like the one of the bowl; turquoise is where one is safe, and the hem is where the fight ends.
+    const kind = fight && fightKindOf(fight);
+    this.hemCalm = kind !== undefined && kind !== 'fire' && kind !== 'dream';
     const changed = this.hemOn !== (arena !== undefined) || this.heat !== heat;
     this.hemOn = arena !== undefined;
     this.heat = heat;
@@ -293,6 +309,12 @@ export class EncounterStage implements WorldLayer {
     }
     for (const bowl of this.bowls) this.burn(bowl, focus, now ? Infinity : dtS, gain);
     this.showShoals({ dtS, focus, heightAt, nowMs, self });
+    for (const { ground, guide, look } of this.dreams) {
+      const { x, z } = guide.object;
+      const near = Math.hypot(x - focus.x, z - focus.z) <= VIEW_M;
+      // Its breath is that of the mountain, so it goes by the same clock.
+      ground.update(WARMTH[look], near, nowMs / 1000, dtS, now);
+    }
     this.showHem(dtS, gain, self, heightAt);
     this.shine(dtS, gain, heightAt);
     this.showPlate(self, keyText);
@@ -327,6 +349,11 @@ export class EncounterStage implements WorldLayer {
     this.group.removeFromParent();
   }
 
+  /** Whatever one begins a fight at, but the lamp. */
+  private get things(): readonly Thing[] {
+    return [...this.bowls, ...this.shoals, ...this.dreams];
+  }
+
   // --- parts -------------------------------------------------------------------------------------
 
   private clear(): void {
@@ -338,6 +365,8 @@ export class EncounterStage implements WorldLayer {
     this.bowls = [];
     for (const { cabin } of this.shoals) cabin?.dispose();
     this.shoals = [];
+    for (const { ground } of this.dreams) ground.dispose();
+    this.dreams = [];
     this.water?.dispose();
     this.water = null;
     this.dropPebbles();
@@ -438,6 +467,7 @@ export class EncounterStage implements WorldLayer {
       shoal.y = heightAt(shoal.guide.object.x, shoal.guide.object.z);
       shoal.cabin?.place(shoal.y);
     }
+    for (const dream of this.dreams) dream.y = dream.ground.place(heightAt);
     for (const bowl of this.bowls) {
       const { x, z } = bowl.guide.object;
       bowl.y = heightAt(x, z);
@@ -549,7 +579,7 @@ export class EncounterStage implements WorldLayer {
   }
 
   private callingNear(self: LayerFrame['self']): Thing | undefined {
-    return [...this.bowls, ...this.shoals].find(
+    return this.things.find(
       ({ guide: { object }, look }) =>
         look === 'calling' &&
         self !== null &&
@@ -559,13 +589,11 @@ export class EncounterStage implements WorldLayer {
 
   private callingAt(pickId: number): Thing | undefined {
     const index = PICK_IDS.encounter.indexOf(pickId);
-    return [...this.bowls, ...this.shoals].find(
-      (thing) => thing.index === index && thing.look === 'calling',
-    );
+    return this.things.find((thing) => thing.index === index && thing.look === 'calling');
   }
 
   private *candidates(): Iterable<PickCandidate> {
-    for (const { guide, index, look, y } of [...this.bowls, ...this.shoals]) {
+    for (const { guide, index, look, y } of this.things) {
       if (look !== 'calling') continue;
       const { x, z } = guide.object;
       for (let i = 0; i < PICK.parts; i += 1) {
@@ -588,7 +616,10 @@ export class EncounterStage implements WorldLayer {
     const { guide, index, y } = best;
     const key = this.options.atHand() === index ? keyText() : null;
     const { x, z } = guide.object;
-    const highM = this.shoals.find((one) => one === best)?.plateM ?? BOWL_RIM_M + 1.5;
+    const isDream = this.dreams.some((one) => one === best);
+    const highM = isDream
+      ? WARM_PLATE_M
+      : (this.shoals.find((one) => one === best)?.plateM ?? BOWL_RIM_M + 1.5);
     this.plate.show({ index, x, y: y + highM, z }, key, best === under, this.options.label(guide));
   }
 }

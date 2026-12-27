@@ -24,8 +24,9 @@ import {
   type LedgerEntry,
   parseSlotKey,
   recordedLedgerEntries,
+  temperedBuckles,
 } from '@ronnage/shared';
-import { applyMutation, chestInputError } from '../inventory/chest-move';
+import { applyMutation, buckleInputError, chestInputError } from '../inventory/chest-move';
 import type {
   CharacterChests,
   CommitFailure,
@@ -81,6 +82,7 @@ function cloneSnapshot(snapshot: InventorySnapshot): InventorySnapshot {
     revision: snapshot.revision,
     currency: snapshot.currency,
     items: cloneItems(snapshot.items),
+    ...(snapshot.buckles && { buckles: { ...snapshot.buckles } }),
   };
 }
 
@@ -201,7 +203,7 @@ export function createMemoryInventoryRepository(
             // A kit that no longer fits is skipped (the flag is set anyway, like the Drizzle
             // repository), so a broken kit can never block the character.
             if (result.ok) {
-              entry.snapshot = result.snapshot;
+              entry.snapshot = { ...result.snapshot, buckles: entry.snapshot.buckles };
               appendLedger(result.ledger, {
                 txId: randomUUID(),
                 characterId,
@@ -217,7 +219,7 @@ export function createMemoryInventoryRepository(
     },
 
     apply(input: InventoryMutationInput): Promise<InventoryApplyResult> {
-      const wrong = chestInputError(input);
+      const wrong = chestInputError(input) ?? buckleInputError(input);
       if (wrong !== null) {
         return Promise.resolve({ ok: false, reason: 'invalid_state', detail: wrong });
       }
@@ -260,6 +262,17 @@ export function createMemoryInventoryRepository(
             detail: `op ${result.opIndex}: ${result.detail}`,
           };
         }
+        // V3: like the row the Drizzle repository writes in the same transaction.
+        const { buckle } = input;
+        const { buckles: before } = entry.snapshot;
+        const buckles = buckle ? temperedBuckles(before, buckle) : before;
+        if (buckles === null) {
+          return {
+            ok: false,
+            reason: 'invalid_state',
+            detail: `buckle ${buckle?.slot}: ${buckle?.step} is not the next step`,
+          };
+        }
         const txId = randomUUID();
         if (input.lootKey !== undefined) lootKeys.add(input.lootKey);
         if (quest) {
@@ -273,7 +286,7 @@ export function createMemoryInventoryRepository(
           quests.active.get(input.characterId)?.delete(questId);
         }
         if (input.answer !== undefined) quests.answered?.(input.characterId, input.answer);
-        entry.snapshot = result.bag;
+        entry.snapshot = { ...result.bag, buckles };
         characters.set(input.characterId, entry);
         if (chest && result.chest) Object.assign(chest, result.chest);
         appendLedger(result.ledger, {

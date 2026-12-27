@@ -23,6 +23,8 @@ export {
 } from './api';
 export {
   planApproach,
+  registerApproachHold,
+  type ApproachHold,
   type ApproachOptions,
   type ApproachPlan,
   type ApproachStep,

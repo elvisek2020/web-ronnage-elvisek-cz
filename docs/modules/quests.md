@@ -177,7 +177,7 @@ srážky za rozdíl úrovní, na stropu propadne jako u zabití, ale dokončení
 - V klientovi se suché body schovají na jednom místě (`QuestLogStore.setSea`, `withTide`): ve světě, na mapách, v kompasu i v cíli. Když je suchý každý, který zbývá, řekne to sledovaný úkol jednou větou (`GoalView.opensWithFlood`, `ui.quests_tide.opens_with_flood`).
   Moře nikomu nic neposílá, proto se na něj `features/tide/quests.ts` dvakrát za vteřinu podívá (`lookAtSea`).
 - **Zakázka s `use`** patří dni: její použité body žijí v jejím postupu, takže s další zakázkou jsou zase volné.
-- **Lampy** (`zone.lamps`) nejsou úkol: `quest_use` je vezme bez deníku, viz [lamps.md](lamps.md).
+- **Lampy** (`zone.lamps`) nejsou úkol: `quest_use` je vezme bez deníku, viz [lamps.md](lamps.md). Kdo jen svítil, dostane poděkování, když tvor padne (`lamp-thanks.ts`, událost `quests.lamps_thanked`).
 
 ## Testy
 

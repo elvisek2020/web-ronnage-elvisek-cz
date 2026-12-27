@@ -10,7 +10,7 @@ import {
   type Item,
   type Zone,
 } from '@ronnage/content-schema';
-import { insideMark, type AnswerNow } from '@ronnage/shared';
+import type { AnswerNow } from '@ronnage/shared';
 import {
   BRANCHES_COMMANDS,
   type BranchLendPayload,
@@ -23,7 +23,6 @@ import {
   findPlayerEntity,
   GAME_MODULES,
   hasLineOfSight,
-  HazardPatch,
   HazardShelter,
   Health,
   INVENTORY_COMMANDS,
@@ -44,7 +43,7 @@ import {
 } from '@ronnage/sim';
 import { autoCommitInventory, createTestSimulation } from '@ronnage/sim/testing';
 import { holdsMark } from './answers-hands';
-import { ANSWER_MS, Dodger, hostileMarks } from './dodge';
+import { ANSWER_MS, burningPatches, Dodger, hostileMarks } from './dodge';
 import { buttonsOf, HANDS, nextButton, pressedOf } from './duel';
 import { GEAR_TIERS, tierSet, type GearTier } from './economy';
 import { createEncounterInvariants } from './encounter-invariants';
@@ -80,6 +79,8 @@ export interface GuardianOptions {
    * comes near; gold casts he breaks a little more often (design §9.5).
    */
   dodge: number;
+  /** V1: how long after the first crack under him he hops to the next crust (ms); absent = when his own is nearly gone. */
+  hopsAfterMs?: number;
   /** R3: the skill whose uses are counted (`GuardianFight.uses`). */
   countsUses?: string;
   /** Looks on, for a table by hand. */
@@ -177,7 +178,7 @@ export function guardianFight(options: GuardianOptions): GuardianFight {
     sim.enqueue({ type: BRANCHES_COMMANDS.lend, actor: null, payload: lent });
     sim.step();
   }
-  const payload = { id: encounter.id };
+  const payload = { id: encounter.id, ...(encounter.asleep ? { staff: true as const } : {}) };
   sim.enqueue({ type: ENCOUNTERS_COMMANDS.start, actor: player, payload });
   const [started] = sim.step().commands;
   if (!started?.result.ok) throw new Error(`no fight: ${JSON.stringify(started?.result)}`);
@@ -240,20 +241,16 @@ export function guardianFight(options: GuardianOptions): GuardianFight {
   const isWithin = (margin: number) => (p: Point2) =>
     Math.hypot(p.x - arena.center.x, p.z - arena.center.z) <= arena.radius - margin;
   // Up to the very edge: with less room a stone beside it would leave him no way that is there.
-  const dodger = new Dodger(sim, player, dodge, seed, isWithin(0.05));
+  const dodger = new Dodger(sim, player, dodge, seed, isWithin(0.05), options.hopsAfterMs);
   const walk = (to: Point2) =>
     sim.enqueue({
       type: MOVEMENT_COMMANDS.moveTo,
       actor: player,
       payload: { x: to.x, z: to.z, seq: 1 },
     });
-  const burns = ({ x, z }: Point2): boolean =>
-    world.query(HazardPatch, Position).some((patch) => {
-      const { shape, heading } = world.require(patch, HazardPatch);
-      return insideMark({ shape, heading, ...positionOf(patch) }, x, z, 0);
-    });
+  const burns = (at: Point2): boolean => burningPatches(world, player)(at);
   const isMarked = ({ x, z }: Point2): boolean =>
-    hostileMarks(world).some(({ place }) => insideMark(place, x, z, 0));
+    hostileMarks(world).some(({ hits }) => hits(x, z));
   const crosses = (from: Point2, to: Point2, what: (at: Point2) => boolean): boolean =>
     [0.2, 0.4, 0.6, 0.8, 1].some((share) =>
       what({ x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share }),
@@ -329,7 +326,8 @@ export function guardianFight(options: GuardianOptions): GuardianFight {
         continue;
       }
     }
-    const isNear = isMage && distance(own, his) < TOO_NEAR_M && now >= looksAgainMs;
+    const isNear =
+      isMage && distance(own, his) < TOO_NEAR_M && now >= looksAgainMs && !dodger.staysPut();
     if (isNear && !castingOf(world, player) && rng.next() >= dodge) {
       looksAgainMs = now + LOOKS_AGAIN_MS;
     } else if (isNear && !castingOf(world, player)) {
@@ -362,8 +360,10 @@ export function guardianFight(options: GuardianOptions): GuardianFight {
       const { effects, mp_cost } = content.skills[skill]!;
       const runs = effects.some(({ kind }) => kind === 'dash');
       if (isFenced && on === 'mob' && (runs || away > content.skills[skill]!.range_m)) return false;
+      if (runs && dodger.staysPut()) return false;
       if (skill !== breaker.id && mp - mp_cost < BREAKS_KEPT * breaker.mp_cost) return false;
-      if (effects.some(({ kind }) => kind === 'blink')) return isWithin(0)(landing);
+      if (effects.some(({ kind }) => kind === 'blink'))
+        return isWithin(0)(landing) && !dodger.staysPut();
       return !(hasMissedIt && effects.some(({ kind }) => kind === 'interrupt'));
     });
     const button = nextButton({

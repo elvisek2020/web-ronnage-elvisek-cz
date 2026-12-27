@@ -8,18 +8,25 @@ import type { NpcRole } from '@ronnage/content-schema';
 import type { NpcDialogueMessage } from '@ronnage/protocol';
 import {
   DIALOGUE_GROUPS,
+  GUEST_TABS,
   type DialogueGroup,
   type DialogueRow,
+  type GuestTab,
   type NpcMark,
   type QuestPlace,
 } from './contracts';
 
 /**
  * In the order on screen; the key of a tab is its place, 1–4, at everybody: a keeper without a shop has „Úschova“ on 4
- * too. M6.5: that one stands only at a keeper, the other three also when they are empty.
+ * too. M6.5: that one stands only at a keeper, the other three also when they are empty. V3: the fifth is drawn by another
+ * feature (`TalkTabPart`) and stands only at a person it says so of; nobody has two of them.
  */
-export const TALK_TABS = ['quests', 'shop', 'ask', 'chest'] as const;
+const OWN_TABS = ['quests', 'shop', 'ask', 'chest'] as const;
+export const TALK_TABS = [...OWN_TABS, ...GUEST_TABS] as const;
 export type TalkTab = (typeof TALK_TABS)[number];
+const GUEST_DIGIT = OWN_TABS.length + 1;
+export const isGuestTab = (tab: TalkTab): tab is GuestTab =>
+  (GUEST_TABS as readonly TalkTab[]).includes(tab);
 
 export const TAB_OF_GROUP = {
   story: 'quests',
@@ -57,6 +64,7 @@ export interface TalkTabView {
   /** Running quests, then locked ones: no buttons. */
   grey: DialogueRow[];
 }
+/** A tab of another feature has no rows. */
 export type TalkView = Record<TalkTab, TalkTabView>;
 
 /** Remembers a question across nodes and conversations of this visit. */
@@ -130,6 +138,8 @@ export function talkView(
       ),
       grey: [],
     },
+    buckles: { sections: [], grey: [] },
+    answer: { sections: [], grey: [] },
   };
 }
 
@@ -170,8 +180,12 @@ export function stepRow(
   return rows.at(to)?.id ?? null;
 }
 
-/** The number keys of the whole conversation, null = that number is no tab. */
-export const tabOfDigit = (digit: number): TalkTab | null => TALK_TABS[digit - 1] ?? null;
+/** The number key of a tab. */
+export const digitOfTab = (tab: TalkTab): number =>
+  isGuestTab(tab) ? GUEST_DIGIT : TALK_TABS.indexOf(tab) + 1;
+/** The number keys of the whole conversation, null = that number is no tab; `guest` = the tab another feature draws at this person. */
+export const tabOfDigit = (digit: number, guest: GuestTab | null): TalkTab | null =>
+  digit === GUEST_DIGIT ? guest : (OWN_TABS[digit - 1] ?? null);
 
 /** Cloth class and line icon of a role (M6-UI.md §3, §4). */
 export const ROLE_ICONS = {

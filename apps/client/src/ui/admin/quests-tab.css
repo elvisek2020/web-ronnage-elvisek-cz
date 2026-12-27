@@ -1,0 +1,228 @@
+/*
+ * The tab „Úkoly“ of „Správa hry“ (ui/admin/quests-tab.ts), an own chunk. List and page are the split of the inbox (`.admin__bugs`, admin.css); here is
+ * only what differs: headings that stay, words that wrap, places for fingers. Colours of things come through `--rarity-color`.
+ */
+
+.admin-quests {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.7em;
+  min-height: 0;
+}
+
+/* --- filter ------------------------------------------------------------------------------------ */
+
+.admin-quests__filter {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 0.6em 0.9em;
+  align-items: center;
+}
+
+.admin-quests__filter > .admin-input {
+  flex: 1 1 12em;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.admin-quests__filter > .admin-select-box {
+  flex: 0 1 11.5em;
+}
+
+.admin-quests__groups {
+  gap: 0.35em;
+}
+
+.admin-quests__groups > .admin-btn[aria-checked='true'] {
+  border-color: var(--hud-accent);
+  background: rgb(217 180 90 / 14%);
+  color: var(--hud-accent);
+}
+
+/* The chips keep their places while the search changes the numbers. */
+.admin-quests__count {
+  min-width: 2ch;
+  color: var(--admin-muted);
+  font-size: 0.88em;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  text-align: right;
+}
+
+/* The panel scrolls, so a ring outside of the field would be cut off at its edge. */
+.admin-quests__filter :is(.admin-input, .admin-select):focus-visible {
+  outline-offset: -2px;
+}
+
+.admin-quests__groups > [data-group='all'] > .admin-quests__count {
+  min-width: 3ch;
+}
+
+/* --- list -------------------------------------------------------------------------------------- */
+
+.admin-quests__list {
+  /* Its rows scroll under the headings, their focus ring lies above them. */
+  isolation: isolate;
+  overscroll-behavior: contain;
+}
+
+.admin-quests__list,
+.admin-quests__page {
+  scrollbar-gutter: stable;
+}
+
+.admin-quests__section {
+  flex: none;
+}
+
+.admin-quests__heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  gap: 0.6em;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0;
+  padding: 0.5em 0.8em;
+  border-bottom: 1px solid var(--shell-edge);
+  background: #1b1e24;
+  color: var(--hud-accent);
+  font-size: 1em;
+  font-weight: 600;
+}
+
+.admin-quests__note {
+  padding: 0.4em 0.8em;
+  border-bottom: 1px solid var(--shell-edge);
+}
+
+.admin-quests__row {
+  /* Clear of the heading when a key brings it into sight. */
+  scroll-margin: 2.6em 0 0.3em;
+}
+
+.admin-quests__name {
+  min-width: 0;
+  font-weight: 600;
+}
+
+.admin-quests__why {
+  color: var(--admin-muted);
+  font-size: 0.88em;
+  font-style: italic;
+}
+
+.admin-quests__empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.7em;
+  align-items: center;
+  justify-content: center;
+  padding: 1em;
+}
+
+/* „jde vzít“: the one thing to act on, so it is filled. */
+.admin__chip--open {
+  border-color: transparent;
+  background: rgb(98 197 86 / 22%);
+  color: #a5e29c;
+}
+
+/* --- page -------------------------------------------------------------------------------------- */
+
+.admin-quests__page > * {
+  flex: none;
+  margin: 0;
+}
+
+.admin-quests__fields {
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.55em 1em;
+}
+
+.admin-quests__line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.6em;
+  align-items: center;
+  margin: 0;
+}
+
+.admin-quests__goals {
+  display: grid;
+  gap: 0.35em;
+  margin: 0;
+  padding: 0 0 0 1.4em;
+}
+
+.admin-quests__things {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35em 1em;
+  margin: 0.25em 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-quests__thing {
+  display: flex;
+  gap: 0.45em;
+  align-items: center;
+}
+
+.admin-quests__thing-name {
+  color: var(--rarity-color, var(--hud-fg));
+}
+
+.admin-quests__icon {
+  flex: none;
+  width: 2em;
+  height: 2em;
+  color: #1b1d22;
+}
+
+.admin-quests__link {
+  font-size: 1em;
+  text-align: left;
+}
+
+/* --- small windows ----------------------------------------------------------------------------- */
+
+/* A low window has no room for the page under the list (admin.css), only beside it. */
+@media (height < 800px) {
+  @container (560px <= width < 900px) {
+    .admin-quests__split {
+      grid-template-rows: minmax(0, 1fr);
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    }
+  }
+}
+
+/* The size of a phone: the whole tab scrolls. */
+@container (width < 560px) {
+  .admin-quests {
+    flex: none;
+  }
+
+  .admin-quests__split {
+    flex: none;
+    grid-template-rows: 20em auto;
+  }
+}
+
+/* --- fingers ----------------------------------------------------------------------------------- */
+
+html.is-touch
+  .admin-quests
+  :is(.admin-btn, .admin-input, .admin-select, .admin-quests__row, .admin-quests__link) {
+  min-height: var(--tap);
+}
+
+/* The first line of names stands beside its label, the others keep their distance for a finger. */
+html.is-touch .admin-quests__line:has(> .admin-quests__link) {
+  margin-top: calc((1.5em - var(--tap)) / 2);
+}

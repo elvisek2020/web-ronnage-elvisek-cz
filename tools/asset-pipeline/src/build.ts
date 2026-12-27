@@ -117,7 +117,17 @@ async function packArchives(
       'utf8',
     ),
   );
-  if (pack.own === true) return ownArchives(packId, evidence, usedSources);
+  if (pack.own === true) {
+    const archives = ownArchives(packId, evidence, usedSources);
+    if (pack.recordings !== undefined) {
+      const folder = join(VENDOR_DIR, pack.recordings);
+      for (const { file, sha256: known } of archives) {
+        if (sha256(await readFile(join(folder, file))) !== known)
+          throw new Error(`${packId}: ${file} is not the recording of the evidence`);
+      }
+    }
+    return archives;
+  }
   if (pack.vendor === undefined) throw new Error(`${packId}: no vendor folder`);
   const vendor = join(VENDOR_DIR, pack.vendor);
   const out = new Map<string, string>();
@@ -241,8 +251,9 @@ export async function buildAssets(options: BuildOptions): Promise<BuildReport> {
     if (!pack) throw new Error(`unknown pack ${packId}`);
     let source = sources.get(packId);
     if (!source) {
-      if (pack.vendor === undefined) throw new Error(`${packId}: no vendor folder`);
-      source = await openSource(join(VENDOR_DIR, pack.vendor));
+      const folder = pack.vendor ?? pack.recordings;
+      if (folder === undefined) throw new Error(`${packId}: no vendor folder`);
+      source = await openSource(join(VENDOR_DIR, folder));
       sources.set(packId, source);
     }
     return source;

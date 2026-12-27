@@ -18,19 +18,22 @@ import type {
   SteerAckMessage,
 } from '@ronnage/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type {
-  FxGround,
-  GearSet,
-  MobPerson,
-  NpcGuideWalk,
-  QuestCatalog,
-  SkillCatalog,
-  Tutorial,
-  VoiceCatalog,
-  ZoneScene,
+import {
+  CREATURE_KINDS,
+  CreatureSoundsSchema,
+  type FxGround,
+  type GearSet,
+  type MobPerson,
+  type NpcGuideWalk,
+  type QuestCatalog,
+  type SkillCatalog,
+  type Tutorial,
+  type VoiceCatalog,
+  type ZoneScene,
 } from '@ronnage/content-schema';
 import type { GameAudio } from '../audio';
 import { testBranchGuide } from '../answers/answers-fixture';
+import { testBuckles } from '../buckles/buckles-fixture';
 import { chainState, TEST_FIRE, TEST_GUIDE } from '../events/chain-fixture';
 import { shoalScene, TEST_TIDE_GUIDE, TEST_TIDE_ZONE } from '../tide/tide-fixture';
 import {
@@ -538,6 +541,16 @@ const TRIAL: QuestCatalog['quests'][number] = {
   ],
 };
 
+/** V1: a warm place that only staff may wake. */
+const DREAM = { x: 90, z: 60 };
+const DREAM_FIGHT = {
+  ...{ id: 'encounter.dream', nameKey: 'encounter.dream.name', zone: ZONE },
+  ...{ mob: 'mob.dream_hlaska', asleep: true as const },
+  arena: { ...DREAM, radius: 13 },
+  object: { model: 'warm_ground' as const, ...DREAM, useRadiusM: 3 },
+  phases: ['dozes', 'turns'].map((id) => ({ id, nameKey: `encounter.dream.phase.${id}` })),
+};
+
 /** P2 to P5: two lamps, a cabin in the sand, a stone with a voice, a string of two lights and a crab in a bucket. */
 const SHORE_QUEST = 'quest.shore';
 const CABIN = { x: 90, z: 60 };
@@ -639,6 +652,8 @@ interface Visit {
   readonly chain?: boolean;
   /** R2.4: the content has a set of clothes. */
   readonly sets?: boolean;
+  /** V3: the smith tempers buckles. */
+  readonly buckles?: boolean;
   /** R2.4: the content has two arches and a private fight. */
   readonly summit?: boolean;
   /** P1: the sea of the zone comes and goes, and leaves something. */
@@ -651,6 +666,8 @@ interface Visit {
   readonly branches?: boolean;
   /** R3.2: and the trial that asks for them. */
   readonly trial?: boolean;
+  /** V1: the content has a private fight that sleeps. */
+  readonly dream?: boolean;
   /** Other records of the browser. */
   readonly records?: Readonly<Record<string, string>>;
 }
@@ -672,7 +689,9 @@ class Play {
     title: string,
     {
       branches,
+      buckles,
       chain,
+      dream,
       fights,
       late,
       pages,
@@ -713,6 +732,8 @@ class Play {
     const people = PEOPLE.map((one) => ({
       ...one,
       ...(walks[one.id] && { walk: walks[one.id] }),
+      ...(buckles && one.id === 'npc.smith' && { buckles: true as const }),
+      ...(trial && one.id === 'npc.smith' && { answers: true as const }),
     }));
     this.world = createWorldDouble(trace, people, shoals ? SHOALS : SCENE);
     this.api = new ApiDouble(trace, {
@@ -731,7 +752,7 @@ class Play {
       trace,
       world: this.world,
       audio: createAudioDouble(trace, this.soundListeners),
-      marks: fights || late || summit ? MARK_LOOK : null,
+      marks: fights || late || summit || dream ? MARK_LOOK : null,
       quests: summit ? [TEST_LAST_QUEST] : trial ? [TRIAL] : shore ? SHORE_QUESTS : [],
     });
     let skills = SKILLS;
@@ -744,11 +765,12 @@ class Play {
       __APP_VERSION__: 'client',
       __CONTENT_HASH__: 'content',
       __AUDIO_MANIFEST__: null,
-      __RENDER_CATALOG__: raiders ? RAIDERS : summit ? GUARDIANS : shore ? TENANTS : null,
+      __RENDER_CATALOG__: raiders ? RAIDERS : summit || dream ? GUARDIANS : shore ? TENANTS : null,
       ...(raiders ? { __VOICE_CATALOG__: RAIDER_VOICES } : {}),
       ...(summit
         ? { __VOICE_CATALOG__: GUARDIAN_VOICES, __ENCOUNTER_GUIDE__: TEST_ENCOUNTERS }
         : {}),
+      ...(dream ? { __ENCOUNTER_GUIDE__: [DREAM_FIGHT] } : {}),
       ...(chain ? { __EVENT_GUIDE__: TEST_GUIDE } : {}),
       ...(tide ? { __TIDE_GUIDE__: TIDE } : {}),
       ...(shore
@@ -759,6 +781,7 @@ class Play {
           }
         : {}),
       ...(sets ? { __GEAR_SETS__: TEST_SETS } : {}),
+      ...(buckles ? { __BUCKLE_RULES__: testBuckles() } : {}),
       ...(branches ? { __BRANCH_GUIDE__: TEST_BRANCHES, __MARK_BLOWS__: TEST_BLOWS } : {}),
       ...(trial ? { __BRANCH_GUIDE__: TRIAL_BRANCHES, __ENCOUNTER_GUIDE__: TRIAL_ENCOUNTERS } : {}),
       __WORLD_GUIDE__: summit
@@ -5201,6 +5224,55 @@ describe('client trace (M4.20)', () => {
     }
   });
 
+  it('the creatures have voices: fetched some seconds after the entry, one that turns and one that falls is heard', async () => {
+    const did: string[] = [];
+    const moment = { volume: 0.5, chance: 1, kind_gap_ms: 0, again_s: 0, late_ms: 400 };
+    const two = (what: string) => [1, 2].map((n) => `creatures/${what}_${n}.m4a`);
+    const voice = {
+      notice: two('notice'),
+      hurt: two('hurt'),
+      fall: two('fall'),
+      calm: two('calm'),
+    };
+    const creatures = CreatureSoundsSchema.parse({
+      rules: {
+        ...{ ref_m: 5, max_m: 32, others_max_m: 32, others_volume: 0.5, load_m: 32 },
+        ...{ max_voices: 3, others_voices: 2, strong_voices: 1, volume_by_scale: 0 },
+        pitch: { by_scale: 0, strong_scale: 1, spread: 0, min: 1, max: 1 },
+        ...{ notice: moment, hurt: moment, fall: moment },
+        calm: { ...moment, chance: 0, radius_m: 14, every_s: [10, 20] },
+      },
+      kinds: Object.fromEntries(CREATURE_KINDS.map((kind) => [kind, voice])),
+    });
+    try {
+      const play = new Play(new Trace(), 'voices of the creatures');
+      vi.stubGlobal('__AUDIO_MANIFEST__', {
+        rules: { late_load_s: 6 },
+        sfx: { hit: { volume: 0.8 } },
+        creatures,
+      });
+      Object.assign(seam.audio, {
+        loadFiles: (files: readonly string[]) => did.push(`load ${files.length}`) > 0,
+        fileAt: (file: string) => did.push(file.slice(10, -6)) * 0 + 100,
+      });
+      await play.enter();
+      expect(did).toEqual([]);
+      await play.wait(8000);
+      expect([...new Set(did.splice(0))]).toEqual(['load 8']);
+      await play.act('the wolf turns', () =>
+        play.room.state.change('mobs', WOLF, { targetId: SELF }),
+      );
+      await play.wait(200);
+      expect(did.splice(0)).toEqual(['notice']);
+      const last = { ...blow({ src: SELF, dst: WOLF }), killed: true };
+      await play.say('combat_events', { tick: 2, events: [last] });
+      await play.wait(200);
+      expect(did.splice(0)).toEqual(['fall']);
+    } finally {
+      closePage();
+    }
+  });
+
   it('what was taken off is off (M6.5): the figure of the window tries only a piece picked in the bag', async () => {
     const play = new Play(new Trace(), 'taken off');
     await play.enter();
@@ -6338,6 +6410,83 @@ describe('client trace (M4.20)', () => {
     await play.leftovers();
   });
 
+  /** V3 (docs/modules/client-buckles.md): the fifth tab at the smith, a step that goes through, is refused, gets lost, and one that costs half of the purse. */
+  file('buckles', async (trace) => {
+    const see = (play: Play) => play.look('the window', '.npc-dialogue');
+    const talk = async (play: Play, who: At, npcId: string) => {
+      await play.click(npcId, who);
+      await play.say('npc_dialogue', greeting(npcId));
+      await play.read();
+    };
+    /** What the server says after a step: the bag, then the steps. */
+    const paid = (play: Play, revision: number, currency: number, steps: object) =>
+      play.sayAll('the step is there', (room) => {
+        room.emit('inventory_delta', {
+          ...{ revision, reason: 'temper', removed: [], currency },
+          upserted: [bagItem('bag:1', 'item.pelt', 2, 6 - revision)],
+        });
+        room.emit('buckles', { steps });
+      });
+
+    let play = await world(trace, 'the tab, two steps, a refusal, a lost answer', {
+      buckles: true,
+    });
+    await play.say('buckles', { steps: {} });
+    await talk(play, REEVE, 'npc.reeve');
+    await play.press('Digit5', 'the reeve tempers nothing');
+    await play.press('Escape');
+    await talk(play, SMITH, 'npc.smith');
+    await see(play);
+    await play.press('Digit5', '„Přezky“');
+    await play.press('KeyF', 'too early');
+    await see(play);
+    await play.read();
+    await play.press('KeyF', 'the lit place');
+    await play.press('KeyF', 'again, before the answer');
+    await see(play);
+    await paid(play, 2, 480, { right_hand: 1 });
+    await play.press('KeyF', 'the second half of a double press');
+    await see(play);
+    await play.wait(1200);
+    await play.press('ArrowUp');
+    await play.press('Enter');
+    await play.say('buckle_rejected', {
+      ...{ slot: 'hands', reason: 'price_changed', i18nKey: 'error.buckles.price_changed' },
+    });
+    await see(play);
+    await play.wait(1200);
+    await play.press('Enter', 'the answer gets lost');
+    await play.wait(8000);
+    await play.say('buckles', { steps: { right_hand: 1, hands: 1 } });
+    await see(play);
+    await play.press('Digit4', 'no tab');
+    await play.press('Digit3', '„Zeptat se“');
+    await see(play);
+    await play.press('Escape', 'the talk is over');
+    await play.press('KeyC');
+    await play.look('the places', '.character-window__figure');
+    await play.look('the stats', '.character-window__stats');
+    await play.press('Escape');
+    await play.leftovers();
+
+    play = await world(trace, 'a large price, and the room goes', { buckles: true });
+    await play.say('buckles', { steps: { right_hand: 2 } });
+    await talk(play, SMITH, 'npc.smith');
+    await play.press('Digit5');
+    await play.press('ArrowLeft', 'to the weapon');
+    await play.read();
+    await play.press('KeyF', 'more than half of the purse');
+    await see(play);
+    await play.press('Escape', 'only the question');
+    await play.read();
+    await play.press('KeyF');
+    await play.read();
+    await play.press('ArrowRight');
+    await play.press('KeyF', 'yes');
+    await play.say('self', { entityId: SELF });
+    await play.leftovers();
+  });
+
   /** R3 (docs/milestones/R3.md §7.3): what is sent and stored is the place, everything that is seen the form. */
   file('branches', async (trace) => {
     let play = await world(trace, 'an answer lent by staff, another one, given back', {
@@ -6730,7 +6879,7 @@ describe('client trace (M4.20)', () => {
     await play.leftovers();
   });
 
-  /** R3.2: the card at the old lamp, a fight of the trial, the answer, and the strip of the skill book. */
+  /** R3.2: the card at the old lamp, a fight of the trial, the answer, the strip of the skill book, and the button learned in a talk. */
   file('trial', async (trace) => {
     const play = await world(trace, 'both answers are tried, then one is said', {
       branches: true,
@@ -6801,8 +6950,30 @@ describe('client trace (M4.20)', () => {
     await play.look('the strip', '.learn-strip');
     await play.say('progress', { level: 20, xp: 0, xpToNext: 0, sp: 30_000 });
     await play.look('the strip', '.learn-strip');
-    await press('learn-strip-buy');
-    await play.say('branch_state', { answer: 'go', rank: 2 });
+    await play.press('KeyK');
+    // R3, addendum: the button is learned from whoever teaches it.
+    await play.click('the smith', SMITH);
+    await play.say('npc_dialogue', greeting('npc.smith'));
+    await play.look('the talk', '.npc-dialogue');
+    await play.press('Digit5', '„Odpověď“');
+    await play.press('KeyF', 'too early');
+    await play.wait(300);
+    await play.look('the talk', '.npc-dialogue');
+    await play.press('KeyF', 'the next button');
+    await play.press('KeyF', 'again, before the answer');
+    await play.say('branch_rejected', {
+      ...{ action: 'learn', reason: 'no_teacher', i18nKey: 'error.branch_no_teacher' },
+    });
+    await play.look('the talk', '.npc-dialogue');
+    await play.wait(1200);
+    await play.press('KeyF');
+    await play.sayAll('learned', (room) => {
+      room.emit('progress', { level: 20, xp: 0, xpToNext: 0, sp: 5_000 });
+      room.emit('branch_state', { answer: 'go', rank: 2 });
+    });
+    await play.look('the talk', '.npc-dialogue');
+    await play.press('Escape', 'the talk is over');
+    await play.press('KeyK', 'the skill book');
     await play.look('the strip', '.learn-strip');
     await play.press('KeyK');
     await play.press('KeyC', 'the window Postava names the branch');
@@ -6867,6 +7038,99 @@ describe('client trace (M4.20)', () => {
       await play.press('Escape', 'it closes');
       pace();
     }
+  });
+
+  /**
+   * V1 (docs/milestones/V1.md §7): a warm place that is there for staff alone; crusts, a clod and two floods, the word „Na kůru!“, a crust that
+   * melts, a dream that lies down.
+   */
+  file('dream', async (trace) => {
+    const play = await world(trace, 'warm ground nobody else sees', { dream: true, quests: [] });
+    const { x, z } = DREAM;
+    await play.wait(3000, 'what comes now is news');
+    await play.stand('on the spot', { x, z: z + 2 });
+    await play.press('KeyF', 'there is nothing');
+    await play.click('the ground', DREAM);
+    const role = (now: 'gm' | 'player') => play.say('chat_status', { role: now, mutedUntil: null });
+    await role('gm');
+    await play.press('KeyF', 'it can be woken');
+    await role('player');
+    await play.wait(1200);
+    await play.press('KeyF', 'gone with the role');
+    await role('gm');
+    await play.press('KeyF', 'once more');
+    const fight = (over = {}) => encounterState({ id: DREAM_FIGHT.id, phases: 2, ...over });
+    await play.say('encounter_state', fight({ preludeMs: 4000 }));
+    const body = { templateId: 'mob.dream_hlaska', x, z: z - 4, hpPct: 100 };
+    await play.act('the state has it', () => play.room.state.add('mobs', mob(900, body)));
+    await play.wait(4100, 'it can strike');
+
+    trace.scene('every blow leaves a crust');
+    const mark = (id: number, over: Partial<ServerMessages['ground_mark']>) => ({
+      ...{ id, source: 900, skillId: 'skill.mark', side: 'mob' as const, heading: 0 },
+      ...{ shape: { kind: 'circle' as const, r: 3 }, x, z: z + 2 },
+      ...{ remainingMs: 1800, totalMs: 1800, ...over },
+    });
+    const crust = { remainingMs: 45_000, totalMs: 45_000, crust: {} };
+    await play.say('ground_mark', mark(700, {}));
+    await play.sayAll('it strikes', (room) => {
+      room.emit('ground_mark_end', { id: 700, result: 'landed' });
+      room.emit('ground_mark', mark(701, crust));
+    });
+    await play.wait(300);
+    await play.look('on a crust nothing is said', '.dodge-word');
+
+    trace.scene('the glow rises');
+    const flood = { shape: { kind: 'flood' as const, r: 30 }, x, z: z - 4 };
+    await play.stand('off the crust', { x: x + 8, z });
+    await play.sayAll('a flood is announced, a clod falls', (room) => {
+      room.emit('ground_mark', mark(702, { ...flood, remainingMs: 3400, totalMs: 3400 }));
+      const clod = { remainingMs: 7400, totalMs: 7400, crust: { clod: true as const } };
+      room.emit('ground_mark', mark(703, { ...clod, x: x + 8, z: z + 6 }));
+    });
+    await play.wait(100);
+    await play.look('the word', '.dodge-word');
+    await play.wait(500, 'the clod lies there');
+    await play.stand('on the clod', { x: x + 8, z: z + 5 });
+    await play.wait(100);
+    await play.look('no word', '.dodge-word');
+    await play.sayAll('it strikes and glows, the clod melts', (room) => {
+      room.emit('ground_mark_end', { id: 702, result: 'landed' });
+      const glow = { ...flood, hazard: 'ember', remainingMs: 4000, totalMs: 4000 };
+      room.emit('ground_mark', mark(704, glow));
+      const melts = {
+        remainingMs: 4000,
+        totalMs: 4000,
+        crust: { clod: true as const, carriesMs: 4000 },
+      };
+      room.emit('ground_mark', mark(703, { ...melts, x: x + 8, z: z + 6 }));
+    });
+    await play.wait(2800, 'it cracks');
+    await play.stand('too soon off it', { x: x + 8, z });
+    await play.wait(100);
+    await play.look('the word', '.dodge-word');
+    await play.sayAll('the glow falls', (room) => {
+      room.emit('ground_mark_end', { id: 703, result: 'over' });
+      room.emit('ground_mark_end', { id: 704, result: 'over' });
+    });
+    await play.wait(100);
+    await play.look('no word', '.dodge-word');
+    await play.say('encounter_state', fight({ phase: 2 }));
+    await play.sayAll('the same room after a lost connection', (room) => {
+      room.emit('self', { entityId: SELF });
+      room.emit('ground_mark', mark(701, { ...crust, remainingMs: 30_000 }));
+      room.emit('encounter_state', fight({ phase: 2 }));
+    });
+
+    trace.scene('it sleeps on');
+    await play.sayAll('it is settled', (room) => {
+      room.emit('ground_mark_end', { id: 701, result: 'cancelled' });
+      room.state.change('mobs', 900, { dead: true, hpPct: 0 });
+      room.emit('encounter_state', fight({ phase: 2, remainingMs: 0, result: 'won' }));
+    });
+    await play.wait(3500, 'it goes out');
+    await play.stand('on the spot', { x, z: z + 2 });
+    await play.press('KeyF', 'it can be woken again');
   });
 
   /** Only a switch of developers. The messages of the features wait here like the rest (difference 3 of M4.20). */

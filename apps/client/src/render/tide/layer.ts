@@ -35,9 +35,11 @@ import { buildSheet, FAR_SHEET_STEP_M, type SheetArrays } from './sheet-geometry
 import {
   createPlainSheetMaterial,
   createSheetMaterial,
+  isQuay,
   tideUniforms,
   type SheetMaterial,
 } from './sheet-material';
+import { drawnGround, setShore, shoreFieldOf } from './shore-field';
 import { floatAt, setSea } from './surface';
 
 export interface TideLayerOptions {
@@ -251,8 +253,9 @@ export class TideLayer implements WorldLayer {
     const air = this.atmosphere?.uniforms;
     if (!ground || !zone || !air || !this.map) return;
     const { width_m: width, depth_m: depth, id, props } = this.map;
+    const drawn = drawnGround(ground);
     const built = [undefined, FAR_SHEET_STEP_M].flatMap((step) => {
-      const arrays = buildSheet(ground, tide.gullies, width, depth, step);
+      const arrays = buildSheet(drawn, tide.gullies, width, depth, step);
       return arrays ? [arrays] : [];
     });
     const sheets = built.map(
@@ -285,6 +288,12 @@ export class TideLayer implements WorldLayer {
       (z, at, i) => (i % 3 === 2 ? Math.min(z, at) : z),
       Infinity,
     );
+    setShore(
+      this.uniforms,
+      northZ === undefined || northZ === Infinity
+        ? null
+        : shoreFieldOf(drawn, width, depth, northZ, isQuay),
+    );
     this.shown = { ground, sheets, northZ: northZ ?? 0, chain, boats, landmarks };
     this.throwShadows();
   }
@@ -308,6 +317,7 @@ export class TideLayer implements WorldLayer {
     this.shown?.boats?.dispose();
     this.shown?.landmarks?.dispose();
     setSea(this.scene, null);
+    if (this.shown) setShore(this.uniforms, null);
     this.shown = null;
   }
 }

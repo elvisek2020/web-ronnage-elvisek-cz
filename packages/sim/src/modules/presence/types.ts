@@ -1,3 +1,5 @@
+import type { BuckleSteps } from '@ronnage/shared';
+
 /** Command types of the presence module (system commands: `actor` must be null). */
 export const PRESENCE_COMMANDS = {
   spawn: 'presence.spawn',
@@ -51,6 +53,8 @@ export interface SpawnInventory {
   revision: number;
   currency: number;
   items: Array<{ slot: string; instanceId: string; itemId: string; qty: number }>;
+  /** V3 (ADR 0097): steps of the buckles; absent = none. */
+  buckles?: BuckleSteps | undefined;
 }
 
 export interface DespawnPayload {

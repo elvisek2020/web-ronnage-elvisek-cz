@@ -792,7 +792,8 @@
   stroke-linecap: round;
   stroke-opacity: 0.8;
 }
-.qm--main .qm__blade {
+.qm--main .qm__blade,
+.qm--lesson .qm__blade {
   fill: url('#rl-gold-leaf');
 }
 .qm__rune {

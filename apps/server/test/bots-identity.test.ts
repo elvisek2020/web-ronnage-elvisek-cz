@@ -55,7 +55,7 @@ describe('access tokens of bots', () => {
       expiresAtMs: Math.floor(clock.now() / 1000) * 1000 + 60_000,
       bot: true,
     });
-    const player = await tokens.issue('account-1');
+    const player = await tokens.issue('account-1', 0);
     expect(await tokens.verify(player.token)).not.toHaveProperty('bot');
     clock.advance(70_000);
     expect(await tokens.verify(bot.token)).toBeNull();

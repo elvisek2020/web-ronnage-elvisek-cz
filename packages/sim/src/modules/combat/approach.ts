@@ -2,8 +2,15 @@
  * Walking into the reach of a target: shared by the auto-attack (`combat.update`) and, since M4.16
  * (ADR 0031 addendum), by a player's skill out of range (`skills.approach`).
  */
-import type { EntityId, SimContext } from '../../core';
-import { avoidsGroundAt, MOVEMENT_ERRORS, MovePath, planMove, steerVelocityOf } from '../movement';
+import type { EntityId, SimContext, World } from '../../core';
+import {
+  avoidsGroundAt,
+  MOVEMENT_ERRORS,
+  MovePath,
+  planMove,
+  steerVelocityOf,
+  stopMoving,
+} from '../movement';
 import { Position } from '../spatial';
 import { distanceXZ } from './api';
 
@@ -114,6 +121,19 @@ function standOffPoint(
   return usual;
 }
 
+/** Does something keep `walker` where it stands, so that no attack may lead it away? Asked in every tick of a chase. */
+export type ApproachHold = (ctx: SimContext, walker: EntityId) => boolean;
+
+const holds = new WeakMap<World, ApproachHold>();
+
+/**
+ * V1: who says that an attack waits instead of walking: `skills`, for whoever stands on a crust while the ground glows (step-aside.ts); `combat`
+ * stands below the modules that know it. One per world, the last one counts.
+ */
+export function registerApproachHold(world: World, hold: ApproachHold): void {
+  holds.set(world, hold);
+}
+
 /**
  * One tick of the walk of `walker` to `target`, called only while the target is out of reach (both
  * have a Position). No own path running (first plan, arrived, halted) -> plan now, unless the last
@@ -132,6 +152,10 @@ export function planApproach(
   const now = clock.nowMs;
   const position = world.require(walker, Position);
   const targetPosition = world.require(target, Position);
+  if (holds.get(world)?.(ctx, walker)) {
+    if (world.get(walker, MovePath)?.by === options.by) stopMoving(ctx, walker, 'halted');
+    return { kind: 'keep' };
+  }
   if (world.get(walker, MovePath)?.by === options.by) {
     if (now < plan.repathAtMs) return { kind: 'keep' };
     if (plan.goal !== null && distanceXZ(plan.goal, targetPosition) <= rules.repath_min_shift_m) {

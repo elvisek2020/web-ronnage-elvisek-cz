@@ -8,6 +8,7 @@ import { isLamp, lampToLight, lightLamp } from '../lamps';
 import { isBot } from '../presence';
 import { InZone, isUnderSea, Position } from '../spatial';
 import { QuestUse } from './components';
+import { rememberHelper } from './lamp-thanks';
 import { advance, runningIds, runningQuest, settle } from './progress';
 import { questsStateOf } from './state';
 import type { SimQuestUseEndReason } from './types';
@@ -143,7 +144,9 @@ export function completeUse(ctx: SimContext, entity: EntityId): void {
   if (objectId === FIND_OBJECT_ID) return completeFind(ctx, entity, point);
   if (isLamp(ctx, objectId)) {
     world.remove(entity, QuestUse);
-    const lit = lightLamp(ctx, world.require(entity, InZone).zoneId, objectId, point);
+    const { zoneId } = world.require(entity, InZone);
+    const lit = lightLamp(ctx, zoneId, objectId, point);
+    if (lit) rememberHelper(ctx, entity, zoneId, objectId);
     bus.emit('quests.use_ended', { entity, objectId, reason: lit ? 'done' : 'cancelled' });
     return;
   }

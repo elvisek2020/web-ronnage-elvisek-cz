@@ -32,6 +32,7 @@ import {
   TokenMap,
   WORLD_CLOCK_SETTINGS,
 } from '../src/rooms/host/tokens';
+import { ZoneBuckles } from '../src/features/buckles/zone-buckles';
 import { ZoneChest } from '../src/features/chest/zone-chest';
 import { ZoneEvents } from '../src/rooms/zone-events';
 import { ZoneHazards } from '../src/rooms/zone-hazards';
@@ -65,6 +66,7 @@ const AREAS = {
   encounters: ZoneEncounters, // R2.4
   answers: ZoneAnswers, // R3
   tide: ZoneTide, // P1: only in a zone with a tide
+  buckles: ZoneBuckles, // V3: silent while the content keeps them asleep
   bar: ZoneBar, // R2.1: out of the room, at its old place
 };
 

@@ -15,6 +15,7 @@ import { SERVER_FEATURES } from '../features';
 import type { InventoryRepository } from '../inventory/types';
 import type { Logger } from '../logger';
 import type { ServerMetrics } from '../metrics';
+import type { ModerationRepository } from '../moderation/types';
 import { createMemoryDiscoveryRepository } from '../persistence/memory-discoveries';
 import { createMemoryHotbarRepository } from '../persistence/memory-hotbars';
 import { createMemoryQuestRepository } from '../persistence/memory-quests';
@@ -26,6 +27,7 @@ import {
   EVENTS_SETTINGS,
   HOTBAR_STORE,
   INVENTORY_STORE,
+  MODERATION_STORE,
   PROGRESS_SAVES,
   type ProgressSaves,
   QUEST_STORE,
@@ -74,6 +76,8 @@ export interface ZoneFeatureDeps {
   readonly quests?: QuestRepository;
   /** M7 (ADR 0032): stored action bars (table `character_hotbar`). */
   readonly hotbars?: HotbarRepository;
+  /** V1: the store the room asks for sanctions, for features that let only the staff do something. */
+  readonly moderation?: Pick<ModerationRepository, 'staffStatusOf'>;
 }
 
 const DEFAULT_EVENTS_POLL_INTERVAL_S = 5;
@@ -88,6 +92,7 @@ export function storesOf(deps: ZoneFeatureDeps): TokenMap {
   if (deps.discoveries) stores.set(DISCOVERY_STORE, deps.discoveries);
   if (deps.quests) stores.set(QUEST_STORE, deps.quests);
   if (deps.hotbars) stores.set(HOTBAR_STORE, deps.hotbars);
+  if (deps.moderation) stores.set(MODERATION_STORE, deps.moderation);
   return stores;
 }
 

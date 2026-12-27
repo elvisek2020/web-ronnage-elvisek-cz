@@ -22,7 +22,7 @@ import {
   planStarterKit,
   resolveAppearance,
   validateAppearance,
-  validateCharacterName,
+  validateNewCharacterName,
 } from '@ronnage/shared';
 import type { InventoryRepository } from '../inventory/types';
 import { type Logger, loggableError } from '../logger';
@@ -198,7 +198,7 @@ export function createCharacterService(deps: {
         };
       }
 
-      const name = validateCharacterName(request.name, nameRules);
+      const name = validateNewCharacterName(request.name, nameRules);
       if (!name.ok) {
         return name.reason === 'reserved'
           ? { ok: false, error: 'character_name_reserved', outcome: 'reserved' }

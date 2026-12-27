@@ -28,10 +28,11 @@ import type {
 import { type Logger, loggableError } from '../logger';
 import type { ServerMetrics } from '../metrics';
 import { authenticatedAccountId, requireBearer } from './bearer';
-import { clientIp, clientRateLimitKey } from './client-ip';
+import { clientIp, clientLoginKey, clientRateLimitKey } from './client-ip';
 import { clearRefreshCookie, readRefreshToken, setRefreshCookie } from './cookies';
 import { sendError, sendRateLimited } from './errors';
 import { guarded, jsonBody, rateLimit } from './middleware';
+import type { LoginAttempts } from './login-attempts';
 import type { RateLimiter } from './rate-limit';
 import type { ApiSettings } from './types';
 
@@ -43,7 +44,7 @@ export interface AuthRouteDeps {
   readonly limiters: {
     readonly registerPerIp: RateLimiter;
     readonly loginPerIp: RateLimiter;
-    readonly loginFailuresPerEmail: RateLimiter;
+    readonly loginFailures: LoginAttempts;
     readonly refreshPerIp: RateLimiter;
     /** M4.1: POST /api/auth/verify-email per client IP key (scaled like the other HTTP limits). */
     readonly verifyEmailPerIp: RateLimiter;
@@ -154,7 +155,7 @@ function sessionBody(session: IssuedSession): SessionResponse {
 export function mountAuthRoutes(router: Router, deps: AuthRouteDeps): void {
   const { auth, settings, metrics, logger, limiters, accounts, verification, sender } = deps;
   const required = settings.emailVerification.required;
-  const bearer = requireBearer(deps.tokens);
+  const bearer = requireBearer(deps.tokens, { banned: 'allow' });
   const verified = (result: string) => metrics.emailVerifications.inc({ result });
   const registration = (result: string) => metrics.authRegistrations.inc({ result });
   const login = (result: string) => metrics.authLogins.inc({ result });
@@ -246,8 +247,9 @@ export function mountAuthRoutes(router: Router, deps: AuthRouteDeps): void {
         const { email, password } = credentials;
         // The attempt is counted BEFORE the password is verified (reserve, then verify): parallel
         // requests cannot all pass a check whose count only grows after the slow argon2 verify.
-        // A failure keeps the hit, a success clears the e-mail's window, an error takes it back.
-        const attempt = limiters.loginFailuresPerEmail.hit(email);
+        // A failure keeps the hit, a success clears it, an error takes it back.
+        const address = clientLoginKey(req);
+        const attempt = limiters.loginFailures.hit(email, address);
         if (!attempt.ok) {
           limited('login', login)();
           return sendRateLimited(res, attempt.retryAfterS);
@@ -257,7 +259,7 @@ export function mountAuthRoutes(router: Router, deps: AuthRouteDeps): void {
         try {
           result = await auth.login(email, password);
         } catch (error) {
-          limiters.loginFailuresPerEmail.release(email);
+          limiters.loginFailures.release(email, address);
           throw error;
         }
         if (!result.ok && result.error === 'invalid_credentials') {
@@ -266,7 +268,7 @@ export function mountAuthRoutes(router: Router, deps: AuthRouteDeps): void {
           logger.debug({ ip: clientIp(req) }, 'login failed');
           return sendError(res, 'invalid_credentials');
         }
-        limiters.loginFailuresPerEmail.reset(email);
+        limiters.loginFailures.succeeded(email, address);
         if (!result.ok) {
           login('banned');
           return sendError(res, 'account_banned');

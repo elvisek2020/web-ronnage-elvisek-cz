@@ -9,10 +9,21 @@ import type { ContentBundle, Mob as MobTemplate, Skill, Zone } from '@ronnage/co
 import { insideMark, type PlacedMark } from '@ronnage/shared';
 import {
   applyDamage,
+  burningOn,
+  castingOf,
+  EncounterRun,
+  ENCOUNTERS_COMMANDS,
+  encounterStateOf,
+  endCrustsOf,
+  endPatchesOf,
   findPlayerEntity,
   GAME_MODULES,
   hasLineOfSight,
+  HazardCrust,
+  HazardPatch,
   HazardShelter,
+  Health,
+  layCrust,
   isWalkable,
   Mob,
   MOVEMENT_COMMANDS,
@@ -267,5 +278,262 @@ describe('every mark of the content can be left (R2.1)', () => {
       },
       120_000,
     );
+  });
+});
+
+describe('every flood of a dream can be stood (V1, ADR 0096)', () => {
+  /** What lies there when it is announced, seen from the middle of the arena. */
+  const CRUSTS: Record<string, readonly Point2[]> = {
+    none: [],
+    'one at the edge': [{ x: 9.5, z: 0 }],
+    'five along the edge': [0, 1, 2, 3, 4].map((i) => ({
+      x: 9.5 * Math.sin(1.25 * i),
+      z: 9.5 * Math.cos(1.25 * i),
+    })),
+  };
+
+  /** The fight at its place, begun, with a creature that does nothing by itself, only what `announce` says. */
+  function fightOf(encounterId: string) {
+    const encounter = content.encounters![encounterId]!;
+    const { zone: zoneId, object, phases } = encounter;
+    const last = phases.at(-1)!.moves.flatMap(({ skills }) => skills);
+    const long = last.find((id) => content.skills[id]!.ground?.glow)!;
+    const blow = last.find((id) => content.skills[id]!.ground?.hardens)!;
+    const zone = content.zones[zoneId]!;
+    const sim = createTestSimulation({
+      modules: GAME_MODULES,
+      seed: 1,
+      content: { ...content, zones: { ...content.zones, [zoneId]: { ...zone, spawns: [] } } },
+    });
+    const { world, clock } = sim;
+    const ctx = contextOf(sim);
+    sim.enqueue({
+      type: PRESENCE_COMMANDS.spawn,
+      actor: null,
+      payload: {
+        ...{ characterId: 'hero', name: 'Zkouska', classId: 'class.warden', zoneId },
+        position: { ...object.at, heading: 0 },
+        progress: { level: 20, xp: 0, sp: 0 },
+      },
+    });
+    sim.step();
+    const hero = findPlayerEntity(world, 'hero')!;
+    world.remove(hero, HazardShelter);
+    const payload = { id: encounterId, staff: true };
+    sim.enqueue({ type: ENCOUNTERS_COMMANDS.start, actor: hero, payload });
+    sim.step();
+    const mob = encounterStateOf(sim, hero)!.mob;
+    world.add(mob, EncounterRun, { ...world.require(mob, EncounterRun), moveAtMs: Infinity });
+    while (encounterStateOf(sim, hero)!.preludeMs !== undefined) sim.step();
+    return {
+      ...{ encounter, sim, world, clock, ctx, hero, mob, long, blow },
+      grid: navGridFor(content, zoneId),
+      put: ({ x, z }: Point2) => world.add(hero, Position, { x, z, heading: 0 }),
+      heal: () => {
+        const health = world.require(hero, Health);
+        world.add(hero, Health, { ...health, hp: health.maxHp });
+      },
+      /** Nothing lies there but these crusts (their middles, in the world). */
+      lay: (crusts: readonly Point2[]) => {
+        endCrustsOf(ctx, mob);
+        endPatchesOf(ctx, mob);
+        const { crusts: rules } = content.balance.marks!;
+        for (const { x, z } of crusts) {
+          layCrust(ctx, { x, z, r: 3, ms: 45_000, zoneId, source: mob, skillId: blow }, 5, rules!);
+        }
+      },
+      /** The creature begins this in the next step, or leaves it out. */
+      announce: (skillId: string) => {
+        const now = clock.nowMs;
+        world.add(mob, EncounterRun, {
+          ...world.require(mob, EncounterRun),
+          startedMs: now,
+          turn: { skills: [skillId], next: 0, atMs: now, gapMs: 0 },
+        });
+      },
+    };
+  }
+
+  /** From everywhere in the arena, also its very edge; the answer comes as late as in the tables above. */
+  function stands(encounterId: string, lying: readonly Point2[], player: Player) {
+    const { encounter, sim, world, clock, hero, mob, long, grid, ...fight } = fightOf(encounterId);
+    const { center, radius } = encounter.arena;
+    let hit: boolean | undefined;
+    sim.bus.on('marks.ended', ({ source, hit: whom }) => {
+      if (source === mob) hit = whom.includes(hero);
+    });
+    const spots: Point2[] = Array.from({ length: 24 }, (_, i) => ({
+      x: center.x + (radius - 0.1) * Math.sin((i * Math.PI) / 12),
+      z: center.z + (radius - 0.1) * Math.cos((i * Math.PI) / 12),
+    }));
+    for (let dx = -radius; dx <= radius; dx += 2.5) {
+      for (let dz = -radius; dz <= radius; dz += 2.5) {
+        if (Math.hypot(dx, dz) < radius) spots.push({ x: center.x + dx, z: center.z + dz });
+      }
+    }
+    const result = { stood: 0, hit: 0, skipped: 0, clods: 0 };
+    let seq = 0;
+    for (const spot of spots.filter(({ x, z }) => isWalkable(grid, x, z))) {
+      fight.lay(lying.map(({ x, z }) => ({ x: center.x + x, z: center.z + z })));
+      fight.put(spot);
+      fight.heal();
+      fight.announce(long);
+      hit = undefined;
+      sim.step();
+      if (hit !== undefined) throw new Error('something else struck');
+      const laid = world.query(HazardCrust);
+      if (world.get(mob, EncounterRun)!.turn !== null) throw new Error('nothing was announced');
+      if (laid.every((id) => !world.require(id, HazardCrust).clod) && lying.length === 0) {
+        result.skipped += 1;
+        continue;
+      }
+      result.clods += laid.filter((id) => world.require(id, HazardCrust).clod).length;
+      const startMs = clock.nowMs;
+      const way = nearestWayOut(sim, hero);
+      const wayM = way ? Math.hypot(way.x - spot.x, way.z - spot.z) : 0;
+      const arrivesMs = startMs + player.roundTrip + player.reaction;
+      let sentMs = -Infinity;
+      while (hit === undefined) {
+        const heardMs = clock.nowMs + TICK_MS;
+        const isFirst = sentMs === -Infinity;
+        const isKeys = player.hands === 'keys' && way && hasLineOfSight(grid, spot, way);
+        const isDue = isFirst || (isKeys && heardMs - sentMs >= HEARTBEAT_MS);
+        if (way && wayM > 0 && heardMs >= arrivesMs && isDue) {
+          sentMs = heardMs;
+          if (isFirst) seq += 1;
+          const turn = Math.atan2(way.x - spot.x, way.z - spot.z) / (2 * Math.PI);
+          const angle = Math.round((turn + 1) * 65_536) % 65_536;
+          // He lets go of the key in the middle of the crust.
+          const own = world.require(hero, Position);
+          const isThere = Math.hypot(own.x - spot.x, own.z - spot.z) > wayM + 1;
+          if (isKeys && isThere) seq += 1;
+          sim.enqueue(
+            isKeys
+              ? {
+                  type: MOVEMENT_COMMANDS.steer,
+                  actor: hero,
+                  payload: { angle: isThere ? null : angle, seq },
+                }
+              : { type: MOVEMENT_COMMANDS.moveTo, actor: hero, payload: { ...way, seq } },
+          );
+        }
+        sim.step();
+      }
+      sim.enqueue({ type: MOVEMENT_COMMANDS.stop, actor: hero, payload: {} });
+      sim.step();
+      result.stood += 1;
+      result.hit += Number(hit);
+    }
+    return result;
+  }
+
+  const dreams = () =>
+    Object.values(content.encounters!).filter(({ phases }) =>
+      phases.some(({ moves }) =>
+        moves.some(({ skills }) => skills.some((id) => content.skills[id]!.ground?.glow)),
+      ),
+    );
+
+  it('there is one dream so far', () => {
+    expect(dreams().map(({ id }) => id)).toEqual(['encounter.dream_hlaska']);
+  });
+
+  describe.each(Object.keys(CRUSTS))('crusts: %s', (layout) => {
+    it.each<Player>([
+      { hands: 'click', roundTrip: 200, reaction: 600 },
+      { hands: 'keys', roundTrip: 200, reaction: 600 },
+    ])('with $hands nobody is hit who answers', (player) => {
+      for (const { id } of dreams()) {
+        const { stood, hit, skipped, clods } = stands(id, CRUSTS[layout]!, player);
+        expect({ hit, skipped }, `${id} ${layout}`).toEqual({ hit: 0, skipped: 0 });
+        expect(stood).toBeGreaterThan(80);
+        expect(clods).toBeGreaterThan(0);
+      }
+    });
+  });
+
+  /**
+   * A blow in the middle of the long glow, at the moment the rhythm of the dream has for it. He stood on one crust and has hopped to the
+   * second one `hopMs` after the first crack; there he stands all over it.
+   */
+  function blowInGlow(encounterId: string, hopMs: number, player: Player) {
+    const { encounter, sim, world, clock, hero, mob, long, blow, ...fight } = fightOf(encounterId);
+    const { center } = encounter.arena;
+    const { every_s } = encounter.phases.at(-1)!;
+    const afterMs = 1000 * (every_s - content.skills[long]!.cast_time_s);
+    const [first, second] = [
+      { x: center.x - 3.5, z: center.z },
+      { x: center.x + 3.5, z: center.z },
+    ];
+    let struck: { hit: boolean } | undefined;
+    sim.bus.on('marks.ended', ({ source, skillId, hit }) => {
+      if (source === mob && skillId === blow) struck = { hit: hit.includes(hero) };
+    });
+    const result = { laid: 0, skipped: 0, hit: 0, burning: 0 };
+    let seq = 0;
+    for (const m of [0, 1, 2, 2.9]) {
+      for (let i = 0; i < 8; i++) {
+        const spot = {
+          x: second.x + m * Math.sin((i * Math.PI) / 4),
+          z: second.z + m * Math.cos((i * Math.PI) / 4),
+        };
+        fight.lay([first, second]);
+        fight.put(first);
+        fight.heal();
+        fight.announce(long);
+        while (!world.query(HazardPatch).length) sim.step();
+        const landedMs = clock.nowMs;
+        while (clock.nowMs - landedMs < afterMs) {
+          if (clock.nowMs - landedMs === hopMs) fight.put(spot);
+          sim.step();
+        }
+        fight.heal();
+        fight.announce(blow);
+        struck = undefined;
+        sim.step();
+        if (castingOf(world, mob)?.skillId !== blow) {
+          result.skipped += 1;
+          continue;
+        }
+        result.laid += 1;
+        const startMs = clock.nowMs;
+        const way = nearestWayOut(sim, hero);
+        let isSent = false;
+        while (struck === undefined) {
+          const isHeard = clock.nowMs + TICK_MS >= startMs + player.roundTrip + player.reaction;
+          if (way && !isSent && isHeard) {
+            isSent = true;
+            seq += 1;
+            const payload = { x: way.x, z: way.z, seq };
+            sim.enqueue({ type: MOVEMENT_COMMANDS.moveTo, actor: hero, payload });
+          }
+          sim.step();
+        }
+        result.hit += Number((struck as { hit: boolean }).hit);
+        result.burning += Number(burningOn(world, hero) !== null);
+      }
+    }
+    return result;
+  }
+
+  it.each([200, 1000, 1500, 2700, 3300])(
+    'a blow during the long glow, for whoever hopped %i ms after the first crack: who answers is neither hit nor burns',
+    (hopMs) => {
+      for (const { id } of dreams()) {
+        const seen = blowInGlow(id, hopMs, { hands: 'click', roundTrip: 200, reaction: 600 });
+        expect(seen, id).toMatchObject({ hit: 0, burning: 0 });
+        // Too early: the second crust is gone when it lands, so it does not come. Else it does, but where it would cover all of his crust.
+        if (hopMs < 1500) expect(seen.laid, id).toBe(0);
+        else expect(seen.laid, id).toBeGreaterThan(seen.skipped);
+      }
+    },
+  );
+
+  it('it hits whoever stays where he is, off every crust', () => {
+    for (const { id } of dreams()) {
+      const stays = stands(id, [], { hands: 'click', roundTrip: Infinity, reaction: 0 });
+      // The second clod falls beside the first one, now and then over his feet.
+      expect(stays.hit / stays.stood).toBeGreaterThan(0.9);
+    }
   });
 });

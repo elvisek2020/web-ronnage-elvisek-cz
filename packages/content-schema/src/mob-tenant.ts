@@ -50,7 +50,7 @@ export type MobTenant = z.output<z.ZodObject<typeof MobTenantShape>>;
 
 /**
  * `mob.fighters`: how much less damage it takes, the more fight it: damage ÷ (1 + the share of everybody but the strongest). Who counts: a player (no
- * bot) alive within `within_m` who has struck it in the last `within_s`. So whoever comes late or falls changes it at once, and shares of loot
+ * bot) alive within `within_m` who has struck it in the last `within_s` and took a fair part in it (`fair_share`). So whoever comes late or falls changes it at once, and shares of loot
  * and experience stay what they are. A mark (`damage.hp_share`) is allowed to such a creature, too.
  */
 export const MobFightersSchema = z
@@ -63,6 +63,11 @@ export const MobFightersSchema = z
     max: PositiveInt.min(2).max(10),
     within_m: Positive.max(60),
     within_s: Positive.max(60),
+    /**
+     * Who dealt less than this part of what the busiest one dealt in those seconds does not count: strangers must not make it tougher for somebody by
+     * scratching it. Absent = every blow makes a fighter.
+     */
+    fair_share: z.number().gt(0).lt(1).optional(),
   })
   .superRefine(({ by_level }, ctx) => {
     // Object keys that are integers come in ascending order.

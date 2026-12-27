@@ -6,8 +6,14 @@
 import type { FxMoment } from '@ronnage/content-schema';
 import type { BlinkedMessage, CombatEventMessage } from '@ronnage/protocol';
 import { breaksCasts, Casts, EARLY_MS, type Cast } from '../../fights/casts';
-import { DodgeWord } from '../../fights/dodge-word';
-import { GroundMarks, strikesOf, type GroundMark } from '../../fights/ground-marks';
+import { FightWords, type FightWord } from '../../fights/dodge-word';
+import {
+  crackStep,
+  fallenShare,
+  GroundMarks,
+  strikesOf,
+  type GroundMark,
+} from '../../fights/ground-marks';
 import { RoundTrip } from '../../fights/round-trip';
 import { Shield } from '../../fights/shield';
 import { defineClientFeature } from '../../host/context';
@@ -33,6 +39,11 @@ const BEGINS_BELOW = 0.25;
 const GAIN_ONCE_MS = 1000;
 /** A blow of a mark that hits again is shown so long after its time at most (ms). */
 const FRESH_MS = 400;
+/** V1: no frame for so long (ms): the page was hidden. */
+const AWAY_MS = 1000;
+
+/** V1: the three cracks of a melting crust, from a hairline to the last warning. */
+const CRACK_SOUNDS = ['step', 'shield_knock', 'stones_land'] as const;
 
 const landingOf = (skillId: string) => skillId as FxMoment;
 
@@ -51,12 +62,12 @@ export const fightsFeature = defineClientFeature({
     });
     const casts = new Casts(catalog);
     const roundTrip = new RoundTrip((answer) => line.ping(answer));
-    const word = new DodgeWord(
+    const words = new FightWords(
       use(DEVICE_STORAGE),
-      `ronnage.dodge.v1.${character.id}`,
+      character.id,
       renderCatalog()?.visuals.effects?.signs?.dodge_words ?? 0,
     );
-    let dodge = false;
+    let word: FightWord | null = null;
     const blinks = new Set<(blink: BlinkedMessage) => void>();
     const look = markLook();
     const calm =
@@ -89,7 +100,7 @@ export const fightsFeature = defineClientFeature({
         const at = me.pose();
         return at !== null && marks.hostileAt(at.x, at.z, performance.now()) !== null;
       },
-      dodge: () => dodge,
+      word: () => word,
       blinked(heard) {
         blinks.add(heard);
         return () => void blinks.delete(heard);
@@ -109,16 +120,36 @@ export const fightsFeature = defineClientFeature({
       struck.set(mark.id, blows);
       if (fresh) strike(mark);
     };
+    /** V1: the last crack of each melting crust that was heard, and the clods that still fall. */
+    const cracked = new Map<number, number>();
+    const falling = new Set<number>();
+    /** V1: a clod is heard when it lies there, a crust gives way in steps; what happened behind a hidden page is not told again. */
+    const hearCrust = (mark: GroundMark, nowMs: number, sinceMs: number) => {
+      const { id, x, z } = mark;
+      const at = { x, z };
+      if (fallenShare(mark, nowMs) < 1) falling.add(id);
+      else if (falling.delete(id) && sinceMs < AWAY_MS) audio.soundAt('stones_land', at);
+      const step = crackStep(mark, nowMs);
+      const before = cracked.get(id) ?? 0;
+      if (step <= before) return;
+      cracked.set(id, step);
+      if (step === before + 1) audio.soundAt(CRACK_SOUNDS[step - 1]!, at);
+    };
+    let framedMs = 0;
     const forget = () => {
       struck.clear();
       marks.clear();
       shield.clear();
-      dodge = false;
+      cracked.clear();
+      falling.clear();
+      word = null;
     };
 
     marks.ended((mark, result) => {
       casts.markEnded(mark, result, performance.now());
       const { kind, pulse, side, source } = mark;
+      cracked.delete(mark.id);
+      falling.delete(mark.id);
       // The server says „over“ with the last blow, maybe a moment before the own clock.
       if (pulse && result === 'over') strikeAgain(mark, pulse.left);
       if (pulse) struck.delete(mark.id);
@@ -233,18 +264,20 @@ export const fightsFeature = defineClientFeature({
       },
       died() {
         shield.clear();
-        dodge = false;
+        word = null;
       },
       frame(nowMs) {
         roundTrip.update(nowMs);
         for (const mark of marks.all(nowMs)) {
+          if (mark.crust) hearCrust(mark, nowMs, nowMs - framedMs);
           if (!mark.pulse) continue;
           const blows = strikesOf(mark, nowMs);
           const { everyMs, nextAtMs } = mark.pulse;
           strikeAgain(mark, blows, nowMs - nextAtMs - (blows - 1) * everyMs < FRESH_MS);
         }
+        framedMs = nowMs;
         const at = me.dead ? null : me.pose();
-        dodge = word.shows(at && marks.warningAt(at.x, at.z, nowMs));
+        word = words.now(marks, at, nowMs);
       },
       dispose: () => layer && world?.removeLayer(layer),
     };

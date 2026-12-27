@@ -1,3 +1,4 @@
+import { EquipSlotSchema } from '@ronnage/content-schema';
 import { z } from 'zod';
 import type { CommandHandler } from '../../core';
 import {
@@ -58,6 +59,7 @@ const SpawnPayloadSchema = z.object({
           }),
         )
         .max(MAX_SPAWN_INVENTORY_ITEMS),
+      buckles: z.partialRecord(EquipSlotSchema, z.number().int().min(1)).optional(), // V3
     })
     .nullable()
     .optional(),
@@ -137,6 +139,7 @@ export const spawnCommand: CommandHandler<SpawnPayload> = {
               revision: inventory.revision,
               currency: inventory.currency,
               items: inventory.items.map((item) => ({ ...item })),
+              ...(inventory.buckles && { buckles: { ...inventory.buckles } }),
             },
           }
         : {}),

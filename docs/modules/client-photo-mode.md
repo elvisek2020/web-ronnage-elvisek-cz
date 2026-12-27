@@ -27,7 +27,7 @@ verze. Skript smyčky ladění čte příznak připravenosti a ukládá snímky 
 
 ## Parametry URL
 
-`/?debug=photo&view=<jméno>[&x=&z=&h=&look=&tilt=&dist=&fov=&time=&weather=&quality=&hud=&ui=&discover=&figure=&hold=&worn=&weapon=&offhand=&class=&body=&hair=&crowd=&foes=&fires=&cold=&air=&freeze=]`
+`/?debug=photo&view=<jméno>[&x=&z=&h=&look=&tilt=&dist=&fov=&time=&weather=&quality=&hud=&ui=&discover=&figure=&hold=&worn=&weapon=&offhand=&buckles=&class=&body=&hair=&crowd=&foes=&fires=&cold=&air=&freeze=]`
 
 - `debug=photo` (i v seznamu, např. `debug=render,photo`) zapne režim.
 - `view` – předvolba z `views.ts`; ostatní parametry ji přepíší, bez `view` platí
@@ -51,6 +51,7 @@ verze. Skript smyčky ladění čte příznak připravenosti a ukládá snímky 
   (nové modely M6.5), `class=rune_mage` = třída, `body=`, `hair=`, `beard=`, `skin=`,
   `hair_color=`, `outfit_color=` = vzhled. Kterýkoli z těchto parametrů postaví stojící postavu, i když chybí `figure`.
   `turn=<stupně>` ji otočí proti směru kamery (180 = tváří k ní).
+- `buckles=3333333` (V3) = stupně sedmi přezek v pořadí `EQUIP_SLOTS`, trojka svítí ([client-buckles.md](client-buckles.md)).
 - `crowd=<n>` (M6.5, nejvýš 200) = tolik lidí kolem postavy, každý v jiné směsi oblečení, vždy stejní. S `figure=walk|run`
   chodí dokola (postavě dej `hold=1`, jinak s kamerou odejde). Animace a stíny se jim přidělují jako ve hře, takže se na nich dá měřit.
 - `foes=<mob>,<mob>` (R2.2, id bez předpony) = tvorové, kteří jsou lidé, vedle sebe v bodě (x, z), čelem ke kameře. Ve vývojovém serveru je drží `__ronnagePhotoDebug.foes`.
@@ -58,6 +59,8 @@ verze. Skript smyčky ladění čte příznak připravenosti a ukládá snímky 
 - Vrchol Hlásky (R2.4, `photo-summit.ts`, obojí jen v okolí x 700–760, z 580–620): `portal=asleep|calling|open` = světlo ve všech obloucích, `bowl=low|calling|empty|quiet` = ohniště,
   `guardian=stands|rises|kneels|fades` a `heat=<0–1>` = strážce, `mark=spark|sweep|beam|cinder|breath` = jeho plocha, `arena=1` = lem arény, `shimmer=1` = třpyt kolem
   postavy; `share=<0–1>` podrží, co zrovna probíhá.
+- Sen (V1, `photo-dream.ts`): `dream=<věc>,<věc>` kolem bodu (x, z): `crusts`, `melts`, `clod`, `mark`, `struck` (rána na kůru), `cone`, `warns` (žár se blíží), `glows`, `body`, `fades`, `place` (teplá země), `hem`. `share=<0–1>` podrží břeh, tání, pád,
+  výplň i zhasínání. Jen `place` a `hem` potřebují obsah se snem. Samotné `body` nebo `fades` stojí přímo v bodě, jinak 5 m za ním.
 - `quest=<objekt>` a `point=<n>` (M6.1): předmět úkolu na všech svých místech, kamera na daném bodě.
 - `people=1` (M6) postaví do scény obyvatele zóny s pracovišti; `npc=<jméno>` (např. `smith_radim`)
   udělá totéž a podívá se na něj zepředu (výchozí `dist=9`, `tilt=20`, `h=1`; `look`, `x`, `z` mají

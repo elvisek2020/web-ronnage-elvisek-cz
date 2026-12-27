@@ -19,6 +19,7 @@ import {
   CANDLE,
   DUMMY,
   FIRE,
+  TEACHER,
   TRACE_CONTENT,
   withLampQuestion,
   withLongWays,
@@ -250,6 +251,11 @@ scene(
     await t.step(11);
     t.say(a, 'branch_choose', { answer: 'stay' });
     await t.step(11);
+    // At the lamp nobody teaches it, she does.
+    t.say(a, 'branch_learn', { rank: 2 });
+    await t.step(11);
+    t.say(a, 'npc_interact', { npcId: TEACHER });
+    await t.step(3);
     // The database does not take it: the next save has both, the points and the button.
     t.spoil('characters.saveState', { error: 'down' });
     t.say(a, 'branch_learn', { rank: 2 });

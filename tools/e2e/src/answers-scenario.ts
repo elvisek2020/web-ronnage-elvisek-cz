@@ -10,7 +10,8 @@
  * Part two, when content/branches.yaml has a `question` (R3.2): V, level 20, everything of chapter 7 behind it.
  * 5. Alžběta asks, Libuše and Ignác tell, up through the arch.
  * 6. The lamp wants nothing from P. V may not answer before both fights; each of them lends its answer, and nobody else is told so.
- * 7. The first answer is free. The same one again, the third button and another answer without a candle are refused, the second one takes its points.
+ * 7. The first answer is free. The same one again, another one without a candle and a button at the lamp are refused; Alžběta teaches the second button for
+ *    its points, not the third one before it.
  * 8. A candle from Oldřich, another answer: one candle less, the buttons learned stay.
  * 9. All of it is still there after a new join. Alžběta pays gold and a candle, no XP; Hynek has heard of it. P never did.
  *
@@ -295,13 +296,16 @@ async function playTrial(
   }
   await stage(3);
 
-  log('7. the first answer is free, the second button costs its points');
+  log('7. the first answer is free, Alžběta teaches the second button for its points');
   const { revision } = bagOf(zone);
   await accepted(zone, { answer: 'stay', rank: 1 }, () => zone.branchChoose('stay'));
   await seen(p, v, 'stay');
   check(bagOf(zone).revision === revision, 'V: the first answer touched the bag');
   await refused(zone, 'same_answer', () => zone.branchChoose('stay'));
   await refused(zone, 'no_candle', () => zone.branchChoose('go'));
+  await refused(zone, 'no_teacher', () => zone.branchLearn(2));
+  await toStone(alzbeta.stone);
+  await talk(v, alzbeta);
   await refused(zone, 'not_next', () => zone.branchLearn(3));
   await accepted(zone, { answer: 'stay', rank: 2 }, () => zone.branchLearn(2));
   await waitFor('V: the points went', TIMEOUTS.message, () =>
@@ -309,6 +313,7 @@ async function playTrial(
   );
   await refused(zone, 'not_next', () => zone.branchLearn(2));
   await refused(zone, 'no_sp', () => zone.branchLearn(3));
+  zone.npcClose();
 
   log('8. a candle from Oldřich, another answer; what was learned stays');
   // One gift is 999 at most.

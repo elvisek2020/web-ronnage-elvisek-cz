@@ -1,5 +1,5 @@
-import type { SkillGround } from '@ronnage/content-schema';
-import type { PlacedMark } from '@ronnage/shared';
+import type { FloodGlow, GroundHardens, SkillGround } from '@ronnage/content-schema';
+import type { Crust, PlacedMark } from '@ronnage/shared';
 import type { EntityId } from '../../core';
 
 export const MARKS_MODULE_ID = 'marks';
@@ -33,4 +33,10 @@ export interface MarkSpec extends PlacedMark {
   limit?: MarkLimit;
   /** R3 (`ground.friends`): a light, it reaches the caster and at most so many of its people inside instead of enemies. */
   friends?: number;
+  /** V1 (`ground.hardens`): the crust its blow leaves, and the feet of whom it is aimed at now (`crustSpotOf`). */
+  hardens?: GroundHardens;
+  feet?: { x: number; z: number };
+  /** V1: a flood: how it glows, and the clods that fall when it is announced. */
+  glow?: FloodGlow;
+  clods?: readonly Crust[];
 }

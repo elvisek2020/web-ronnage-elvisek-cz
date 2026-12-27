@@ -392,6 +392,19 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
       });
       if (from) engine.playTone(tone, (rate) => seaTone(tone, rate), from.gain * volume, from.pan);
     },
+    loadFiles(files) {
+      if (disposed || !engine.audible('sfx')) return false;
+      engine.preload(files);
+      return true;
+    },
+    fileAt(file, at, { maxM, rate, refM, volume }) {
+      if (disposed || !engine.audible('sfx')) return null;
+      const listenerYaw = options.listenerYaw?.() ?? null;
+      const reach = { sfx_ref_distance_m: refM, sfx_max_distance_m: maxM };
+      const from = placed(at, { listener, listenerYaw, rules: reach });
+      if (!from) return null;
+      return engine.playFile(file, { bus: 'sfx', gain: volume * from.gain, pan: from.pan, rate });
+    },
     levelUp() {
       if (disposed || cancelLevelUp) return;
       const ring = () => {

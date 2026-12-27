@@ -13,6 +13,8 @@ export * from './tide'; // P1
 export * from './tide-guide';
 export * from './atmosphere';
 export * from './audio';
+export * from './audio-file';
+export * from './creature-sounds';
 export * from './moderation';
 export * from './events';
 export * from './event-guide'; // R2.3

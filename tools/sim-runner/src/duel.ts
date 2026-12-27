@@ -39,7 +39,7 @@ import {
   type Point2,
   type Simulation,
 } from '@ronnage/sim';
-import { FIRST_SKILLS, type AnswerNow } from '@ronnage/shared';
+import { FIRST_SKILLS, type AnswerNow, type BuckleSteps } from '@ronnage/shared';
 import { autoCommitInventory, contextOf, createTestSimulation } from '@ronnage/sim/testing';
 import { withAnswer } from './answers-hands';
 import { type Button, type Moment, pressedOf } from './buttons';
@@ -235,6 +235,8 @@ export interface DuelOptions {
    * = stands still and reads nothing.
    */
   dodge?: number;
+  /** V3: steps of his buckles (they count only while `balance.buckles` of `content` is on). */
+  buckles?: BuckleSteps;
   /** M4.18: the player starts on the nearest ground that hurts, within 6 m of its usual place. */
   onHurtingGround?: boolean;
 }
@@ -371,7 +373,7 @@ export function duel(options: DuelOptions): Duel {
       zoneId: zone.id,
       position: { ...at, heading: 0 },
       progress: { level, xp: 0, sp: 0 },
-      inventory: { revision: 1, currency: 0, items },
+      inventory: { revision: 1, currency: 0, items, buckles: options.buckles },
     },
   });
   for (const { command, result } of sim.step().commands) {

@@ -52,6 +52,7 @@ export {
   COMMIT_FAILURES,
   INVENTORY_COMMANDS,
   INVENTORY_ERRORS,
+  type BuckleStep,
   type ChestMutation,
   type CommitFailure,
   type CommitPayload,

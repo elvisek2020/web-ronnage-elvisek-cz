@@ -132,6 +132,7 @@ const BROKEN_REASONS = [
   'not_sellable',
   'equipped',
   'buyback_gone',
+  'too_fast',
 ] as const;
 
 /** Problems of a `--shop` run (empty = fine). */

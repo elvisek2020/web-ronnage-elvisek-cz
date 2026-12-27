@@ -8,6 +8,7 @@ import { parse, TYPE, type MessageFormatElement } from '@formatjs/icu-messagefor
 import { SERVER_I18N_KEYS } from '@ronnage/content-schema';
 import {
   BRANCH_REJECT_REASONS,
+  BUCKLE_REJECT_REASONS,
   CHAT_REJECT_REASONS,
   CHEST_REJECT_REASONS,
   COMBAT_REJECT_REASONS,
@@ -56,6 +57,7 @@ import { REST_I18N_KEYS } from './rest-i18n-keys';
 import { SHELL_I18N_KEYS } from './shell-i18n-keys';
 import { SKILLS_I18N_KEYS } from './skills-i18n-keys';
 import { STAFF_MAP_I18N_KEYS } from './staff-map-i18n-keys';
+import { STAFF_QUESTS_I18N_KEYS } from './staff-quests-i18n-keys';
 import { STEER_I18N_KEYS } from './steer-i18n-keys';
 import { ATLAS_DIALOGUE_I18N_KEYS } from './atlas-dialogue-i18n-keys'; // M4.17
 // M4.18
@@ -86,6 +88,9 @@ import { TIDE_UI_I18N_KEYS } from './tide-ui-i18n-keys'; // P1
 import { FINDS_I18N_KEYS } from './finds-i18n-keys'; // P1
 import { ANSWERS_I18N_KEYS } from './answers-i18n-keys'; // R3
 import { ANSWERS_UI_I18N_KEYS } from './answers-ui-i18n-keys'; // R3
+import { DREAMS_I18N_KEYS } from './dreams-i18n-keys'; // V1
+import { DREAMS_UI_I18N_KEYS } from './dreams-ui-i18n-keys'; // V1
+import { BUCKLES_I18N_KEYS } from './buckles-i18n-keys'; // V3
 
 /**
  * Keys used directly by client UI code, not referenced from content. Keep in sync with
@@ -244,6 +249,7 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     ...BOTS_I18N_KEYS,
     ...FAME_I18N_KEYS,
     ...STAFF_MAP_I18N_KEYS,
+    ...STAFF_QUESTS_I18N_KEYS,
     // M6.5 (chest-, armour-, people-, voice-i18n-keys.ts).
     ...CHEST_I18N_KEYS,
     ...ARMOUR_I18N_KEYS,
@@ -273,7 +279,14 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     // R3 (answers-i18n-keys.ts).
     ...ANSWERS_I18N_KEYS,
     ...ANSWERS_UI_I18N_KEYS,
+    // V1 (dreams-i18n-keys.ts).
+    ...DREAMS_I18N_KEYS,
+    // V1 (dreams-ui-i18n-keys.ts).
+    ...DREAMS_UI_I18N_KEYS,
     ...Object.values(BRANCH_REJECT_REASONS).map((reason) => reason.i18nKey),
+    // V3 (buckles-i18n-keys.ts).
+    ...BUCKLES_I18N_KEYS,
+    ...Object.values(BUCKLE_REJECT_REASONS).map((reason) => reason.i18nKey),
     ...SERVER_I18N_KEYS,
     ...Object.values(ERROR_CODES).map((error) => error.i18nKey),
     ...Object.values(HTTP_ERRORS).map((error) => error.i18nKey),

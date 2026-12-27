@@ -139,13 +139,14 @@ describe('R3: „Uhni!“ and a shield that holds whole marks', () => {
     of = 'skill.wall',
     waits = false,
     known = ['skill.old'],
+    says = 'dodge',
   }) => {
     const state = {
       ...{ catalog, known, approach: null, gcdAt: () => null, castAt: () => null },
       castBarAt: () => null,
       cooldownsAt: () => (waits ? { 'skill.old': { remainingMs: 900, totalMs: 20_000 } } : {}),
     };
-    const fights = { dodge: () => true, shield: () => ({ points, skillId: of }) };
+    const fights = { word: () => says, shield: () => ({ points, skillId: of }) };
     const source = createHudSource(
       { find: () => fights, around: {}, me: {} } as unknown as WorldContext,
       state as unknown as SkillClientState,
@@ -154,19 +155,23 @@ describe('R3: „Uhni!“ and a shield that holds whole marks', () => {
       () => null,
       { formOf: () => 'skill.wall', moments: () => ({ calls, points: {} }) },
     );
-    return source.dodge?.(1000);
+    return source.word?.(1000);
   };
 
   it('nobody is told to run while the button says „stay“, or while the shield is up', () => {
-    expect(word({})).toBe(true);
-    expect(word({ calls: ['skill.old'] })).toBe(false);
-    expect(word({ points: 90 })).toBe(false);
+    expect(word({})).toBe('dodge');
+    expect(word({ calls: ['skill.old'] })).toBeNull();
+    expect(word({ points: 90 })).toBeNull();
   });
 
   it('but whoever cannot press it, or has another shield, is', () => {
-    expect(word({ calls: ['skill.old'], waits: true })).toBe(true);
-    expect(word({ calls: ['skill.old'], known: [] })).toBe(true);
-    expect(word({ points: 90, of: 'skill.rune' })).toBe(true);
+    expect(word({ calls: ['skill.old'], waits: true })).toBe('dodge');
+    expect(word({ calls: ['skill.old'], known: [] })).toBe('dodge');
+    expect(word({ points: 90, of: 'skill.rune' })).toBe('dodge');
+  });
+
+  it('V1: „Na kůru!“ is said behind such a shield too: no shield lasts as long as a glow', () => {
+    expect(word({ points: 90, says: 'crust' })).toBe('crust');
   });
 });
 

@@ -27,9 +27,9 @@ jen půjčit správce, na jakékoli úrovni. Kdo odpověď nemá, hraje do posle
 
 ## Závislosti
 
-- `dependsOn`: `presence`. Na něm stojí `skills`, `npc`, `encounters` a `quests`. `answers` závisí i na `inventory`, `progression`, `encounters` a `quests` a na něm nic.
+- `dependsOn`: `presence`. Na něm stojí `skills`, `npc`, `encounters` a `quests`. `answers` závisí i na `inventory`, `progression`, `npc`, `encounters` a `quests` a na něm nic.
 - Obsah: nepovinná část `branches` (`packages/content-schema/src/branches.ts`, kontroly `tools/content-build/src/branches.ts`). Bez ní, u třídy bez větví a u bota
-  serveru se žádné tlačítko nikdy nezmění.
+  serveru se žádné tlačítko nikdy nezmění. S `question` musí někdo tlačítka učit (`npc.answers`) a nesmí to být ten, kdo kalí přezky: oba by měli tutéž pátou záložku.
 
 ## Komponenta
 
@@ -55,7 +55,7 @@ jen půjčit správce, na jakékoli úrovni. Kdo odpověď nemá, hraje do posle
 | Typ                | Payload                          | Zdroj                                | Chyby                                                           |
 | ------------------ | -------------------------------- | ------------------------------------ | --------------------------------------------------------------- |
 | `answers.choose`   | `{answer}`                       | `branch_choose` (1/s)                | `ANSWERS_ERRORS` = jména a pořadí `BRANCH_REJECT_REASONS`, níže |
-| `answers.learn`    | `{rank}`                         | `branch_learn` (1/s)                 | totéž                                                           |
+| `answers.learn`    | `{rank}`                         | `branch_learn` (1/s), u Alžběty      | totéž                                                           |
 | `branches.restore` | `{entity, answer, rank}`         | server po vzniku postavy             | `forbidden`, `invalid`, `unavailable`                           |
 | `branches.lend`    | `{entity, answer \| null, rank}` | server po auditu `gm_command answer` | totéž                                                           |
 
@@ -67,7 +67,7 @@ Oba příkazy hráče se nejdřív ptají v pořadí `invalid`, `unavailable` (o
   a batoh se načte znovu. Ztratila-li se jen odpověď databáze a svíčka je pryč, řekne to revize načteného batohu a odpověď platí (`UnheardCandle`).
   **Svíčka a odpověď jsou jedna transakce:** `InventoryRepository.apply` s polem `answer` zapíše i `character.answer` (hodnost nechá, nejméně 1). Kdo odejde nebo spadne dřív, než se to v zóně projeví, má odpověď v databázi;
   kdo je mezitím zpátky, dostane ji ve hře (`answers/subscriptions.ts`, a kdo teprve vstupuje, přes `ZoneAnswers.paidLate`, protože jeho řádek mohl být přečtený dřív).
-- **`learn`**, kdekoli: `no_answer`, `not_next` (jen další hodnost vlastní odpovědi, půjčená se nepočítá), `no_sp`. Body (`progression.spendSp`) i hodnost se změní v jednom kroku, **body první**: kdo slyší
+- **`learn`**, jen v rozhovoru s tím, kdo tlačítka učí (`npc.answers: true`, dnes Alžběta), a do `balance.npc.leave_range_m` (`teacherStateOf` z `npc`): `no_answer`, `no_teacher`, `not_next` (jen další hodnost vlastní odpovědi, půjčená se nepočítá), `no_sp`. Body (`progression.spendSp`) i hodnost se změní v jednom kroku, **body první**: kdo slyší
   o tlačítku, najde je už pryč.
 
 Hodnost nad počtem v obsahu se počítá jako poslední.
@@ -92,6 +92,8 @@ Jak opatrný hráč podoby tiskne, drží `answers-hands.ts`: `withAnswer` vymě
 - `PlayerState.answer` (poslední pole, `''` = žádná) píše jen tahle funkce.
 - **Ukládání:** při `choose` a `learn` hned `QuestXpMarks.setAnswer`, na konci kroku `saveProgress(entity)`. Odpověď jde do téhož zápisu jako body dovedností, `CharacterSaver` ji předá repozitáři jako `answered`.
   Jiná cesta by po pádu nechala tlačítko nezaplacené. Kdo se neptal, o něm žádné uložení nemluví.
+  **Samotnou odpověď zapíše uložení postavy jen do prázdného řádku**, tedy tu první. Každou další platí svíčka a píše ji její transakce, takže uložení, které dřív selhalo nebo o svíčce
+  ještě neví, starou odpověď nevrátí; hodnost a body jdou vždy.
 - **Půjčená správcem:** `ZoneLentAnswer`, patří super režimu (`ZoneSuper`) a chová se stejně: role z databáze, řádek auditu `answer` napřed, pak příkaz, `branch_state` a `gm_result`.
   Sama se vrátí (s auditem `by: left|role_lost`) při odchodu, bojovém setrvání, vyhazovu, banu a ztrátě role; krátký výpadek a převzetí přežije.
 
@@ -102,7 +104,7 @@ Jak opatrný hráč podoby tiskne, drží `answers-hands.ts`: `withAnswer` vymě
 ## Testy
 
 - `skills/branch-skills.test.ts` (sim, všechny moduly): každé pravidlo podob. `answers-balance.test.ts`, `guardian.test.ts` a `new-class.test.ts` v `tools/sim-runner`.
-- `packages/sim/src/modules/answers/answers.test.ts` (pořadí odmítnutí, svíčka, body), `apps/server/test/answers-storm.test.ts` (náhodné pořadí odpovědí, tlačítek, odchodů, druhých oken a chyb
+- `packages/sim/src/modules/answers/answers.test.ts` (pořadí odmítnutí, svíčka, body, bez rozhovoru nikdo nic nenaučí), `apps/server/test/answers-storm.test.ts` (náhodné pořadí odpovědí, tlačítek, odchodů, druhých oken a chyb
   databáze i odchod ve chvíli placení: body = cena hodnosti, svíčka za každou změnu a každá svíčka platí; starý řádek body nevrátí), záznam `server-branches-answer`.
 - `packages/shared/src/branches.test.ts`, `packages/sim/src/modules/branches/branches.test.ts` (obnovení, půjčení nad vlastní, rozhovor, cíl úkolu).
 - `apps/server/test/answer-marks.test.ts` (jeden zápis s body, selhané uložení, rychlý návrat), `persistence-repositories.test.ts` (oba repozitáře), záznamy `server-branches`,

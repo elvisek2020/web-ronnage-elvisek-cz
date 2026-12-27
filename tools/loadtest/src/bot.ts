@@ -294,6 +294,8 @@ export const BOT_SERVER_MESSAGES = {
   // R3: no bot has an answer
   branch_state: 'ignored',
   branch_rejected: 'ignored',
+  buckles: 'ignored',
+  buckle_rejected: 'ignored',
   // P1: no current carries a bot and nothing lies on the sand for one.
   tide_carry: 'ignored',
   finds: 'ignored',

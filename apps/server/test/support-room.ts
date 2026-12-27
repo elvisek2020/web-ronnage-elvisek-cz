@@ -188,7 +188,7 @@ export class FakeCharacters implements CharacterRepository {
       level,
       xp,
       sp,
-      answer: update.answered?.answer ?? record.answer,
+      answer: record.answer ?? update.answered?.answer ?? null,
       answerRank: update.answered?.rank ?? record.answerRank,
       version,
       lastPlayedAt: new Date(),

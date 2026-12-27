@@ -16,3 +16,5 @@ look:
 idle: lantern
 kit: lore
 dialogue: dialogue.keeper_alzbeta
+# R3 (ADR 0093, addendum): teaches the second and the third button of an answer.
+answers: true

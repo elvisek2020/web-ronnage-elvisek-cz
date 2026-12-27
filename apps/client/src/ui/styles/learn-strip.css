@@ -1,4 +1,4 @@
-/* R3 (ui/learn-strip.ts): the own answer at the top of the skill book: three buttons in a row, one price under them. */
+/* R3 (ui/learn-strip.ts): the own answer at the top of the skill book: three buttons in a row, under them where the next one is learned. */
 .learn-strip {
   display: grid;
   gap: 8px;
@@ -91,24 +91,8 @@
   box-shadow: 0 0 8px rgb(255 214 110 / 55%);
 }
 
-.learn-strip__foot {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  align-items: center;
-}
-
 .learn-strip__note {
-  flex: 1 1 12em;
   color: rgb(240 233 217 / 80%);
   font-size: 13px;
-}
-
-.learn-strip__buy[hidden] {
-  display: none;
-}
-
-.learn-strip__buy[aria-disabled='true'] {
-  filter: saturate(0.3) brightness(0.75);
-  cursor: not-allowed;
+  text-wrap: pretty;
 }

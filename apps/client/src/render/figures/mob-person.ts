@@ -6,6 +6,7 @@ import type { ClipRef, ItemCatalog, MobPerson, PeopleVisuals } from '@ronnage/co
 import type { RenderCatalog } from '../assets/catalog';
 import { equippedGearOf, resolveLook, type CharacterLook } from './appearance-render';
 import type { Mirrored } from './mirror-state';
+import { dreamOf } from './mob-dream';
 import { movesOutWhenBeaten } from './mob-tenant';
 import { piecesOf, piecesOfWorn, WORN_SLOTS, wornItemsOf } from './wardrobe/pieces';
 
@@ -22,12 +23,14 @@ export const fleesWhenBeaten = (catalog: RenderCatalog | null, templateId: strin
 
 /**
  * R2.4: how it goes when it is beaten, for the words of the target frame; null = it lies there like every creature. P4: a stone was never alive, it only falls silent.
+ * V1: a dream sleeps on.
  */
 export const goesHow = (
   catalog: RenderCatalog | null,
   { model, templateId }: { readonly model?: string; readonly templateId: string },
-): 'flees' | 'fades' | 'stills' | null => {
+): 'flees' | 'fades' | 'sleeps' | 'stills' | null => {
   if (model === 'stone') return 'stills';
+  if (dreamOf(templateId)) return 'sleeps';
   if (fleesWhenBeaten(catalog, templateId)) return 'flees';
   // P2: a crab leaves its house and hurries off.
   if (movesOutWhenBeaten(catalog, templateId)) return 'flees';

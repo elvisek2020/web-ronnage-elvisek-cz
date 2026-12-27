@@ -21,6 +21,8 @@ export interface EncounterGuide {
   /** R3: the answer it lends (`encounter.lends`), and the quest after which it is free. */
   lends?: BranchAnswer;
   freeAfter?: string;
+  /** V1: drawn and offered only while the own role (`chat_status`) is staff. */
+  asleep?: true;
 }
 
 /** The encounters of the content for the client build, by id; empty without any. */
@@ -29,16 +31,19 @@ export function encounterGuideOf(
 ): EncounterGuide[] {
   return Object.values(encounters ?? {})
     .sort((a, b) => (a.id < b.id ? -1 : 1))
-    .map(({ id, name_key, zone, mob, arena, object, phases, stands, lends, free_after }) => ({
-      id,
-      nameKey: name_key,
-      zone,
-      mob,
-      arena: { ...arena.center, radius: arena.radius },
-      object: { model: object.model, ...object.at, useRadiusM: object.use_radius_m },
-      phases: phases.map((phase) => ({ id: phase.id, nameKey: phase.name_key })),
-      ...(stands ? { stands } : {}),
-      ...(lends === undefined ? {} : { lends }),
-      ...(free_after === undefined ? {} : { freeAfter: free_after }),
-    }));
+    .map(
+      ({ id, name_key, zone, mob, arena, object, phases, stands, lends, free_after, asleep }) => ({
+        id,
+        nameKey: name_key,
+        zone,
+        mob,
+        arena: { ...arena.center, radius: arena.radius },
+        object: { model: object.model, ...object.at, useRadiusM: object.use_radius_m },
+        phases: phases.map((phase) => ({ id: phase.id, nameKey: phase.name_key })),
+        ...(stands ? { stands } : {}),
+        ...(lends === undefined ? {} : { lends }),
+        ...(free_after === undefined ? {} : { freeAfter: free_after }),
+        ...(asleep ? { asleep } : {}),
+      }),
+    );
 }

@@ -6,21 +6,28 @@
 import { resolve } from 'node:path';
 import { checkContent } from '@ronnage/content-build';
 import type { ContentBundle, Mob as MobTemplate, Zone } from '@ronnage/content-schema';
+import { tidePeriodMs } from '@ronnage/shared';
 import {
+  applyDamage,
+  autoAttackTargetOf,
   findPlayerEntity,
   GAME_MODULES,
+  isAlive,
   Mob,
   MOVEMENT_COMMANDS,
   Position,
   PRESENCE_COMMANDS,
+  QUESTS_COMMANDS,
   SPAWN_COMMANDS,
 } from '@ronnage/sim';
-import { createTestSimulation } from '@ronnage/sim/testing';
+import { contextOf, createTestSimulation, runTicks } from '@ronnage/sim/testing';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { VIGIL_BAND } from './camps';
 import { cellIndexAt, reachableFrom, scenarioGrid } from './nav';
 import { MAGE, partyFight, placesOf, WARDEN, type PartyResult } from './party';
 import { shoalsOf } from './shoals-testing';
+import { hourOf } from './tide-hour';
+import { setHour, tideOfZone, visitorAt, walkTo } from './tide-testing';
 
 const ZONE_ID = 'zone.greenhollow';
 const LAND_Z = 1536;
@@ -171,6 +178,78 @@ describe('who lives on the shoals', () => {
         expect(metres(world.require(walker, Position), to)).toBeLessThan(1);
       }
       expect(blows, `seed ${seed}`).toBe(0);
+    }
+  });
+});
+
+describe('the way from Brodec to Dvorek at flood', () => {
+  it('brings nobody who strikes to the lamps of Pan domácí', () => {
+    // Beside him the same land without him: he strikes everybody.
+    const quiet = {
+      ...content,
+      zones: { ...content.zones, [ZONE_ID]: { ...zone, spawns: rows.filter((row) => !row.phase) } },
+    };
+    const worldMs = hourOf(tideOfZone(content), 'flood', 1);
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const sim = createTestSimulation({ modules: GAME_MODULES, seed, content: quiet });
+      sim.enqueue({ type: SPAWN_COMMANDS.populate, actor: null, payload: { zoneId: ZONE_ID } });
+      const visitor = visitorAt({
+        ...{ content: quiet, sim, worldMs, level: 22 },
+        x: 444,
+        z: 1690,
+      });
+      const { world } = sim;
+      const seen = new Set<string>();
+      for (const to of [
+        { x: 436, z: 1770 },
+        { x: 421, z: 1777 },
+        { x: 451, z: 1777 },
+      ]) {
+        expect(walkTo(visitor, to.x, to.z).missM).toBeLessThan(1);
+        for (let i = 0; i < 100; i++) {
+          sim.step();
+          for (const one of world.query(Mob))
+            if (autoAttackTargetOf(world, one) !== null)
+              seen.add(world.require(one, Mob).templateId);
+        }
+      }
+      expect([...seen], `seed ${seed}`).toEqual([]);
+    }
+  });
+});
+
+describe('the thanks for the lamps of Dvorek', () => {
+  it('comes once a tide to a friend of level 4, and to nobody who fought or is a bot', () => {
+    const tide = tideOfZone(content);
+    const flood = hourOf(tide, 'flood', 1);
+    const sim = createTestSimulation({ modules: GAME_MODULES, seed: 3, content });
+    const ctx = contextOf(sim);
+    sim.enqueue({ type: SPAWN_COMMANDS.populate, actor: null, payload: { zoneId: ZONE_ID } });
+    const come = (id: string, level: number, x: number, bot = false) =>
+      visitorAt({ ...{ content, sim, worldMs: flood, z: 1777 }, ...{ id, level, x, bot } });
+    const helper = come('helper', 4, 421);
+    const all = [helper, come('bot', 20, 421.5, true), come('hero', 22, 451)];
+    const thanked: number[] = [];
+    sim.bus.on('quests.lamps_thanked', ({ entity }) => thanked.push(entity));
+    const lord = () =>
+      sim.world
+        .query(Mob)
+        .find(
+          (one) =>
+            sim.world.require(one, Mob).templateId === 'mob.landlord' && isAlive(sim.world, one),
+        );
+    for (const tides of [1, 2]) {
+      setHour(sim, flood + (tides - 1) * tidePeriodMs(tide));
+      runTicks(sim, 20);
+      for (const isHere of [true, false]) {
+        for (const { send } of all) send(QUESTS_COMMANDS.use, { objectId: 'dvorek_lamps' });
+        runTicks(sim, 30);
+        const at = lord();
+        expect(at !== undefined).toBe(isHere);
+        if (at !== undefined) applyDamage(ctx, at, 1e6, all[2]!.entity);
+        runTicks(sim, 5);
+      }
+      expect(thanked).toEqual(Array.from({ length: tides }, () => helper.entity));
     }
   });
 });

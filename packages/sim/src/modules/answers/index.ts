@@ -1,7 +1,7 @@
 /**
  * `answers` (R3, ADR 0093, docs/modules/branches.md): the question at the old lamp. Whoever has tried both answers gives its own one, another one
- * costs a candle, and skill points buy the next button. The answer itself lies in `branches`, far below: this module stands on top of `quests`
- * and `encounters`, whom it has to ask. Without `question` in content/branches.yaml nobody is asked.
+ * costs a candle, and whoever teaches it (`npc.answers`) gives the next button for skill points. The answer itself lies in `branches`, far below: this
+ * module stands on top of `quests` and `encounters`, whom it has to ask. Without `question` in content/branches.yaml nobody is asked.
  */
 import { ClassSchema, ItemSchema } from '@ronnage/content-schema';
 import { z } from 'zod';
@@ -29,6 +29,7 @@ export const answersModule: GameModule = {
     'vitals',
     'progression',
     'inventory',
+    'npc',
     'branches',
     'encounters',
     'quests',

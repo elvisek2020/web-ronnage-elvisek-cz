@@ -5,7 +5,7 @@
 import type { EncounterGuide } from '@ronnage/content-schema';
 import type { EncounterRejectedMessage } from '@ronnage/protocol';
 import { isLampFight } from '../answers/lamp';
-import { fightKindOf, SHOAL_FIGHT_KEYS } from '../encounters/fight-kind';
+import { DREAM_FIGHT_KEYS, fightKindOf, SHOAL_FIGHT_KEYS } from '../encounters/fight-kind';
 import type { OwnEncounter } from '../encounters/encounter-store';
 import { formatClock, type EventText } from './event-banner-model';
 
@@ -115,14 +115,16 @@ export function encounterBannerView(
     phases,
   };
   const isLamp = isLampFight(encounter);
+  const kind = fightKindOf(encounter);
   if (nowMs < fightsAtMs) {
-    const kind = fightKindOf(encounter);
     const key =
       kind === 'cabin' || kind === 'stone'
         ? SHOAL_FIGHT_KEYS[kind].rises
         : isLamp
           ? LAMP_FIGHT_KEYS.rises
-          : ENCOUNTER_KEYS.rises;
+          : kind === 'dream'
+            ? DREAM_FIGHT_KEYS.rises
+            : ENCOUNTER_KEYS.rises;
     return { ...base, tone: 'rises', status: { key } };
   }
   if (gold) return { ...base, tone: 'break', status: { key: ENCOUNTER_KEYS.break } };
@@ -135,7 +137,8 @@ export function encounterBannerView(
     const hint = branchId === null ? undefined : LAMP_FIGHT_KEYS.hints[branchId];
     return { ...base, tone: 'plain', status: hint === undefined ? null : { key: hint } };
   }
-  const hint = here && Object.hasOwn(ENCOUNTER_KEYS.hints, here.id) ? here.id : null;
-  const key = hurried ? ENCOUNTER_KEYS.hurried : hint && ENCOUNTER_KEYS.hints[hint]!;
+  const { hints, hurried: sooner } = kind === 'dream' ? DREAM_FIGHT_KEYS : ENCOUNTER_KEYS;
+  const hint = here && Object.hasOwn(hints, here.id) ? here.id : null;
+  const key = hurried ? sooner : hint && hints[hint]!;
   return { ...base, tone: 'plain', status: key ? { key } : null };
 }

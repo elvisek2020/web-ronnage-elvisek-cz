@@ -44,6 +44,8 @@ export const ENCOUNTER_REJECT_REASONS = {
   not_needed: { i18nKey: 'error.encounter_not_needed' },
   /** `max_running` others fight now. */
   busy: { i18nKey: 'error.encounter_busy' },
+  /** Other characters of the same account fight already (`ENCOUNTER_LIMITS.maxPerAccount`). */
+  account_busy: { i18nKey: 'error.encounter_account_busy' },
 } as const satisfies Record<string, { i18nKey: string }>;
 export type EncounterRejectReason = keyof typeof ENCOUNTER_REJECT_REASONS;
 

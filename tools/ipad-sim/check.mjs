@@ -50,7 +50,12 @@ try {
   await pad.tapOn('.title__menu button');
   await pad.tapOn('button', 'Vstoupit do světa');
   for (const started = Date.now(); ; await sleep(500)) {
-    if (await pad.js('return globalThis.__ronnageRender?.view?.self?.x > 0')) break;
+    // The character is there before the loading screen goes, and that one takes the fingers.
+    if (
+      await pad.js(`return globalThis.__ronnageRender?.view?.self?.x > 0 &&
+        document.elementFromPoint(innerWidth / 2, innerHeight * 0.66)?.tagName === 'CANVAS'`)
+    )
+      break;
     if (Date.now() - started > 120_000) throw new Error('no world');
   }
   await sleep(4000);

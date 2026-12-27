@@ -5,6 +5,7 @@ import type { CommandHandler, CommandResult, EntityId, SimContext } from '../../
 import { branchStateOf, giveAnswer, learnRank, ranksOf } from '../branches';
 import { encounterStateOf } from '../encounters';
 import { isInventoryBusy, planExchange, requestMutation } from '../inventory';
+import { teacherStateOf } from '../npc';
 import { Player } from '../presence';
 import { Level, progressOf, spendSp } from '../progression';
 import { isAsked } from '../quests';
@@ -90,7 +91,10 @@ export const chooseCommand: CommandHandler<AnswerChoosePayload> = {
   },
 };
 
-/** `branch_learn {rank}`, anywhere: the next button of the own answer, whose price the player has seen. Points and rank change in one step. */
+/**
+ * `branch_learn {rank}` in an open talk with whoever teaches it (`npc.answers`): the next button of the own answer, whose price the player has seen. Points
+ * and rank change in one step.
+ */
 export const learnCommand: CommandHandler<AnswerLearnPayload> = {
   type: ANSWERS_COMMANDS.learn,
   handle({ actor, payload }, ctx) {
@@ -101,6 +105,7 @@ export const learnCommand: CommandHandler<AnswerLearnPayload> = {
     const { world, content } = ctx;
     const { answer, rank } = branchStateOf(world, actor) ?? { answer: null, rank: 0 };
     if (answer === null) return reject(ANSWERS_ERRORS.no_answer);
+    if (teacherStateOf(world, content, actor) !== 'ok') return reject(ANSWERS_ERRORS.no_teacher);
     const { classId } = world.require(actor, Player);
     const next = nextRankOf(content.branches, classId, { answer, rank });
     if (next?.rank !== parsed.data.rank) return reject(ANSWERS_ERRORS.not_next);

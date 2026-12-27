@@ -21,6 +21,6 @@ it('finds every place it writes into in the Lambert shader of three', () => {
   expect(made.vertexShader).toContain('vEmberUp =');
   expect(made.fragmentShader).toContain('discard');
   for (const name of Object.keys(emberUniforms()))
-    expect(made.fragmentShader, name).toContain(` ${name};`);
+    expect(made.vertexShader + made.fragmentShader, name).toContain(` ${name};`);
   expect(() => emberShader({ fragmentShader: '', vertexShader })).toThrow('chunk');
 });

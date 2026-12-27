@@ -86,6 +86,7 @@ import {
 } from './maps';
 import { checkBots } from './bots';
 // M6.5 (docs/milestones/M6.5.md §3).
+import { checkBuckles } from './buckles'; // V3
 import { checkChests } from './chests';
 import { checkVoices } from './voices';
 import { checkFinds } from './finds';
@@ -316,6 +317,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
       skills: loaded.skills,
       mobs: loaded.mobs,
       items: loaded.items,
+      npcs: loaded.npcs,
       encounters,
       quests: quests.content,
       balance: balance?.value,
@@ -351,6 +353,18 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
       }),
     );
   }
+  issues.push(
+    ...checkBuckles({
+      balance,
+      items: loaded.items,
+      classes: loaded.classes,
+      npcs: loaded.npcs,
+      dropTables: loaded.drop_tables,
+      shops: loaded.shops,
+      quests: quests.content,
+      invalidIds,
+    }),
+  );
   // R2.2 (docs/milestones/R2.md §11): creatures that are people, bands.
   issues.push(
     ...checkMobPeople({
@@ -456,6 +470,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
         balance: balance?.value,
         events: events?.value,
         encounters: new Set([...encounters.keys(), ...invalidIds]),
+        asleep: new Set([...encounters].flatMap(([id, { value }]) => (value.asleep ? [id] : []))),
         isAsked: branches?.value.question !== undefined, // R3
         catalogs: [...catalogs.values()],
         invalidIds,
@@ -532,7 +547,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
     );
   }
   if (effects) issues.push(...checkEffects(effects, loaded.skills));
-  if (audio) issues.push(...checkAudio(audio, loaded.skills)); // R2.1
+  if (audio) issues.push(...checkAudio(audio, loaded.skills, loaded.mobs, assets)); // R2.1
   const extraI18nSources: Loaded<unknown>[] = [
     appearance,
     characterVisuals,

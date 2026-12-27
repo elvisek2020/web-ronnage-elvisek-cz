@@ -17,6 +17,9 @@ import type { PickCandidate } from '../util/targeting';
 export type NpcMark =
   'main' | 'main_run' | 'side' | 'daily' | 'daily_run' | 'ready' | 'active' | 'soon';
 
+/** What stands over a name: the mark of a quest, or the sign of whoever teaches (R3). */
+export type PlateSign = NpcMark | 'lesson';
+
 export interface GroundPoint {
   readonly x: number;
   readonly z: number;
@@ -40,6 +43,8 @@ export interface NpcLayer {
   /** Talking loop while the own dialogue with the NPC is open. */
   setTalking(npcId: string, on: boolean): void;
   setMarker(npcId: string, mark: NpcMark | 'none'): void;
+  /** R3: whoever teaches has something the own character can afford now: a sign over the name while no quest mark stands there. */
+  setTeaches(npcId: string, on: boolean): void;
   /** Plate „Jdeš k: …“ while the own character walks to the NPC; null = nobody. */
   setWalkingTo(npcId: string | null): void;
   /** Lit plate of the NPC under the pointer; null = none. */
@@ -120,6 +125,43 @@ export interface DialogueExtension {
   attach?(npcId: string, host: DialogueHost): () => void;
   /** R2.2: the person has something else to say first, a page of it follows at once: the greeting waits behind it. */
   speaksFirst?(npcId: string): boolean;
+}
+
+/** V3: ids of the tabs other features bring. Whoever they stand at has only one of them, always the fifth (`digitOfTab`). R3: `answer`. */
+export const GUEST_TABS = ['buckles', 'answer'] as const;
+export type GuestTab = (typeof GUEST_TABS)[number];
+
+/**
+ * V3: a tab of the talk that another feature draws (`NpcTalk.registerTab`), beside the tabs the server's node fills. It stands only at the people it
+ * is offered at; everywhere else the window is as if nobody had registered it.
+ */
+export interface TalkTabPart {
+  readonly id: GuestTab;
+  offers(npcId: string): boolean;
+  /** R3: something can be done there now: a light on the tab, and these words for whoever hears the window. Null or absent = nothing. */
+  calls?(): string | null;
+  /** The tab was chosen: what stands right of the tabs, in place of the greeting and the rows. */
+  mount(npcId: string, host: TalkTabHost): TalkTabContent;
+}
+
+export interface TalkTabContent {
+  readonly element: HTMLElement;
+  /**
+   * Keys before the window, never the numbers; true = handled. `Enter` comes here also for the key the player talks with, unless a button has the
+   * focus (a `radio` is only a choice).
+   */
+  keys(event: KeyboardEvent): boolean;
+  /** `Esc`: true = closed something inside, false = the talk is over. */
+  escape(): boolean;
+  /** The tab was pressed: the focus goes where the keys are meant for (`TalkTabHost.focus`). */
+  focus(): void;
+  /** Another tab, a page or the end of the talk. */
+  destroy(): void;
+}
+
+export interface TalkTabHost extends Pick<DialogueHost, 'confirmKey' | 'focus'> {
+  /** Something else lies under the finger now: the next quarter of a second presses nothing. */
+  changed(): void;
 }
 
 /** Items a running quest needs: badge, kept back in the sale list, a question before a single sale. */

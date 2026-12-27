@@ -127,6 +127,8 @@ export function socialStateOf(
 
 /** Sends typed server messages (a Colyseus client). */
 export interface SocialClient {
+  /** What `onAuth` read (`ZoneAuth`); absent in tests without a room. */
+  readonly auth?: { readonly profileReadAtMs: number } | undefined;
   send<T extends keyof ServerMessages>(type: T, message: ServerMessages[T]): void;
 }
 
@@ -381,6 +383,27 @@ export function isSocialMessage(
   return SOCIAL_TYPES.has(message.type);
 }
 
+/**
+ * How long a change made in the game is kept for connections that are still joining: a seat waits 15 s for its owner, the rest
+ * is reserve.
+ */
+const JOINING_NEWS_MS = 10 * 60_000;
+
+/** The last mute or unmute of an account the room knows of, for a join whose profile was read before it. */
+interface MuteNews {
+  readonly atMs: number;
+  readonly mute: ActiveMute | null;
+  /** The whole truth (an unmute, the database); otherwise a mute on top of what the profile knows. */
+  readonly isWhole: boolean;
+}
+
+/** Forgets what is too old to matter to anybody who joins now. */
+function forgetOld<T>(news: Map<string, T>, atMsOf: (entry: T) => number, nowMs: number): void {
+  for (const [accountId, entry] of news) {
+    if (nowMs - atMsOf(entry) > JOINING_NEWS_MS) news.delete(accountId);
+  }
+}
+
 /** Polled account ids per `statuses` call (the repository's limit). */
 const POLL_CHUNK = 1000;
 const HOUR_MS = 3_600_000;
@@ -485,6 +508,10 @@ export class ZoneSocial {
    * by the room (`bannedSince`); an unban removes the entry.
    */
   private readonly bannedAtMs = new Map<string, number>();
+  /** The same for mutes: account id -> what `sendStatus` puts right in a profile that is older. */
+  private readonly muteNews = new Map<string, MuteNews>();
+  /** Accounts whose password was reset -> when: whoever proved himself before that is turned away (ADR 0018, addendum). */
+  private readonly passwordChangedAtMs = new Map<string, number>();
   /** Account id -> epoch ms of its last logged GM refusal (log throttle, not a decision input). */
   private readonly gmRefusalLoggedAt = new Map<string, number>();
 
@@ -496,6 +523,25 @@ export class ZoneSocial {
     if (!deps.rules) {
       deps.log.warn('content has no moderation part: chat, block and report are disabled');
     }
+    deps.repository.passwordChanges.listen((accountId) => this.onPasswordChanged(accountId));
+  }
+
+  /**
+   * A password reset ends every game of the account, also one waiting for its reconnection: the way of a kick, with
+   * `error 4004`, after which the client asks for a new sign-in. A character in combat linger has no connection left, and
+   * coming back to it needs a token of the new password.
+   */
+  private onPasswordChanged(accountId: string): void {
+    const nowMs = this.deps.now();
+    forgetOld(this.passwordChangedAtMs, (atMs) => atMs, nowMs);
+    this.passwordChangedAtMs.set(accountId, nowMs);
+    const members = this.membersOfAccount(accountId);
+    for (const member of members) this.host.kick(member, ERROR_CODES.unauthorized, 'kick');
+    if (members.length === 0) return;
+    this.deps.log.info(
+      { accountId, connections: members.length },
+      'password reset: the running games of the account ended',
+    );
   }
 
   /**
@@ -505,6 +551,13 @@ export class ZoneSocial {
   bannedSince(accountId: string, profileReadAtMs: number): boolean {
     const at = this.bannedAtMs.get(accountId);
     return at !== undefined && at >= profileReadAtMs;
+  }
+
+  /** Why a join whose account was read at `profileReadAtMs` is turned away before it takes a character over, null = it is not. */
+  refusalSince(accountId: string, profileReadAtMs: number): ProtocolError | null {
+    if (this.bannedSince(accountId, profileReadAtMs)) return ERROR_CODES.banned;
+    const changedAtMs = this.passwordChangedAtMs.get(accountId) ?? -Infinity;
+    return changedAtMs >= profileReadAtMs ? ERROR_CODES.unauthorized : null;
   }
 
   /** Routes one validated social message of a spawned member. */
@@ -542,8 +595,20 @@ export class ZoneSocial {
     return true;
   }
 
-  /** `chat_status` + `block_list` to the member's client (after `self`). */
+  /**
+   * `chat_status` + `block_list` to the member's client: right after every `self`, so this is also where a connection hears what
+   * happened to its account between `onAuth` and now.
+   */
   sendStatus(member: SocialMember): void {
+    const joinedAtMs = member.client.auth?.profileReadAtMs ?? Infinity;
+    if ((this.passwordChangedAtMs.get(member.accountId) ?? -Infinity) >= joinedAtMs) {
+      this.host.kick(member, ERROR_CODES.unauthorized, 'kick');
+      return;
+    }
+    const news = this.muteNews.get(member.accountId);
+    if (news && news.atMs >= joinedAtMs) {
+      member.social.mute = news.isWhole ? news.mute : laterMute(member.social.mute, news.mute);
+    }
     this.sendChatStatus(member);
     member.client.send('block_list', this.blockListOf(member));
   }
@@ -1689,6 +1754,12 @@ export class ZoneSocial {
       return;
     }
     this.markLocalChange(target.accountId);
+    const known = this.muteNews.get(target.accountId);
+    this.noteMute(target.accountId, {
+      atMs: this.deps.now(),
+      mute: laterMute(known?.mute ?? null, { until }),
+      isWhole: known?.isWhole ?? false,
+    });
     for (const member of this.membersOfAccount(target.accountId)) {
       this.applyMute(member, laterMute(member.social.mute, { until }));
     }
@@ -1713,8 +1784,14 @@ export class ZoneSocial {
       return;
     }
     this.markLocalChange(target.accountId);
+    this.noteMute(target.accountId, { atMs: this.deps.now(), mute: null, isWhole: true });
     for (const member of this.membersOfAccount(target.accountId)) this.applyMute(member, null);
     this.gmFinish(run, 'ok', { name: target.name });
+  }
+
+  private noteMute(accountId: string, news: MuteNews): void {
+    forgetOld(this.muteNews, ({ atMs }) => atMs, news.atMs);
+    this.muteNews.set(accountId, news);
   }
 
   /** Sets a member's mute; on a change sends `chat_status` and the matching system line. */
@@ -2054,6 +2131,7 @@ export class ZoneSocial {
     this.polling = true;
     const { repository, metrics, log } = this.deps;
     const startSeq = this.localChangeSeq;
+    const startMs = this.deps.now();
     try {
       const ids = [...new Set(this.host.members().map((m) => m.accountId))];
       const now = new Date(this.deps.now());
@@ -2065,7 +2143,13 @@ export class ZoneSocial {
       }
       for (const member of this.host.members()) {
         const status = statuses.get(member.accountId);
-        if (status) this.applyStatus(member, status, this.changedSince(member.accountId, startSeq));
+        if (!status) continue;
+        const isStale = this.changedSince(member.accountId, startSeq);
+        // The CLI may have lifted or prolonged what the game knows: the note must not bring the old state back.
+        if (!isStale && this.muteNews.has(member.accountId)) {
+          this.noteMute(member.accountId, { atMs: startMs, mute: status.mute, isWhole: true });
+        }
+        this.applyStatus(member, status, isStale);
       }
       metrics.moderationPolls.inc({ result: 'ok' });
     } catch (err) {

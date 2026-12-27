@@ -16,6 +16,7 @@ import type { ServerMetrics } from '../metrics';
 import { clientRateLimitKey } from './client-ip';
 import { sendError } from './errors';
 import { guarded, jsonBody, rateLimit } from './middleware';
+import type { LoginAttempts } from './login-attempts';
 import type { RateLimiter } from './rate-limit';
 
 export interface PasswordResetRouteDeps {
@@ -27,10 +28,10 @@ export interface PasswordResetRouteDeps {
     readonly requestPerIp: RateLimiter;
     readonly confirmPerIp: RateLimiter;
     /**
-     * The login route's failed-login limiter (shared instance): a successful reset `reset()`s the
+     * The login route's failed-login limits (shared instance): a successful reset clears the
      * account's e-mail so the new password works at once.
      */
-    readonly loginFailuresPerEmail: RateLimiter;
+    readonly loginFailures: LoginAttempts;
   };
 }
 
@@ -102,7 +103,7 @@ export function mountPasswordResetRoutes(router: Router, deps: PasswordResetRout
           }
         }
         // The new password must work at once, even after failed logins with the old one.
-        if (result.email !== '') limiters.loginFailuresPerEmail.reset(result.email);
+        if (result.email !== '') limiters.loginFailures.passwordReset(result.email);
         confirmed('ok');
         res.status(204).end();
       },

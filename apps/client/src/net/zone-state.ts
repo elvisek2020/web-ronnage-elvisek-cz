@@ -39,6 +39,8 @@ export interface PlayerSnapshot {
   worn?: string;
   /** P1: the current of a gully carries the character (`PlayerStateView.ride`); absent = no. */
   ride?: true;
+  /** V3: the steps of the seven buckles as `encodeBuckles` text (`PlayerStateView.buckles`); absent = none. */
+  buckles?: string;
   /** R3: his answer (`PlayerStateView.answer`), also one that staff lent itself; absent = none. */
   answer?: BranchAnswer;
 }
@@ -181,6 +183,9 @@ export function snapshotOf(player: PlayerStateView): PlayerSnapshot {
     // M6.5: absent = a server that does not say, never „wears nothing“.
     ...(typeof player.worn === 'string' ? { worn: player.worn } : {}),
     ...(player.ride === true ? { ride: true as const } : {}),
+    ...(typeof player.buckles === 'string' && player.buckles !== ''
+      ? { buckles: player.buckles }
+      : {}),
     ...(player.answer === 'stay' || player.answer === 'go' ? { answer: player.answer } : {}),
   };
 }

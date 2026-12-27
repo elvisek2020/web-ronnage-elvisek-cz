@@ -307,7 +307,9 @@ export function useSkill(
   // R2.1: the place of a mark is fixed now.
   const middle = skill.ground?.at === 'near' ? (options.near ?? targetPosition) : targetPosition;
   const aim = skill.ground && aimMark(skill.ground, position, middle, heading);
-  if (aim && !isFairMark(ctx, caster, aim, castMs)) return reject(SKILLS_ERRORS.no_way_out);
+  if (aim && !isFairMark(ctx, caster, aim, castMs, options.clods)) {
+    return reject(SKILLS_ERRORS.no_way_out);
+  }
   turnTo(world, caster, heading);
   // Accepted: a walk into range ends here (this very skill arrived, or another one replaces it); the
   // auto-attack it stopped goes on after the skill.
@@ -391,6 +393,8 @@ export function useSkill(
       warnMs: castMs,
       leaves: skill.ground?.leaves,
       ...onGround,
+      ...(ground?.hardens ? { hardens: ground.hardens, feet: targetPosition } : {}),
+      ...(ground?.glow ? { glow: ground.glow, clods: options.clods ?? [] } : {}),
     });
   world.add(caster, Casting, {
     skillId: skill.id,

@@ -34,6 +34,7 @@ beforeAll(async () => {
     rateLimits: {
       registerPerIp: { max: 3, windowS: 600 },
       loginPerIp: { max: 4, windowS: 60 },
+      loginFailuresPerEmail: { max: 8, windowS: 900 },
       refreshPerIp: { max: 3, windowS: 60 },
       createCharacterPerAccount: { max: 12, windowS: 60 },
     },
@@ -43,6 +44,9 @@ beforeAll(async () => {
 afterAll(async () => {
   await api.close();
 });
+
+/** Between two logins from one address: keeps below `loginPerIp`, so only the failed attempts can refuse. */
+const PAUSE_MS = 20_000;
 
 /** Every test uses its own client IP so the per-IP limits do not leak between tests. */
 function freshIp(): string {
@@ -338,29 +342,85 @@ describe('POST /api/auth/login', () => {
     expect(login.status).toBe(200);
   });
 
-  it('locks an e-mail after 5 failed logins, even with the right password, across IPs', async () => {
+  it('locks an e-mail after 5 failed logins from one address, even with the right password', async () => {
     const email = testEmail();
     const password = testPassword();
-    await call('POST', API_ROUTES.register, { body: { email, password }, ip: freshIp() });
+    const ip = freshIp();
+    await call('POST', API_ROUTES.register, { body: { email, password }, ip });
     for (let i = 0; i < 5; i++) {
       const wrong = await call('POST', API_ROUTES.login, {
         body: { email, password: testPassword() },
-        ip: freshIp(),
+        ip,
       });
       expect(wrong.status).toBe(401);
+      harness.clock.advance(PAUSE_MS);
     }
-    const locked = await call('POST', API_ROUTES.login, {
-      body: { email, password },
-      ip: freshIp(),
-    });
+    const locked = await call('POST', API_ROUTES.login, { body: { email, password }, ip });
     expect(locked.status).toBe(429);
     expect(locked.body).toMatchObject({ error: { code: 'rate_limited' } });
     harness.clock.advance(900_000);
-    const ok = await call('POST', API_ROUTES.login, { body: { email, password }, ip: freshIp() });
+    const ok = await call('POST', API_ROUTES.login, { body: { email, password }, ip });
     expect(ok.status).toBe(200);
   });
 
-  it('counts parallel wrong logins before verifying them (no lockout bypass by bursts)', async () => {
+  it('a line with many IPv6 networks guesses as one address and does not lock the owner out', async () => {
+    const email = testEmail();
+    const password = testPassword();
+    const owner = freshIp();
+    await call('POST', API_ROUTES.register, { body: { email, password }, ip: owner });
+    const answers: number[] = [];
+    // More than the limit of the e-mail from everywhere (8 here).
+    for (let network = 0; network < 10; network++) {
+      const body = { email, password: testPassword() };
+      const ip = `2001:db8:7:${network.toString(16)}::1`;
+      answers.push((await call('POST', API_ROUTES.login, { body, ip })).status);
+      harness.clock.advance(PAUSE_MS);
+    }
+    expect(answers).toEqual([401, 401, 401, 401, 401, 429, 429, 429, 429, 429]);
+    const login = await call('POST', API_ROUTES.login, { body: { email, password }, ip: owner });
+    expect(login.status).toBe(200);
+  });
+
+  it('somebody who guesses does not lock the owner out, and his coming does not free the one who guesses', async () => {
+    const email = testEmail();
+    const password = testPassword();
+    const [owner, other] = [freshIp(), freshIp()];
+    await call('POST', API_ROUTES.register, { body: { email, password }, ip: owner });
+    const guess = async () => {
+      harness.clock.advance(PAUSE_MS);
+      const body = { email, password: testPassword() };
+      return (await call('POST', API_ROUTES.login, { body, ip: other })).status;
+    };
+    for (let i = 0; i < 5; i++) expect(await guess()).toBe(401);
+    expect(await guess()).toBe(429);
+    const ok = await call('POST', API_ROUTES.login, { body: { email, password }, ip: owner });
+    expect(ok.status).toBe(200);
+    expect(await guess()).toBe(429);
+  });
+
+  it('an e-mail with an account and one without are refused after the same attempts with the same answer', async () => {
+    const known = testEmail();
+    await call('POST', API_ROUTES.register, {
+      body: { email: known, password: testPassword() },
+      ip: freshIp(),
+    });
+    const answersOf = async (email: string) => {
+      const ip = freshIp();
+      const answers = [];
+      for (let i = 0; i < 7; i++) {
+        const answer = await call('POST', API_ROUTES.login, {
+          body: { email, password: testPassword() },
+          ip,
+        });
+        answers.push([answer.status, answer.body, answer.headers.get('retry-after')]);
+        harness.clock.advance(PAUSE_MS);
+      }
+      return answers;
+    };
+    expect(await answersOf(known)).toEqual(await answersOf(testEmail('nobody')));
+  });
+
+  it('counts parallel wrong logins from many addresses before verifying them (no bypass by bursts)', async () => {
     const email = testEmail();
     const password = testPassword();
     await call('POST', API_ROUTES.register, { body: { email, password }, ip: freshIp() });
@@ -373,7 +433,7 @@ describe('POST /api/auth/login', () => {
       ),
     );
     const statuses = burst.map((response) => response.status).sort();
-    expect(statuses).toEqual([...Array<number>(5).fill(401), ...Array<number>(7).fill(429)]);
+    expect(statuses).toEqual([...Array<number>(8).fill(401), ...Array<number>(4).fill(429)]);
     const locked = await call('POST', API_ROUTES.login, {
       body: { email, password },
       ip: freshIp(),
@@ -625,7 +685,10 @@ describe('/api/characters', () => {
         400,
         httpErrorBody('character_name_invalid', { min: 3, max: 16 }),
       ],
-      [{ name: 'Správce', classId: 'class.warden' }, 400, httpErrorBody('character_name_reserved')],
+      ...['Správce', 'SpravceHry', 'EIvisek'].map((name): [unknown, number, unknown] => [
+        { name, classId: 'class.warden' },
+        ...([400, httpErrorBody('character_name_reserved')] as const),
+      ]),
       [{ name: 'Ludmila' }, 400, httpErrorBody('invalid_request')],
       [
         { name: 'Ludmila', classId: 'class.warden', level: 99 },

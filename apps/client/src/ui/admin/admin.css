@@ -1343,6 +1343,22 @@
 /* --- narrow windows (< 900 px): master-detail and column forms stack ----------------------------- */
 
 @container (width < 900px) {
+  /* The tabs need the whole width: the answer of a command stands between the title and „Zavřít“. */
+  .admin {
+    position: relative;
+  }
+
+  .admin__tabbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin__result {
+    position: absolute;
+    top: 0.2em;
+    right: 7.5em;
+    max-width: calc(100% - 19em);
+  }
+
   .admin__bugs {
     grid-template-rows: minmax(12em, 2fr) minmax(0, 3fr);
     grid-template-columns: minmax(0, 1fr);

@@ -25,10 +25,12 @@ import { renderCatalog, type RenderCatalog } from './assets/catalog';
 import { equippedGearOf, resolveLook } from './figures/appearance-render';
 import { CharacterFigure } from './figures/character-figure';
 import { piecesOfWorn, withoutHead } from './figures/wardrobe/pieces';
+import { BuckleGlow, GlowingBuckles } from './buckle-glow';
 import { InterpolationBuffer, type Pose } from './interpolation';
 import { WorldLabel } from './label-layer';
 import type { NameplateRef, OwnedNameplateRef } from './nameplate-declutter';
 import { FadeIns } from './fade-in';
+import { raisedAt } from './ground-marks/raised';
 import { softRing } from './soft-ring';
 import { createRidePlank, PLANK_M, rockOf } from './tide/ride-plank';
 import { floatAt, markOrderAt } from './tide/surface';
@@ -103,6 +105,8 @@ interface Figure {
   fullRate: boolean;
   /** P1: the plank under a character a current carries (`PlayerSnapshot.ride`). */
   plank: Group | null;
+  /** V3: its buckles that glow, null = none does. */
+  buckles: GlowingBuckles | null;
 }
 
 export interface PlayerFiguresOptions {
@@ -154,6 +158,8 @@ export class PlayerFigures {
   private readonly catalog: RenderCatalog | null;
   private readonly itemCatalog: ItemCatalog | null;
   private models: boolean;
+  /** V3: the glowing buckles of everybody, one draw call; null until somebody has one. */
+  private glow: BuckleGlow | null = null;
 
   /** `colorOf` maps a class id to a `#rrggbb` colour; `t` formats the level on nameplates. */
   constructor(
@@ -222,6 +228,9 @@ export class PlayerFigures {
     if (player.ride === true) figure.character.setSitting(true, 'stretched');
     else figure.character.setSitting(player.sitting);
     if ((player.ride === true) !== (figure.plank !== null)) this.setRide(figure);
+    if (previous.buckles !== player.buckles) {
+      figure.buckles = GlowingBuckles.of(player.buckles, figure.character);
+    }
     this.writeStatus(figure, player.id === this.selfId);
   }
 
@@ -391,6 +400,7 @@ export class PlayerFigures {
   setModels(enabled: boolean): void {
     if (enabled === this.models) return;
     this.models = enabled;
+    this.glow?.setModels(enabled);
     for (const figure of this.figures.values()) figure.character.setModels(enabled);
   }
 
@@ -441,6 +451,8 @@ export class PlayerFigures {
           : markOrderAt(this.scene, figure, figure.y, RING_ORDER);
       if (plank)
         figure.y = PLANK_M + (floatAt(this.scene, figure.x, figure.z, figure.y) ?? figure.y);
+      // V1: on a crust one stands on the slab, not in it.
+      else figure.y += raisedAt(this.scene, figure.x, figure.z);
       figure.root.position.set(figure.x, figure.y, figure.z);
       this.fadeIns.apply(id, figure.root, figure.nameplate, nowMs); // M6.2 fade-in
       figure.root.rotation.y = figure.heading;
@@ -458,11 +470,23 @@ export class PlayerFigures {
       });
       figure.label.position.y = figure.character.height + NAMEPLATE_GAP;
     }
+    this.drawBuckles(nowMs);
+  }
+
+  private drawBuckles(nowMs: number): void {
+    let wearers: GlowingBuckles[] | null = null;
+    for (const { buckles, character, root } of this.figures.values())
+      if (buckles && character.bodyShown && root.visible) (wearers ??= []).push(buckles);
+    if (!wearers && !this.glow) return;
+    this.glow ??= new BuckleGlow(this.scene, this.models);
+    this.glow.draw(wearers ?? [], nowMs);
   }
 
   clear(): void {
     for (const id of [...this.figures.keys()]) this.remove(id);
     this.selfId = null;
+    this.glow?.dispose();
+    this.glow = null;
   }
 
   private lookOf(player: PlayerSnapshot) {
@@ -551,6 +575,7 @@ export class PlayerFigures {
       y: 0,
       fullRate: true,
       plank: null,
+      buckles: GlowingBuckles.of(player.buckles, character),
     };
     this.writeLevel(figure);
     this.markSelf(figure, player.id === this.selfId);

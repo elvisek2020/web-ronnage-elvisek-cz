@@ -50,7 +50,7 @@ const tokens = () =>
 async function account(): Promise<{ accountId: string; bearer: string }> {
   const created = await harness.accounts.create({ email: testEmail('report'), passwordHash: 'x' });
   if (!created.ok) throw new Error('account not created');
-  const { token } = await tokens().issue(created.account.id);
+  const { token } = await tokens().issue(created.account.id, created.account.credentialsEpoch);
   return { accountId: created.account.id, bearer: token };
 }
 

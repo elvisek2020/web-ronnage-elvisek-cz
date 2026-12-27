@@ -19,6 +19,7 @@
  *     one statement each, however many things move,
  *  6. one `item_ledger` row per recorded `LedgerEntry` with one fresh `tx_id` (pure in-bag
  *     rearrangements are not recorded, `recordedLedgerEntries`, ADR 0027),
+ *     V3 (ADR 0097): the step of a buckle is written here, behind its price, and only when it is exactly the next one,
  *  7. `UPDATE character SET currency, inventory_version = inventory_version + 1` (never `version`:
  *     position/HP saves and inventory changes never conflict).
  *
@@ -39,6 +40,8 @@ import {
   recordedLedgerEntries,
   compareSlotKeys,
   parseSlotKey,
+  temperedBuckles,
+  type BuckleSteps,
   type ChestKind,
   type ChestSnapshot,
   type InventoryItem,
@@ -63,7 +66,12 @@ import {
   sql,
   type SQL,
 } from 'drizzle-orm';
-import { applyMutation, CHEST_REASONS, chestInputError } from '../inventory/chest-move';
+import {
+  applyMutation,
+  buckleInputError,
+  CHEST_REASONS,
+  chestInputError,
+} from '../inventory/chest-move';
 import type {
   BrokenTransaction,
   CharacterChests,
@@ -88,6 +96,7 @@ import { isUuid } from './pg-errors';
 import {
   account,
   character,
+  characterBuckle,
   characterQuest,
   characterQuestDone,
   itemChest,
@@ -146,6 +155,17 @@ async function readItems(tx: Tx | Db, characterId: string): Promise<InventoryIte
     .from(itemInstance)
     .where(eq(itemInstance.characterId, characterId));
   return sortItems(rows);
+}
+
+/** V3: the steps of the buckles as a part of a snapshot, nothing for a character without any. */
+async function readBuckles(tx: Tx | Db, characterId: string): Promise<{ buckles?: BuckleSteps }> {
+  const rows = await tx
+    .select({ slot: characterBuckle.slot, step: characterBuckle.step })
+    .from(characterBuckle)
+    .where(eq(characterBuckle.characterId, characterId));
+  return rows.length === 0
+    ? {}
+    : { buckles: Object.fromEntries(rows.map(({ slot, step }) => [slot, step])) };
 }
 
 /**
@@ -333,6 +353,7 @@ export function createInventoryRepository(
           revision: row.inventoryVersion,
           currency: row.currency,
           items,
+          ...(await readBuckles(tx, characterId)),
         };
         if (row.starterKitAt !== null) return snapshot;
 
@@ -365,7 +386,7 @@ export function createInventoryRepository(
               inventoryVersion: sql`${character.inventoryVersion} + 1`,
             })
             .where(eq(character.id, characterId));
-          return result.snapshot;
+          return { ...result.snapshot, buckles: snapshot.buckles };
         }
         await tx
           .update(character)
@@ -378,7 +399,7 @@ export function createInventoryRepository(
     async apply(input: InventoryMutationInput): Promise<InventoryApplyResult> {
       const { characterId } = input;
       if (!isUuid(characterId)) return { ok: false, reason: 'not_found' };
-      const wrong = chestInputError(input);
+      const wrong = chestInputError(input) ?? buckleInputError(input);
       if (wrong !== null) return { ok: false, reason: 'invalid_state', detail: wrong };
       try {
         return await db.transaction(async (tx): Promise<InventoryApplyResult> => {
@@ -459,6 +480,24 @@ export function createInventoryRepository(
             sourceRef: input.sourceRef ?? input.lootKey ?? null,
             ...(chest ? { chestId: chest.chestId } : {}),
           });
+          if (input.buckle) {
+            const { slot, step } = input.buckle;
+            const { buckles } = await readBuckles(tx, characterId);
+            if (!temperedBuckles(buckles, { slot, step })) {
+              throw new Abort({
+                ok: false,
+                reason: 'invalid_state',
+                detail: `buckle ${slot}: ${step} is not the next step`,
+              });
+            }
+            await tx
+              .insert(characterBuckle)
+              .values({ characterId, slot, step })
+              .onConflictDoUpdate({
+                target: [characterBuckle.characterId, characterBuckle.slot],
+                set: { step, updatedAt: sql`now()` },
+              });
+          }
           await tx
             .update(character)
             .set({
@@ -509,6 +548,7 @@ export function createInventoryRepository(
           revision: row.inventoryVersion,
           currency: row.currency,
           items: await readItems(tx, characterId),
+          ...(await readBuckles(tx, characterId)),
         };
         const { own, shared } = await readChests(tx, { characterId, accountId: row.accountId });
         if (!own || !shared) throw new Error('a chest is missing right after it was created');
@@ -816,6 +856,7 @@ export function createInventoryAdminRepository(db: Db): InventoryAdminRepository
         revision: row.inventoryVersion,
         currency: row.currency,
         items: await readItems(db, characterId),
+        ...(await readBuckles(db, characterId)),
       };
     },
 

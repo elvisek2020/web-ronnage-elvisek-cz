@@ -93,7 +93,10 @@ item:
     name: Runa mořské hlídky
     description: 'Slaná na dotek. V noci ukazuje, kde je nejblíž pevná zem.'
 lamp:
-  dvorek_lamps: { name: Lampa u Dvorku }
+  dvorek_lamps:
+    name: Lampa u Dvorku
+    # To whoever only lit them, when Pan domácí is beaten.
+    thanks: 'Pan domácí odtáhl. Bez tvých lamp by si na všechny pěkně posvítil.'
 # For whom the lights over the sea burn, in the order they are hung.
 light:
   vojslav: { name: 'Vojslav, kapitán' }

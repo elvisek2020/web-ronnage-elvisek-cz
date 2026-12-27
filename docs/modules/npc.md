@@ -26,21 +26,23 @@ se nic nevysílá).
 
 ## Veřejné rozhraní (`index.ts`)
 
-| Export                                                      | Popis                                                                                                                         |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `npcModule`                                                 | Definice modulu pro `modules/registry.ts`.                                                                                    |
-| `NpcSession`, `NpcApproach`                                 | Komponenty (mimo modul jen ke čtení).                                                                                         |
-| `npcSessionOf(world, entity)`                               | Běžící rozhovor, jinak `undefined`.                                                                                           |
-| `npcAt(zone, npcId)`                                        | Řádek postavy v obsahu.                                                                                                       |
-| `placeOf(world, zone, npcId)`                               | M6.5: tentýž řádek s místem, kde postava je teď ([walkers.md](walkers.md)). Na vzdálenost se ptej vždy jím.                   |
-| `walkerPoseOf`, `walkersOf`, `worldMsOf`                    | M6.5: póza chodce, stav všech chodců a čas světa.                                                                             |
-| `dialogueViewOf(ctx, entity)`                               | Zobrazený uzel s právě viditelnými volbami (server z něj staví `npc_dialogue`).                                               |
-| `tradeStateOf(world, content, entity, npcId)`               | `ok`, `no_session` (bez otevřeného obchodu právě této postavy), `out_of_range` (dál než `leave_range_m`).                     |
-| `isTradingWith(…)`                                          | Totéž jako ano/ne.                                                                                                            |
-| `chestStateOf(world, content, entity, npcId)`               | M6.5: totéž o otevřených truhlách správce.                                                                                    |
-| `keepsChestsFor(ctx, entity, npcId)`                        | M6.5: otevře tahle postava truhly tomuhle hráči? `npc.chest`, zapnuté `balance.chest.enabled` a ne bot.                       |
-| `registerDialogueFacts(world, provider)`                    | Další zdroj faktů pro podmínky (M6.1 ze svého `subscribe`); běží při každém vyhodnocení po vestavěném, pozdější přebíjí pole. |
-| `NPC_COMMANDS`, `NPC_ERRORS`, `SIM_NPC_CLOSE_REASONS`, typy | Kontrakt (zmražený v kroku 0).                                                                                                |
+| Export                                                      | Popis                                                                                                                                |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `npcModule`                                                 | Definice modulu pro `modules/registry.ts`.                                                                                           |
+| `NpcSession`, `NpcApproach`                                 | Komponenty (mimo modul jen ke čtení).                                                                                                |
+| `npcSessionOf(world, entity)`                               | Běžící rozhovor, jinak `undefined`.                                                                                                  |
+| `npcAt(zone, npcId)`                                        | Řádek postavy v obsahu.                                                                                                              |
+| `placeOf(world, zone, npcId)`                               | M6.5: tentýž řádek s místem, kde postava je teď ([walkers.md](walkers.md)). Na vzdálenost se ptej vždy jím.                          |
+| `walkerPoseOf`, `walkersOf`, `worldMsOf`                    | M6.5: póza chodce, stav všech chodců a čas světa.                                                                                    |
+| `dialogueViewOf(ctx, entity)`                               | Zobrazený uzel s právě viditelnými volbami (server z něj staví `npc_dialogue`).                                                      |
+| `tradeStateOf(world, content, entity, npcId)`               | `ok`, `no_session` (bez otevřeného obchodu právě této postavy), `out_of_range` (dál než `leave_range_m`).                            |
+| `isTradingWith(…)`                                          | Totéž jako ano/ne.                                                                                                                   |
+| `chestStateOf(world, content, entity, npcId)`               | M6.5: totéž o otevřených truhlách správce.                                                                                           |
+| `keepsChestsFor(ctx, entity, npcId)`                        | M6.5: otevře tahle postava truhly tomuhle hráči? `npc.chest`, zapnuté `balance.chest.enabled` a ne bot.                              |
+| `smithStateOf(world, content, entity)`                      | V3: `ok`, když mluví s někým, kdo kalí přezky (`npc.buckles`), a je dost blízko; nic se předem neotevírá ([buckles.md](buckles.md)). |
+| `teacherStateOf(world, content, entity)`                    | R3: totéž o někom, kdo učí tlačítka odpovědi (`npc.answers`, [branches.md](branches.md)).                                            |
+| `registerDialogueFacts(world, provider)`                    | Další zdroj faktů pro podmínky (M6.1 ze svého `subscribe`); běží při každém vyhodnocení po vestavěném, pozdější přebíjí pole.        |
+| `NPC_COMMANDS`, `NPC_ERRORS`, `SIM_NPC_CLOSE_REASONS`, typy | Kontrakt (zmražený v kroku 0).                                                                                                       |
 
 Interní soubory: `walkers.ts` a `walk-system.ts` (kdo chodí), `helpers.ts` (otevření a zavření rozhovoru, plán cesty), `facts.ts`, `state.ts`
 (ve `WeakMap<World, …>`: `met` = id postavy hráče → NPC, se kterými už mluvil; zdroje faktů).
@@ -146,7 +148,7 @@ cestování, přesun správcem, smrt. Cesta ke kořisti a k NPC se navzájem nah
 
 ## Kdo po příběhu stojí jinde (P4)
 
-`zone.npcs[].when { quest_done } | { quest_open }`: řádek platí jen tomu, kdo úkol má, nebo nemá hotový (`isPlacedFor`). Dva řádky smějí mít jednu osobu; nikdy neplatí oba naráz a může neplatit žádný (Kašpar je pak nikde).
+`zone.npcs[].when { quest_done } | { quest_open }`: řádek platí jen tomu, kdo úkol má, nebo nemá hotový (`isPlacedFor`). Dva řádky smějí mít jednu osobu; nikdy neplatí oba naráz a může neplatit žádný (Kašpar je pak nikde). Řádek smí mít vlastní `role_key`: co stojí pod jménem právě tady (vedle bratra už Kašpar nepočítá vlny).
 
 - **`placeFor(ctx, entity, npcId)`** je `placeOf` pro jednu postavu. **Kdo postavu zná, ptá se jím**: rozhovor, cesta k němu, obchod, truhla i vodítko. `undefined` = pro tuhle postavu tam nikdo není, `npc_interact` odpoví `not_found`. `placeOf` zůstává těm, kdo o nikom nevědí (první řádek).
 - Hotové úkoly říká `quests` přes `registerQuestsDone(world, (entity, questId) => boolean)`. Nepřečtený nebo zavřený deník nemá hotové nic, platí tedy řádek s `quest_open`; klient dělá totéž.

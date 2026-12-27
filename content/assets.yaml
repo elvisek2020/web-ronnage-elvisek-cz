@@ -1057,6 +1057,64 @@ packs:
       - file: VoxelCoreLab_Watercolor_Terrain_Textures_1024px.zip
         sha256: 28d1aa7c2a206408462e94b55e431ef1fc8a6f70b41cb6eaadff2672d55d8519
     evidence: licenses/voxelcorelab-watercolor-terrain.txt
+  ronnage_creatures:
+    title: Hlasy zvířat (umělé nahrávky)
+    author: RonnAge
+    url: https://openart.ai/
+    license: LicenseRef-RonnAge-NC
+    license_quote: Own work of the RonnAge project for non-commercial use only, all rights reserved
+    downloaded: 2026-12-26
+    archives:
+      - file: 2026-12-26/boar.wav
+        sha256: 9b23d1787daf2cf192107377a24e7da9b2985582db0d35d0d43e0dcfa8d15e9f
+      - file: 2026-12-26/boar_squeal.wav
+        sha256: 8efd02c1f662d5c5d3c291bfef4e09d9a5f2bb332634099a86120129e7afef06
+      - file: 2026-12-26/bull.wav
+        sha256: bfdbdd2c1a8b99c07ebe56a794fa8701e9c5ea1b7e65ce43dda2700caf21dbca
+      - file: 2026-12-26/critter.wav
+        sha256: f69de86ecb88f7219c37d8b7883a1d5ebc399ce6590dd01fe489bd8af29d1860
+      - file: 2026-12-26/deer.wav
+        sha256: d2a595e6cf5248e8c7b12a1f3a76d35a4eb66cedd2bb0005c9fc61abc5fd0038
+      - file: 2026-12-26/deer_bark.wav
+        sha256: dd38c81ff1305aaaf849b4241f63ad23b4330d943859b186e125f6c1d10aae89
+      - file: 2026-12-26/fox.wav
+        sha256: ef12c59d0ca297768ee2f55bc11befc265e237e0cc542b3e8e05e2938d58d165
+      - file: 2026-12-26/frog.wav
+        sha256: 48d9863d4cd627d23f73a5d93af39be462db529b54bfb0f31b2828ce88dc273b
+      - file: 2026-12-26/snake.wav
+        sha256: 87ff4c69bc63929831ef40bfbb2dc166a8d571d6770203aa482e515b329223c3
+      - file: 2026-12-26/stag.wav
+        sha256: db7db97ed6bb8a4794ddfd958d4dddc8212477b1c319b7fa1a0a6f7cfb84aaa4
+      - file: 2026-12-26/wasp.wav
+        sha256: 8b5cd815d4bef82a89f089227db9d1c3ee9b4d7cfa64e99e030a1ccfdac00159
+      - file: 2026-12-26/wolf.wav
+        sha256: f930815c37004d68b83adef1d65f0d8d5cc86a2c56606e31d662e032971ecd87
+      - file: 2026-12-26/wolf_yelp.wav
+        sha256: c6f22e74144127a5c3c65cc9923225d957817adbd37f950c46659387f25509fd
+    evidence: licenses/ronnage-creatures.txt
+    own: true
+  rubberduck_creature_sfx:
+    title: 80 CC0 creature SFX
+    author: rubberduck
+    url: https://opengameart.org/content/80-cc0-creature-sfx
+    license: CC0-1.0
+    license_quote: CC0
+    downloaded: 2026-12-21
+    archives:
+      - file: 80-CC0-creature-SFX_0.zip
+        sha256: 5d4002eea42f278e76543bb36e8ddd2cb978588a13271984191d8228f5d26768
+    evidence: licenses/rubberduck-80-creature-sfx.txt
+  rubberduck_creature_sfx_2:
+    title: '80 CC0 creature SFX #2'
+    author: rubberduck
+    url: https://opengameart.org/content/80-cc0-creture-sfx-2
+    license: CC0-1.0
+    license_quote: CC0
+    downloaded: 2026-12-21
+    archives:
+      - file: 80-CC0-creature-sfx-2.zip
+        sha256: 6d251aeaaaa9c2fffed8fc2f64bab3104725ceabf9259a8441994e7a20cfe22f
+    evidence: licenses/rubberduck-80-creature-sfx-2.txt
 files:
   asset.body_sturdy:
     file: game/characters/body_sturdy.glb
@@ -9679,3 +9737,1723 @@ files:
     bytes: 137364
     max_bytes: 600000
     group: wear
+  asset.mob_wolf_notice_1:
+    file: audio/creatures/wolf_notice_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/wolf.wav
+    sha256: 69317b4134dd635ebb5c3e1d765676a595f0488c6c8a99a9149522f1efd7d708
+    bytes: 7962
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_wolf_notice_2:
+    file: audio/creatures/wolf_notice_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/wolf.wav
+    sha256: a99dd377cb81cf1b2c9f0743fa720988e55789566b14ad9a844d08dce79edeaa
+    bytes: 6805
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_wolf_notice_3:
+    file: audio/creatures/wolf_notice_3.m4a
+    kind: audio
+    pack: artisticdude_rpg_sound_pack
+    sources:
+      - artisticdude_rpg_sound_pack:RPG Sound Pack/NPC/gutteral beast/mnstr9.wav
+    sha256: fedbbd26b5cfff3d0a0ad560284f878fe21485088dfee455a907d5005fd2b601
+    bytes: 7015
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_wolf_hurt_1:
+    file: audio/creatures/wolf_hurt_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/wolf_yelp.wav
+    sha256: 31830a0de03128553646740a5f084bf021ea8cde61009daede0c246b757ef021
+    bytes: 4042
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_wolf_hurt_2:
+    file: audio/creatures/wolf_hurt_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/wolf_yelp.wav
+    sha256: 282dcbe5060a5aa5ff34d1261afe5379bc85bfef84e50b4d9cbc3f433454f6ea
+    bytes: 4404
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_wolf_hurt_3:
+    file: audio/creatures/wolf_hurt_3.m4a
+    kind: audio
+    pack: artisticdude_rpg_sound_pack
+    sources:
+      - artisticdude_rpg_sound_pack:RPG Sound Pack/NPC/gutteral beast/mnstr3.wav
+    sha256: f67fc6a96f357a43f0fac7d347482ebe4ad21f3cdec82952e9148490c4571473
+    bytes: 4893
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_wolf_fall_1:
+    file: audio/creatures/wolf_fall_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/wolf_yelp.wav
+    sha256: af18445c4a4c5900987b8eab86f5855bbbcfb6a09bd0817894ba9f1a263c6367
+    bytes: 8474
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_wolf_fall_2:
+    file: audio/creatures/wolf_fall_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/wolf.wav
+      - ronnage_creatures:2026-12-26/wolf_yelp.wav
+    sha256: d03790a530ac252a37e09e2b2ec2b6e221dcf6e8af12d542868bf4f0332fd030
+    bytes: 9019
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_wolf_calm_1:
+    file: audio/creatures/wolf_calm_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/wolf.wav
+    sha256: b2ae4c29bc1c90413f184e55951a230477513256c9dd8ac053f366ac7234d2de
+    bytes: 15326
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_wolf_calm_2:
+    file: audio/creatures/wolf_calm_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/wolf.wav
+    sha256: a00080b06234015d304c440f204d47d22f7b4b2ee94a9cb6f639642f7ed23d3b
+    bytes: 10055
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_wolf_strong_notice_1:
+    file: audio/creatures/wolf_strong_notice_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - artisticdude_rpg_sound_pack:RPG Sound Pack/NPC/giant/giant1.wav
+      - ronnage_creatures:2026-12-26/wolf.wav
+    sha256: 30cc5ad3f60e6f14e2298085a765275f4f7f124eed109f8aa91c2a8d59fa21aa
+    bytes: 12022
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_wolf_strong_notice_2:
+    file: audio/creatures/wolf_strong_notice_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - artisticdude_rpg_sound_pack:RPG Sound Pack/NPC/gutteral beast/mnstr5.wav
+      - ronnage_creatures:2026-12-26/wolf.wav
+    sha256: 76454c54f2be2cd8ea7f0d40ee16def3065fddcd9921ece4a7a0f5af000ae450
+    bytes: 10003
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_wolf_strong_fall_1:
+    file: audio/creatures/wolf_strong_fall_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/wolf.wav
+      - ronnage_creatures:2026-12-26/wolf_yelp.wav
+    sha256: 12c5e7d05b4faca413dff0a78e8546f663a4834823d8921126cae0210264612d
+    bytes: 12501
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_wolf_strong_fall_2:
+    file: audio/creatures/wolf_strong_fall_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - artisticdude_rpg_sound_pack:RPG Sound Pack/NPC/gutteral beast/mnstr14.wav
+      - ronnage_creatures:2026-12-26/wolf_yelp.wav
+    sha256: 5da929a7c9eaa4547854b646baa9a1e8a35c52118c2bfa30d9bcd3af88e56039
+    bytes: 8530
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_fox_notice_1:
+    file: audio/creatures/fox_notice_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/fox.wav
+    sha256: 0ad1901f5ee9449a67d6c20497e43152d289737af7732c03118dff1dcc7362c3
+    bytes: 3329
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_fox_notice_2:
+    file: audio/creatures/fox_notice_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/fox.wav
+    sha256: a5926663ca979e8b8ca9873a3055e828384f28a713a40da37c10e6882cee228a
+    bytes: 5921
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_fox_hurt_1:
+    file: audio/creatures/fox_hurt_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/fox.wav
+    sha256: 55e747fc4af88b8945f22249b9409fbd5deb2c567c52d0c4177ad68cf3bb8792
+    bytes: 3531
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_fox_hurt_2:
+    file: audio/creatures/fox_hurt_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/fox.wav
+    sha256: 0f0d85662d1abe5de7f35b560c3c4310ff92ffddf1bf529832206ab88c82638b
+    bytes: 2807
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_fox_hurt_3:
+    file: audio/creatures/fox_hurt_3.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/fox.wav
+    sha256: 1b825d81ad17f424a3571e72d28fac9d9cc4562b01ac3996f8ac7544290be2fb
+    bytes: 2766
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_fox_fall_1:
+    file: audio/creatures/fox_fall_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/fox.wav
+    sha256: 1b164060a0997a328604f76362ba90916454bfff65623856dcbbdeeb122fd9a3
+    bytes: 3998
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_fox_fall_2:
+    file: audio/creatures/fox_fall_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/fox.wav
+    sha256: 7764479bcca8d84e14fc4b6e4f8d8f7e9a0d4069bf5fac994e4370cda76f0d68
+    bytes: 6197
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_fox_calm_1:
+    file: audio/creatures/fox_calm_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/fox.wav
+    sha256: fd276ae63f2615d649015df70e6e8ec6c4cae11c122952b8fbe2630e977727a7
+    bytes: 5372
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_fox_calm_2:
+    file: audio/creatures/fox_calm_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/fox.wav
+    sha256: 40d09a237425f1c4e57b9b0766b28dbe32f9e73140e3cd26a68c526b58369f57
+    bytes: 3015
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_boar_notice_1:
+    file: audio/creatures/boar_notice_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/boar.wav
+    sha256: 2d00556ba9556f2ece7b8254d4cbdfe741d72aa5f53961fd576b1fddf41e34f4
+    bytes: 5296
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_boar_notice_2:
+    file: audio/creatures/boar_notice_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/boar.wav
+    sha256: b2d3d6e9cbc5db2be108ea37100b6162f601bdfdee18bf5cdf12c6381918080e
+    bytes: 6183
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_boar_notice_3:
+    file: audio/creatures/boar_notice_3.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/boar.wav
+    sha256: d8cf467da8cd4bfa4e9c1d1becfa139bbfd0cff55c4680d04ef37a7aa06b19dd
+    bytes: 6269
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_boar_hurt_1:
+    file: audio/creatures/boar_hurt_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/boar_squeal.wav
+    sha256: cba0acac661e04cfcdb8292c5d43bcf94a02c5e2941785da52a84b5ad5919352
+    bytes: 4873
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_boar_hurt_2:
+    file: audio/creatures/boar_hurt_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/boar_squeal.wav
+    sha256: 937d8a72205215e1b62669dce01af9a65376007c8c0226ee505dbe903e6e60fa
+    bytes: 4426
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_boar_hurt_3:
+    file: audio/creatures/boar_hurt_3.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/boar.wav
+    sha256: 907c214da3abeee4738b73abf30204cfb50d90bdaa3a5a87b65db496d678b5bc
+    bytes: 4244
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_boar_fall_1:
+    file: audio/creatures/boar_fall_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/boar_squeal.wav
+    sha256: e4bd559a313f5c0dfcfc727eedd75e662bc529cc1a24ab9881f92622bd9171aa
+    bytes: 6187
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_boar_fall_2:
+    file: audio/creatures/boar_fall_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/boar.wav
+      - ronnage_creatures:2026-12-26/boar_squeal.wav
+    sha256: d8c21e7b902522f49a129acaaeef0046b0cba6de540e3fb55e5fcd100962a6d5
+    bytes: 8763
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_boar_calm_1:
+    file: audio/creatures/boar_calm_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/boar.wav
+    sha256: 012d7403665ed5b0ba17e1e8c98ba9036357bf503d9e36ef026692eada9c5146
+    bytes: 3884
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_boar_calm_2:
+    file: audio/creatures/boar_calm_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/boar.wav
+    sha256: 66b0f30e4fa5b192604e4839e084065daef24471632ab1d3f0bb8a73cd81c87f
+    bytes: 6118
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_boar_strong_notice_1:
+    file: audio/creatures/boar_strong_notice_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/boar.wav
+      - rubberduck_creature_sfx:roar_02.ogg
+    sha256: 0f40804ff95de5afa875a4b3130d1f9a7d29fac9f9fd4ebbbaddd6a3055f6c88
+    bytes: 12880
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_boar_strong_notice_2:
+    file: audio/creatures/boar_strong_notice_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - artisticdude_rpg_sound_pack:RPG Sound Pack/NPC/giant/giant5.wav
+      - ronnage_creatures:2026-12-26/boar.wav
+    sha256: 3e28df2f8cec367e55310687c741470e6850e6a659c210f63696877a2c2d9bb8
+    bytes: 12991
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_boar_strong_fall_1:
+    file: audio/creatures/boar_strong_fall_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/boar.wav
+      - ronnage_creatures:2026-12-26/boar_squeal.wav
+    sha256: f862a0b5d3ef0d9cf710c7c9ced4189f76d33d31f93dcf26bae400baee29b10e
+    bytes: 14934
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_boar_strong_fall_2:
+    file: audio/creatures/boar_strong_fall_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/boar.wav
+    sha256: a89697f4aac1b305765fdf1a15adf918a57d21f4531ab4bbf8872d3c47ee1153
+    bytes: 15302
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_bull_notice_1:
+    file: audio/creatures/bull_notice_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/bull.wav
+    sha256: 204a9e0930998782592e7f9622818af8b18751a58d265c59b5b44b967ed5d865
+    bytes: 6336
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_bull_notice_2:
+    file: audio/creatures/bull_notice_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/bull.wav
+    sha256: dfe2026b378bbffe4d9b6f709349356c5b3714d00f502b8ca24e941f22f77d34
+    bytes: 7427
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_bull_notice_3:
+    file: audio/creatures/bull_notice_3.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/bull.wav
+    sha256: 4cc533a49019fd8cbd85f572e4ac6634942ef09b676d587c4b8545ee71a7301f
+    bytes: 6283
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_bull_hurt_1:
+    file: audio/creatures/bull_hurt_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/bull.wav
+    sha256: 56e652893dbde08019471042c0c3c99bb195993f96b3212be7578ab84c50cb28
+    bytes: 4632
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_bull_hurt_2:
+    file: audio/creatures/bull_hurt_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/bull.wav
+    sha256: a402503b20384eae04d037eef4f0533fc76216c5c25c0494798b0547b4cb354e
+    bytes: 4528
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_bull_hurt_3:
+    file: audio/creatures/bull_hurt_3.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/bull.wav
+    sha256: d92443cfa4113ab204e096ce8867b5ea3cb7e8eff71a270381c3356c77895752
+    bytes: 3936
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_bull_fall_1:
+    file: audio/creatures/bull_fall_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/bull.wav
+    sha256: 1d1dd132c63f602ec74b9f0a3d8365b331229f972f3e1a1aafdf0bd86056203e
+    bytes: 13065
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_bull_fall_2:
+    file: audio/creatures/bull_fall_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/bull.wav
+    sha256: 704184bcc81e5bcec6414470c24d047e4d422c7f7619b3ef5ce5d58b7d49de6b
+    bytes: 14426
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_bull_calm_1:
+    file: audio/creatures/bull_calm_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/bull.wav
+    sha256: 507d4b393342f9f608e71b86f2717755c0c9419a637263a02dfce2695e34a746
+    bytes: 7473
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_bull_calm_2:
+    file: audio/creatures/bull_calm_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/bull.wav
+    sha256: a4a48368bfa637caf51f06d404eff06330a419c1bc0e051d7fed402fba3fc4fd
+    bytes: 11186
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_bull_strong_notice_1:
+    file: audio/creatures/bull_strong_notice_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/bull.wav
+      - rubberduck_creature_sfx_2:roar_05.ogg
+    sha256: 4eeeb2e187b301bd1eaa17485efb1d1f6c48a6d5ad70558918f6737306ab6158
+    bytes: 19099
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_bull_strong_notice_2:
+    file: audio/creatures/bull_strong_notice_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/bull.wav
+    sha256: 3a6ad99d8abf966c58bea54c3e998611b93235dab5375d6568ce261110044b8d
+    bytes: 16840
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_bull_strong_fall_1:
+    file: audio/creatures/bull_strong_fall_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/bull.wav
+    sha256: d8a10aa412498aaaeb2de91a5846637c7f4183c4b2bf094f58f2c2c66ac11933
+    bytes: 18306
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_bull_strong_fall_2:
+    file: audio/creatures/bull_strong_fall_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/bull.wav
+      - rubberduck_creature_sfx:monster_07.ogg
+    sha256: 4550ff7a7819a98d46b3c47182d6bf9d8ac44b2190bf5e3fbbb0c438f128d19d
+    bytes: 20596
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_stag_notice_1:
+    file: audio/creatures/stag_notice_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/stag.wav
+    sha256: a607563e891ed2c90037dd586889be3c8475bd6ff9f281221a74dbf240ef6c74
+    bytes: 6494
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_stag_notice_2:
+    file: audio/creatures/stag_notice_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/stag.wav
+    sha256: 2f87d76cdc477d98db8dfe6d7c530ecafb946c00ef3f8b8185fe1f7472d6f625
+    bytes: 6453
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_stag_notice_3:
+    file: audio/creatures/stag_notice_3.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/stag.wav
+    sha256: ac42232b0c20d0764625f8b770a047f90af865647331588f1392e9e113158d16
+    bytes: 5493
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_stag_hurt_1:
+    file: audio/creatures/stag_hurt_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/stag.wav
+    sha256: 1249423f0a9a4734e66235663cebfce945499ba666df4446b37337c8f781c9ff
+    bytes: 3765
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_stag_hurt_2:
+    file: audio/creatures/stag_hurt_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/deer_bark.wav
+    sha256: 81ba105fc079fc8b60746c6024cfc0a87d52315653801e402b6d895a5d977de0
+    bytes: 4595
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_stag_hurt_3:
+    file: audio/creatures/stag_hurt_3.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/stag.wav
+    sha256: 75fa3fc609da12dc10651162646c67d565a8efd99e026846a88a7251c27e9f3f
+    bytes: 4154
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_stag_fall_1:
+    file: audio/creatures/stag_fall_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/stag.wav
+    sha256: bd6b1746a3d7ecfbb95dda7594c8fa2b496b60827e296232551f0fa38b6e03ab
+    bytes: 12682
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_stag_fall_2:
+    file: audio/creatures/stag_fall_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/stag.wav
+    sha256: effb7fa67dc349480012d4529b4a91a2a14c19d009ad353666cd71787f199b95
+    bytes: 11600
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_stag_calm_1:
+    file: audio/creatures/stag_calm_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/stag.wav
+    sha256: 8213e376f9d7c3a52939845c59c12726a3dc9d67970d62bf5f4cd7a1dbe807dc
+    bytes: 4930
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_stag_calm_2:
+    file: audio/creatures/stag_calm_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/stag.wav
+    sha256: 9700a217608d8fbafa6e42c86c4704eebba692cfc3eca26ee0bb20bd51a5df61
+    bytes: 5338
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_stag_strong_notice_1:
+    file: audio/creatures/stag_strong_notice_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/stag.wav
+    sha256: 845e44c2933d1258fcabf63aacc11139c2309f1afc6f6da41cfd3d1a7de48996
+    bytes: 14377
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_stag_strong_notice_2:
+    file: audio/creatures/stag_strong_notice_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/stag.wav
+      - rubberduck_creature_sfx_2:roar_04.ogg
+    sha256: 3cf075ddf86a4a43d924fa7def9f006ff7f41d653c7273e1ad6605babe730761
+    bytes: 19159
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_stag_strong_fall_1:
+    file: audio/creatures/stag_strong_fall_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/stag.wav
+    sha256: 3848b96ce4fbdb5b4d9f3be74f1e11e5715e74caf9f5ab1bd6ae4a44076d1a47
+    bytes: 24112
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_stag_strong_fall_2:
+    file: audio/creatures/stag_strong_fall_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/stag.wav
+    sha256: 631ffcab49ef2a13c75156db5fd5da93898500eb69194508a28c8bc3bab9c741
+    bytes: 13363
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_deer_notice_1:
+    file: audio/creatures/deer_notice_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/deer_bark.wav
+    sha256: 60050b1cee023c4e80c0c35e4da7bfd726ed883ac1df613cffe7c215cbcb92ef
+    bytes: 3885
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_deer_notice_2:
+    file: audio/creatures/deer_notice_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/deer_bark.wav
+    sha256: 20f8c5a69656241f2fb108acd94d2b960ab22b069ed7454d1b0a88e25db9bf20
+    bytes: 3915
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_deer_notice_3:
+    file: audio/creatures/deer_notice_3.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/deer_bark.wav
+    sha256: 43fc4947540dbdcdf6eaeb49579525eb704a311b0cbaaccbc801305e16731e17
+    bytes: 3386
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_deer_hurt_1:
+    file: audio/creatures/deer_hurt_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/deer.wav
+    sha256: 9db976df5518d8fa03be5b1d1ddb9525164a84f84377ea2c674e0d1b8245d864
+    bytes: 4250
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_deer_hurt_2:
+    file: audio/creatures/deer_hurt_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/deer.wav
+    sha256: d574a0c7da41652d60a80c39cc45ee0c7ebb25fbdad2e0e739afc58f34536bf6
+    bytes: 2991
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_deer_hurt_3:
+    file: audio/creatures/deer_hurt_3.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/deer.wav
+    sha256: 1efc85362ad65758dcf8073f5a0b76339fe304bda779b695afd34f5b554bbb6b
+    bytes: 2980
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_deer_fall_1:
+    file: audio/creatures/deer_fall_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/deer.wav
+    sha256: 3335780d831be5b96e43bd5abd533d8eb205dbc132a1be6265b15e44b331b0f8
+    bytes: 10080
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_deer_fall_2:
+    file: audio/creatures/deer_fall_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/deer.wav
+    sha256: a3a9931d0c1bb11a7b9aec9d223803342d728178a46f79484e2aed2f03b87885
+    bytes: 7095
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_deer_calm_1:
+    file: audio/creatures/deer_calm_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/deer.wav
+    sha256: 1b00036e025524dcf83bfbe3444689b9bc42910fdbe793b0169856fffcd048ff
+    bytes: 4814
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_deer_calm_2:
+    file: audio/creatures/deer_calm_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/deer.wav
+    sha256: 7d0ce5536f7a88432cc1fc82172ca7ffb7f8829f6197bc28cc26c3e25e660f99
+    bytes: 6471
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_frog_notice_1:
+    file: audio/creatures/frog_notice_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/frog.wav
+    sha256: e9908e408cda4d11bb72cc0325e675b121c6f81b4b7c2bc4dc397badf872ded6
+    bytes: 8735
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_frog_notice_2:
+    file: audio/creatures/frog_notice_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/frog.wav
+    sha256: fbefdbd86a8b102d3c2b2c264970f2c0c75aeca860bfe780b5ff0acc5196538e
+    bytes: 10351
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_frog_notice_3:
+    file: audio/creatures/frog_notice_3.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/frog.wav
+      - rubberduck_creature_sfx:burp_01.ogg
+    sha256: 7c4dde64b68205b8717312315b07ede299522583e6ebab8379682e455239f97e
+    bytes: 6826
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_frog_hurt_1:
+    file: audio/creatures/frog_hurt_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/frog.wav
+    sha256: b6e4ced9380d0e095957c2e78099481e6eee8e7510c199bc501f08e8c59e16e7
+    bytes: 4213
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_frog_hurt_2:
+    file: audio/creatures/frog_hurt_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/frog.wav
+    sha256: acbbaf9846c044ad67e8a2d285e82a84d7fe0d23f54673be883af2e584a85721
+    bytes: 3532
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_frog_hurt_3:
+    file: audio/creatures/frog_hurt_3.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    sources:
+      - rubberduck_rpg_sfx:creature_slime_02.ogg
+    sha256: dda4cae239dc511663b0cab738a1a6f21b15e198fb165a89eff4bb267d5ecb62
+    bytes: 5693
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_frog_fall_1:
+    file: audio/creatures/frog_fall_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/frog.wav
+    sha256: cc064edd86658f72f065e7bf081923efac00416a357906dfefc70727ce8f321f
+    bytes: 13146
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_frog_fall_2:
+    file: audio/creatures/frog_fall_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/frog.wav
+      - rubberduck_rpg_sfx:creature_slime_01.ogg
+    sha256: b4b00ecbd52735375b4e4c09128bef9f1d7bf63eb85819f395de3cb82674be31
+    bytes: 8428
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_frog_calm_1:
+    file: audio/creatures/frog_calm_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/frog.wav
+    sha256: ff860dae2c3d4b35ad585cd25947d85c3520b8d071be327bfd43104144befea8
+    bytes: 10570
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_frog_calm_2:
+    file: audio/creatures/frog_calm_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/frog.wav
+    sha256: 08f8642dd2094d1b1f58623112e321af6429afdf8a417eff67ed6cb228793c68
+    bytes: 9764
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_frog_strong_notice_1:
+    file: audio/creatures/frog_strong_notice_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/frog.wav
+      - rubberduck_creature_sfx:burp_02.ogg
+    sha256: 46303f2088ea831704797b37aa375da5ae447c9a496709ef79a541e8881ae7b9
+    bytes: 16432
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_frog_strong_notice_2:
+    file: audio/creatures/frog_strong_notice_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - artisticdude_rpg_sound_pack:RPG Sound Pack/NPC/giant/giant2.wav
+      - ronnage_creatures:2026-12-26/frog.wav
+    sha256: 045ec2e020bcf5155fb5e2b54e4f84cd0ecec3d9ad968f72bdae202669dd3848
+    bytes: 18134
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_frog_strong_fall_1:
+    file: audio/creatures/frog_strong_fall_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/frog.wav
+      - rubberduck_rpg_sfx:creature_slime_04.ogg
+    sha256: 6f5ded98ce9236e1003f0a86a8047e79e8daa619ee699ed260df9fefc3db5fed
+    bytes: 19173
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_frog_strong_fall_2:
+    file: audio/creatures/frog_strong_fall_2.m4a
+    kind: audio
+    pack: rubberduck_creature_sfx
+    sources:
+      - rubberduck_creature_sfx:burp_02.ogg
+      - rubberduck_rpg_sfx:creature_slime_01.ogg
+    sha256: ce13979b278a3fbd5945ddcf14aa8c895450aab7950dbb1372e07ceed49465b7
+    bytes: 10998
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_snake_notice_1:
+    file: audio/creatures/snake_notice_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/snake.wav
+    sha256: 1934880e47f9e74bdfd20554a54409f93a166835b03b66d5dd40880798f80587
+    bytes: 5950
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_snake_notice_2:
+    file: audio/creatures/snake_notice_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/snake.wav
+    sha256: 6ac23f103f4b20ea0113b1f85b579642d623f2493e862de0791f447a86f28243
+    bytes: 6073
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_snake_notice_3:
+    file: audio/creatures/snake_notice_3.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/snake.wav
+    sha256: 2dac5f42b94ddb570cfb18e510746e6d171afd5e6321af040d629feba87ae6c6
+    bytes: 5574
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_snake_hurt_1:
+    file: audio/creatures/snake_hurt_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/snake.wav
+    sha256: 420d0e9a919c1bacf285f7ab104648858d6657346f8f611a48c33b69a37ec913
+    bytes: 3048
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_snake_hurt_2:
+    file: audio/creatures/snake_hurt_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/snake.wav
+    sha256: c8a7771db88cbd003db573fc9891329ba47562ef8a5c88981bbf32125b5ec89a
+    bytes: 2867
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_snake_hurt_3:
+    file: audio/creatures/snake_hurt_3.m4a
+    kind: audio
+    pack: rubberduck_creature_sfx
+    sources:
+      - rubberduck_creature_sfx:spit_01.ogg
+    sha256: e7ff7c929c5fd158e23d9032954c0ecbb07d1d3f25115365f575bb6965aedc8f
+    bytes: 5503
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_snake_fall_1:
+    file: audio/creatures/snake_fall_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/snake.wav
+    sha256: 4acbcc262d41a82219e665c69bed190414524d0b1caef20750a53e70d9d340c3
+    bytes: 12119
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_snake_fall_2:
+    file: audio/creatures/snake_fall_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/snake.wav
+    sha256: 0ee23e3c271fe63de7a17b190b9fa48c9571b237d8eefd4bc529fb51582d9450
+    bytes: 8408
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_snake_calm_1:
+    file: audio/creatures/snake_calm_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/snake.wav
+    sha256: 9dfc44c84cc99ea05fdfd670e47b2250fc76c82e54d303f95ce89ddd46214324
+    bytes: 6926
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_snake_calm_2:
+    file: audio/creatures/snake_calm_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/snake.wav
+    sha256: ffb8b1a49a2719966defc8c24b6b7cbbc5a8f59cab5c444e0e7d3186e5776dc7
+    bytes: 4745
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_snake_strong_notice_1:
+    file: audio/creatures/snake_strong_notice_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/snake.wav
+    sha256: 53eb32c01c26bf40d0a1188a27cece9eedb4baf8bc1729d2eafa3baf8483496f
+    bytes: 12792
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_snake_strong_notice_2:
+    file: audio/creatures/snake_strong_notice_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/snake.wav
+      - rubberduck_creature_sfx_2:monster_16.ogg
+    sha256: 167e5f8969fabb374e765d1b2f8b19af5540e2c3a3ac039761033901c610c27d
+    bytes: 15075
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_snake_strong_fall_1:
+    file: audio/creatures/snake_strong_fall_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/snake.wav
+    sha256: 5f06c61c71d1a47238a03a5a326710e24119630e08af14474e43de8a5603f237
+    bytes: 21715
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_snake_strong_fall_2:
+    file: audio/creatures/snake_strong_fall_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/snake.wav
+      - rubberduck_creature_sfx_2:monster_16.ogg
+    sha256: 1e0fa5168810444809415308d1cde4e23ea32cbfdf744f4cc85f40b4b6dd8387
+    bytes: 11865
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_spider_notice_1:
+    file: audio/creatures/spider_notice_1.m4a
+    kind: audio
+    pack: rubberduck_creature_sfx
+    sources:
+      - rubberduck_creature_sfx:bug_02.ogg
+      - rubberduck_creature_sfx_2:bug_07.ogg
+    sha256: 0aa5ef1645456e497ebc75237f625e6c25c81a00e26fe0da7caed63db37e4e00
+    bytes: 6469
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_spider_notice_2:
+    file: audio/creatures/spider_notice_2.m4a
+    kind: audio
+    pack: rubberduck_creature_sfx_2
+    sources:
+      - rubberduck_creature_sfx_2:bug_05.ogg
+    sha256: de9abb89f0218cf8665032292cfcee00360c078a2cf33316714bdd33444976ba
+    bytes: 4979
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_spider_notice_3:
+    file: audio/creatures/spider_notice_3.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    sources:
+      - rubberduck_rpg_sfx:creature_misc_06.ogg
+    sha256: e8082760d6eaffffe36bf4ed21100f5621dfbc85ae23968fa9f57664eb8fd486
+    bytes: 4405
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_spider_hurt_1:
+    file: audio/creatures/spider_hurt_1.m4a
+    kind: audio
+    pack: rubberduck_creature_sfx_2
+    sources:
+      - rubberduck_creature_sfx_2:bug_12.ogg
+    sha256: 927d29ed42db020c700cb37c2e57675025ab637ac1ee0fc8c6eb5d27b87e884d
+    bytes: 3678
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_spider_hurt_2:
+    file: audio/creatures/spider_hurt_2.m4a
+    kind: audio
+    pack: rubberduck_creature_sfx_2
+    sources:
+      - rubberduck_creature_sfx_2:bug_06.ogg
+    sha256: 1889d238b870ee3b15cc382a7caf7ec08ba8412734482b758ebecedc9b3b5a34
+    bytes: 3010
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_spider_hurt_3:
+    file: audio/creatures/spider_hurt_3.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    sources:
+      - rubberduck_rpg_sfx:creature_misc_07.ogg
+    sha256: fd2c4fe0c6a5bda1d84c160fafa89a2e107ba9ee5a69c1d059529c7063c8ed9f
+    bytes: 3515
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_spider_fall_1:
+    file: audio/creatures/spider_fall_1.m4a
+    kind: audio
+    pack: rubberduck_creature_sfx_2
+    sources:
+      - artisticdude_rpg_sound_pack:RPG Sound Pack/NPC/beetle/bite-small.wav
+      - rubberduck_creature_sfx_2:bug_10.ogg
+    sha256: 642b588569b8a876c5079d3573112edc4e77696e725615ba4b846b78cd8b241f
+    bytes: 7238
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_spider_fall_2:
+    file: audio/creatures/spider_fall_2.m4a
+    kind: audio
+    pack: rubberduck_creature_sfx_2
+    sources:
+      - rubberduck_creature_sfx:bug_01.ogg
+      - rubberduck_creature_sfx_2:alien_11.ogg
+    sha256: 39d8ded9ec3b8a00778ee201195049684bf4368c58888222de8d1f81cc88126a
+    bytes: 8210
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_spider_calm_1:
+    file: audio/creatures/spider_calm_1.m4a
+    kind: audio
+    pack: rubberduck_creature_sfx
+    sources:
+      - rubberduck_creature_sfx:bug_02.ogg
+    sha256: 50b79c82e02172452a9f92afd728a026787b052368b35be39a330f92aaf8588d
+    bytes: 5259
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_spider_calm_2:
+    file: audio/creatures/spider_calm_2.m4a
+    kind: audio
+    pack: artisticdude_rpg_sound_pack
+    sources:
+      - artisticdude_rpg_sound_pack:RPG Sound Pack/NPC/beetle/bite-small2.wav
+    sha256: 114bbe7160bea3509703801a308dd4ed27c77c36468cd41e490954eb246e80fc
+    bytes: 3800
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_spider_strong_notice_1:
+    file: audio/creatures/spider_strong_notice_1.m4a
+    kind: audio
+    pack: rubberduck_creature_sfx_2
+    sources:
+      - rubberduck_creature_sfx:bug_02.ogg
+      - rubberduck_creature_sfx_2:alien_09.ogg
+    sha256: 171ed8bb91ff68e662d59ecb89e901bbe551469f2c9195c68d6ecd6c376326a5
+    bytes: 9030
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_spider_strong_notice_2:
+    file: audio/creatures/spider_strong_notice_2.m4a
+    kind: audio
+    pack: rubberduck_creature_sfx
+    sources:
+      - rubberduck_creature_sfx:monster_02.ogg
+      - rubberduck_creature_sfx_2:bug_05.ogg
+    sha256: 3fdc464b0c3e0e79ab8c48519193395c8d3be3bed06dd3d11c986d782506316d
+    bytes: 7354
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_spider_strong_fall_1:
+    file: audio/creatures/spider_strong_fall_1.m4a
+    kind: audio
+    pack: rubberduck_creature_sfx_2
+    sources:
+      - artisticdude_rpg_sound_pack:RPG Sound Pack/NPC/beetle/bite-small3.wav
+      - rubberduck_creature_sfx_2:monster_16.ogg
+    sha256: eb1d49ed036f72c0def59e5b1c6d380565a8d57d6885a54ab0b76f0e81d2b913
+    bytes: 9994
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_spider_strong_fall_2:
+    file: audio/creatures/spider_strong_fall_2.m4a
+    kind: audio
+    pack: rubberduck_creature_sfx_2
+    sources:
+      - rubberduck_creature_sfx_2:alien_09.ogg
+      - rubberduck_creature_sfx_2:bug_10.ogg
+    sha256: 4f5f2e1c002422bccf2bdb527147b4423935a48d82fbb99a678cf8670e6e60e2
+    bytes: 9913
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_beetle_notice_1:
+    file: audio/creatures/beetle_notice_1.m4a
+    kind: audio
+    pack: rubberduck_creature_sfx
+    sources:
+      - rubberduck_creature_sfx:bug_04.ogg
+      - rubberduck_rpg_sfx:item_stone_02.ogg
+    sha256: f358dd6c5f1fa6890f06a2fa145989a5070fc6b26b1456547a756d68b8665b3b
+    bytes: 5578
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_beetle_notice_2:
+    file: audio/creatures/beetle_notice_2.m4a
+    kind: audio
+    pack: rubberduck_creature_sfx_2
+    sources:
+      - rubberduck_creature_sfx_2:bug_08.ogg
+    sha256: 3b8252251ce47a4caf8b01afbb80082101411db672b17d54c233eb3184708a5d
+    bytes: 7065
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_beetle_notice_3:
+    file: audio/creatures/beetle_notice_3.m4a
+    kind: audio
+    pack: rubberduck_creature_sfx_2
+    sources:
+      - rubberduck_creature_sfx_2:bug_13.ogg
+      - rubberduck_rpg_sfx:item_stone_04.ogg
+    sha256: 23cdac45aeefe42f605f309c17aa214346d317325a23f38b07b3672e7abaf1cd
+    bytes: 4343
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_beetle_hurt_1:
+    file: audio/creatures/beetle_hurt_1.m4a
+    kind: audio
+    pack: rubberduck_creature_sfx_2
+    sources:
+      - rubberduck_creature_sfx_2:bug_09.ogg
+    sha256: 7d93b9335aa8f5797332502b2ed050d48f6b8ebdd66a365b432a851117b188a1
+    bytes: 3643
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_beetle_hurt_2:
+    file: audio/creatures/beetle_hurt_2.m4a
+    kind: audio
+    pack: rubberduck_creature_sfx_2
+    sources:
+      - rubberduck_creature_sfx_2:bug_11.ogg
+    sha256: db4910d256e5c61937adba4b2367cda34daf1e06c1f4fcfc30bf96f4c7c43793
+    bytes: 3412
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_beetle_hurt_3:
+    file: audio/creatures/beetle_hurt_3.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    sources:
+      - rubberduck_creature_sfx_2:bug_06.ogg
+      - rubberduck_rpg_sfx:item_stone_04.ogg
+    sha256: e255c2331d688527a308abe00cd291424a57bdb92e001bde5e8b25b28030cf96
+    bytes: 4073
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_beetle_fall_1:
+    file: audio/creatures/beetle_fall_1.m4a
+    kind: audio
+    pack: rubberduck_creature_sfx
+    sources:
+      - rubberduck_creature_sfx:bug_04.ogg
+      - rubberduck_rpg_sfx:stones_04.ogg
+    sha256: 12781bf9a20bcb627b4db31f40a9f8e8a2fc0cfaced8a6dc7ab5af7938731f9f
+    bytes: 6880
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_beetle_fall_2:
+    file: audio/creatures/beetle_fall_2.m4a
+    kind: audio
+    pack: rubberduck_creature_sfx_2
+    sources:
+      - rubberduck_creature_sfx_2:bug_08.ogg
+      - rubberduck_rpg_sfx:item_stone_01.ogg
+    sha256: 7e6dc9bf51a3d289ecaab1665ed2a3fc762053dc53967b3d9741cc4bd092593b
+    bytes: 10060
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_beetle_calm_1:
+    file: audio/creatures/beetle_calm_1.m4a
+    kind: audio
+    pack: artisticdude_rpg_sound_pack
+    sources:
+      - artisticdude_rpg_sound_pack:RPG Sound Pack/NPC/beetle/bite-small3.wav
+    sha256: 799b1990ec71bc463b9c898788bb9614f6bee04e0ea67d67f8c176a167b30e9b
+    bytes: 5513
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_beetle_calm_2:
+    file: audio/creatures/beetle_calm_2.m4a
+    kind: audio
+    pack: rubberduck_creature_sfx_2
+    sources:
+      - rubberduck_creature_sfx_2:bug_09.ogg
+    sha256: da8a648a0920fb6f3c43ad89566ad6d9d3dc22ac8a895f8b7d7d51ce9062bcd9
+    bytes: 5468
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_beetle_strong_notice_1:
+    file: audio/creatures/beetle_strong_notice_1.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    sources:
+      - artisticdude_rpg_sound_pack:RPG Sound Pack/NPC/giant/giant2.wav
+      - rubberduck_rpg_sfx:stones_02.ogg
+    sha256: a68689256ce42a7e71d69995fd0ac1b8260480108fea0169902ab2e66ae58b19
+    bytes: 9231
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_beetle_strong_notice_2:
+    file: audio/creatures/beetle_strong_notice_2.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    sources:
+      - rubberduck_creature_sfx:bug_04.ogg
+      - rubberduck_creature_sfx_2:roar_05.ogg
+      - rubberduck_rpg_sfx:stones_01.ogg
+    sha256: 413f4aa92e4d75105f3b82130781f52c24a667b6cfcc9a26cf6ce10e6b53b63e
+    bytes: 12087
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_beetle_strong_fall_1:
+    file: audio/creatures/beetle_strong_fall_1.m4a
+    kind: audio
+    pack: artisticdude_rpg_sound_pack
+    sources:
+      - artisticdude_rpg_sound_pack:RPG Sound Pack/NPC/giant/giant5.wav
+      - rubberduck_rpg_sfx:stones_03.ogg
+    sha256: aeb0ce60d561805409283696f499faa43473e0371fa213b99022a4ac59721dad
+    bytes: 12509
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_beetle_strong_fall_2:
+    file: audio/creatures/beetle_strong_fall_2.m4a
+    kind: audio
+    pack: rubberduck_creature_sfx
+    sources:
+      - rubberduck_creature_sfx:bug_04.ogg
+      - rubberduck_rpg_sfx:stones_01.ogg
+    sha256: 7e923d120377a16a80178a2ba21008c0bdde64c3f8a6e64e62a8f2ec8dad3383
+    bytes: 11002
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_wasp_notice_1:
+    file: audio/creatures/wasp_notice_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/wasp.wav
+    sha256: 90b63c2bda83ec718791c688fc94a5c86100da3fd334960043260e035b7d6cde
+    bytes: 5885
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_wasp_notice_2:
+    file: audio/creatures/wasp_notice_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/wasp.wav
+    sha256: 5ea4524d995cd3d7db231ccd8b7bc11e6d39fc6326bc7de0600d85c558632b63
+    bytes: 5135
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_wasp_hurt_1:
+    file: audio/creatures/wasp_hurt_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/wasp.wav
+    sha256: 310da346984defb7d93cf7dad34c9eac366ad7f5b3c30040b59de01b8a45615c
+    bytes: 2787
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_wasp_hurt_2:
+    file: audio/creatures/wasp_hurt_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/wasp.wav
+    sha256: 1ab9472a9f7ec7859c0329173c5eca6feccc2716a42375a40f8248fa16a705bd
+    bytes: 2516
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_wasp_hurt_3:
+    file: audio/creatures/wasp_hurt_3.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/wasp.wav
+    sha256: 40a251ac0f1e0fff9d8d486ca00d9a72f1abdceeddd1bd7416cf7d55b59ff9f4
+    bytes: 2816
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_wasp_fall_1:
+    file: audio/creatures/wasp_fall_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/wasp.wav
+    sha256: 05e1fc6597888dc5d722ece8be43c214affc741fe31738e68064c5a28b098acb
+    bytes: 8072
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_wasp_fall_2:
+    file: audio/creatures/wasp_fall_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/wasp.wav
+    sha256: 575f7ecd535049d983899f64614657418286db624a72d296ef2cee419ac31d24
+    bytes: 7542
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_wasp_calm_1:
+    file: audio/creatures/wasp_calm_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/wasp.wav
+    sha256: f84f6621af649b310313ce4444ad3dc4a1628a34cdaca5c0f108f106abb0a8b1
+    bytes: 9622
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_wasp_calm_2:
+    file: audio/creatures/wasp_calm_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/wasp.wav
+    sha256: 5a10c4f023c7d7a1a9c1919bc78dba370c1a0ace062e94d4e2a65b8d08ab6d89
+    bytes: 8146
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_wasp_strong_notice_1:
+    file: audio/creatures/wasp_strong_notice_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/wasp.wav
+    sha256: 8c218eb9da2d1da5be823eb667300b6a483b2c167931bc69ba43534438568ad9
+    bytes: 11896
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_wasp_strong_notice_2:
+    file: audio/creatures/wasp_strong_notice_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/wasp.wav
+    sha256: c85fb27ba479eeeba3fea5077e4de71a7fef30d715969f25d12ff1b04e4bb630
+    bytes: 13004
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_wasp_strong_fall_1:
+    file: audio/creatures/wasp_strong_fall_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/wasp.wav
+    sha256: 5b1c9b29d808e94b678b6e55e48f2195e3c262a6bd6a4a4d3488ec2321d32000
+    bytes: 15246
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_wasp_strong_fall_2:
+    file: audio/creatures/wasp_strong_fall_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/wasp.wav
+    sha256: b5c09dcac96915412c5dc8576849ca0c15cdd4e3f01a4161e2ba3300cb4696b9
+    bytes: 14327
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_critter_notice_1:
+    file: audio/creatures/critter_notice_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/critter.wav
+    sha256: c4734c793e041962cdacc2355a8b3c504f4ed8a934302a8840ef8d6e5f5ff12f
+    bytes: 3882
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_critter_notice_2:
+    file: audio/creatures/critter_notice_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/critter.wav
+    sha256: 33d9ff900b30206af61c9feefaf88013a3d3109f5f41b83ab0e4a076a8d731ef
+    bytes: 4875
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_critter_hurt_1:
+    file: audio/creatures/critter_hurt_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/critter.wav
+    sha256: 8f668ae0ccdf79039a011ede5f551bb01e34e3de864008d5828b13ac00cb6732
+    bytes: 2615
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_critter_hurt_2:
+    file: audio/creatures/critter_hurt_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/critter.wav
+    sha256: eb0e6ce31a11912d205fff08503080449451c8706b8c6bce9f4f67e3b35d582e
+    bytes: 2790
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_critter_hurt_3:
+    file: audio/creatures/critter_hurt_3.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/critter.wav
+    sha256: 62fbbd5a9b072bf38c670fed1c4dedf288fc1b5c86faebfea3ac8fa27b4d361d
+    bytes: 2958
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_critter_fall_1:
+    file: audio/creatures/critter_fall_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/critter.wav
+    sha256: 4f657e19fc23cc3a652c376943680c1375cf7f3358763f2375bd379820ca5c4f
+    bytes: 7564
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_critter_fall_2:
+    file: audio/creatures/critter_fall_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/critter.wav
+    sha256: 50366bd4ddbd6aec64fe8227717e42dc4fb177fa916d4d2348661925d3a10c7a
+    bytes: 5772
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_critter_calm_1:
+    file: audio/creatures/critter_calm_1.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/critter.wav
+    sha256: c0ab86b15a87847d89dbc6538da0eebcc7fd606bb5548ceff42471787e12f311
+    bytes: 5026
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'
+  asset.mob_critter_calm_2:
+    file: audio/creatures/critter_calm_2.m4a
+    kind: audio
+    pack: ronnage_creatures
+    sources:
+      - ronnage_creatures:2026-12-26/critter.wav
+    sha256: 90975fc8112dbf867b180442b3734dcd20e339f6c9215e419abb2013adb61288
+    bytes: 4954
+    max_bytes: 40000
+    group: lazy
+    notes: 'voice of a creature: cut, pitched and layered → AAC'

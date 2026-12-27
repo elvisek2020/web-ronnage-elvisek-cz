@@ -137,6 +137,8 @@ describe('parseClientMessage', () => {
     // R3
     branch_choose: { answer: 'stay' },
     branch_learn: { rank: 2 },
+    // V3
+    buckle_temper: { slot: 'chest', step: 1, total: 2500 },
   };
 
   it.each(CLIENT_MESSAGE_TYPES)('accepts a valid %s message', (type) => {

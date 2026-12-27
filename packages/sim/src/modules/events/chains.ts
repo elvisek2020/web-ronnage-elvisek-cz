@@ -2,7 +2,7 @@
  * R2.3 (docs/modules/events.md, "Řetěz"): the life of a chain around its steps: it starts by somebody being there, goes from
  * step to step, leaves an aftermath and rests; what a restart brings back and what the staff does to it.
  */
-import { mayStartNow } from '@ronnage/shared';
+import { mayBeginAgain, mayStartNow } from '@ronnage/shared';
 import { createRng, type EntityId, type SimContext } from '../../core';
 import { Player } from '../presence';
 import { InZone, Position, seaNowIn } from '../spatial';
@@ -290,11 +290,11 @@ function scan(ctx: SimContext, chain: Chain): void {
   if (chain.state.step !== null) {
     // Whoever stands where the step is waits for it, too, also when its place reaches out of the area.
     const step = content.steps[chain.state.step];
-    // P5: the first step belongs to a window of the tide; whoever comes too late for it waits until the chain rests.
-    if (chain.state.step === content.start && !mayStartNow(content, sea)) return;
+    const agoMs = content.resume.max_age_s * 1000 - ((chain.resumeUntilMs ?? now) - now);
+    // P5: the first step belongs to its tide; whoever comes too late for it waits until the chain rests.
+    if (chain.state.step === content.start && !mayBeginAgain(content, sea, agoMs)) return;
     const isAtStep = step && playersWithin(ctx, content, step, step.place.radius).length > 0;
     if (there.size === 0 && !isAtStep) return;
-    const agoMs = content.resume.max_age_s * 1000 - ((chain.resumeUntilMs ?? now) - now);
     chain.resumeUntilMs = null;
     // The state is the same, but the row is as old as this moment from now on: a second crash begins the step again, too.
     announceState(ctx, chain, false);

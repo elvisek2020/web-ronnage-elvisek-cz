@@ -18,6 +18,8 @@ import { CHARACTER_WINDOW_TEST_IDS } from './types';
 export interface StatsView {
   readonly element: HTMLElement;
   render(stats: StatsMessage | null, progress: ProgressMessage | null): void;
+  /** V3: what all buckles add together; '' = there is none, then there is no line either. */
+  setBuckles(words: string): void;
   /** Shows or clears (null) the changes an item would bring. */
   preview(deltas: StatDeltas | null): void;
 }
@@ -56,6 +58,7 @@ export function createStatsView(t: Translate): StatsView {
     xpBar,
     el('dl', {}, row(t('ui.stats.sp'), spValue)),
   );
+  let buckles: HTMLElement | null = null;
   const element = el(
     'section',
     {
@@ -128,6 +131,15 @@ export function createStatsView(t: Translate): StatsView {
       }
       spValue.textContent = model.sp === null ? '' : String(model.sp);
       writePreview();
+    },
+    setBuckles(words) {
+      if (words === '') {
+        buckles?.remove();
+        buckles = null;
+        return;
+      }
+      if (!buckles) growth.after((buckles = el('p', { className: 'cw-stats__buckles' })));
+      if (buckles.textContent !== words) buckles.textContent = words;
     },
     preview(next) {
       if (next === null && shown === null) return;

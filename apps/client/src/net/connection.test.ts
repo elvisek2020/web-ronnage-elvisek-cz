@@ -259,6 +259,21 @@ describe('ZoneConnection', () => {
     expect(ends.map((end) => end.reason)).toEqual(['unauthorized']);
   });
 
+  it('a password reset elsewhere ends the running game: one try to come back, then the sign-in', async () => {
+    const room = new FakeRoom();
+    const { connection, ends, joinOrCreate } = setup(
+      [room, codeError(ERROR_CODES.unauthorized.code), new FakeRoom()],
+      { refreshCredentials: () => Promise.resolve(false) },
+    );
+    connection.start();
+    await flush();
+    room.emit('error', ERROR_CODES.unauthorized);
+    room.leaveHandler(4000);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(joinOrCreate).toHaveBeenCalledTimes(2);
+    expect(ends).toEqual([{ reason: 'unauthorized', errorKey: ERROR_CODES.unauthorized.i18nKey }]);
+  });
+
   it('allows a new 4004 retry after a successful join', async () => {
     const first = new FakeRoom();
     const { connection, joinOrCreate, refreshCredentials, ends } = setup([

@@ -27,4 +27,4 @@ export const HAZARDS_ERRORS = {
 } as const;
 export type HazardsError = (typeof HAZARDS_ERRORS)[keyof typeof HAZARDS_ERRORS];
 
-export const HAZARDS_SYSTEMS = { burn: 'hazards.burn' } as const;
+export const HAZARDS_SYSTEMS = { burn: 'hazards.burn', crusts: 'hazards.crusts' } as const;

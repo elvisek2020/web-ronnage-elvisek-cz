@@ -13,7 +13,7 @@ import {
   passwordResetLink,
 } from '@ronnage/protocol';
 import type { RateLimiter } from '../http/rate-limit';
-import type { Logger } from '../logger';
+import { type Logger, loggableError } from '../logger';
 import type { Mailer, PasswordResetEmailComposer } from '../mail';
 import type { ServerMetrics } from '../metrics';
 import type { PasswordHasher } from './password';
@@ -34,6 +34,8 @@ export function hashPasswordResetToken(token: string): string {
 export interface PasswordResetServiceDeps {
   readonly accounts: Pick<AccountRepository, 'findByEmail' | 'findById'>;
   readonly tokens: PasswordResetRepository;
+  /** The zone ends every open connection of the account. Called right after the commit. */
+  readonly passwordChanged: (accountId: string) => void;
   readonly passwords: PasswordHasher;
   readonly mailer: Mailer;
   readonly compose: PasswordResetEmailComposer;
@@ -94,7 +96,7 @@ export interface PasswordResetService {
    * `checkPassword(password)` fails → `password_too_short` / `password_too_long` with params (no
    * DB access); `tokens.peek`: `not_found` / `used` → invalid, `expired` → expired (no hashing);
    * `passwords.hash(password)`; `tokens.consume(hash(token), passwordHash, now)` (same mapping);
-   * `accounts.findById` for the e-mail; info log `{ accountId, verifiedNow, sessionsRevoked }`
+   * `passwordChanged(accountId)`; `accounts.findById` for the e-mail; info log `{ accountId, verifiedNow, sessionsRevoked }`
    * "password reset" (never the token or the address).
    */
   confirm(token: string, password: string): Promise<ConfirmPasswordResetOutcome>;
@@ -215,6 +217,12 @@ export function createPasswordResetService(deps: PasswordResetServiceDeps): Pass
       if (!consumed.ok) return tokenFailure(consumed.reason);
 
       const { accountId, verifiedNow, sessionsRevoked } = consumed;
+      // First of all: nothing after this may fail and leave an intruder in the game.
+      try {
+        deps.passwordChanged(accountId);
+      } catch (err) {
+        logger.error({ err: loggableError(err), accountId }, 'password reset: game not ended');
+      }
       const account = await accounts.findById(accountId);
       logger.info({ accountId, verifiedNow, sessionsRevoked }, 'password reset');
       return {

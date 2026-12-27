@@ -112,6 +112,7 @@ function duel(mob: MobTemplate): Duel {
     gear.map((item) => ({ slot: `equip:${item.slot ?? ''}`, itemId: item.id })),
     content.items,
     content.sets,
+    undefined,
   );
   const me = derivePlayerStats(warden, mob.level, content.balance, bonus);
   const myDps = expectedHit(me.patk, mob.stats.pdef, me.critChance) * me.atkSpeed;

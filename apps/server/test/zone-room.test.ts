@@ -466,8 +466,15 @@ describe('GET /health', () => {
 
   it('returns 503 when the database is down', async () => {
     dbUp = false;
-    const res = await fetch(`${baseUrl}/health`);
-    expect(res.status).toBe(503);
+    // The answer of a moment ago holds for a second (health.test.ts).
+    const res = await vi.waitFor(
+      async () => {
+        const answer = await fetch(`${baseUrl}/health`);
+        expect(answer.status).toBe(503);
+        return answer;
+      },
+      { timeout: 3000, interval: 100 },
+    );
     expect(await res.json()).toEqual({
       status: 'degraded',
       version: harness.deps.serverVersion,

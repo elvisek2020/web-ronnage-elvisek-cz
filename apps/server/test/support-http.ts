@@ -107,6 +107,7 @@ export function httpTestContent(): ContentBundle {
         max_per_account: 1,
         name: { min_length: 3, max_length: 16 },
         reserved_names: ['admin', 'spravce'],
+        reserved_beginnings: ['spravce'],
       },
       movement: TEST_BALANCE.movement,
       aoi: TEST_BALANCE.aoi,
@@ -212,7 +213,8 @@ const GENEROUS: RateLimitRule = { max: 10_000, windowS: 60 };
 export const GENEROUS_RATE_LIMITS: HttpRateLimits = {
   registerPerIp: GENEROUS,
   loginPerIp: GENEROUS,
-  loginFailuresPerEmail: { max: 5, windowS: 900 },
+  loginFailuresPerEmailAndIp: { max: 5, windowS: 900 },
+  loginFailuresPerEmail: { max: 100, windowS: 900 },
   refreshPerIp: GENEROUS,
   createCharacterPerAccount: GENEROUS,
   verifyEmailPerIp: GENEROUS,

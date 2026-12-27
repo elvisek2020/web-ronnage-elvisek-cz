@@ -153,7 +153,7 @@ describe('admin panel structure (M4.12 §7.1, §7.2)', () => {
     const { panel } = setup();
     const root = panel();
     expect(findAll(root, byClass('admin__tab')).map((tab) => tab.getAttribute('data-tab'))).toEqual(
-      ['players', 'super', 'bugs', 'announce', 'events', 'bots', 'maintenance'],
+      ['players', 'super', 'bugs', 'announce', 'events', 'quests', 'bots', 'maintenance'],
     );
     expect(findAll(root, byTag('footer'))).toEqual([]);
     expect(root.textContent).not.toContain('help_ban');
@@ -856,7 +856,7 @@ describe('round 4 fixes (M4.12 §18)', () => {
   it('tabs and panels are linked both ways; Home/End jump to the first/last tab', () => {
     const { panel } = setup();
     const tabs = findAll(panel(), byAttr('role', 'tab'));
-    expect(tabs).toHaveLength(7);
+    expect(tabs).toHaveLength(8);
     for (const tab of tabs) {
       const controls = tab.getAttribute('aria-controls') ?? '';
       const target = find(panel(), byAttr('id', controls));

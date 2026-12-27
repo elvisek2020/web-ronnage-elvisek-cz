@@ -44,12 +44,14 @@ export interface CharacterRouteDeps {
   readonly deleteLimiter?: RateLimiter;
   /** M4.2: absent = no waiting (HTTP-only tests). */
   readonly saveBarrier?: CharacterSaveBarrier;
+  /** Wall clock (epoch ms): a ban in force. */
+  readonly now: () => number;
 }
 
 export function mountCharacterRoutes(router: Router, deps: CharacterRouteDeps): void {
   const { characters, metrics, logger } = deps;
   const path = API_ROUTES.characters.slice(API_PATH_PREFIX.length);
-  const bearer = requireBearer(deps.tokens);
+  const bearer = requireBearer(deps.tokens, deps);
   const created = (result: string) => metrics.charactersCreated.inc({ result });
   const verifiedForList = requireVerifiedEmail(deps.emailGate);
   const verifiedForCreate = requireVerifiedEmail(deps.emailGate, () =>

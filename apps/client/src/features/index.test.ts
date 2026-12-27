@@ -7,12 +7,14 @@ it('in this order the features hear everything (M4.20): a changed line is a chan
   const wired = [{ id: 'quests', after: ['npc'] }, { id: 'character' }, { id: 'map' }];
   expect(resolveFeatures([...CLIENT_FEATURES, ...wired]).map(({ id }) => id)).toEqual([
     'answers', // R3: asks nobody, before `skills`, which will ask it
+    'buckles', // V3: asks nobody, only keeps what the server says
     'calm', // only sets the pace of the pictures
     'character',
     'combat',
     'events',
     'npc',
     'chest',
+    'creatures', // their voices: asks nobody, nobody asks it
     'skills', // R2.1: a feature of its own, before whoever asks for its catalog
     'effects',
     'quests',
@@ -24,6 +26,7 @@ it('in this order the features hear everything (M4.20): a changed line is a chan
     'hazards',
     'lamp', // R3: behind `encounters`, whose fights it begins
     'lamps', // P3: nobody asks it but its own layer
+    'lessons', // R3, addendum: only a tab of a talk and a sign over a head; nobody asks it
     'lights', // P5: behind the log of quests
     'look',
     'map',
@@ -31,6 +34,7 @@ it('in this order the features hear everything (M4.20): a changed line is a chan
     'people',
     'portals', // R2.4: before `travel`, which owns the messages and asks it
     'seen', // P2: hears the log of quests, nobody asks it
+    'smith', // V3: the tab of the buckles in the talk; nobody asks it
     'strikes', // R2.1: draws the blows once everybody has heard of them, as the app did
     'tide', // P1: after `skills`, which knows the speed; only for a content with a tide
     'touch',

@@ -26,6 +26,8 @@ import {
   type TickReport,
   visibleTo,
 } from '@ronnage/sim';
+import { loggableError } from '../../logger';
+import { isStaff, type ModerationRepository } from '../../moderation/types';
 import type { RoomSurface } from '../../rooms/host/room-host';
 
 // The sim mirrors the words of the protocol.
@@ -40,14 +42,25 @@ const isReason = (code: string): code is EncounterRejectReason =>
 export class ZoneEncounters {
   /** `encounters.start` of this step → the id the client asked for. */
   private readonly starts = new Map<Command, string>();
+  /** V1: whose role is being read from the database, with the id of the fight. */
+  private readonly asks = new Map<EntityId, string>();
   /** The list each client was told last, by its character; missing = the empty one. */
   private readonly told = new Map<EntityId, string>();
 
   constructor(
     private readonly room: Pick<
       RoomSurface,
-      'sim' | 'content' | 'metrics' | 'played' | 'sendToEntity'
+      | 'sim'
+      | 'content'
+      | 'metrics'
+      | 'log'
+      | 'now'
+      | 'isClosed'
+      | 'ownerOf'
+      | 'played'
+      | 'sendToEntity'
     >,
+    private readonly staff: Pick<ModerationRepository, 'staffStatusOf'> | null,
   ) {}
 
   subscribe(): void {
@@ -66,14 +79,65 @@ export class ZoneEncounters {
     });
   }
 
-  start(actor: EntityId, id: string): void {
+  /**
+   * `encounter_start`. V1: for one that sleeps the role of the account is read first, every time: the one the connection remembers may be old.
+   * Whoever is no staff gets the answer of the simulation for a fight that does not exist.
+   */
+  async ask(actor: EntityId, id: string): Promise<void> {
+    const { encounters = {} } = this.room.content;
+    if (!(Object.hasOwn(encounters, id) && encounters[id]?.asleep)) return this.start(actor, id);
+    if (this.asks.has(actor)) return;
+    this.asks.set(actor, id);
+    const isWoken = await this.isStaff(actor);
+    // The connection is gone, or the zone has closed meanwhile: nobody is there to fight.
+    if (this.asks.get(actor) !== id) return;
+    this.asks.delete(actor);
+    if (!this.room.isClosed()) this.start(actor, id, isWoken);
+  }
+
+  private async isStaff(actor: EntityId): Promise<boolean> {
+    const { log, now, ownerOf } = this.room;
+    const accountId = ownerOf(actor)?.accountId;
+    if (!this.staff || accountId === undefined) return false;
+    try {
+      const status = await this.staff.staffStatusOf(accountId, new Date(now()));
+      const isWoken = status !== null && isStaff(status.role) && status.bannedUntil === null;
+      if (isWoken) log.info({ accountId, role: status.role }, 'staff wakes a fight that sleeps');
+      return isWoken;
+    } catch (err) {
+      log.error({ err: loggableError(err), accountId }, 'encounter start: role check failed');
+      return false;
+    }
+  }
+
+  /** What was asked counts no more: the connection is gone, or somebody else plays the character. */
+  forget(entity: EntityId): void {
+    this.asks.delete(entity);
+  }
+
+  private start(actor: EntityId, id: string, staff = false): void {
+    const siblings = this.siblingsInFights(actor);
     const command: Command<EncounterStartPayload> = {
       type: ENCOUNTERS_COMMANDS.start,
       actor,
-      payload: { id },
+      payload: { id, ...(staff ? { staff } : {}), ...(siblings > 0 ? { siblings } : {}) },
     };
     this.starts.set(command, id);
     this.room.sim.enqueue(command);
+  }
+
+  /** Other characters of the same account that fight, or have asked to in this very step. */
+  private siblingsInFights(actor: EntityId): number {
+    const { sim, ownerOf } = this.room;
+    const accountId = ownerOf(actor)?.accountId;
+    if (accountId === undefined) return 0;
+    const busy = new Set<EntityId | null>([
+      ...encounterFighters(sim.world).map(({ fighter }) => fighter),
+      ...[...this.starts.keys()].map((command) => command.actor),
+    ]);
+    busy.delete(actor);
+    return [...busy].filter((other) => other !== null && ownerOf(other)?.accountId === accountId)
+      .length;
   }
 
   /** The refused starts of the step. */
@@ -129,6 +193,7 @@ export class ZoneEncounters {
   }
 
   left(entity: EntityId): void {
+    this.forget(entity);
     this.told.delete(entity);
   }
 

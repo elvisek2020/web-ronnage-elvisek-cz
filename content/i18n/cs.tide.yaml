@@ -20,7 +20,7 @@ sign:
   boat_to_kotvin: Člun do Kotvína
   to_world_end: Konec světa
   to_long_spit: Dlouhá kosa · úr. 22–23
-  along_chain: Brodec, podél řetězu
+  along_chain: Brodec, podél řetězu · úr. 21–23
 shop:
   ferry_chest: { name: Bedna u mola }
 # What she says to somebody who cannot pay (the others: cs.yaml).
@@ -29,7 +29,8 @@ ui.shop.quip.poor_own:
 npc:
   tide_keeper_cenek: { name: Čeněk, role: Hlídač přílivu }
   ferrywoman_hata: { name: Háta, role: Převoznice }
-  sleepless_kaspar: { name: Kašpar, role: Počítá vlny }
+  # Beside Alois he counts no longer.
+  sleepless_kaspar: { name: Kašpar, role: Počítá vlny, role_home: Aloisův bratr }
 npc_text:
   tide_keeper_cenek:
     first: 'Stůj. Tady dobře. Za deset minut tu bude po kolena. Já to počítám, tak se na to dá spolehnout. Na mě ne, já občas usnu.'

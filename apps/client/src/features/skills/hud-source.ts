@@ -117,7 +117,11 @@ export function createHudSource(
   };
   return {
     shield: () => find(FIGHTS)?.shield().points ?? 0,
-    dodge: (nowMs) => find(FIGHTS)?.dodge() === true && !mayStay(nowMs),
+    word(nowMs) {
+      const word = find(FIGHTS)?.word() ?? null;
+      // V1: no shield lasts as long as a glow, onto the crust one goes with it as well.
+      return word === 'dodge' && mayStay(nowMs) ? null : word;
+    },
     targetGoes() {
       const id = target();
       const mob = id === null ? null : around.mob(id);

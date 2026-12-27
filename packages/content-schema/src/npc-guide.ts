@@ -17,7 +17,9 @@ import type {
   ShopRules,
   WalkAnimal,
 } from './npcs';
+import type { BranchesContent } from './branches';
 import type { ChestRules } from './chest';
+import type { BuckleRules } from './schemas';
 import type { WalkPlan } from './walks';
 
 export interface NpcGuideLook {
@@ -68,6 +70,10 @@ export interface NpcGuideEntry {
   sells: boolean;
   /** M6.5: keeps the chests (the chest itself, sign on the atlas and the plate); absent = no, or `balance.chest` is off. */
   chest?: true;
+  /** V3 (ADR 0097): tempers buckles; absent = no, or `balance.buckles` is off. */
+  buckles?: true;
+  /** R3: teaches the buttons of an answer; absent = no, or the content asks nobody (`branches.question`). */
+  answers?: true;
   /** M6.5: absent = stands for good. */
   walk?: NpcGuideWalk;
   /** P4: stands there only for whoever has finished a quest, or has not (`isPlacedFor` of @ronnage/shared). Two rows may have one `id`. */
@@ -95,8 +101,14 @@ export interface NpcGuideSource {
   npcs: Readonly<Record<string, Npc>>;
   zones: Readonly<Record<string, { readonly npcs: readonly NpcPlacement[] }>>;
   appearance: AppearanceCatalog;
-  balance: { npc: NpcRules; shop: ShopRules; chest?: Pick<ChestRules, 'enabled'> | undefined };
+  balance: {
+    npc: NpcRules;
+    shop: ShopRules;
+    chest?: Pick<ChestRules, 'enabled'> | undefined;
+    buckles?: Pick<BuckleRules, 'enabled'> | undefined;
+  };
   walks?: Readonly<Record<string, WalkPlan>> | undefined;
+  branches?: Pick<BranchesContent, 'question'> | undefined;
 }
 
 /** Heading from the NPC towards its `face` point (0 when both are the same point). */
@@ -159,7 +171,7 @@ export function npcGuideOf(bundle: NpcGuideSource): NpcGuide {
           id: npc.id,
           nameKey: npc.name_key,
           role: npc.role,
-          roleKey: npc.role_key,
+          roleKey: placement.role_key ?? npc.role_key,
           x: placement.x,
           z: placement.z,
           heading: npcHeading(placement),
@@ -168,6 +180,8 @@ export function npcGuideOf(bundle: NpcGuideSource): NpcGuide {
           kit: npc.kit,
           sells: npc.shop !== undefined,
           ...(npc.chest && bundle.balance.chest?.enabled ? { chest: true as const } : {}),
+          ...(npc.buckles && bundle.balance.buckles?.enabled ? { buckles: true as const } : {}),
+          ...(npc.answers && bundle.branches?.question ? { answers: true as const } : {}),
           ...(walk ? { walk } : {}),
           ...(placement.when ? { when: placement.when } : {}),
         },

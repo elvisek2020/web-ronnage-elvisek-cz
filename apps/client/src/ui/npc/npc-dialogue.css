@@ -113,8 +113,18 @@
   font-variant-numeric: lining-nums tabular-nums;
   text-align: center;
 }
-.dlg-tab__badge[hidden] {
+.dlg-tab__badge[hidden],
+.dlg-tab__call[hidden] {
   display: none;
+}
+/* R3: something can be done on a tab another feature draws. */
+.dlg-tab__call {
+  flex: none;
+  width: 0.62em;
+  height: 0.62em;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #fff3c8, #f0c45a 60%, #b98d3c);
+  box-shadow: 0 0 7px rgb(255 214 120 / 80%);
 }
 .dlg-tab:hover:not([aria-disabled='true']) {
   border-color: var(--rl-gold);

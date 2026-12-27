@@ -6,7 +6,9 @@
  * client, so the manifest may name files that do not exist yet.
  */
 import { z } from 'zod';
+import { AudioFilePath } from './audio-file';
 import { Positive, Probability, SkillId } from './common';
+import { CreatureSoundsSchema } from './creature-sounds';
 
 /** Music contexts, chosen by screen (title, lobby) or by location and combat in the world. */
 export const MUSIC_CONTEXTS = ['title', 'lobby', 'town', 'field', 'combat'] as const;
@@ -91,22 +93,6 @@ export type OptionalLocationContext = (typeof OPTIONAL_LOCATION_CONTEXTS)[number
 export const SFX_BUSES = ['sfx', 'ui'] as const;
 export type SfxBus = (typeof SFX_BUSES)[number];
 
-/** Audio containers the manifest accepts (the browser decides what it can decode). */
-export const AUDIO_FILE_EXTENSIONS = ['ogg', 'opus', 'mp3', 'm4a', 'wav', 'webm'] as const;
-
-/**
- * Path relative to `apps/client/public/audio/` (served at `<BASE_URL>audio/<path>`): lower-case
- * snake/kebab segments separated by `/`, no `..`, no leading slash, one of the known extensions.
- */
-export const AudioFilePath = z
-  .string()
-  .regex(
-    new RegExp(
-      `^(?:[a-z0-9]+(?:[_-][a-z0-9]+)*/)*[a-z0-9]+(?:[_-][a-z0-9]+)*\\.(?:${AUDIO_FILE_EXTENSIONS.join('|')})$`,
-    ),
-    'must be a relative path like "music/title.ogg" (lower-case, no "..")',
-  );
-
 /** A looping track (music or ambient). */
 export const AudioLoopSchema = z.strictObject({
   file: AudioFilePath,
@@ -190,6 +176,8 @@ export const AudioManifestSchema = z
     }),
     /** R2.1: what single skills sound like. */
     skills: z.record(SkillId, SkillSoundsSchema).optional(),
+    /** Voices of the creatures. */
+    creatures: CreatureSoundsSchema.optional(),
   })
   .superRefine((manifest, ctx) => {
     if (manifest.rules.sfx_max_distance_m <= manifest.rules.sfx_ref_distance_m) {
@@ -197,6 +185,14 @@ export const AudioManifestSchema = z
         code: 'custom',
         path: ['rules', 'sfx_max_distance_m'],
         message: 'must be greater than sfx_ref_distance_m',
+      });
+    }
+    for (const moment of ['notice', 'hurt', 'fall', 'calm'] as const) {
+      if ((manifest.creatures?.rules[moment].volume ?? 0) <= manifest.sfx.hit.volume) continue;
+      ctx.addIssue({
+        code: 'custom',
+        path: ['creatures', 'rules', moment, 'volume'],
+        message: 'must not be louder than the ordinary hit (sfx.hit.volume)',
       });
     }
     for (const [skill, sounds] of Object.entries(manifest.skills ?? {})) {

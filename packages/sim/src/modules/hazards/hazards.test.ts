@@ -20,7 +20,8 @@ import { GAME_MODULES } from '../registry';
 import { Position } from '../spatial';
 import { applyDamage, Dead, Health, isInCombat, setEndless } from '../vitals';
 import { livePatches, patchesByCharacter } from './api';
-import { addPatch, burningOn, HAZARDS_COMMANDS } from './index';
+import { crustsByCharacter } from './crusts';
+import { addPatch, burningOn, HAZARDS_COMMANDS, layCrust } from './index';
 
 const ZONE = 'zone.crack';
 /** Columns 40 and 41 (x 20–21 m) glow; 40 × 10 m. */
@@ -211,4 +212,55 @@ it('R2.4: embers of a private fight cost only their owner a look: everybody else
   expect(listFor(stranger).map((patch) => patch.entity)).toEqual([open]);
   const of = patchesByCharacter(ctx, livePatches(ctx));
   expect(of(stranger)).toBe(of(sim.world.createEntity()));
+});
+
+it('V1: a private fight that ends in the middle of a tick leaves its embers and crusts to nobody else', () => {
+  const { sim, entity } = world();
+  const ctx = contextOf(sim);
+  const lay = (owner: string) => {
+    const source = sim.world.createEntity();
+    sim.world.add(source, Private, { characterIds: [owner] });
+    const at = { x: 5, z: 5, zoneId: ZONE, source, skillId: 'skill.t', ms: 5000 };
+    const patch = { ...at, shape: { kind: 'circle' as const, r: 1 }, heading: 0, hazard: 'ember' };
+    const rules = { breaks_m: 2.5, clods: { r: 3, near_m: 6, hop_m: 2 } };
+    return { fire: addPatch(ctx, patch)!, crust: layCrust(ctx, { ...at, r: 1 }, 5, rules) };
+  };
+  const theirs = lay('somebody');
+  const own = lay('c1');
+  // What the system asks once before it goes through everybody.
+  const patchesOf = patchesByCharacter(ctx, livePatches(ctx));
+  const crustsOf = crustsByCharacter(sim.world);
+  sim.world.destroyEntity(theirs.fire);
+  sim.world.destroyEntity(theirs.crust);
+  expect(patchesOf(entity).map((patch) => patch.entity)).toEqual([own.fire]);
+  expect(crustsOf(entity).map((crust) => crust.id)).toEqual([own.crust]);
+  // Nor to whom it belonged.
+  sim.world.destroyEntity(own.fire);
+  sim.world.destroyEntity(own.crust);
+  expect([patchesOf(entity), crustsOf(entity)]).toEqual([[], []]);
+});
+
+it('V1: on a crust nothing burns, not even the crack below it, and only whoever it belongs to is safe there', () => {
+  const layAt = (sim: Simulation, owner: string) => {
+    const source = sim.world.createEntity();
+    sim.world.add(source, Private, { characterIds: [owner] });
+    const rules = { breaks_m: 2.5, clods: { r: 3, near_m: 6, hop_m: 2 } };
+    const spec = { x: 20.5, z: 5, r: 2, zoneId: ZONE, source, skillId: 'skill.t', ms: 3000 };
+    layCrust(contextOf(sim), spec, 5, rules);
+  };
+  const own = world();
+  own.step(19);
+  layAt(own.sim, 'c1');
+  own.step(20.5);
+  runTicks(own.sim, 25);
+  expect(own.burns).toEqual([]);
+  // It crumbles by itself: nothing glows here but the crack.
+  runTicks(own.sim, 10);
+  expect(own.burns.length).toBeGreaterThan(0);
+
+  const other = world();
+  other.step(19);
+  layAt(other.sim, 'somebody');
+  other.step(20.5);
+  expect(other.burns).toHaveLength(1);
 });

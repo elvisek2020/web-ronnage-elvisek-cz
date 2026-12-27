@@ -11,6 +11,7 @@ import {
   applyInventoryOps,
   compareSlotKeys,
   ledgerOfOwner,
+  temperedBuckles,
   type ChestKind,
   type ChestSnapshot,
   type InventorySnapshot,
@@ -92,6 +93,7 @@ function cloneSnapshot(snapshot: InventorySnapshot): InventorySnapshot {
     items: snapshot.items
       .map((item) => ({ ...item }))
       .sort((a, b) => compareSlotKeys(a.slot, b.slot)),
+    ...(snapshot.buckles && { buckles: { ...snapshot.buckles } }),
   };
 }
 
@@ -233,6 +235,10 @@ export function autoCommitInventory(
     if (place && place.chest.revision !== mutation.chest?.before.revision) {
       return reject('chest_conflict');
     }
+    // V3: the row of a buckle, exactly the next step or nothing.
+    const { buckle } = mutation;
+    const buckles = buckle ? temperedBuckles(current.buckles, buckle) : current.buckles;
+    if (buckles === null) return reject('invalid_state');
     const made = new Map<number, string>();
     const applyOptions = {
       bagSlots: sim.content.balance.inventory.slots,
@@ -264,7 +270,7 @@ export function autoCommitInventory(
       bag = applied.snapshot;
       result = applied;
     }
-    db.set(characterId, cloneSnapshot(bag));
+    db.set(characterId, cloneSnapshot({ ...bag, buckles }));
     if (lootKey !== null) {
       keys.add(lootKey);
       keyOrder.push(lootKey);
@@ -314,11 +320,13 @@ export function autoCommitInventory(
     schedule(CHEST_COMMANDS.loaded, loaded);
   });
 
-  // M6.5: like the room, which replaces a stale view after a `conflict` (ADR 0027); other scenarios reload themselves.
+  // M6.5: like the room, which replaces a stale view after a `conflict` (ADR 0027), V3: and after a lost answer about a buckle; other scenarios reload
+  // themselves.
   const unsubscribeFailed = sim.bus.on('inventory.mutation_failed', ({ mutation, reason }) => {
-    const { entity, characterId, chest } = mutation;
+    const { entity, characterId, chest, buckle } = mutation;
     const stored = db.get(characterId);
-    if (!attached || !chest || reason !== 'conflict' || !stored) return;
+    const unsure = reason === 'conflict' ? chest || buckle : reason === 'db_error' && buckle;
+    if (!attached || !unsure || !stored) return;
     if (!sim.world.exists(entity)) return;
     schedule(INVENTORY_COMMANDS.reload, { entity, snapshot: cloneSnapshot(stored) });
   });

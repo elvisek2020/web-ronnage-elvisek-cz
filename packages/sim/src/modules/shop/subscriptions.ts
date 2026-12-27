@@ -50,11 +50,12 @@ export function subscribeShop(bus: EventBus, ctx: SimContext): void {
     // Another transaction took the entry back already; its commit may still be on the way.
     const gone = shop.kind === 'buyback' && reason === 'already_claimed';
     if (gone && shop.entryId !== undefined) removeEntry(characterId, shop.entryId);
+    const told = reason === 'too_fast' ? SHOP_ERRORS.too_fast : SHOP_ERRORS.failed;
     bus.emit('shop.rejected', {
       entity,
       action: shop.kind,
       npcId: sourceRef ?? '',
-      reason: gone ? SHOP_ERRORS.buyback_gone : SHOP_ERRORS.failed,
+      reason: gone ? SHOP_ERRORS.buyback_gone : told,
     });
   });
 

@@ -1,6 +1,16 @@
 import type { GroundMarkMessage, GroundMarkShape } from '@ronnage/protocol';
 import { describe, expect, it, vi } from 'vitest';
-import { filledShare, GroundMarks, isArmed, pulseShare, strikesOf } from './ground-marks';
+import {
+  CRACK_STEPS,
+  crackStep,
+  fallenShare,
+  filledShare,
+  GroundMarks,
+  isArmed,
+  meltedShare,
+  pulseShare,
+  strikesOf,
+} from './ground-marks';
 
 const SELF = 7;
 const message = (over: Partial<GroundMarkMessage> = {}): GroundMarkMessage => ({
@@ -160,5 +170,81 @@ describe('a mark that strikes again (R2.2)', () => {
     const { put } = setup();
     const mark = put({});
     expect([strikesOf(mark, 9000), pulseShare(mark, 9000)]).toEqual([0, 0]);
+  });
+});
+
+describe('V1: crusts and floods', () => {
+  const FLOOD = { kind: 'flood', r: 30 } as const;
+  const lay = (
+    put: ReturnType<typeof setup>['put'],
+    over: Partial<GroundMarkMessage> = {},
+    nowMs = 1000,
+  ) => {
+    const long = { remainingMs: 45_000, totalMs: 45_000 };
+    return put({ id: 5, shape: { kind: 'circle', r: 3 }, ...long, crust: {}, ...over }, nowMs);
+  };
+
+  it('a crust is safe ground: nobody is called out of it, sits in danger on it, or takes it for an attack', () => {
+    const { marks, put } = setup();
+    lay(put);
+    expect(marks.all(1000)[0]).toMatchObject({
+      kind: 'crust',
+      crust: { clod: false, melts: null },
+    });
+    expect(marks.hostileAt(100, 50, 1000)).toBeNull();
+    expect(marks.warningAt(100, 50, 1000)).toBeNull();
+    expect(marks.crustAt(102.9, 50, 1000)?.id).toBe(5);
+    expect(marks.crustAt(103.1, 50, 1000)).toBeNull();
+    // A blow that falls on it hits all the same.
+    put({ id: 6 });
+    expect(marks.warningAt(100, 50, 1000)?.id).toBe(6);
+  });
+
+  it('a flood strikes and its glow burns everywhere but on a crust, and neither is an attack one leaves', () => {
+    const { marks, put } = setup();
+    lay(put);
+    put({ id: 6, shape: FLOOD, remainingMs: 3400, totalMs: 3400 });
+    expect(marks.hostileAt(100, 50, 1000)).toBeNull();
+    expect(marks.hostileAt(110, 50, 1000)?.id).toBe(6);
+    expect(marks.warningAt(110, 50, 1000)).toBeNull();
+    expect(marks.floodAt(110, 50, 1000)).toMatchObject({ id: 6, floodId: 6 });
+    marks.end({ id: 6, result: 'landed' });
+    put({ id: 7, shape: FLOOD, hazard: 'ember', remainingMs: 4000, totalMs: 4000 }, 4400);
+    expect(marks.hostileAt(102, 50, 4400)).toBeNull();
+    expect(marks.hostileAt(131, 50, 4400)).toBeNull();
+    // For the player it is the same flood.
+    expect(marks.floodAt(110, 50, 4400)).toMatchObject({ id: 7, floodId: 6 });
+    marks.end({ id: 5, result: 'over' });
+    expect(marks.floodAt(100, 50, 4400)?.id).toBe(7);
+  });
+
+  it('melts in three steps, from the first moment on', () => {
+    // The words count them: „Až kůra praskne potřetí“ (cs.dreams-ui.yaml, cs.dreams.yaml).
+    expect(CRACK_STEPS).toBe(3);
+    const { marks, put } = setup();
+    expect(crackStep(lay(put), 9000)).toBe(0);
+    const melts = { remainingMs: 3000, totalMs: 3000, crust: { carriesMs: 3000 } };
+    const mark = lay(put, melts, 9000);
+    expect([9000, 9999, 10_001, 11_001, 13_000].map((at) => crackStep(mark, at))).toEqual([
+      1, 1, 2, 3, 3,
+    ]);
+    expect(meltedShare(mark, 10_500)).toBeCloseTo(0.5);
+    // The flood falls sooner than it could carry: it goes with it, having melted only so far.
+    const short = lay(put, { ...melts, remainingMs: 1500, totalMs: 4000 }, 9000);
+    expect(short.crust?.melts).toEqual({ endsAtMs: 12_000, totalMs: 4000 });
+    expect(marks.all(9000)).toHaveLength(1);
+  });
+
+  it('a clod falls when it is news, and told again it is the one that lies there', () => {
+    const { put } = setup();
+    const clod = { id: 8, remainingMs: 7400, totalMs: 7400, crust: { clod: true } } as const;
+    const mark = lay(put, clod);
+    expect([1000, 1225, 1450, 2000].map((at) => fallenShare(mark, at))).toEqual([0, 0.5, 1, 1]);
+    const again = lay(put, { ...clod, crust: { clod: true, carriesMs: 4000 } }, 4400);
+    expect(again.crust).toMatchObject({ bornAtMs: 1000 });
+    // After a lost connection.
+    const { put: later } = setup();
+    expect(fallenShare(lay(later, { ...clod, remainingMs: 5000 }), 1000)).toBe(1);
+    expect(fallenShare(lay(later), 1000)).toBe(1);
   });
 });

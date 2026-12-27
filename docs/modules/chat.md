@@ -91,6 +91,8 @@ a ladí se jen v `content/moderation.yaml`; test se skutečnými seznamy
   `allowReconnection` (jako převzetí), Colyseus pak zavolá `onLeave` (despawn `kicked`) a SDK
   obnovení neprojde. Obnovení spojení neprochází `onAuth` (ani kontrolou banu), proto `onReconnect`
   moderované spojení navíc odmítne (`error` 4008/4009 a zavření).
+- Stejnou cestou končí hry účtu po obnově hesla (`ZoneSocial.onPasswordChanged`, `error` 4004, ADR 0018, dodatek). Co se účtu stalo mezi `onAuth` a `self`
+  (ban, umlčení nebo jeho zrušení, nové heslo), dohání `sendStatus` a `bannedSince`, protože profil v `client.auth` je starší.
 - Poll moderace každých `MODERATION_POLL_INTERVAL_S` (výchozí 15 s, 0 = vypnuto, testovací
   fixtury 0): `statuses` pro účty živých postav (po 1000), ban → odpojení 4008, změna role nebo
   umlčení → nový `chat_status` (+ `system.muted` / `system.muted_permanent` / `system.unmuted`).

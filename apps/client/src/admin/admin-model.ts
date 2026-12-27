@@ -64,13 +64,14 @@ export function maintenanceAllowed(role: AccountRole | null | undefined): boolea
   return role === 'admin';
 }
 
-/** Tabs of the panel in display order (M4.15: „Super režim“ right after „Hráči“; M4.19: „Boti“). */
+/** Tabs of the panel in display order (M4.15: „Super režim“ right after „Hráči“; M4.19: „Boti“; „Úkoly“ after „Události“). */
 export const ADMIN_TABS = [
   'players',
   'super',
   'bugs',
   'announce',
   'events',
+  'quests',
   'bots',
   'maintenance',
 ] as const;

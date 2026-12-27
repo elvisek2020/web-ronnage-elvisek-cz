@@ -26,6 +26,7 @@
 import type { ConBand } from '@ronnage/content-schema';
 import { CON_BANDS, HOTBAR_PAGE_SLOTS } from '@ronnage/content-schema';
 import type { SitStateMessage, VitalsMessage } from '@ronnage/protocol';
+import type { FightWord } from '../fights/dodge-word';
 import type { Translate } from '../i18n/translator';
 import { primaryKeyText, type KeyBindings } from '../input/keymap';
 import { isTouchMode } from '../input/touch-mode';
@@ -52,6 +53,12 @@ import './styles/fights.css';
 import { targetOfLine, type TargetOf } from './target-model';
 import { createTargetButtons, type TargetButtons } from './touch/target-buttons';
 import { createVitalGauge } from './vital-gauge';
+
+/** V1: a word that says „leave“, and one that says „get onto it“ (cs.dreams-ui.yaml). */
+const WORD_KEYS: Readonly<Record<FightWord, string>> = {
+  dodge: 'ui.fights.dodge',
+  crust: 'ui.dream.onto_crust',
+};
 
 /** What the target frame shows. */
 export interface TargetInfo {
@@ -112,6 +119,7 @@ const GONE = {
   fades: 'ui.encounter.target_faded',
   lies: 'ui.lamp.fight.target_lies',
   stills: 'ui.shoals.stone.target',
+  sleeps: 'ui.dream.target',
 } as const;
 
 /** M7: time-dependent skill state, read by the HUD while it animates. */
@@ -136,10 +144,10 @@ export interface SkillHudSource {
   targetCast(nowMs: number): CastBarView | null;
   /** R2.1: damage the own shield still takes, 0 = none. */
   shield?(nowMs: number): number;
-  /** R2.1: the word „Uhni!“ is wanted now. */
-  dodge?(nowMs: number): boolean;
-  /** R2.2: the beaten target is one who runs off, (R2.4) goes out like a fire (`goesHow`) or (R3) is a shadow, so nobody calls it lifeless. */
-  targetGoes?(): 'flees' | 'fades' | 'lies' | 'stills' | null;
+  /** R2.1: the word that is wanted now: `dodge` = „Uhni!“, V1 `crust` = „Na kůru!“. */
+  word?(nowMs: number): FightWord | null;
+  /** R2.2: the beaten target is one who runs off, (R2.4) goes out like a fire (`goesHow`) (R3) is a shadow or (V1) a dream, so nobody calls it lifeless. */
+  targetGoes?(): keyof typeof GONE | null;
 }
 
 export interface CombatHud {
@@ -259,12 +267,18 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
   // R2.1: hung on the vitals over the place of the own cast bar, so nothing moves when it comes and no cast moves it.
   const dodge = el('div', {
     className: 'dodge-word',
-    text: t('ui.fights.dodge'),
+    text: t(WORD_KEYS.dodge),
     attrs: { role: 'alert', 'data-hud-solid': '' },
   });
   dodge.hidden = true;
-  const showDodge = (on: boolean) => {
-    if (dodge.hidden === on) dodge.hidden = !on;
+  let word: FightWord = 'dodge';
+  const showWord = (next: FightWord | null) => {
+    if (next !== null && next !== word) {
+      word = next;
+      dodge.textContent = t(WORD_KEYS[next]);
+      dodge.classList.toggle('dodge-word--crust', next === 'crust');
+    }
+    if (dodge.hidden === (next !== null)) dodge.hidden = next === null;
   };
   const vitals = el(
     'div',
@@ -393,7 +407,7 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
       ownCast.set(source.ownCast(now), slots.catalog);
       targetCast.set(target.hidden ? null : source.targetCast(now), slots.catalog);
       hp.setShield(source.shield?.(now) ?? 0);
-      showDodge(source.dodge?.(now) === true);
+      showWord(source.word?.(now) ?? null);
       if (now - lastSlow >= SLOW_MS) {
         lastSlow = now;
         const timers = source.timers(now);
@@ -524,7 +538,7 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
         selfEffects.set([], slots.catalog);
         targetEffects.set([], slots.catalog);
         hp.setShield(0);
-        showDodge(false);
+        showWord(null);
       }
       render();
     },

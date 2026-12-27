@@ -9,6 +9,7 @@ Hotových je všech třináct bodů zadání.
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `render/tide/layer.ts`               | `TideLayer`: vrstva světa. Nejdřív předá scénu dál (`options.setScene`), pak staví. Bez přílivu nevznikne nic                                                 |
 | `render/tide/sheet-geometry.ts`      | síť po 4 m: výška země, podíl zdvihu, tůně, směr proudu. Čisté                                                                                                |
+| `render/tide/shore-field.ts`         | země pod hladinou pro každý bod obrazu: výška, sklon, okolí a molo z textury po 4 m, čtené jako kubická křivka                                                |
 | `render/tide/sheet-material.ts`      | materiál moře s jinou barvou a vrcholy; na `low` prostá plocha                                                                                                |
 | `render/tide/chain.ts`               | články, pruty s hadry, záře                                                                                                                                   |
 | `render/tide/chain-light.ts`         | kde světlo je, z času do konce odlivu. Čisté, v shaderu totéž (`LIGHT_GLSL`)                                                                                  |
@@ -30,13 +31,19 @@ Hotových je všech třináct bodů zadání.
 - **Příliv je jedno číslo** (`uTideShare`). Hladina = `sea_m[0] + (sea_m[1] − sea_m[0]) × podíl × zdvih`, výšku a zdvih nese vrchol.
 - Nad suchou zemí leží síť 11 cm nad mapou (zadání mělo 3,5 cm). Kreslený terén se od ní mezi vrcholy liší o 4 až 5 cm na obě strany a s menší hodnotou jím prosvítal suchý písek.
 - **Slunce se třpytí jen na vodě** a slaběji než na otevřeném moři (`LOOK.glitter`), v noci o víc než polovinu. Odraz nebe je na mělčině omezený (`mirrorMost`), jinak má voda z nízkého úhlu barvu písku.
-- **Pěna patří na hranu**, kde se země zvedá z vody. Na rovině stojí pár centimetrů vody na hektarech a pěna by je zabílila celé (`foamSlope`, `foamFlat`).
+- **Kde voda končí, rozhoduje bod obrazu, ne vrchol sítě** (`tideShoreAt`, `shore-field.ts`). Pata břehu leží mezi vrcholy po 4 m, takže čára vody dřív běžela po čtvercích sítě jako schody a pěna, která se ptala
+  na sklon trojúhelníku, končila rovnou čarou. Textura 257 × 160 bodů stojí čtyři čtení na bod a žádný trojúhelník. Křivka patu břehu zvedne nejvýš o 17 cm, voda proto končí až o metr a půl dřív než u serveru; `levelAt` a brodění se jí neptají.
+- **Čtverec sítě se dělí po vyšší úhlopříčce.** Ta nižší se prohne pod ohnutou zem a z písku pak vyčníval světlý střep.
+- **Kde příliv vyznívá** (pláž u Kotvína, jedna rovná čára mapy), se mokrý písek třepí šumem (`frayedRise`, `frayBy`).
+- **Pěna patří na hranu**, kde se země zvedá z vody, a nikdy není dál než 90 cm od ní (`foamWideM`): na mírném břehu by z pěti centimetrů hloubky byl pás přes tři metry. Na rovině stojí pár centimetrů vody na hektarech a pěna by je zabílila celé (`foamSlope`, `foamFlat`).
 - **Hřbet není břeh.** Hřbet široký pár metrů je mezi vrcholy po 4 m řada kosočtverců a pěna po obou jeho stranách z nich při zaplavení i opadu udělala svítící mříž. Pozná se podle výšky okolí (`vTideAround − vTide.x`): na hřbetu
   (`LOOK.ridgeM`) se voda zavírá nad vyhlazenou zemí a pěna je jen tam, kde okolí není níž (`foamShoreM`). Hrana přístavu nebo tůně (`edgeM`) hřbet není.
-- **U mola síť nestoupá k prknům** (`quayM`, `quayLowM`, `quayEdgeM`): vrchol na molu by ji zvedl nad loď, která leží mezi ním a vodou, a naplnil ji. Proto leží pod každou hladinou, ne ve výši přílivu: jinak byla loď u mola Brodce plná vody od odlivu až skoro do přílivu. Loď, která plave, se navíc veze o `DRY_M` výš, než je postavená, jinak by její podlaha byla pod hladinou.
+- **U mola síť nestoupá k prknům** (`quayM`, `quayLowM`, `quayEdgeM`): vrchol na molu by ji zvedl nad loď, která leží mezi ním a vodou, a naplnil ji. Proto leží pod každou hladinou, ne ve výši přílivu: jinak byla loď u mola Brodce plná vody od odlivu až skoro do přílivu. U paty mola proto film mokrého písku zmizí dřív, než se síť ponoří (`quayDry`), jinak končil podle pravítka. Loď, která plave, se navíc veze o `DRY_M` výš, než je postavená, jinak by její podlaha byla pod hladinou.
 - **Kde se dno láme, je síť jemnější** (`BENT`, díly po 1 m): dva trojúhelníky přes čtverec 4 m, který neleží v rovině, dělají z břehu rovnou hranu s rohem, proto měla zátoka u mola Brodce při odlivu ulomený kraj.
   Platí to jen tam, kde může končit voda (dnes 20 čtverců, asi 1 100 trojúhelníků navíc). Sousední hrubý díl je vějíř se všemi vrcholy společné hrany, jinak by mezi nimi prosvítala škvíra. Na dně strmém jako stěna pěna není (`foamWall`):
   pod molem z ní byla vlasová čára podle pravítka.
+- **Tůň** (síť ji kreslí i tam, kde je hluboko) je místo, kam moře při odlivu nedosáhne (`SHEET_WET_M`), dnes Nádech, a zátoka u mola Brodce: moře zóny nesahá až k prknům a při přílivu by podél mola chyběl pruh vody.
+  Prohlubeň ve dně otevřeného moře tůň není: severně od Brodce z ní byl na `low` tmavý čtverec.
 - Barva vody bere výšku okolí (čtvrtá složka `aTide`) a barva země u hřbetu přechází do písku (`gullyEnds` v `terrain-tiles.ts`), aby stružka nekončila rovným řezem.
 - Kdo stojí přes 90 m severně od mělčin, vidí síť po 8 m a žádné pruty: z Kotvína rozdíl není poznat.
 - **Loď leží, dokud ji voda neunese**: posledních 20 cm před tím ji jen narovná (`boatPose`). Převrácené lodě patří městu a neplavou. Zrcadlení lodí má jednu výšku, protože u všech je zdvih 1.
@@ -54,6 +61,9 @@ Hotových je všech třináct bodů zadání.
 - **Světlo řetězu** zabírá 16 % délky. Záře s dálkou roste (45 až 240 m): z mola Kotvína musí být vidět, zblízka nesmí zakrýt postavu.
 - Nakreslený stojící článek je přesně ten, který je na mapě zavřený (`chainLinksOf`, hlídá test).
 - `prefers-reduced-motion` vypne škubnutí řetězu, světlo zůstává: je to varování.
+- **Pata mola v Brodci:** kreslená země visela přes prkna mola jako ubrus a na strmé stěně se roztáhla kresba. `dropHarbourBed` ji tam, kde příliv odkrývá dno, spustí až k mostovce, jen na `TIDAL_BED_M` (kousek nad odliv):
+  moře zóny k patě nesahá a hlouběji by zela díra bez vody. Země, po které se chodí, se nemění. Jinde platí dosavadní pravidlo, Kotvín zůstal, jak byl.
+  Hladina se ptá na tutéž spuštěnou zem (`drawnGround`: suchá zem, vedle které je dno pod −2 m, je stěna). Podle výškového pole končila 1,4 m před prkny, lemovala ji tam čára pěny a odraz lodi ležel na stěně mola.
 - Lomená hrana ve vodě u mola Kotvína nebyla okraj sítě přílivu, ale strmé dno za zdí (`harbour-bed.ts`), které prosvítalo mořem; řeší to `harbourGlsl` v `sea-shader.ts`.
 - **V klidu se kreslí polovina snímků** ([client-shell.md](client-shell.md#klid)). Hladina, pěna, lodě, světlo řetězu i svezení se počítají z času, takže se jen kreslí řidčeji.
   Kruh před svezením se plní, zatímco postava stojí, proto si po celou dobu bere plný počet (`PACE.keep`).

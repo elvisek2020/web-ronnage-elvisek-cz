@@ -3,6 +3,7 @@ import { aiModule } from './ai';
 import { answersModule } from './answers';
 import { aoiModule } from './aoi';
 import { branchesModule } from './branches';
+import { bucklesModule } from './buckles';
 import { chestModule } from './chest';
 import { combatModule } from './combat';
 import { discoveryModule } from './discovery';
@@ -83,4 +84,6 @@ export const GAME_MODULES: readonly GameModule[] = [
   lampsModule,
   // R3: the question at the lamp; needs quests (right before shop by id).
   answersModule,
+  // V3 (ADR 0097): buckles tempered by a smith; resolves right after npc (ties by id).
+  bucklesModule,
 ];

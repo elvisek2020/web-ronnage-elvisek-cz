@@ -10,7 +10,12 @@ export const lampsFeature = defineServerFeature({
     if (!content.zones[zoneId]?.lamps) return {};
     const now = () => ({ groups: lampsIn(sim, zoneId) });
     return {
-      subscribe: () => sim.bus.on('lamps.changed', () => broadcast('lamps', now())),
+      subscribe: () => {
+        sim.bus.on('lamps.changed', () => broadcast('lamps', now()));
+        sim.bus.on('quests.lamps_thanked', ({ entity, noticeKey }) =>
+          sendToEntity(entity, 'system_msg', { i18nKey: noticeKey }),
+        );
+      },
       joinState: ({ entity }) => sendToEntity(entity, 'lamps', now()),
     };
   },

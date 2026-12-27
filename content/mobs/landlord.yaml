@@ -34,11 +34,12 @@ sp: 566
 drop_table: drop.landlord
 respawn_s: 600
 # Health by fighters and by their level: a friend never makes the fight longer than alone. As less damage taken, so late arrivals and shares of loot stay right.
-fighters:
-  {
+fighters: {
     by_level: { 18: 0.45, 19: 0.57, 20: 0.7, 21: 0.8, 22: 0.9 },
     max: 5,
     within_m: 30,
     within_s: 10,
+    # A friend who really fights (18 to 22, both classes) deals at least 0.45 of the best one in 95 moments of 100, measured in the engine; one blow in ten seconds is about 0.1.
+    fair_share: 0.4,
   }
 skills: [skill.landlord_close, skill.landlord_barrel, skill.landlord_claw, skill.landlord_lamp]

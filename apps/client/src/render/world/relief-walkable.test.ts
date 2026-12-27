@@ -60,6 +60,34 @@ describe.skipIf(!existsSync(BUNDLE_URL))('rock relief on the real map (M6.2 revi
     expect(shaped).toBeGreaterThan(50);
   });
 
+  it('lets the bed fall beside the pier of Brodec, where the tide bares it, and moves no ground anybody walks on', () => {
+    const { scene, grid } = loadMap();
+    const { tide, ...without } = scene;
+    expect(tide).toBeDefined();
+    const [now, was] = [scene, without as ZoneScene].map((map) =>
+      createTerrainHeights(map, undefined, { collision: grid }),
+    ) as [ReturnType<typeof createTerrainHeights>, ReturnType<typeof createTerrainHeights>];
+    const { cols, rows, cellSize, blocked } = grid;
+    let moved = 0;
+    for (let row = Math.floor(1380 / cellSize); row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        const [x, z] = [(col + 0.5) * cellSize, (row + 0.5) * cellSize];
+        const fell = was.groundAt(x, z) - now.groundAt(x, z);
+        if (fell === 0) continue;
+        moved++;
+        expect(blocked[row * cols + col], `${x}, ${z}`).toBeTruthy();
+        expect(Math.hypot(x - 498, z - 1656), `${x}, ${z}`).toBeLessThan(20);
+      }
+    }
+    expect(moved).toBeGreaterThan(20);
+    // The planks under the edge of the pier (z 1660) are free down to the foot, which stays over low water.
+    for (const z of [1652, 1660]) {
+      const foot = now.groundAt(500, z);
+      expect(foot).toBeLessThan(-0.8);
+      expect(foot).toBeGreaterThan(-1);
+    }
+  });
+
   it('draws no rock relief at all when the walkability is unknown (grid failed to load)', () => {
     const { scene } = loadMap();
     const heights = createTerrainHeights(scene, undefined, { collision: null });

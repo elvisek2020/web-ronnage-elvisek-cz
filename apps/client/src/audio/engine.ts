@@ -163,6 +163,14 @@ function idleLoop(): LoopState {
   return { key: null, generation: 0, track: null, failed: false, level: 1 };
 }
 
+/** How a short sound is played: `gain` with its own volume in it, `pan` null = centred. */
+export interface ShortSound {
+  readonly bus: Bus;
+  readonly gain: number;
+  readonly pan: number | null;
+  readonly rate?: number | undefined;
+}
+
 /** A playing clip of the bus „voice“ (M6.5). */
 export interface Clip {
   /** Fades out and stops; one that has not begun yet never does. False = nothing of it was heard. */
@@ -185,6 +193,8 @@ export class AudioEngine {
   private readonly buffers = new Map<string, AudioBufferLike>();
   private readonly loading = new Map<string, Promise<AudioBufferLike | null>>();
   private readonly missing = new Set<string>();
+  /** Every path somebody has asked for (`playFile` asks for a lost one again, never for one nobody wanted). */
+  private readonly asked = new Set<string>();
   /** Path → earliest time of the next try after a failed download. */
   private readonly retryAt = new Map<string, number>();
   private readonly loops: Record<LoopSlot, LoopState> = {
@@ -288,6 +298,7 @@ export class AudioEngine {
    * asked for again, a failed download first after `LOAD_RETRY_MS`.
    */
   load(path: string): Promise<AudioBufferLike | null> {
+    this.asked.add(path);
     const cached = this.buffers.get(path);
     if (cached) return Promise.resolve(cached);
     if (this.missing.has(path)) return Promise.resolve(null);
@@ -408,23 +419,7 @@ export class AudioEngine {
       made.copyToChannel(samples, 0);
       this.buffers.set(key, (buffer = made));
     }
-    const source = context.createBufferSource();
-    source.buffer = buffer;
-    const voice = context.createGain();
-    voice.gain.value = gain;
-    source.connect(voice);
-    const panner = pan === null ? null : context.createStereoPanner();
-    if (panner && pan !== null) {
-      panner.pan.value = pan;
-      voice.connect(panner);
-    }
-    (panner ?? voice).connect(graph.buses.sfx);
-    this.track(source, () => {
-      source.disconnect();
-      voice.disconnect();
-      panner?.disconnect();
-    });
-    source.start();
+    this.begin(context, graph, buffer, { bus: 'sfx', gain, pan }, () => {});
     return true;
   }
 
@@ -466,30 +461,29 @@ export class AudioEngine {
     const buffer = this.buffers.get(pickVariant(loaded, this.options.random));
     if (!buffer) return false;
 
-    const source = context.createBufferSource();
-    source.buffer = buffer;
-    if (entry.rate !== undefined && source.playbackRate) source.playbackRate.value = entry.rate;
-    const voiceGain = context.createGain();
-    voiceGain.gain.value = entry.volume * gain;
-    source.connect(voiceGain);
-    let panner: StereoPannerNodeLike | null = null;
-    if (pan !== null) {
-      panner = context.createStereoPanner();
-      panner.pan.value = pan;
-      voiceGain.connect(panner);
-      panner.connect(graph.buses[entry.bus]);
-    } else {
-      voiceGain.connect(graph.buses[entry.bus]);
-    }
     voices.set(id, playing + 1);
-    this.track(source, () => {
+    const { bus, rate, volume } = entry;
+    this.begin(context, graph, buffer, { bus, rate, gain: volume * gain, pan }, () => {
       voices.set(id, Math.max(0, (voices.get(id) ?? 1) - 1));
-      source.disconnect();
-      voiceGain.disconnect();
-      panner?.disconnect();
     });
-    source.start();
     return true;
+  }
+
+  /**
+   * One file by itself, without the cap of `playOneShot`: whoever asks counts. Returns how long it lasts (ms), null = it is not loaded or
+   * the context is held.
+   */
+  playFile(path: string, sound: ShortSound): number | null {
+    const { context, graph } = this;
+    const buffer = this.buffers.get(path);
+    if (!context || !graph || context.state !== 'running') return null;
+    if (!buffer) {
+      // Its download failed, or `restart` came while it was decoded: tried again, for the next time.
+      if (this.asked.has(path)) void this.load(path);
+      return null;
+    }
+    this.begin(context, graph, buffer, sound, () => {});
+    return (buffer.duration * 1000) / (sound.rate ?? 1);
   }
 
   /** Whether a sound on `bus` would be heard now: the context runs, neither the bus nor the whole is at 0. */
@@ -643,6 +637,37 @@ export class AudioEngine {
         node.gain.value = value;
       }
     }
+  }
+
+  private begin(
+    context: AudioContextLike,
+    graph: Graph,
+    buffer: AudioBufferLike,
+    { bus, gain, pan, rate }: ShortSound,
+    ended: () => void,
+  ): void {
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    if (rate !== undefined && source.playbackRate) source.playbackRate.value = rate;
+    const voiceGain = context.createGain();
+    voiceGain.gain.value = gain;
+    source.connect(voiceGain);
+    let panner: StereoPannerNodeLike | null = null;
+    if (pan !== null) {
+      panner = context.createStereoPanner();
+      panner.pan.value = pan;
+      voiceGain.connect(panner);
+      panner.connect(graph.buses[bus]);
+    } else {
+      voiceGain.connect(graph.buses[bus]);
+    }
+    this.track(source, () => {
+      ended();
+      source.disconnect();
+      voiceGain.disconnect();
+      panner?.disconnect();
+    });
+    source.start();
   }
 
   private fadeOut(

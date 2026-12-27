@@ -5,13 +5,15 @@
 import type { EncounterGuide, EncounterObjectModel } from '@ronnage/content-schema';
 import type { EncounterResult } from '@ronnage/protocol';
 
-export type FightKind = 'fire' | 'shadow' | 'cabin' | 'stone';
+export type FightKind = 'fire' | 'shadow' | 'cabin' | 'stone' | 'dream';
 
 const KINDS: Readonly<Record<EncounterObjectModel, FightKind>> = {
   fire_bowl: 'fire',
   old_lamp: 'shadow',
   crab_cabin: 'cabin',
   word_stone: 'stone',
+  // V1: warm ground, and what gets up there.
+  warm_ground: 'dream',
 };
 
 export const fightKindOf = (guide: Pick<EncounterGuide, 'object'> | undefined): FightKind =>
@@ -43,3 +45,24 @@ export const VOICE_KEY = 'ui.shoals.stone.voice';
 
 /** Pan domácí begins to rise so long before he fights (ms): until then only his cabin shakes. */
 export const CABIN_RISES_MS = 1_700;
+
+/** V1: what counts in a phase of a dream, by its id in the content: the one sentence of the rule first. Another phase has only its name. */
+const DREAM_HINTS: Readonly<Record<string, string>> = {
+  dozes: 'ui.dream.hint.dozes',
+  turns: 'ui.dream.hint.turns',
+};
+const DREAM_RESULTS: Readonly<Record<EncounterResult, string>> = {
+  won: 'ui.dream.won',
+  died: 'ui.dream.died',
+  left: 'ui.dream.left',
+  time: 'ui.dream.time',
+  cancelled: 'ui.dream.cancelled',
+};
+/** V1 (cs.dreams-ui.yaml): a dream lies down and sleeps on, nobody dies of it. */
+export const DREAM_FIGHT_KEYS = {
+  start: 'ui.dream.call',
+  rises: 'ui.dream.rises',
+  results: DREAM_RESULTS,
+  hints: DREAM_HINTS,
+  hurried: 'ui.dream.hurried',
+} as const;

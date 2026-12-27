@@ -30,6 +30,17 @@ export function chestInputError(input: InventoryMutationInput): string | null {
   return null;
 }
 
+/**
+ * V3 (ADR 0097): the reason `temper` goes with a step of a buckle and nothing else does, and the step is paid in the same mutation. Otherwise the ledger
+ * could not say what somebody paid for. Null = all right.
+ */
+export function buckleInputError({ reason, buckle, ops }: InventoryMutationInput): string | null {
+  if ((reason === 'temper') !== (buckle !== undefined))
+    return `reason ${reason} and buckle do not fit`;
+  const isPaid = ops.some((op) => op.op === 'currency' && op.delta < 0);
+  return buckle && !isPaid ? 'a step of a buckle without its price' : null;
+}
+
 export type MutationOutcome =
   | {
       ok: true;

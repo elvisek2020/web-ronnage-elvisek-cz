@@ -4,7 +4,7 @@ import type { NpcGuideEntry } from '@ronnage/content-schema';
 import { followStories } from '../npc/presence';
 import type { WalkerPlace } from '../npc/walkers';
 import { Object3D, Scene, Vector3 } from 'three';
-import { installFakeDocument, type FakeElement } from '../ui/admin/test-dom';
+import { find, installFakeDocument, type FakeElement } from '../ui/admin/test-dom';
 import { MIN_PICK_RADIUS_M, pickHit } from '../util/targeting';
 import type { AssetRegistry } from './assets/asset-registry';
 import {
@@ -386,6 +386,23 @@ describe('people of the world', () => {
       people.setTalking('npc.nobody', true);
       people.setHovered('npc.nobody');
     }).not.toThrow();
+  });
+
+  it('whoever teaches has a sign of their own, but a quest speaks first (R3)', () => {
+    const mark = () =>
+      find(text('jarmil'), (node) => node.className.startsWith('npc-mark')).className;
+    people.setTeaches('npc.jarmil', true);
+    people.setTeaches('npc.nobody', true);
+    step({ x: 250, z: 10 });
+    expect(shown()).toEqual([PICK_IDS.person.id(2)]);
+    expect(mark()).toContain('npc-mark--lesson');
+    people.setMarker('npc.jarmil', 'side');
+    expect(mark()).toContain('npc-mark--side');
+    people.setMarker('npc.jarmil', 'none');
+    expect(mark()).toContain('npc-mark--lesson');
+    people.setTeaches('npc.jarmil', false);
+    step({ x: 250, z: 10 });
+    expect(shown()).toEqual([]);
   });
 
   it('draws a quest mark, alone beyond the reach of the plates (M6.1)', () => {

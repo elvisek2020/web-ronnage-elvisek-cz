@@ -17,7 +17,7 @@ import type { NpcGuideEntry } from '@ronnage/content-schema';
 import type { CollisionGrid } from '@ronnage/shared';
 import { Group, MathUtils, Vector3, type Mesh, type Scene } from 'three';
 import type { Translate } from '../i18n/translator';
-import type { GroundPoint, NpcLayer, NpcMark } from '../npc/contracts';
+import type { GroundPoint, NpcLayer, NpcMark, PlateSign } from '../npc/contracts';
 import { isHere, presenceVersion } from '../npc/presence';
 import type { WalkerSource } from '../npc/walkers';
 import { nameplateVisible, type PickCandidate } from '../util/targeting';
@@ -248,6 +248,8 @@ export class NpcFigures implements NpcLayer {
   private readonly byId = new Map<string, Person>();
   /** M6.1: quest marks, also of people that are not there yet. */
   private readonly marks = new Map<string, NpcMark>();
+  /** R3: whoever has a button to teach that can be afforded now. */
+  private readonly teaching = new Set<string>();
   private readonly fadeIns = new FadeIns();
   private readonly registry: AssetRegistry;
   private readonly catalog: RenderCatalog | null;
@@ -331,7 +333,7 @@ export class NpcFigures implements NpcLayer {
     for (const person of this.rows) {
       const { entry, plate } = person;
       const here = this.byId.get(entry.id) === person;
-      plate.setMark(here ? (this.marks.get(entry.id) ?? null) : null);
+      plate.setMark(here ? this.signOf(entry.id) : null);
       if (here) continue;
       this.drop(person);
       person.talking = false;
@@ -427,7 +429,18 @@ export class NpcFigures implements NpcLayer {
   setMarker(npcId: string, mark: NpcMark | 'none'): void {
     if (mark === 'none') this.marks.delete(npcId);
     else this.marks.set(npcId, mark);
-    this.byId.get(npcId)?.plate.setMark(mark === 'none' ? null : mark);
+    this.byId.get(npcId)?.plate.setMark(this.signOf(npcId));
+  }
+
+  setTeaches(npcId: string, on: boolean): void {
+    if (on) this.teaching.add(npcId);
+    else this.teaching.delete(npcId);
+    this.byId.get(npcId)?.plate.setMark(this.signOf(npcId));
+  }
+
+  /** A quest speaks first. */
+  private signOf(npcId: string): PlateSign | null {
+    return this.marks.get(npcId) ?? (this.teaching.has(npcId) ? 'lesson' : null);
   }
 
   setWalkingTo(npcId: string | null): void {

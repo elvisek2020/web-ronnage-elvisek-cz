@@ -96,7 +96,9 @@ export interface CharacterStateUpdate {
   readonly sp?: number;
   /**
    * R3 (docs/milestones/R3.md §4.4): the answer and its rank that belong to the `sp` of this update: points gone and button learned are one
-   * write. Absent = columns unchanged (nothing new since the last committed save).
+   * write. Absent = columns unchanged (nothing new since the last committed save). The answer itself is stored only while the row has none:
+   * another one costs a candle and is written by the transaction that takes it (`InventoryRepository.apply`), so a save that is late, or that
+   * was planned before the room heard of the candle, cannot bring the old one back.
    */
   readonly answered?: StoredAnswer;
   /** True when the character left the world (sets `last_seen_at`). */

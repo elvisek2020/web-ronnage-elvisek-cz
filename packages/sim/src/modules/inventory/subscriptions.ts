@@ -21,6 +21,7 @@ export function subscribeInventory(bus: EventBus, ctx: SimContext): void {
       revision,
       currency: inventory?.currency ?? 0,
       items: itemsBySlot(inventory?.items ?? []),
+      ...(inventory?.buckles && { buckles: { ...inventory.buckles } }),
     });
     bus.emit('inventory.loaded', { entity, characterId, revision });
   });

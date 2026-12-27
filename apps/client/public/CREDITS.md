@@ -13,6 +13,11 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Licence: CC0-1.0 („CC0“)
 - Staženo: 2026-12-21, důkaz: `content/licenses/artisticdude-rpg-sound-pack.txt`
 - Soubory:
+  - `audio/creatures/beetle_calm_1.m4a` (zvuk) – voice of a creature: cut, pitched and layered → AAC
+  - `audio/creatures/beetle_strong_fall_1.m4a` (zvuk) – voice of a creature: cut, pitched and layered → AAC
+  - `audio/creatures/spider_calm_2.m4a` (zvuk) – voice of a creature: cut, pitched and layered → AAC
+  - `audio/creatures/wolf_hurt_3.m4a` (zvuk) – voice of a creature: cut, pitched and layered → AAC
+  - `audio/creatures/wolf_notice_3.m4a` (zvuk) – voice of a creature: cut, pitched and layered → AAC
   - `audio/sfx/miss_1.m4a` (zvuk) – WAV → AAC
   - `audio/sfx/miss_2.m4a` (zvuk) – WAV → AAC
 
@@ -332,12 +337,54 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Soubory:
   - `audio/music/old_tower_inn.m4a` (zvuk) – WAV → AAC 112 kb/s
 
+### 80 CC0 creature SFX – rubberduck
+
+- Zdroj: <https://opengameart.org/content/80-cc0-creature-sfx>
+- Licence: CC0-1.0 („CC0“)
+- Staženo: 2026-12-21, důkaz: `content/licenses/rubberduck-80-creature-sfx.txt`
+- Soubory:
+  - `audio/creatures/beetle_fall_1.m4a` (zvuk) – voice of a creature: cut, pitched and layered → AAC
+  - `audio/creatures/beetle_notice_1.m4a` (zvuk) – voice of a creature: cut, pitched and layered → AAC
+  - `audio/creatures/beetle_strong_fall_2.m4a` (zvuk) – voice of a creature: cut, pitched and layered → AAC
+  - `audio/creatures/frog_strong_fall_2.m4a` (zvuk) – voice of a creature: cut, pitched and layered → AAC
+  - `audio/creatures/snake_hurt_3.m4a` (zvuk) – voice of a creature: cut, pitched and layered → AAC
+  - `audio/creatures/spider_calm_1.m4a` (zvuk) – voice of a creature: cut, pitched and layered → AAC
+  - `audio/creatures/spider_notice_1.m4a` (zvuk) – voice of a creature: cut, pitched and layered → AAC
+  - `audio/creatures/spider_strong_notice_2.m4a` (zvuk) – voice of a creature: cut, pitched and layered → AAC
+
+### 80 CC0 creature SFX #2 – rubberduck
+
+- Zdroj: <https://opengameart.org/content/80-cc0-creture-sfx-2>
+- Licence: CC0-1.0 („CC0“)
+- Staženo: 2026-12-21, důkaz: `content/licenses/rubberduck-80-creature-sfx-2.txt`
+- Soubory:
+  - `audio/creatures/beetle_calm_2.m4a` (zvuk) – voice of a creature: cut, pitched and layered → AAC
+  - `audio/creatures/beetle_fall_2.m4a` (zvuk) – voice of a creature: cut, pitched and layered → AAC
+  - `audio/creatures/beetle_hurt_1.m4a` (zvuk) – voice of a creature: cut, pitched and layered → AAC
+  - `audio/creatures/beetle_hurt_2.m4a` (zvuk) – voice of a creature: cut, pitched and layered → AAC
+  - `audio/creatures/beetle_notice_2.m4a` (zvuk) – voice of a creature: cut, pitched and layered → AAC
+  - `audio/creatures/beetle_notice_3.m4a` (zvuk) – voice of a creature: cut, pitched and layered → AAC
+  - `audio/creatures/spider_fall_1.m4a` (zvuk) – voice of a creature: cut, pitched and layered → AAC
+  - `audio/creatures/spider_fall_2.m4a` (zvuk) – voice of a creature: cut, pitched and layered → AAC
+  - `audio/creatures/spider_hurt_1.m4a` (zvuk) – voice of a creature: cut, pitched and layered → AAC
+  - `audio/creatures/spider_hurt_2.m4a` (zvuk) – voice of a creature: cut, pitched and layered → AAC
+  - `audio/creatures/spider_notice_2.m4a` (zvuk) – voice of a creature: cut, pitched and layered → AAC
+  - `audio/creatures/spider_strong_fall_1.m4a` (zvuk) – voice of a creature: cut, pitched and layered → AAC
+  - `audio/creatures/spider_strong_fall_2.m4a` (zvuk) – voice of a creature: cut, pitched and layered → AAC
+  - `audio/creatures/spider_strong_notice_1.m4a` (zvuk) – voice of a creature: cut, pitched and layered → AAC
+
 ### 80 CC0 RPG SFX – rubberduck
 
 - Zdroj: <https://opengameart.org/content/80-cc0-rpg-sfx>
 - Licence: CC0-1.0 („CC0“)
 - Staženo: 2026-12-21, důkaz: `content/licenses/rubberduck-80-rpg-sfx.txt`
 - Soubory:
+  - `audio/creatures/beetle_hurt_3.m4a` (zvuk) – voice of a creature: cut, pitched and layered → AAC
+  - `audio/creatures/beetle_strong_notice_1.m4a` (zvuk) – voice of a creature: cut, pitched and layered → AAC
+  - `audio/creatures/beetle_strong_notice_2.m4a` (zvuk) – voice of a creature: cut, pitched and layered → AAC
+  - `audio/creatures/frog_hurt_3.m4a` (zvuk) – voice of a creature: cut, pitched and layered → AAC
+  - `audio/creatures/spider_hurt_3.m4a` (zvuk) – voice of a creature: cut, pitched and layered → AAC
+  - `audio/creatures/spider_notice_3.m4a` (zvuk) – voice of a creature: cut, pitched and layered → AAC
   - `audio/sfx/absorb.m4a` (zvuk) – a blow slides off a shield: layered and filtered, OGG and WAV → AAC
   - `audio/sfx/ash_land.m4a` (zvuk) – ash and embers flare up: layered and filtered, OGG and WAV → AAC
   - `audio/sfx/bell.m4a` (zvuk) – an old bell in a frame: layered and filtered, OGG and WAV → AAC
@@ -420,6 +467,13 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Licence: LicenseRef-RonnAge-NC („Own work of the RonnAge project for non-commercial use only, all rights reserved“), důkaz: `content/licenses/ronnage-voices.txt`
 - Soubory:
   - `audio/voices/` (počet souborů: 230)
+
+### Hlasy zvířat (umělé nahrávky) – RonnAge
+
+- Vlastní dílo projektu, vytvořeno: 2026-12-26, nástroj: <https://openart.ai/>
+- Licence: LicenseRef-RonnAge-NC („Own work of the RonnAge project for non-commercial use only, all rights reserved“), důkaz: `content/licenses/ronnage-creatures.txt`
+- Soubory:
+  - `audio/creatures/` (počet souborů: 120)
 
 ### Malované ikony předmětů a dovedností – RonnAge
 

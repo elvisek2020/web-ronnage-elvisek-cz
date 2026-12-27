@@ -1,0 +1,7 @@
+Page URL: https://opengameart.org/content/80-cc0-creature-sfx
+Retrieved (UTC): 2026-12-21 07:53:56
+Author: rubberduck
+License(s) on page: CC0
+Downloaded (UTC): 2026-12-21 07:54:00
+File: 80-CC0-creature-SFX_0.zip  bytes: 1885648  source: https://opengameart.org/sites/default/files/80-CC0-creature-SFX_0.zip
+sha256: 5d4002eea42f278e76543bb36e8ddd2cb978588a13271984191d8228f5d26768  80-CC0-creature-SFX_0.zip

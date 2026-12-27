@@ -18,6 +18,7 @@ import {
   pendingMutations,
   Experience,
   GroundMark,
+  HazardCrust,
   HazardPatch,
   Health,
   Immobile,
@@ -937,7 +938,7 @@ function skillApproachValid(): Invariant {
 
 /**
  * `mark_still` (R2.1, ADR 0088): a mark on the ground never moves, belongs to the running cast of its creature and is gone
- * when its time is over; so is a burning patch.
+ * when its time is over; so is a burning patch and (V1) a crust.
  */
 function markStill(): Invariant {
   const seen = new Map<EntityId, { x: number; z: number }>();
@@ -947,7 +948,8 @@ function markStill(): Invariant {
       if (!registered(world, GroundMark)) return null;
       const offenders: string[] = [];
       for (const id of seen.keys()) if (!world.exists(id)) seen.delete(id);
-      for (const id of [...world.query(GroundMark), ...world.query(HazardPatch)]) {
+      const lying = [GroundMark, HazardPatch, HazardCrust].flatMap((def) => world.query(def));
+      for (const id of lying) {
         const { x, z } = world.require(id, Position);
         const first = seen.get(id) ?? { x, z };
         seen.set(id, first);
@@ -961,7 +963,11 @@ function markStill(): Invariant {
         } else if (mark && world.get(mark.source, Casting)?.mark !== id) {
           offenders.push(`#${id} without the cast of #${mark.source}`);
         }
-        const untilMs = mark?.landsMs ?? world.get(id, HazardPatch)?.untilMs ?? 0;
+        const { untilMs = 0 } =
+          (mark && { untilMs: mark.landsMs }) ??
+          world.get(id, HazardPatch) ??
+          world.get(id, HazardCrust) ??
+          {};
         if (untilMs <= report.nowMs) offenders.push(`#${id} is over since ${untilMs}`);
       }
       return offenders.length === 0 ? null : `marks on the ground: ${listed(offenders)}`;

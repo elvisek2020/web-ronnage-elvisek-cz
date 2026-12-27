@@ -121,6 +121,10 @@ skills:
   skill.kept_cinder: { lay: mark_warn, land: ash_land }
   skill.kept_stoke: { lay: bell, land: flame_rise }
   skill.kept_breath: { lay: flame_rise, land: flame_roar }
+  # V1: stone falls out of a dream; the glow comes with the breath of the guardian and closes with his fire.
+  skill.dream_fall: { lay: mark_warn, land: stones_land }
+  skill.dream_glow: { lay: flame_rise, land: flame_roar }
+  skill.dream_glow_long: { lay: flame_rise, land: flame_roar }
   # P2 to P4: the recordings there are, chosen by what they are made of: wood and sand for Pan domácí, water without any fire for the stone.
   skill.vigil_beam: { lay: mark_warn, land: hush }
   skill.vigil_pole: { lay: mark_warn, land: sweep }
@@ -152,3 +156,143 @@ skills:
   skill.light_circle: { lay: rune_shield }
   skill.lend_light: { gain: rune_shield }
   skill.lightning: { hit: chain }
+
+# Voices of the creatures (docs/modules/client-creatures.md): the ordinary hit stays, the voice lies under it. The clips are made by
+# tools/asset-pipeline/recipes/creatures.yaml; a kind is fetched when the first one of it comes near, never with the first entry.
+creatures:
+  rules:
+    ref_m: 5
+    max_m: 26
+    # Between a creature and somebody else (also a bot of the server).
+    others_max_m: 16
+    others_volume: 0.45
+    load_m: 32
+    max_voices: 3
+    # Of these at most so many for what goes on between a creature and somebody else: the own fight always finds a place.
+    others_voices: 2
+    strong_voices: 1
+    pitch: { by_scale: 0.5, strong_scale: 1.5, spread: 0.06, min: 0.6, max: 1.45 }
+    volume_by_scale: 0.25
+    notice: { volume: 0.75, chance: 1, kind_gap_ms: 380, again_s: 8, late_ms: 450 }
+    hurt: { volume: 0.6, chance: 0.35, kind_gap_ms: 500, again_s: 1.4, late_ms: 80 }
+    fall: { volume: 0.7, chance: 1, kind_gap_ms: 120, again_s: 0, late_ms: 260 }
+    calm:
+      {
+        volume: 0.3,
+        chance: 1,
+        kind_gap_ms: 4000,
+        again_s: 45,
+        late_ms: 80,
+        radius_m: 14,
+        every_s: [10, 28],
+      }
+  # Who sounds like one of the rare ones. Not the whelps and small boars of the invasion: they come in packs.
+  strong:
+    - mob.ancient_stoneshell
+    - mob.ash_foreman
+    - mob.ashen_packleader
+    # The same crab as the rare mob.landlord, in the private fight of quest.the_order.
+    - mob.landlord_at_home
+  # Who has no voice, and why. Everybody else but the people sounds like its shape (content:check).
+  silent:
+    # A dream: cinder in the shape of a fox that sleeps all the time and lies down again at the end. Its fight has the sounds of its blows.
+    - mob.dream_hlaska
+    # Zpátky is a stone. It answers with the sounds of `skill.word_*`.
+    - mob.word_stone
+  kinds:
+    wolf:
+      notice:
+        [creatures/wolf_notice_1.m4a, creatures/wolf_notice_2.m4a, creatures/wolf_notice_3.m4a]
+      hurt: [creatures/wolf_hurt_1.m4a, creatures/wolf_hurt_2.m4a, creatures/wolf_hurt_3.m4a]
+      fall: [creatures/wolf_fall_1.m4a, creatures/wolf_fall_2.m4a]
+      calm: [creatures/wolf_calm_1.m4a, creatures/wolf_calm_2.m4a]
+      strong_notice: [creatures/wolf_strong_notice_1.m4a, creatures/wolf_strong_notice_2.m4a]
+      strong_fall: [creatures/wolf_strong_fall_1.m4a, creatures/wolf_strong_fall_2.m4a]
+    fox:
+      notice: [creatures/fox_notice_1.m4a, creatures/fox_notice_2.m4a]
+      hurt: [creatures/fox_hurt_1.m4a, creatures/fox_hurt_2.m4a, creatures/fox_hurt_3.m4a]
+      fall: [creatures/fox_fall_1.m4a, creatures/fox_fall_2.m4a]
+      calm: [creatures/fox_calm_1.m4a, creatures/fox_calm_2.m4a]
+    boar:
+      notice:
+        [creatures/boar_notice_1.m4a, creatures/boar_notice_2.m4a, creatures/boar_notice_3.m4a]
+      hurt: [creatures/boar_hurt_1.m4a, creatures/boar_hurt_2.m4a, creatures/boar_hurt_3.m4a]
+      fall: [creatures/boar_fall_1.m4a, creatures/boar_fall_2.m4a]
+      calm: [creatures/boar_calm_1.m4a, creatures/boar_calm_2.m4a]
+      strong_notice: [creatures/boar_strong_notice_1.m4a, creatures/boar_strong_notice_2.m4a]
+      strong_fall: [creatures/boar_strong_fall_1.m4a, creatures/boar_strong_fall_2.m4a]
+    bull:
+      notice:
+        [creatures/bull_notice_1.m4a, creatures/bull_notice_2.m4a, creatures/bull_notice_3.m4a]
+      hurt: [creatures/bull_hurt_1.m4a, creatures/bull_hurt_2.m4a, creatures/bull_hurt_3.m4a]
+      fall: [creatures/bull_fall_1.m4a, creatures/bull_fall_2.m4a]
+      calm: [creatures/bull_calm_1.m4a, creatures/bull_calm_2.m4a]
+      strong_notice: [creatures/bull_strong_notice_1.m4a, creatures/bull_strong_notice_2.m4a]
+      strong_fall: [creatures/bull_strong_fall_1.m4a, creatures/bull_strong_fall_2.m4a]
+    stag:
+      notice:
+        [creatures/stag_notice_1.m4a, creatures/stag_notice_2.m4a, creatures/stag_notice_3.m4a]
+      hurt: [creatures/stag_hurt_1.m4a, creatures/stag_hurt_2.m4a, creatures/stag_hurt_3.m4a]
+      fall: [creatures/stag_fall_1.m4a, creatures/stag_fall_2.m4a]
+      calm: [creatures/stag_calm_1.m4a, creatures/stag_calm_2.m4a]
+      strong_notice: [creatures/stag_strong_notice_1.m4a, creatures/stag_strong_notice_2.m4a]
+      strong_fall: [creatures/stag_strong_fall_1.m4a, creatures/stag_strong_fall_2.m4a]
+    deer:
+      notice:
+        [creatures/deer_notice_1.m4a, creatures/deer_notice_2.m4a, creatures/deer_notice_3.m4a]
+      hurt: [creatures/deer_hurt_1.m4a, creatures/deer_hurt_2.m4a, creatures/deer_hurt_3.m4a]
+      fall: [creatures/deer_fall_1.m4a, creatures/deer_fall_2.m4a]
+      calm: [creatures/deer_calm_1.m4a, creatures/deer_calm_2.m4a]
+    frog:
+      notice:
+        [creatures/frog_notice_1.m4a, creatures/frog_notice_2.m4a, creatures/frog_notice_3.m4a]
+      hurt: [creatures/frog_hurt_1.m4a, creatures/frog_hurt_2.m4a, creatures/frog_hurt_3.m4a]
+      fall: [creatures/frog_fall_1.m4a, creatures/frog_fall_2.m4a]
+      calm: [creatures/frog_calm_1.m4a, creatures/frog_calm_2.m4a]
+      strong_notice: [creatures/frog_strong_notice_1.m4a, creatures/frog_strong_notice_2.m4a]
+      strong_fall: [creatures/frog_strong_fall_1.m4a, creatures/frog_strong_fall_2.m4a]
+    snake:
+      notice:
+        [creatures/snake_notice_1.m4a, creatures/snake_notice_2.m4a, creatures/snake_notice_3.m4a]
+      hurt: [creatures/snake_hurt_1.m4a, creatures/snake_hurt_2.m4a, creatures/snake_hurt_3.m4a]
+      fall: [creatures/snake_fall_1.m4a, creatures/snake_fall_2.m4a]
+      calm: [creatures/snake_calm_1.m4a, creatures/snake_calm_2.m4a]
+      strong_notice: [creatures/snake_strong_notice_1.m4a, creatures/snake_strong_notice_2.m4a]
+      strong_fall: [creatures/snake_strong_fall_1.m4a, creatures/snake_strong_fall_2.m4a]
+    spider:
+      notice:
+        [
+          creatures/spider_notice_1.m4a,
+          creatures/spider_notice_2.m4a,
+          creatures/spider_notice_3.m4a,
+        ]
+      hurt: [creatures/spider_hurt_1.m4a, creatures/spider_hurt_2.m4a, creatures/spider_hurt_3.m4a]
+      fall: [creatures/spider_fall_1.m4a, creatures/spider_fall_2.m4a]
+      calm: [creatures/spider_calm_1.m4a, creatures/spider_calm_2.m4a]
+      strong_notice: [creatures/spider_strong_notice_1.m4a, creatures/spider_strong_notice_2.m4a]
+      strong_fall: [creatures/spider_strong_fall_1.m4a, creatures/spider_strong_fall_2.m4a]
+    beetle:
+      notice:
+        [
+          creatures/beetle_notice_1.m4a,
+          creatures/beetle_notice_2.m4a,
+          creatures/beetle_notice_3.m4a,
+        ]
+      hurt: [creatures/beetle_hurt_1.m4a, creatures/beetle_hurt_2.m4a, creatures/beetle_hurt_3.m4a]
+      fall: [creatures/beetle_fall_1.m4a, creatures/beetle_fall_2.m4a]
+      calm: [creatures/beetle_calm_1.m4a, creatures/beetle_calm_2.m4a]
+      strong_notice: [creatures/beetle_strong_notice_1.m4a, creatures/beetle_strong_notice_2.m4a]
+      strong_fall: [creatures/beetle_strong_fall_1.m4a, creatures/beetle_strong_fall_2.m4a]
+    wasp:
+      notice: [creatures/wasp_notice_1.m4a, creatures/wasp_notice_2.m4a]
+      hurt: [creatures/wasp_hurt_1.m4a, creatures/wasp_hurt_2.m4a, creatures/wasp_hurt_3.m4a]
+      fall: [creatures/wasp_fall_1.m4a, creatures/wasp_fall_2.m4a]
+      calm: [creatures/wasp_calm_1.m4a, creatures/wasp_calm_2.m4a]
+      strong_notice: [creatures/wasp_strong_notice_1.m4a, creatures/wasp_strong_notice_2.m4a]
+      strong_fall: [creatures/wasp_strong_fall_1.m4a, creatures/wasp_strong_fall_2.m4a]
+    critter:
+      notice: [creatures/critter_notice_1.m4a, creatures/critter_notice_2.m4a]
+      hurt:
+        [creatures/critter_hurt_1.m4a, creatures/critter_hurt_2.m4a, creatures/critter_hurt_3.m4a]
+      fall: [creatures/critter_fall_1.m4a, creatures/critter_fall_2.m4a]
+      calm: [creatures/critter_calm_1.m4a, creatures/critter_calm_2.m4a]

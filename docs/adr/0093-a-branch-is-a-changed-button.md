@@ -23,6 +23,17 @@ První strana lišty je plná: osm dovedností a dva lektvary. Všechno nové pa
 8. **Úroveň hlídá místo, ne podoba.** Podoby jsou od úrovně 20, ale tu kontroluje jen odpovídání. Půjčená odpověď tak funguje i níž, s tlačítky, jejichž místo postava zná.
 9. **Bez odpovědi je hra do posledního čísla stejná.** Staré záznamy serveru i klienta to dokazují slovo od slova.
 
+## Dodatek 27. 12. 2026: další tlačítko učí člověk
+
+Druhé a třetí tlačítko se kupovalo v knize dovedností. Majitel (poznámka e90036a1): „Vylepšování blesku bych nedával do knihy dovedností, ale k nějakému NPC.“
+
+- **Učí je Alžběta**, která se i ptá: příznak `npc.answers: true`, záložka „Odpověď“ v rozhovoru jako „Přezky“ Radima ([ADR 0097](0097-a-buckle-belongs-to-the-place.md)). Záložku má jen ten, kdo odpověděl.
+- **Rozhoduje server:** `branch_learn` platí jen v otevřeném rozhovoru s takovým člověkem a na dosah, jinak `no_teacher`. Zpráva, ceny ani uložení se nemění, naučené zůstává.
+- **Změna odpovědi zůstává u staré lampy** za svíčku. Lampa je místo, kde se rozhoduje, Alžběta ta, kdo poslouchá, co z toho je.
+- **Kniha dál ukazuje kartu** a řekne kam jít a za kolik, bez tlačítka.
+- **Najít ji je snadné, připomínat se nebude:** znamení nad hlavou, jen když na další tlačítko body stačí, a jedno oznámení ve chvíli, kdy začnou stačit.
+- Zamítnuto: učit u lampy (je za obloukem na vrcholu Hlásky, pro nákup zbytečně daleko a karta je plná) a nechat obojí (dvě místa pro jednu věc).
+
 ## Důsledky
 
 - Protokol 11 a formát obsahu 13 zůstávají, migrace `0021` přidá dva sloupce.

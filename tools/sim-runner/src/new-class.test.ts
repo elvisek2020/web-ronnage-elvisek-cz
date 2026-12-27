@@ -74,6 +74,14 @@ beforeAll(async () => {
   // R3: every class has two answers. `classes` is the last key of the file, its entries stand two spaces in.
   const answers = await readFile(join(FIXTURE_DIR, 'branches.append.yaml'), 'utf8');
   await appendFile(join(tempDir, 'branches.yaml'), answers.replaceAll(/^(?=.)/gm, '  '), 'utf8');
+  // V3: every class has seven buckles. The numbers of the first class stand for those of the new one.
+  const balance = await readFile(join(tempDir, 'balance.yaml'), 'utf8');
+  const [, buckles] = /^ {2}bonus:\n {4}class\.warden:\n((?: {6}.*\n)+)/m.exec(balance)!;
+  await writeFile(
+    join(tempDir, 'balance.yaml'),
+    balance.replace('    class.warden:\n' + buckles, (own) => `    ${CLASS_ID}:\n${buckles}${own}`),
+    'utf8',
+  );
   const result = await checkContent(tempDir);
   if (!result.ok)
     throw new Error(`content with the fixture class invalid:\n${formatIssues(result.issues)}`);

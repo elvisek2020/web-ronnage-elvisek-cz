@@ -17,6 +17,7 @@ import { describe, expect, it } from 'vitest';
 import { inventoryRulesOf } from '../src/inventory';
 import { createMetrics } from '../src/metrics';
 import { createMemoryInventoryRepository } from '../src/persistence/memory-inventory';
+import { LEDGER_BUDGET } from '../src/inventory/ledger-budget';
 import { ZoneInventory } from '../src/rooms/zone-inventory';
 import { ZoneState } from '../src/rooms/zone-state';
 import { TEST_ZONE, testContent } from './fixtures';
@@ -31,6 +32,9 @@ function harness() {
   const metrics = createMetrics();
   /** Characters the room knows as bots (M4.19). */
   const bots = new Set<string>();
+  /** Accounts of entities, and the time. */
+  const accounts = new Map<number, string>();
+  const clock = { nowMs: 1_000_000 };
   const inventory = new ZoneInventory(
     {
       zoneId: TEST_ZONE.id,
@@ -40,8 +44,13 @@ function harness() {
       log: pino({ level: 'silent' }),
       sim,
       state: new ZoneState({ zoneId: TEST_ZONE.id, tick: 0, playerCount: 0, characterCount: 0 }),
+      now: () => clock.nowMs,
     },
-    { ownerOf: () => undefined, isBotCharacter: (id) => bots.has(id) },
+    {
+      ownerOf: () => undefined,
+      isBotCharacter: (id) => bots.has(id),
+      accountOf: (entity) => accounts.get(entity),
+    },
   );
   inventory.subscribe();
   let mutationId = 0;
@@ -66,7 +75,7 @@ function harness() {
       .step()
       .commands.filter(({ command }) => command.type === INVENTORY_COMMANDS.commit)
       .map(({ command }) => command.payload as CommitPayload);
-  return { repository, inventory, request, commits, metrics, bots };
+  return { repository, inventory, request, commits, metrics, bots, accounts, clock };
 }
 
 describe('ZoneInventory.runExclusive', () => {
@@ -165,5 +174,121 @@ describe('ZoneInventory buy-back claim', () => {
     await h.inventory.idle(CHARACTER);
     expect(h.commits()).toMatchObject([{ ok: true }]);
     expect(h.repository.lootKeys.size).toBe(0);
+  });
+});
+
+/** Security review 2026-12-27, penize-1: rows of the ledger are never deleted. */
+describe('ZoneInventory and the budget of ledger rows that cost nothing', () => {
+  /** Two characters of one account and one of another, each with two weapons, and a swap of them. */
+  async function twoWeapons() {
+    const h = harness();
+    const characters: string[] = [randomUUID(), randomUUID(), randomUUID()];
+    ['me', 'me', 'other'].forEach((account, i) => h.accounts.set(i + 1, account));
+    const revisions = new Map<string, number>();
+    const mutate = async (i: number, change: Partial<InventoryMutation>) => {
+      const characterId = characters[i] as string;
+      const expectedRevision = revisions.get(characterId) ?? 0;
+      h.request({ entity: i + 1, expectedRevision, ...change }, characterId as typeof CHARACTER);
+      await h.inventory.idle(characterId);
+      const commit = h.commits().at(-1);
+      if (commit?.ok) revisions.set(characterId, commit.revision);
+      return commit?.ok ? 'ok' : commit?.reason;
+    };
+    const worn = new Map<number, [string, string]>();
+    for (const i of [0, 1, 2]) {
+      const ops = [
+        { op: 'create' as const, itemId: 'item.mace', qty: 1, slot: 'equip:right_hand' },
+        { op: 'create' as const, itemId: 'item.axe', qty: 1, slot: 'bag:0' },
+      ];
+      expect(await mutate(i, { ops })).toBe('ok');
+      const items = h.repository.snapshotOf(characters[i] as string)?.items ?? [];
+      const idAt = (slot: string) => items.find((item) => item.slot === slot)?.instanceId ?? '';
+      worn.set(i, [idAt('equip:right_hand'), idAt('bag:0')]);
+    }
+    const swap = async (i: number) => {
+      const [held, spare] = worn.get(i) as [string, string];
+      const result = await mutate(i, {
+        reason: 'equip',
+        ops: [
+          {
+            op: 'swap',
+            a: { instanceId: spare, slot: 'bag:0' },
+            b: { instanceId: held, slot: 'equip:right_hand' },
+          },
+        ],
+      });
+      if (result === 'ok') worn.set(i, [spare, held]);
+      return result;
+    };
+    const gearRows = () => h.repository.ledger.filter(({ reason }) => reason === 'equip').length;
+    const characterOf = (i: number) => characters[i] as string;
+    return { h: { ...h, characterOf }, mutate, swap, gearRows };
+  }
+
+  it('a script that swaps two weapons ends at the budget of the account, whichever character it uses', async () => {
+    const { h, mutate, swap, gearRows } = await twoWeapons();
+    for (let i = 0; i < 120; i++) expect(await swap(i % 2)).toBe('ok');
+    expect(gearRows()).toBe(LEDGER_BUDGET.burst);
+    expect([await swap(0), await swap(1)]).toEqual(['too_fast', 'too_fast']);
+    expect(gearRows()).toBe(LEDGER_BUDGET.burst);
+    // Nobody else is touched, and nothing else of his own.
+    expect(await swap(2)).toBe('ok');
+    expect(await mutate(0, { reason: 'loot' })).toBe('ok');
+    // A swap is two rows, and there is one more every two seconds.
+    h.clock.nowMs += 3_900;
+    expect(await swap(0)).toBe('too_fast');
+    h.clock.nowMs += 100;
+    expect([await swap(0), await swap(0)]).toEqual(['ok', 'too_fast']);
+    h.clock.nowMs += 86_400_000;
+    for (let i = 0; i < 120; i++) expect(await swap(0)).toBe('ok');
+    expect(await swap(0)).toBe('too_fast');
+  });
+
+  it('selling a thing and taking it back for the same price ends there too, a sale never does', async () => {
+    const { h, mutate, swap } = await twoWeapons();
+    let entries = 0;
+    const sell = (i: number) =>
+      mutate(i, {
+        reason: 'shop_sell',
+        ops: [{ op: 'currency', delta: 6 }],
+        shop: { kind: 'sell', shopId: 'shop.test_goods', lines: [] },
+      });
+    /** The gold back and the thing in the bag. */
+    const takeBack = (i: number) =>
+      mutate(i, {
+        reason: 'shop_buyback',
+        ops: [
+          { op: 'create', itemId: 'item.pelt', qty: 1, slot: 'bag:1' },
+          { op: 'currency', delta: -6 },
+        ],
+        shop: { kind: 'buyback', shopId: 'shop.test_goods', entryId: `sale-${entries++}` },
+      });
+    const clear = async (i: number) => {
+      const items = h.repository.snapshotOf(h.characterOf(i))?.items ?? [];
+      const ops = items
+        .filter(({ itemId }) => itemId === 'item.pelt')
+        .map(({ instanceId, qty }) => ({ op: 'remove' as const, instanceId, qty }));
+      if (ops.length > 0) await mutate(i, { reason: 'destroy', ops });
+    };
+    // Two rows of the sale and two of taking back: sixty times, whichever character of the account it is.
+    for (let n = 0; n < LEDGER_BUDGET.burst / 4; n++) {
+      expect([await sell(n % 2), await takeBack(n % 2)]).toEqual(['ok', 'ok']);
+      await clear(n % 2);
+    }
+    expect([await takeBack(0), await takeBack(1)]).toEqual(['too_fast', 'too_fast']);
+    // The same budget as that of the weapons, and only of this account.
+    expect(await swap(0)).toBe('too_fast');
+    expect([await sell(2), await takeBack(2)]).toEqual(['ok', 'ok']);
+    for (let i = 0; i < 300; i++) expect(await sell(0)).toBe('ok');
+    h.clock.nowMs += 8_000;
+    expect([await takeBack(0), await takeBack(0)]).toEqual(['ok', 'too_fast']);
+  });
+
+  it('is never felt by somebody who changes a weapon for every fight, all evening', async () => {
+    const { h, swap } = await twoWeapons();
+    for (let i = 0; i < 1800; i++) {
+      h.clock.nowMs += 4_000;
+      expect(await swap(0)).toBe('ok');
+    }
   });
 });

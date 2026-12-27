@@ -1,5 +1,5 @@
 /** P2 to P4 (docs/milestones/T2.md §4): small rules both sides read the same way: which house a crab has, how many fight, who stands where. Pure. */
-import type { MobFighters, MobRoof, NpcPlacement } from '@ronnage/content-schema';
+import type { LampThanks, MobFighters, MobRoof, NpcPlacement } from '@ronnage/content-schema';
 
 /** The roof of one creature: the same on every screen, another one for the next that comes. */
 export function roofOf(roofs: readonly MobRoof[] | undefined, entityId: number): MobRoof | null {
@@ -34,4 +34,15 @@ export function isPlacedFor(
 ): boolean {
   if (when?.quest_done !== undefined) return isDone(when.quest_done);
   return when?.quest_open === undefined || !isDone(when.quest_open);
+}
+
+/** What a helper of `level` gets for the lamps (`zone.lamps[].thanks`); `xpToNext` = `balance.progression.xp_to_next`. At the cap no XP, SP as on the last level. */
+export function lampThanksFor(
+  { min_xp, sp_per_xp, xp_share }: Pick<LampThanks, 'min_xp' | 'sp_per_xp' | 'xp_share'>,
+  level: number,
+  xpToNext: readonly number[],
+): { xp: number; sp: number } {
+  const next = xpToNext[level - 1];
+  const xp = Math.max(min_xp, Math.round((next ?? xpToNext.at(-1) ?? 0) * xp_share));
+  return { xp: next === undefined ? 0 : xp, sp: Math.round(xp * sp_per_xp) };
 }

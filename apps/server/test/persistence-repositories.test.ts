@@ -439,12 +439,13 @@ function repositoryContract(label: string, setup: () => Repositories) {
         const answered = { answer: 'stay', rank: 3 } as const;
         const update = { ...base, sp: 5, questXp, answered };
         await repos.characters.saveState({ ...update, expectedVersion: 2 });
-        expect(await read()).toMatchObject({ answer: 'stay', answerRank: 3, sp: 5, version: 3 });
+        // The button is learned, but another answer is the matter of a candle: a save cannot bring an old one back.
+        expect(await read()).toMatchObject({ answer: 'go', answerRank: 3, sp: 5, version: 3 });
         // Neither a save without it nor one that came too late changes it.
         await repos.characters.saveState({ ...base, expectedVersion: 3, sp: 6 });
         const late = { ...base, expectedVersion: 3, sp: 0, answered: first };
         expect(await repos.characters.saveState(late)).toMatchObject({ ok: false });
-        expect(await read()).toMatchObject({ answer: 'stay', answerRank: 3, sp: 6, version: 4 });
+        expect(await read()).toMatchObject({ answer: 'go', answerRank: 3, sp: 6, version: 4 });
       });
     });
   });

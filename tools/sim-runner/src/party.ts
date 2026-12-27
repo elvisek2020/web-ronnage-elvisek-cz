@@ -11,7 +11,6 @@ import type {
   Mob as MobTemplate,
   Zone,
 } from '@ronnage/content-schema';
-import { insideMark } from '@ronnage/shared';
 import {
   castingOf,
   COMBAT_COMMANDS,
@@ -257,8 +256,7 @@ export function partyFight(options: PartyFight): PartyResult {
         const x = own.x + far * Math.sin((i * Math.PI) / 12);
         const z = own.z + far * Math.cos((i * Math.PI) / 12);
         const isStruck = marks.some(
-          ({ place }) =>
-            insideMark(place, x, z, 0) || insideMark(place, (own.x + x) / 2, (own.z + z) / 2, 0),
+          ({ hits }) => hits(x, z) || hits((own.x + x) / 2, (own.z + z) / 2),
         );
         if (isStruck || Math.hypot(x - home.x, z - home.z) > HOME_M) continue;
         if (!isWalkable(grid, x, z) || !hasLineOfSight(grid, own, { x, z })) continue;

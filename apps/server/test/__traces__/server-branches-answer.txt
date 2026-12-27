@@ -112,33 +112,47 @@ state players 3 {answer: "stay"}
 cmd answers.learn 3 {rank: 2}
 
 --- step 26
+cmd refused answers.learn: no_teacher
+Alfa.1 < branch_rejected {action: "learn", i18nKey: "error.branch_no_teacher", reason: "no_teacher"}
+
+=== Alfa.1 > npc_interact {npcId: "npc.test_teacher"}
+cmd npc.interact 3 {npcId: "npc.test_teacher"}
+
+--- step 37
+Alfa.1 < npc_dialogue {node: "hello", npcId: "npc.test_teacher", options: [{id: "bye", kind: "end", textKey: "npc_text.test.bye"}], textKey: "npc_text.test.hello"}
+state players 3 {heading: 0}
+
+=== Alfa.1 > branch_learn {rank: 2}
+cmd answers.learn 3 {rank: 2}
+
+--- step 40
 Alfa.1 < progress {level: 5, sp: 150, xp: 0, xpToNext: 2500}
 Alfa.1 < branch_state {answer: "stay", rank: 2}
-Alfa.1 < cooldowns {entries: [{remainingMs: 5000, skillId: "skill.test_guard", totalMs: 5000}, {remainingMs: 2900, skillId: "skill.test_strike", totalMs: 4000}], gcdMs: 0, gcdTotalMs: 0}
-db characters.saveState {answered: {answer: "stay", rank: 2}, characterId: "<Alfa>", expectedVersion: 2, heading: 0.5, hp: 140, leftWorld: false, level: 5, mp: 70, sp: 150, x: 25, xp: 0, z: 34, zoneId: "zone.test_meadow"}
+Alfa.1 < cooldowns {entries: [{remainingMs: 5000, skillId: "skill.test_guard", totalMs: 5000}, {remainingMs: 1500, skillId: "skill.test_strike", totalMs: 4000}], gcdMs: 0, gcdTotalMs: 0}
+db characters.saveState {answered: {answer: "stay", rank: 2}, characterId: "<Alfa>", expectedVersion: 2, heading: 0, hp: 140, leftWorld: false, level: 5, mp: 70, sp: 150, x: 25, xp: 0, z: 34, zoneId: "zone.test_meadow"}
 db characters.saveState -> Error("down")
 log error character save failed: down
 
 === Alfa.1 > branch_learn {rank: 3}
 cmd answers.learn 3 {rank: 3}
 
---- step 37
+--- step 51
 cmd refused answers.learn: no_sp
 Alfa.1 < branch_rejected {action: "learn", i18nKey: "error.branch_no_sp", reason: "no_sp"}
 
 === autosave
-db characters.saveState {answered: {answer: "stay", rank: 2}, characterId: "<Alfa>", expectedVersion: 2, heading: 0.5, hp: 140, leftWorld: false, level: 5, mp: 70, sp: 150, x: 25, xp: 0, z: 34, zoneId: "zone.test_meadow"}
+db characters.saveState {answered: {answer: "stay", rank: 2}, characterId: "<Alfa>", expectedVersion: 2, heading: 0, hp: 140, leftWorld: false, level: 5, mp: 70, sp: 150, x: 25, xp: 0, z: 34, zoneId: "zone.test_meadow"}
 db characters.saveState {characterId: "<Beta>", expectedVersion: 1, heading: 0.5, hp: 100, leftWorld: false, level: 1, mp: 50, sp: 0, x: 27, xp: 0, z: 35, zoneId: "zone.test_meadow"}
 db characters.saveState -> {ok: true, version: 3}
 db characters.saveState -> {ok: true, version: 2}
 
 === Alfa joins
-db moderation.joinProfile "<account of Alfa>" T+4.7s
+db moderation.joinProfile "<account of Alfa>" T+6.1s
 db moderation.joinProfile -> {accountId: "<account of Alfa>", bannedUntil: null, blocks: [], kind: "player", mute: null, role: "player"}
 db characters.findOwned "<account of Alfa>" "<Alfa>"
 
 === the database answers: characters.findOwned
-db characters.findOwned -> {accountId: "<account of Alfa>", answer: "stay", answerRank: 2, appearance: {}, classId: "class.test_fighter", createdAt: T-1798023600s, heading: 0.5, hp: 140, id: "<Alfa>", karma: 0, lastPlayedAt: T+…
+db characters.findOwned -> {accountId: "<account of Alfa>", answer: "stay", answerRank: 2, appearance: {}, classId: "class.test_fighter", createdAt: T-1798023600s, heading: 0, hp: 140, id: "<Alfa>", karma: 0, lastPlayedAt: T+6.…
 db inventory.load "<Alfa>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
 db inventory.load -> {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_…
 db hotbars.load "<Alfa>"
@@ -160,7 +174,7 @@ cmd quests.cancel_use - {entity: 3}
 Alfa.2 < inventory {bagSlots: 20, currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_hide", qty: 2, slot: "bag:5"}, {instanceId: "#4", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#5", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 2}
 Alfa.2 < discoveries {landmarks: [], waystones: ["home"]}
 Alfa.2 < travel_state {castMs: 0, cooldownMs: 0, remainingMs: 0, to: null}
-Alfa.2 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12-23", done: ["quest.test_flame"], doneToday: [], resetInS: 57596}
+Alfa.2 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12-23", done: ["quest.test_flame"], doneToday: [], resetInS: 57594}
 Alfa.2 < hazard_state {hazard: null}
 cmd hazards.shelter - {away: false, entity: 3}
 Alfa.2 < branch_state {again: true, answer: "stay", rank: 2}
@@ -170,7 +184,8 @@ cmd movement.stop 3 {}
 view Alfa.1 -players 3, -players 4, -mobs 2
 view Alfa.2 +players 3, +players 4, +mobs 2
 
---- step 49
+--- step 63
+Alfa.2 < npc_closed {npcId: "npc.test_teacher", reason: "cancelled"}
 Alfa.2 < vitals {hp: 140, maxHp: 140, maxMp: 70, mp: 70}
 Alfa.2 < progress {level: 5, sp: 150, xp: 0, xpToNext: 2500}
 Alfa.2 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 5, matk: 0, maxHp: 140, maxMp: 70, mdef: 0, patk: 19, pdef: 13}
@@ -178,58 +193,58 @@ Alfa.2 < run_state {locked: false, run: false}
 Alfa.2 < sit_state {regenFactor: 3, sitting: false}
 Alfa.2 < hotbar {slots: [{id: "skill.test_strike", type: "skill"}, {id: "skill.test_guard", type: "skill"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]}
 Alfa.2 < skills {known: ["skill.test_strike", "skill.test_guard", "skill.test_bolt", "skill.test_slow", "skill.test_late"]}
-Alfa.2 < cooldowns {entries: [{remainingMs: 2700, skillId: "skill.test_guard", totalMs: 5000}, {remainingMs: 600, skillId: "skill.test_strike", totalMs: 4000}], gcdMs: 0, gcdTotalMs: 0}
+Alfa.2 < cooldowns {entries: [{remainingMs: 2700, skillId: "skill.test_guard", totalMs: 5000}], gcdMs: 0, gcdTotalMs: 0}
 Alfa.2 < effects {entity: 3, list: [], moveFactor: 1}
 
 === Alfa.2 > branch_choose {answer: "go"}
 cmd answers.choose 3 {answer: "go"}
 
---- step 52
+--- step 66
 db inventory.apply {answer: "go", characterId: "<Alfa>", expectedRevision: 2, ops: [{instanceId: "#3", op: "remove", qty: 1}], reason: "use", sourceRef: "answer:go"}
 db inventory.apply -> {created: [], ok: true, revision: 3, txId: "#10"}
 cmd inventory.commit - {created: [], mutationId: 1, ok: true, revision: 3}
 
---- step 53
+--- step 67
 Alfa.2 < inventory_delta {reason: "use", removed: [], revision: 3, upserted: [{instanceId: "#3", itemId: "item.test_hide", qty: 1, slot: "bag:5"}]}
 Alfa.2 < branch_state {answer: "go", rank: 2}
 Alfa.2 < cooldowns {entries: [{remainingMs: 5000, skillId: "skill.test_guard", totalMs: 5000}, {remainingMs: 4000, skillId: "skill.test_strike", totalMs: 4000}], gcdMs: 0, gcdTotalMs: 0}
-db characters.saveState {answered: {answer: "go", rank: 2}, characterId: "<Alfa>", expectedVersion: 3, heading: 0.5, hp: 140, leftWorld: false, level: 5, mp: 70, sp: 150, x: 25, xp: 0, z: 34, zoneId: "zone.test_meadow"}
+db characters.saveState {answered: {answer: "go", rank: 2}, characterId: "<Alfa>", expectedVersion: 3, heading: 0, hp: 140, leftWorld: false, level: 5, mp: 70, sp: 150, x: 25, xp: 0, z: 34, zoneId: "zone.test_meadow"}
 db characters.saveState -> {ok: true, version: 4}
 state players 3 {answer: "go"}
 
 === Alfa.2 > branch_choose {answer: "stay"}
 cmd answers.choose 3 {answer: "stay"}
 
---- step 63
+--- step 77
 db inventory.apply {answer: "stay", characterId: "<Alfa>", expectedRevision: 3, ops: [{instanceId: "#3", op: "remove", qty: 1}], reason: "use", sourceRef: "answer:stay"}
 db inventory.apply -> Error("down")
 log error inventory transaction threw: down
 log warn inventory transaction refused
 cmd inventory.commit - {mutationId: 2, ok: false, reason: "db_error"}
 
---- step 64
+--- step 78
 Alfa.2 < branch_rejected {action: "choose", i18nKey: "error.branch_db_error", reason: "db_error"}
 log warn inventory view out of sync: reloading
 db inventory.load "<Alfa>" []
 db inventory.load -> {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_…
 cmd inventory.reload - {entity: 3, snapshot: {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_hide", qty: 1, slot: "bag:5"}, {instanceId: "#4", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#5", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 3}}
 
---- step 65
+--- step 79
 Alfa.2 < inventory {bagSlots: 20, currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_hide", qty: 1, slot: "bag:5"}, {instanceId: "#4", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#5", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 3}
 
 === Alfa.2 > branch_choose {answer: "stay"}
 cmd answers.choose 3 {answer: "stay"}
 
---- step 74
+--- step 88
 db inventory.apply {answer: "stay", characterId: "<Alfa>", expectedRevision: 3, ops: [{instanceId: "#3", op: "remove", qty: 1}], reason: "use", sourceRef: "answer:stay"}
 db inventory.apply -> {created: [], ok: true, revision: 4, txId: "#11"}
 cmd inventory.commit - {created: [], mutationId: 3, ok: true, revision: 4}
 
---- step 75
+--- step 89
 Alfa.2 < inventory_delta {reason: "use", removed: ["bag:5"], revision: 4, upserted: []}
 Alfa.2 < branch_state {answer: "stay", rank: 2}
 Alfa.2 < cooldowns {entries: [{remainingMs: 5000, skillId: "skill.test_guard", totalMs: 5000}, {remainingMs: 4000, skillId: "skill.test_strike", totalMs: 4000}], gcdMs: 0, gcdTotalMs: 0}
-db characters.saveState {answered: {answer: "stay", rank: 2}, characterId: "<Alfa>", expectedVersion: 4, heading: 0.5, hp: 140, leftWorld: false, level: 5, mp: 70, sp: 150, x: 25, xp: 0, z: 34, zoneId: "zone.test_meadow"}
+db characters.saveState {answered: {answer: "stay", rank: 2}, characterId: "<Alfa>", expectedVersion: 4, heading: 0, hp: 140, leftWorld: false, level: 5, mp: 70, sp: 150, x: 25, xp: 0, z: 34, zoneId: "zone.test_meadow"}
 db characters.saveState -> {ok: true, version: 5}
 state players 3 {answer: "stay"}
 
@@ -237,8 +252,8 @@ state players 3 {answer: "stay"}
 cmd presence.despawn - {characterId: "<Alfa>", reason: "leave"}
 Alfa.2 closed by the server 4000
 
---- step 76
-db characters.saveState {characterId: "<Alfa>", expectedVersion: 5, heading: 0.5, hp: 140, leftWorld: true, level: 5, mp: 70, sp: 150, x: 25, xp: 0, z: 34, zoneId: "zone.test_meadow"}
+--- step 90
+db characters.saveState {characterId: "<Alfa>", expectedVersion: 5, heading: 0, hp: 140, leftWorld: true, level: 5, mp: 70, sp: 150, x: 25, xp: 0, z: 34, zoneId: "zone.test_meadow"}
 state zone {characterCount: 1, playerCount: 1}
 state - players 3
 view Beta.1 -players 3
@@ -248,10 +263,10 @@ view Alfa.2 -players 3, -players 4, -mobs 2
 db characters.saveState -> {ok: true, version: 6}
 
 === Alfa joins
-db moderation.joinProfile "<account of Alfa>" T+7.7s
+db moderation.joinProfile "<account of Alfa>" T+9.1s
 db moderation.joinProfile -> {accountId: "<account of Alfa>", bannedUntil: null, blocks: [], kind: "player", mute: null, role: "player"}
 db characters.findOwned "<account of Alfa>" "<Alfa>"
-db characters.findOwned -> {accountId: "<account of Alfa>", answer: "stay", answerRank: 2, appearance: {}, classId: "class.test_fighter", createdAt: T-1798023600s, heading: 0.5, hp: 140, id: "<Alfa>", karma: 0, lastPlayedAt: T+…
+db characters.findOwned -> {accountId: "<account of Alfa>", answer: "stay", answerRank: 2, appearance: {}, classId: "class.test_fighter", createdAt: T-1798023600s, heading: 0, hp: 140, id: "<Alfa>", karma: 0, lastPlayedAt: T+9.…
 db inventory.load "<Alfa>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
 db inventory.load -> {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#4", itemId: "item.test_…
 db hotbars.load "<Alfa>"
@@ -261,9 +276,9 @@ db discoveries.load -> []
 db quests.load "<Alfa>" {contractsSince: "2026-12-22"}
 db quests.load -> {active: [], contractsDone: [], done: ["quest.test_flame"], unpaid: []}
 Alfa.3 < welcome {playerSpeedMps: 5, protocolVersion: 11, runFactor: 1.4, serverVersion: "-", tickRateHz: 10, zone: {depth: 100, id: "zone.test_meadow", nameKey: "zone.test_meadow.name", spawnX: 50, spawnZ: 50, width: 100}}
-cmd presence.spawn - {characterId: "<Alfa>", classId: "class.test_fighter", inventory: {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#4", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#5", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 4}, name: "Alfa", position: {heading: 0.5, x: 25, z: 34}, progress: {level: 5, sp: 150, xp: 0}, vitals: {hp: 140, mp: 70}, zoneId: "zone.test_meadow"}
+cmd presence.spawn - {characterId: "<Alfa>", classId: "class.test_fighter", inventory: {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#4", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#5", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 4}, name: "Alfa", position: {heading: 0, x: 25, z: 34}, progress: {level: 5, sp: 150, xp: 0}, vitals: {hp: 140, mp: 70}, zoneId: "zone.test_meadow"}
 
---- step 78
+--- step 92
 cmd skills.restore_cooldowns 5 {entries: [{remainingMs: 4700, skillId: "skill.test_guard", totalMs: 5000}, {remainingMs: 3700, skillId: "skill.test_strike", totalMs: 4000}], gcdMs: 0, gcdTotalMs: 0}
 cmd discovery.restore - {entity: 5, landmarks: [], waystones: []}
 cmd branches.restore - {answer: "stay", entity: 5, rank: 2}
@@ -272,7 +287,7 @@ Alfa.3 < chat_status {mutedUntil: null, role: "player"}
 Alfa.3 < block_list {entries: [], max: 100}
 Alfa.3 < system_msg {i18nKey: "system.welcome"}
 Alfa.3 < travel_state {castMs: 0, cooldownMs: 0, remainingMs: 0, to: null}
-Alfa.3 < quest_log {acceptedToday: 0, active: [], available: false, day: "2026-12-23", done: [], doneToday: [], resetInS: 57593}
+Alfa.3 < quest_log {acceptedToday: 0, active: [], available: false, day: "2026-12-23", done: [], doneToday: [], resetInS: 57591}
 Alfa.3 < hazard_state {hazard: null}
 cmd hazards.shelter - {away: false, entity: 5}
 Alfa.3 < inventory {bagSlots: 20, currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#4", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#5", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 4}
@@ -288,14 +303,14 @@ Alfa.3 < effects {entity: 5, list: [], moveFactor: 1}
 db quests.load "<Alfa>" {contractsSince: "2026-12-22"}
 db quests.load -> {active: [], contractsDone: [], done: ["quest.test_flame"], unpaid: []}
 cmd quests.restore - {active: [], done: ["quest.test_flame"], doneToday: [], entity: 5, unpaid: []}
-state + players 5 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 5, level: 5, moving: false, name: "Alfa", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", worn: "", x: 25, z: 34.001}
+state + players 5 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0, hpPct: 100, id: 5, level: 5, moving: false, name: "Alfa", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", worn: "", x: 25, z: 34.001}
 state zone {characterCount: 2, playerCount: 2}
 view Beta.1 +players 5
 view Alfa.3 +players 4, +players 5, +mobs 2
 
---- step 79
+--- step 93
 Alfa.3 < discoveries {landmarks: [], waystones: ["home"]}
-Alfa.3 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12-23", done: ["quest.test_flame"], doneToday: [], resetInS: 57593}
+Alfa.3 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12-23", done: ["quest.test_flame"], doneToday: [], resetInS: 57591}
 Alfa.3 < branch_state {again: true, answer: "stay", rank: 2}
 Alfa.3 < cooldowns {entries: [{remainingMs: 4700, skillId: "skill.test_guard", totalMs: 5000}, {remainingMs: 3700, skillId: "skill.test_strike", totalMs: 4000}], gcdMs: 0, gcdTotalMs: 0}
 state players 5 {answer: "stay"}
@@ -305,8 +320,8 @@ cmd presence.despawn - {characterId: "<Alfa>", reason: "leave"}
 Alfa.3 closed by the server 4000
 view Alfa.3 -players 4, -players 5, -mobs 2
 
---- step 81
-db characters.saveState {characterId: "<Alfa>", expectedVersion: 6, heading: 0.5, hp: 140, leftWorld: true, level: 5, mp: 70, sp: 150, x: 25, xp: 0, z: 34, zoneId: "zone.test_meadow"}
+--- step 95
+db characters.saveState {characterId: "<Alfa>", expectedVersion: 6, heading: 0, hp: 140, leftWorld: true, level: 5, mp: 70, sp: 150, x: 25, xp: 0, z: 34, zoneId: "zone.test_meadow"}
 db characters.saveState -> {ok: true, version: 7}
 state zone {characterCount: 1, playerCount: 1}
 state - players 5
@@ -321,7 +336,7 @@ Beta {hp: 100, level: 1, mp: 50, sp: 0, version: 2, x: 27, xp: 0, z: 35}
 Beta has 0 gold, revision 1, bag:0 item.test_draught 1, bag:1 item.test_axe 1, equip:right_hand item.test_club 1, equip:left_hand item.test_buckler 1
 
 === counters
-ronnage_ai_tick_duration_ms {zone: "zone.test_meadow"} 83
+ronnage_ai_tick_duration_ms {zone: "zone.test_meadow"} 97
 ronnage_aoi_cells {zone: "zone.test_meadow"} 3
 ronnage_aoi_events_total {kind: "entered"} 10
 ronnage_bots_mode {mode: "off"} 1
@@ -338,9 +353,10 @@ ronnage_inventory_tx_total {reason: "use", result: "ok"} 2
 ronnage_loot_on_ground {zone: "zone.test_meadow"} 0
 ronnage_mobs_alive {zone: "zone.test_meadow"} 2
 ronnage_mobs_dormant {zone: "zone.test_meadow"} 0
-ronnage_msgs_in_total {} 7
-ronnage_path_search_tick_ms {zone: "zone.test_meadow"} 83
-ronnage_tick_duration_ms {zone: "zone.test_meadow"} 83
+ronnage_msgs_in_total {} 9
+ronnage_npc_dialogues_total {npc: "npc.test_teacher"} 1
+ronnage_path_search_tick_ms {zone: "zone.test_meadow"} 97
+ronnage_tick_duration_ms {zone: "zone.test_meadow"} 97
 ronnage_xp_boost_factor {zone: "zone.test_meadow"} 1
 ronnage_zone_duplicate_kicks_total {} 1
 ronnage_zone_joins_total {result: "ok"} 4

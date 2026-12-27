@@ -25,6 +25,7 @@ odevzdání i zahození čeká na odpověď serveru, žádný optimistický stav
 | `quests/quest-tracking.ts`     | sledované úkoly (nejvýš 7) a sbalení, `ronnage.quests.v1.<id postavy>`                                          |
 | `quests/quest-target.ts`       | kam úkol pokračuje, vzdálenost k okraji oblasti, směr (čisté)                                                   |
 | `quests/quest-text.ts`         | `QuestWords`: názvy úkolů, cílů, lidí a míst                                                                    |
+| `quests/own-log.ts`            | vlastní deník pro panel „Správa hry“, který staví `app.ts` a o úkolech neví (client-admin.md)                   |
 | `quests/quest-net.ts`          | jeden požadavek naráz, konec podle odpovědi, 8 s bez odpovědi, rozpočet batohu u odevzdání                      |
 | `quests/dialogue-rows.ts`      | řádky úkolů u postavy a jejich pořadí (čisté)                                                                   |
 | `quests/journal-model.ts`      | kapitoly, řádky záložek, „příběh pokračuje“, výřez mapy (čisté)                                                 |

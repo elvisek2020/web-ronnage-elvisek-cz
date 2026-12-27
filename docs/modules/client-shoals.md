@@ -29,8 +29,9 @@ kamarádovi, a devět, která zůstanou. Nikdo tu neumírá: poražený krab se 
 ## Tvorové s domem
 
 - `RenderCatalog.tenants[templateId]` říká dům, slova a jak odchází. Kdo má víc domů, vybere si podle id entity, u všech hráčů stejně. Kruh na klikání zůstává krabův, jmenovka stojí nad střechou.
-- Dům se kývá o chvilku za kroky. Pan domácí je tělo a kajuta, oba vrhají stín.
-- **Malý krab a jeho dům jsou jedna síť** (`render/figures/housed.ts`): dům visí na vlastní kosti kostry (`seat`), barvy má ve vrcholech a barva moba je z nich předem vydělená. Stojí to jedno volání a jeden stín. Při vystěhování dostane krab zpět svou síť a dům je zase zvlášť. Spojí se, až je model celý a dům se jednou nakreslil sám, aby byl jeho shader při vystěhování hotový. Na `low` a bez modelu jsou dvě sítě a stín vrhá jen dům.
+- Dům se kývá o chvilku za kroky. Pan domácí se skládá stejně jako malý krab.
+- **Krab a jeho dům jsou jedna síť** (`render/figures/housed.ts`): dům visí na vlastní kosti kostry (`seat`), barvy má ve vrcholech a barva moba je z nich předem vydělená. Stojí to jedno volání a jeden stín. Při vystěhování dostane krab zpět svou síť a dům je zase zvlášť. Spojí se, až je model celý a dům se jednou nakreslil sám, aby byl jeho shader při vystěhování hotový. U Pana domácího je v síti i pověšená lampa a jeho dům se při zásahu nerozsvítí s ním (`GLOW_APART`): stěna velká jako chalupa by blikla přes celý obraz. Bez modelu je dům zvlášť a stín malého kraba vrhá jen on.
+- **Na `low`** je tělo z devíti kvádrů spojené do dvou sítí, po jedné na materiál (`figures/joined-creature.ts`, `joinParts`); nohy se hýbou na svých kloubech jako dřív.
 - `defeat: moves_out` je jen obraz: server řekne `dead` jako vždy. Dům sklouzne na písek, 2,6 s leží, pak se propadne; krab utíká 2,4 s a zahrabe se.
 - Kdo je velký jako chalupa (`HUT_SCALE` 3), vynoří se z písku za 1,5 s a s odlivem do něj zase zajede. Soukromý Pan domácí vstává až `CABIN_RISES_MS` (1,7 s) před bojem, do té doby se jen třese jeho kajuta.
 - **Lampa Pana domácího** je svatozář s nejmenší velikostí 2,5 px a skvrna na písku, žádné světlo three. Visí na každém jeho domě: kajuta má vlastní, na sudy, loďku i kočár si ji pověsí
@@ -87,11 +88,12 @@ Dvorek (`view=shoal_landlord&dist=26`), Pan domácí a osm nájemníků v zábě
 | ---------------------- | ------------ | ------ |
 | nikdo                  | 664 279      | 182    |
 | čtyři postavy          | 780 187      | 212    |
-| Pan domácí a osm krabů | 714 569      | 203    |
-| všichni                | 830 477      | 233    |
+| Pan domácí a osm krabů | 714 569      | 201    |
+| všichni                | 830 477      | 231    |
 
-Tvorové tedy stojí **+50 000 trojúhelníků** (rozpočet 60 000) a **+21 volání, což je pořád nad rozpočtem 14**: Pan domácí 5, každý z osmi krabů 2 (síť a její stín). Dřív to bylo +30 000 a +29; trojúhelníky přibyly, protože stín teď vrhají i nohy.
-Na 14 by to dostalo jen méně stínů (krabi, kteří ho nevrhají) nebo společné kreslení všech krabů. Záběr se vším je o 30 000 trojúhelníků nad 800 000, z toho 116 000 jsou čtyři oblečené postavy. Na iPadu se neměřilo.
+Tvorové tedy stojí **+50 000 trojúhelníků** (rozpočet 60 000) a **+19 volání, pořád nad rozpočtem 14**: Pan domácí 3 (síť, stín, svatozář), každý z osmi krabů 2 (síť a její stín). Dřív to bylo 29, pak 21. Na `low` stojí všichni 29 volání místo 92.
+Pod 14 by to dostalo jen méně stínů (krabi, kteří ho nevrhají) nebo společné kreslení všech krabů. První je vidět, druhé by při každém příchodu, odchodu a vystěhování skládalo síť o 50 000 vrcholech znovu a každý krab by přišel o vlastní
+bliknutí při zásahu; proto to zůstalo. Záběr se vším je o 30 000 trojúhelníků nad 800 000, z toho 116 000 jsou čtyři oblečené postavy. Na iPadu se neměřilo. Řádky s postavami jsou z 26. 12. mínus dvě volání, řádek s tvory je změřený znovu 27. 12.
 
 ## Kontrola pohledem
 

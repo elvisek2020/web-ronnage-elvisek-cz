@@ -879,7 +879,7 @@ export class ZoneClient {
     this.room.send('encounter_start', { id });
   }
 
-  /** R3: the answer at the old lamp, and the next button for skill points. */
+  /** R3: the answer at the old lamp, and the next button for skill points from Alžběta. */
   branchChoose(answer: Answer): void {
     this.room.send('branch_choose', { answer });
   }

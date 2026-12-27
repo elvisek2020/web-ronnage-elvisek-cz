@@ -526,6 +526,11 @@ export class CharacterFigure {
     return this.model?.object.getObjectByName(bone) ?? this.procedural.body;
   }
 
+  /** V3: what `carrierOf` searches in; another object = the figure has another body now. */
+  get bodyNow(): Object3D {
+    return this.model?.object ?? this.procedural.body;
+  }
+
   /** M4.8: seated (`PlayerSnapshot.sitting`), as its class rests or in the pose `name` (`rules.sitting`). */
   setSitting(sitting: boolean, name?: SitPoseName): void {
     this.sitting = sitting;

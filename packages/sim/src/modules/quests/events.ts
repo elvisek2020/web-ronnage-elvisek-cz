@@ -64,6 +64,8 @@ declare module '../../core/events' {
     'quests.use_started': { entity: EntityId; objectId: string; castMs: number; endsAtMs: number };
     /** M6.1: with `done` the point is already counted (its `quests.progressed` came before). */
     'quests.use_ended': { entity: EntityId; objectId: string; reason: SimQuestUseEndReason };
+    /** P3: somebody who only lit the lamps got thanks for it (`zone.lamps[].thanks`); the XP is in the level already. */
+    'quests.lamps_thanked': { entity: EntityId; noticeKey: string; xp: number; sp: number };
     /**
      * M6.1: the DB knows more than the log (`already_claimed`). The log is closed (`unknown`) until the
      * room has read the rows again and sent a complete `quests.restore`.

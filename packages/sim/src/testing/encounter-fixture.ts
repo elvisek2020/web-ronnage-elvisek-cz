@@ -169,6 +169,75 @@ export function withTestEncounter(
   };
 }
 
+export const TEST_DREAM_ID = 'encounter.test_dream';
+export const TEST_DREAMER_ID = 'mob.test_dreamer';
+export const TEST_DREAM_SKILLS = {
+  fall: 'skill.test_dream_fall',
+  sweep: 'skill.test_dream_sweep',
+  path: 'skill.test_dream_path',
+  glow: 'skill.test_dream_glow',
+  glowLong: 'skill.test_dream_glow_long',
+} as const;
+/** V1: a crust lies 10 s, at most three of them, and carries 2 s of a glow that takes 5 % a second. */
+export const TEST_HARDENS = { r: 3, s: 10, most: 3 } as const;
+export const TEST_GLOW = { hazard: 'ember', hp_pct_per_s: 0.05, s: 2, carries_s: 2 } as const;
+export const TEST_CRUST_RULES = {
+  breaks_m: 2.5,
+  clods: { r: 3, near_m: 6, hop_m: 2 },
+} as const;
+
+/** V1: a fight that sleeps, with every shape that leaves a crust and both floods. Its phases end at 500 and 0. */
+export function testDream(zoneId: `zone.${string}`, at: { x: number; z: number }): Encounter {
+  const { fall, sweep, path, glow, glowLong } = TEST_DREAM_SKILLS;
+  const phase = (id: string, until_hp: number, skills: Skill['id'][]) => ({
+    ...{ id, name_key: `${TEST_DREAM_ID}.phase.${id}`, until_hp, every_s: 6 },
+    moves: skills.map((one) => ({ skills: [one], gap_s: 0 })),
+  });
+  return {
+    ...testEncounter(zoneId, at),
+    ...{ id: TEST_DREAM_ID, name_key: `${TEST_DREAM_ID}.name`, mob: TEST_DREAMER_ID },
+    object: { model: 'warm_ground', at, use_radius_m: 3 },
+    asleep: true,
+    phases: [phase('first', 0.5, [fall, glow]), phase('second', 0, [sweep, path, glowLong])],
+  };
+}
+
+/** `content` with the dream at `at` and the rules of crusts; it needs `balance.marks` and `balance.hazards`. */
+export function withTestDream(
+  content: ContentBundle,
+  zoneId: `zone.${string}`,
+  at: { x: number; z: number },
+): ContentBundle {
+  const { balance } = content;
+  if (!balance.marks) throw new Error('withTestDream: no balance.marks');
+  const flood = (s: number): Skill['ground'] => ({
+    ...{ shape: { kind: 'flood', r: 30 }, at: 'self' },
+    glow: { ...TEST_GLOW, s },
+  });
+  const blow = (shape: NonNullable<Skill['ground']>['shape'], at: 'self' | 'target') =>
+    ({
+      cast_time_s: 1.8,
+      ground: { shape, at, hardens: TEST_HARDENS },
+      effects: share(0.2),
+    }) satisfies Partial<Skill>;
+  const { fall, sweep, path, glow, glowLong } = TEST_DREAM_SKILLS;
+  const own = [
+    skill(fall, blow({ kind: 'circle', r: 3 }, 'target')),
+    skill(sweep, blow({ kind: 'cone', r: 7, deg: 90 }, 'self')),
+    skill(path, blow({ kind: 'line', len: 14, w: 3 }, 'self')),
+    skill(glow, { cast_time_s: 3.4, ground: flood(TEST_GLOW.s), effects: share(0.18) }),
+    skill(glowLong, { cast_time_s: 3.4, ground: flood(2 * TEST_GLOW.s), effects: share(0.18) }),
+  ];
+  const mob: Mob = { ...GUARDIAN, id: TEST_DREAMER_ID, name_key: `${TEST_DREAMER_ID}.name` };
+  return {
+    ...content,
+    balance: { ...balance, marks: { ...balance.marks, crusts: TEST_CRUST_RULES } },
+    mobs: { ...content.mobs, [mob.id]: mob },
+    skills: { ...content.skills, ...Object.fromEntries(own.map((one) => [one.id, one])) },
+    encounters: { ...content.encounters, [TEST_DREAM_ID]: testDream(zoneId, at) },
+  };
+}
+
 /** A pair of portals between `low` and `high`, 2 m from where each one ends; the way up asks for `quest`. */
 export function testPortals(
   low: { x: number; z: number },

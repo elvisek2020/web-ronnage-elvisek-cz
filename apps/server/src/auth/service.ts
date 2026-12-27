@@ -85,7 +85,7 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
     account.bannedUntil !== null && account.bannedUntil.getTime() > nowMs;
 
   async function issue(account: AccountRecord, refreshToken: string): Promise<IssuedSession> {
-    const { token, expiresInS } = await tokens.issue(account.id);
+    const { token, expiresInS } = await tokens.issue(account.id, account.credentialsEpoch);
     return { accessToken: token, expiresInS, account: accountView(account), refreshToken };
   }
 

@@ -23,6 +23,8 @@ type RonnageTideGuide = import('@ronnage/content-schema').TideGuide;
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
 type RonnageShoalGuide = import('./shoals/shoal-guide-build').ShoalGuide;
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
+type RonnageBuckleRules = import('@ronnage/content-schema').BuckleRules;
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
 type RonnageGearSet = import('@ronnage/content-schema').GearSet;
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
 type RonnageBranchGuide = import('@ronnage/content-schema').BranchGuide;
@@ -130,6 +132,9 @@ declare const __SHOAL_GUIDE__: RonnageShoalGuide;
 
 /** R2.4: sets of clothes (`bundle.sets`, content/sets.yaml). Read it through `inventory/gear-sets.ts` (`bakedGearSets`). */
 declare const __GEAR_SETS__: RonnageGearSet[];
+
+/** V3: prices and numbers of the buckles, null while they are asleep. Read it through `buckles/buckle-rules.ts` (`bakedBuckleRules`). */
+declare const __BUCKLE_RULES__: RonnageBuckleRules | null;
 
 /**
  * R3: the two answers of every class and the buttons they change (`branchGuideOf`, vite.config.ts); null without content/branches.yaml. Read it

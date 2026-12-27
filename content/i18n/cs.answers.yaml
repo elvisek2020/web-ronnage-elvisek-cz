@@ -74,6 +74,7 @@ error:
   branch_same_answer: Takhle už tvoje odpověď zní.
   branch_no_candle: Chybí ti svíčka na rozmyšlenou.
   branch_no_answer: Nejdřív odpověz u staré lampy.
+  branch_no_teacher: Další tlačítko tě naučí Alžběta v Lipovci. Promluv si s ní.
   branch_not_next: Tohle tlačítko teď na řadě není.
   branch_no_sp: Chybí ti body dovedností.
   branch_db_error: Nepovedlo se to uložit. Nic se nezměnilo, zkus to za chvilku znovu.

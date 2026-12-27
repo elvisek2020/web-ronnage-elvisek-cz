@@ -1,9 +1,10 @@
-import { insideMark, type PlacedMark } from '@ronnage/shared';
+import { burnsAt, type Crust, type GroundFire, type PlacedMark } from '@ronnage/shared';
 import type { EntityId, SimContext, World } from '../../core';
 import { mayMeet } from '../aoi';
 import { Player, Private } from '../presence';
 import { hazardAt, hazardGridFor, InZone, Position } from '../spatial';
-import { HazardPatch, HazardShelter, HazardTrace } from './components';
+import { crustsFor } from './crusts';
+import { type FloodBurn, HazardPatch, HazardShelter, HazardTrace } from './components';
 
 /** Own movement that ends the shelter (m). */
 const SHELTER_LEAVE_M = 0.5;
@@ -59,13 +60,15 @@ export interface PatchSpec extends PlacedMark {
   ms: number;
   source: EntityId;
   skillId: string;
+  /** V1: it is the glow of a flood. */
+  glow?: FloodBurn;
 }
 
 /** R2.1 (ADR 0088): burning ground for a while; null (nothing laid) for a hazard the content does not know. */
 export function addPatch(ctx: SimContext, spec: PatchSpec): EntityId | null {
   const { world, clock, content } = ctx;
   if (!Object.hasOwn(content.balance.hazards?.grounds ?? {}, spec.hazard)) return null;
-  const { shape, x, z, heading, zoneId, hazard, source, skillId, ms } = spec;
+  const { shape, x, z, heading, zoneId, hazard, source, skillId, ms, glow } = spec;
   const patch = world.createEntity();
   world.add(patch, Position, { x, z, heading });
   world.add(patch, InZone, { zoneId });
@@ -79,6 +82,7 @@ export function addPatch(ctx: SimContext, spec: PatchSpec): EntityId | null {
     skillId,
     fromMs: clock.nowMs,
     untilMs: clock.nowMs + ms,
+    ...(glow ? { glow } : {}),
   });
   return patch;
 }
@@ -101,12 +105,10 @@ export function endPatchesOf({ world, bus }: SimContext, source: EntityId): void
   }
 }
 
-/** @internal A patch as `insideMark` takes it. */
-export interface LivePatch {
+/** @internal A patch as `burnsAt` takes it. */
+export interface LivePatch extends GroundFire {
   entity: EntityId;
-  hazard: string;
   zoneId: string;
-  mark: PlacedMark;
   /** Laid in this tick, after everybody had moved. */
   isNew: boolean;
 }
@@ -124,16 +126,24 @@ export function livePatches({ world, clock }: SimContext): LivePatch[] {
   });
 }
 
-/** @internal The patch at (x, z), of `patches` in this zone: what only touches the edge does not burn, as with marks. */
-export function patchAt(
+/**
+ * @internal V1: does it burn at (x, z) of this zone, and what? The ground of the map, `patches` and `crusts` in one answer (`burnsAt` of
+ * @ronnage/shared): what only touches the edge of a patch does not burn, whoever touches the edge of a crust is on it.
+ */
+export function burningAt(
   { content }: SimContext,
-  patches: readonly LivePatch[],
   zoneId: string,
-  x: number,
-  z: number,
-): LivePatch | null {
-  const graceM = content.balance.marks?.grace_m ?? 0;
-  return patches.find((p) => p.zoneId === zoneId && insideMark(p.mark, x, z, graceM)) ?? null;
+  patches: readonly LivePatch[],
+  crusts: readonly Crust[],
+): (x: number, z: number) => { hazard: string; fire: LivePatch | null } | null {
+  const grid = hazardGridFor(content, zoneId);
+  const ground = {
+    mapAt: (x: number, z: number) => (grid ? hazardAt(grid, x, z) : null),
+    fires: patches.filter((patch) => patch.zoneId === zoneId),
+    crusts,
+    graceM: content.balance.marks?.grace_m ?? 0,
+  };
+  return (x, z) => burnsAt(ground, x, z);
 }
 
 /** @internal R2.4: of `patches` those that burn for `entity`: not the private ones of somebody else. */
@@ -145,22 +155,27 @@ export const patchesFor = (
 
 /**
  * @internal R2.4: `patchesFor` for everybody of a tick. Hardly anybody has a fight of his own, so all the others share one list and
- * nobody asks `mayMeet` for every pair of a character and a patch.
+ * nobody asks `mayMeet` for every pair of a character and a patch. V1: whose a patch is, is read here and not when somebody asks: whoever
+ * burns to death ends his fight in the middle of the tick, and a patch that is gone would belong to nobody, so to everybody.
  */
 export function patchesByCharacter(
   ctx: SimContext,
   patches: readonly LivePatch[],
 ): (entity: EntityId) => readonly LivePatch[] {
   const { world } = ctx;
-  const open = patches.filter((patch) => !world.has(patch.entity, Private));
-  if (open.length === patches.length) return () => open;
-  const owners = new Set(
-    patches.flatMap((patch) => world.get(patch.entity, Private)?.characterIds ?? []),
+  const ownersOf = new Map(
+    patches.map(({ entity }) => [entity, world.get(entity, Private)?.characterIds]),
   );
+  const open = patches.filter(({ entity }) => !ownersOf.get(entity));
+  if (open.length === patches.length) return () => open;
+  const owners = new Set([...ownersOf.values()].flatMap((ids) => ids ?? []));
   return (entity) => {
     const characterId = world.get(entity, Player)?.characterId;
-    const isOwner = characterId !== undefined && owners.has(characterId);
-    return isOwner ? patchesFor(ctx, patches, entity) : open;
+    if (characterId === undefined || !owners.has(characterId)) return open;
+    return patches.filter(
+      (patch) =>
+        world.exists(patch.entity) && (ownersOf.get(patch.entity)?.includes(characterId) ?? true),
+    );
   };
 }
 
@@ -170,9 +185,34 @@ export function hurtingGroundIn(
   zoneId: string,
   entity: EntityId,
 ): (x: number, z: number) => boolean {
-  const grid = hazardGridFor(ctx.content, zoneId);
   const patches = patchesFor(ctx, livePatches(ctx), entity);
-  return (x, z) =>
-    (grid !== null && hazardAt(grid, x, z) !== null) ||
-    patchAt(ctx, patches, zoneId, x, z) !== null;
+  const at = burningAt(ctx, zoneId, patches, crustsFor(ctx.world, entity));
+  return (x, z) => at(x, z) !== null;
+}
+
+/**
+ * V1: `hurtingGroundIn` for somebody who has to go somewhere and be safe there at `atMs`, null = he has no crust, ask the other one. A crust
+ * counts only as it is drawn, without the mercy at its edge nobody sees, and only while it lies there: one that has melted by then is no way
+ * out, though it still carries now.
+ */
+export function hurtingGroundBy(
+  ctx: SimContext,
+  zoneId: string,
+  entity: EntityId,
+  atMs: number,
+): ((x: number, z: number) => boolean) | null {
+  const { world, content } = ctx;
+  const crusts = crustsFor(world, entity);
+  if (crusts.length === 0) return null;
+  const graceM = content.balance.marks?.grace_m ?? 0;
+  const drawn = crusts.map((crust) => ({ ...crust, r: crust.r - graceM }));
+  const patches = patchesFor(ctx, livePatches(ctx), entity);
+  const now = burningAt(ctx, zoneId, patches, drawn);
+  const then = burningAt(
+    ctx,
+    zoneId,
+    patches.filter(({ entity: patch }) => world.require(patch, HazardPatch).untilMs > atMs),
+    drawn.filter(({ untilMs }) => untilMs >= atMs),
+  );
+  return (x, z) => now(x, z) !== null || then(x, z) !== null;
 }

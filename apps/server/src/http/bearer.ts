@@ -11,15 +11,29 @@ export function authenticatedAccountId(res: Response): string {
   return accountId;
 }
 
+/** What a route does with somebody who was banned while his access token still lives. */
+export type BannedRule = { readonly banned: 'allow' } | { readonly now: () => number };
+
 /**
  * `Authorization: Bearer <access token>` → `res.locals.accountId`, else `401 unauthorized`. M4.19 (ADR 0064):
- * the token of a bot is good for the zone room only.
+ * the token of a bot is good for the zone room only. With `now` a banned account gets `403 account_banned`; `banned: 'allow'`
+ * is for the routes that stay open to it on purpose (its own account, a bug report). The ban comes with the token
+ * (`AccessClaims.bannedUntil`), never through the e-mail gate: `onAuth` asks the same gate and knows three answers only.
  */
-export function requireBearer(tokens: AccessTokenVerifier): RequestHandler {
+export function requireBearer(tokens: AccessTokenVerifier, rule: BannedRule): RequestHandler {
   return async (req: Request, res: Response, next) => {
     const match = BEARER_PATTERN.exec(req.get('authorization') ?? '');
-    const claims = match?.[1] ? await tokens.verify(match[1]) : null;
+    let claims;
+    try {
+      claims = match?.[1] ? await tokens.verify(match[1]) : null;
+    } catch (error) {
+      next(error);
+      return;
+    }
     if (!claims || claims.bot) return sendError(res, 'unauthorized');
+    if ('now' in rule && claims.bannedUntil && claims.bannedUntil.getTime() > rule.now()) {
+      return sendError(res, 'account_banned');
+    }
     res.locals.accountId = claims.accountId;
     next();
   };

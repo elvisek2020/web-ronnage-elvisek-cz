@@ -19,6 +19,10 @@ export interface AccessClaims {
    * route of the HTTP API answers 401 (`requireBearer`). Absent = a player.
    */
   readonly bot?: true;
+  /** `AccountRecord.credentialsEpoch` the token was issued under; absent = a token from before the claim, or of a bot. */
+  readonly credentialsEpoch?: number;
+  /** `account.banned_until` as read together with the epoch (`withCurrentCredentials`); absent = nobody looked. */
+  readonly bannedUntil?: Date | null;
 }
 
 /** Used by ZoneRoom.onAuth. Resolves null for any invalid, expired or malformed token (never throws for bad input). */
@@ -28,8 +32,14 @@ export interface AccessTokenVerifier {
 
 /** Issues access tokens (HTTP login/refresh); implemented together with the verifier. */
 export interface AccessTokenService extends AccessTokenVerifier {
-  /** Returns the compact JWS and its lifetime in seconds. */
-  issue(accountId: string): Promise<{ token: string; expiresInS: number }>;
+  /**
+   * Returns the compact JWS and its lifetime in seconds. `credentialsEpoch` = the one of the account as it was read before
+   * its password or session was checked: a reset that commits meanwhile makes the token worthless at once.
+   */
+  issue(
+    accountId: string,
+    credentialsEpoch: number,
+  ): Promise<{ token: string; expiresInS: number }>;
   /** M4.19: a token with the claim `bot`, valid `ttlS` seconds (`BOTS_API_LIMITS.accessTokenTtlS`). */
   issueBot(accountId: string, ttlS: number): Promise<{ token: string; expiresInS: number }>;
 }

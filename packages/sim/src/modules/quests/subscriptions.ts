@@ -7,6 +7,7 @@ import { registerPortalGate } from '../travel';
 import { QuestLog, QuestUse } from './components';
 import { CLOSED_LOG, openLogOf } from './log';
 import { huntKill } from './hunt';
+import { thankHelpers } from './lamp-thanks';
 import { creditEncounter, creditEvent, creditKill, settleAll, waitsForEncounter } from './progress';
 import { questsStateOf, taskOf } from './state';
 import { turnInCommitted, turnInFailed, turnInReloaded } from './turn-in';
@@ -48,7 +49,9 @@ export function subscribeQuests(bus: EventBus, ctx: SimContext): void {
     if (world.exists(entity)) world.add(entity, QuestLog, CLOSED_LOG);
   });
   bus.on('loot.kill_shares', (kill) => {
-    huntKill(ctx, kill, creditKill(ctx, kill));
+    const credited = creditKill(ctx, kill);
+    huntKill(ctx, kill, credited);
+    thankHelpers(ctx, kill, credited);
   });
   // R2.3: a part in an event, and whoever wants one does not wait for the whole pause.
   bus.on('events.rewards_planned', (event) => creditEvent(ctx, event));

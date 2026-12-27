@@ -24,23 +24,38 @@ export interface Halo {
   readonly sizeM: number;
   /** 0 = dark. */
   readonly strength: number;
+  /** V3: drawn so much nearer to the eye (m), so that the cloth it sits on does not swallow it; absent = where it is. */
+  readonly pullM?: number;
 }
+
+/** V3: how all halos of one kind look; what is absent is as over the sea. */
+export interface HaloLook {
+  /** Light of the soft ball around the point, 0 = only the point. */
+  readonly soft?: number;
+  /** From here on they grow weaker, and there they are gone (m from the eye); absent = never. */
+  readonly fadeM?: readonly [from: number, to: number];
+}
+const LOOK = { soft: 0.55, fadeM: [1e6, 2e6] } as const;
 
 const VERTEX = /* glsl */ `
 attribute vec4 iPlace; // x, y, z, radius
 attribute vec4 iLight; // colour, strength
+attribute float iPull;
 uniform float uHalfPx;
 uniform float uMinPx;
+uniform vec2 uFadeM;
 varying vec2 vAt;
 varying vec4 vLight;
 void main() {
   vec4 eye = viewMatrix * vec4( iPlace.xyz, 1.0 );
+  float away = max( length( eye.xyz ), 0.01 );
+  eye.xyz *= 1.0 - min( iPull / away, 0.5 );
   // Pixels of a metre there.
   float perM = projectionMatrix[ 1 ][ 1 ] * uHalfPx / max( - eye.z, 0.01 );
   float radius = max( iPlace.w, uMinPx * 0.5 / perM );
   vAt = position.xy * 2.0;
   // What is held at its least size is a point, no soft ball.
-  vLight = vec4( iLight.rgb, iLight.a * ( radius > iPlace.w ? 1.6 : 1.0 ) );
+  vLight = vec4( iLight.rgb, iLight.a * ( radius > iPlace.w ? 1.6 : 1.0 ) * ( 1.0 - smoothstep( uFadeM.x, uFadeM.y, away ) ) );
   eye.xy += position.xy * 2.0 * radius;
   gl_Position = projectionMatrix * eye;
   // Never behind the end of the picture.
@@ -48,13 +63,14 @@ void main() {
 }`;
 
 const FRAGMENT = /* glsl */ `
+uniform float uSoft;
 varying vec2 vAt;
 varying vec4 vLight;
 void main() {
   float away = length( vAt );
   if ( away >= 1.0 || vLight.a <= 0.0 ) discard;
   float soft = 1.0 - away;
-  float light = ( soft * soft * 0.55 + smoothstep( 0.34, 0.0, away ) ) * vLight.a;
+  float light = ( soft * soft * uSoft + smoothstep( 0.34, 0.0, away ) ) * vLight.a;
   gl_FragColor = vec4( vLight.rgb * light, 1.0 );
   #include <colorspace_fragment>
 }`;
@@ -78,10 +94,12 @@ export class Halos {
   readonly mesh: Mesh<InstancedBufferGeometry, ShaderMaterial>;
   private readonly places: InstancedBufferAttribute;
   private readonly lights: InstancedBufferAttribute;
+  private readonly pulls: InstancedBufferAttribute;
 
   constructor(
     private readonly most: number,
     minPx: number,
+    { soft = LOOK.soft, fadeM = LOOK.fadeM }: HaloLook = {},
   ) {
     const geometry = new InstancedBufferGeometry();
     const quad = new PlaneGeometry(1, 1);
@@ -89,15 +107,22 @@ export class Halos {
     geometry.setAttribute('position', quad.getAttribute('position'));
     this.places = new InstancedBufferAttribute(new Float32Array(most * 4), 4);
     this.lights = new InstancedBufferAttribute(new Float32Array(most * 4), 4);
-    for (const one of [this.places, this.lights]) one.setUsage(DynamicDrawUsage);
+    this.pulls = new InstancedBufferAttribute(new Float32Array(most), 1);
+    for (const one of [this.places, this.lights, this.pulls]) one.setUsage(DynamicDrawUsage);
     geometry.setAttribute('iPlace', this.places);
     geometry.setAttribute('iLight', this.lights);
+    geometry.setAttribute('iPull', this.pulls);
     geometry.instanceCount = 0;
     const material = new ShaderMaterial({
       name: 'halo',
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
-      uniforms: { uHalfPx: { value: 400 }, uMinPx: { value: minPx } },
+      uniforms: {
+        uHalfPx: { value: 400 },
+        uMinPx: { value: minPx },
+        uSoft: { value: soft },
+        uFadeM: { value: new Vector2(...fadeM) },
+      },
       blending: AdditiveBlending,
       transparent: true,
       depthWrite: false,
@@ -115,19 +140,25 @@ export class Halos {
     };
   }
 
+  setSoft(soft: number): void {
+    this.mesh.material.uniforms.uSoft!.value = soft;
+  }
+
   set(halos: readonly Halo[]): void {
     let count = 0;
-    for (const { color: hex, sizeM, strength, x, y, z } of halos) {
+    for (const { color: hex, pullM = 0, sizeM, strength, x, y, z } of halos) {
       if (count >= this.most || strength <= 0) continue;
       color.set(hex);
       this.places.setXYZW(count, x, y, z, sizeM);
       this.lights.setXYZW(count, color.r, color.g, color.b, strength);
+      this.pulls.setX(count, pullM);
       count += 1;
     }
     this.mesh.geometry.instanceCount = count;
     this.mesh.visible = count > 0;
     this.places.needsUpdate = true;
     this.lights.needsUpdate = true;
+    this.pulls.needsUpdate = true;
   }
 
   dispose(): void {

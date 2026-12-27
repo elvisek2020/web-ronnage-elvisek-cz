@@ -619,6 +619,15 @@ export interface TerrainHeightsOptions {
   readonly seaLevelM?: number | null;
 }
 
+/** Where the tide arrives; undefined without one. */
+function tidalOf({ height, tide }: ZoneScene): ((x: number, z: number) => boolean) | undefined {
+  if (!height || !tide) return undefined;
+  const { cols, rows, runs } = tide.rise;
+  const rise = decodeGroundRuns(runs, cols * rows);
+  return (x, z) =>
+    (rise[Math.round(z / height.spacing_m) * cols + Math.round(x / height.spacing_m)] ?? 0) > 0;
+}
+
 /** Height model of `scene` (decodes ground, biome and height field once). */
 export function createTerrainHeights(
   scene: ZoneScene,
@@ -646,7 +655,8 @@ export function createTerrainHeights(
   const rockAt = relief
     ? (x: number, z: number) => reliefWeightAt(relief, x, z)
     : (_x: number, _z: number) => 0;
-  if (sea && collision) dropHarbourBed(cosmetic, ground, sea, collision, rawFieldAt);
+  if (sea && collision)
+    dropHarbourBed(cosmetic, ground, sea, collision, rawFieldAt, tidalOf(scene));
   const water = waterLevels({ ground: waterGround, fieldAt });
   if (sea) levelSea(water, sea, ground, fieldAt, options.seaLevelM);
   floodFords(water, cosmetic, waterGround, soft, fieldAt);

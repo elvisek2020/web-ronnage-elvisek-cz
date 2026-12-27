@@ -438,3 +438,83 @@ it('without encounters in the content there is only the store', () => {
   expect(TEST_GUARDIAN).toBe(TEST_ENCOUNTERS[0]!.mob);
   expect(TEST_ENCOUNTER).toBe(TEST_ENCOUNTERS[0]!.id);
 });
+
+describe('V1: a dream that sleeps', () => {
+  const DREAM = 'encounter.dream';
+  const place = {
+    ...TEST_ENCOUNTERS[0]!,
+    ...{ id: DREAM, mob: 'mob.dream_hlaska', asleep: true as const },
+    object: { ...object, model: 'warm_ground' as const },
+    phases: ['dozes', 'turns'].map((id) => ({ id, nameKey: `encounter.dream.phase.${id}` })),
+  };
+  const role = (now_: 'player' | 'gm' | 'admin') =>
+    (part.messages!.chat_status!.handle as (message: unknown) => void)({
+      role: now_,
+      mutedUntil: null,
+    });
+  beforeEach(() => {
+    part.dispose?.();
+    vi.stubGlobal('__ENCOUNTER_GUIDE__', [place]);
+    active = new Map();
+    begin();
+    heard.length = 0;
+    pass(5000);
+  });
+
+  it('is there for staff alone, without any quest, and goes with the role', () => {
+    expect(bowl.at(-1)).toBe('low');
+    expect(key()).toBeNull();
+    part.picks?.interact(PICK_IDS.encounter.id(0));
+    expect(sent).toEqual([]);
+    role('player');
+    expect(bowl.at(-1)).toBe('low');
+    role('gm');
+    expect(bowl.at(-1)).toBe('calling');
+    expect(key()).not.toBeNull();
+    pass(20);
+    expect(expected.at(-1)).toEqual(['mob.dream_hlaska']);
+    key()?.take();
+    expect(sent).toEqual(['encounter_start']);
+    role('player');
+    expect(bowl.at(-1)).toBe('low');
+    expect(key()).toBeNull();
+    role('admin');
+    part.roomChanged?.(true);
+    part.selfReady?.();
+    expect(bowl.at(-1)).toBe('low');
+  });
+
+  it('says the rule as its first hint, and ends in words of its own: it can be woken again', () => {
+    role('gm');
+    say({ id: DREAM, phases: 2, preludeMs: 4000 });
+    expect(bowl.at(-1)).toBe('empty');
+    pass(20);
+    expect(banner).toBe('ui.dream.rises');
+    say({ id: DREAM, phases: 2 });
+    pass(4100);
+    expect(banner).toBe('ui.dream.hint.dozes');
+    say({ id: DREAM, phases: 2, phase: 2 });
+    pass(20);
+    expect(banner).toBe('ui.dream.hint.turns');
+    heard.length = 0;
+    say({ id: DREAM, phases: 2, phase: 2, result: 'won' });
+    // It goes out first; nothing of the bowl on the watch is held for it.
+    expect(bowl.at(-1)).toBe('empty');
+    expect(bowlHeldUntilMs()).toBe(0);
+    expect(heard).not.toContain('ui.dream.won');
+    pass(3100);
+    expect(heard).toContain('ui.dream.won');
+    expect(heard.some((one) => one.startsWith('ui.encounter'))).toBe(false);
+    expect(bowl.at(-1)).toBe('calling');
+    say({ id: DREAM, phases: 2 });
+    say({ id: DREAM, phases: 2, result: 'died' });
+    expect(heard).toContain('ui.dream.died');
+  });
+
+  it('nobody asks for the role where nothing sleeps', () => {
+    part.dispose?.();
+    vi.stubGlobal('__ENCOUNTER_GUIDE__', TEST_ENCOUNTERS);
+    begin();
+    expect(part.messages).not.toHaveProperty('chat_status');
+  });
+});

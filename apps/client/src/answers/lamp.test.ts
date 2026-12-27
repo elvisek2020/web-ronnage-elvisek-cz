@@ -3,7 +3,6 @@ import type { HotbarEntry } from '@ronnage/protocol';
 import { describe, expect, it } from 'vitest';
 import { TEST_BRANCH_GUIDE } from './answers-fixture';
 import { isLampFight, lampCard, lampOf, type LampLog, type LampSources } from './lamp';
-import { learnStrip } from './learn';
 
 const QUEST = 'quest.two_shadows';
 const GUIDE = { ...TEST_BRANCH_GUIDE, question: { quest: QUEST, candle: 'item.candle' } };
@@ -100,29 +99,5 @@ describe('the card at the old lamp', () => {
     expect(lampOf(FIGHTS, 'zone.b')).toBeNull();
     expect(FIGHTS.map(isLampFight)).toEqual([false, true, true]);
     expect(isLampFight(undefined)).toBe(false);
-  });
-});
-
-describe('the strip of the skill book', () => {
-  const strip = (rank: number, sp: number | null, answer: 'stay' | null = 'stay') =>
-    learnStrip(GUIDE, 'class.warden', { answer, rank }, sp);
-
-  it('one price at a time, and how much is missing', () => {
-    expect(strip(1, 20_000)).toMatchObject({
-      nameKey: 'branch.wall.name',
-      buttons: [{ state: 'learned' }, { state: 'next' }, { state: 'later' }],
-      next: { rank: 2, sp: 25_000, missing: 5000 },
-    });
-    expect(strip(2, 60_000)!.next).toEqual({ rank: 3, sp: 50_000, missing: 0 });
-    expect(strip(2, null)!.next!.missing).toBe(0);
-    expect(strip(3, 60_000)!.next).toBeNull();
-  });
-
-  it('nothing without an own answer, and nothing in R3.1', () => {
-    expect(strip(0, 0, null)).toBeNull();
-    expect(learnStrip(GUIDE, 'class.warden', null, 0)).toBeNull();
-    expect(
-      learnStrip(TEST_BRANCH_GUIDE, 'class.warden', { answer: 'stay', rank: 1 }, 0),
-    ).toBeNull();
   });
 });

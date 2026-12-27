@@ -15,6 +15,10 @@ export const HARBOUR_BED_M = -4;
 const REACH_CELLS = 5;
 /** Walkable cells keep the ground around them (m). */
 const CLEAR_M = 1.6;
+/** … and beside a sea that falls dry only what a vertex really moves: the ground hung over the sheeting of the pier like a cloth, for everybody to see at low water. */
+const TIDAL_CLEAR_M = 0.99;
+/** … and down to here: a hand over low water, for the drawn sea does not reach the foot of the pier. */
+export const TIDAL_BED_M = -0.9;
 
 export function dropHarbourBed(
   cosmetic: Float32Array,
@@ -22,16 +26,17 @@ export function dropHarbourBed(
   sea: SeaField,
   collision: CollisionGrid,
   fieldAt: (x: number, z: number) => number,
+  isTidal: (x: number, z: number) => boolean = () => false,
 ): void {
   const { cols, rows, cellSize, palette, cells } = ground;
   const built = palette.map((type) => type === 'cobble' || type === 'boardwalk');
   const type = (col: number, row: number): boolean =>
     col >= 0 && row >= 0 && col < cols && row < rows && built[cells[row * cols + col] as number]!;
-  const walkable = (x: number, z: number): boolean => {
-    const c0 = Math.max(0, Math.floor((x - CLEAR_M) / collision.cellSize));
-    const c1 = Math.min(collision.cols - 1, Math.floor((x + CLEAR_M) / collision.cellSize));
-    const r0 = Math.max(0, Math.floor((z - CLEAR_M) / collision.cellSize));
-    const r1 = Math.min(collision.rows - 1, Math.floor((z + CLEAR_M) / collision.cellSize));
+  const walkable = (x: number, z: number, clear: number): boolean => {
+    const c0 = Math.max(0, Math.floor((x - clear) / collision.cellSize));
+    const c1 = Math.min(collision.cols - 1, Math.floor((x + clear) / collision.cellSize));
+    const r0 = Math.max(0, Math.floor((z - clear) / collision.cellSize));
+    const r1 = Math.min(collision.rows - 1, Math.floor((z + clear) / collision.cellSize));
     for (let r = r0; r <= r1; r++) {
       for (let c = c0; c <= c1; c++) if (!collision.blocked[r * collision.cols + c]) return true;
     }
@@ -52,9 +57,11 @@ export function dropHarbourBed(
       if (!harbour) continue;
       const x = ix * cellSize;
       const z = iz * cellSize;
-      const drop = HARBOUR_BED_M - fieldAt(x, z);
+      const isNear = walkable(x, z, CLEAR_M);
+      if (isNear && (!isTidal(x, z) || walkable(x, z, TIDAL_CLEAR_M))) continue;
+      const drop = (isNear ? TIDAL_BED_M : HARBOUR_BED_M) - fieldAt(x, z);
       const v = iz * stride + ix;
-      if (drop >= (cosmetic[v] as number) || walkable(x, z)) continue;
+      if (drop >= (cosmetic[v] as number)) continue;
       cosmetic[v] = drop;
     }
   }

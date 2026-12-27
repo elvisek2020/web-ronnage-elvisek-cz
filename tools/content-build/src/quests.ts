@@ -82,6 +82,8 @@ export interface QuestCheckInput {
   events?: EventsContent | undefined;
   /** R2.4: ids of the encounters, also of files that failed to load. */
   encounters?: ReadonlySet<string> | undefined;
+  /** V1: those only staff may begin. */
+  asleep?: ReadonlySet<string> | undefined;
   /** R3: the trial is in the game (`branches.question`), for objectives of the kind `answer`. */
   isAsked?: boolean;
   /** Undefined when the file itself is broken (reported elsewhere): its checks are skipped. */
@@ -384,6 +386,8 @@ function checkObjective(
     case 'encounter':
       if (!input.encounters?.has(objective.encounter)) {
         at(['encounter'], `unknown encounter "${objective.encounter}"`);
+      } else if (input.asleep?.has(objective.encounter)) {
+        at(['encounter'], `"${objective.encounter}" is asleep: nobody could finish this`);
       }
       return;
     case 'answer':

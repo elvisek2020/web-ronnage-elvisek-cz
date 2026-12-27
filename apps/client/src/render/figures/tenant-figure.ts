@@ -71,9 +71,9 @@ export class TenantFigure implements MobBody {
   private readonly creature: CreatureFigure;
   /** Where the house is and how it leans. */
   private readonly house: Bone | null;
-  /** The house as a mesh of its own: while the crab has no model, after it moved out and always for a hut. */
+  /** The house as a mesh of its own: while the crab has no model and after it moved out. */
   private readonly walls: Mesh | null;
-  /** A small crab and its house in one mesh. */
+  /** The crab and its house in one mesh. */
   private housed: Housed | null = null;
   /** The walls were drawn once, so their program is there when the crab moves out. */
   private wallsDrawn = false;
@@ -99,11 +99,11 @@ export class TenantFigure implements MobBody {
     private readonly options: TenantOptions,
   ) {
     const { roof, tenant } = options;
-    this.creature = new CreatureFigure(
-      model,
-      color,
-      roof && this.isSmall ? { ...options, prepareSkin: readyForHouse } : options,
-    );
+    this.creature = new CreatureFigure(model, color, {
+      ...options,
+      joinParts: true,
+      ...(roof && { prepareSkin: readyForHouse }),
+    });
     this.root.add(this.creature.root);
     this.movesOut = tenant.defeat === 'moves_out';
     this.coarse = !options.models;
@@ -119,7 +119,8 @@ export class TenantFigure implements MobBody {
     }
     const isHut = options.scale >= HUT_SCALE;
     const hung = roof && isHut ? lanternGeometry(roof) : null;
-    if (hung) this.house?.add(new Mesh(hung, roofMaterial()));
+    // On the walls: when these are drawn as one with the crab, so is the lamp.
+    if (hung) this.walls?.add(new Mesh(hung, roofMaterial()));
     const at = roof && (ROOF_LOOKS[roof].lamp ?? (isHut ? ROOF_LOOKS[roof].hung : null));
     this.lamp = at && this.house ? new Lamp(this.house, at, options.scale) : null;
     if (this.lamp) this.ground.add(this.lamp.pool);
@@ -175,15 +176,15 @@ export class TenantFigure implements MobBody {
     if (this.walls) this.walls.castShadow = this.castShadow && !this.housed;
   }
 
-  /** A small crab at home is one mesh with its house as soon as its model is there; whoever is out, or has no model, is two. */
+  /** A crab at home is one mesh with its house as soon as its model is there; whoever is out, or has no model, is two. */
   private joinHouse(): void {
     const { house, housed, walls } = this;
     const { roof } = this.options;
-    if (!house || !walls || !roof || !this.isSmall) return;
+    if (!house || !walls || !roof) return;
     const skin = this.flight === null && this.wallsDrawn ? this.creature.skin : null;
     if (skin === (housed?.skin ?? null)) return;
     housed?.moveOut();
-    this.housed = skin && Housed.of(skin, roof, house);
+    this.housed = skin && Housed.of(skin, roof, house, !this.isSmall);
     if (!this.housed && !housed) return;
     walls.visible = this.housed === null;
     this.applyShadows();

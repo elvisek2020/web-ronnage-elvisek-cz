@@ -8,3 +8,4 @@ error.encounter_too_far: x
 error.encounter_running: x
 error.encounter_not_needed: x
 error.encounter_busy: x
+error.encounter_account_busy: x

@@ -77,3 +77,12 @@ komunita je malá (100–300 CCU) a běží jeden proces serveru.
 - Dodatek 25. 12. 2026: Safari na iPadu zkopíruje do ikony na ploše i cookie `ronnage_rt`, takže by dvě místa měla jeden token a detekce
   reuse by odhlásila obě. Pravidla výše zůstávají, kopii nepoužije klient: ikona se jednou přihlásí sama
   (`session/icon-sign-in.ts`, [client-shell.md](../modules/client-shell.md) „Ikona na ploše“).
+- Dodatek 27. 12. 2026 (nález ucty-3): limit neúspěšných přihlášení jen podle e-mailu dovoloval komukoli, kdo adresu znal, nepustit majitele k účtu. Přísný limit
+  5 za 15 min je proto na dvojici e-mail a adresa (`loginFailuresPerEmailAndIp`), na samotný e-mail zůstává 100 za 15 min proti hádání z mnoha adres
+  (`loginFailuresPerEmail`, `http/login-attempts.ts`). Jedna adresa z něj vyčerpá nejvýš svých pět. Úspěch smaže okno své adresy a e-mailu, cizí adrese její pokusy
+  nechá; obnova hesla smaže všechny. Existenci účtu z toho poznat nejde, počítá se stejně pro adresu bez účtu. Pravidlo „započítat předem“ platí dál pro obě okna.
+  Adresa IPv6 se tu bere jako **/48** (`clientLoginKey`), ne /64 jako u ostatních limitů: domácí linka má stovky sítí /64 a po pěti pokusech z každé by celých 100
+  vyčerpala sama. Kdo má aspoň dvacet adres IPv4 nebo dvacet sítí /48, majitele na 15 minut zamkne pořád; bez takového stropu by zase nic nebránilo hádání z mnoha adres.
+- Dodatek 27. 12. 2026 (nálezy ucty-7, prava-2): zabanovaný účet s ještě platným access tokenem dostane na postavách, nastavení a síni slávy `403 account_banned`
+  (`requireBearer` s `now`). `GET /api/auth/me`, nový ověřovací odkaz a hlášení chyb zůstávají záměrně otevřené. O banu mluví ověření tokenu, ne brána
+  ověření e-mailu: té se ptá i `onAuth` a novou odpověď by nepoznal.

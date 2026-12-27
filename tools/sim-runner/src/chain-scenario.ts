@@ -129,18 +129,16 @@ interface PlayedChain {
   readonly parties: Readonly<Record<string, readonly string[]>>;
   readonly level: number;
   readonly gear: 'highland' | 'beacon';
-  /** Steps the server does not fall in: with a window of the tide the first one waits for the next, longer than the chain does. */
-  readonly standsIn: number;
 }
 const PLAYED: readonly PlayedChain[] = [
   {
     ...{ chainId: FOREIGN_FIRE, title: '', ways: CHAIN_WAYS, parties: CHAIN_PARTIES },
-    ...{ level: CHAIN_LEVEL, gear: CHAIN_GEAR, standsIn: 0 },
+    ...{ level: CHAIN_LEVEL, gear: CHAIN_GEAR },
   },
   {
     ...{ chainId: HIGH_WATER, title: 'high water, ', ways: HIGH_WATER_WAYS },
     parties: { 'one warden': [WARDEN], 'one mage': [MAGE], three: [WARDEN, MAGE, WARDEN] },
-    ...{ level: 20, gear: 'beacon', standsIn: 1 },
+    ...{ level: 20, gear: 'beacon' },
   },
 ];
 
@@ -188,7 +186,7 @@ export function* chainPlays(content: ContentBundle, seed: number): Generator<Cha
 function* playsOf(
   content: ContentBundle,
   seed: number,
-  { chainId, gear, level, parties, standsIn, title, ways }: PlayedChain,
+  { chainId, gear, level, parties, title, ways }: PlayedChain,
 ): Generator<ChainPlaySummary> {
   for (const restarts of [false, true]) {
     for (const [who, party] of Object.entries(parties)) {
@@ -198,7 +196,7 @@ function* playsOf(
         const play = playChain({ content, party, level, gear, seed, orders, restarts, chainId });
         const problems = evaluatePlay(way, party, play);
         // One more life for every step it fell in, and one for what stays afterwards.
-        const lives = 1 + way.steps.length - standsIn + (way.aftermath === null ? 0 : 1);
+        const lives = 1 + way.steps.length + (way.aftermath === null ? 0 : 1);
         if (restarts && play.lives !== lives) {
           problems.push(`${play.lives} simulations instead of ${lives}`);
         }

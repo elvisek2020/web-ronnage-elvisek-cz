@@ -14,6 +14,7 @@ import {
   encounterSkillsOf,
   type CharacterClass,
   type Encounter,
+  ENCOUNTER_LIMITS,
   type Mob,
   type Skill,
 } from '@ronnage/content-schema';
@@ -96,7 +97,8 @@ function warningProblems(skill: Skill, mob: Mob, balance: Balance | undefined): 
     balance.marks,
     balance.movement.player_speed_mps,
     isPlain,
-    ground.near_m,
+    // V1: out of a flood leads the way to a crust; where none is so near, a clod falls.
+    ground.shape.kind === 'flood' ? balance.marks.crusts?.clods.near_m : ground.near_m,
   );
   if (Math.round(cast_time_s * 1000) >= leastMs) return [];
   return [`must warn for at least ${leastMs / 1000} s (cast_time_s ${cast_time_s})`];
@@ -150,20 +152,48 @@ export function creatureSkillProblems(
   }
   problems.push(...(isOfBranch(skill) ? ['has something only a branch of a class has'] : []));
   problems.push(...warningProblems(skill, mob, balance));
+  problems.push(...floodProblems(skill));
   return problems;
 }
+
+/** V1 (ADR 0096): whoever does not understand a flood is badly hurt, never dead: two of anything in a row are not the end. */
+function floodProblems({ effects, ground }: Skill): string[] {
+  const { glow } = ground ?? {};
+  if (!glow) return [];
+  const blow = effects.reduce(
+    (sum, effect) => sum + (effect.kind === 'damage' ? (effect.hp_share ?? 0) : 0),
+    0,
+  );
+  const share = blow + glow.hp_pct_per_s * glow.s;
+  const { maxFloodShare } = ENCOUNTER_LIMITS;
+  return [
+    ...(blow > 0 ? [] : ['is a flood and has to take a share of the health (hp_share)']),
+    ...(share <= maxFloodShare + 1e-9
+      ? []
+      : [
+          `takes ${Math.round(share * 100)} % of the health in one flood (at most ${maxFloodShare * 100})`,
+        ]),
+  ];
+}
+
+/** V1: leaves a crust or floods the ground: only in an arena, for whoever came for it. */
+const isOfCrusts = ({ ground }: Skill): boolean => (ground?.hardens ?? ground?.glow) !== undefined;
 
 /**
  * R2.4: what only an encounter may do, where the player came for it and stands in an arena. P3: a mark that takes a share of the health is also for an
  * open creature with `fighters`, which everybody has to be able to meet alone.
  */
-function encounterOnlyProblems({ effects, ground }: Skill, mob?: Mob): string[] {
+function encounterOnlyProblems(skill: Skill, mob?: Mob): string[] {
+  const { effects, ground } = skill;
   return [
     ...(!(mob?.fighters && ground) &&
     effects.some((effect) => effect.kind === 'damage' && effect.hp_share !== undefined)
       ? ['takes a share of the health, only an encounter may']
       : []),
     ...(ground?.at === 'near' ? ['lies near its target, only a mark of an encounter may'] : []),
+    ...(isOfCrusts(skill)
+      ? ['leaves a crust or floods the ground, only a mark of an encounter may']
+      : []),
   ];
 }
 
@@ -246,6 +276,14 @@ function checkSkillRules(input: SkillCheckInput): ContentIssue[] {
         if (input.balance.value[part]) continue;
         issues.push(issueAt(source, ['ground'], `ground needs balance.${part}`));
       }
+      // V1 (ADR 0096)
+      const { marks } = input.balance.value;
+      if (isOfCrusts(value) && marks && !marks.crusts) {
+        issues.push(issueAt(source, ['ground'], 'crusts and floods need balance.marks.crusts'));
+      }
+      if (isOfCrusts(value) && forms.has(value.id)) {
+        issues.push(issueAt(source, ['ground'], 'only a mark of an encounter leaves a crust'));
+      }
     }
     if (
       value.ground?.leaves &&
@@ -259,14 +297,11 @@ function checkSkillRules(input: SkillCheckInput): ContentIssue[] {
         ),
       );
     }
-    const hazard = value.ground?.leaves?.hazard;
-    if (hazard !== undefined && input.balance && !Object.hasOwn(grounds, hazard)) {
+    for (const part of ['leaves', 'glow'] as const) {
+      const hazard = value.ground?.[part]?.hazard;
+      if (hazard === undefined || !input.balance || Object.hasOwn(grounds, hazard)) continue;
       issues.push(
-        issueAt(
-          source,
-          ['ground', 'leaves', 'hazard'],
-          `unknown ground "${hazard}" (balance.hazards)`,
-        ),
+        issueAt(source, ['ground', part, 'hazard'], `unknown ground "${hazard}" (balance.hazards)`),
       );
     }
     if (!used.has(value.id)) {

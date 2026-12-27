@@ -458,6 +458,17 @@ describe('shop: failures and exactly once', () => {
     expect(reasons(world)).toEqual(['failed', 'buyback_gone']);
   });
 
+  it('one refused by the ledger budget of the account keeps its entry and says so', () => {
+    const { world, player } = trading(testInventory([['bag:0', PELT, 5]], 0));
+    sell(world, player, [['inst-1', 5]], 30);
+    world.sim.step();
+    world.db.failNext('too_fast');
+    buyback(world, player, '1-0');
+    world.sim.step();
+    expect(buybackOf(world.sim.world, 'char-a')).toHaveLength(1);
+    expect(reasons(world)).toEqual(['too_fast']);
+  });
+
   it('sell → disconnect → commit → rejoin: the entry is there and usable once', () => {
     const { world, player } = trading(testInventory([['bag:0', PELT, 5]], 0), { delayTicks: 5 });
     sell(world, player, [['inst-1', 5]], 30);

@@ -8,6 +8,7 @@ import {
   Dead,
   EncounterRun,
   GroundMark,
+  HazardCrust,
   HazardPatch,
   mayMeet,
   Private,
@@ -31,7 +32,10 @@ function privateHasEncounter(): Invariant {
       const offenders: string[] = [];
       const ended = new Set<EntityId>();
       for (const entity of world.query(Private)) {
-        const mark = world.get(entity, GroundMark) ?? world.get(entity, HazardPatch);
+        const mark =
+          world.get(entity, GroundMark) ??
+          world.get(entity, HazardPatch) ??
+          world.get(entity, HazardCrust);
         const creature = mark?.source ?? entity;
         const run = world.exists(creature) ? world.get(creature, EncounterRun) : undefined;
         if (!run) {
@@ -103,7 +107,51 @@ function encounterBounded(content: ContentBundle): Invariant {
   };
 }
 
+/**
+ * `crusts_bounded` (V1, ADR 0096): of the crusts of one creature no more lie there than its blows may leave, at most two clods with them, only
+ * while a flood is announced or glows; none is over, and what melts melts within the glow.
+ */
+function crustsBounded(content: ContentBundle): Invariant {
+  const most = Math.max(
+    0,
+    ...Object.values(content.skills).map(({ ground }) => ground?.hardens?.most ?? 0),
+  );
+  return {
+    id: 'crusts_bounded',
+    check({ world }, { nowMs }) {
+      const offenders: string[] = [];
+      const bySource = new Map<EntityId, { own: number; clods: number }>();
+      for (const crust of world.query(HazardCrust)) {
+        const { source, untilMs, crumblesMs, carries, clod } = world.require(crust, HazardCrust);
+        const count = bySource.get(source) ?? { own: 0, clods: 0 };
+        count[clod ? 'clods' : 'own'] += 1;
+        bySource.set(source, count);
+        if (untilMs <= nowMs) offenders.push(`#${crust} is over since ${untilMs}`);
+        if (carries && untilMs > carries.sinceMs + carries.ms) offenders.push(`#${crust} lasts`);
+        if (!carries && untilMs < crumblesMs) offenders.push(`#${crust} goes too soon`);
+      }
+      const floods = new Set(
+        [
+          ...world.query(GroundMark).map((id) => world.require(id, GroundMark)),
+          ...world.query(HazardPatch).map((id) => world.require(id, HazardPatch)),
+        ].flatMap(({ glow, source }) => (glow ? [source] : [])),
+      );
+      for (const [source, { own, clods }] of bySource) {
+        if (own > most) offenders.push(`${own} crusts of #${source}`);
+        if (clods > 2) offenders.push(`${clods} clods of #${source}`);
+        if (clods > 0 && !floods.has(source)) offenders.push(`clods of #${source} without a flood`);
+      }
+      return listed(offenders);
+    },
+  };
+}
+
 /** Fresh instances of the encounter invariants. */
 export function createEncounterInvariants(content: ContentBundle): Invariant[] {
-  return [privateHasEncounter(), privateUnseen(), encounterBounded(content)];
+  return [
+    privateHasEncounter(),
+    privateUnseen(),
+    encounterBounded(content),
+    crustsBounded(content),
+  ];
 }

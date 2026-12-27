@@ -12,6 +12,8 @@ import {
   branchStateOf,
   findPlayerEntity,
   GAME_MODULES,
+  NPC_COMMANDS,
+  Position,
   PRESENCE_COMMANDS,
   progressOf,
   QUESTS_COMMANDS,
@@ -139,8 +141,15 @@ it('at the real lamp whoever has the trial behind them answers, learns and answe
   const rows = { active: [], done: [quest], doneToday: [], unpaid: [] };
   expect(say(QUESTS_COMMANDS.restore, { entity: hero, ...rows }, null)).toBe('ok');
   expect(say(ANSWERS_COMMANDS.choose, { answer: 'stay' })).toBe('ok');
+  // The buttons come from whoever asked, far below in Lipovec.
+  expect(say(ANSWERS_COMMANDS.learn, { rank: 2 })).toBe('no_teacher');
+  const teacher = zone.npcs.find(({ npc }) => content.npcs[npc]?.answers)!;
+  const stand = (x: number, z: number) => sim.world.add(hero, Position, { x, z, heading: 0 });
+  stand(teacher.x, teacher.z + 2);
+  expect(say(NPC_COMMANDS.interact, { npcId: teacher.npc })).toBe('ok');
   expect(say(ANSWERS_COMMANDS.learn, { rank: 2 })).toBe('ok');
   expect(say(ANSWERS_COMMANDS.learn, { rank: 3 })).toBe('ok');
+  stand(at.x + 1.5, at.z + 1);
   expect(say(ANSWERS_COMMANDS.choose, { answer: 'go' })).toBe('ok');
   sim.step();
   expect(branchStateOf(sim.world, hero)).toEqual({ answer: 'go', rank: 3 });

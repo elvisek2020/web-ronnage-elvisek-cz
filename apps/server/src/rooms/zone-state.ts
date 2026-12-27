@@ -67,8 +67,13 @@ export const PlayerState = schema(
     worn: t.string().default(''),
     /** R3 (additive; ADR 0093): the answer others see, '' = none. Written by the feature `answers`. */
     answer: t.string().default(''),
-    /** P1 (additive, keep LAST; ADR 0095): the current of a gully carries it, absent = no. Written by the feature `tide`. */
+    /** P1 (additive; ADR 0095): the current of a gully carries it, absent = no. Written by the feature `tide`. */
     ride: t.boolean().optional(),
+    /**
+     * V3 (additive, keep LAST; ADR 0097): the buckles others see (`encodeBuckles`), absent or '' = none. Written by the feature `buckles` only for
+     * whoever has one.
+     */
+    buckles: t.string().optional(),
   },
   'PlayerState',
 );

@@ -57,7 +57,7 @@ součet (když `.sha256` existuje), vytvoří dočasnou databázi `ronnage_resto
 na stejném serveru, obnoví do ní zálohu (`pg_restore --no-owner --no-acl --exit-on-error`)
 a zkontroluje tabulky `account`, `character`, `session`, `email_verification_token`,
 `password_reset_token`, `bug_report`, od nočního vydání i `item_instance`, `item_ledger`,
-`character_hotbar`, `event_run`, od M6.2 `character_discovery`, od M6.5 `item_chest` a další (`TABLES` ve skriptu)
+`character_hotbar`, `event_run`, od M6.2 `character_discovery`, od M6.5 `item_chest`, od V3 `character_buckle` a další (`TABLES` ve skriptu)
 a `drizzle.__drizzle_migrations`:
 
 - `present` (výchozí, proti živé databázi, která se mezitím mění): počet migrací sedí se

@@ -73,6 +73,7 @@ const SnapshotSchema = z.object({
   items: z
     .array(z.object({ slot: IdString, instanceId: IdString, itemId: IdString, qty: Qty }))
     .max(256),
+  buckles: z.partialRecord(EquipSlotSchema, Qty).optional(),
 });
 const CommitSchema = z.union([
   z.object({
@@ -391,8 +392,9 @@ export const commitCommand: CommandHandler<CommitPayload> = {
       revision: payload.revision,
       currency: result.bag.currency,
       items,
+      ...(result.buckles && { buckles: result.buckles }),
     });
-    applyEquipmentChanges(ctx, entity, changed, items);
+    applyEquipmentChanges(ctx, entity, changed, inventory);
     if (mutation.effect) {
       const { kind, amount } = mutation.effect;
       const restored = restoreVitals(
@@ -439,8 +441,9 @@ export const reloadCommand: CommandHandler<ReloadPayload> = {
       revision: snapshot.revision,
       currency: snapshot.currency,
       items,
+      ...(snapshot.buckles && { buckles: snapshot.buckles }),
     });
-    applyEquipmentChanges(ctx, entity, changed, items);
+    applyEquipmentChanges(ctx, entity, changed, inventory);
     bus.emit('inventory.reloaded', { entity, revision: snapshot.revision });
     return { ok: true };
   },

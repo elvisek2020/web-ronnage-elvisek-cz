@@ -408,11 +408,12 @@ Pořadí po 25. 12. 2026, každý krok dostane vlastní specifikaci, než začne
 2. **Příliv I a Příliv II:** nové kraje na jihu, ve druhém díle vylepšování výbavy (z M8). Zóna má 1 716 tvorů z nejvýš 1 720, tik je o 10 až 14 % delší (p99, 300 chodců), další tvory tedy až po zrychlení.
    Příliv I má šest vydání, první **P1 „Moře se vrací“** (země, příliv, Brodec a nálezy, bez nepřátel, [spec](milestones/T1.md), [ADR 0095](adr/0095-the-sea-has-a-clock.md)) a P2 až P5 podle
    [T2](milestones/T2.md) vyšly najednou 20261227.1430. Zbývá P6 (další hodnosti odpovědi).
-3. **Dřímající Výheň** a návrat do starých krajů se srovnanou úrovní (M8.1).
+3. **Dřímající Výheň** a návrat do starých krajů se srovnanou úrovní (M8.1). První díl **V1 „První sen“** vyšel 20261227.1930 a spí, stejně jako **V3 „Sedm přezek“** ([spec](milestones/V3.md)) ([spec](milestones/V1.md), [ADR 0096](adr/0096-the-blow-makes-the-ground-safe.md)): jeden souboj jen pro správu, o pravidle rozhodne
+   pět soubojů majitele.
 4. **Podvěží:** první oddělené místo (M10), po něm družina (M8) a další kraje (M11).
 5. Úrovně 31–40 až potom.
 
-Vizuální průchod (M6.2.1) a hostinec s úspěchy (M6.6) zatím v pořadí nejsou. Assety mají 40,2 MB ze 128 (limit zvedl vlastník 26. 12. 2026), hlasy 6,2 MB z 10.
+Vizuální průchod (M6.2.1) a hostinec s úspěchy (M6.6) zatím v pořadí nejsou. Assety mají 41,6 MB ze 128 (limit zvedl vlastník 26. 12. 2026), hlasy 6,2 MB z 10.
 
 ### M6.6 Hostinec a úspěchy (návrh)
 
@@ -599,6 +600,7 @@ nové se vloží v tomto pořadí.
 | R2 | souboje: ohlášené útoky na zemi, přerušení, dvanáct dovedností 10.–20. úrovně, druhá stránka lišty; pak lidští nepřátelé, řetěz událostí a vrchol Hlásky | kdo vidí značku, stihne z ní odejít i se zpožděním 200 ms | hotovo, vydané celé, [spec](milestones/R2.md) |
 | M6.6 | hostinec s odpočatými zkušenostmi, úspěchy a tituly, centrum oznámení (vyňato z M6.1) | – | návrh |
 | M6.7 ★ | ovládání prsty na iPadu: tlačítka u palců, podržení, velká místa v oknech, klávesnice, texty bez kláves | celá hra na iPadu bez klávesnice, na počítači beze změny (záznamy a obrázky) | hotovo, vydáno ve verzi 20261225.2030, [spec](milestones/M6.7.md) |
+| V1 | Dřímající Výheň, první sen: rána nechá bezpečnou kůru, pak stoupne žár; zatím jen pro správu | pět soubojů majitele na iPadu | hotovo na větvi, spí, nevydáno, [spec](milestones/V1.md) |
 | M8 | party, přátelé, enchant (F2) | testy šancí se seedem | plán |
 | M8.1 | světový boss, podíl na boji, sezónní akce | scénář `boss` v `sim:run`, kořist podle podílu | plán |
 | M9 | trade, craft, klany (F3), žebříčky, kosmetika | trade bez duplikace (test souběhu) | plán |

@@ -732,14 +732,15 @@ spawns:
   - { mob: mob.bucket_crab, count: 4, center: { x: 432, z: 1830 }, radius: 12 }
   - { mob: mob.bucket_crab, count: 4, center: { x: 672, z: 1728 }, radius: 11 }
   - { mob: mob.tenant_crab, count: 5, center: { x: 192, z: 1608 }, radius: 9 }
-  - { mob: mob.tenant_crab, count: 4, center: { x: 444, z: 1746 }, radius: 9 }
+  # Between Brodec and Dvorek only peaceful ones: whoever comes to fight Pan domácí would bring those that strike to the lamps of a weak friend.
+  - { mob: mob.bucket_crab, count: 4, center: { x: 444, z: 1746 }, radius: 9 }
   - { mob: mob.bucket_crab, count: 4, center: { x: 596, z: 1804 }, radius: 11 }
   - { mob: mob.mud_toad, count: 4, center: { x: 282, z: 1548 }, radius: 9 }
   - { mob: mob.bucket_crab, count: 4, center: { x: 370, z: 1774 }, radius: 11 }
   - { mob: mob.salt_adder, count: 5, center: { x: 120, z: 1698 }, radius: 9 }
   - { mob: mob.mud_toad, count: 4, center: { x: 240, z: 1836 }, radius: 9 }
   - { mob: mob.tenant_crab, count: 4, center: { x: 360, z: 2008 }, radius: 9 }
-  - { mob: mob.bucket_crab, count: 4, center: { x: 540, z: 1704 }, radius: 9 }
+  - { mob: mob.tenant_crab, count: 4, center: { x: 543, z: 1704 }, radius: 9 }
   - { mob: mob.tenant_crab, count: 5, center: { x: 132, z: 1944 }, radius: 9 }
   - { mob: mob.bucket_crab, count: 4, center: { x: 234, z: 1708 }, radius: 9 }
   # Where one stood alone: small groups between the others, and between the Bludice and the first dunes the crabs of Slaniska, for whoever comes from there.
@@ -1011,6 +1012,7 @@ npcs:
       z: 1402,
       face: { x: 575, z: 1406 },
       when: { quest_done: quest.last_row },
+      role_key: npc.sleepless_kaspar.role_home,
     }
 # M4.5: named areas (area banner, map labels, compass town marker; docs/milestones/M4.5.md §5.3).
 # Rectangles x/z = north-west corner (x east, z south). The FIRST area containing a point wins,
@@ -1544,3 +1546,12 @@ lamps:
     use_radius_m: 3
     burn_s: 60
     quiets: { mob: mob.landlord, skill: skill.landlord_lamp }
+    # As much as one lit lamp of „Velká voda“, by the own level of the helper; he comes once a tide, so nobody earns it twice in one.
+    thanks:
+      {
+        xp_share: 0.025,
+        min_xp: 30,
+        sp_per_xp: 0.08,
+        within_s: 120,
+        notice_key: lamp.dvorek_lamps.thanks,
+      }

@@ -31,6 +31,7 @@ a odpoví `gm_result`. Hráč s rolí `player` panel nevidí a jeho příkaz by 
 | Výběr předmětu (M4.13) | `admin/item-picker-model.ts` – čisté: `PICKER_CATEGORIES`, `pickerCategoryOf`, `pickerItems`, `matchesQuery`, `pickerView`, `parseItemQty`, `pickerIndexAfterKey`                                                                                                                                                                                                                                                                                                                 |
 | Katalog                | `admin/admin-catalog.ts` – `bakedAdminCatalog()` z `__ADMIN_CATALOG__` (`adminCatalogOf(bundle)` ve `vite.config.ts`: invaze `{id, nameKey, zone}`, `xpBoostMaxFactor`, od M4.12 `mutePresetsMinutes` a `banPresetsDays`, od kola 2 `maintenancePresetsMinutes` z `content/moderation.yaml` `gm`), `TEST_ADMIN_CATALOG`                                                                                                                                                           |
 | Panel                  | `ui/admin/admin-menu.ts` – `createAdminMenu` (překryv, karty, fronta příkazů, výsledky, karta hráče, schránka), `ui/admin/admin-dialogs.ts` (umlčet, zakázat hru, zrušit zákaz, odpojit, dát předmět), `ui/admin/admin-dom.ts` (tlačítka `.admin-btn`, pole, řádky formulářů, volby), `ui/admin/item-picker.ts` a `item-picker.css` (M4.13, výběr předmětu), `ui/admin/admin.css`; jen pro testy `ui/admin/test-dom.ts` (malý falešný DOM, klientské testy běží v node bez jsdom) |
+| Přehled úkolů          | `admin/quest-overview.ts` – čisté: `overviewOf` (skupiny a oddíly), `filterOverview`, `levelBands`, `rowAfterKey`, `overviewState` (stav vlastní postavy a proč ne), `overviewGoals`; `ui/admin/quests-panel.ts` (místo karty, první pohled ji stáhne), `ui/admin/quests-tab.ts` a `quests-tab.css` (karta, vlastní chunk), `quests/own-log.ts` (vlastní deník pro toho, komu ho `app.ts` nedává)                                                                                 |
 | Klávesa                | `input/admin-keys.ts` – `adminKeyAction`, `bindAdminKeys` (akce `admin_menu`, výchozí `F10`)                                                                                                                                                                                                                                                                                                                                                                                      |
 | Napojení               | `app.ts` (`createAdminMenu` při vstupu do světa, `chat.controller.onStatus` → `setRole`, `onRoom` → `setRoom`, `onServerNotice` → `notice`, `toggleAdminMenu`, `staff`, `adminOpen`), `ui/game-menu.ts` (`admin`), `main.ts` (`bindAdminKeys`)                                                                                                                                                                                                                                    |
 
@@ -62,7 +63,7 @@ a odpoví `gm_result`. Hráč s rolí `player` panel nevidí a jeho příkaz by 
   `tabAfterKey`). Karta a její panel jsou provázané (`aria-controls`, `aria-labelledby`). Fokus po otevření nekreslí rámeček (`data-quiet-focus`),
   dokud správce nestiskne klávesu nebo neklikne; rámeček klávesnice je čárkovaný uvnitř karty,
   takže se neplete s aktivní kartou. Karty: **Hráči · Super režim (M4.15) · Zpětná vazba (odznak) ·
-  Oznámení · Události · Boti (M4.19) · Údržba**. `open(karta)` otevře okno rovnou na kartě (fokus dostane její záložka). Patička s větami o banu a auditu zmizela (klíče `help_ban`, `help_audit`
+  Oznámení · Události · Úkoly · Boti (M4.19) · Údržba**. `open(karta)` otevře okno rovnou na kartě (fokus dostane její záložka). Patička s větami o banu a auditu zmizela (klíče `help_ban`, `help_audit`
   smazány).
 - Jeden vlastní systém tlačítek `.admin-btn` (výchozí sekundární, `--primary` = hlavní odeslání
   formuláře, `--caution` (kolo 3, jantarová) = vratné sankce: Sankce…, Umlčet…, Odpojit…,
@@ -301,6 +302,30 @@ karty v daném otevření okna a znovu po úspěšném `announce`. Text oznámen
   `parseXpFactor`), „Nastavit“ (primární, `event_xp {factor}`, i Enter) a „Vypnout ruční násobek“
   (`event_xp {factor: null}`). Bez části `events` v obsahu se skupina nezobrazí.
 
+### Úkoly
+
+Přehled všech úkolů hry pro `gm` i `admin` (poznámka majitele 5fb5b4d0). **Jen čte:** žádný příkaz, žádná zpráva, server o ní neví. Prozrazuje celý příběh, proto nikam
+jinam než do tohohle panelu nepatří.
+
+- **Odkud:** katalog klienta `virtual:ronnage-quests` (tentýž chunk jako okno Úkoly) a vlastní deník `QuestLogStore`. Panel staví `app.ts`, které mu o úkolech nic nedává,
+  proto deník drží `quests/own-log.ts` (zapisuje `ui/quests/quests-ui.ts`, jeden na stránku, jako `npc/presence.ts`). Karta je vlastní chunk i se stylem a stáhne se až
+  s prvním pohledem na ni; když to nejde, řekne to a nabídne „Zkusit znovu“.
+- **Skupiny**, každý úkol právě v jedné: **Hlavní linie** (oddíl = kapitola, v pořadí příběhu), **Vedlejší** (otevře je jen úroveň; oddíl = kraj zadavatele podle
+  `regionOf`, kdo chodí, je „Na cestách“), **S podmínkou** (vedlejší úkol, který čeká na jiný úkol nebo patří jednomu povolání; oddíl = nejbližší úkol hlavní linie, po kterém se
+  otevře) a **Zakázky** (oddíl = tabule, s počtem na den a stropem úrovně). Mimo hlavní linii jdou oddíly i řádky podle úrovně.
+- **Řádek:** název, úroveň, zadavatel s místem, stav a pod ním důvod, proč to nejde. **Stránka** vpravo navíc shrnutí, co ho otevře, kroky a cíle (u rozdělaného s postupem),
+  odměna (zkušenosti, body dovedností, zlaťáky, věci; výběr ukazuje kusy **všech** povolání), co navazuje, a id úkolu pro CLI. Jméno jiného úkolu na stránce vede na jeho řádek,
+  i když ho filtr právě skrývá (filtr se pak zruší).
+- **Stav vlastní postavy** (`overviewState`): hotovo, k odevzdání, rozdělané, jde vzít, zatím ne, už ne (zakázka pod úrovní postavy), jiné povolání (nikdy), nezjištěno (deník je zavřený). Rozhodují
+  tytéž funkce jako na serveru (`questAvailability`, `contractAvailability`, `contractsOfDay`, `isReady`), důvody jen říkají nahlas, co v nich neprošlo. Test nad skutečným obsahem hlídá, že
+  „zatím ne“, „už ne“ i „jiné povolání“ má vždycky důvod.
+- **Hledání** bez diakritiky, sedět musí každé slovo, v názvu, id, jménech a místech lidí, cílech i odměnách. Výběr úrovně je po pěti. Čísla u skupin ukazují, co ve které
+  nechalo hledání a úroveň, ať je zvolená kterákoli.
+- **Plynulost:** všechny řádky se postaví jednou, filtr je jen skrývá a změna deníku jen přepíše stavy. Posun ani fokus se proto za běhu nehnou.
+- Otevře se na dalším kroku vlastního příběhu. Klávesy: ↑/↓, PageUp/PageDown, Home/End v seznamu, ↑/↓ i z hledání (fokus v něm zůstane), ←/→ mezi skupinami. Prsty mají všude
+  aspoň `--tap`. Fokus se po otevření do hledání nedává, na tabletu by vyskočila klávesnice.
+- Texty `content/i18n/cs.staff-quests.yaml`, povinné klíče `staff-quests-i18n-keys.ts`.
+
 ### Boti (M4.19)
 
 Boti serveru ([bots.md](bots.md), [M4.19.md](../milestones/M4.19.md) §4): `gm` se dívá (ovládání je vypnuté), mění jen `admin`.
@@ -387,6 +412,8 @@ tlačítko vypnuté, stav údržby a násobku), `ui.admin.pick.*` (seznam předm
   minut na `inS`, minuty umlčení, násobek, text oznámení, klíč hledání, invaze, fronta
   s odstupem 550 ms a slučováním čtecích dotazů, párování výsledků s předáním příkazu, „čeká“ jen
   u měnících příkazů, pravidlo rolí, tiché příkazy, klíč trvalého zákazu).
+- `admin/quest-overview.test.ts` (skupiny, co na co čeká, filtr, úrovně, klávesy, stavy a důvody; nad skutečným obsahem je každý úkol právě jednou),
+  `ui/admin/quests-tab.test.ts` (řádky, filtr, klávesy, odkaz na jiný úkol, změna deníku), `ui/admin/quests-panel.test.ts` (stažení s prvním pohledem, neúspěch a nový pokus).
 - `admin/item-picker-model.test.ts` (M4.13: kategorie, pořadí, hledání bez diakritiky, počty
   u kategorií, počet podle stohu, klávesy; nad skutečným katalogem z `content/dist` je každý předmět
   právě v jedné kategorii a „hul“ najde hole).

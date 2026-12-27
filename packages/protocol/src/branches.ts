@@ -24,7 +24,7 @@ const Rank = z.number().int().min(1).max(BRANCH_WIRE_LIMITS.maxRanks);
 export const BranchChooseSchema = z.strictObject({ answer: AnswerSchema });
 export type BranchChooseMessage = z.output<typeof BranchChooseSchema>;
 
-/** C->S `branch_learn {rank}`: the next button for its price in skill points; `rank` = the one the player saw the price of. Anywhere. */
+/** C->S `branch_learn {rank}`: the next button for its price in skill points; `rank` = the one the player saw the price of. Only in an open talk with whoever teaches it (`npc.answers`). */
 export const BranchLearnSchema = z.strictObject({ rank: Rank.min(2) });
 export type BranchLearnMessage = z.output<typeof BranchLearnSchema>;
 
@@ -64,6 +64,8 @@ export const BRANCH_REJECT_REASONS = {
   no_candle: { i18nKey: 'error.branch_no_candle' },
   /** `learn`: no answer yet. */
   no_answer: { i18nKey: 'error.branch_no_answer' },
+  /** `learn`: talks with nobody who teaches it, or stands too far from them. */
+  no_teacher: { i18nKey: 'error.branch_no_teacher' },
   /** `learn`: this rank is known already, or it is not the next one. */
   not_next: { i18nKey: 'error.branch_not_next' },
   /** `learn`: not enough skill points. */

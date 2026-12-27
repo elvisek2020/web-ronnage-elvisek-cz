@@ -62,8 +62,12 @@ describe('what clothes that belong together add (R2.4)', () => {
       { slot: 'equip:feet', itemId: 'item.boots' },
       { slot: 'bag:0', itemId: 'item.gloves' },
     ];
-    expect(gearBonusOf(worn, catalog, [set])).toEqual({ ...ZERO_GEAR, pdef: 30, maxHp: 20 });
-    expect(gearBonusOf(worn, catalog, undefined)).toEqual({ ...ZERO_GEAR, pdef: 30 });
+    expect(gearBonusOf(worn, catalog, [set], undefined)).toEqual({
+      ...ZERO_GEAR,
+      pdef: 30,
+      maxHp: 20,
+    });
+    expect(gearBonusOf(worn, catalog, undefined, undefined)).toEqual({ ...ZERO_GEAR, pdef: 30 });
   });
 
   it('a line of a class needs more pieces than everybody can wear, or nobody could say whose it is', () => {

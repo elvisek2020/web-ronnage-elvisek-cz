@@ -19,6 +19,7 @@ error.branch_not_tried: x
 error.branch_same_answer: x
 error.branch_no_candle: x
 error.branch_no_answer: x
+error.branch_no_teacher: x
 error.branch_not_next: x
 error.branch_no_sp: x
 error.branch_db_error: x

@@ -32,6 +32,7 @@ export const ANSWERS_ERRORS = {
   same_answer: 'same_answer',
   no_candle: 'no_candle',
   no_answer: 'no_answer',
+  no_teacher: 'no_teacher',
   not_next: 'not_next',
   no_sp: 'no_sp',
 } as const;

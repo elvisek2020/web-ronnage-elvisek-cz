@@ -92,6 +92,11 @@ export interface PlayerStateView {
    * the server does not say.
    */
   readonly ride?: boolean;
+  /**
+   * V3 (ADR 0097, additive in v11, LAST field of the Schema after `ride`): the steps of the seven buckles as `encodeBuckles` text (buckles.ts). Absent
+   * or '' = none.
+   */
+  readonly buckles?: string;
 }
 
 /**

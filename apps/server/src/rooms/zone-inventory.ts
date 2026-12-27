@@ -45,12 +45,14 @@ import {
   inventorySnapshotOf,
   LOOT_COMMANDS,
   LOOT_ERRORS,
+  PendingMutation,
   type ReloadPayload,
   type SimEvents,
   type Simulation,
   type TickReport,
   useCooldownLeftMs,
 } from '@ronnage/sim';
+import { freeRowsOf, LedgerBudget } from '../inventory/ledger-budget';
 import type { InventoryApplyResult, InventoryRepository, LedgerReason } from '../inventory/types';
 import { type Logger, loggableError } from '../logger';
 import type { ServerMetrics } from '../metrics';
@@ -78,6 +80,8 @@ export interface ZoneInventoryDeps {
   readonly log: Logger;
   readonly sim: Simulation;
   readonly state: ZoneState;
+  /** Wall clock (epoch ms). */
+  readonly now: () => number;
 }
 
 /** The narrow room surface `ZoneInventory` uses. */
@@ -86,6 +90,8 @@ export interface ZoneInventoryHost {
   ownerOf(entity: EntityId): InventoryOwner | undefined;
   /** M4.19: also of a bot that already left the zone. */
   isBotCharacter(characterId: string): boolean;
+  /** Account of the player who controls the entity; undefined = nobody any more. */
+  accountOf(entity: EntityId): string | undefined;
 }
 
 /** Outcome of a GM grant (`/gm give`, M5.md §6.6) once the sim and the DB decided. */
@@ -203,7 +209,7 @@ export class ZoneInventory {
   private readonly reloads = new Map<Command, PendingReload>();
   /** Characters whose reload is queued or loading (one at a time). */
   private readonly reloading = new Set<string>();
-  /** Entities whose reload was refused with `busy`: retried after their pending mutation ends. */
+  /** Entities whose reload was refused with `busy`: retried once no mutation of theirs is pending any more. */
   private readonly reloadAfterMutation = new Map<EntityId, string>();
   /**
    * Latest revision the DB committed per character (review correctness-1): a character that left
@@ -215,12 +221,16 @@ export class ZoneInventory {
   private readonly grants = new Map<Command, PendingGrant>();
   /** Accepted GM grants waiting for the commit of the mutation carrying their `sourceRef`. */
   private readonly grantsByRef = new Map<string, (outcome: GrantOutcome) => void>();
+  /** Rows of putting on and taking off, by account: stays when the character leaves, so leaving gives nobody a fresh one. */
+  private readonly ledgerBudget: LedgerBudget;
   private disposed = false;
 
   constructor(
     private readonly deps: ZoneInventoryDeps,
     private readonly host: ZoneInventoryHost,
-  ) {}
+  ) {
+    this.ledgerBudget = new LedgerBudget(deps.now);
+  }
 
   /** Subscribes to the sim events (call after the room's own `presence.player_entered` handler). */
   subscribe(): void {
@@ -453,9 +463,15 @@ export class ZoneInventory {
   }
 
   private onMutationRequested(mutation: InventoryMutation): void {
-    const { characterId } = mutation;
+    const { characterId, entity } = mutation;
+    const hasRows = this.ledgerBudget.take(
+      this.host.accountOf(entity) ?? characterId,
+      freeRowsOf(mutation),
+    );
     this.chain(characterId, async () => {
-      const result = await this.apply(mutation);
+      const result: InventoryApplyResult = hasRows
+        ? await this.apply(mutation)
+        : { ok: false, reason: 'too_fast' };
       const payload: CommitPayload = result.ok
         ? {
             mutationId: mutation.mutationId,
@@ -514,6 +530,8 @@ export class ZoneInventory {
         ...(mutation.quest ? { quest: mutation.quest } : {}),
         // R3: the answer this candle is for.
         ...(mutation.answer !== undefined ? { answer: mutation.answer } : {}),
+        // V3 (ADR 0097): the step of a buckle that gold and grains pay.
+        ...(mutation.buckle ? { buckle: mutation.buckle } : {}),
         // M6.5 (ADR 0083): the one chest that takes part.
         ...(mutation.chest
           ? {
@@ -601,24 +619,26 @@ export class ZoneInventory {
       this.resyncCurrent(entity, characterId, this.committedRevisions.get(characterId));
     } else if (
       reason === 'conflict' ||
-      (reason === 'db_error' && (mutation.quest || mutation.answer !== undefined))
+      (reason === 'db_error' &&
+        (mutation.quest || mutation.answer !== undefined || mutation.buckle))
     ) {
-      // M6.1 (ADR 0051): a hand-in without an answer may be in the DB: read the bag with the log. R3: so may a burned candle.
+      // M6.1 (ADR 0051): a hand-in without an answer may be in the DB: read the bag with the log. R3: so may a burned candle, V3: or a step of a buckle.
       this.reload(entity, mutation.characterId);
     } else {
       this.retryReload(entity);
     }
     // Loot failures reach the picker as `loot.pickup_failed`, GM grants as `gm_result`, chests as `chest_rejected` (and what
     // else a lost answer of theirs needs is asked for by the module: features/chest).
-    // R3: a candle has its own refusal (`branch_rejected`).
+    // R3: a candle has its own refusal (`branch_rejected`), V3: a buckle too (`buckle_rejected`).
     if (!PLAYER_ACTIONS.has(mutation.reason) || mutation.answer !== undefined) return;
     const owner = this.host.ownerOf(entity);
     if (!owner) return;
-    this.deps.metrics.inventoryRejected.inc({ action: mutation.reason, reason: 'failed' });
+    const told = reason === 'too_fast' ? reason : 'failed';
+    this.deps.metrics.inventoryRejected.inc({ action: mutation.reason, reason: told });
     owner.client.send('inventory_rejected', {
       action: mutation.reason as InventoryAction,
-      reason: 'failed',
-      i18nKey: INVENTORY_REJECT_REASONS.failed.i18nKey,
+      reason: told,
+      i18nKey: INVENTORY_REJECT_REASONS[told].i18nKey,
     });
   }
 
@@ -649,6 +669,7 @@ export class ZoneInventory {
             revision: snapshot.revision,
             currency: snapshot.currency,
             items: snapshot.items.map((item) => ({ ...item })),
+            ...(snapshot.buckles && { buckles: snapshot.buckles }),
           },
         },
       };
@@ -663,8 +684,11 @@ export class ZoneInventory {
     this.reloads.delete(command);
     this.reloading.delete(pending.characterId);
     if (reason === 'busy') {
-      // A mutation is pending again: reload once it ends (committed or failed).
+      // A mutation is pending again: reload once it ends (committed or failed). V3: it may have ended in this very step, and
+      // its own conflict asked for nothing while this reload was still under way; then nobody else would ever ask.
       this.reloadAfterMutation.set(pending.entity, pending.characterId);
+      if (!this.deps.sim.world.has(pending.entity, PendingMutation))
+        this.retryReload(pending.entity);
     } else if (reason !== null) {
       this.deps.log.info({ ...pending, reason }, 'inventory reload refused');
     }

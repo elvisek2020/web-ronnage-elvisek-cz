@@ -82,6 +82,7 @@ export const npcFeature = defineClientFeature({
       onNear: near.on,
       talk: (npcId, options) => controller.talk(npcId, options),
       registerView: talk.registerView,
+      registerTab: talk.registerTab,
       showView: talk.showView,
       viewRefused: () => controller.guestRefused(),
       close: () => controller.close(),

@@ -9,7 +9,7 @@
  *   (`test/inventory-repository-cases.ts`, W3) run against both.
  * - `InventoryAdminRepository` adds the read-only operator CLI queries (Drizzle only, W3).
  */
-import type { CommitFailure, QuestCompletion } from '@ronnage/sim';
+import type { BuckleStep, CommitFailure, QuestCompletion } from '@ronnage/sim';
 import type { EquipSlot } from '@ronnage/content-schema';
 import type {
   ChestKind,
@@ -58,6 +58,11 @@ export interface InventoryMutationInput {
    * between the candle and the commit in the zone comes back with what was paid for.
    */
   answer?: CharacterAnswer;
+  /**
+   * V3 (ADR 0097), always with the reason `temper` and never without it: the step that gold and grains of `ops` pay. Its row of `character_buckle` is written
+   * in the same transaction, only when it is exactly the next step of that place (else `invalid_state`).
+   */
+  buckle?: BuckleStep;
   /** Copied to every ledger row (`source_ref`); the loot key when absent and `lootKey` is set. */
   sourceRef?: string;
   /**
@@ -95,7 +100,7 @@ export interface InventoryRepository {
    * instances and ledger rows (reason `starter_kit`), set `starter_kit_at = now()` and
    * `inventory_version + 1`. A character that already holds items still gets its kit (old
    * characters have none). An empty kit only sets `starter_kit_at`. Null when the character does
-   * not exist.
+   * not exist. V3: `buckles` = its steps, absent without any; read behind the same lock.
    */
   load(
     characterId: string,

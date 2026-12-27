@@ -22,12 +22,20 @@ export function clientRateLimitKey(req: Request): string {
 }
 
 /**
+ * Whose wrong passwords count together (login-attempts.ts): as above, but an IPv6 address by its /48. A line at home gets 256 or
+ * more networks of /64, so five attempts from each would use up what the e-mail has from everywhere and lock its owner out.
+ */
+export function clientLoginKey(req: Request): string {
+  return ipRateLimitKey(clientIp(req), 48);
+}
+
+/**
  * Rate-limit bucket of an address (ADR 0005): IPv4 as is; IPv4-mapped/compatible IPv6
  * (`::ffff:1.2.3.4`) as the IPv4 address; any other IPv6 address as its /64 prefix, because an end
  * user usually holds a whole /64 and could otherwise rotate through 2^64 fresh buckets. Anything
  * that is not an address (e.g. `unknown`) is returned unchanged.
  */
-export function ipRateLimitKey(ip: string): string {
+export function ipRateLimitKey(ip: string, ipv6Prefix: 48 | 64 = 64): string {
   if (isIPv4(ip)) return ip;
   const address = ip.split('%', 1)[0] ?? ip; // drop an IPv6 zone index (fe80::1%eth0)
   if (!isIPv6(address)) return ip;
@@ -42,9 +50,9 @@ export function ipRateLimitKey(ip: string): string {
     return `${hi >> 8}.${hi & 0xff}.${lo >> 8}.${lo & 0xff}`;
   }
   return `${groups
-    .slice(0, 4)
+    .slice(0, ipv6Prefix / 16)
     .map((g) => g.toString(16))
-    .join(':')}::/64`;
+    .join(':')}::/${ipv6Prefix}`;
 }
 
 /** Eight 16-bit groups of a valid IPv6 text address (with `::` and a trailing dotted IPv4). */

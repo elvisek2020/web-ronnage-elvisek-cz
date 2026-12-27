@@ -22,4 +22,6 @@ export const ITEMS_WITHOUT_ART: readonly string[] = [
     (name) => `shoal_${name}`,
   ),
   ...['focus', 'mace', 'shield', 'staff'].map((name) => `shoal_${name}`),
+  // V3: asleep, nobody can have one yet.
+  'glowing_grain',
 ];

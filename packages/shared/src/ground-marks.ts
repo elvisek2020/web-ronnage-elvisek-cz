@@ -40,6 +40,7 @@ function edgesAt(mark: PlacedMark, x: number, z: number, graceM: number): Edge[]
   const outward = away > 0 ? { x: dx / away, z: dz / away } : { x: sin, z: cos };
   switch (shape.kind) {
     case 'circle':
+    case 'flood':
       return [{ depth: shape.r - graceM - away, ...outward }];
     case 'ring':
       return [
@@ -68,14 +69,18 @@ function edgesAt(mark: PlacedMark, x: number, z: number, graceM: number): Edge[]
   }
 }
 
-/** Does the mark hit a centre at (x, z)? `graceM` = `balance.marks.grace_m`: what only touches the edge is not hit. */
+/**
+ * Does the shape hold a centre at (x, z)? `graceM` = `balance.marks.grace_m`: what only touches the edge is not hit. Whom a flood hits also
+ * depends on the crusts: `strikesAt` (crusts.ts).
+ */
 export function insideMark(mark: PlacedMark, x: number, z: number, graceM: number): boolean {
   return edgesAt(mark, x, z, graceM).every(({ depth }) => depth >= 0);
 }
 
 /**
  * Longest way out of the shape on open ground (m), from its worst point. `nearM` = `ground.near_m` (R2.4): its origin lies so far
- * from the player at most, so the way into the middle of a ring is never longer than that.
+ * from the player at most, so the way into the middle of a ring is never longer than that. V1: out of a flood leads the way to a crust, `nearM` =
+ * `balance.marks.crusts.clods.near_m`: where none lies nearer, a clod falls.
  */
 export function worstWayOutM(shape: MarkShape, graceM: number, nearM?: number): number {
   const deepest = () => {
@@ -86,6 +91,8 @@ export function worstWayOutM(shape: MarkShape, graceM: number, nearM?: number): 
         const half = (shape.r - shape.inner) / 2;
         return nearM === undefined ? half : Math.min(half, nearM - shape.inner);
       }
+      case 'flood':
+        return nearM ?? shape.r;
       case 'cone': {
         // Radius of the largest circle that fits in.
         const s = Math.sin((shape.deg * Math.PI) / 360);
@@ -152,9 +159,9 @@ const STRAIGHT_CM = Math.round(MAP_CELL_SIZE_M * 100);
 const DIAGONAL_CM = Math.ceil(MAP_CELL_SIZE_M * Math.SQRT2 * 100);
 
 /** Round corners: cell by cell around what is closed, nearest first, never through the corner of a closed cell. */
-function wayAround(
+export function wayAround(
   from: { x: number; z: number },
-  { walkable, maxM }: WayOutOptions,
+  { walkable, maxM }: Pick<WayOutOptions, 'maxM' | 'walkable'>,
   isOut: (x: number, z: number) => boolean,
 ): WayOut | null {
   const size = MAP_CELL_SIZE_M;

@@ -9,6 +9,7 @@ import type { HotbarRepository } from '../../characters/hotbars';
 import type { QuestRepository } from '../../characters/quests';
 import type { EventRepository } from '../../events/types';
 import type { InventoryRepository } from '../../inventory/types';
+import type { ModerationRepository } from '../../moderation/types';
 import type { QuestXpMarks } from '../quest-xp-marks';
 import type { ZoneInventory } from '../zone-inventory';
 import type { SocialEvents } from '../zone-social';
@@ -25,6 +26,9 @@ export const EVENT_STORE = serviceToken<EventRepository>('store.events');
 export const DISCOVERY_STORE = serviceToken<DiscoveryRepository>('store.discoveries');
 export const QUEST_STORE = serviceToken<QuestRepository>('store.quests');
 export const HOTBAR_STORE = serviceToken<HotbarRepository>('store.hotbars');
+/** V1: whether an account belongs to the staff now, read from the database; without it nobody does. */
+export const MODERATION_STORE =
+  serviceToken<Pick<ModerationRepository, 'staffStatusOf'>>('store.moderation');
 
 /** Config EVENTS_POLL_INTERVAL_S and EVENTS_SCHEDULE_ENABLED. */
 export const EVENTS_SETTINGS = serviceToken<{

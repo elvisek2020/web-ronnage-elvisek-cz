@@ -17,6 +17,7 @@ import { questWorld, type QuestWorld } from '../../testing/quest-world';
 import { seaByHand } from '../../testing/sea';
 import { lampsIn } from '../lamps';
 import { Player } from '../presence';
+import { progressOf } from '../progression';
 import { applyDamage } from '../vitals';
 import { isUsingQuestObject, questLogOf, QUESTS_COMMANDS } from './index';
 
@@ -64,6 +65,10 @@ function change(content: ContentBundle): ContentBundle {
               { x: 26, z: 60 },
             ],
             quiets: { mob: 'mob.test_far', skill: 'skill.test_jab' },
+            thanks: {
+              ...{ xp_share: 0.02, min_xp: 7, sp_per_xp: 1, within_s: 10 },
+              notice_key: 'lamp.test.thanks',
+            },
           },
         ],
       },
@@ -83,6 +88,8 @@ const use = (world: QuestWorld, entity: EntityId, objectId: string = TEST_QUEST_
   world.run(QUESTS_COMMANDS.use, entity, { objectId });
 const ends = (world: QuestWorld) =>
   world.log.flatMap((e) => (e.type === 'quests.use_ended' ? [e.payload.reason] : []));
+const xpOf = ({ sim }: QuestWorld, entity: EntityId) =>
+  progressOf(sim.world, sim.content, entity)!.xp;
 const pointsOf = (world: QuestWorld, entity: EntityId, questId: string) =>
   questLogOf(world.sim.world, entity)?.active.get(questId)?.points;
 
@@ -183,5 +190,51 @@ describe('a lamp', () => {
     const bot = world.spawn('bot', { x: 26, z: 61 });
     world.sim.world.add(bot, Player, { ...world.sim.world.require(bot, Player), bot: true });
     expect(use(world, bot, LAMPS)).toEqual({ ok: false, reason: 'not_needed' });
+  });
+
+  it('is worth a little thanks once the creature it quiets is beaten, only to whoever has no part in that', () => {
+    const { world } = shore(TEST_TIDE_MS.flood);
+    const { sim } = world;
+    const hero = world.spawn('hero', { x: 58, z: 58 });
+    const helper = world.spawn('helper', { x: 20, z: 61 });
+    const other = world.spawn('other', { x: 26, z: 61 });
+    const start = xpOf(world, helper);
+    /** Everybody named lights the lamp he stands at. */
+    const light = (...who: EntityId[]) => {
+      for (const one of who) expect(use(world, one, LAMPS)).toEqual({ ok: true });
+      runTicks(sim, DONE);
+    };
+    /** Who is thanked when `hero` beats one more. */
+    const beaten = (others: Parameters<QuestWorld['kill']>[1] = []) => {
+      world.log.length = 0;
+      world.kill(hero, others);
+      runTicks(sim, 1);
+      return world.log.flatMap((e) => (e.type === 'quests.lamps_thanked' ? [e.payload] : []));
+    };
+    expect(beaten()).toEqual([]);
+    // One lamp of two quiets nobody.
+    light(helper);
+    expect(beaten()).toEqual([]);
+    expect(xpOf(world, helper)).toBe(start);
+    // Each of them lit one, both burned at once.
+    runTicks(sim, 60);
+    light(helper, other);
+    const { xp_share, sp_per_xp } = sim.content.zones[WORLD_TEST_ZONE_ID]!.lamps![0]!.thanks!;
+    const xp = Math.max(7, Math.round(sim.content.balance.progression.xp_to_next[0]! * xp_share));
+    const thanks = { noticeKey: 'lamp.test.thanks', xp, sp: Math.round(xp * sp_per_xp) };
+    expect(beaten()).toEqual([
+      { entity: helper, ...thanks },
+      { entity: other, ...thanks },
+    ]);
+    expect(xpOf(world, helper)).toBe(start + xp);
+    // For the next one the lamps have to be lit again.
+    expect(beaten()).toEqual([]);
+    // Too long ago, and whoever has a part in the kill.
+    runTicks(sim, 60);
+    light(helper, other);
+    runTicks(sim, 101);
+    expect(beaten()).toEqual([]);
+    light(helper, other);
+    expect(beaten([{ entity: other, damage: 500 }]).map(({ entity }) => entity)).toEqual([helper]);
   });
 });

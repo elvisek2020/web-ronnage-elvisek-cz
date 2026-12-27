@@ -2,11 +2,12 @@
  * P1.0 (ADR 0095): what the module `tide` says reaches the owner and the state, and a find of the ebb is stored, told and restored with its day. The
  * simulation is told by hand: its rules are the work of the next step.
  */
-import type { ContentBundle } from '@ronnage/content-schema';
+import type { ContentBundle, ZoneLamps } from '@ronnage/content-schema';
 import {
   type FindFoundMessage,
   playerKey,
   type SelfMessage,
+  type SystemMessage,
   type TideCarryMessage,
 } from '@ronnage/protocol';
 import { addFind, findsOf, type Simulation, TideRide, TideWait } from '@ronnage/sim';
@@ -34,9 +35,19 @@ const FINDS = {
   shelf: { x: 20, z: 20 },
 };
 
+const LAMPS: ZoneLamps = {
+  ...{ id: 'pair', name_key: 'lamp.pair.name', points: [{ x: 60, z: 60 }] },
+  ...{ use_s: 2, use_radius_m: 3, burn_s: 5 },
+  quiets: { mob: 'mob.nobody', skill: 'skill.nothing' },
+};
+
 function shoals(): ContentBundle {
   const content = zoneContent(WALLED_ZONE, { maps: [WALLED_MAP] });
-  return withTestTide(content, ZONE_ID, undefined, { ...TEST_TIDE, finds: FINDS });
+  const tidal = withTestTide(content, ZONE_ID, undefined, { ...TEST_TIDE, finds: FINDS });
+  return {
+    ...tidal,
+    zones: { ...tidal.zones, [ZONE_ID]: { ...tidal.zones[ZONE_ID]!, lamps: [LAMPS] } },
+  };
 }
 
 let harness: RoomHarness;
@@ -112,4 +123,18 @@ it('a find is stored first, then told; it comes back with its day and never as a
     lastDay: '2026-01-07',
   });
   await again.room.leave();
+});
+
+it('whoever only lit the lamps hears the thanks, nobody else', async () => {
+  const at = { zoneId: ZONE_ID, x: 60, z: 60 };
+  const helper = await joinAs(harness, harness.characters.add({ name: 'Svítící', ...at }));
+  const other = await joinAs(harness, harness.characters.add({ name: 'Kolemjdoucí', ...at }));
+  const { entityId: entity } = await helper.log.next<SelfMessage>('self');
+  await other.log.next('self');
+  const thanks = { entity, noticeKey: 'lamp.pair.thanks', xp: 30, sp: 2 };
+  simOf(helper).bus.emit('quests.lamps_thanked', thanks);
+  const heard = ({ log }: Player) =>
+    log.all<SystemMessage>('system_msg').filter(({ i18nKey }) => i18nKey === thanks.noticeKey);
+  await eventually(() => expect(heard(helper)).toEqual([{ i18nKey: thanks.noticeKey }]));
+  expect(heard(other)).toEqual([]);
 });

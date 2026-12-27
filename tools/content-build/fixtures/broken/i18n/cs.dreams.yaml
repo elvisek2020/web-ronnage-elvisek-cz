@@ -1,0 +1,6 @@
+# A copy of the required keys of content/i18n/cs.dreams.yaml.
+error.encounter_unknown.warm_ground: Tady se nikomu nic nezdá.
+error.encounter_in_combat.warm_ground: Uprostřed boje se žádný sen neozve. Počkej, až boj utichne.
+error.encounter_too_far.warm_ground: Postav se blíž k teplé zemi.
+error.encounter_not_needed.warm_ground: Zem jen tiše hřeje. Teď od tebe nic nechce.
+error.encounter_busy.warm_ground: Zdá se tu právě jiným. Zkus to za chvilku.

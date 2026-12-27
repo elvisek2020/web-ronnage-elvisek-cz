@@ -105,3 +105,9 @@ Rozhodnutí uživatele „ban ať můžou dávat i GM“, zapsané v ADR
   hry neplatí.
 - `/gm ban` v chatu není: ban jde jen přes dialog panelu „Správa hry“ s potvrzením a povinným
   důvodem. CLI `moderation ban|unban` zůstává beze změny; role dál mění jen CLI.
+
+## Dodatek 27. 12. 2026: umlčení mezi `onAuth` a `onJoin`
+
+Kdo si místo v zóně zamluvil těsně před umlčením (Colyseus ho drží 15 s) a použil ho až po něm, přinesl si profil bez umlčení a psal dál až do dalšího
+pollu (nález prava-1). Místnost si proto pamatuje poslední umlčení a jeho zrušení ze hry i s časem (`muteNews`, 10 minut) a po každém `self` jím opraví profil, který
+je starší, stejně jako to u banu dělá `bannedSince`. Poll, který mezitím přečetl databázi, poznámku přepíše: změna z CLI má pravdu.

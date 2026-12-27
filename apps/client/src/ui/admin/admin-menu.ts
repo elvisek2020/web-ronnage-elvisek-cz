@@ -4,7 +4,7 @@
  * (gm, admin; role from `chat_status`). A modal overlay (Esc, the close button, the scrim or `F10`
  * close it) with a fixed height (only the tab body scrolls); the header holds the title, the result
  * line of the last command (one line, never a row of its own) and „Zavřít“; the focus starts on the
- * first tab (←/→ switch tabs). Seven tabs:
+ * first tab (←/→ switch tabs). Eight tabs:
  * - Hráči: `who` on open and „Obnovit“ (never polled) → the `gm_who` table; every row's actions
  *   stay on ONE line: „Sankce…“ (opens the chooser with mute/unmute, kick, ban by the rank rule) |
  *   teleport, summon, „Dát předmět…“ (always last, at the right edge). The lookup (`player_lookup` →
@@ -18,6 +18,7 @@
  *   context (zone and area by name), the technical details folded; the new count is the tab badge;
  * - Oznámení: `announce {text}`;
  * - Události: invasions from `__ADMIN_CATALOG__` (start; stop on the heading row), XP factor;
+ * - Úkoly (`quests-panel.ts`, `quests-tab.ts`): every quest of the client's own catalog, read only, no command;
  * - Boti (M4.19, `bots-tab.ts`): `bots_watch` while the tab is on screen (or a load test runs) → `gm_bots`;
  * - Údržba (admin only; a gm sees why): `maintenance_announce {inS, reason?}` / `maintenance_cancel`.
  * Round 2 (docs/milestones/M4.12.md §16): Oznámení and Údržba show their history
@@ -172,6 +173,7 @@ import {
   withUnit,
 } from './admin-dom';
 import { createBotsTab } from './bots-tab';
+import { createQuestsPanel } from './quests-panel';
 import { createSuperSwitches } from './super-switches';
 import { createSuperTab } from './super-tab';
 
@@ -793,6 +795,7 @@ const TAB_LABELS: Record<AdminTab, string> = {
   bugs: 'ui.admin.bugs.tab',
   announce: 'ui.admin.tab_announce',
   events: 'ui.admin.tab_events',
+  quests: 'ui.admin.tab_quests',
   bots: 'ui.admin.tab_bots',
   maintenance: 'ui.admin.tab_maintenance',
 };
@@ -2078,6 +2081,9 @@ function buildPanel(context: PanelContext): PanelView {
     });
   };
 
+  // --- quests -------------------------------------------------------------------------------
+  const questsPanel = createQuestsPanel({ t, items: options.items });
+
   // --- tabs ---------------------------------------------------------------------------------
   const panels: Record<AdminTab, HTMLElement> = {
     players: playersPanel,
@@ -2085,6 +2091,7 @@ function buildPanel(context: PanelContext): PanelView {
     bugs: bugsPanel,
     announce: announcePanel,
     events: eventsPanel,
+    quests: questsPanel.element,
     bots: botsTab.element,
     maintenance: maintenancePanel,
   };
@@ -2150,6 +2157,7 @@ function buildPanel(context: PanelContext): PanelView {
     }
     // Round 2: an answer belongs to the tab it came from.
     if (changed) clearResult();
+    if (id === 'quests') questsPanel.show();
     actions.tabShown(id);
   };
 
@@ -2205,7 +2213,10 @@ function buildPanel(context: PanelContext): PanelView {
       renderMaintenance();
       renderBots();
     },
-    dispose: stopResultTimer,
+    dispose() {
+      stopResultTimer();
+      questsPanel.dispose();
+    },
     focusReport(id) {
       bugRows.querySelector<HTMLElement>(`[data-report="${id}"]`)?.focus();
     },

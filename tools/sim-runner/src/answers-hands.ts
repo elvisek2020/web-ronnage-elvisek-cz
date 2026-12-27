@@ -3,7 +3,7 @@
  * answers-fight.ts). A form lies where the old button lay and is pressed under its id; where it stands in the order of urgency says `before`.
  */
 import type { AnswerNow } from '@ronnage/shared';
-import { changedPlaces, insideMark, shieldAmount } from '@ronnage/shared';
+import { changedPlaces, shieldAmount } from '@ronnage/shared';
 import {
   castingOf,
   effectiveCombatStats,
@@ -127,14 +127,15 @@ export function holdsMark(
   const now = clock.nowMs;
   const { x, z } = world.require(player, Position);
   const inside = hostileMarks(world)
-    .filter(({ place, fromMs }) => insideMark(place, x, z, 0) && now - fromMs >= ANSWER_MS)
+    .filter(({ hits, fromMs }) => hits(x, z) && now - fromMs >= ANSWER_MS)
     .map(({ id }) => ({
       id,
       landsMs: world.require(id, GroundMark).landsMs,
       blow: blowOf(sim, id, player),
     }));
   const [first] = inside;
-  if (!first) return false;
+  // V1: nobody waits for a flood off a crust, it goes on burning.
+  if (!first || world.require(first.id, GroundMark).glow) return false;
   const shield = world.get(player, Shield);
   const isBraced =
     shield?.holds !== undefined &&

@@ -1,0 +1,18 @@
+# V1 (ADR 0096, docs/milestones/V1.md): the glow rises over the whole arena and stays as long as one crust carries. Whoever stands on none loses 18 %
+# at once and 4 % a second, 34 % in all. The warning is long enough for the way to a crust 6 m away (`balance.marks.crusts.clods.near_m`).
+id: skill.dream_glow
+name_key: skill.dream_glow.name
+desc_key: skill.dream_glow.desc
+icon: embers
+vfx: arcane
+level_required: 1
+mp_cost: 0
+cooldown_s: 0
+cast_time_s: 3.4
+range_m: 40
+target: enemy
+ground:
+  shape: { kind: flood, r: 30 }
+  at: self
+  glow: { hazard: ember, hp_pct_per_s: 0.04, s: 4, carries_s: 4 }
+effects: [{ kind: damage, school: magic, power: 0, scaling: 0, hp_share: 0.18 }]

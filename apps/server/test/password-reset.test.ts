@@ -116,6 +116,7 @@ function setup(overrides: Partial<PasswordResetServiceDeps> & { logger?: Logger 
   const service = createPasswordResetService({
     accounts,
     tokens,
+    passwordChanged: () => {},
     passwords: hasher,
     mailer,
     compose: testPasswordResetComposer,

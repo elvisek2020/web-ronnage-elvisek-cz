@@ -1,4 +1,4 @@
-import type { InstancedBufferGeometry, Mesh, ShaderMaterial } from 'three';
+import type { Color, InstancedBufferGeometry, Mesh, ShaderMaterial } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { TEST_ENCOUNTER, TEST_ENCOUNTERS } from '../../encounters/summit-fixture';
 import type { Air } from '../atmosphere/air';
@@ -177,6 +177,53 @@ describe('the stage of a private fight (R2.4)', () => {
     expect(meshes()).toHaveLength(quiet + 2);
     layer.leave();
     expect(meshes()).toHaveLength(quiet);
+    layer.dispose();
+  });
+});
+
+describe('V1: the warm ground', () => {
+  const DREAM = {
+    ...TEST_ENCOUNTERS[0]!,
+    object: { ...object, model: 'warm_ground' as const },
+  };
+
+  it('nothing of it is there until it calls, and in the fight its warmth has got up', () => {
+    const lights = nightLightSources().size;
+    const { layer, meshes, plate } = make();
+    layer.setEncounters([{ guide: DREAM, index: 2 }]);
+    pass(layer, 0.1, object);
+    expect(meshes()).toHaveLength(0);
+    expect(picksOf(layer)).toEqual([]);
+    expect(plate()).toBe(0);
+    layer.setBowl(TEST_ENCOUNTER, 'calling', true);
+    pass(layer, 0.1, object);
+    // The hem waits without a flame, as round the bowl.
+    expect(meshes().map(({ name }) => name)).toEqual([
+      ...['warm-ground', 'warm-ground:smoke', 'encounters:hem'],
+    ]);
+    expect(picksOf(layer)).toEqual([PICK_IDS.encounter.id(2)]);
+    expect(plate()).toBe(1);
+    // No light of its own.
+    expect(nightLightSources().size).toBe(lights);
+    layer.setBowl(TEST_ENCOUNTER, 'empty', false);
+    pass(layer, 3, object);
+    expect(meshes().filter(({ name }) => name.startsWith('warm'))).toEqual([]);
+    layer.dispose();
+  });
+
+  it('its arena has the hem of a fire: turquoise is where one is safe', () => {
+    const { layer, meshes } = make();
+    const colorOf = (model: 'fire_bowl' | 'old_lamp' | 'warm_ground') => {
+      layer.setEncounters([{ guide: { ...DREAM, object: { ...object, model } }, index: 2 }]);
+      layer.setArena(TEST_ENCOUNTER);
+      pass(layer, 3, arena);
+      const hem = meshes().find(({ name }) => name === 'encounters:hem');
+      const { uniforms } = hem!.material as unknown as ShaderMaterial;
+      return (uniforms.uColor!.value as Color).getHexString();
+    };
+    const fire = colorOf('fire_bowl');
+    expect(colorOf('warm_ground')).toBe(fire);
+    expect(colorOf('old_lamp')).not.toBe(fire);
     layer.dispose();
   });
 });

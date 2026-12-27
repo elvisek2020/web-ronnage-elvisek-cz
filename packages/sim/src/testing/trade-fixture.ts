@@ -4,9 +4,16 @@
  * fake InventoryService and a character placed next to the trader. Internal to the sim package's
  * tests; never the real game content.
  */
-import type { Balance, ChestRules, ContentBundle, ZoneMap } from '@ronnage/content-schema';
+import type {
+  Balance,
+  BuckleRules,
+  ChestRules,
+  ContentBundle,
+  ZoneMap,
+} from '@ronnage/content-schema';
 import type { InventorySnapshot } from '@ronnage/shared';
 import type { Command, CommandResult, EmittedEvent, EntityId, Simulation } from '../core';
+import { bucklesModule } from '../modules/buckles';
 import { chestModule } from '../modules/chest';
 import { inventoryModule } from '../modules/inventory';
 import { Loot, lootModule } from '../modules/loot';
@@ -25,6 +32,7 @@ import {
   createWorldTestContent,
   testEffect,
   TEST_TRADER_ID,
+  withTestBuckles,
   withTestChests,
   withTestPeople,
   WORLD_TEST_CLASS_ID,
@@ -67,6 +75,8 @@ export interface TradeWorldOptions extends TestPeopleOptions {
   seed?: number;
   /** M6.5: `withTestChests` on the content and the module `chest`; overrides of `balance.chest`. */
   chests?: Partial<ChestRules>;
+  /** V3: `withTestBuckles` on the content and the module `buckles`; overrides of `balance.buckles`. */
+  buckles?: Partial<BuckleRules>;
   /** M6.5: the account of a character (its shared chest). */
   accountOf?: (characterId: string) => string;
   /** M6.1: adds the module `quests`. */
@@ -140,7 +150,8 @@ export function tradeContent(options: TradeWorldOptions = {}): ContentBundle {
     dialogues: copyOf(content.dialogues),
     shops: copyOf(content.shops),
   };
-  const kept = options.chests ? withTestChests(own, options.chests) : own;
+  const chests = options.chests ? withTestChests(own, options.chests) : own;
+  const kept = options.buckles ? withTestBuckles(chests, options.buckles) : chests;
   return options.tweak?.(kept) ?? kept;
 }
 
@@ -153,6 +164,7 @@ export function tradeWorld(options: TradeWorldOptions = {}): TradeWorld {
       npcModule,
       shopModule,
       ...(options.chests ? [chestModule] : []),
+      ...(options.buckles ? [bucklesModule] : []),
       // R2.3: `quests` stands on `events`.
       ...(options.quests ? [encountersModule, eventsModule, questsModule, answersModule] : []),
     ],

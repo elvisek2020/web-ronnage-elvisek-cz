@@ -19,6 +19,13 @@ export const ENCOUNTERS_SYSTEMS = {
 
 export interface EncounterStartPayload {
   id: string;
+  /**
+   * V1: the room has just read from the database that whoever asks belongs to the staff: he may wake an encounter that sleeps (`asleep`), without
+   * any quest. Set by server code only, `encounter_start` has no such field.
+   */
+  staff?: true;
+  /** How many characters of the same account fight or begin to now, absent = none. From the room: the simulation knows no accounts. */
+  siblings?: number;
 }
 export interface EncounterAwayPayload {
   entity: number;
@@ -42,6 +49,7 @@ export const ENCOUNTERS_ERRORS = {
   running: 'running',
   not_needed: 'not_needed',
   busy: 'busy',
+  account_busy: 'account_busy',
 } as const;
 export type EncountersError = (typeof ENCOUNTERS_ERRORS)[keyof typeof ENCOUNTERS_ERRORS];
 

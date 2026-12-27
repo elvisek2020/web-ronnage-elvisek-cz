@@ -6,7 +6,12 @@
 import { resolve } from 'node:path';
 import { checkContent } from '@ronnage/content-build';
 import { chainOf, type ContentBundle, type Invasion } from '@ronnage/content-schema';
-import { buyUnitPrice, eventRewardFor, type EventRewardAmounts } from '@ronnage/shared';
+import {
+  buyUnitPrice,
+  eventRewardFor,
+  lampThanksFor,
+  type EventRewardAmounts,
+} from '@ronnage/shared';
 import {
   contributionsOf,
   Dead,
@@ -211,6 +216,28 @@ describe.each(CHAINS.flatMap((one) => [WARDEN, MAGE].map((classId) => ({ classId
     });
   },
 );
+
+describe('what the lamps of Dvorek pay to whoever only lights them', () => {
+  it('as much as one step of the chain of the shoals at every level, once a tide', () => {
+    const [group] = content.zones[raid.zone]!.lamps!;
+    const { xp_to_next: xpToNext } = content.balance.progression;
+    const { lamps } = chainOf(content.events, 'event.high_water')!.steps;
+    for (const level of [...LEVELS, CAP]) {
+      const { xp, sp } = lampThanksFor(group!.thanks!, level, xpToNext);
+      const step = eventRewardFor(
+        lamps!.reward,
+        { level, classId: MAGE },
+        { xpToNext, items: content.items },
+      );
+      expect({ xp, sp }, `level ${level}`).toEqual({ xp: step.xp, sp: step.sp });
+    }
+    // The creature they quiet comes with a phase of the tide, so it is beaten once in each.
+    const homes = content.zones[raid.zone]!.spawns.filter(({ mob }) => mob === group!.quiets.mob);
+    expect(homes.map(({ count, phase }) => [count, phase])).toEqual([
+      [1, { from: 'flood', to: 'ebb' }],
+    ]);
+  });
+});
 
 describe('who is rewarded', () => {
   interface Fighter {

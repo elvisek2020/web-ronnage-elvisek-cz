@@ -72,6 +72,8 @@ ani drát o nich nevědí: jsou to obraz skupin `DIALOGUE_GROUPS` (`TAB_OF_GROUP
 | **Obchod**    | `2`     | stisk nebo klik obchod rovnou otevře; když na záložce rozhovor začne, je tu jedno velké „Otevřít obchod“. Víc obchodů u jednoho člověka = řádky |
 | **Zeptat se** | `3`     | otázky; odpověď stojí na listu i se svou otázkou, otázky zůstanou pod ní                                                                        |
 | **Úschova**   | `4`     | jen u deseti správců truhel (`NpcGuideEntry.chest`): stisk hned otevře [okno truhel](client-chest.md), jinak jedno velké „Otevřít truhly“       |
+| **Přezky**    | `5`     | V3, jen u kováře, který je kalí (`NpcGuideEntry.buckles`): kreslí ji jiná funkce, viz [client-buckles.md](client-buckles.md)                    |
+| **Odpověď**   | `5`     | R3, jen u toho, kdo tlačítka odpovědi učí (`NpcGuideEntry.answers`), a jen pro toho, kdo odpověděl, viz [client-answers.md](client-answers.md)  |
 | Odejít        | `Esc`   | konec; dokud je otevřená stránka úkolu, vede `Esc` o krok zpět a jeho klávesa stojí tam                                                         |
 
 - **Odznak** na „Úkoly“ = kolik věcí tu jde udělat teď (odevzdat a převzít). Šedé řádky se nepočítají a nejsou to tlačítka.
@@ -79,12 +81,14 @@ ani drát o nich nevědí: jsou to obraz skupin `DIALOGUE_GROUPS` (`TAB_OF_GROUP
 - **Prázdná záložka** drží své místo a je `aria-disabled` (nikdy `disabled`). Její klávesa nedělá nic, klik nebo ťuknutí řekne dole proč (`ui.npc.none.*`)
   a fokus nechá na řádku se světlem, takže `F` dál odpovídá.
   Vybraná záložka zůstane vybraná, i když z ní zmizí poslední úkol.
+- **Záložka jiné funkce (V3, `NPC_TALK.registerTab`, `TalkTabPart`):** server o ní v uzlu nic neposílá. Číslo má vždy `5` (`digitOfTab`), u jednoho člověka je nejvýš jedna, postaví se jen u lidí, které jmenuje `offers`, a rozhovor na ní nikdy nezačne. Když vrátí slova z `calls`, má světélko.
+  Dokud je vybraná, stojí `mount(…).element` místo listu a řádků; klávesy kromě čísel dostává první, `Enter` i za `F` a mezerník, `Esc` nejdřív zavře, co má uvnitř. Po odchodu na jinou záložku i s koncem rozhovoru přijde `destroy`.
 - **„Úschova“ u nikoho jiného není**, ani zašedlá: rozhovor ostatních lidí vypadá jako dřív a `4` v něm nedělá nic. Čísla patří záložkám napevno: hejtman Rostislav nemá
   obchod, `2` je u něj zašedlý „Obchod“ a truhly má na `4` jako každý správce. Když nemá ani úkol, rozhovor na „Úschově“ začne.
 - **Zpátky z truhel** se nechodí, stejně jako z obchodu: `Esc`, × i odchod ukončí celý rozhovor, další začne znovu pozdravem.
 - **Světlo:** jeden řádek svítí a nese klávesu akce `pickup` (`confirmKey`, bez přiřazené klávesy `Enter`). Začíná na prvním úkolu k odevzdání, u otázek na první, kterou
   hráč ještě nepoložil. Šipky, `Home` a `End` s ním hýbou, na šedý řádek nikdy nepřijde. Kde je světlo, tam je i fokus; dokud má fokus jiné tlačítko okna (`Tab`), řádek nesvítí.
-- **`1`–`4` platí v celém rozhovoru**, i nad stránkou úkolu a nad odpovědí: vrátí se k pozdravu (věta `.again`) a na svou záložku. Ostatní čísla nedělají nic a k liště akcí se nedostanou.
+- **`1`–`5` platí v celém rozhovoru**, i nad stránkou úkolu a nad odpovědí: vrátí se k pozdravu (věta `.again`) a na svou záložku. Ostatní čísla nedělají nic a k liště akcí se nedostanou.
 - **Stejný uzel znovu** (něco se změnilo) nechá záložku, světlo i otevřenou stránku. Odpověď na otázku, od které hráč mezitím odešel jinam, ho zpátky nepřetáhne.
   Otázka stisknutá dřív, než přišla odpověď na předchozí, se neodešle (`choose` vrátí `false`) a svůj text nad cizí odpověď nedá. „Obchod“ a „Úschova“
   stisknuté před odpovědí se otevřou hned s ní (`asked.door`), pokud hráč mezitím nešel jinam. Pozdrav (`.first`, `.again`, `.after`) není nikdy odpověď.

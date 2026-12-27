@@ -69,9 +69,30 @@ ani čelo, aby ji nikdo nečetl jako útok. Zazní jednou, se začátkem sesíl�
 - **Pruh souboje** říká slovy karty, co se zkouší („Zkouška u světla“, „Zůstanu u světla“) a jedno, co pomůže; kdo proti postavě stojí, má v rámečku cíle.
 - Po svíčce ukáže klient 10 s čekání i u lektvarů (`ItemCooldown` zná jen důvod `use`), server je přitom vydá. V boji odpovídat nejde, proto to nikomu nepřekáží.
 
-## Pruh v knize dovedností (R3.2)
+## Záložka „Odpověď“ u Alžběty
 
-`answers/learn.ts` a `ui/learn-strip.ts`: větev, tři tlačítka a **jedna** cena. Body dovedností bere z `progress`. Bez vlastní odpovědi není, v buildu bez `question` ani nevznikne. Po posledním řekne „Další až s vyšší úrovní.“
+Druhé a třetí tlačítko učí člověk (`NpcGuideEntry.answers`), v knize se nekupuje ([ADR 0093](../adr/0093-a-branch-is-a-changed-button.md), dodatek). Funkce `features/lessons` stojí zvlášť, protože `answers` musí být první a záložka patří až za rozhovor.
+
+| Soubor                           | Co dělá                                                                                                                        |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `answers/learn.ts`               | čisté: tři tlačítka vlastní odpovědi, body, jedna další cena (`lessonOf`, `isAffordable`, `becameEnough`)                      |
+| `answers/lesson-net.ts`          | jeden požadavek naráz, konec až zprávou `branch_state`, odmítnutím nebo po 8 s; čekání sdílí s přezkami (`net/one-request.ts`) |
+| `ui/answers/lesson-tab.{ts,css}` | záložka v rozhovoru                                                                                                            |
+| `features/lessons/feature.ts`    | záložka, odesílání, znamení nad hlavou, oznámení                                                                               |
+
+- **Nabízí ji** jen ten, kdo tlačítka učí, a jen tomu, kdo má **vlastní** odpověď. Klávesa je `5` jako u přezek, jeden člověk má nejvýš jednu takovou záložku (hlídá `content:check`).
+- U každého tlačítka stojí obrázek, jméno, čím bylo, co dělá, a „Umíš“, „Na řadě“ nebo „Později“ s cenou. Celý popis je pod myší nebo podrženým prstem.
+- **Jediné zlaté tlačítko** učí to další a řekne i proč to nejde (kolik bodů chybí, „Další až s vyšší úrovní.“). Nic se nepohne, dokud to neřekne server. Po odpovědi 250 ms nic nebere (`TalkTabHost.changed`), takže dvojité ťuknutí nekoupí dvě.
+- Odmítnutí učení řekne záložka, když je zavřená, oznámení. Odmítnutí u lampy (`choose`) jde vždy do oznámení.
+- **Znamení nad hlavou** (plamen s runou, `NpcLayer.setTeaches`) svítí jen tehdy, když body na další tlačítko stačí, a značka úkolu má vždy přednost. Totéž světélko má záložka (`TalkTabPart.calls`). Oznámení `ui.branch.learn.enough` přijde
+  jednou, ve chvíli, kdy body začnou stačit; kdo s nimi do světa přišel, ho nedostane.
+- **Slova nad tlačítky** (`npc_text.keeper_alzbeta.answer` a `answer_all`) nejsou uzly rozhovoru a nejsou namluvená.
+- **Místo pro další hodnosti (P6):** řádek má seznam kroků (`.an-button__steps`), dnes vždy jeden. Hodnost, která přidá pravidlo k tlačítku, které už postava má, je jeho druhý krok a jedna věta navíc pod popisem.
+  Vyzkoušeno s vymyšlenými slovy na 1373 × 922: tři řádky se dvěma kroky se vejdou bez posouvání.
+
+## Karta v knize dovedností (R3.2)
+
+`ui/learn-strip.ts` nad týmž `lessonOf`: větev, tři tlačítka, kdo naučí další a za kolik, bez tlačítka ke koupi. Body dovedností bere z `progress`. Bez vlastní odpovědi není, v buildu bez `question` ani nevznikne. Po posledním řekne „Další až s vyšší úrovní.“
 
 ## Stíny (R3.2)
 
@@ -90,9 +111,10 @@ Vlastní vzhled mají Opora, Naplno, Kruh světla, Půjčené světlo a Úder bl
 - `answers/moments.test.ts`, `branch-guide.test.ts`, `branch-store.test.ts`, `fights/shield.test.ts`, `skills/skill-state.test.ts` („ready again“), `ui/action-bar.test.ts`, `ui/art-icon.test.ts`,
   `features/skills/hud-source.test.ts`, `render/ground-marks/layer.test.ts` (světlo).
 - `ui/touch/bar-size.test.ts`: kulaté tlačítko na devíti stránkách a čtyřech velikostech rozhraní.
-- `answers/lamp.test.ts` (karta i pruh), `render/{second-shadow,lamp-stage}.test.ts`, `person-mob-figure.test.ts` (zrcadlo), `encounter-banner-model.test.ts`, záznam `client-trial` (celá zkouška, svíčka, učení).
+- `answers/learn.test.ts`, `answers/lesson-net.test.ts`, `ui/answers/lesson-tab.test.ts` (záložka ve skutečném okně rozhovoru nad falešným DOM), `render/npcs.test.ts` (znamení).
+- `answers/lamp.test.ts` (karta u lampy), `render/{second-shadow,lamp-stage}.test.ts`, `person-mob-figure.test.ts` (zrcadlo), `encounter-banner-model.test.ts`, záznam `client-trial` (celá zkouška, svíčka, učení v rozhovoru).
 - Záznam `client-branches`: půjčení a vrácení, kniha, chvíle štítu, body run, chůze k cíli, sesílání, palec, karta správce. Všechny ostatní záznamy se nesmějí změnit.
-- Pohledem: `tools/touch-check` se scénami `answer` a `staff` ([touch-tools.md](../touch-tools.md)).
+- Pohledem: `tools/touch-check` se scénami `answer`, `lesson` a `staff` ([touch-tools.md](../touch-tools.md)).
 
 ## Omezení
 

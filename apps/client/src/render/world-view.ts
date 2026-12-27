@@ -281,7 +281,7 @@ export class WorldView {
       (camera, width, height) => this.layoutLabels(camera, width, height),
     );
     this.expected = new ExpectedBodies(this.world.scene, {
-      make: (templateId) => this.mobs.personOf(templateId),
+      make: (templateId) => this.mobs.expectedOf(templateId),
       prepare: (thing) => this.view.prepare(thing),
     });
     const dev = Boolean((import.meta.env as { DEV?: boolean } | undefined)?.DEV);
@@ -308,7 +308,7 @@ export class WorldView {
   }
 
   /**
-   * Creatures that are people and will come before long, so the picture does not stop when they do (`expected-bodies.ts`). `by` = who says
+   * Creatures that are people (V1: or dreams) and will come before long, so the picture does not stop when they do (`expected-bodies.ts`). `by` = who says
    * so; an empty list = nobody any more. Only whoever the character is about to see: their clothes are downloaded.
    */
   expectPeople(by: string, templateIds: readonly string[]): void {

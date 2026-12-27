@@ -49,6 +49,8 @@ export interface MarkUniforms {
   readonly uIsLight: IUniform<number>;
   /** Middle of the arena to the right and forward of the mark, its radius (m); 0 = there is none. */
   readonly uArena: IUniform<Vector3>;
+  /** So high it lies over the ground (m). */
+  readonly uLift: IUniform<number>;
   readonly uFill: IUniform<Color>;
   readonly uEdge: IUniform<Color>;
   [name: string]: IUniform;
@@ -58,6 +60,8 @@ const KINDS = { circle: 0, cone: 1, line: 2, ring: 3 } as const;
 
 export function shapeVector(shape: GroundMarkShape, into: Vector4): Vector4 {
   switch (shape.kind) {
+    // V1: a flood is drawn by `flood.ts` and never comes here.
+    case 'flood':
     case 'circle':
       return into.set(KINDS.circle, shape.r, 0, 0);
     case 'cone':

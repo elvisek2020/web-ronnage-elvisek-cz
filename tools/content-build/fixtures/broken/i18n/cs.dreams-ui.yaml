@@ -1,0 +1,13 @@
+# Required keys of a dream in the client (dreams-ui-i18n-keys.ts).
+ui.dream.call: 'x'
+ui.dream.onto_crust: 'x'
+ui.dream.rises: 'x'
+ui.dream.hurried: 'x'
+ui.dream.hint.dozes: 'x'
+ui.dream.hint.turns: 'x'
+ui.dream.won: 'x'
+ui.dream.died: 'x'
+ui.dream.left: 'x'
+ui.dream.time: 'x'
+ui.dream.cancelled: 'x'
+ui.dream.target: 'x'

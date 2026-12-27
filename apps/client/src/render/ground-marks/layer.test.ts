@@ -1,11 +1,14 @@
 import { FxGroundSchema } from '@ronnage/content-schema';
 import type { GroundMarkMessage, GroundMarkShape } from '@ronnage/protocol';
 import { insideMark } from '@ronnage/shared';
-import { Scene, type Mesh, type ShaderMaterial, type Vector3 } from 'three';
+import { Scene, ShaderLib, type Mesh, type ShaderMaterial, type Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { GroundMarks } from '../../fights/ground-marks';
+import { crustGeometry, crustShader } from './crusts';
+import { AROUND_M, farthestM } from './flood';
 import { GroundMarksLayer } from './layer';
 import { markNet } from './net';
+import { raisedAt } from './raised';
 
 const LOOK = FxGroundSchema.parse({
   enemy: { fill: '#ff0000', edge: '#ffff00' },
@@ -421,5 +424,170 @@ describe('R3: a light for its own people', () => {
     expect(read(4)).toMatchObject({ fill: 'ff0000', light: 0 });
     expect(light.order).toBeLessThan(read(2).order);
     layer.dispose();
+  });
+});
+
+describe('V1: crusts and floods', () => {
+  const FLOOD = { kind: 'flood', r: 30 } as const;
+  const CRUST: Partial<GroundMarkMessage> = {
+    ...{ id: 5, shape: { kind: 'circle' as const, r: 3 }, crust: {} },
+    ...{ remainingMs: 45_000, totalMs: 45_000 },
+  };
+  /** Names of all meshes that would be drawn. */
+  const names = (scene: Scene): string[] => {
+    const found: string[] = [];
+    scene.traverseVisible((node) => void ((node as Mesh).isMesh && found.push(node.name)));
+    return found;
+  };
+  const uniformsOf = (scene: Scene, name: string): Record<string, { value: unknown }> => {
+    const mesh = scene.getObjectByName(name) as Mesh;
+    const material = mesh.material as ShaderMaterial;
+    return (material.userData.uniforms ?? material.uniforms) as Record<string, { value: unknown }>;
+  };
+  const number = (scene: Scene, name: string, uniform: string) =>
+    uniformsOf(scene, name)[uniform]!.value as number;
+
+  it('a crust is a body of its own, never a lit mark, and nothing of it lies outside of the judged place', () => {
+    const { scene, put, frame, seen } = setup();
+    put(CRUST);
+    frame(1000);
+    frame(2500);
+    expect(seen()).toEqual({});
+    expect(names(scene)).toEqual(['ground-crust:5']);
+    const { geometry, y } = crustGeometry({ x: 100, z: 50 }, 3, hill, 4);
+    const at = geometry.getAttribute('position');
+    let least = Infinity;
+    for (let i = 0; i < at.count; i += 1) {
+      const [x, z] = [at.getX(i), at.getZ(i)];
+      const m = Math.hypot(x, z);
+      expect(m).toBeLessThanOrEqual(3.0001);
+      if (i >= at.count - 73) least = Math.min(least, m);
+      // It stands up from the ground, all of it but its foot.
+      const up = y + at.getY(i) - hill(100 + x, 50 + z);
+      expect(up).toBeLessThan(0.38);
+      if (i < at.count - 73) expect(up).toBeGreaterThan(0.09);
+    }
+    expect(least).toBeGreaterThan(2.9);
+  });
+
+  it('comes up out of the ground, cracks in three steps under whoever it carries, and goes', () => {
+    const { scene, marks, put, frame } = setup();
+    const name = 'ground-crust:5';
+    put(CRUST);
+    frame(1000);
+    const mesh = scene.getObjectByName(name)!;
+    const low = mesh.position.y;
+    frame(1600);
+    const high = mesh.position.y;
+    expect(high).toBeGreaterThan(low);
+    expect(number(scene, name, 'uCracks')).toBe(0);
+    const whole = number(scene, name, 'uRim');
+    expect(whole).toBeGreaterThanOrEqual(1);
+    const melts = { ...CRUST, remainingMs: 3000, totalMs: 3000, crust: { carriesMs: 3000 } };
+    put(melts, 2500);
+    const steps = [2600, 2900, 3400, 3700, 3900, 4400, 4700, 5000].map((at) => {
+      frame(at);
+      return number(scene, name, 'uCracks');
+    });
+    // Told again it is the same one: it does not come up a second time.
+    expect(scene.getObjectByName(name)).toBe(mesh);
+    expect([steps[1], steps[4], steps[7]]).toEqual([1, 2, 3]);
+    expect(mesh.position.y).toBeLessThan(high);
+    expect(number(scene, name, 'uRim')).toBeLessThan(whole);
+    marks.end({ id: 5, result: 'over' });
+    frame(5100);
+    expect(names(scene)).toEqual(['ground-crust-past']);
+    expect(number(scene, 'ground-crust-past', 'uGone')).toBeGreaterThan(0);
+    frame(5700);
+    expect(names(scene)).toEqual([]);
+  });
+
+  it('whoever stands on one stands on the slab, and steps up over its edge; without crusts nobody is raised', () => {
+    const { scene, marks, put, frame, layer } = setup();
+    frame(900);
+    expect(raisedAt(scene, 100, 50)).toBe(0);
+    put(CRUST);
+    frame(1000);
+    frame(2000);
+    const up = [0, 2, 2.8, 3.1].map((m) => raisedAt(scene, 100 + m, 50));
+    expect(up[0]).toBeGreaterThan(0.16);
+    expect(up[1]).toBeCloseTo(up[0]!);
+    expect(up[2]).toBeCloseTo(up[0]! / 2);
+    expect(up[3]).toBe(0);
+    marks.end({ id: 5, result: 'cancelled' });
+    frame(2100);
+    expect(raisedAt(scene, 100, 50)).toBe(0);
+    put(CRUST, 3000);
+    frame(3100);
+    layer.leave();
+    expect(raisedAt(scene, 100, 50)).toBe(0);
+  });
+
+  it('a clod falls without its rim, and has it as soon as it lies there', () => {
+    const { scene, put, frame } = setup();
+    const name = 'ground-crust:5';
+    put({ ...CRUST, crust: { clod: true } });
+    frame(1000);
+    frame(1200);
+    const mesh = scene.getObjectByName(name)!;
+    expect(mesh.position.y).toBeGreaterThan(hill(100, 50) + 3);
+    expect(mesh.scale.x).toBeLessThan(1);
+    expect(number(scene, name, 'uRim')).toBe(0);
+    frame(1700);
+    expect(mesh.position.y).toBeCloseTo(hill(100, 50));
+    expect(mesh.scale.x).toBe(1);
+    expect(number(scene, name, 'uRim')).toBeGreaterThan(1);
+  });
+
+  it('the shore creeps in from the farthest place and reaches the crusts when the flood strikes', () => {
+    const { scene, marks, put, frame } = setup();
+    put(CRUST);
+    put({ id: 6, shape: FLOOD, remainingMs: 3400, totalMs: 3400 });
+    frame(1000);
+    const from = farthestM({ x: 100, z: 50, radius: 30 }, [{ x: 100, z: 50, r: 3 }]);
+    expect(from).toBeCloseTo(27);
+    const shore = () => number(scene, 'ground-flood:6', 'uShore');
+    expect(shore()).toBeCloseTo(from, 0);
+    frame(2700);
+    expect(shore()).toBeCloseTo(from / 2, 0);
+    frame(4400);
+    expect(shore()).toBeLessThanOrEqual(0);
+    marks.end({ id: 6, result: 'landed' });
+    put({ id: 7, shape: FLOOD, hazard: 'ember', remainingMs: 4000, totalMs: 4000 }, 4400);
+    frame(4450, { x: 104, z: 50 });
+    expect(names(scene).sort()).toEqual(['ground-crust:5', 'ground-flood:7']);
+    expect(number(scene, 'ground-flood:7', 'uBurns')).toBe(1);
+    // Only round the figure.
+    expect(number(scene, 'ground-flood:7', 'uAround')).toBe(AROUND_M);
+    expect(uniformsOf(scene, 'ground-flood:7').uSelf!.value).toMatchObject({ x: 4, y: 0 });
+    frame(8390);
+    marks.end({ id: 7, result: 'over' });
+    frame(8450);
+    expect(names(scene)).toContain('ground-flood-past');
+    frame(9300);
+    expect(names(scene)).toEqual(['ground-crust:5']);
+  });
+
+  it('knows its crusts by the places they are drawn at, without one it closes on the middle', () => {
+    const { scene, put, frame, layer } = setup();
+    put({ id: 6, shape: FLOOD });
+    frame(1000);
+    const crusts = () => uniformsOf(scene, 'ground-flood:6').uCrusts!.value as Vector3[];
+    expect(crusts().every(({ z }) => z === 0)).toBe(true);
+    expect(farthestM({ x: 0, z: 0, radius: 13 }, [])).toBe(13);
+    put({ ...CRUST, x: 104, z: 48 });
+    frame(1100);
+    expect(crusts()[0]).toMatchObject({ x: 4, y: -2, z: 3 });
+    layer.leave();
+    expect(names(scene)).toEqual([]);
+    layer.dispose();
+    expect(scene.children).toEqual([]);
+  });
+
+  it('its shader fits into the one of three', () => {
+    const { vertexShader, fragmentShader } = ShaderLib.lambert;
+    const made = crustShader({ vertexShader, fragmentShader });
+    expect(made.fragmentShader).toContain('uRimColor');
+    expect(() => crustShader({ vertexShader, fragmentShader: '' })).toThrow('crust');
   });
 });

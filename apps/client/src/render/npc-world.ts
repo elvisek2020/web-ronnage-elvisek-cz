@@ -57,6 +57,7 @@ const NOBODY: NpcLayer = {
   gesture: () => {},
   setTalking: () => {},
   setMarker: () => {},
+  setTeaches: () => {},
   setWalkingTo: () => {},
   setHovered: () => {},
   setPlatesHidden: () => {},

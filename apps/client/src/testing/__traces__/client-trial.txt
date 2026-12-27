@@ -68,6 +68,7 @@
   send encounter_start {"id":"encounter.shadow_goes"}
   = windows: -; target: -
 > server branch_state {"answer":null,"rank":0,"lent":{"answer":"stay","rank":1,"by":"trial"}}
+  people.setTeaches("npc.smith", false)
   = windows: -; target: -
 > server encounter_state {"id":"encounter.shadow_goes","mob":900,"phase":1,"phases":1,"remainingMs":480000,"preludeMs":4000}
   audio.ui("menu_close")
@@ -98,6 +99,7 @@
   world.upsert mob 900 {hpPct:0,dead:true}
   world.showMomentAt("blink_out", 76, 98)
   audio.soundAt("smoke", {id:900,templateId:"mob.shadow",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:76,z:98,heading:0,moving:false,hpPct:0,dead:true,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false})
+  people.setTeaches("npc.smith", false)
   notice ui.lamp.fight.won
   hud toast: ui.lamp.fight.won
   hud encounter: -
@@ -170,6 +172,7 @@
   hud toast: error.branch_too_far
   = windows: -; target: -
 > server: it is said
+  people.setTeaches("npc.smith", false)
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
@@ -191,7 +194,7 @@
   hud buttons: skills
   = windows: skills; target: -
 > look at the strip
-  reads: ui.branch.learn.title(branch.go.name,ui.branch.go) skill.bolt.name ui.branch.learn.learned skill.second_wind.name ui.branch.learn.next ui.branch.learn.learn(25000) ui.branch.learn.missing(25000)
+  reads: ui.branch.learn.title(branch.go.name,ui.branch.go) skill.bolt.name ui.branch.learn.learned skill.second_wind.name ui.branch.learn.next ui.branch.learn.where ui.branch.learn.cost(25000,0)
   = windows: skills; target: -
 > server progress {"level":20,"xp":0,"xpToNext":0,"sp":30000}
   world.setViewerLevel(20, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
@@ -200,16 +203,97 @@
   world.setWantedMobs({})
   objects.setObjects()
   world.setBeacon(false)
+  people.setTeaches("npc.smith", true)
+  notice ui.branch.learn.enough
+  hud toast: ui.branch.learn.enough()
   hud status: ui.connected Trace ui.status_box.level(20) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
   = windows: skills; target: -
 > look at the strip
-  reads: ui.branch.learn.title(branch.go.name,ui.branch.go) skill.bolt.name ui.branch.learn.learned skill.second_wind.name ui.branch.learn.next ui.branch.learn.learn(25000) ui.branch.learn.have(30000) ui.branch.learn.keeps
+  reads: ui.branch.learn.title(branch.go.name,ui.branch.go) skill.bolt.name ui.branch.learn.learned skill.second_wind.name ui.branch.learn.next ui.branch.learn.where ui.branch.learn.cost(25000,30000)
   = windows: skills; target: -
-> press learn-strip-buy
+> key KeyK
+  hud buttons: -
+  = windows: -; target: -
+> click the smith
+  send npc_interact {"npcId":"npc.smith","seq":3}
+  world.expectPath(3)
+  = windows: -; target: -
+> server npc_dialogue {"npcId":"npc.smith","node":"start","textKey":"npc_text.npc.smith.start","options":[{"id":"trade","kind":"shop","textKey":"npc_text.trade"},{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  people.setTalking("npc.smith", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.smith")
+  hud scrim: is-on
+  hud chat: chat--covered
+  = windows: dialogue; target: -
+> look at the talk
+  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask 5 ui.npc.tab.answer ui.branch.learn.next ui.keybind.key.escape ui.npc.tab.leave npc.smith.name npc.smith.role npc_text.npc.smith.start ui.npc.list.take quest.stag.name ui.quests.tab.side · ui.quests.tag.level(1) F npc_text.npc.smith.start
+  chosen: 1 ui.npc.tab.quests 1 ui.npc.waiting(1)
+  = windows: dialogue; target: -
+> key Digit5 („Odpověď“)
+  audio.ui("click")
+  the key is taken
+  = windows: dialogue; target: -
+> key KeyF (too early)
+  the key is taken
+  = windows: dialogue; target: -
+> 300 ms pass
+  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
+  world.setViewShift({x:0,y:98}, false)
+  hud scrim: is-on is-lit
+  hud room left of a window: 320px raised
+  = windows: dialogue; target: -
+> look at the talk
+  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask 5 ui.npc.tab.answer ui.keybind.key.escape ui.npc.tab.leave npc.smith.name npc.smith.role npc_text.smith.answer ui.branch.learn.title(branch.go.name,ui.branch.go) ui.branch.learn.have(30000) skill.bolt.name ui.branch.instead_of(skill.iron_skin.name) skill.heavy_blow.desc ui.branch.learn.learned skill.second_wind.name ui.branch.instead_of(skill.ward_rune.name) skill.second_wind.desc ui.branch.learn.next ui.lamp.points(25000) F ui.branch.learn.learn(skill.second_wind.name) ui.lamp.points(25000) ui.branch.learn.keeps npc_text.npc.smith.start
+  chosen: 5 ui.npc.tab.answer
+  = windows: dialogue; target: -
+> key KeyF (the next button)
   audio.ui("click")
   send branch_learn {"rank":2}
-  = windows: skills; target: -
-> server branch_state {"answer":"go","rank":2}
+  the key is taken
+  = windows: dialogue; target: -
+> key KeyF (again, before the answer)
+  audio.ui("click")
+  the key is taken
+  = windows: dialogue; target: -
+> server branch_rejected {"action":"learn","reason":"no_teacher","i18nKey":"error.branch_no_teacher"}
+  = windows: dialogue; target: -
+> look at the talk
+  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask 5 ui.npc.tab.answer ui.keybind.key.escape ui.npc.tab.leave npc.smith.name npc.smith.role npc_text.smith.answer ui.branch.learn.title(branch.go.name,ui.branch.go) ui.branch.learn.have(30000) skill.bolt.name ui.branch.instead_of(skill.iron_skin.name) skill.heavy_blow.desc ui.branch.learn.learned skill.second_wind.name ui.branch.instead_of(skill.ward_rune.name) skill.second_wind.desc ui.branch.learn.next ui.lamp.points(25000) F ui.branch.learn.learn(skill.second_wind.name) ui.lamp.points(25000) error.branch_no_teacher npc_text.npc.smith.start
+  chosen: 5 ui.npc.tab.answer
+  = windows: dialogue; target: -
+> 1200 ms pass
+  hud gained: -
+  = windows: dialogue; target: -
+> key KeyF
+  audio.ui("click")
+  send branch_learn {"rank":2}
+  the key is taken
+  = windows: dialogue; target: -
+> server: learned
+  people.setTeaches("npc.smith", false)
+  audio.ui("quest_progress")
+  people.gesture("npc.smith", "yes")
+  people.setTeaches("npc.smith", false)
+  = windows: dialogue; target: -
+> look at the talk
+  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask 5 ui.npc.tab.answer ui.keybind.key.escape ui.npc.tab.leave npc.smith.name npc.smith.role npc_text.smith.answer_all ui.branch.learn.title(branch.go.name,ui.branch.go) ui.branch.learn.have(5000) skill.bolt.name ui.branch.instead_of(skill.iron_skin.name) skill.heavy_blow.desc ui.branch.learn.learned skill.second_wind.name ui.branch.instead_of(skill.ward_rune.name) skill.second_wind.desc ui.branch.learn.learned ui.branch.learn.no_more ui.branch.learn.done(skill.second_wind.name) npc_text.npc.smith.start
+  chosen: 5 ui.npc.tab.answer
+  = windows: dialogue; target: -
+> key Escape (the talk is over)
+  send npc_close {}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 320px
+  = windows: -; target: -
+> key KeyK (the skill book)
+  hud buttons: skills
   = windows: skills; target: -
 > look at the strip
   reads: ui.branch.learn.title(branch.go.name,ui.branch.go) skill.bolt.name ui.branch.learn.learned skill.second_wind.name ui.branch.learn.learned ui.branch.learn.no_more
@@ -277,6 +361,7 @@
   world.clearPlayers()
   world.setTarget(null)
   world.uncover()
+  people.setTeaches("npc.smith", false)
   world.setUsing(false)
   objects.setActive(null, null)
   world.clearLoot()
@@ -290,6 +375,6 @@
 > listeners and timers of the page
   window: blur blur* contextmenu error focusin focusin* keydown keydown keydown keydown keydown keydown* keydown* keydown* keydown* keydown* keydown* keydown* keydown* keyup keyup* mousedown online pagehide pageshow pointercancel* pointerdown pointerdown* pointerdown* pointerdown* pointerdown* pointermove* pointerup* resize storage unhandledrejection wheel wheel* wheel*
   document: fullscreenchange fullscreenchange visibilitychange visibilitychange
-  timers: 9, frames: 2
+  timers: 8, frames: 2
   listeners of the sound: 1
   = windows: -; target: -

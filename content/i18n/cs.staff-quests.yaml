@@ -1,0 +1,73 @@
+# The tab „Úkoly“ of „Správa hry“ (docs/modules/client-admin.md): every quest of the game at a glance, only gm and admin ever see it. The loader merges
+# this file with cs.yaml. Gender-neutral; the names of quests, people and things come from their own files. No text here names a key or a click.
+# Required keys: tools/content-build/src/staff-quests-i18n-keys.ts.
+ui.admin.tab_quests: Úkoly
+ui.admin.quests:
+  failed: Úkoly se nepodařilo načíst.
+  retry: Zkusit znovu
+  search: Hledat v úkolech
+  search_placeholder: Název, člověk, místo, cíl nebo odměna
+  groups: Druhy úkolů
+  group:
+    all: Všechny
+    main: Hlavní linie
+    side: Vedlejší
+    # Side quests that wait for another quest, or belong to one class.
+    opened: S podmínkou
+    contracts: Zakázky
+  count: '{count, plural, one {# úkol} few {# úkoly} other {# úkolů}}'
+  levels: Úroveň úkolu
+  all_levels: Všechny úrovně
+  band: Úroveň {from}–{to}
+  no_match: Tomu neodpovídá žádný úkol.
+  show_all: Zobrazit všechny
+  list: Seznam úkolů
+  # Headings of the sections.
+  chapter: '{n}. kapitola: {name}'
+  after: 'Po úkolu: {name}'
+  one_class: Jen pro jedno povolání
+  on_the_road: Na cestách
+  board: '{count, plural, one {# zakázka denně} few {# zakázky denně} other {# zakázek denně}}, do úrovně {level}'
+  # Second line of a row and the head of the page.
+  row: úr. {level} · {giver}
+  # How the own character stands with it.
+  state:
+    done: hotovo
+    ready: k odevzdání
+    active: rozdělané
+    open: jde vzít
+    closed: zatím ne
+    over: už ne
+    other_class: jiné povolání
+    unknown: nezjištěno
+  why:
+    class: 'Jen pro povolání: {classes}'
+    quests: 'Nejdřív: {quests}'
+    quests_or_level: 'Nejdřív: {quests}, nebo úroveň {level}'
+    level: Od úrovně {level}
+    too_high: Jen do úrovně {level}
+    not_today: Dnes není na tabuli
+    limit: 'Denní zakázky jsou vyčerpané ({count})'
+  # The page of one quest.
+  own: Tvoje postava
+  unknown_hint: Úkoly tvé postavy se právě načítají.
+  giver: Zadává
+  turn_in: Odevzdává se
+  opens: Otevře se
+  opens_level: Od úrovně {level}
+  # Names of quests follow, each leads to its own row.
+  opens_after: 'Po úkolu:'
+  or_level: nebo od úrovně {level}
+  goals: Cíle
+  goal: '{text} ({need}×)'
+  goal_running: '{text} ({have} z {need})'
+  goal_done: '{text} (hotovo)'
+  reward: Odměna
+  no_reward: Žádná
+  xp: '{xp, plural, one {# zkušenost} few {# zkušenosti} other {# zkušeností}}'
+  sp: '{sp, plural, one {# bod dovedností} few {# body dovedností} other {# bodů dovedností}}'
+  gold: '{gold, plural, one {# zlaťák} few {# zlaťáky} other {# zlaťáků}}'
+  thing: '{name} ({qty}×)'
+  choice: Jedna věc na výběr podle povolání
+  follows: Navazuje
+  follows_none: Nic

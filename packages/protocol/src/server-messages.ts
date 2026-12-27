@@ -15,6 +15,7 @@ import type { EncounterServerMessages } from './encounters'; // R2.4
 import type { BranchServerMessages } from './branches'; // R3
 import type { TideServerMessages } from './tide'; // P1
 import type { LampServerMessages } from './lamps'; // P3
+import type { BuckleServerMessages } from './buckles'; // V3
 import type { EventChainServerMessages } from './event-chains';
 import type { FightServerMessages } from './fights';
 import type { HazardServerMessages } from './hazards';
@@ -400,6 +401,7 @@ export interface SelfMessage {
  * R2.4 (protocol v11, additive): `encounter_state`, `encounter_rejected`, `encounter_fighters` (./encounters.ts).
  * R3 (protocol v11, additive): `branch_state`, `branch_rejected` (./branches.ts).
  * P1 (protocol v11, additive): `tide_carry`, `finds`, `find_found` (./tide.ts), `path.ride`.
+ * V3 (protocol v11, additive): `buckles`, `buckle_rejected` (./buckles.ts).
  */
 export interface ServerMessages
   extends
@@ -422,7 +424,8 @@ export interface ServerMessages
     EncounterServerMessages,
     BranchServerMessages,
     TideServerMessages,
-    LampServerMessages {
+    LampServerMessages,
+    BuckleServerMessages {
   welcome: WelcomeMessage;
   self: SelfMessage;
   path: PathMessage;

@@ -21,8 +21,8 @@ export const ConeShapeSchema = z.strictObject({
 
 /**
  * Metres, seen from the origin of the mark: `circle` around it, `cone` and `line` (from the origin forward, `w` across)
- * along the view of the owner, `ring` between `inner` and `r`. The same on the wire (`GroundMarkShape` of
- * @ronnage/protocol, a test of content-build compares them).
+ * along the view of the owner, `ring` between `inner` and `r`. V1 `flood` = everything within `r`, but for the crusts that lie there
+ * (`strikesAt` of @ronnage/shared). The same on the wire (`GroundMarkShape` of @ronnage/protocol, a test of content-build compares them).
  */
 export const MarkShapeSchema = z
   .discriminatedUnion('kind', [
@@ -30,6 +30,7 @@ export const MarkShapeSchema = z
     ConeShapeSchema,
     z.strictObject({ kind: z.literal('line'), len: Positive.max(40), w: Positive.max(10) }),
     z.strictObject({ kind: z.literal('ring'), inner: Positive, r: RingRadius }),
+    z.strictObject({ kind: z.literal('flood'), r: RingRadius }),
   ])
   .superRefine((shape, ctx) => {
     if (shape.kind === 'ring' && shape.inner >= shape.r) {
@@ -37,6 +38,38 @@ export const MarkShapeSchema = z
     }
   });
 export type MarkShape = z.output<typeof MarkShapeSchema>;
+
+/**
+ * V1 (ADR 0096): „Kam to udeří, tam je pak bezpečno.“ The blow leaves one round crust where it was aimed (`crustSpotOf` of
+ * @ronnage/shared): nothing burns on it, and it carries whoever stands there through a flood.
+ */
+export const GroundHardensSchema = z.strictObject({
+  /** Radius of the crust (m). */
+  r: Positive.max(6),
+  /** It crumbles by itself after this long (s), never during a flood. */
+  s: Positive.max(120),
+  /** So many lie at the same time, the oldest crumbles for the next one. Clods do not count. */
+  most: PositiveInt.max(8),
+});
+export type GroundHardens = z.output<typeof GroundHardensSchema>;
+
+/** V1: what a flood does once it has struck, until it falls. Its numbers are its own, not those of the ground of the map. */
+export const FloodGlowSchema = z
+  .strictObject({
+    /** Id of `balance.hazards.grounds`: only its words and its look. */
+    hazard: z.string().min(1),
+    /** Share of the maximum health a second (0..1). */
+    hp_pct_per_s: Positive.max(0.2),
+    /** How long it stays (s). */
+    s: Positive.max(20),
+    /** One crust carries so much of it and melts (s). Shorter than `s` = one has to hop to a second one. */
+    carries_s: Positive.max(20),
+  })
+  .refine(({ carries_s, s }) => s <= 2 * carries_s, {
+    path: ['s'],
+    error: 'at most twice carries_s: nobody is promised a third crust',
+  });
+export type FloodGlow = z.output<typeof FloodGlowSchema>;
 
 /** `ground` of a skill. Its warning is `cast_time_s`; an own mark without a cast is a trap (`arm_s`). */
 export const SkillGroundSchema = z
@@ -67,6 +100,10 @@ export const SkillGroundSchema = z
      * the nearest `max_targets` first. Only of a player.
      */
     friends: z.literal(true).optional(),
+    /** V1: a crust stays where it struck. Only a mark of an encounter that strikes once. */
+    hardens: GroundHardensSchema.optional(),
+    /** V1: belongs to the shape `flood`, and only to it. Only in an encounter. */
+    glow: FloodGlowSchema.optional(),
   })
   .superRefine((ground, ctx) => {
     if (ground.at === 'target' && ground.shape.kind !== 'circle') {
@@ -102,8 +139,49 @@ export const SkillGroundSchema = z
         message: 'lies at the caster (at: self) and needs pulses',
       });
     }
+    const isFlood = ground.shape.kind === 'flood';
+    if (isFlood !== (ground.glow !== undefined)) {
+      ctx.addIssue({ code: 'custom', path: ['glow'], message: 'belongs to the shape flood' });
+    }
+    const isPlain =
+      ground.arm_s === undefined && ground.pulses === undefined && ground.leaves === undefined;
+    if (isFlood && !(isPlain && ground.max_targets === undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['shape'],
+        message: 'a flood strikes everybody once and leaves only its own glow',
+      });
+    }
+    if (ground.hardens && (!isPlain || ground.friends || isFlood || ground.shape.kind === 'ring')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['hardens'],
+        message: 'a circle, a cone or a line that strikes once and leaves nothing that burns',
+      });
+    }
   });
 export type SkillGround = z.output<typeof SkillGroundSchema>;
+
+/**
+ * V1 (ADR 0096) `balance.marks.crusts`: what is true of every crust, whoever struck it. Needed by a content with `hardens` or a flood.
+ */
+export const CrustRulesSchema = z.strictObject({
+  /** Struck again nearer than this to its middle a crust breaks, and the new one lies there instead (m). */
+  breaks_m: Positive.max(6),
+  /**
+   * Nobody is left without: when a flood is announced and no crust is near enough, clods fall and are crusts until it is over, at most
+   * two (`clodPlaces` of @ronnage/shared).
+   */
+  clods: z.strictObject({
+    /** Radius (m). */
+    r: Positive.max(6),
+    /** One falls when the edge of the nearest crust lies farther than this from the feet (m). */
+    near_m: Positive.max(12),
+    /** Before a flood that outlasts one crust: another one, when there is more glow than this between the nearest two (m). */
+    hop_m: NonNegative.max(6),
+  }),
+});
+export type CrustRules = z.output<typeof CrustRulesSchema>;
 
 /**
  * `balance.marks`: how long a warning has to be, so that whoever sees it can leave: network + tick + reaction + reserve +
@@ -121,5 +199,6 @@ export const MarkRulesSchema = z.strictObject({
   min_warn_plain_s: Positive.max(5),
   /** How far the server looks for a free way out before a creature may lay a mark (m). */
   max_way_out_m: Positive.max(20),
+  crusts: CrustRulesSchema.optional(),
 });
 export type MarkRules = z.output<typeof MarkRulesSchema>;

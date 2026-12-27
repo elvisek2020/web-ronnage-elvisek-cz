@@ -218,6 +218,9 @@ describe('ZoneRoom moderation poll', () => {
 
   it('picks up CLI mutes, unmutes and role changes', async () => {
     const player = await joinAt('Sledovany', 100, 100);
+    /** The words come in a message of their own, right behind `chat_status`. */
+    const hears = (message: SystemMessage) =>
+      eventually(() => expect(player.log.all<SystemMessage>('system_msg').at(-1)).toEqual(message));
     await player.log.next<ChatStatusMessage>('chat_status');
     const until = new Date(Date.now() + 3_600_000);
     await moderation.mute(
@@ -235,7 +238,7 @@ describe('ZoneRoom moderation poll', () => {
       role: 'player',
       mutedUntil: until.getTime(),
     });
-    expect(player.log.all<SystemMessage>('system_msg').at(-1)).toEqual({
+    await hears({
       i18nKey: 'system.muted',
       params: { until: until.getTime() },
     });
@@ -258,7 +261,7 @@ describe('ZoneRoom moderation poll', () => {
     expect(await player.log.next<ChatStatusMessage>('chat_status', 3, 2000)).toMatchObject({
       mutedUntil: 0,
     });
-    expect(player.log.all<SystemMessage>('system_msg').at(-1)).toEqual({
+    await hears({
       i18nKey: 'system.muted_permanent',
     });
 
@@ -271,7 +274,7 @@ describe('ZoneRoom moderation poll', () => {
     expect(await player.log.next<ChatStatusMessage>('chat_status', 4, 2000)).toMatchObject({
       mutedUntil: null,
     });
-    expect(player.log.all<SystemMessage>('system_msg').at(-1)).toEqual({
+    await hears({
       i18nKey: 'system.unmuted',
     });
 

@@ -36,15 +36,15 @@ ui.lamp:
   not_yet: Ještě ne
   off_bar: 'Tohle tlačítko teď nemáš na liště: {name}.'
   to_bar: Dát na lištu
-  more: 'Potom za body dovedností:'
+  more: 'Potom u Alžběty za body dovedností:'
   points: '{sp, plural, one {# bod} few {# body} other {# bodů}}'
   # Under both halves, one of three.
   try_first: '{count, plural, one {Ještě si zkus tu druhou půlku.} few {Nejdřív si zkus obojí.} other {Nejdřív si zkus obojí.}} Na každý stín si vezmi tři léčivé lektvary. Když to nevyjde, nic neztrácíš.'
   free: Teď odpověz. Když si to rozmyslíš, stačí svíčka na rozmyšlenou. Zkoušet můžeš i potom, kdykoli a zadarmo.
   candles: 'Změnit odpověď stojí svíčku na rozmyšlenou. {count, plural, =0 {Nemáš žádnou, prodává je Oldřich pod Hláskou} one {Máš # svíčku} few {Máš # svíčky} other {Máš # svíček}}. Co už umíš, ti zůstane.'
   # Said for good.
-  said_stay: 'Lampa se rozhořela. Tvůj druhý stín si lehl za tebe a zůstal.{more, select, yes { Další tlačítka si naučíš v knize dovedností.} other {}}'
-  said_go: 'Lampa se rozhořela. Tvůj druhý stín vyběhl napřed a čeká, až půjdeš.{more, select, yes { Další tlačítka si naučíš v knize dovedností.} other {}}'
+  said_stay: 'Lampa se rozhořela. Tvůj druhý stín si lehl za tebe a zůstal.{more, select, yes { Další tlačítka tě naučí Alžběta v Lipovci.} other {}}'
+  said_go: 'Lampa se rozhořela. Tvůj druhý stín vyběhl napřed a čeká, až půjdeš.{more, select, yes { Další tlačítka tě naučí Alžběta v Lipovci.} other {}}'
   # Why a fight does not begin (the bowl of the guardian speaks of its fire).
   refused:
     in_combat: Uprostřed boje se lampa neozve. Počkej, až boj utichne.
@@ -69,10 +69,18 @@ ui.lamp:
       lantern: Rozsviť si Kruh světla a bojuj v něm
       lightning: Nejdřív dvě různé runy, pak Úder blesku
 
-# The strip at the top of the skill book.
+# The three buttons of the own answer: the card at the top of the skill book, and the tab „Odpověď“ in the talk with Alžběta, who teaches them.
 ui.branch.learn:
   title: '{name}: {say}'
-  learn: 'Naučit za {sp, number} bodů dovedností'
+  # In the book: who teaches the next one, what it costs.
+  where: Další tlačítko tě naučí Alžběta v Lipovci.
+  cost: 'Stojí {cost, number} bodů dovedností, máš {sp, number}.'
+  # In the tab.
+  buttons: Tři tlačítka tvojí odpovědi
+  learn: 'Naučit: {name}'
+  working: Alžběta poslouchá kámen…
+  done: 'Teď umíš: {name}.'
+  no_answer: Alžběta neodpověděla. Zkus to za chvíli.
   have: 'Máš {sp, number} bodů dovedností.'
   missing: 'Ještě ti chybí {sp, number} bodů dovedností.'
   keeps: Co už umíš, ti zůstane i po změně odpovědi.
@@ -80,3 +88,11 @@ ui.branch.learn:
   learned: Umíš
   next: Na řadě
   later: Později
+  # Once, in the moment the points are enough.
+  enough: Na další tlačítko už máš dost bodů dovedností. Naučí tě ho Alžběta v Lipovci.
+ui.npc.tab:
+  answer: Odpověď
+npc_text.keeper_alzbeta:
+  # Said above the three buttons, not nodes of the conversation. No recording.
+  answer: Kámen si tvoji odpověď brouká dokola. Já u toho hlídám prádlo a poslouchám. Co jsem pochytila, to tě naučím.
+  answer_all: To je všechno, co jsem zatím pochytila. Teď už zase jenom mručí, že bude pršet.

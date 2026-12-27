@@ -49,6 +49,8 @@ declare module '../../core/events' {
       payload: unknown;
       reason: string;
     };
+    /** V3 (ADR 0097): the steps of the buckles are others than before, by a commit or by a reload; the stats are new already. */
+    'inventory.buckles_changed': { entity: EntityId };
     /** `inventory.reload` replaced the view (the server sends a full `inventory`). */
     'inventory.reloaded': { entity: EntityId; revision: number };
   }

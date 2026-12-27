@@ -1,0 +1,264 @@
+=== the tab, two steps, a refusal, a lost answer
+> server buckles {"steps":{}}
+  = windows: -; target: -
+> click npc.reeve
+  send npc_interact {"npcId":"npc.reeve","seq":1}
+  world.expectPath(1)
+  = windows: -; target: -
+> server npc_dialogue {"npcId":"npc.reeve","node":"start","textKey":"npc_text.npc.reeve.start","options":[{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  people.setTalking("npc.reeve", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.reeve")
+  hud scrim: is-on
+  hud chat: chat--covered
+  = windows: dialogue; target: -
+> 300 ms pass (it is read)
+  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
+  world.setViewShift({x:0,y:98}, false)
+  hud scrim: is-on is-lit
+  hud room left of a window: 320px raised
+  = windows: dialogue; target: -
+> key Digit5 (the reeve tempers nothing)
+  the key is taken
+  = windows: dialogue; target: -
+> key Escape
+  send npc_close {}
+  people.setTalking("npc.reeve", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 320px
+  = windows: -; target: -
+> click npc.smith
+  send npc_interact {"npcId":"npc.smith","seq":2}
+  world.expectPath(2)
+  = windows: -; target: -
+> server npc_dialogue {"npcId":"npc.smith","node":"start","textKey":"npc_text.npc.smith.start","options":[{"id":"trade","kind":"shop","textKey":"npc_text.trade"},{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  people.setTalking("npc.smith", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.smith")
+  hud scrim: is-on
+  hud chat: chat--covered
+  = windows: dialogue; target: -
+> 300 ms pass (it is read)
+  world.setViewShift({x:0,y:98}, false)
+  hud scrim: is-on is-lit
+  hud room left of a window: 320px raised
+  = windows: dialogue; target: -
+> look at the window
+  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask 5 ui.npc.tab.buckles ui.keybind.key.escape ui.npc.tab.leave npc.smith.name npc.smith.role npc_text.npc.smith.start ui.npc.list.take quest.stag.name ui.quests.tab.side · ui.quests.tag.level(1) F npc_text.npc.smith.start
+  chosen: 1 ui.npc.tab.quests 1 ui.npc.waiting(1)
+  = windows: dialogue; target: -
+> key Digit5 („Přezky“)
+  audio.ui("click")
+  the key is taken
+  = windows: dialogue; target: -
+> key KeyF (too early)
+  the key is taken
+  = windows: dialogue; target: -
+> look at the window
+  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask 5 ui.npc.tab.buckles ui.keybind.key.escape ui.npc.tab.leave npc.smith.name npc.smith.role npc_text.smith.buckles ui.inventory.slot.head ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) ui.inventory.slot.chest ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) ui.inventory.slot.hands ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) ui.inventory.slot.right_hand ui.buckles.stat.patk ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) ui.buckles.purse 500 ui.common.gold(500) 5 ui.buckles.grains(5) ui.inventory.slot.legs ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) ui.inventory.slot.feet ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) ui.inventory.slot.left_hand ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) F ui.buckles.temper(I) 20 1 npc_text.npc.smith.start
+  chosen: 5 ui.npc.tab.buckles
+  = windows: dialogue; target: -
+> 300 ms pass (it is read)
+  = windows: dialogue; target: -
+> key KeyF (the lit place)
+  audio.ui("click")
+  send buckle_temper {"slot":"right_hand","step":1,"total":20}
+  the key is taken
+  = windows: dialogue; target: -
+> key KeyF (again, before the answer)
+  audio.ui("click")
+  the key is taken
+  = windows: dialogue; target: -
+> look at the window
+  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask 5 ui.npc.tab.buckles ui.keybind.key.escape ui.npc.tab.leave npc.smith.name npc.smith.role npc_text.smith.buckles ui.inventory.slot.head ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) ui.inventory.slot.chest ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) ui.inventory.slot.hands ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) ui.inventory.slot.right_hand ui.buckles.stat.patk ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) ui.buckles.purse 500 ui.common.gold(500) 5 ui.buckles.grains(5) ui.inventory.slot.legs ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) ui.inventory.slot.feet ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) ui.inventory.slot.left_hand ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) ui.buckles.working npc_text.npc.smith.start
+  chosen: 5 ui.npc.tab.buckles
+  = windows: dialogue; target: -
+> server: the step is there
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  audio.ui("coins")
+  people.gesture("npc.smith", "yes")
+  = windows: dialogue; target: -
+> key KeyF (the second half of a double press)
+  the key is taken
+  = windows: dialogue; target: -
+> look at the window
+  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask 5 ui.npc.tab.buckles ui.keybind.key.escape ui.npc.tab.leave npc.smith.name npc.smith.role npc_text.smith.buckles ui.inventory.slot.head ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) ui.inventory.slot.chest ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) ui.inventory.slot.hands ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) ui.inventory.slot.right_hand ui.buckles.stat.patk ui.inventory.stat_value(+2) 60 ui.common.gold(60) 2 ui.buckles.grains(2) ui.buckles.purse 480 ui.common.gold(480) 4 ui.buckles.grains(4) ui.inventory.slot.legs ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) ui.inventory.slot.feet ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) ui.inventory.slot.left_hand ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) F ui.buckles.temper(II) 60 2 ui.buckles.tempered(I,ui.buckles.stat.patk ui.inventory.stat_value(+2)) npc_text.npc.smith.start
+  chosen: 5 ui.npc.tab.buckles
+  = windows: dialogue; target: -
+> 1200 ms pass
+  http PUT /api/settings tracking
+  = windows: dialogue; target: -
+> key ArrowUp
+  the key is taken
+  = windows: dialogue; target: -
+> key Enter
+  audio.ui("click")
+  send buckle_temper {"slot":"hands","step":1,"total":20}
+  the key is taken
+  = windows: dialogue; target: -
+> server buckle_rejected {"slot":"hands","reason":"price_changed","i18nKey":"error.buckles.price_changed"}
+  = windows: dialogue; target: -
+> look at the window
+  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask 5 ui.npc.tab.buckles ui.keybind.key.escape ui.npc.tab.leave npc.smith.name npc.smith.role npc_text.smith.buckles ui.inventory.slot.head ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) ui.inventory.slot.chest ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) ui.inventory.slot.hands ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) ui.inventory.slot.right_hand ui.buckles.stat.patk ui.inventory.stat_value(+2) 60 ui.common.gold(60) 2 ui.buckles.grains(2) ui.buckles.purse 480 ui.common.gold(480) 4 ui.buckles.grains(4) ui.inventory.slot.legs ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) ui.inventory.slot.feet ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) ui.inventory.slot.left_hand ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) F ui.buckles.temper(I) 20 1 error.buckles.price_changed npc_text.npc.smith.start
+  chosen: 5 ui.npc.tab.buckles
+  = windows: dialogue; target: -
+> 1200 ms pass
+  hud area: -
+  = windows: dialogue; target: -
+> key Enter (the answer gets lost)
+  audio.ui("click")
+  send buckle_temper {"slot":"hands","step":1,"total":20}
+  = windows: dialogue; target: -
+> 8000 ms pass
+  = windows: dialogue; target: -
+> server buckles {"steps":{"right_hand":1,"hands":1}}
+  = windows: dialogue; target: -
+> look at the window
+  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask 5 ui.npc.tab.buckles ui.keybind.key.escape ui.npc.tab.leave npc.smith.name npc.smith.role npc_text.smith.buckles ui.inventory.slot.head ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) ui.inventory.slot.chest ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) ui.inventory.slot.hands ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 60 ui.common.gold(60) 2 ui.buckles.grains(2) ui.inventory.slot.right_hand ui.buckles.stat.patk ui.inventory.stat_value(+2) 60 ui.common.gold(60) 2 ui.buckles.grains(2) ui.buckles.purse 480 ui.common.gold(480) 4 ui.buckles.grains(4) ui.inventory.slot.legs ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) ui.inventory.slot.feet ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) ui.inventory.slot.left_hand ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) F ui.buckles.temper(II) 60 2 ui.buckles.sum(ui.buckles.stat.patk ui.inventory.stat_value(+2) · ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2)) npc_text.npc.smith.start
+  chosen: 5 ui.npc.tab.buckles
+  = windows: dialogue; target: -
+> key Digit4 (no tab)
+  the key is taken
+  = windows: dialogue; target: -
+> key Digit3 („Zeptat se“)
+  audio.ui("click")
+  the key is taken
+  = windows: dialogue; target: -
+> look at the window
+  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask 5 ui.npc.tab.buckles ui.keybind.key.escape ui.npc.tab.leave npc.smith.name npc.smith.role npc_text.npc.smith.start npc_text.ask F npc_text.npc.smith.start
+  chosen: 3 ui.npc.tab.ask
+  = windows: dialogue; target: -
+> key Escape (the talk is over)
+  send npc_close {}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 320px
+  = windows: -; target: -
+> key KeyC
+  audio.ui("menu_open")
+  world.setViewShift({x:100,y:0}, false)
+  hud room left of a window: 720px
+  hud buttons: character
+  = windows: character; target: -
+> look at the places
+  reads: -
+  figure window created
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null},worn:""})
+  = windows: character; target: -
+> look at the stats
+  reads: ui.stats.section_attributes ui.stats.section_combat ui.character_window.xp ui.character_window.xp_value(0.1) ui.stats.sp 0 ui.buckles.sum(ui.buckles.stat.patk ui.inventory.stat_value(+2) · ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2))
+  = windows: character; target: -
+> key Escape
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  hud buttons: -
+  = windows: -; target: -
+> listeners and timers of the page
+  window: blur blur* contextmenu error focusin focusin* keydown keydown keydown keydown keydown keydown* keydown* keydown* keydown* keydown* keydown* keydown* keyup keyup* mousedown online pagehide pageshow pointercancel* pointerdown pointerdown* pointerdown* pointerdown* pointerdown* pointermove* pointerup* resize storage unhandledrejection wheel wheel* wheel*
+  document: fullscreenchange fullscreenchange visibilitychange visibilitychange
+  timers: 4, frames: 2
+  listeners of the sound: 1
+  = windows: -; target: -
+
+=== a large price, and the room goes
+> server buckles {"steps":{"right_hand":2}}
+  = windows: -; target: -
+> click npc.smith
+  send npc_interact {"npcId":"npc.smith","seq":1}
+  world.expectPath(1)
+  = windows: -; target: -
+> server npc_dialogue {"npcId":"npc.smith","node":"start","textKey":"npc_text.npc.smith.start","options":[{"id":"trade","kind":"shop","textKey":"npc_text.trade"},{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  people.setTalking("npc.smith", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.smith")
+  hud scrim: is-on
+  hud chat: chat--covered
+  = windows: dialogue; target: -
+> 300 ms pass (it is read)
+  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
+  world.setViewShift({x:0,y:98}, false)
+  hud scrim: is-on is-lit
+  hud room left of a window: 320px raised
+  = windows: dialogue; target: -
+> key Digit5
+  audio.ui("click")
+  the key is taken
+  = windows: dialogue; target: -
+> key ArrowLeft (to the weapon)
+  the key is taken
+  = windows: dialogue; target: -
+> 300 ms pass (it is read)
+  = windows: dialogue; target: -
+> key KeyF (more than half of the purse)
+  audio.ui("click")
+  the key is taken
+  = windows: dialogue; target: -
+> look at the window
+  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask 5 ui.npc.tab.buckles ui.keybind.key.escape ui.npc.tab.leave npc.smith.name npc.smith.role npc_text.smith.buckles ui.inventory.slot.head ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) ui.inventory.slot.chest ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) ui.inventory.slot.hands ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) ui.inventory.slot.right_hand ui.buckles.stat.patk ui.inventory.stat_value(+3) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 300 ui.common.gold(300) 2 ui.buckles.grains(2) ui.buckles.purse 500 ui.common.gold(500) 5 ui.buckles.grains(5) ui.inventory.slot.legs ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) ui.inventory.slot.feet ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) ui.inventory.slot.left_hand ui.buckles.stat.pdef ui.inventory.stat_value(+1) · ui.buckles.stat.max_hp ui.inventory.stat_value(+2) 20 ui.common.gold(20) 1 ui.buckles.grains(1) ui.buckles.confirm 300 2 ui.buckles.cancel ui.buckles.question npc_text.npc.smith.start
+  chosen: 5 ui.npc.tab.buckles
+  = windows: dialogue; target: -
+> key Escape (only the question)
+  the key is taken
+  = windows: dialogue; target: -
+> 300 ms pass (it is read)
+  = windows: dialogue; target: -
+> key KeyF
+  audio.ui("click")
+  the key is taken
+  = windows: dialogue; target: -
+> 300 ms pass (it is read)
+  http PUT /api/settings tracking
+  = windows: dialogue; target: -
+> key ArrowRight
+  the key is taken
+  = windows: dialogue; target: -
+> key KeyF (yes)
+  audio.ui("click")
+  send buckle_temper {"slot":"right_hand","step":3,"total":300}
+  the key is taken
+  = windows: dialogue; target: -
+> server self {"entityId":7}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  send set_look {"hideHead":false}
+  world.setSelf(7)
+  audio.setSelfPosition(30, 40)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 320px
+  = windows: -; target: -
+> listeners and timers of the page
+  window: blur blur* contextmenu error focusin focusin* keydown keydown keydown keydown keydown keydown* keydown* keydown* keydown* keydown* keydown* keydown* keyup keyup* mousedown online pagehide pageshow pointercancel* pointerdown pointerdown* pointerdown* pointerdown* pointerdown* pointermove* pointerup* resize storage unhandledrejection wheel wheel* wheel*
+  document: fullscreenchange fullscreenchange visibilitychange visibilitychange
+  timers: 4, frames: 2
+  listeners of the sound: 1
+  = windows: -; target: -

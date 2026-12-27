@@ -68,7 +68,7 @@ závisí:
 - `pre_update`: `spawn.respawn` 0, `lamps.burn` 9, `ai.think` 10, `encounters.lead` 12, `events.run` 15, `tide.water` 19, `locomotion.unlock` 20;
 - `update`: `movement.advance` 0, `movement.steer` 1, `movement.route` 2, `combat.update` 10, `skills.approach` 12, `skills.cast` 15, `marks.watch`, `marks.patches` a `skills.traps` 16, `skills.step_aside` 17,
   `inventory.resume_deferred` 19, `effects.update` a `loot.approach` 20, `quests.process` 20,5, `loot.auto_pickup` 21,
-  `npc.approach` 22, `npc.leash` 23, `npc.walk` 24, `hazards.burn` 30, `travel.channel` 50, `quests.use` 51;
+  `npc.approach` 22, `npc.leash` 23, `npc.walk` 24, `hazards.burn` 30, `hazards.crusts` 31, `travel.channel` 50, `quests.use` 51;
 - `post_update`: `vitals.shield` -11, `vitals.regen` -10, `aoi.update` 0, `loot.expire` 5, `discovery.scan` 20,
   `quests.scan` 21, `shop.sweep` 30.
 
@@ -177,7 +177,7 @@ proti `docker compose up -d postgres`; v CI je spouští job `db-tests`.
 - protokol **v11** (`PROTOCOL_VERSION`, `packages/protocol/src/version.ts`),
 - formát obsahu **13** (`CONTENT_FORMAT_VERSION`, `packages/content-schema/src/bundle.ts`),
 - nastavení klienta **verze 8** (`SETTINGS_VERSION`, klíč `ronnage.settings.v1`),
-- poslední migrace **`0022_p1_tide_finds`** (`apps/server/drizzle`).
+- poslední migrace **`0023_v3_buckles`** (`apps/server/drizzle`).
 
 Co z toho už běží v produkci, říká úvod `README.md`.
 
@@ -195,7 +195,7 @@ Pravidla změn:
   `settings-store.ts`: dostane výchozí klávesu, jen když ji nemá jiná akce. Nové pole nebo akce uvnitř části,
   která patří k účtu (viz „Nastavení v účtu“), navíc zvyšuje číslo části v `SECTION_FORMATS`.
 - Migrace: další číslo v pořadí, `when` v `drizzle/meta/_journal.json` musí růst (starší `when`
-  Drizzle přeskočí; `docs/CONTRACTS.md` „Migration order after the M5 merge“).
+  Drizzle přeskočí; `docs/CONTRACTS.md` „Migration order after the M5 merge“). Nová tabulka patří do `TABLES` v `ops/backup/restore-test.sh` (hlídá test).
 - Texty: nový blok v `cs.yaml` vlož před `ui.credits` a jeho povinné klíče zapiš do
   `tools/content-build/src/<oblast>-i18n-keys.ts`.
 
@@ -234,7 +234,7 @@ resume?, contentHash?}`. `onAuth` odmítá přes `ServerError(code, i18nKey)` v 
   Klíč je id entity (`mobKey(id)`, `playerKey(id)`), jedinečné napříč druhy. `x`/`z` jsou kvantované
   (16 bitů na 0–2048 m, krok 3,1 cm), `heading` 16bitový úhel (0 = +Z, 16384 = +X).
 - `PlayerState`: `id, name, classId, x, z, heading, moving, level, hpPct, dead, sitting, appearance,
-weapon, offhand, casting, castMs, targetId, bot, worn`. `hpPct` 0–100 (ostatní vidí jen procenta), `sitting` nikdy
+weapon, offhand, casting, castMs, targetId, bot, worn, answer, ride?, buckles?`. `hpPct` 0–100 (ostatní vidí jen procenta), `sitting` nikdy
   spolu s `dead`, `weapon`/`offhand` = id předmětu ('' = nic), `worn` = oblečení (viz „Viditelná výbava“).
 - `MobState`: `id, templateId, nameKey, level, model, color, scale, x, z, heading, moving, hpPct, dead,
 aggressive, targetId, rare, casting, castMs, eventMob`. `targetId` = cíl auto-útoku, u tvora i během
@@ -391,10 +391,16 @@ reason?}`, `combat_rejected {action, reason, i18nKey}` (`invalid`, `not_found`, 
   skript, který umí uhýbat, je `dodge` v `duel.ts` a `party.ts`.
   **Klient:** co na zemi leží, kdo co sesílá a jaký má postava štít, drží čistý kód `apps/client/src/fights` a ostatní se ptají jen `FIGHTS`; výplň končí o jednu změřenou cestu tam a zpět dřív.
   Kreslí je vrstva `render/ground-marks` na každé kvalitě stejně. Kdo v nepřátelské ploše sedí, vstane klávesou, ťuknutím i páčkou (`App.getUp`), jinde platí „Nejdřív vstaň“.
+- **Kůry a žár** (V1, ADR 0096, `docs/milestones/V1.md`, jen v souboji z `content/encounters`): rána s `ground.hardens` nechá na zemi kůru, tvar `flood` udeří a pálí každého, kdo na žádné nestojí. **Jestli to někde pálí, říká
+  na obou stranách jen `burnsAt`, jestli plocha zasáhne, `strikesAt`** (`@ronnage/shared` `crusts.ts`), nikdy samotné `insideMark`. Souboj s `asleep: true` existuje jen pro správu, roli čte server z databáze.
+  Útok ani dovednost mimo dosah postavu z kůry neodvede, dokud je kolem žár (`registerApproachHold`), vlastní krok ano. Rána během žáru padne, jen když je vidět kůra, která tam bude
+  ležet i při dopadu (`hurtingGroundBy`). Souboj může skončit uprostřed průchodu všemi postavami: čí co je, čti před ním. Jestli je sen dobrý souboj, říká `dreams.test.ts` v `tools/sim-runner`: měň obsah, ne pásma.
+  **Klient:** kůra je jediná plocha s výškou (`render/ground-marks/crusts.ts`, žár `flood.ts`) a nic bezpečného nesmí nikdy vypadat, že hoří; kdo kreslí postavu, přičte `raisedAt`. „Na kůru!“ patří prvním třem žárům postavy (`FightWords`).
+  Spící souboj ukáže místo jen roli správy z `chat_status`, tělo a věc snu říká `DREAMS` (`figures/mob-dream.ts`).
 - **Soukromý souboj** (R2.4, ADR 0090, `docs/modules/encounters.md`, `client-encounters.md`, obsah `content/encounters`): strážce na Černé Hlásce patří jedné postavě (`Private`), pro ostatní
   neexistuje (`not_found`). **Kdo hledá podle vzdálenosti nebo strany, ptá se `mayMeet`; kdo přidá zprávu nebo pole o tvorovi, ráně či ploše, spustí `apps/server/test/private.test.ts`.** Kdo prochází
   něco pro každou postavu, oddělí soukromé věci předem (`patchesByCharacter`).
-  Zavolá ho jen postava s otevřeným cílem `encounter`, nejvýš 8 naráz, mimo `MAX_ZONE_MOBS`; nic se neukládá, prohra nic nestojí. Vede ho systém `encounters.lead` podle fází v obsahu, ne `ai`. Při výpadku
+  Zavolá ho jen postava s otevřeným cílem `encounter`, nejvýš 8 naráz (z jednoho účtu 2), mimo `MAX_ZONE_MOBS`; nic se neukládá, prohra nic nestojí. Vede ho systém `encounters.lead` podle fází v obsahu, ne `ai`. Při výpadku
   spojení do něj nikdo neudeří a útok i sesílání postavy skončí. `damage.hp_share` a `ground.at: near` smí jen dovednost souboje. Jestli je to dobrý souboj, říká `guardian.test.ts`: měň obsah, ne pásma.
   C→S `encounter_start {id}` (1/s), S→C `encounter_state`, `encounter_rejected`, `encounter_fighters` (kdo další na dohled bojuje, nikdy s čím). V klientovi má pruh souboje místo událostí
   (`EVENT_BANNER_PLACE`) a bezpečné místo je vidět na každé kvalitě. `defeat: fade` = poklekne a zhasne, žádný text neříká, že umřel.
@@ -428,8 +434,12 @@ patk, pdef, matk, mdef, atkSpeed, critChance, attackRange}` (efektivní čísla 
 - Výsledek každé změny počítá jediná čistá funkce `applyInventoryOps`
   (`packages/shared/src/inventory.ts`) v simu, paměťové i Drizzle implementaci. Sloty `bag:<n>`
   a `equip:<right_hand|left_hand|head|chest|legs|hands|feet>`.
-- **Sady výstroje** (R2.4, ADR 0092): `content/sets.yaml`, bonus sčítá jen `gearBonusOf(items, catalog, sets)`, slova o něm (i v odměně úkolu) píše jen
+- **Sady výstroje** (R2.4, ADR 0092): `content/sets.yaml`, bonus sčítá jen `gearBonusOf(items, catalog, sets, buckles)`, slova o něm (i v odměně úkolu) píše jen
   `inventory/tooltip-model.ts`. Kus sady se nikdy neprodává ani nepadá (hlídá `content:check`).
+- **Přezky** (V3, ADR 0097, `docs/modules/buckles.md`, `docs/milestones/V3.md`): stupeň patří postavě a místu, ne kusu, a leží v `InventorySnapshot.buckles` pod toutéž revizí; kdo skládá obraz inventáře, předá je
+  (chybějící = žádné). Kalí se `buckle_temper` u osoby s `buckles: true`, vždy přesně o další stupeň (`temperedBuckles`), jedna transakce s důvodem `temper`, po `db_error` se čte znovu. Boti a postavy pod 20 je nemají.
+  **Spí** (`balance.buckles.enabled: false`), dokud V2 nedá zrnka: žádná záložka, zpráva ani pole stavu. Nová sada se se starou porovnává se stejnými přezkami.
+  Klient (`docs/modules/client-buckles.md`): záložku kreslí funkce `smith`, uhlíky stupně III na všech postavách jsou jedno volání (`render/buckle-glow.ts`).
 - Transakce: `SELECT … FOR UPDATE` řádku postavy, `inventory_version` = očekávaná revize (**nikdy**
   `version`, ta patří ukládání pozice a HP), u kořisti `INSERT loot_claim` (klíč
   `<instance roomu>:<entita>`), přesun přes dočasné sloty `tmp:<id>`, řádky `item_ledger` se společným
@@ -441,11 +451,12 @@ patk, pdef, matk, mdef, atkSpeed, critChance, attackRange}` (efektivní čísla 
   nevolej uvnitř jiného úkolu téže postavy**, čekal by sám na sebe.
 - Startovní výbava se udělí jednou při `load`, když je `starter_kit_at` null. Měna je `currency.gold`.
 - C→S `item_equip {instanceId}` (5/s), `item_unequip {slot, toSlot?}` (5/s), `item_move {from, to}`
-  (8/s), `item_destroy {instanceId}` (2/s), `item_use {instanceId}` (4/s); všech pět, tři zprávy `shop_*`, čtyři `chest_*` a `quest_turn_in` navíc sdílí
+  (8/s), `item_destroy {instanceId}` (2/s), `item_use {instanceId}` (4/s); všech pět, tři zprávy `shop_*`, čtyři `chest_*`, `buckle_temper` a `quest_turn_in` navíc sdílí
   `INVENTORY_MUTATION_RATE_LIMIT` (2/s, nárazově 6, klient ho zrcadlí).
 - S→C (jen vlastník) `inventory {revision, bagSlots, currency, items}` (i po resynchronizaci),
   `inventory_delta {revision, reason, upserted, removed, currency?, gained?}` po každé potvrzené
   transakci (**revize bez mezer**), `inventory_rejected {action, reason, i18nKey, params?}`.
+- Převlékání a zpětný odkup mají společný rozpočet řádků ledgeru **na účet** (240 naráz, 1 za 2 s, `inventory/ledger-budget.ts`, pak `too_fast`; odkup platí i za svůj prodej). Nový způsob, jak zapisovat řádky ledgeru zadarmo, potřebuje také svůj.
 - `balance.inventory`: 40 slotů, stoh 999, společné čekání použití 10 s.
 
 **Kořist na zemi**
@@ -511,7 +522,7 @@ seq?}`, `shop_open`, `shop_buyback_list`, `shop_rejected {action, reason, i18nKe
   a nikdy nejde na server. Zapojení drží `features/npc/feature.ts`; vlastní záměr hráče jde vždy přes `intents.start(druh, …)`
   (`host/intents.ts`), cestu k postavě pak ukončí hostitel. Rozhovor slyší jiná funkce přes token `NPC_TALK`.
 - Rozhovor, obchod, Úkoly, síň slávy, okno Postava a kniha dovedností se vylučují (společný slot `.hud__character-slot`); panel
-  cestovního kamene je pod nimi skrytý. V rozhovoru jsou `1`–`3` vždy záložky „Úkoly“, „Obchod“, „Zeptat se“ a `4` „Úschova“ jen u správců truhel (čísla se nikdy nepřečíslují; i nad stránkou úkolu a odpovědí; jen obraz skupin `DIALOGUE_GROUPS`, server o nich neví), řádky čísla nemají; v obchodu čísla zůstávají liště a `I`
+  cestovního kamene je pod nimi skrytý. V rozhovoru jsou `1`–`3` vždy záložky „Úkoly“, „Obchod“, „Zeptat se“, `4` „Úschova“ jen u správců truhel a `5` záložka jiné funkce (`NPC_TALK.registerTab`, jeden člověk má nejvýš jednu: „Přezky“ kovář, který je kalí, „Odpověď“ Alžběta tomu, kdo odpověděl; čísla se nikdy nepřečíslují; i nad stránkou úkolu a odpovědí; jen obraz skupin `DIALOGUE_GROUPS`, server o nich neví), řádky čísla nemají; v obchodu čísla zůstávají liště a `I`
   dá fokus do batohu. Šipky hýbou světlem, `F` a mezerník stisknou řádek se světlem nebo zlaté tlačítko úkolu jako `Enter` (ne podržené, ne
   do 250 ms po novém uzlu, stránce nebo záložce; tatáž pojistka platí i pro klik a prst), v obchodu `F` nedělá nic. `Esc` i `×` v obchodu zavřou obchod i rozhovor. Okna staví z dílů `ui/ledger` (rozměry `.rl-frame.<okno>`, jen container
   queries, žádný druhý WebGL kontext: v oblouku je malovaný portrét). Vypnuté tlačítko okna je `aria-disabled`
@@ -597,10 +608,10 @@ Před změnou čti: ADR 0093, `docs/milestones/R3.md`, `docs/modules/branches.md
 - Odpověď (`stay|go`) promění třídě tři stará tlačítka, žádné nepřidá. **Místo** (stará dovednost) nese lištu, `known`, čekání, `skill_use`, `skill_approach` a odmítnutí, **podoba** sesílání, účinky,
   rány a plochy. Ptej se jen `skillFormOf` / `formOf`, v klientovi `buttonOf`. Podobu nejde stisknout ani uložit pod jejím jménem.
 - Ptá se úkol `quest.two_shadows` (8. kapitola, úroveň 20, Alžběta) u staré lampy na vrcholu Hlásky (`object: old_lamp`, jeden předmět dvou soubojů): oba stíny (`encounter` s `lends`) půjčí první tlačítko, pak se odpoví. Od první výhry jde souboj zkusit znovu (`free_after`). První odpověď je zadarmo,
-  každá další stojí svíčku, druhé a třetí tlačítko 25 000 a 50 000 dovednostních bodů. Pravidla drží modul `answers`, klient `features/lamp`. Bez `question` v `content/branches.yaml` to celé spí. Půjčit si odpověď umí i správa (`gm_command answer`,
+  každá další stojí svíčku. Druhé a třetí tlačítko za 25 000 a 50 000 dovednostních bodů učí jen Alžběta (`npc.answers`, záložka „Odpověď“ na `5`, `features/lessons`), v otevřeném rozhovoru; kniha dovedností jen řekne, kam jít. Pravidla drží modul `answers`, klient `features/lamp`. Bez `question` v `content/branches.yaml` to celé spí. Půjčit si odpověď umí i správa (`gm_command answer`,
   na jakékoli úrovni, audit, neukládá se).
 - **Bez odpovědi se hra nezmění ani o řádek záznamu.** Boti odpověď nemají. Nová třída potřebuje obě odpovědi a ruce v `tools/sim-runner/src/answers-hands.ts`.
-- Odpověď se ukládá přes `QuestXpMarks.setAnswer`, v jednom zápisu s dovednostními body, které stála; ta za svíčku navíc v transakci, která svíčku vezme (`InventoryRepository.apply` s `answer`).
+- Odpověď se ukládá přes `QuestXpMarks.setAnswer`, v jednom zápisu s dovednostními body, které stála; ta za svíčku v transakci, která svíčku vezme (`InventoryRepository.apply` s `answer`). Uložení postavy zapíše odpověď jen do prázdného řádku, hodnost vždy.
 - Runy pro `per_rune` patří nepříteli, na kterého kouzlo letělo; plochy ani skoky řetězu je neodvedou. `skills/memory.ts` a `answers/moments.ts` v klientovi musí držet totéž pravidlo.
 - Rovnováhu hlídá `answers-balance.test.ts`, `guardian.test.ts` a souboje se stíny `second-shadow.test.ts`: měň obsah, ne pásma. Slova stínů, úkolu a svíčky jsou v `cs.two-shadows.yaml`, větve v `cs.answers.yaml`, karta v `cs.answers-ui.yaml`.
 
@@ -734,10 +745,10 @@ Před změnou čti: ADR 0038–0041, 0052, 0060–0063, `docs/modules/discovery.
   Lidé bez portrétu a hlasu jsou jmenovitě v `PEOPLE_WITHOUT_ART`, věci bez malované ikony v `ITEMS_WITHOUT_ART`.
 - **Obydlené mělčiny** (P2 až P5, `docs/milestones/T2.md`, obraz `client-shoals.md`): na přílivu závisí `zone.spawns[].phase` (přijde jednou za příliv, v boji odejde až po něm), `chain.start_tide`, `step.until` a předmět `under_water`; moduly pod
   `tide` se na moře ptají jen `seaNowIn` a `isUnderSea` ze `spatial`, obě strany jen čistými funkcemi `tide-moments.ts`. Rozhoduj jen v ticku, v `onCreate` moře ještě nemá čas. **Hlavní příběh na fázi, na řetěz ani na druhého hráče nikdy nečeká.**
-  - **Pan domácí** sílí s počtem lidí (`mob.fighters`, nejsilnější je zadarmo): žádný přítel jakékoli úrovně nesmí boj prodloužit proti boji o samotě (`landlord.test.ts`). Nový zdroj zranění tvora se ptá `takenDamage` (`vitals/factor.ts`), ne až v `applyDamage`.
-    Dvě lampy u Dvorku (modul `lamps`) svítí každý od úrovně 1. Zdaleka ho klient kreslí jen odhadem z hodin moře.
+  - **Pan domácí** sílí s počtem lidí (`mob.fighters`, nejsilnější je zadarmo; počítá se jen ten, kdo udělá aspoň `fair_share` toho, co nejpilnější): žádný přítel jakékoli úrovně nesmí boj prodloužit proti boji o samotě (`landlord.test.ts`). Nový zdroj zranění tvora se ptá `takenDamage` (`vitals/factor.ts`), ne až v `applyDamage`.
+    Dvě lampy u Dvorku (modul `lamps`) svítí každý od úrovně 1; kdo jen svítil, dostane po jeho pádu `thanks`. Mezi Brodcem a Dvorkem nesmí žít nikdo, kdo útočí sám (`shoal-creatures.test.ts`). Zdaleka ho klient kreslí jen odhadem z hodin moře.
   - **Kámen** (`encounter.stands`) se nehne ani neotočí, otáčet tvora smí jen `turnTo`. Pásma `one-word.test.ts`, Bdělí `vigil.test.ts`, „Velká voda“ `high-water.test.ts`, prázdno a cesta čtvrté úrovně `shoal-creatures.test.ts`.
-  - Kdo stojí jinde před úkolem a po něm, má v `zone.npcs` dva řádky s `when` (`isPlacedFor`), v simulaci `placeFor`, v klientovi `npc/presence.ts`. Boti vidí obsah jen přes `contentForBots` (`apps/bots/src/rare.ts`).
+  - Kdo stojí jinde před úkolem a po něm, má v `zone.npcs` dva řádky s `when` (`isPlacedFor`, vlastní `role_key` smí mít každý), v simulaci `placeFor`, v klientovi `npc/presence.ts`. Boti vidí obsah jen přes `contentForBots` (`apps/bots/src/rare.ts`).
   - Stejný tvar věci v jiné barvě je `item.dye`. Mořské perly dává jen tabule Háty (nejvýš 7 denně, počty jsou i v textech). **Kdo nehrál 9. kapitolu, nesmí nikde slyšet, proč moře odchází** (`sea-story.test.ts`).
   - Klient: lampy, světla a tvorové s vodou jsou v `__SHOAL_GUIDE__`, slova v `cs.shoals-ui.yaml`, úkoly a lidé v `cs.sea-story.yaml` a `cs.shoals.yaml`. Dům na zádech kraba (`render/figures/roofs.ts`) nikdy nemění kruh na klikání.
 - **Vzhled terénu nikdy nesmí změnit výšku průchozí buňky** (`rock-relief.ts`, test
@@ -837,6 +848,8 @@ health?, oneHit?}` (rychlost × `moderation.gm.super_speed_factor` 3, nekonečn�
   a `admin_menu` = `F10`, zavírá se jako horní překryv, ztráta role ho zavře. Nepolluje. Vlastní tlačítka
   `.admin-btn` (ne `.button*` skořápky). Předvolby `gm.mute_presets_minutes`, `ban_presets_days`,
   `maintenance_presets_minutes` jdou do klienta přes `__ADMIN_CATALOG__`, server je ignoruje.
+- **Záložka „Úkoly“** (`admin/quest-overview.ts`, `ui/admin/quests-tab.ts`, vlastní chunk) ukazuje správě všechny úkoly hry z katalogu klienta a jak na tom je vlastní postava. Jen čte, server
+  o ní neví; stav říkají tytéž funkce jako v okně Úkoly, nový důvod „zatím ne“ patří do `overviewState`. Vlastní deník jí dává `quests/own-log.ts`. Nový úkol, tabule i kraj se v ní ukáže sám.
 - Výběr předmětu v „Dát předmět“: čistý model `admin/item-picker-model.ts` (kategorie z `type` a `slot`
   katalogu, hledání bez diakritiky), pohled `ui/admin/item-picker.ts`; limity `give` rozhoduje server.
 
@@ -997,6 +1010,9 @@ M4.11.
 - Úspěšná obnova v jedné transakci: nový hash, `email_verified_at ??= now`, zneplatní všechny relace,
   zvýší `account.credentials_epoch`, smaže nepoužité tokeny. Relace nese epochu přečtenou **před**
   ověřením hesla a rotace ji kopíruje; refresh s jinou epochou = `401 session_expired`.
+- **Obnova ukončí i běžící hry účtu** (`error` 4004) a staré access tokeny: nesou epochu, kdo někoho pouští dál, ověřuje je přes `withCurrentCredentials`, nikdy samotným
+  `createAccessTokenService`. Zabanovaný dostane na trasách hry `403 account_banned` z `requireBearer(tokens, {now})`; nová trasa se musí rozhodnout, brána e-mailu o banu nemluví.
+- Neúspěšná přihlášení: 5 za 15 min na e-mail **a adresu**, 100 na samotný e-mail (`http/login-attempts.ts`), jinak by majitele zamkl kdokoli.
 - Limity odesílání na účet: `EMAIL_RESEND_COOLDOWN_S`/`EMAIL_RESEND_MAX_PER_DAY`,
   `PASSWORD_RESET_COOLDOWN_S`/`PASSWORD_RESET_MAX_PER_DAY`.
 
@@ -1006,7 +1022,8 @@ M4.11.
   `character_limit_reached {max}`; vytvoření i smazání zamyká řádek účtu. `GET` vrací jen živé od
   nejstarší s `maxCharacters` a `gear` (co má postava na sobě; kdo ve světě ještě nebyl, má tu startovní výbavu; bez odpovědi DB seznam bez `gear`).
 - `POST {name, classId, appearance?}` kontroluje v pořadí třída → vzhled → jméno; chybějící sloty doplní
-  výchozí vzhled třídy, nepovolená možnost = 400 `appearance_invalid`.
+  výchozí vzhled třídy, nepovolená možnost = 400 `appearance_invalid`. Nové jméno (`validateNewCharacterName`) nesmí začínat jako správa
+  (`reserved_beginnings`) ani se tvářit jako cizí (velké I místo malého l); dřívějších postav a botů se to netýká.
 - Vzhled = mapa `slot → možnost` z `content/appearance.yaml`. **Id možností se nikdy nemažou ani
   nepřejmenovávají** (`deprecated: true`); `{}` v DB = výchozí vzhled třídy. Po založení neměnný,
   simulace o něm neví. Pravidla v `@ronnage/shared` (`resolveAppearance` nikdy nehází), drát
@@ -1043,7 +1060,7 @@ M4.13, M4.14.
 - Nastavení: `ClientSettingsSchema` (`apps/client/src/settings/settings-schema.ts`), při načtení se
   platné hodnoty zachrání po polích, novější verze se ignoruje, výsledek i každé `set()` validuje Zod;
   změny se projeví hned. Jen v prohlížeči jsou i `ronnage.chat.v1`, `ronnage.tutorial.v1.*`,
-  `ronnage.mapfog.v1.*` (mřížka 128 × 128), `ronnage.quests.v1.*`, `ronnage.dodge.v1.*` (kolikrát už bylo „Uhni!“).
+  `ronnage.mapfog.v1.*` (mřížka 128 × 128), `ronnage.quests.v1.*`, `ronnage.dodge.v1.*` a `ronnage.crust.v1.*` (kolikrát už bylo „Uhni!“ a „Na kůru!“).
 - Pořadí `Esc` (jeden posluchač v capture fázi `input/escape-key.ts`, čistá funkce `ui/escape.ts`): zavřít
   tažení → horní překryv → herní nabídku → otázku a soupis v obchodu → obchod i s rozhovorem → rozhovor →
   otázku „Zahodit úkol?“ → okno Úkoly → síň slávy → knihu dovedností → okno Postava → zrušit cíl → otevřít nabídku.
@@ -1124,7 +1141,7 @@ M4.13, M4.14.
   `content/audio.yaml` (nepovinná část bundlu), chybějící soubor klient tiše přeskočí. Ilustrace a logo jen
   přes `ui/art.ts` (bez souborů CSS pozadí a textové logo). URL vždy z `import.meta.env.BASE_URL`.
 - Data z obsahu dostává klient při buildu přes Vite define: `__RENDER_CATALOG__`, `__ITEM_CATALOG__`,
-  `__SKILL_CATALOG__`, `__WORLD_GUIDE__`, `__NPC_GUIDE__`, `__CONTENT_HASH__`, `__ADMIN_CATALOG__`, `__AUDIO_MANIFEST__`, `__VOICE_CATALOG__`, `__TUTORIAL__`, `__EVENT_GUIDE__`, `__ENCOUNTER_GUIDE__`, `__TIDE_GUIDE__`, `__SHOAL_GUIDE__`, `__GEAR_SETS__`,
+  `__SKILL_CATALOG__`, `__WORLD_GUIDE__`, `__NPC_GUIDE__`, `__CONTENT_HASH__`, `__ADMIN_CATALOG__`, `__AUDIO_MANIFEST__`, `__VOICE_CATALOG__`, `__TUTORIAL__`, `__EVENT_GUIDE__`, `__ENCOUNTER_GUIDE__`, `__TIDE_GUIDE__`, `__SHOAL_GUIDE__`, `__BUCKLE_RULES__`, `__GEAR_SETS__`,
   `__CHAT_FILTER__`, `__GM_CONTEXT_MUTE_MINUTES__`, `__APP_VERSION__`; scénu, kolize a úkoly z virtuálních
   modulů. Změna obsahu tedy vyžaduje nový build klienta.
 - Průvodce prvními kroky: `content/tutorial.yaml` (povinná část `tutorial`), jen klient; content-build
@@ -1154,6 +1171,9 @@ M4.3.1, M6.2 (§18 kola vzhledu, §18.7 opravy).
   Přehrává je jen klient (`docs/modules/client-voice.md`, `audio/speech.ts`): jeden hlas naráz, jen pozdrav a pokřik Popelářů (i slova strážce, `mob_call.<hlas>.<pokřik>`, `voices.calls`, před člověkem v rozhovoru ustoupí), bez klipu ticho, se ztlumenými „Hlasy“ se nic nestahuje.
   **Hlášky lidí, když jdeš kolem** (`features/passing`, čísla `voices.passing`): zřídka, jen z chůze, nikdy v boji, rozhovoru, poplachu, v kouři prohraného řetězu, s oknem ani přes jiný hlas (`audio.speaking`); slova stojí vždy i v bublině,
   která je částí jmenovky. Že náměstí nezačne křičet, hlídá `passing-walks.test.ts`; vypínač `interface.passingWords` je v záložce Zvuk.
+- **Zvuky tvorů** (`docs/modules/client-creatures.md`, `docs/assets.md` „Zvuky tvorů“): druh = `appearance.model`, předpis `recipes/creatures.yaml`, pravidla a soubory `creatures` v `content/audio.yaml`
+  (nepovinná část). Hrají jen v klientovi pod obyčejnou ránou, nikdy hlasitější; do 32 m, kam server říká o všech. Nový tvar tvora potřebuje hlas nebo jméno v `silent` (`content:check`),
+  lidé mají pokřiky; sny a kámen mlčí schválně. Klipy schválil majitel, otisk `APPROVED` (`creatures.test.ts`) nepřepisuj.
 - **Viditelná výbava** (ADR 0084, `docs/modules/client-armour.md`): `PlayerState.worn` = pět id předmětů (`encodeWorn`), píše ho jen funkce serveru `worn`.
   Chybějící text = oblečení třídy, `''` = prosté oblečení a vlasy, neznámý kus = prosté oblečení, **nikdy díra**. Předmět nese rodinu (`look`) nebo model (`visual`),
   soubory a barvy rodin `content/visuals/wardrobe.yaml`, zdroj `tools/wardrobe` (`pnpm assets:wardrobe`, jen lokálně). Postava je jedna síť, barvy jsou uniformy.
@@ -1161,7 +1181,7 @@ M4.3.1, M6.2 (§18 kola vzhledu, §18.7 opravy).
   Skupina `wear` nesmí do žádné fronty na pozadí: stahuje se, co je na obrazovce, a vlastní postava **před** vstupem (`ownCharacterOf`), po `self` už nic.
   Jediná výjimka je `WorldView.expectPeople` (kdo se za chvíli jistě objeví, dnes strážce Hlásky a stíny R3).
   Skrytá přilba = `interface.hideHead` (oko v okně Postava, Nastavení → Rozhraní) → C→S `set_look {hideHead}` (2/s); server ji neukládá, obrana se nemění.
-- Rozpočet: vše ≤ 128 MB (dnes 40,4), hlasy ≤ 10 MB (dnes 6,2), první vstup (skupiny `lobby` + `world` a startovní výbava nejdražší třídy) ≤ 5 MB; moby líně (`lazy`), skupiny
+- Rozpočet: vše ≤ 128 MB (dnes 41,6), hlasy ≤ 10 MB (dnes 6,2), první vstup (skupiny `lobby` + `world` a startovní výbava nejdražší třídy) ≤ 5 MB; moby líně (`lazy`), skupiny
   `detail` a `region` mimo první vstup. Položka manifestu `planned: true` je zástupce bez souboru, hotový
   milník žádnou nemá. Scratch pro archivy `RONNAGE_ASSET_SCRATCH` (mimo repo).
 - První kvalita bez uložené volby je na tabletu a telefonu `medium`, na počítači `high` (`firstQuality`, `settings/quality.ts`).
@@ -1199,7 +1219,7 @@ Před změnou čti: `docs/maps.md`, `docs/CONTRACTS.md` (části „Content“),
 
 - Povinné části bundlu mj. `appearance`, `assets` (generuje `pnpm assets:build`), `visuals`, `tutorial`,
   `maps`, `balance.skills`; nepovinné `audio`, `voices`, `moderation`, `events`, `quests`, `encounters`, `sets`, `walks` (počítá content-build), `zone.tide` s `balance.tide`, `visuals.environment`,
-  `visuals.atmosphere`, `visuals.effects`, `balance.world` (bez něj je cestování vypnuté), `balance.chest` a `balance.ai.dormancy`.
+  `visuals.atmosphere`, `visuals.effects`, `balance.world` (bez něj je cestování vypnuté), `balance.chest`, `balance.buckles` a `balance.ai.dormancy`.
 - Mapa: `content/maps/<jméno>.tmj` (id `map.<jméno>`) + `<jméno>.height.png` (16 bit), generuje
   `pnpm map:generate`. content-build ji kompiluje do `ContentBundle.maps`, klient dostane scénu a kolize
   při buildu.
@@ -1220,7 +1240,7 @@ Před změnou čti: `docs/maps.md`, `docs/CONTRACTS.md` (části „Content“),
 - content:check odmítá rodově zabarvené texty (`findGenderedWording`): hráče oslovuj neutrálně. Odmítá i `<…>` v textu (klient by místo něj ukázal klíč). Klíč musí
   existovat v každém katalogu; desetinná čísla v textech jako `{seconds, number}`.
 - Popeláři a 7. kapitola jsou v `cs.ashfolk.yaml` (`ashfolk-i18n-keys.ts`), řetěz „Cizí oheň“ v `cs.foreign-fire.yaml`, slova klienta k řetězu v `cs.event-chain.yaml` (`event-chain-i18n-keys.ts`). Vrchol, konec 7. kapitoly a výměna uhlíků jsou v `cs.summit.yaml`,
-  oblouky a souboj v klientovi v `cs.summit-ui.yaml`, sada v `cs.keeper.yaml` (klíče `<jméno>-i18n-keys.ts`), strážce a odmítnutí v `cs.encounters.yaml`, levá ruka devátého hlasu a její úkol v `cs.ninth-voice.yaml`. Texty M4.16 jsou v `cs.owner.yaml` (povinné klíče `owner-i18n-keys.ts`), texty krajů pobřeží v `cs.coast.yaml`, `cs.west.yaml` a `cs.east.yaml`.
+  oblouky a souboj v klientovi v `cs.summit-ui.yaml`, sada v `cs.keeper.yaml` (klíče `<jméno>-i18n-keys.ts`), strážce a odmítnutí v `cs.encounters.yaml`, levá ruka devátého hlasu a její úkol v `cs.ninth-voice.yaml`, přezky v `cs.buckles.yaml`. Texty M4.16 jsou v `cs.owner.yaml` (povinné klíče `owner-i18n-keys.ts`), texty krajů pobřeží v `cs.coast.yaml`, `cs.west.yaml` a `cs.east.yaml`.
 - Texty se pojmenovávají `<druh>.<id>.*` (`item`, `skill`, `mob`, `area`, `waystone`, `sign`, `npc`, `npc_text`, `shop`), rozhraní
   `ui.<oblast>.*`, chyby `error.*`, oznámení `notice.*` a `system.*`.
 - Testy nad skutečnou mapou čtou `content/dist`, proto před nimi spusť `pnpm content:build`.
@@ -1263,8 +1283,8 @@ Před změnou čti: ADR 0003, 0020, README (env tabulka, nasazení), `ops/backup
   nebo značkou `desktop-v*` nad commitem v `main`, image `…-downloads:<verze aplikace>`, volitelná služba a profil `downloads` (síť
   `ronnage_downloads`, `RONNAGE_DOWNLOADS_TAG`), ven jen přes nginx klienta `/download/`. Klient aplikaci pozná jen podle
   User-Agentu `RonnAge/<verze>` a jen kvůli nabídce (`apps/client/src/desktop/`). Texty `cs.desktop.yaml`.
-- Návrat ke staršímu image po migraci `0013` jen s ručním rollbackem (README „Před nasazením…“); `0014` až `0022`
-  starší server snese beze změny. `0018` až `0022` při startu čekají na běžící zálohu: nikdy nenasazovat během ní.
+- Návrat ke staršímu image po migraci `0013` jen s ručním rollbackem (README „Před nasazením…“); `0014` až `0023`
+  starší server snese beze změny. `0018` až `0023` při startu čekají na běžící zálohu: nikdy nenasazovat během ní.
   **Návrat na 20261227.0700 a starší ale bere úrovně:** starší obsah má strop 20, kdo je na 21 až 23, toho při vstupu uloží jako 20 bez zkušeností (`docs/CONTRACTS.md`, P1).
 
 ## Workflow

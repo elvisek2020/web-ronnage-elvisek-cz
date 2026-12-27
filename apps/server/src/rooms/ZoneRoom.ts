@@ -1250,13 +1250,12 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       );
       this.refuseJoin(client, ERROR_CODES.character_not_found);
     }
-    // M4.12: banned in game between onAuth and this join: same answer as onAuth.
-    if (this.social.bannedSince(accountId, profileReadAtMs)) {
-      this.log.info(
-        { sessionId: client.sessionId, characterId: character.id },
-        'join refused: the account was banned',
-      );
-      this.refuseJoin(client, ERROR_CODES.banned);
+    // M4.12: banned in game (or the password reset, ADR 0018) between onAuth and this join: same answer as onAuth.
+    const news = this.social.refusalSince(accountId, profileReadAtMs);
+    if (news) {
+      const ids = { sessionId: client.sessionId, characterId: character.id };
+      this.log.info({ ...ids, code: news.code }, 'join refused: news of the account');
+      this.refuseJoin(client, news);
     }
     // M4.19: the plan changed, or other bots were faster, between onAuth and this join.
     if (isBotClient(client) && !this.admitsBot(character.id)) {

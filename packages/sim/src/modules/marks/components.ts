@@ -1,4 +1,4 @@
-import type { MarkShape, SkillGround } from '@ronnage/content-schema';
+import type { FloodGlow, GroundHardens, MarkShape, SkillGround } from '@ronnage/content-schema';
 import { defineComponent, type EntityId } from '../../core';
 import type { MarkLimit, MarkSide } from './types';
 
@@ -27,6 +27,10 @@ export interface GroundMark {
   friends?: number;
   /** Burning ground it leaves behind when it lands. */
   leaves?: SkillGround['leaves'];
+  /** V1: the crust it leaves when it lands, and where. */
+  hardens?: GroundHardens & { x: number; z: number };
+  /** V1: a flood: how it glows once it has struck. */
+  glow?: FloodGlow;
   /** Players who could not act at some moment while it was filling: it does not hit them. */
   spared: readonly EntityId[];
 }

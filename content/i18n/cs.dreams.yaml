@@ -1,0 +1,23 @@
+# V1 „První sen“ (docs/milestones/V1.md, ADR 0096), lane „rules“: names of the dream, its phases and its blows, and what the warm ground answers. The
+# loader merges this file with cs.yaml. Informal, gender-neutral. Nobody dies: a dream lies down and sleeps on. Words of the interface: cs.dreams-ui.yaml.
+mob.dream_hlaska.name: Něco malého
+encounter.dream_hlaska:
+  name: Sen u Hlásky
+  phase:
+    dozes: Dřímota
+    turns: Neklidné spaní
+skill.dream_fall:
+  name: Co ze snu vypadlo
+  desc: Spadne to tam, kde právě stojíš. Odejdi, ale to místo si pamatuj. Kam to udeří, tam je pak bezpečno.
+skill.dream_glow:
+  name: Stoupající žár
+  desc: Žár se plíží od kraje a zaleje všechno. Jen na tmavé kůře, kam už něco udeřilo, je bezpečno. Stoupni si na ni.
+skill.dream_glow_long:
+  name: Dlouhý žár
+  desc: Žár vydrží dvakrát déle než jedna kůra. Až ta pod tebou praskne potřetí, přejdi na další. Kdo spěchá, tomu nevystačí ani druhá.
+# The refusals of a fight at warm ground (`encounter.object.model`); what is missing here is said as in cs.encounters.yaml.
+error.encounter_unknown.warm_ground: Tady se nikomu nic nezdá.
+error.encounter_in_combat.warm_ground: Uprostřed boje se žádný sen neozve. Počkej, až boj utichne.
+error.encounter_too_far.warm_ground: Postav se blíž k teplé zemi.
+error.encounter_not_needed.warm_ground: Zem jen tiše hřeje. Teď od tebe nic nechce.
+error.encounter_busy.warm_ground: Zdá se tu právě jiným. Zkus to za chvilku.

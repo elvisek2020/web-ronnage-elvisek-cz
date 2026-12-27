@@ -2,6 +2,7 @@ import type { TideMoment } from '@ronnage/content-schema';
 import { expect, it } from 'vitest';
 import {
   isBetweenPhases,
+  mayBeginAgain,
   mayStartNow,
   tideOfMoment,
   tideOfMomentSince,
@@ -65,4 +66,23 @@ it('a chain with a window starts only inside it, one without always, and none wi
   ]);
   expect(mayStartNow(chain, null)).toBe(false);
   expect(mayStartNow({}, null)).toBe(true);
+});
+
+it('its first step begins again in the ebb it began in, while the whole of it fits in, and in every window', () => {
+  const chain = {
+    start: 'lamps',
+    start_tide: { phase: 'ebb', from_s: 240, to_s: 360 },
+    steps: { lamps: { duration_s: 240 } },
+    resume: { announce_s: 30, max_age_s: 1200 },
+    result_s: 20,
+  } as unknown as Parameters<typeof mayBeginAgain>[0];
+  const may = (s: number, ago = 60) => mayBeginAgain(chain, at(s), ago * 1000);
+  // 290 s before the end of the ebb at 750.
+  expect([239, 240, 360, 460, 461, 700, 800].map((s) => may(s))).toEqual([
+    ...[false, true, true, true, false, false, false],
+  ]);
+  // From the tide before: only a new window.
+  expect([may(400, 401), may(300, 401)]).toEqual([false, true]);
+  expect(mayBeginAgain(chain, null, 0)).toBe(false);
+  expect(mayBeginAgain({ ...chain, start_tide: undefined }, null, 0)).toBe(true);
 });

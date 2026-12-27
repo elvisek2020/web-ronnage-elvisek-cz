@@ -806,6 +806,89 @@ describe('the sea (P1)', () => {
   });
 });
 
+describe('single files (voices of the creatures)', () => {
+  const HOWL = 'creatures/wolf_calm_1.m4a';
+  const NEAR = { volume: 0.5, rate: 0.8, refM: 5, maxM: 25 };
+  const files = { ...allFilesOf(testManifest()), [`/audio/${HOWL}`]: HOWL };
+
+  it('are fetched when asked for and heard at their place, on the bus of the effects', async () => {
+    const { audio, context, requests } = await unlocked({ files, listenerYaw: () => 0 });
+    audio.setSelfPosition(0, 0);
+    expect(audio.fileAt(HOWL, { x: 3, z: 0 }, NEAR)).toBeNull();
+    expect(audio.loadFiles([HOWL])).toBe(true);
+    await flush();
+    expect(requests).toContain(`/audio/${HOWL}`);
+    // The fake lasts a second as recorded.
+    expect(audio.fileAt(HOWL, { x: 15, z: 0 }, NEAR)).toBeCloseTo(1250);
+    const source = context.sources.at(-1)!;
+    expect(source.label).toBe(HOWL);
+    expect((source.connections[0] as FakeGainNode).gain.value).toBeCloseTo(0.25);
+    expect(source.connections[0]!.connections[0]).toBeInstanceOf(FakePannerNode);
+    expect(audio.fileAt(HOWL, { x: 25, z: 0 }, NEAR)).toBeNull();
+    source.end();
+    expect(source.disconnected).toBe(true);
+  });
+
+  it('one whose download failed is asked for again when it is wanted, one never asked for is not', async () => {
+    const offline = new Set([`/audio/${HOWL}`]);
+    const { audio, clock, requests } = await unlocked({ files, offline });
+    audio.setSelfPosition(0, 0);
+    const wanted = async () => {
+      const lastsMs = audio.fileAt(HOWL, { x: 1, z: 0 }, NEAR);
+      await flush();
+      return lastsMs;
+    };
+    await wanted();
+    expect(requests).not.toContain(`/audio/${HOWL}`);
+    audio.loadFiles([HOWL]);
+    await flush();
+    offline.clear();
+    expect(await wanted()).toBeNull();
+    clock.ms += LOAD_RETRY_MS;
+    expect(await wanted()).toBeNull();
+    expect(await wanted()).toBeCloseTo(1250);
+    expect(requests.filter((url) => url === `/audio/${HOWL}`)).toHaveLength(2);
+  });
+
+  it('one that a dead context never decoded is asked for again in the next one', async () => {
+    const contexts = [new FakeAudioContext(), new FakeAudioContext()];
+    const { audio, clock, gestures, requests } = await unlocked({ files, contexts });
+    audio.setSelfPosition(0, 0);
+    // Safari says „running“, but nothing in it moves any more.
+    contexts[0]!.decodeAudioData = () => new Promise(() => undefined);
+    audio.loadFiles([HOWL]);
+    await flush();
+    for (const ms of [RESTART_INTERVAL_MS, RESTART_INTERVAL_MS + CLOCK_STALL_MS]) {
+      clock.ms = ms;
+      gestures.dispatchEvent(new Event('pointerdown'));
+    }
+    expect(contexts[0]!.closed).toBe(true);
+    expect(audio.fileAt(HOWL, { x: 1, z: 0 }, NEAR)).toBeNull();
+    await flush();
+    expect(audio.fileAt(HOWL, { x: 1, z: 0 }, NEAR)).toBeCloseTo(1250);
+    expect(contexts[1]!.playing(HOWL)).toHaveLength(1);
+    expect(requests.filter((url) => url === `/audio/${HOWL}`)).toHaveLength(2);
+  });
+
+  it('are neither fetched nor heard while the effects are off or the browser holds the sound', async () => {
+    const { audio, context, requests } = await unlocked({ files });
+    audio.setSelfPosition(0, 0);
+    const volumes = DEFAULT_SETTINGS.audio;
+    audio.setVolumes({ ...volumes, sfx: { ...volumes.sfx, muted: true } });
+    expect(audio.loadFiles([HOWL])).toBe(false);
+    audio.setVolumes(volumes);
+    context.resumeKeepsSuspended = true;
+    context.change('suspended');
+    expect(audio.loadFiles([HOWL])).toBe(false);
+    context.change('running');
+    expect(requests).not.toContain(`/audio/${HOWL}`);
+    expect(audio.loadFiles([HOWL])).toBe(true);
+    await flush();
+    audio.setVolumes({ ...volumes, master: { ...volumes.master, muted: true } });
+    expect(audio.fileAt(HOWL, { x: 1, z: 0 }, NEAR)).toBeNull();
+  });
+});
+
 describe('dispose', () => {
   it('stops sources, closes the context and removes the gesture listeners', async () => {
     const harness = await unlocked();

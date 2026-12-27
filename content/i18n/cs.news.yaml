@@ -8,6 +8,13 @@ ui.news:
   close: Zavřít
   version: verze {version}
 news:
+  v20261227_1930:
+    title: Tvorové mají hlas
+    l1: Tvorové se ozvou, když si tě všimnou, dostanou ránu nebo padnou, a v klidu občas i jen tak. Hlasitost má Nastavení u zvuku.
+    l2: Druhé a třetí tlačítko odpovědi tě teď naučí Alžběta v Lipovci, v nové záložce Odpověď. Co už umíš, ti zůstane.
+    l3: Kdo na Dvorku jen rozsvítí lampy a drží se stranou, dostane po výhře nad Pánem domácím také svůj díl zkušeností.
+    l4: Krabi u lamp na Dvorku už neotravují a pěna u břehů a mol se kreslí hladce.
+    l5: Kdo si přes e-mail nastaví nové heslo, tomu se účet odhlásí všude, i z rozehrané hry.
   v20261227_1430:
     title: Kam chodí moře
     l1: Jižně od Slanisk leží mořské dno. Každých 25 minut se moře vrátí, ohlásí ho světlo na řetězu a zvon. Nikdo se neutopí, jen ho zdrží mělčina, nebo sveze proud.

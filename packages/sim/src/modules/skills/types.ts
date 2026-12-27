@@ -3,6 +3,7 @@
  * FINAL CONTRACT (designer): ids, payloads, reasons. Bodies of commands/systems/subscriptions and
  * of the STUB API functions are W1's.
  */
+import type { Crust } from '@ronnage/shared';
 import type { EntityId } from '../../core';
 
 /** Module id. */
@@ -128,4 +129,6 @@ export interface UseSkillOptions {
   led?: true;
   /** R2.4: the origin of a mark with `at: near`, chosen by whoever leads the caster; absent = where the target stands. */
   near?: { x: number; z: number };
+  /** V1: the clods that fall when this flood is announced (`clodPlaces`), chosen the same way. */
+  clods?: readonly Crust[];
 }

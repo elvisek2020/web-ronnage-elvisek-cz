@@ -4,7 +4,7 @@
  * listens to the events.
  */
 import type { BranchAnswer, EquipSlot } from '@ronnage/content-schema';
-import type { ChestSnapshot, InventoryOp, SlotKey } from '@ronnage/shared';
+import type { BuckleSteps, ChestSnapshot, InventoryOp, SlotKey } from '@ronnage/shared';
 import type { EntityId } from '../../core';
 
 /**
@@ -69,6 +69,8 @@ export const COMMIT_FAILURES = [
   'not_found',
   /** Database error or timeout. */
   'db_error',
+  /** Putting on and taking off again and again: the account has used up its rows of the ledger, the database was not asked. */
+  'too_fast',
 ] as const;
 export type CommitFailure = (typeof COMMIT_FAILURES)[number];
 
@@ -101,6 +103,8 @@ export interface InventorySnapshotPayload {
   revision: number;
   currency: number;
   items: Array<{ slot: SlotKey; instanceId: string; itemId: string; qty: number }>;
+  /** V3 (ADR 0097): as in the DB; absent = NONE, so whoever builds a reload hands them on. */
+  buckles?: BuckleSteps | undefined;
 }
 
 /** `CommandResult.reason` codes (the server maps them to `inventory_rejected` / `gm_result`). */
@@ -150,7 +154,9 @@ export type InventoryMutationReason =
   // M6.5 (ADR 0083): moves between the bag and a chest and inside a chest, requested by the `chest` module.
   | 'chest_put'
   | 'chest_take'
-  | 'chest_move';
+  | 'chest_move'
+  // V3 (ADR 0097): gold and grains for a step of a buckle, requested by the `buckles` module.
+  | 'temper';
 
 /**
  * A planned change of one character's inventory, waiting for the DB (`inventory.mutation_requested`).
@@ -193,6 +199,8 @@ export interface InventoryMutation {
   chest?: ChestMutation;
   /** R3 (reason `use`): a candle for this answer; `answers` gives it on commit. */
   answer?: BranchAnswer;
+  /** V3 (reason `temper`, always with it): the step the gold and the grains of `ops` pay. The transaction writes it only when it is exactly the next one. */
+  buckle?: BuckleStep;
   /**
    * What the character gains (loot, grant): for `inventory_delta.gained`. Currency uses
    * `balance.currency.id`.
@@ -229,6 +237,12 @@ export interface QuestCompletion {
   sp: number;
 }
 
+/** V3 (ADR 0097): one step of the buckle of one place. */
+export interface BuckleStep {
+  slot: EquipSlot;
+  step: number;
+}
+
 /** M6.5: what a move with a chest is about. */
 export interface ChestMutation {
   action: 'put' | 'take' | 'move' | 'sort';
@@ -251,4 +265,5 @@ export type MutationDraft = Pick<
   | 'quest'
   | 'chest'
   | 'answer'
+  | 'buckle'
 >;

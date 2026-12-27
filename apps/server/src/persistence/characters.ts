@@ -67,9 +67,12 @@ async function writeState(
       ...(update.level === undefined ? {} : { level: update.level }),
       ...(update.xp === undefined ? {} : { xp: update.xp }),
       ...(update.sp === undefined ? {} : { sp: update.sp }),
-      // R3: with the points a button cost, or not at all.
+      // R3: with the points a button cost, or not at all. A candle changes the answer (`InventoryRepository.apply`), a save never does.
       ...(update.answered
-        ? { answer: update.answered.answer, answerRank: update.answered.rank }
+        ? {
+            answer: sql`coalesce(${character.answer}, ${update.answered.answer})`,
+            answerRank: update.answered.rank,
+          }
         : {}),
       updatedAt: sql`now()`,
       ...(update.leftWorld ? { lastSeenAt: sql`now()` } : {}),

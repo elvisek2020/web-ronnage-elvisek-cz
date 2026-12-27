@@ -5,11 +5,12 @@
  * ids: a tap on a mark is a tap on the ground.
  *
  * R2.4: marks of the own private fight end at the edge of its arena, and over the one safe place of a ring stands a column (`column.ts`).
+ * V1: a crust is a body of its own (`crusts.ts`), a flood one shore over the whole arena (`flood.ts`).
  */
 import type { FxGround } from '@ronnage/content-schema';
 import type { GroundMarkResult } from '@ronnage/protocol';
 import { insideMark } from '@ronnage/shared';
-import { Color, Group, Mesh, type BufferGeometry } from 'three';
+import { Color, Group, Mesh, type BufferGeometry, type Scene } from 'three';
 import {
   filledShare,
   isArmed,
@@ -19,10 +20,14 @@ import {
 } from '../../fights/ground-marks';
 import { nightLightLevel } from '../atmosphere/night-lights';
 import { createRuneTexture } from '../fx/runes';
+import type { RenderQuality } from '../render-quality';
 import type { LayerContext, LayerFrame, WorldLayer } from '../world-layer';
 import { createSafeColumn, showColumn, type SafeColumn } from './column';
+import { CrustFigures } from './crusts';
+import { FloodFigures } from './flood';
 import { createMarkMaterial, shapeVector } from './material';
 import { markNet } from './net';
+import { setRaised } from './raised';
 import { drawOnceCovered } from '../warm-draw';
 
 /** Over the terrain and its roads, under the effects of the actions (`render/fx`). */
@@ -33,6 +38,10 @@ const LIGHT_ORDER = 2.5;
 const BREATH = 0.35;
 /** The edge under the own feet never goes out between two beats. */
 const BEAT_LEAST = 0.45;
+/** V1: so much higher over the ground lies a mark while there are crusts (m): one that falls on a crust is seen whole. */
+const OVER_CRUSTS_M = 0.16;
+/** The last glow of a mark that left a crust (ms). */
+const CRUSTED_MS = 160;
 /** Stepping in and out of a mark shows within this time (ms). */
 const DANGER_MS = 90;
 /** Last glows at once. */
@@ -102,15 +111,21 @@ export class GroundMarksLayer implements WorldLayer {
   /** Never seen: its program is made behind the loading screen, not in the first fight. */
   private readonly warm: MarkMesh;
   private readonly warmColumn: SafeColumn | null;
+  private readonly crusts: CrustFigures;
+  private readonly floods: FloodFigures;
   private readonly stop: () => void;
   private lastMs = 0;
 
+  private readonly scene: Scene;
+  private readonly raisedAt = (x: number, z: number) => this.crusts.raisedAt(x, z);
+
   constructor(
-    { scene }: Pick<LayerContext, 'scene'>,
+    { quality, scene }: Pick<LayerContext, 'scene'> & Partial<Pick<LayerContext, 'quality'>>,
     private readonly look: FxGround,
     private readonly marks: Pick<GroundMarksView, 'all' | 'ended'>,
     private readonly options: GroundMarksOptions,
   ) {
+    this.scene = scene;
     const circle = { shape: { kind: 'circle', r: 1 } as const, x: 0, z: 0, heading: 0 };
     this.warm = new Mesh(
       markNet(circle, () => 0, 1).geometry,
@@ -124,22 +139,42 @@ export class GroundMarksLayer implements WorldLayer {
     }
     this.group.name = 'ground-marks';
     this.group.add(drawOnceCovered(this.warm));
+    this.crusts = new CrustFigures(this.group, look, options.calm);
+    this.floods = new FloodFigures(this.group, look, (id) => options.arenaOf?.(id) ?? null);
     scene.add(this.group);
+    if (quality) this.applyQuality(quality());
     this.stop = marks.ended((mark, result) => {
       this.ended.push({ mark, result });
       if (this.ended.length > MAX_PAST) this.ended.shift();
     });
   }
 
+  applyQuality({ models }: Pick<RenderQuality, 'models'>): void {
+    this.floods.setPlain(!models);
+  }
+
   update({ nowMs, heightAt, self }: Pick<LayerFrame, 'nowMs' | 'heightAt' | 'self'>): void {
-    const all = this.marks.all(nowMs);
+    const everything = this.marks.all(nowMs);
     const dtMs = nowMs - this.lastMs;
     this.lastMs = nowMs;
     if (dtMs < AWAY_MS)
-      for (const { mark, result } of this.ended) this.leaveBehind(mark, result, nowMs);
+      for (const { mark, result } of this.ended) this.leaveBehind(mark, result, nowMs, everything);
     this.ended.length = 0;
-    if (all.length === 0 && this.drawn.size === 0 && this.past.length === 0) return;
+    if (
+      everything.length === 0 &&
+      this.drawn.size === 0 &&
+      this.past.length === 0 &&
+      this.crusts.idle &&
+      this.floods.idle
+    )
+      return;
     const light = 1 - (1 - this.look.night) * Math.min(1, nightLightLevel());
+    const all = everything.filter((mark) => !isOwnFigure(mark));
+    const crusts = everything.filter(({ kind }) => kind === 'crust');
+    this.crusts.update(crusts, nowMs, Math.min(dtMs, AWAY_MS) / 1000, heightAt, light);
+    setRaised(this.scene, crusts.length > 0 ? this.raisedAt : null);
+    const floods = everything.filter(({ shape }) => shape.kind === 'flood');
+    this.floods.update(floods, crusts, { nowMs, heightAt, self, light });
     for (const [id, one] of this.drawn) if (!all.includes(one.mark)) this.remove(id);
     for (const mark of all) {
       const one = this.placed(mark, nowMs, heightAt);
@@ -152,6 +187,7 @@ export class GroundMarksLayer implements WorldLayer {
             : 0;
       uniforms.uShown.value = this.shown(one, nowMs);
       uniforms.uLight.value = light;
+      uniforms.uLift.value = this.look.lift_m + (crusts.length > 0 ? OVER_CRUSTS_M : 0);
       uniforms.uTime.value = (nowMs - one.bornMs) / 1000;
       if (one.column) showColumn(one.column, uniforms.uTime.value, uniforms.uShown.value, light);
       if (mark.kind === 'trap') uniforms.uTrap.value = this.trap(mark, nowMs);
@@ -173,11 +209,16 @@ export class GroundMarksLayer implements WorldLayer {
     for (const { mesh, column } of this.past) dropMesh(mesh, column);
     this.past = [];
     this.ended.length = 0;
+    this.crusts.leave();
+    setRaised(this.scene, null);
+    this.floods.leave();
   }
 
   dispose(): void {
     this.stop();
     this.leave();
+    this.crusts.dispose();
+    this.floods.dispose();
     dropMesh(this.warm, this.warmColumn);
     this.runes.dispose();
     this.group.removeFromParent();
@@ -270,12 +311,24 @@ export class GroundMarksLayer implements WorldLayer {
   }
 
   /** It is over and how: its mesh stays for the last glow. One that nobody drew leaves nothing. */
-  private leaveBehind(mark: GroundMark, result: GroundMarkResult, nowMs: number): void {
+  private leaveBehind(
+    mark: GroundMark,
+    result: GroundMarkResult,
+    nowMs: number,
+    all: readonly GroundMark[],
+  ): void {
+    if (mark.kind === 'crust') return this.crusts.end(mark, nowMs);
+    if (mark.shape.kind === 'flood') return this.floods.end(mark, result, nowMs);
     const one = this.drawn.get(mark.id);
     if (one?.mark !== mark) return;
     this.drawn.delete(mark.id);
     const struck = result === 'landed';
-    const lastsMs = (struck ? this.look.after_s : this.look.broken_s) * 1000;
+    // V1: where a crust lies now nothing may look scorched: one flash, and it is there.
+    const isCrusted =
+      struck && all.some(({ kind, x, z }) => kind === 'crust' && x === mark.x && z === mark.z);
+    const lastsMs = isCrusted
+      ? CRUSTED_MS
+      : (struck ? this.look.after_s : this.look.broken_s) * 1000;
     const { bornMs, column, mesh } = one;
     const { uShown } = mesh.material.uniforms;
     mesh.name = 'ground-mark-past';
@@ -315,6 +368,10 @@ export class GroundMarksLayer implements WorldLayer {
     dropMesh(one.mesh, one.column);
   }
 }
+
+/** V1: crusts and floods are drawn by figures of their own. */
+const isOwnFigure = ({ kind, shape }: GroundMark): boolean =>
+  kind === 'crust' || shape.kind === 'flood';
 
 /** A ring over a whole arena reaches as far as the arena does: its front takes all of the warning. */
 function shapeInside({ shape, x, z }: GroundMark, arena: MarkArena): GroundMark['shape'] {

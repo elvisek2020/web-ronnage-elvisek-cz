@@ -2,16 +2,17 @@
  * `hazards` (M4.18, ADR 0070, docs/modules/hazards.md): ground that hurts player characters (the glowing cracks of the ash
  * waste and the crater). Reads the ground of the compiled map (`hazardGridFor` of `spatial`) and `balance.hazards`; without
  * that part of the content nothing burns. R2.1 (ADR 0088): also patches of such ground that creatures leave behind. Damage goes through `vitals.applyDamage` with the id of the hazard. The cost of
- * such ground for paths belongs to `movement`. Not persisted.
+ * such ground for paths belongs to `movement`. V1 (ADR 0096): crusts of a
+ * private fight, on which nobody burns. Not persisted.
  */
 import { BalanceSchema } from '@ronnage/content-schema';
 import { z } from 'zod';
 import type { GameModule } from '../../core';
 import './events';
 import { shelterCommand } from './commands';
-import { HazardPatch, HazardShelter, HazardTrace } from './components';
+import { HazardCrust, HazardPatch, HazardShelter, HazardTrace } from './components';
 import { subscribeHazards } from './subscriptions';
-import { burnSystem } from './systems';
+import { burnSystem, crustsSystem } from './systems';
 import { HAZARDS_MODULE_ID } from './types';
 
 export {
@@ -19,11 +20,21 @@ export {
   burningOn,
   endPatches,
   endPatchesOf,
+  hurtingGroundBy,
   hurtingGroundIn,
   isShelteredFromMarks,
   type PatchSpec,
 } from './api';
-export { HazardPatch, HazardShelter, HazardTrace } from './components';
+export { type FloodBurn, HazardCrust, HazardPatch, HazardShelter, HazardTrace } from './components';
+export {
+  type CrustSpec,
+  crustsFor,
+  crustsOf,
+  endCrustsOf,
+  holdCrusts,
+  layCrust,
+  releaseCrusts,
+} from './crusts';
 export {
   HAZARDS_COMMANDS,
   HAZARDS_ERRORS,
@@ -43,8 +54,8 @@ export const hazardsModule: GameModule = {
       marks: BalanceSchema.shape.marks,
     }),
   },
-  components: [HazardTrace, HazardShelter, HazardPatch],
+  components: [HazardTrace, HazardShelter, HazardPatch, HazardCrust],
   commands: [shelterCommand],
-  systems: [burnSystem],
+  systems: [burnSystem, crustsSystem],
   subscribe: subscribeHazards,
 };

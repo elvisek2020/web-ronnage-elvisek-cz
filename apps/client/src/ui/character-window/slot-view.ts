@@ -50,6 +50,8 @@ export interface SlotContent {
   entry: InventoryEntry | undefined;
   item: ItemCatalogEntry | undefined;
   selected: boolean;
+  /** V3: the buckle of a place of the body: its step and the words about it; absent or null = none. */
+  buckle?: { readonly step: number; readonly words: string } | null;
   /** Why the item cannot be put on or used, null = fine. */
   reason: TooltipText | null;
 }
@@ -113,9 +115,16 @@ export function createSlotView(
 
 /** Draws the content of a place (idempotent). */
 export function writeSlot(view: SlotView, content: SlotContent): void {
-  const { t, entry, item, reason } = content;
+  const { t, entry, item, reason, buckle = null } = content;
   const { element, equip } = view;
   const slotName = equip ? t(`ui.inventory.slot.${equip}`) : null;
+  const pips = buckle
+    ? el(
+        'span',
+        { className: 'inv-slot__buckle' },
+        ...Array.from({ length: buckle.step }, () => el('i', {})),
+      )
+    : null;
   element.classList.toggle('inv-slot--empty', !entry);
   element.classList.toggle('inv-slot--selected', entry !== undefined && content.selected);
   element.classList.toggle('inv-slot--unusable', entry !== undefined && reason !== null);
@@ -123,11 +132,13 @@ export function writeSlot(view: SlotView, content: SlotContent): void {
     delete element.dataset.rarity;
     element.replaceChildren(
       ...(equip ? [itemIcon(EQUIP_SLOT_ICONS[equip], 'item-icon item-icon--ghost')] : []),
+      ...(pips ? [pips] : []),
     );
     element.style.removeProperty('--rarity-color');
     const empty = t('ui.inventory.empty_slot');
-    element.setAttribute('aria-label', slotName ? `${slotName}: ${empty}` : empty);
-    element.title = slotName ?? '';
+    const about = buckle ? `. ${buckle.words}` : '';
+    element.setAttribute('aria-label', slotName ? `${slotName}: ${empty}${about}` : empty);
+    element.title = buckle ? `${slotName}\n${buckle.words}` : (slotName ?? '');
     return;
   }
   element.title = '';
@@ -142,10 +153,12 @@ export function writeSlot(view: SlotView, content: SlotContent): void {
     children.push(el('span', { className: 'inv-slot__qty', text: String(entry.qty) }));
   }
   if (reason) children.push(icon('lock', 'icon inv-slot__lock'));
+  if (pips) children.push(pips);
   element.replaceChildren(...children);
   const parts = [item ? t(item.nameKey) : entry.itemId];
   if (entry.qty > 1) parts.push(t('ui.inventory.qty', { qty: entry.qty }));
   if (reason) parts.push(t(reason.i18nKey, reason.params));
+  if (buckle) parts.push(buckle.words);
   const label = parts.join(', ');
   element.setAttribute('aria-label', slotName ? `${slotName}: ${label}` : label);
 }

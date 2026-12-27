@@ -55,6 +55,14 @@ export interface AudioZone {
  */
 export type AudioState = 'locked' | 'running' | 'unavailable';
 
+/** How a single file is heard: full `volume` up to `refM`, nothing from `maxM` on. */
+export interface FileSound {
+  readonly volume: number;
+  readonly rate: number;
+  readonly refM: number;
+  readonly maxM: number;
+}
+
 export interface GameAudio {
   /** M4.15: whether the browser lets sound out (the volumes and mutes are in the settings). */
   readonly state: AudioState;
@@ -95,6 +103,13 @@ export interface GameAudio {
   setSurf(level: number | null): void;
   /** P1: a bell, a link of the chain, a boat: tones made in code, attenuated by their own distances. */
   seaTone(tone: SeaTone, at: Point2): void;
+  /**
+   * Single files on the bus of the effects (voices of the creatures): fetches them. False = not now, the sound is held or off, and nothing
+   * is downloaded then.
+   */
+  loadFiles(files: readonly string[]): boolean;
+  /** One of them at a place. How long it lasts (ms); null = nothing is heard: too far, not loaded, held or off. */
+  fileAt(file: string, at: Point2, sound: FileSound): number | null;
   /** Own `level_up`. M6.1: a quest completed in the same moment sounds first, whichever comes first. */
   levelUp(): void;
   /** Own `died` (also ends combat music). */

@@ -132,12 +132,13 @@ describe('a creature that lives in something (P2)', () => {
     expect(casters(world)).toEqual(['roof:bucket']);
   });
 
-  it('Pan domácí stays a body and a cabin', () => {
+  it('Pan domácí and his house are one mesh too, with one shadow', () => {
     const { figure, world } = makeWithModel(4);
     for (const nowMs of [0, 16, 32]) figure.update(0.016, nowMs, 0, false, 4, true);
     drawn(world);
     figure.update(0.016, 48, 0, false, 4, true);
-    expect(drawn(world)).toEqual(['crab', 'roof:bucket']);
+    expect(drawn(world)).toEqual(['crab']);
+    expect(casters(world)).toEqual(['crab']);
   });
 
   it('is gone after its run, and at once for whoever finds it beaten', () => {

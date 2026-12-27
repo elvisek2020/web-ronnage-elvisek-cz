@@ -156,6 +156,7 @@ export function statsWith(
     gear.map((item) => ({ slot: `equip:${item.slot ?? ''}`, itemId: item.id })),
     content.items,
     content.sets,
+    undefined, // gear alone is compared, V3: a new set against the old one, both with the same buckles
   );
   return derivePlayerStats(cls, level, content.balance, bonus);
 }

@@ -21,7 +21,13 @@ import {
   type LedgerEntry,
 } from '@ronnage/shared';
 import { describe, expect, it } from 'vitest';
-import type { InventoryRepository, InventoryRules, LedgerReason } from '../src/inventory/types';
+import type { EquipSlot } from '@ronnage/content-schema';
+import type {
+  InventoryMutationInput,
+  InventoryRepository,
+  InventoryRules,
+  LedgerReason,
+} from '../src/inventory/types';
 
 /** Stackable ids of the cases (everything else is equipment: max stack 1). */
 const STACKABLE = new Set(['item.test_herb', 'item.test_pelt']);
@@ -64,6 +70,13 @@ export interface InventoryRepoHarness {
 
 /** A loot key unique across runs (`<room instance>:<entity>`). */
 export const caseLootKey = (entity = 7) => `${randomUUID()}:${entity}`;
+
+async function expectLedgerMatches(h: InventoryRepoHarness, id: string) {
+  const stored = await h.repo.load(id, []);
+  if (!stored) throw new Error('character missing');
+  expect(totalsEqual(ledgerTotals(await h.ledgerOf(id)), snapshotTotals(stored))).toBe(true);
+  return stored;
+}
 
 /** Deterministic PRNG (mulberry32) for the random sequences. */
 function rngOf(seed: number) {
@@ -704,6 +717,142 @@ export function describeInventoryRepository(
     });
 
     // M6 (ADR 0050, docs/milestones/M6.md §9.3, §15): shop trades happen exactly once.
+    describe('buckles (V3)', () => {
+      const PELT = 'item.test_pelt';
+      const PRICES = [
+        { gold: 10, grains: 1 },
+        { gold: 20, grains: 3 },
+        { gold: 40, grains: 6 },
+      ];
+      /** 1 000 coins and 40 pelts. */
+      async function buyer(h: InventoryRepoHarness) {
+        const id = await h.newCharacter();
+        await h.repo.load(id, []);
+        const given = await h.repo.apply({
+          characterId: id,
+          reason: 'gm_grant',
+          expectedRevision: 0,
+          ops: [
+            { op: 'create', itemId: PELT, qty: 40, slot: bagSlotKey(2) },
+            { op: 'currency', delta: 1000 },
+          ],
+        });
+        if (!given.ok) throw new Error(given.reason);
+        return { id, pelts: given.created[0]!.instanceId };
+      }
+      const step = (
+        { id, pelts }: { id: string; pelts: string },
+        expectedRevision: number,
+        buckle: { slot: EquipSlot; step: number },
+      ): InventoryMutationInput => {
+        const { gold, grains } = PRICES[buckle.step - 1]!;
+        return {
+          characterId: id,
+          reason: 'temper',
+          expectedRevision,
+          ops: [
+            { op: 'currency', delta: -gold },
+            { op: 'remove', instanceId: pelts, qty: grains },
+          ],
+          sourceRef: `buckle:${buckle.slot}:${buckle.step}`,
+          buckle,
+        };
+      };
+
+      it('gold, grains, the step and the ledger are one transaction; every other change keeps the steps', async () => {
+        const h = await create();
+        const who = await buyer(h);
+        expect(await h.repo.load(who.id, [])).not.toHaveProperty('buckles');
+        const first = await h.repo.apply(step(who, 1, { slot: 'chest', step: 1 }));
+        expect(first).toMatchObject({ ok: true, revision: 2 });
+        expect(await h.repo.apply(step(who, 2, { slot: 'chest', step: 2 }))).toMatchObject({
+          ok: true,
+          revision: 3,
+        });
+        expect(await h.repo.apply(step(who, 3, { slot: 'feet', step: 1 }))).toMatchObject({
+          ok: true,
+        });
+        const stored = await h.repo.load(who.id, []);
+        expect(stored).toMatchObject({ revision: 4, currency: 960 });
+        expect(stored?.buckles).toEqual({ chest: 2, feet: 1 });
+        const rows = (await h.ledgerOf(who.id)).filter(({ reason }) => reason === 'temper');
+        expect(rows.map((r) => [r.sourceRef, r.op, r.itemId, r.qtyDelta, r.currencyDelta])).toEqual(
+          [
+            ['buckle:chest:1', 'currency', null, 0, -10],
+            ['buckle:chest:1', 'qty', PELT, -1, 0],
+            ['buckle:chest:2', 'currency', null, 0, -20],
+            ['buckle:chest:2', 'qty', PELT, -3, 0],
+            ['buckle:feet:1', 'currency', null, 0, -10],
+            ['buckle:feet:1', 'qty', PELT, -1, 0],
+          ],
+        );
+        expect(new Set(rows.map(({ txId }) => txId)).size).toBe(3);
+
+        await h.repo.apply({
+          characterId: who.id,
+          reason: 'loot',
+          expectedRevision: 4,
+          ops: [{ op: 'currency', delta: 1 }],
+        });
+        // The chests read the bag as well.
+        expect((await h.repo.openChests(who.id))?.bag).toEqual(await h.repo.load(who.id, []));
+        expect((await h.repo.load(who.id, []))?.buckles).toEqual({ chest: 2, feet: 1 });
+        await expectLedgerMatches(h, who.id);
+      });
+
+      it('only exactly the next step, and only with its reason and its price; a refused one takes nothing', async () => {
+        const h = await create();
+        const who = await buyer(h);
+        await h.repo.apply(step(who, 1, { slot: 'head', step: 1 }));
+        const good = step(who, 2, { slot: 'head', step: 2 });
+        for (const bad of [
+          step(who, 2, { slot: 'head', step: 1 }),
+          step(who, 2, { slot: 'head', step: 3 }),
+          step(who, 2, { slot: 'legs', step: 2 }),
+          { ...good, reason: 'use' as const },
+          { ...good, buckle: undefined },
+          { ...good, ops: good.ops.slice(1) },
+          // More grains than there are: the row of the buckle goes back with everything else.
+          {
+            ...good,
+            ops: [good.ops[0]!, { op: 'remove' as const, instanceId: who.pelts, qty: 45 }],
+          },
+        ]) {
+          expect(await h.repo.apply(bad)).toMatchObject({ ok: false, reason: 'invalid_state' });
+        }
+        expect(await h.repo.apply(step(who, 1, { slot: 'head', step: 2 }))).toMatchObject({
+          ok: false,
+          reason: 'conflict',
+        });
+        const stored = await h.repo.load(who.id, []);
+        expect(stored).toMatchObject({ revision: 2, currency: 990, buckles: { head: 1 } });
+        await expectLedgerMatches(h, who.id);
+      });
+
+      it('20 parallel presses for one step: exactly one pays', async () => {
+        const h = await create();
+        const who = await buyer(h);
+        // Everybody with the revision of now, again and again: only the step itself can refuse.
+        const press = async (): Promise<string> => {
+          for (let attempt = 0; attempt < 100; attempt++) {
+            const revision = (await h.repo.load(who.id, []))?.revision ?? 0;
+            const result = await h.repo.apply(step(who, revision, { slot: 'hands', step: 1 }));
+            if (result.ok) return 'ok';
+            if (result.reason !== 'conflict') return result.reason;
+          }
+          return 'gave up';
+        };
+        const results = await Promise.all(Array.from({ length: 20 }, press));
+        expect(results.filter((r) => r === 'ok')).toHaveLength(1);
+        expect(results.filter((r) => r === 'invalid_state')).toHaveLength(19);
+        expect(await h.repo.load(who.id, [])).toMatchObject({
+          currency: 990,
+          buckles: { hands: 1 },
+        });
+        await expectLedgerMatches(h, who.id);
+      });
+    });
+
     describe('trades', () => {
       const NPC = 'npc.test_trader';
       const BUYBACK_PRICE = 12;
@@ -723,13 +872,6 @@ export function describeInventoryRepository(
         });
         if (!granted.ok) throw new Error('grant failed');
         return { id, peltId: granted.created[0]?.instanceId ?? '' };
-      }
-
-      async function expectLedgerMatches(h: InventoryRepoHarness, id: string) {
-        const stored = await h.repo.load(id, []);
-        if (!stored) throw new Error('character missing');
-        expect(totalsEqual(ledgerTotals(await h.ledgerOf(id)), snapshotTotals(stored))).toBe(true);
-        return stored;
       }
 
       const sale = (id: string, instanceId: string, expectedRevision = 1) => ({

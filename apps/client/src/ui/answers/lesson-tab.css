@@ -1,0 +1,222 @@
+/*
+ * R3 (docs/modules/client-answers.md): the tab „Odpověď“ of the talk with whoever teaches the buttons of an answer. Her words on the leaf, the three buttons
+ * under each other, the gold button at the bottom. The window keeps one height, so nothing moves under the finger when a button is learned. Parts and
+ * tokens: ui/ledger/ledger.css, the frame and `--tap`: ui/npc/npc-dialogue.css, `.dlg-actions`: ui/quests/quest-page.css.
+ */
+.rl-frame.npc-dialogue[data-tab='answer'] {
+  --dh: min(508px, 100cqh - 14px);
+  height: var(--dh);
+}
+.an {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: calc(var(--gap) * 0.7);
+  min-height: 0;
+}
+.an-leaf {
+  flex: none;
+}
+.an .dlg-paper--say .rl-paper__body {
+  min-height: 0;
+  padding-block: 0.95em 0.7em;
+}
+.an .dlg-text {
+  font-size: 1.06em;
+}
+.an-head {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 0 1em;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.an-title {
+  margin: 0;
+  color: var(--rl-bronze-hi);
+  font: 600 1.14em / 1.2 var(--rl-head);
+}
+.an-purse {
+  margin: 0;
+  color: var(--rl-fg);
+  font-weight: 700;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.an-buttons {
+  display: grid;
+  flex: 1 1 auto;
+  /* The last row is the cue of `scrollFade`, which takes no room. */
+  grid-template-rows: repeat(3, minmax(min-content, 1fr));
+  grid-auto-rows: auto;
+  gap: 6px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden auto;
+  list-style: none;
+}
+.an-buttons.rl-scroll > .an-button {
+  margin-bottom: 0;
+}
+
+/* --- a button --- */
+.an-button {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0 0.8em;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: var(--tap);
+  padding: 0.25em 0.8em 0.25em 0.45em;
+  border: 1px solid var(--rl-line-2);
+  border-radius: 4px;
+  background: rgb(255 236 190 / 6%);
+}
+.an-button.is-next {
+  border-color: var(--rl-gold);
+  background: linear-gradient(90deg, rgb(230 190 100 / 26%), rgb(230 190 100 / 8%));
+}
+.an-button.is-later {
+  background: none;
+}
+.an-button__art {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  overflow: hidden;
+  border: 1px solid rgb(217 180 90 / 50%);
+  border-radius: 5px;
+  background: radial-gradient(circle at 50% 35%, #423b30 0%, #1c1914 80%);
+}
+.an-button.is-later .an-button__art {
+  opacity: 0.62;
+}
+.an-button__art > .art-icon {
+  width: 100%;
+  height: 100%;
+}
+.an-button__art > .art-icon:not(.art-icon--painted) > * {
+  width: 62%;
+  height: 62%;
+}
+.an-button__text {
+  min-width: 0;
+  line-height: 1.18;
+}
+.an-button__text > b {
+  margin-right: 0.55em;
+  color: var(--rl-fg);
+  font-size: 1.1em;
+}
+.an-button__text > small {
+  color: var(--rl-fg-3);
+  font-size: var(--fs-s);
+}
+.an-button__text > p {
+  margin: 0.1em 0 0;
+  color: var(--rl-fg-2);
+  font-size: 1.06em;
+  text-wrap: pretty;
+}
+.an-button__steps {
+  display: grid;
+  gap: 0.35em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.an-step {
+  display: grid;
+  justify-items: end;
+  line-height: 1.15;
+  font-variant-numeric: lining-nums tabular-nums;
+  white-space: nowrap;
+}
+.an-step.is-learned {
+  color: var(--rl-up);
+}
+.an-step.is-next > b {
+  color: #ffe7a8;
+}
+.an-step.is-later {
+  color: var(--rl-fg-3);
+}
+.an-step.is-later > b {
+  font-weight: 400;
+}
+
+/* --- the bar --- */
+.an-note {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.an-note.is-quiet {
+  color: var(--rl-fg-2);
+  font-weight: 400;
+}
+.an-note.is-bad {
+  color: var(--rl-down);
+}
+
+@container rl-room (min-width: 1500px) and (min-height: 780px) {
+  .rl-frame.npc-dialogue[data-tab='answer'] {
+    --dh: min(600px, 100cqh - 40px);
+  }
+  .an-button__art {
+    width: 64px;
+    height: 64px;
+  }
+}
+/* A phone: the window is as wide as the room. */
+@container rl-room (max-width: 700px) {
+  .rl-frame.npc-dialogue[data-tab='answer'] {
+    --dh: min(640px, 100cqh - 14px);
+  }
+  .an-leaf {
+    display: none;
+  }
+  .an-note {
+    flex: 1 0 100%;
+    order: -1;
+  }
+}
+/* Low rooms: her words give their place to the buttons. */
+@container rl-room (max-height: 520px) {
+  .rl-frame.npc-dialogue[data-tab='answer'] {
+    --dh: min(424px, 100cqh - 14px);
+  }
+  .an-leaf {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .an-button.is-fresh::after {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: 4px;
+    background: radial-gradient(ellipse at 10% 50%, rgb(127 216 207 / 60%), transparent 70%);
+    opacity: 0;
+    animation: an-light 1.1s ease-out;
+    pointer-events: none;
+  }
+}
+@keyframes an-light {
+  from {
+    opacity: 1;
+  }
+}
+
+/* --- fingers (M6.7) --- on an 11″ the arch ends under „Herní nabídka“, as beside the page of a quest. */
+@container rl-room (min-width: 1100px) and (max-width: 1239px) {
+  html.is-touch .rl-frame.npc-dialogue[data-tab='answer'] {
+    --dh: min(508px, max(var(--min-h), 100cqh - 96px), 100cqh - 14px);
+  }
+}

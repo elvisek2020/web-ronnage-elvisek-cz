@@ -11,7 +11,8 @@ import { linkMatrix, RODS, rodSpots } from './chain';
 import { chainLightOf, DARK, LIGHT_AHEAD, LIGHT_BEHIND, lightAt, PULL_MS } from './chain-light';
 import { lowWaterOf } from './low-water';
 import { buildSheet, CURRENT, SHEET_DEEP_M, SHEET_DRY_M, SHEET_STEP_M } from './sheet-geometry';
-import { LOOK, swap } from './sheet-material';
+import { isQuay, LOOK, swap } from './sheet-material';
+import { drawnGround, SHORE_STEP_M, shoreFieldOf } from './shore-field';
 
 const flat = (
   height: (x: number, z: number) => number,
@@ -86,6 +87,14 @@ describe('the sheet of water', () => {
       area += (uz * wx - ux * wz) / 2;
     }
     expect(area).toBeCloseTo(128 * 128, 3);
+    // A hollow in the bed of the open sea is none, however deep (north of Brodec it was a dark square in the water).
+    const hollow = buildSheet(
+      flat((x, z) => (Math.hypot(x - 88, z - 64) < 12 ? -3 : x > 48 ? -2 : -0.7)),
+      [],
+      128,
+      128,
+    )!;
+    expect(Array.from(hollow.tide).some((value, i) => i % 4 === 2 && value > 0)).toBe(false);
     const open = buildSheet(
       flat((x) => (x > 64 ? -6 : -0.7)),
       [],
@@ -144,6 +153,45 @@ describe('the sheet of water', () => {
     expect(Math.min(ridge.length, shore.length)).toBeGreaterThan(20);
     expect(Math.max(...ridge)).toBeLessThan(LOOK.foamShoreM[0]);
     expect(Math.min(...shore)).toBeGreaterThan(LOOK.foamShoreM[1]);
+  });
+  it('lies over every ground between its vertices: a square is cut along its higher diagonal', () => {
+    // The foot of a bank that bends, as beside the boat of Brodec; both ways round.
+    for (const sign of [1, -1]) {
+      const bank = (x: number, z: number) => -0.4 + (sign * (((x - 64) / 64) * (z - 64))) / 64 / 4;
+      const { positions, index } = buildSheet(flat(bank), [], 128, 128)!;
+      for (let i = 0; i < index.length; i += 3) {
+        const at = [0, 1, 2].map((k) => index[i + k]! * 3);
+        const [x, y, z] = [0, 1, 2].map(
+          (k) => at.reduce((sum, v) => sum + positions[v + k]!, 0) / 3,
+        ) as [number, number, number];
+        expect(y).toBeGreaterThan(bank(x, z) - 1e-6);
+      }
+    }
+  });
+  it('asks the ground at every pixel: height, slope, what is around, and where a pier begins', () => {
+    const pier = (x: number, z: number) => (x >= 40 && x <= 48 && z >= 40 && z <= 80 ? 0.55 : -2.4);
+    const { cols, rows, values, fromZ } = shoreFieldOf(flat(pier), 128, 128, 16, isQuay);
+    expect([cols, rows, fromZ]).toEqual([33, 29, 16]);
+    const at = (x: number, z: number) =>
+      Array.from(
+        values.slice(
+          (((z - fromZ) / SHORE_STEP_M) * cols + x / SHORE_STEP_M) * 4,
+          (((z - fromZ) / SHORE_STEP_M) * cols + x / SHORE_STEP_M) * 4 + 4,
+        ),
+      );
+    expect(at(44, 60)[0]).toBeCloseTo(0.55);
+    expect(at(44, 60)[2]).toBeLessThan(0);
+    expect(at(36, 60)[1]).toBeCloseTo(2.95 / 8);
+    // The film goes beside the pier already, before the sheet dives there.
+    expect([44, 36, 28].map((x) => at(x, 60)[3])).toEqual([1, 1, 0]);
+    const sand = shoreFieldOf(
+      flat((x) => Math.max(-0.7, (x - 64) / 16)),
+      128,
+      128,
+      0,
+      isQuay,
+    );
+    expect(sand.values.filter((value, i) => i % 4 === 3 && value > 0)).toHaveLength(0);
   });
   it('flows along a gully and drifts elsewhere', () => {
     const gully = {
@@ -210,17 +258,43 @@ describe.skipIf(!existsSync(BUNDLE_URL))('the shoals of the real map', () => {
   });
 
   it('are one sheet within its budget', () => {
-    const { index, tide: values } = buildSheet(
-      ground,
-      openGullies(tide.gullies),
-      scene.width_m,
-      scene.depth_m,
-    )!;
+    const {
+      index,
+      positions,
+      tide: values,
+    } = buildSheet(drawnGround(ground), openGullies(tide.gullies), scene.width_m, scene.depth_m)!;
     expect(index.length / 3).toBeLessThan(45_000);
     const shallow = Array.from(values).filter((_, i) => i % 4 === 0);
     expect(shallow.some((height) => height > SHEET_DRY_M)).toBe(true);
-    // Nádech is drawn although it is deeper than the sheet goes.
+    // Nádech is drawn although it is deeper than the sheet goes, and besides it only the bay at the pier.
     expect(shallow.some((height) => height < SHEET_DEEP_M * 2)).toBe(true);
+    const pools = Array.from(values).flatMap((value, i) =>
+      i % 4 === 2 && value === 1
+        ? [[positions[((i - 2) / 4) * 3]!, positions[((i - 2) / 4) * 3 + 2]!]]
+        : [],
+    );
+    expect(pools.length).toBeGreaterThan(20);
+    const [x, z] = openGullies(tide.gullies)[0]!.line[0]!;
+    const atPier = pools.filter(([px, pz]) => Math.hypot(px! - 502, pz! - 1656) < 30);
+    // Without it the water ends short of the planks of Brodec at high water.
+    expect(atPier.length).toBeGreaterThan(10);
+    for (const pool of pools)
+      if (!atPier.includes(pool)) expect(Math.hypot(pool[0]! - x, pool[1]! - z)).toBeLessThan(60);
+  });
+  it('reach the planks of the pier of Brodec, and know every other ground as it is', () => {
+    const drawn = drawnGround(ground);
+    const moved: [number, number][] = [];
+    for (let z = 0; z <= scene.depth_m; z += SHORE_STEP_M)
+      for (let x = 0; x <= scene.width_m; x += SHORE_STEP_M)
+        if (drawn.heightAt(x, z) !== ground.heightAt(x, z)) moved.push([x, z]);
+    expect(moved.length).toBeGreaterThan(5);
+    for (const [x, z] of moved) expect(Math.hypot(x - 502, z - 1656)).toBeLessThan(12);
+    // Beside the planks (z 1660) the water stood only from 1.4 m on; the lowest of these seas is a third of the way up.
+    const level = tide.sea_m[0] + (tide.sea_m[1] - tide.sea_m[0]) / 3;
+    for (const x of [500, 504]) {
+      expect(ground.heightAt(x, 1660)).toBeGreaterThan(tide.sea_m[1]);
+      expect(drawn.heightAt(x, 1660)).toBeLessThan(level);
+    }
   });
   it('lie in a sea that is open to three sides', () => {
     expect(seaSidesOf(decodeGround(scene))?.fromZ).toBeGreaterThan(1440);

@@ -1,12 +1,20 @@
 import type { HazardRules } from '@ronnage/content-schema';
-import { hazardBurn, hazardProbes } from '@ronnage/shared';
+import { carrierOf, hazardBurn, hazardProbes, insideMark } from '@ronnage/shared';
 import type { EntityId, SimContext, SystemDef } from '../../core';
 import { Immobile } from '../movement';
 import { Player, Private } from '../presence';
-import { hazardAt, hazardGridFor, InZone, Position } from '../spatial';
+import { hazardGridFor, InZone, Position } from '../spatial';
 import { applyDamage, Health, isAlive, isEndless, soakOf } from '../vitals';
-import { burningOn, isSheltered, livePatches, patchAt, patchesByCharacter } from './api';
-import { HazardShelter, HazardTrace } from './components';
+import {
+  burningAt as burningIn,
+  burningOn,
+  isSheltered,
+  livePatches,
+  patchesByCharacter,
+  patchesFor,
+} from './api';
+import { HazardCrust, HazardPatch, HazardShelter, HazardTrace } from './components';
+import { beginToMelt, crustsByCharacter, crustsOf, endCrusts } from './crusts';
 import { HAZARDS_SYSTEMS } from './types';
 
 /** A longer way in one tick is a jump (teleport, landing), never a walk (super mode: 27 m/s = 2.7 m). */
@@ -69,7 +77,9 @@ function burn(ctx: SimContext, rules: HazardRules, burningAt: BurningAt, entity:
   const rule = burns ? rules.grounds[contact as keyof HazardRules['grounds']] : undefined;
   if (!rule || contact === null) return;
   const { hp, maxHp } = world.require(entity, Health);
-  const amount = hazardBurn(maxHp, rule.hp_pct_per_s, rules.interval_ms);
+  // V1: the glow of a flood has a number of its own.
+  const glow = fire?.patch === undefined ? undefined : world.get(fire.patch, HazardPatch)?.glow;
+  const amount = hazardBurn(maxHp, glow?.hpPctPerS ?? rule.hp_pct_per_s, rules.interval_ms);
   const absorbed = soakOf(ctx, entity, amount);
   const lost = amount - absorbed;
   bus.emit('hazards.burned', {
@@ -101,6 +111,7 @@ export const burnSystem: SystemDef = {
       ctx,
       patches.filter(({ isNew }) => !isNew),
     );
+    const crustsOfEach = crustsByCharacter(ctx.world);
     for (const entity of ctx.world.query(Player, Position, InZone, Health)) {
       const { zoneId } = ctx.world.require(entity, InZone);
       const grid = hazardGridFor(ctx.content, zoneId);
@@ -110,14 +121,47 @@ export const burnSystem: SystemDef = {
         continue;
       }
       // Whoever walked out just before a patch was laid did not walk through it.
-      const [all, old] = [patchesOf(entity), olderOf(entity)];
+      const crusts = crustsOfEach(entity);
+      const atEnd = burningIn(ctx, zoneId, patchesOf(entity), crusts);
+      const onWay = burningIn(ctx, zoneId, olderOf(entity), crusts);
       const burningAt: BurningAt = (x, z, isEnd) => {
-        const ground = grid && hazardAt(grid, x, z);
-        if (ground) return { hazard: ground };
-        const patch = patchAt(ctx, isEnd ? all : old, zoneId, x, z);
-        return patch && { hazard: patch.hazard, patch: patch.entity };
+        const at = (isEnd ? atEnd : onWay)(x, z);
+        return at && { hazard: at.hazard, ...(at.fire ? { patch: at.fire.entity } : {}) };
       };
       burn(ctx, rules, burningAt, entity);
+    }
+  },
+};
+
+/**
+ * V1 `hazards.crusts` (update, order 31 = right after `hazards.burn`): crusts whose time is over are gone, and the one under somebody who
+ * stands in the glow begins to melt. In the tick in which one is gone the next one under his feet begins, so nobody burns between two that
+ * touch. Whom the ground cannot hurt now (he is held, away or has just arrived) uses up none.
+ */
+export const crustsSystem: SystemDef = {
+  id: HAZARDS_SYSTEMS.crusts,
+  phase: 'update',
+  order: 31,
+  run(ctx) {
+    const { world, content } = ctx;
+    if (world.query(HazardCrust).length === 0) return;
+    endCrusts(ctx);
+    const glows = livePatches(ctx).filter(({ entity }) => world.require(entity, HazardPatch).glow);
+    if (glows.length === 0) return;
+    const graceM = content.balance.marks?.grace_m ?? 0;
+    for (const entity of world.query(Player, Position, InZone, Health)) {
+      const { x, z } = world.require(entity, Position);
+      const { zoneId } = world.require(entity, InZone);
+      for (const { entity: patch, mark, zoneId: where } of patchesFor(ctx, glows, entity)) {
+        const { source, untilMs, glow } = world.require(patch, HazardPatch);
+        if (where !== zoneId || !glow || !insideMark(mark, x, z, 0)) continue;
+        if (!isAlive(world, entity) || world.has(entity, Immobile) || isSheltered(ctx, entity)) {
+          continue;
+        }
+        const crust = carrierOf(crustsOf(world, source), x, z, graceM);
+        if (!crust || crust.carriesSinceMs !== undefined) continue;
+        beginToMelt(ctx, crust, { glowEndsMs: untilMs, carriesMs: glow.carriesMs });
+      }
     }
   },
 };

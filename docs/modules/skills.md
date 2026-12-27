@@ -154,6 +154,7 @@ a nic se neobnoví.
 - Víc kroků, dokud plocha leží, je jedno uhnutí; nový pohyb po ní je nový záměr. Počítá se i útok, ke kterému by se vrátilo sesílání přerušené tou chůzí.
 - Dovednosti čekání neruší, sesílání se nejdřív dokončí. Každý jiný vlastní záměr ho zruší (týž seznam jako u dojití na dosah), stejně tak klávesy, které jen přestaly chodit (`expired`).
 - Cesta zpátky jde pod nejnovějším `seq` klienta, i když ho má puštění klávesy; starší by klient zahodil.
+- V žáru (V1, [marks.md](marks.md)) je úkrokem každý vlastní krok, i z kůry na kůru, a obnovený útok na kůře čeká (`isOnIsland`). Vzdálenost se tam nepočítá.
 - Nový modul s vlastním záměrem hráče přidá svou událost i do `subscribeStepAside`. Ten musí být přihlášený před pravidlem, podle kterého chůze ruší sesílání.
 
 ## Past (R2.1, `ground.arm_s`, `wait_s`)

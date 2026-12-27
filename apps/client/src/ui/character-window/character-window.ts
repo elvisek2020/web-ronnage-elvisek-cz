@@ -27,6 +27,8 @@ import {
   type StatsMessage,
 } from '@ronnage/protocol';
 import { ownBranchKey } from '../../answers/branch-name';
+import { buckleSum, stepName } from '../../buckles/buckle-model';
+import { ownBuckles, type WornBuckles } from '../../buckles/own-buckles';
 import type { MessageParams, Translate } from '../../i18n/translator';
 import { isTouchMode } from '../../input/touch-mode';
 import type { InventoryHotbarHooks } from '../../inventory/inventory-controller';
@@ -55,6 +57,7 @@ import type { CharacterPreviewSubject } from '../../render/character-preview';
 import type { SettingsStore } from '../../settings';
 import { timerFraction, type Timer } from '../../skills/skill-state';
 import { itemArt } from '../art-icon';
+import { bucklesText } from '../buckles/words';
 import { el, leftInHud } from '../dom';
 import type { DragLayer, DragPayload } from '../drag';
 import { icon } from '../icons';
@@ -92,6 +95,8 @@ export interface CharacterWindowOptions {
   catalog: ItemCatalog | null;
   /** R2.4: sets of clothes; absent = those of the build. */
   sets?: readonly GearSet[];
+  /** V3: the own buckles; absent = what the server said last. */
+  buckles?: () => WornBuckles | null;
   model: InventoryModel;
   net: Pick<InventoryNet, 'busy' | 'equip' | 'unequip' | 'move' | 'use'>;
   characterName: string;
@@ -414,11 +419,31 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
 
   // --- tooltip and preview ------------------------------------------------------------------------------
 
+  /** V3: the buckle of a place of the body in words, null = it has none. */
+  function buckleAt(slot: string | null): { step: number; words: string } | null {
+    const own = (options.buckles ?? ownBuckles)();
+    const place = EQUIP_SLOTS.find((one) => one === slot);
+    const step = (place && own?.steps[place]) ?? 0;
+    if (!own || !place || step === 0) return null;
+    const stats = bucklesText(buckleSum(own.rules, options.classId, own.steps, place), t);
+    return { step, words: t('ui.buckles.worn', { step: stepName(step), stats }) };
+  }
+  function drawBuckles(): void {
+    const own = (options.buckles ?? ownBuckles)();
+    const stats = own ? buckleSum(own.rules, options.classId, own.steps) : [];
+    statsView.setBuckles(
+      stats.length > 0 ? t('ui.buckles.sum', { stats: bucklesText(stats, t) }) : '',
+    );
+  }
+
   function tooltipFor(entry: InventoryEntry, item: ItemCatalogEntry): TooltipView {
     const equipped = equipNameOf(entry.slot) !== null;
     const viewer = options.viewer();
     return tooltipOf(
-      { item, qty: entry.qty, equipped, current: equipped ? null : wornInPlaceOf(item) },
+      {
+        ...{ item, qty: entry.qty, equipped, current: equipped ? null : wornInPlaceOf(item) },
+        buckle: buckleAt(equipNameOf(entry.slot))?.words ?? null,
+      },
       {
         catalog,
         classId: viewer.classId,
@@ -501,8 +526,10 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
         selected: entry !== undefined && entry.instanceId === selected,
         // What is worn already is never marked.
         reason: item && !view.equip ? unusableReason(item, viewer) : null,
+        buckle: buckleAt(view.equip),
       });
     }
+    drawBuckles();
     setRoving(equipment.slots, rovingEquip);
     setRoving(bag.slots, rovingBag);
     bag.renderHeader(model);

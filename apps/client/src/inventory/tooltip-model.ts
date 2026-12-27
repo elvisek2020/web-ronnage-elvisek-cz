@@ -82,6 +82,8 @@ export interface TooltipView {
   set: GearSetView | null;
   /** R2.4: lines of sets that wearing it would start or end. */
   setChanges: GearSetChange[];
+  /** V3: words about the buckle of the place it is worn in (translated), null = none. */
+  buckle: string | null;
   /** Effect line of a consumable. */
   use: TooltipText | null;
   /** Every requirement is met (equipping may succeed). */
@@ -115,6 +117,8 @@ export interface TooltipInput {
   equipped: boolean;
   /** The item currently equipped in the same slot (comparison), null = nothing there. */
   current: ItemCatalogEntry | null;
+  /** V3 (`TooltipView.buckle`). */
+  buckle?: string | null;
 }
 
 /** `+8`, `−5` (U+2212 minus), `0`. */
@@ -365,6 +369,7 @@ export function tooltipOf(input: TooltipInput, context: TooltipContext): Tooltip
       context.gear && !equipped && requirements.every(({ met }) => met)
         ? gearSetChanges(item, input.current, context.gear)
         : [],
+    buckle: input.buckle ?? null,
     use,
     usable: requirements.every((requirement) => requirement.met),
     actions: actionsOf(item, equipped),

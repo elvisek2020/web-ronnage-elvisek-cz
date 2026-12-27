@@ -4,11 +4,14 @@
  */
 import type { CombatEventsMessage, EncounterStateMessage } from '@ronnage/protocol';
 import {
+  TEST_DREAM_ID,
+  TEST_DREAMER_ID,
   TEST_ENCOUNTER_ID,
   TEST_ENCOUNTER_QUEST_ID,
   TEST_GUARDIAN_ID,
   TEST_PORTAL_DOWN,
 } from '@ronnage/sim/testing';
+import { EncounterRun, HazardCrust } from '@ronnage/sim';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SKILL } from './support-skills';
 import { type Link, Trace } from './support-trace';
@@ -18,6 +21,7 @@ import {
   KEEPER,
   PORTAL_HIGH,
   TRACE_CONTENT,
+  withDream,
   withQuickEnd,
   withSummit,
 } from './support-trace-world';
@@ -156,5 +160,136 @@ describe('a private fight in the room', () => {
     expect(all(a, 'server_notice').length).toBeGreaterThan(0);
     expect(() => t.mob(TEST_GUARDIAN_ID)).toThrow();
     expect([...t.questStore.active.get(alfa.id)!.keys()]).toEqual([TEST_ENCOUNTER_QUEST_ID]);
+  });
+});
+
+describe('V1: a fight that sleeps', () => {
+  let t: Trace;
+  beforeEach(async () => {
+    t = new Trace({ deps: { content: withDream(withQuickEnd(TRACE_CONTENT)) } });
+    await t.open();
+  });
+  afterEach(() => t.close());
+
+  const reasons = (link: Link) =>
+    link.got
+      .filter(({ type }) => type === 'encounter_rejected')
+      .map(({ message }) => (message as { reason: string }).reason);
+  const isRunning = (): boolean => t.sim.world.query(EncounterRun).length > 0;
+  const ask = async (link: Link, steps = 1) => {
+    t.say(link, 'encounter_start', { id: TEST_DREAM_ID });
+    await t.step(steps);
+  };
+
+  it('is `unknown` for a player, for staff that is banned or no staff any more, and when the database is silent', async () => {
+    const alfa = t.character('Alfa', AT_FIRE);
+    const a = await t.join(alfa);
+    await t.step(12);
+    await ask(a);
+    // What the client asks for counts nothing: the message has no such field.
+    t.say(a, 'encounter_start', { id: TEST_DREAM_ID, staff: true } as never);
+    await t.step(12);
+    expect(isRunning()).toBe(false);
+    t.moderation.setRole(alfa.accountId, 'gm');
+    t.spoil('moderation.staffStatusOf', { error: 'connection lost' });
+    await ask(a, 12);
+    t.moderation.setBannedUntil(alfa.accountId, new Date(Date.now() + 60_000));
+    await ask(a, 12);
+    t.moderation.setBannedUntil(alfa.accountId, null);
+    t.moderation.setRole(alfa.accountId, 'player');
+    await ask(a, 12);
+    expect(new Set(reasons(a).filter((reason) => reason !== 'invalid'))).toEqual(
+      new Set(['unknown']),
+    );
+    expect(reasons(a).filter((reason) => reason === 'unknown')).toHaveLength(4);
+    expect(isRunning()).toBe(false);
+    // Exactly what a fight that does not exist says.
+    t.say(a, 'encounter_start', { id: 'encounter.nobody' });
+    await t.step(1);
+    const said = a.got.filter(({ type }) => type === 'encounter_rejected').slice(-2);
+    const [asleep, nobody] = said.map(({ message }) => ({ ...(message as object), id: '' }));
+    expect(asleep).toEqual(nobody);
+  });
+
+  it('staff wakes it without any quest, nothing is written or won, and it ends with maintenance', async () => {
+    const alfa = t.character('Alfa', AT_FIRE);
+    t.moderation.setRole(alfa.accountId, 'gm');
+    const a = await t.join(alfa);
+    await t.step(2);
+    await ask(a);
+    expect(isRunning()).toBe(true);
+    expect(() => t.mob(TEST_DREAMER_ID)).not.toThrow();
+    t.announce(1000);
+    await t.step(80);
+    expect(isRunning()).toBe(false);
+    expect(t.sim.world.query(HazardCrust)).toEqual([]);
+    expect(t.questStore.active.get(alfa.id)?.size ?? 0).toBe(0);
+  });
+
+  it('a connection lost while the role is read: nobody begins a fight for somebody who is gone', async () => {
+    const alfa = t.character('Alfa', AT_FIRE);
+    t.moderation.setRole(alfa.accountId, 'gm');
+    const a = await t.join(alfa);
+    await t.step(2);
+    const held = t.hold('moderation.staffStatusOf', 'answer', 1);
+    await ask(a);
+    await t.drop(a);
+    await held.release();
+    await t.step(3);
+    expect(isRunning()).toBe(false);
+    const back = await t.back(a);
+    await t.step(12);
+    await ask(back);
+    expect(isRunning()).toBe(true);
+  });
+});
+
+describe('the places of a private fight', () => {
+  it('at most two belong to one account, also when all ask in the same step (security review 2026-12-27, GAP-1)', async () => {
+    const content = withSummit(TRACE_CONTENT);
+    const encounters = Object.fromEntries(
+      Object.entries(content.encounters ?? {}).map(([id, one]) => [id, { ...one, max_running: 8 }]),
+    );
+    const t = new Trace({ deps: { content: { ...content, encounters } } });
+    await t.open();
+    try {
+      const enter = async (name: string, accountId?: string) => {
+        const character = t.character(name, { ...AT_FIRE, ...(accountId ? { accountId } : {}) });
+        await t.does(character, TEST_ENCOUNTER_QUEST_ID);
+        return { character, link: await t.join(character) };
+      };
+      const first = await enter('Alfa');
+      const { accountId } = first.character;
+      const own = [first, await enter('Beta', accountId), await enter('Gama', accountId)];
+      const other = await enter('Delta');
+      await t.step(2);
+      for (const { link } of [...own, other]) {
+        t.say(link, 'encounter_start', { id: TEST_ENCOUNTER_ID });
+      }
+      await t.step(1);
+      const heard = ({ link }: (typeof own)[number]) =>
+        link.got
+          .filter(({ type }) => type === 'encounter_state' || type === 'encounter_rejected')
+          .map(({ message }) => (message as { reason?: string }).reason ?? 'fights');
+      expect([...own, other].map(heard)).toEqual([
+        ['fights'],
+        ['fights'],
+        ['account_busy'],
+        ['fights'],
+      ]);
+      // One that only lost its connection still holds its place, one that gave up does not.
+      await t.drop(own[0]!.link);
+      await t.step(10);
+      t.say(own[2]!.link, 'encounter_start', { id: TEST_ENCOUNTER_ID });
+      await t.step(10);
+      expect(heard(own[2]!)).toEqual(['account_busy', 'account_busy']);
+      t.leaveNow(own[1]!.link);
+      await t.step(3);
+      t.say(own[2]!.link, 'encounter_start', { id: TEST_ENCOUNTER_ID });
+      await t.step(1);
+      expect(heard(own[2]!).at(-1)).toBe('fights');
+    } finally {
+      await t.close();
+    }
   });
 });

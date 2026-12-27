@@ -177,6 +177,15 @@ describe('encounters.start: checks in order', () => {
     w.steps(1);
     expect(w.start(c!)).toBe('ok');
   });
+
+  it('refuses the third character of an account, whatever else is free', () => {
+    const w = arenaWorld();
+    const hero = w.enter('hero');
+    const start = (siblings: number) =>
+      w.run(ENCOUNTERS_COMMANDS.start, hero, { id: TEST_ENCOUNTER_ID, siblings });
+    expect(start(2)).toEqual({ ok: false, reason: 'account_busy' });
+    expect(start(1)).toEqual({ ok: true });
+  });
 });
 
 describe('a private fight', () => {

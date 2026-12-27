@@ -834,6 +834,7 @@ po `calmAfterS` (3 s) stačí `calmFps` 30 snímků, se „Šetřit baterii“ 1
   M6.1: `quest_accept|progress|complete|chapter`; `levelUp()` čeká na konec melodie splněného úkolu.
   UI: klik, najetí na velké položky nabídky, otevření a zavření nabídky; `level_up`,
   `player_death`.
+- Tvorové mají vlastní hlasy pod obyčejnou ránou: `creatures` v `content/audio.yaml`, `GameAudio.loadFiles` a `fileAt` ([client-creatures.md](client-creatures.md)).
 - Soubory: `content/audio.yaml` (id → cesta pod `apps/client/public/audio/`, hlasitost 0–1,
   pravidla v sekundách a metrech) → nepovinná část bundlu `audio` → Vite define
   `__AUDIO_MANIFEST__`. Chybějící (404, HTML) nebo nedekódovatelný soubor se jednou zaloguje

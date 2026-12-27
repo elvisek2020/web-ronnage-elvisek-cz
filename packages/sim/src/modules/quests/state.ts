@@ -11,6 +11,8 @@ export interface QuestsState {
   huntCallers: Map<string, string>;
   /** M4.18: character and mob, when the called mob died while its caller was away (`countHunts` settles it). */
   huntDebts: Set<string>;
+  /** P3: zone and group of lamps → who lit one and when, and when all of them last burned at once (`clock.nowMs`). */
+  lampHelpers: Map<string, { wholeAtMs: number; litAtMs: Map<string, number> }>;
 }
 
 const states = new WeakMap<World, QuestsState>();
@@ -19,7 +21,7 @@ const states = new WeakMap<World, QuestsState>();
 export function questsStateOf(world: World): QuestsState {
   let state = states.get(world);
   if (!state) {
-    state = { day: '', huntCallers: new Map(), huntDebts: new Set() };
+    state = { day: '', huntCallers: new Map(), huntDebts: new Set(), lampHelpers: new Map() };
     states.set(world, state);
   }
   return state;

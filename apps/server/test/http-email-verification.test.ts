@@ -296,7 +296,7 @@ describe('character gate', () => {
 
   it('answers 401 for a token of an unknown account', async () => {
     const env = await start();
-    const { token } = await env.harness.deps.tokens.issue(randomUUID());
+    const { token } = await env.harness.deps.tokens.issue(randomUUID(), 0);
     for (const [method, path] of [
       ['GET', API_ROUTES.characters],
       ['POST', API_ROUTES.characters],
@@ -498,7 +498,7 @@ describe('POST /api/auth/resend-verification', () => {
     // A daily rejection does not start a new cooldown: once the day is over it works again.
     // (A fresh access token without logging in: a login would auto-send itself.)
     env.harness.clock.advance(retryAfterS * 1000);
-    const fresh = await env.harness.deps.tokens.issue(session.account.id);
+    const fresh = await env.harness.deps.tokens.issue(session.account.id, 0);
     expect(
       (await env.call('POST', API_ROUTES.resendVerification, { bearer: fresh.token })).status,
     ).toBe(204);

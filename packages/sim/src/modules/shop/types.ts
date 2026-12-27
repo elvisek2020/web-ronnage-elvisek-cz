@@ -46,6 +46,8 @@ export const SHOP_ERRORS = {
   price_changed: 'price_changed',
   not_enough_gold: 'not_enough_gold',
   bag_full: 'bag_full',
+  /** The account has taken back too much in a row (the ledger budget of the server). */
+  too_fast: 'too_fast',
   /** The DB refused or failed the transaction. */
   failed: 'failed',
 } as const;

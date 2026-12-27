@@ -4,12 +4,13 @@
  * a takeover, a reconnection, nor when somebody comes into sight in the middle of it. The fighter is the counter-proof: he gets
  * all of it.
  */
-import type { SelfMessage } from '@ronnage/protocol';
+import type { GroundMarkMessage, SelfMessage } from '@ronnage/protocol';
 import {
   EncounterRun,
   type EntityId,
   Faction,
   GroundMark,
+  HazardCrust,
   HazardPatch,
   HazardShelter,
   Health,
@@ -18,12 +19,16 @@ import {
   registerEncounterNeed,
 } from '@ronnage/sim';
 import {
+  TEST_DREAM_ID,
+  TEST_DREAMER_ID,
   TEST_ENCOUNTER_ID,
   TEST_ENCOUNTER_SKILLS,
   TEST_GUARDIAN_ID,
+  withTestDream,
   withTestEncounter,
 } from '@ronnage/sim/testing';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { createMemoryModerationRepository } from '../src/persistence/memory-moderation';
 import { testDeps } from './fixtures';
 import { simOf } from './support-quests';
 import {
@@ -58,6 +63,7 @@ describe('a private fight', () => {
   let harness: RoomHarness;
   /** Entities that ever were private in the zone. */
   const secret = new Set<EntityId>();
+  const moderation = createMemoryModerationRepository();
 
   beforeAll(async () => {
     harness = await startRoomServer(({ tokens, characters }) =>
@@ -65,7 +71,12 @@ describe('a private fight', () => {
         tokens,
         characters,
         zoneId: TRACE_ZONE_ID,
-        content: withTestEncounter(withChanter(TRACE_CONTENT), TRACE_ZONE_ID, FIRE),
+        content: withTestDream(
+          withTestEncounter(withChanter(TRACE_CONTENT), TRACE_ZONE_ID, FIRE),
+          TRACE_ZONE_ID,
+          FIRE,
+        ),
+        moderation,
         reconnectWindowS: RECONNECT_WINDOW_S,
       }),
     );
@@ -76,7 +87,7 @@ describe('a private fight', () => {
   /** What a client was told or shown that belongs to the fight, by where it stood. */
   function secretsOf({ room, log }: Player): Set<string> {
     const found = new Set<string>();
-    const words = [TEST_GUARDIAN_ID, 'skill.test_flame', 'test_flame'];
+    const words = [TEST_GUARDIAN_ID, 'test_flame', TEST_DREAMER_ID, 'test_dream'];
     const look = (where: string, value: unknown) => {
       for (const leaf of leavesOf(value)) {
         const isSecret =
@@ -246,5 +257,61 @@ describe('a private fight', () => {
     expect(world.query(HazardPatch)).toEqual([]);
     expect(world.query(EncounterRun)).toEqual([]);
     expect(world.has(beta.entity, Position)).toBe(true);
+  });
+
+  it('V1: nor its crusts, its clods and the glow, and he may not even wake it', async () => {
+    // Another room counts its entities from the beginning.
+    secret.clear();
+    const alfa = await enter('Dalfa', { x: FIRE.x + 1, z: FIRE.z });
+    const beta = await enter('Dbeta', { x: FIRE.x + 0.5, z: FIRE.z - 1.5 });
+    moderation.setRole(alfa.character.accountId, 'gm');
+    const { world } = simOf(harness, alfa.player);
+    for (let i = 0; i < ID_GAP; i++) world.destroyEntity(world.createEntity());
+    const lain = { crust: 0, clod: 0, glow: 0 };
+    const hurt: EntityId[] = [];
+    simOf(harness, alfa.player).bus.on('vitals.damaged', ({ entity }) => hurt.push(entity));
+    const watch = setInterval(() => {
+      for (const entity of world.query(Private)) {
+        secret.add(entity);
+        const crust = world.get(entity, HazardCrust);
+        if (crust) lain[crust.clod ? 'clod' : 'crust'] = entity;
+        if (world.get(entity, HazardPatch)?.glow) lain.glow = entity;
+      }
+      const health = world.get(alfa.entity, Health);
+      if (health && health.hp > 0) world.add(alfa.entity, Health, { ...health, hp: health.maxHp });
+    }, 20);
+
+    beta.player.room.send('encounter_start', { id: TEST_DREAM_ID });
+    const refused = await beta.player.log.next<{ reason: string }>('encounter_rejected');
+    expect(refused.reason).toBe('unknown');
+    beta.player.log.messages.length = 0;
+    alfa.player.room.send('encounter_start', { id: TEST_DREAM_ID });
+    await alfa.player.log.next('encounter_state');
+    world.remove(alfa.entity, HazardShelter);
+    world.remove(beta.entity, HazardShelter);
+    const told = (is: (mark: GroundMarkMessage) => boolean) =>
+      alfa.player.log.all<GroundMarkMessage>('ground_mark').some(is);
+    await eventually(() => expect(told(({ crust }) => crust !== undefined)).toBe(true), 5000);
+    // Far from it, so that a clod falls; the neighbour stays in the middle of everything.
+    alfa.player.room.send('move_to', { x: FIRE.x + 11, z: FIRE.z, seq: 1 });
+    await eventually(() => expect(told(({ crust }) => crust?.clod === true)).toBe(true), 9000);
+    const again = await joinAs(harness, beta.character);
+    await again.log.next<SelfMessage>('self');
+    await eventually(() => expect(told(({ hazard }) => hazard === 'ember')).toBe(true), 6000);
+    await eventually(() => expect(hurt).toContain(alfa.entity), 3000);
+    // Nobody but him is on a crust, and a third one comes in the middle of the glow.
+    const cyril = await enter('Dcyril', { x: FIRE.x - 2, z: FIRE.z + 3 });
+    await cyril.player.log.next('encounter_fighters');
+    clearInterval(watch);
+    void alfa.player.room.leave(true);
+    await eventually(() => expect(world.query(Private)).toEqual([]), 5000);
+    expect(Object.values(lain).every((entity) => secret.has(entity))).toBe(true);
+    expect(world.query(HazardCrust)).toEqual([]);
+    for (const player of [beta.player, again, cyril.player]) {
+      expect([...secretsOf(player)]).toEqual([]);
+      expect(player.log.all('ground_mark')).toEqual([]);
+      expect(player.log.all('ground_mark_end')).toEqual([]);
+    }
+    expect(new Set(hurt)).toEqual(new Set([alfa.entity]));
   });
 });

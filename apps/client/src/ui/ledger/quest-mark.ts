@@ -125,6 +125,18 @@ export function questMark(kind: QuestMarkKind, small = false): SVGSVGElement {
   );
 }
 
+/** R3: over whoever has a button of the own answer to teach now: the flame of the old lamp with a rune in it. No quest, so no leaf. */
+export const lessonMark = (): SVGSVGElement =>
+  svg(
+    '0 0 40 40',
+    'qm qm--lesson',
+    path(
+      'M20 2.5C22 9.5 31 14.5 31 24.5C31 32 26 37 20 37C14 37 9 32 9 24.5C9 19.5 12 16.5 13.6 12.6C14.6 15 15.8 16.2 17.4 16.8C16.6 12 17.4 7 20 2.5Z',
+      { class: 'qm__blade' },
+    ),
+    path('M20 18.5l5 7-5 7-5-7z', { class: 'qm__rune' }),
+  );
+
 // --- canvas ---------------------------------------------------------------------------------------
 
 interface Paint {

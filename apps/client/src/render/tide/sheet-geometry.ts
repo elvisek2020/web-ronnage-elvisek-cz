@@ -14,10 +14,16 @@ export const FAR_SHEET_STEP_M = 8;
 export const BENT = { fromM: 0.6, parts: 4, levels: [-1.05, -0.2] } as const;
 /** Lower than this the ordinary sea is drawn alone … */
 export const SHEET_DEEP_M = -2.4;
+/** Ground under this keeps water at low water too (a hand under the lowest sea): what is joined by it to the open sea is no pool. */
+export const SHEET_WET_M = -1.05;
 /** … and wholly above this no water and no film ever comes. */
 export const SHEET_DRY_M = 0.1;
 /** The current of a gully reaches this far from its middle (m); its speed there and the drift everywhere else (units of `waterFlow`). */
 export const CURRENT = { reachM: 14, flow: 1.4, drift: 0.12 } as const;
+
+/** Mean height of the ground around every sample of a net, over 16 m at a step of 4 m. */
+export const groundAround = (height: Float32Array, cols: number, rows: number): Float32Array =>
+  blurred(blurred(height, cols, rows), cols, rows);
 
 export interface SheetArrays {
   /** x, ground, z. */
@@ -68,7 +74,7 @@ export function buildSheet(
   }
   const corners = (v: number): readonly number[] => [v, v + 1, v + cols, v + cols + 1];
   const pools = poolsOf(rise, height, cols, rows);
-  const around = blurred(blurred(height, cols, rows), cols, rows);
+  const around = groundAround(height, cols, rows);
   const pieces: number[] = [];
   for (let row = 0; row + 1 < rows; row++) {
     for (let col = 0; col + 1 < cols; col++) {
@@ -118,7 +124,12 @@ export function buildSheet(
   const quad = (v: number, i: number, k: number, size: number): void => {
     const [a, b] = [vertex(v, i, k), vertex(v, i + size, k)];
     const [c, d] = [vertex(v, i, k + size), vertex(v, i + size, k + size)];
-    index.push(a, c, b, b, c, d);
+    const [ha, hb, hc, hd] = [a, b, c, d].map((at) => positions[at * 3 + 1]!) as [
+      ...[number, number, number, number],
+    ];
+    // Cut along the higher diagonal: the other one sags under ground that is bent, which then lies bare as a pale shard.
+    if (hb + hc >= ha + hd) index.push(a, c, b, b, c, d);
+    else index.push(a, c, d, a, d, b);
   };
   const bent = stepM === SHEET_STEP_M ? bentOf(rise, height, cols, rows) : null;
   for (const v of pieces) {
@@ -167,13 +178,39 @@ function bentOf(rise: Float32Array, height: Float32Array, cols: number, rows: nu
   return out;
 }
 
-/** Deep places the tide reaches from all sides: a pool in the sand (Nádech), not the open sea. 1 per vertex, with the slope around it. */
+/**
+ * Deep places the tide reaches from all sides: a pool in the sand (Nádech) and the bay at the pier of Brodec, where the ordinary sea has a hole along the planks.
+ * A hollow in the bed of the open sea is none. 1 per vertex, with the slope around it.
+ */
 function poolsOf(rise: Float32Array, height: Float32Array, cols: number, rows: number): Uint8Array {
-  const seen = new Uint8Array(rise.length);
   const pools = new Uint8Array(rise.length);
-  const isDeep = (v: number) => height[v]! < SHEET_DEEP_M;
+  const around = (v: number): number[] =>
+    [-cols, 0, cols].flatMap((dz) => [-1, 0, 1].map((dx) => v + dz + dx));
+  // What stays wet at low water and is joined to the open sea.
+  const sea = new Uint8Array(rise.length);
+  for (const { isOpen, patch } of patchesOf(rise, height, cols, rows, SHEET_WET_M))
+    if (isOpen) for (const v of patch) sea[v] = 1;
+  for (const { isOpen, patch } of patchesOf(rise, height, cols, rows, SHEET_DEEP_M)) {
+    if (isOpen) continue;
+    const atPier = patch.some((v) => around(v).some((next) => height[next]! > SHEET_DRY_M));
+    if (patch.some((v) => sea[v] === 1) && !atPier) continue;
+    for (const v of patch) for (const next of around(v)) pools[next] = 1;
+  }
+  return pools;
+}
+
+/** Joined vertices lower than `underM` that the tide reaches; open = they go on where it does not. */
+function patchesOf(
+  rise: Float32Array,
+  height: Float32Array,
+  cols: number,
+  rows: number,
+  underM: number,
+): { readonly isOpen: boolean; readonly patch: readonly number[] }[] {
+  const seen = new Uint8Array(rise.length);
+  const patches: { isOpen: boolean; patch: number[] }[] = [];
   for (let start = 0; start < rise.length; start++) {
-    if (seen[start] || !isDeep(start) || rise[start] === 0) continue;
+    if (seen[start] || !(height[start]! < underM) || rise[start] === 0) continue;
     const patch = [start];
     seen[start] = 1;
     let isOpen = false;
@@ -186,16 +223,14 @@ function poolsOf(rise: Float32Array, height: Float32Array, cols: number, rows: n
         continue;
       }
       for (const next of [v - 1, v + 1, v - cols, v + cols]) {
-        if (seen[next] || !isDeep(next)) continue;
+        if (seen[next] || !(height[next]! < underM)) continue;
         seen[next] = 1;
         patch.push(next);
       }
     }
-    if (isOpen) continue;
-    for (const v of patch)
-      for (const dz of [-cols, 0, cols]) for (const dx of [-1, 0, 1]) pools[v + dz + dx] = 1;
+    patches.push({ isOpen, patch });
   }
-  return pools;
+  return patches;
 }
 
 /** x and z of the flood per vertex: along the nearest gully within its reach, else a slow drift towards the south. */

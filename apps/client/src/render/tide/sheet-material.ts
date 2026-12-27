@@ -13,10 +13,11 @@ import type { AtmosphereUniforms } from '../atmosphere';
 import { renderCatalog } from '../assets/catalog';
 import { defaultEnvironment } from '../lighting';
 import { glslFloat as f, glslVec3 } from '../world/shader-chunks';
+import { SHORE_GLSL, shoreUniforms, type ShoreUniforms } from './shore-field';
 import { createWorldWaterMaterial, DEFAULT_WATER_DETAIL } from '../world/water-world-material';
 
 /** One set for both materials: what the tide changes. */
-export interface TideUniforms {
+export interface TideUniforms extends ShoreUniforms {
   /** Level at low and at high water (m). */
   readonly uTideSea: IUniform<Vector2>;
   /** `TideNow.share`. */
@@ -25,6 +26,7 @@ export interface TideUniforms {
   readonly uTideRun: IUniform<number>;
 }
 export const tideUniforms = (): TideUniforms => ({
+  ...shoreUniforms(),
   uTideSea: { value: new Vector2(-1, -1) },
   uTideShare: { value: 0 },
   uTideRun: { value: 0 },
@@ -41,6 +43,8 @@ export const LOOK = {
   quayM: -0.4,
   quayLowM: -2,
   quayEdgeM: [-0.75, -0.55],
+  /** … and no film beside it: shares of `ShoreField` between which it goes. */
+  quayDry: [0.05, 0.5],
   shallow: [0.13, 0.41, 0.39],
   deep: [0.045, 0.27, 0.32],
   colourM: [0.08, 0.75],
@@ -55,10 +59,15 @@ export const LOOK = {
   mirrorMost: [0.2, 0.5],
   /** Strength of the glitter of sun and moon by day and by night; its flecks are smaller than those of the open sea. */
   glitter: [0.7, 0.4],
+  /** … and where hardly any of the tide arrives any more: between these shares of the rise, up to so much further out. */
+  frayedRise: [0.0, 0.12],
+  frayBy: 0.3,
   /** The film ends between these heights of the ground, pools between those. */
   filmM: [-0.36, -0.12],
   poolM: [-0.62, -0.46],
+  /** Water so deep (m) has foam, and never further from the edge than that (m): on a gentle shore the depth alone would be a band of three metres. */
   foamM: 0.055,
+  foamWideM: 0.9,
   foamFromM: [-0.99, -0.9],
   /** The shoals are flat: a few centimetres of water stand on hectares. Foam belongs where the ground rises out of it (slope), elsewhere stays this share by day and by night. */
   foamSlope: [0.01, 0.028],
@@ -79,6 +88,10 @@ export const LOOK = {
   plainNight: 0.27,
 } as const;
 
+/** Where the sheet lies under every sea (the same rule as in the shader). */
+export const isQuay = (height: number, around: number): boolean =>
+  height > LOOK.quayM && around - height < LOOK.quayEdgeM[1];
+
 const step = ([a, b]: readonly [number, number], x: string): string =>
   `smoothstep(${f(a)}, ${f(b)}, ${x})`;
 const rgb = ([r, g, b]: readonly [number, number, number]): string => glslVec3(r, g, b);
@@ -90,41 +103,48 @@ attribute vec4 aTide;
 uniform vec2 uTideSea;
 uniform float uTideShare;
 // ground, level, rise, pool
-varying vec4 vTide;
-varying float vTideAround;`;
+varying vec4 vTide;`;
 const VERTEX_BODY = `
 float tideLevel = mix(uTideSea.x, uTideSea.y, uTideShare * aTide.y);
 vTide = vec4(aTide.x, tideLevel, aTide.y, aTide.z);
-vTideAround = aTide.w;
 float quayTop = ${f(LOOK.quayLowM)} + 9.0 * ${step(LOOK.quayEdgeM, 'aTide.w - aTide.x')};
 transformed.y = max(tideLevel, (aTide.x > ${f(LOOK.quayM)} ? min(aTide.x, quayTop) : aTide.x) + ${f(LOOK.liftM)});`;
 
 const COLOUR = `
 // A narrow ridge between vertices 4 m apart is a row of diamonds. There the water closes over the smoothed ground instead, without foam along their edges.
-float tideAround = vTideAround - vTide.x;
+vec4 tideShore = tideShoreAt(vWaterWorld.xz);
+// Beside a pier the sheet does not climb over the ground, so its water has to end where that really comes out.
+tideShore.x = mix(tideShore.x, max(tideShore.x, vTide.x), clamp(tideShore.w, 0.0, 1.0));
+float tideAround = tideShore.z - tideShore.x;
 float tideRidge = (1.0 - ${step(LOOK.ridgeM, 'tideAround')}) * ${step(LOOK.edgeM, 'tideAround')};
-float tideD = vTide.y - mix(vTide.x, vTideAround + ${f(LOOK.ridgeLiftM)}, tideRidge);
+float tideD = vTide.y - mix(tideShore.x, tideShore.z + ${f(LOOK.ridgeLiftM)}, tideRidge);
 float tideShown = ${SHOWN};
 float tideN = wNoise(vWaterWorld.xz / 1.7) * 0.6 + wNoise(vWaterWorld.xz / 5.3 + 4.0) * 0.4;
 float tideWet = smoothstep(0.0, 0.03, tideD + 0.03 * (tideN - 0.5));
-vec3 tideWater = mix(${rgb(LOOK.shallow)}, ${rgb(LOOK.deep)}, ${step(LOOK.colourM, 'mix(tideD, vTide.y - vTideAround, 0.75)')});
+vec3 tideWater = mix(${rgb(LOOK.shallow)}, ${rgb(LOOK.deep)}, ${step(LOOK.colourM, 'mix(tideD, vTide.y - tideShore.z, 0.75)')});
 tideWater *= 1.0 - ${f(LOOK.night)} * wNightLights;
 float tideA = mix(${f(LOOK.alpha[0])}, ${f(LOOK.alpha[1])}, ${step(LOOK.alphaM, 'tideD')});
-// Sand that dries: a dark film, ripples with water between them, and pools that keep the sky.
-float tideBand = 1.0 - ${step(LOOK.filmM, 'vTide.x + 0.1 * (tideN - 0.5)')};
-float tideRipple = 0.5 + 0.5 * sin((vWaterWorld.x * 0.55 + vWaterWorld.z + 5.0 * wNoise(vWaterWorld.xz / 9.0)) * 5.2);
-tideRipple = mix(tideRipple, 0.5, smoothstep(0.12, 0.45, seaPx));
-float tidePool = smoothstep(0.56, 0.66, wNoise(vWaterWorld.xz / vec2(11.0, 6.0) + 2.0) * 0.72 + 0.28 * tideN);
-tidePool = max(tidePool, 0.55 * smoothstep(0.55, 0.9, tideRipple) * smoothstep(0.42, 0.6, wNoise(vWaterWorld.xz / 15.0)));
-tidePool *= 1.0 - ${step(LOOK.poolM, 'vTide.x')};
+// Sand that dries: a dark film, ripples with water between them, and pools that keep the sky. Under the water nobody sees any of it.
+float tideBand = 0.0;
+float tidePool = 0.0;
+if (tideWet < 1.0) {
+  // Where the tide runs out along the beach of Kotvín the rise fades with one line of the map, so the wet sand has to fray there.
+  tideBand = (1.0 - ${step(LOOK.filmM, 'tideShore.x + 0.1 * (tideN - 0.5)')}) * ${step(LOOK.frayedRise, `vTide.z - ${f(LOOK.frayBy)} * wNoise(vWaterWorld.xz / 13.0 + 7.0)`)};
+  // Beside a pier the sheet dives under the ground, and a film would end there along a ruler.
+  tideBand *= 1.0 - ${step(LOOK.quayDry, 'tideShore.w')};
+  float tideRipple = 0.5 + 0.5 * sin((vWaterWorld.x * 0.55 + vWaterWorld.z + 5.0 * wNoise(vWaterWorld.xz / 9.0)) * 5.2);
+  tideRipple = mix(tideRipple, 0.5, smoothstep(0.12, 0.45, seaPx));
+  tidePool = smoothstep(0.56, 0.66, wNoise(vWaterWorld.xz / vec2(11.0, 6.0) + 2.0) * 0.72 + 0.28 * tideN);
+  tidePool = max(tidePool, 0.55 * smoothstep(0.55, 0.9, tideRipple) * smoothstep(0.42, 0.6, wNoise(vWaterWorld.xz / 15.0)));
+  tidePool *= 1.0 - ${step(LOOK.poolM, 'tideShore.x')};
+}
 vec3 tideFilm = mix(${rgb(LOOK.sand)}, ${rgb(LOOK.pool)}, tidePool) * (1.0 - ${f(LOOK.night)} * wNightLights);
 waterColor = mix(tideFilm, tideWater, tideWet);
 waterAlpha = mix(tideBand * mix(${f(LOOK.filmAlpha[0])}, ${f(LOOK.filmAlpha[1])}, tidePool), tideA, tideWet);
 // The edge of the water: lace that the noise tears.
-float tideFoam = 1.0 - smoothstep(0.0, ${f(LOOK.foamM)}, abs(tideD - 0.02 + 0.05 * (tideN - 0.5)));
+float tideFoam = 1.0 - smoothstep(0.0, clamp(tideShore.y * ${f(LOOK.foamWideM)}, 0.004, ${f(LOOK.foamM)}), abs(tideD - 0.02 + 0.05 * (tideN - 0.5)));
 tideFoam *= smoothstep(0.3, 0.62, wNoise(vWaterWorld.xz * 0.9 + waterT * 0.05)) * ${step(LOOK.foamFromM, 'vTide.y')};
-float tideSlope = length(vec2(dFdx(vTide.x), dFdy(vTide.x))) / max(length(vec4(dFdx(vWaterWorld.xz), dFdy(vWaterWorld.xz))), 0.0001);
-tideFoam *= mix(mix(${f(LOOK.foamFlat[0])}, ${f(LOOK.foamFlat[1])}, wNightLights), 1.0, ${step(LOOK.foamSlope, 'tideSlope')}) * (1.0 - ${step(LOOK.foamWall, 'tideSlope')}) * ${step(LOOK.foamShoreM, 'tideAround')};
+tideFoam *= mix(mix(${f(LOOK.foamFlat[0])}, ${f(LOOK.foamFlat[1])}, wNightLights), 1.0, ${step(LOOK.foamSlope, 'tideShore.y')}) * (1.0 - ${step(LOOK.foamWall, 'tideShore.y')}) * ${step(LOOK.foamShoreM, 'tideAround')};
 waterColor = mix(waterColor, uWaterFoam * 0.9 * (1.0 - ${f(LOOK.night)} * wNightLights), tideFoam * 0.85);
 waterAlpha = max(waterAlpha, tideFoam * 0.85);
 float tideMirror = max(tideWet, tidePool);
@@ -188,7 +208,7 @@ export function createSheetMaterial(
     code = swap(
       code,
       '#include <common>',
-      '#include <common>\nvarying vec4 vTide;\nvarying float vTideAround;\nuniform float uTideRun;',
+      '#include <common>\nvarying vec4 vTide;\nuniform float uTideRun;' + SHORE_GLSL,
     );
     code = swap(
       code,
@@ -239,20 +259,25 @@ export function createPlainSheetMaterial(
     shader.uniforms.uTideNight = air.uNightLights;
     shader.vertexShader = swap(
       shader.vertexShader,
+      '#include <common>',
+      '#include <common>\nvarying vec2 vTideXz;',
+    );
+    shader.vertexShader = swap(
+      shader.vertexShader,
       '#include <begin_vertex>',
-      `#include <begin_vertex>${VERTEX_BODY}`,
+      `#include <begin_vertex>${VERTEX_BODY}\nvTideXz = position.xz;`,
     );
     let code = shader.fragmentShader;
     code = swap(
       code,
       '#include <common>',
-      '#include <common>\nvarying vec4 vTide;\nuniform float uTideNight;',
+      `#include <common>\nvarying vec4 vTide;\nvarying vec2 vTideXz;\nuniform float uTideNight;${SHORE_GLSL}`,
     );
     code = swap(
       code,
       '#include <color_fragment>',
       `#include <color_fragment>
-float tideD = vTide.y - vTide.x;
+float tideD = vTide.y - tideShoreAt(vTideXz).x;
 if (tideD <= 0.0) discard;
 diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.78, 0.86), ${step(LOOK.colourM, 'tideD')});
 diffuseColor.a *= mix(0.5, 0.92, ${step(LOOK.alphaM, 'tideD')}) * smoothstep(0.0, 0.03, tideD) * ${SHOWN};`,

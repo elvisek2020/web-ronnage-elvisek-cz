@@ -237,7 +237,9 @@ export function formatShow(
   lines.push('', 'Equipment:');
   for (const slot of EQUIP_SLOTS) {
     const item = snapshot.items.find((entry) => entry.slot === `equip:${slot}`);
-    lines.push(`  ${slot.padEnd(10)}  ${item ? itemLabel(item.itemId, itemName) : '-'}`);
+    const step = snapshot.buckles?.[slot];
+    const buckle = step === undefined ? '' : `  buckle ${step}`; // V3
+    lines.push(`  ${slot.padEnd(10)}  ${item ? itemLabel(item.itemId, itemName) : '-'}${buckle}`);
   }
   const bag = snapshot.items.filter((item) => parseSlotKey(item.slot)?.kind === 'bag');
   lines.push('', `Bag (${bag.length} used):`, ...placeLines(bag, itemName, 7));

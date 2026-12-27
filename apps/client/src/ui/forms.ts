@@ -3,7 +3,7 @@
  * @ronnage/protocol and @ronnage/shared) for instant feedback; the server stays authoritative.
  */
 import { HTTP_ERRORS, checkCredentials, type MetaResponse } from '@ronnage/protocol';
-import { validateCharacterName, type CharacterNameRules } from '@ronnage/shared';
+import { validateNewCharacterName, type CharacterNameRules } from '@ronnage/shared';
 import { isApiError } from '../api';
 import type { MessageParams } from '../i18n/translator';
 
@@ -68,7 +68,7 @@ export function validateCharacterForm(
   meta: MetaResponse,
 ): CharacterFormResult {
   const rules = nameRulesOf(meta);
-  const name = validateCharacterName(rawName, rules);
+  const name = validateNewCharacterName(rawName, rules);
   if (!name.ok) {
     return {
       ok: false,

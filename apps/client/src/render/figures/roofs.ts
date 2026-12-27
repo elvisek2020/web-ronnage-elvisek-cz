@@ -6,6 +6,7 @@
 import type { MobRoof } from '@ronnage/content-schema';
 import type { BufferGeometry } from 'three';
 import { MeshLambertMaterial } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { type Point, PropSink, TOWN_GLOW_ATTRIBUTE } from '../town/prop-sink';
 
 const TIN = 0x7f94a3;
@@ -305,6 +306,20 @@ export function roofGeometry(kind: MobRoof, coarse: boolean): BufferGeometry {
   return geometry;
 }
 
+/** The house of Pan domácí with the lamp he hung on it, in one. Shared like the houses. */
+export function hutGeometry(kind: MobRoof): BufferGeometry {
+  const lamp = lanternGeometry(kind);
+  const house = roofGeometry(kind, false);
+  if (!lamp) return house;
+  const key = `${kind}:hut`;
+  const known = built.get(key);
+  if (known) return known;
+  const geometry = mergeGeometries([house, lamp]);
+  if (!geometry) return house;
+  built.set(key, geometry);
+  return geometry;
+}
+
 /** The same lamp on a house that has none of its own, on a crooked hook. Shared like the houses. */
 export function lanternGeometry(kind: MobRoof): BufferGeometry | null {
   const at = ROOF_LOOKS[kind].hung;
@@ -341,6 +356,9 @@ export function roofMaterial(): MeshLambertMaterial {
   return material;
 }
 
+/** So much more in `TOWN_GLOW_ATTRIBUTE` = this part does not flash with the body it is one mesh with (`housed.ts`). */
+export const GLOW_APART = 8;
+
 /** `material` lights up where its geometry says so (`TOWN_GLOW_ATTRIBUTE`); `key` = the name of its program. */
 export function glowing(material: MeshLambertMaterial, key: string): MeshLambertMaterial {
   material.customProgramCacheKey = () => key;
@@ -358,7 +376,9 @@ export function glowing(material: MeshLambertMaterial, key: string): MeshLambert
       .replace('#include <common>', '#include <common>\nvarying float vRoofGlow;')
       .replace(
         '#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vRoofGlow * 0.6;',
+        `#include <emissivemap_fragment>
+float roofApart = step( ${(GLOW_APART / 2).toFixed(1)}, vRoofGlow );
+totalEmissiveRadiance = totalEmissiveRadiance * ( 1.0 - roofApart ) + diffuseColor.rgb * ( vRoofGlow - ${GLOW_APART.toFixed(1)} * roofApart ) * 0.6;`,
       );
   };
   return material;

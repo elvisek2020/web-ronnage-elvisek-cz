@@ -28,6 +28,8 @@ export {
   isTradingWith,
   keepsChestsFor,
   npcSessionOf,
+  smithStateOf,
+  teacherStateOf,
   tradeStateOf,
   type DialogueView,
 } from './api';

@@ -85,7 +85,7 @@ session_expired`), když epocha relace nesedí s účtem. Obnova zamyká účet 
 - Zapomenuté heslo už neznamená ztracený účet. Útočník, který ovládl relaci (ukradená cookie)
   nebo zná staré heslo, o ni po obnově hesla přijde, i když se jeho přihlášení nebo rotace s obnovou
   časově překryje (bod 13).
-- **Známé omezení:** access token (JWT, 15 min) zůstává platný do vypršení a otevřené spojení se
+- **Známé omezení (do 27. 12. 2026, zrušil ho dodatek níže):** access token (JWT, 15 min) zůstává platný do vypršení a otevřené spojení se
   zónou se po obnově hesla neukončí. Texty pro hráče to říkají přesně (`email.reset.intro`,
   `ui.reset.text`: přihlášení na ostatních zařízeních přestanou platit nejpozději do několika
   minut, už běžící hra ve světě se sama neukončí), nesmí slibovat okamžité odhlášení všude. Okamžité odpojení všech spojení účtu by vyžadovalo seznam
@@ -95,3 +95,22 @@ session_expired`), když epocha relace nesedí s účtem. Obnova zamyká účet 
   úložiště (M11).
 - Druhý druh e-mailu zvyšuje závislost na SMTP relayi; jeho výpadek obnovu zablokuje (metrika
   `ronnage_mails_sent_total{kind="reset_password",result="error"}`).
+
+## Dodatek 27. 12. 2026: obnova ukončí i běžící hru a staré access tokeny
+
+Bezpečnostní kontrola (nálezy ucty-2 a spojeni-3): kdo znal staré heslo, mohl po obnově hrát dál, dokud nezavřel okno, a se starým tokenem ještě
+15 minut vstupovat do zóny i volat `/api`. Hráč ho neměl jak vyhodit.
+
+- **Access token nese `epoch`**, tedy `account.credentials_epoch`, pod kterou vznikl. Kdo token ověřuje, zeptá se i účtu (`withCurrentCredentials`,
+  `auth/current-credentials.ts`): jiná epocha nebo smazaný účet = jako prošlý token (`401`, vstup do zóny 4004). Platí pro `onAuth` i pro **každou** trasu s
+  Bearer tokenem a stojí jedno čtení řádku účtu. Migrace není potřeba, sloupec je od `0005`.
+- **Běžící spojení účtu skončí hned**, i to, které čeká na obnovení. API to místnosti řekne v procesu (`PasswordChanges` v `ModerationRepository`), místnost
+  použije cestu vyhození: `error` 4004, zavření, postava se uloží a odejde bez bojového setrvání. Kód 4004 a ne 4009: klient se podle něj zeptá na nové
+  přihlášení, kdežto 4009 by tvrdil, že postavu odpojila správa. V metrice `moderationKicks` je to `kick`.
+- **Kdo ověřil token těsně před obnovou a do místnosti dorazil až po ní** (místo mu Colyseus drží 15 s), dovnitř se nedostane a nikoho nevyhodí: místnost v `onJoin` ještě před převzetím postavy porovná čas obnovy
+  s časem, kdy `onAuth` četl účet. Řádek účtu, který byl při obnově zrovna na cestě z databáze, se proto čte znovu (`PasswordChanges.count`), jinak by takové
+  spojení vypadalo jako pozdější a hrálo by dál.
+- **Restart** nic z toho neoslabí: všechna spojení při něm končí a nové vstupy rozhoduje epocha v databázi. V paměti je jen to, koho právě vyhodit.
+- Token vydaný serverem, který `epoch` ještě nepsal, platí jen účtu, kterému heslo nikdy nikdo neobnovil (epocha 0). Ostatním si klient řekne o nový.
+- Texty `email.reset.intro` a `ui.reset.text` to teď slibují přesně.
+- Odhlášení se nemění: zneplatní rodinu relace, vydaný access token dožije (ADR 0005).

@@ -74,7 +74,7 @@ export function mountBugReportRoutes(router: Router, deps: BugReportRouteDeps): 
 
   router.post(
     API_ROUTES.bugReport.slice(API_PATH_PREFIX.length),
-    requireBearer(deps.tokens),
+    requireBearer(deps.tokens, { banned: 'allow' }),
     rateLimit(
       deps.limiter,
       (_req, res) => authenticatedAccountId(res),

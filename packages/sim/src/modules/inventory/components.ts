@@ -1,4 +1,4 @@
-import type { InventoryItem } from '@ronnage/shared';
+import type { BuckleSteps, InventoryItem } from '@ronnage/shared';
 import { defineComponent } from '../../core';
 
 /**
@@ -11,6 +11,8 @@ export interface Inventory {
   currency: number;
   /** Occupied places keyed by slot key (`bag:3`, `equip:head`). */
   items: Record<string, InventoryItem>;
+  /** V3 (ADR 0097): steps of the buckles at the same `revision`; absent = none. Only the module `buckles` asks for a change. */
+  buckles?: BuckleSteps | undefined;
 }
 export const Inventory = defineComponent<Inventory>('inventory.inventory');
 

@@ -13,6 +13,7 @@ import {
   type Encounter,
   type Item,
   type Mob,
+  type Npc,
   type QuestsContent,
   type Skill,
 } from '@ronnage/content-schema';
@@ -46,6 +47,7 @@ export interface BranchCheckInput {
   mobs: Collection<Mob>;
   items: Collection<Item>;
   encounters: Collection<Encounter>;
+  npcs: Collection<Npc>;
   /** Undefined when there are none or their files are broken: nothing about them is reported then. */
   quests: QuestsContent | undefined;
   balance: Balance | undefined;
@@ -62,6 +64,11 @@ export function checkBranches(input: BranchCheckInput): ContentIssue[] {
     if (value.free_after !== undefined && quests && !quests.has(value.free_after))
       issues.push(issueAt(source, ['free_after'], `unknown quest "${value.free_after}"`));
   }
+  const teachers = [...input.npcs.values()].filter(({ value }) => value.answers);
+  // Both would be the fifth tab of one talk (`tabOfDigit` of the client).
+  for (const { value, source } of teachers)
+    if (value.buckles)
+      issues.push(issueAt(source, ['answers'], 'whoever tempers buckles teaches no answers'));
   // The candle is a consumable, so a trader pays the usual quarter for it and never lists it as junk; but nobody eats it by mistake.
   const candle = branches?.value.question?.candle;
   for (const { value: item, source } of input.items.values()) {
@@ -87,6 +94,8 @@ export function checkBranches(input: BranchCheckInput): ContentIssue[] {
   }
   if (question && !input.items.has(question.candle) && !invalidIds.has(question.candle))
     at(['question', 'candle'], `unknown items reference "${question.candle}"`);
+  if (question && teachers.length === 0)
+    at(['question'], 'nobody teaches the next buttons (`answers: true` of an NPC)');
   if (question) {
     for (const answer of BRANCH_ANSWERS) {
       const fights = [...encounters.values()].filter(({ value }) => value.lends === answer);

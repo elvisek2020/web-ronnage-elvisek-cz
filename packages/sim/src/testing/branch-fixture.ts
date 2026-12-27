@@ -10,6 +10,10 @@ import type {
   Skill,
 } from '@ronnage/content-schema';
 import { TEST_ENCOUNTER_ID, TEST_ENCOUNTER_QUEST_ID } from './encounter-fixture';
+import { TEST_KEEPER_ID } from './npc-fixture';
+
+/** Who teaches the buttons in `withTestTeacher`; speaks as the keeper does. */
+export const TEST_TEACHER_ID = 'npc.test_teacher';
 
 /** Prices of the second and the third button. */
 export const TEST_BRANCH_PRICES = [100, 200] as const;
@@ -64,6 +68,26 @@ export function withTestQuestion(content: ContentBundle, candle: string): Conten
           ? { ...quest, stages: [...quest.stages, { objectives: [{ id: 'b', kind: 'answer' }] }] }
           : quest,
       ),
+    },
+  };
+}
+
+/** One more person of `withTestPeople`, at `at`: whoever has an answer learns its next button there. */
+export function withTestTeacher(
+  content: ContentBundle,
+  zoneId: string,
+  at: { x: number; z: number },
+): ContentBundle {
+  const keeper = content.npcs[TEST_KEEPER_ID];
+  const zone = content.zones[zoneId];
+  if (!keeper || !zone) throw new Error('withTestTeacher: no test people or no zone');
+  const face = { x: at.x, z: at.z + 1 };
+  return {
+    ...content,
+    npcs: { ...content.npcs, [TEST_TEACHER_ID]: { ...keeper, id: TEST_TEACHER_ID, answers: true } },
+    zones: {
+      ...content.zones,
+      [zone.id]: { ...zone, npcs: [...zone.npcs, { npc: TEST_TEACHER_ID, ...at, face }] },
     },
   };
 }

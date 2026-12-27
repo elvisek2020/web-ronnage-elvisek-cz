@@ -10,6 +10,7 @@ import { type Config, DEV_JWT_SECRET, loadConfig } from './config';
 import { loadContent, startZoneId } from './content';
 import { createLogger, type Logger } from './logger';
 import { createEmailVerificationGate } from './auth/email-verification';
+import { withCurrentCredentials } from './auth/current-credentials';
 import { createAccessTokenService } from './auth/tokens';
 import { createBotsApiServer, createBotsDirector, isOwnAddress, refuseOnAddress } from './bots'; // M4.19
 import { CharacterDeletionGate } from './characters/presence-gate';
@@ -199,7 +200,8 @@ async function main(config: Config, log: Logger): Promise<void> {
     serverVersion: APP_VERSION,
     logger: log,
     metrics,
-    tokens,
+    // The API wraps its own (http/api.ts): a password reset ends the access tokens from before it.
+    tokens: withCurrentCredentials(tokens, accounts, moderation.passwordChanges),
     characters,
     emailGate,
     reconnectWindowS: config.RECONNECT_WINDOW_S,

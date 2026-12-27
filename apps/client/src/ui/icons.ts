@@ -176,6 +176,12 @@ const ICONS = {
     'M3.5 11h17v7.5a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z',
     'M10 11v2.5a2 2 0 0 0 4 0V11M7 5v6M17 5v6',
   ],
+  // V3: a buckle with its tongue and the strap that runs through it.
+  buckle: [
+    'M7 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z',
+    'M12 5v14M12 12h9',
+    'M2.5 9.5H5M2.5 14.5H5',
+  ],
   undo: ['M4.5 9.5h10a5 5 0 0 1 0 10H9', 'M8.5 5.5l-4 4 4 4'],
   check: ['M5 12.5l4.5 4.5L19 7.5'],
   up: ['M12 5.5l6.5 12h-13z'],

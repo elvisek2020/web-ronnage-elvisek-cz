@@ -63,7 +63,7 @@ gear)`); `atk_speed_pct` násobí rychlost útoku. Při spawnu je počítá `vit
    Všechny změny batohu a výbavy jednoho klienta (`item_equip`, `item_unequip`, `item_move`,
    `item_destroy`, `item_use`) navíc sdílí rozpočet `INVENTORY_MUTATION_RATE_LIMIT` (2/s, nárazově 6) nad limity jednotlivých typů; klient ho zrcadlí, takže žádnou zprávu nezahodí server.
    Nejhorší případ skriptovaného klienta (výměna zbraně tam a zpět) jsou asi 4 řádky/s, tedy
-   zhruba 350 tisíc řádků (desítky MB) denně na účet; běžný hráč zapíše jednotky až desítky řádků
+   zhruba 350 tisíc řádků (desítky MB) denně na **spojení** (účet může mít ve hře tři postavy, viz dodatek); běžný hráč zapíše jednotky až desítky řádků
    za hodinu (kořist, nasazení, lektvary). Pool spojení: transakce jedné postavy běží přísně za
    sebou, takže jeden klient drží nejvýš jedno spojení na několik milisekund.
 10. **Retence ledgeru.** Ledger se běžným úklidem nemaže (triggery odmítají UPDATE, DELETE
@@ -87,3 +87,17 @@ verify`, DB testy, invariant `sim:run`).
 - Pozemní kořist se neukládá (restart ji smaže), předměty v batohu ano.
 - Odložené: obchod s NPC (M6), sklad, obchod mezi hráči (M9, stejná služba se dvěma postavami
   v jedné transakci), dělení stacků a zahazování na zem.
+
+## Dodatek 27. 12. 2026: rozpočet řádků zadarmo na účet
+
+Bezpečnostní kontrola (nález penize-1): rozpočet z bodu 9 platí na spojení, ne na účet, takže tři postavy jednoho účtu zapsaly výměnami zbraně až milion řádků
+denně do tabulky, ze které se nemaže. Za týdny by zaplnily disk všem.
+
+- Řádky z nasazování a sundávání (`equip`, `unequip`) mají vlastní rozpočet **na účet** vedle rozpočtu truhel (`inventory/ledger-budget.ts`): 240 řádků naráz a pak
+  1 za 2 s, tedy nejvýš asi 43 tisíc denně místo milionu. Je v paměti a přežije odchod postavy, ne restart serveru.
+- **Zpětný odkup čerpá z téhož rozpočtu** (`shop_buyback`): prodat věc a vzít ji zpět za přesně stejnou cenu nic nestojí a píše stejně jako výměna zbraně. Platí jen
+  odkup, a to své řádky i dva řádky prodeje, který ruší. Samotný prodej se nikdy neodmítne, věc při něm z batohu opravdu zmizí. Plný rozpočet je 60 odkupů po sobě,
+  pak jeden za 8 s; nad něj přijde `shop_rejected {reason: too_fast}` a řádek v seznamu odkupu zůstane.
+- Kdo hraje, na něj nenarazí: celá výstroj (7 kusů) jde převléknout sedmnáctkrát po sobě a jedna zbraň měnit každé 4 s donekonečna.
+- Nad rozpočet se databáze vůbec neptá: převléknutí skončí `inventory_rejected {reason: too_fast}` a nic se nestalo.
+- Řádky se zapisují dál. Vynechat je by zmenšilo knihu ještě víc, ale nešlo by z ní vyčíst, kdy měl kdo co na sobě.

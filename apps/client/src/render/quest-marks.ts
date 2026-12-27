@@ -3,8 +3,8 @@
  * head row of the plate, smaller with the distance, alone from 40 to 60 m where the plate itself is
  * not shown. Motion (sway, glow) is CSS only and stops for reduced motion and on `low`.
  */
-import type { NpcMark } from '../npc/contracts';
-import { gradients, questMark } from '../ui/ledger';
+import type { PlateSign } from '../npc/contracts';
+import { gradients, lessonMark, questMark } from '../ui/ledger';
 import '../ui/ledger/ledger.css';
 import '../ui/styles/quest-marks.css';
 
@@ -30,7 +30,7 @@ function provideGradients(): void {
 
 export class PlateMark {
   readonly element: HTMLElement;
-  private kind: NpcMark | null = null;
+  private kind: PlateSign | null = null;
   private still = false;
   private scale = 1;
 
@@ -40,12 +40,12 @@ export class PlateMark {
     this.element.hidden = true;
   }
 
-  get shown(): NpcMark | null {
+  get shown(): PlateSign | null {
     return this.kind;
   }
 
   /** True when the drawing changed. */
-  set(kind: NpcMark | null): boolean {
+  set(kind: PlateSign | null): boolean {
     if (kind === this.kind) return false;
     this.kind = kind;
     this.element.hidden = kind === null;
@@ -54,7 +54,7 @@ export class PlateMark {
       provideGradients();
       this.element.className = `npc-mark npc-mark--${kind}`;
       this.element.classList.toggle('npc-mark--still', this.still);
-      this.element.replaceChildren(questMark(kind));
+      this.element.replaceChildren(kind === 'lesson' ? lessonMark() : questMark(kind));
     }
     return true;
   }

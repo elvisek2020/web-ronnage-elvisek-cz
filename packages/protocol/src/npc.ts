@@ -266,6 +266,8 @@ export const SHOP_REJECT_REASONS = {
   equipped: { i18nKey: 'error.shop.equipped' },
   not_sellable: { i18nKey: 'error.shop.not_sellable' },
   buyback_gone: { i18nKey: 'error.shop.buyback_gone' },
+  /** The account has taken back too much in a row (its budget of ledger rows). */
+  too_fast: { i18nKey: 'error.shop.too_fast' },
   /** The database refused or failed. */
   failed: { i18nKey: 'error.inventory.failed' },
 } as const satisfies Record<string, { i18nKey: string }>;

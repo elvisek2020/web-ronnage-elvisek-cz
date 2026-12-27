@@ -123,6 +123,8 @@ export const INVENTORY_MUTATION_RATE_LIMIT = {
     // R3 (branches.ts): another answer eats a candle, a rank saves the character at once.
     'branch_choose',
     'branch_learn',
+    // V3 (buckles.ts): gold and grains for a step of a buckle.
+    'buckle_temper',
   ],
 } as const satisfies {
   perSecond: number;
@@ -135,6 +137,8 @@ export const INVENTORY_MUTATION_RATE_LIMIT = {
     | `chest_${'put' | 'take' | 'move' | 'sort'}`
     // `BRANCH_CLIENT_MESSAGE_SCHEMAS`: the same (branches.test.ts).
     | `branch_${'choose' | 'learn'}`
+    // `BUCKLE_CLIENT_MESSAGE_SCHEMAS`: the same (buckles.test.ts).
+    | 'buckle_temper'
   )[];
 };
 
@@ -171,6 +175,8 @@ export const INVENTORY_REASONS = [
   'chest_put',
   'chest_take',
   'chest_move',
+  // V3 (ADR 0097): gold and grains for a step of a buckle; no `gained`. The database takes it from migration 0023 on.
+  'temper',
 ] as const;
 export type InventoryReason = (typeof INVENTORY_REASONS)[number];
 
@@ -268,6 +274,8 @@ export const INVENTORY_REJECT_REASONS = {
   dead: { i18nKey: 'error.you_are_dead' },
   busy: { i18nKey: 'error.inventory.busy' },
   failed: { i18nKey: 'error.inventory.failed' },
+  /** `equip` / `unequip` hundreds of times in a row: the ledger budget of the account is empty for the moment. */
+  too_fast: { i18nKey: 'error.inventory.too_fast' },
 } as const;
 export type InventoryRejectReason = keyof typeof INVENTORY_REJECT_REASONS;
 

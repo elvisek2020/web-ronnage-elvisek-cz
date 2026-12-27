@@ -21,6 +21,7 @@ import {
   type DialogueExtension,
   type NeededItems,
   type NpcLayer,
+  type TalkTabPart,
 } from '../../npc/contracts';
 import { NpcController, type NpcView } from '../../npc/npc-controller';
 import { talkShift, type Box } from '../../npc/talk-view';
@@ -80,6 +81,8 @@ export interface NpcWindowsLayer {
   /** M6.5: windows of other features in the place of the talk (`NPC_TALK`). */
   readonly registerView: NpcTalk['registerView'];
   readonly showView: NpcTalk['showView'];
+  /** V3: tabs of other features in the talk. */
+  readonly registerTab: NpcTalk['registerTab'];
   /** Key `I`: the focus moves into the bag of the open shop (or guest window); false = there is none. */
   focusBag(): boolean;
   onInventoryDelta(message: InventoryDeltaMessage): void;
@@ -123,6 +126,8 @@ export function createNpcWindows(options: NpcWindowsOptions): NpcWindowsLayer {
   let shop: ShopWindow | null = null;
   /** M6.5 */
   const views = new Map<NpcViewPart['id'], NpcViewPart>();
+  /** V3 */
+  const tabs: TalkTabPart[] = [];
   let guest: { readonly part: NpcViewPart; readonly element: HTMLElement } | null = null;
   let shopSinceMs = 0;
 
@@ -174,6 +179,7 @@ export function createNpcWindows(options: NpcWindowsOptions): NpcWindowsLayer {
             t,
             person: personOf(message.npcId),
             extension: options.quests()?.extension ?? NO_DIALOGUE_EXTENSION,
+            tabs: tabs.filter((tab) => tab.offers(message.npcId)),
             heard: controller.heard,
             choose: (optionId) => controller.choose(optionId),
             close: () => controller.close(),
@@ -384,6 +390,11 @@ export function createNpcWindows(options: NpcWindowsOptions): NpcWindowsLayer {
     registerView(view) {
       if (views.has(view.id)) throw new Error(`the view "${view.id}" is registered twice`);
       views.set(view.id, view);
+    },
+    registerTab(tab) {
+      if (tabs.some(({ id }) => id === tab.id))
+        throw new Error(`the tab "${tab.id}" is registered twice`);
+      tabs.push(tab);
     },
     showView: (id, npcId) => views.has(id) && controller.showGuest(id, npcId),
     focusBag() {

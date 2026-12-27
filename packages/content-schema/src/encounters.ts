@@ -27,8 +27,12 @@ export const ENCOUNTER_LIMITS = {
   maxPhases: 5,
   /** Creatures of encounters never sleep and stand outside the places `MAX_ZONE_MOBS` counts. */
   maxRunning: 8,
+  /** So many of all fights together belong to the characters of one account, or one person would hold every place of a story fight. */
+  maxPerAccount: 2,
   /** Most of the maximum health one mark takes (`damage.hp_share`): two in a row must never be the end. */
   maxHpShare: 0.49,
+  /** V1: most a whole flood takes from somebody who stands in it from the blow to its last moment (`hp_share` and its glow). */
+  maxFloodShare: 0.5,
 } as const;
 
 export const EncounterId = contentId('encounter').refine(
@@ -44,6 +48,8 @@ export const ENCOUNTER_OBJECT_MODELS = [
   // P3, P4: the cabin of the Bludice half in the sand, one knocks; the stone at the end of the chain, which stands there anyway.
   'crab_cabin',
   'word_stone',
+  // V1: no thing at all, only warm ground that breathes light. One of them for every dream.
+  'warm_ground',
 ] as const;
 export type EncounterObjectModel = (typeof ENCOUNTER_OBJECT_MODELS)[number];
 
@@ -124,10 +130,15 @@ export const EncounterSchema = z
      * content/branches.yaml.
      */
     lends: BranchAnswerSchema.optional(),
+    /**
+     * V1: only staff may begin it, whenever it likes and without an objective; the server reads the role from the database. For everybody else
+     * there is neither the place nor the start (`unknown`). To wake it for all: delete this line.
+     */
+    asleep: z.literal(true).optional(),
     /** R3: whoever finished this quest may begin it whenever it likes, without an open objective. */
     free_after: QuestId.optional(),
   })
-  .superRefine(({ hurry, limit_s, phases }, ctx) => {
+  .superRefine(({ asleep, free_after, hurry, limit_s, phases }, ctx) => {
     const issue = (path: PropertyKey[], message: string) =>
       ctx.addIssue({ code: 'custom', path, message });
     phases.forEach(({ id, until_hp }, i) => {
@@ -141,6 +152,8 @@ export const EncounterSchema = z
     });
     if (hurry && hurry.after_s >= limit_s)
       issue(['hurry', 'after_s'], `must be below limit_s (${limit_s})`);
+    if (asleep && free_after !== undefined)
+      issue(['asleep'], 'free_after would open it to players');
   });
 export type Encounter = z.output<typeof EncounterSchema>;
 

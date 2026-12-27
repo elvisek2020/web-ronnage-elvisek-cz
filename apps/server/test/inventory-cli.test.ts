@@ -222,6 +222,17 @@ describe('inventory CLI commands', () => {
     expect(out).toContain('Bag (2 used):');
   });
 
+  it('show names the buckle beside its place, also where nothing is worn (V3)', async () => {
+    const buckles = { right_hand: 3, head: 1 };
+    const { admin } = fakeAdmin({ snapshot: () => Promise.resolve({ ...SNAPSHOT, buckles }) });
+    const { out } = await run(['show', 'Bořivoj'], admin);
+    expect(out).toMatch(/right_hand\s+Dubový obušek \(item\.oak_cudgel\) {2}buckle 3\n/);
+    expect(out).toMatch(/head\s+- {2}buckle 1\n/);
+    expect(out.match(/buckle/g)).toHaveLength(2);
+    const json = await run(['show', 'Bořivoj', '--json'], admin);
+    expect(JSON.parse(json.out)).toMatchObject({ buckles });
+  });
+
   it('show --json includes the snapshot', async () => {
     const { code, out } = await run(['show', CHAR.id, '--json']);
     expect(code).toBe(EXIT_OK);
@@ -503,6 +514,19 @@ describe('economy and ledger --reason (M6)', () => {
       ],
       sold: [{ itemId: 'item.wolf_pelt', qty: 40, transactions: 12, takenBack: 6 }],
     });
+  });
+
+  it('a step of a buckle is money taken out of the game (V3)', async () => {
+    const temper = { reason: 'temper', in: 0, out: 500, transactions: 2 } as const;
+    const { admin } = fakeAdmin({
+      economy: () => Promise.resolve({ ...ECONOMY, flows: [...ECONOMY.flows, temper] }),
+    });
+    const { out } = await run(['economy'], admin);
+    expect(out.split('\n').map((line) => line.trim().split(/\s+/))).toContainEqual([
+      ...['temper', '0', '500', '2'],
+    ]);
+    // (400 + 500 - 100) / (1000 - 100)
+    expect(out).toContain('Sink ratio 0.89');
   });
 
   it('money of the bots is one line of its own and in no other number (M4.19)', async () => {

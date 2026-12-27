@@ -18,16 +18,17 @@ export const inventoryFeature = defineServerFeature({
     item_use: INVENTORY_COMMANDS.use,
   },
   room(ctx) {
-    const { zoneId, content, metrics, log, sim, state } = ctx;
+    const { zoneId, content, metrics, log, sim, state, now } = ctx;
     const repository = ctx.use(STORES).get(INVENTORY_STORE);
     const inventory = new ZoneInventory(
-      { zoneId, content, repository, metrics, log, sim, state },
+      { zoneId, content, repository, metrics, log, sim, state, now },
       {
         ownerOf(entity): InventoryOwner | undefined {
           const owner = ctx.ownerOf(entity);
           return owner && { client: owner.client, record: { id: owner.characterId } };
         },
         isBotCharacter: ctx.isBotCharacter,
+        accountOf: (entity) => ctx.ownerOf(entity)?.accountId,
       },
     );
     ctx.provide(INVENTORY, inventory);

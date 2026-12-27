@@ -6,7 +6,7 @@
  */
 import type { NpcGuideEntry } from '@ronnage/content-schema';
 import type { Translate } from '../i18n/translator';
-import type { NpcMark } from '../npc/contracts';
+import type { PlateSign } from '../npc/contracts';
 import { roleIcon } from '../ui/nav/role-icons';
 import { bubbleState } from './chat-bubbles';
 import { WorldLabel } from './label-layer';
@@ -115,8 +115,8 @@ export class NpcPlate {
     this.ref.sizeKey += 1;
   }
 
-  /** M6.1: the quest mark over the name, null = none. */
-  setMark(mark: NpcMark | null): void {
+  /** M6.1: the quest mark over the name, R3: or the sign of whoever teaches; null = none. */
+  setMark(mark: PlateSign | null): void {
     if (this.mark.set(mark)) this.syncHead();
   }
 

@@ -10,6 +10,7 @@ import {
   BRANCH_LIMITS,
   branchGuideOf,
   encounterGuideOf,
+  npcGuideOf,
   questCatalogOf,
   skillCatalogOf,
   SkillSchema,
@@ -27,9 +28,11 @@ const GOES = 'encounters/shadow_goes.yaml';
 const STAYS = 'encounters/shadow_stays.yaml';
 const QUEST = 'quests/chapter_8.yaml';
 const CANDLE = 'items/candle_of_second_thoughts.yaml';
+const ALZBETA = 'npcs/keeper_alzbeta.yaml';
+const RADIM = 'npcs/smith_radim.yaml';
 
 /** The files the tests below break, as they are shipped. */
-const FILES = [BRANCHES, GOES, STAYS, QUEST, CANDLE];
+const FILES = [BRANCHES, GOES, STAYS, QUEST, CANDLE, ALZBETA, RADIM];
 
 let dir: string;
 const base = new Map<string, string>();
@@ -151,6 +154,31 @@ describe('the trial (R3.2) is only files', () => {
     ).toEqual([
       `${CANDLE} use: consumable must define use`,
       `${QUEST} quests.0.stages.3.objectives.0.kind: nobody asks: content/branches.yaml has no question`,
+    ]);
+  });
+});
+
+describe('who teaches the buttons', () => {
+  it('is Alžběta, who also asks the question; the client hears of her only while it is asked', async () => {
+    const result = await check();
+    if (!result.ok) throw new Error(JSON.stringify(result.issues));
+    const { bundle } = result;
+    const teachers = (source: Parameters<typeof npcGuideOf>[0]) =>
+      Object.values(npcGuideOf(source).zones)
+        .flat()
+        .filter(({ answers }) => answers)
+        .map(({ id }) => id);
+    const { quest } = bundle.branches!.question!;
+    expect(teachers(bundle)).toEqual([bundle.quests!.quests.find(({ id }) => id === quest)!.giver]);
+    expect(teachers({ ...bundle, branches: {} })).toEqual([]);
+  });
+
+  it('somebody has to, and nobody who tempers buckles', async () => {
+    expect(await issuesOf([ALZBETA, 'answers: true\n', ''])).toEqual([
+      `${BRANCHES} question: nobody teaches the next buttons (\`answers: true\` of an NPC)`,
+    ]);
+    expect(await issuesOf([RADIM, 'buckles: true\n', 'buckles: true\nanswers: true\n'])).toEqual([
+      `${RADIM} answers: whoever tempers buckles teaches no answers`,
     ]);
   });
 });

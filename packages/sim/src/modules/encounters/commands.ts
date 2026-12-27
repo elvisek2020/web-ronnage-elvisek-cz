@@ -27,7 +27,11 @@ import {
 const OK: CommandResult = { ok: true };
 const reject = (reason: string): CommandResult => ({ ok: false, reason });
 const EntitySchema = z.number().int().min(1);
-const StartSchema = z.strictObject({ id: z.string().min(1).max(ENCOUNTER_LIMITS.maxIdLength) });
+const StartSchema = z.strictObject({
+  id: z.string().min(1).max(ENCOUNTER_LIMITS.maxIdLength),
+  staff: z.literal(true).optional(),
+  siblings: z.number().int().min(1).optional(),
+});
 const AwaySchema = z.strictObject({ entity: EntitySchema, away: z.boolean() });
 const CancelSchema = z.strictObject({ entity: EntitySchema });
 
@@ -90,6 +94,9 @@ export const startCommand: CommandHandler<EncounterStartPayload> = {
     if (!encounter || encounter.zone !== world.require(actor, InZone).zoneId) {
       return reject(ENCOUNTERS_ERRORS.unknown);
     }
+    // V1: for everybody but the staff one that sleeps does not exist.
+    const { asleep } = encounter;
+    if (asleep && !parsed.data.staff) return reject(ENCOUNTERS_ERRORS.unknown);
     if (world.has(actor, Dead)) return reject(ENCOUNTERS_ERRORS.dead);
     if (isSitting(world, actor)) return reject(ENCOUNTERS_ERRORS.sitting);
     if (isInCombat(ctx, actor)) return reject(ENCOUNTERS_ERRORS.in_combat);
@@ -98,13 +105,16 @@ export const startCommand: CommandHandler<EncounterStartPayload> = {
     if (Math.hypot(at.x - x, at.z - z) > use_radius_m) return reject(ENCOUNTERS_ERRORS.too_far);
     if (mobOf(world, actor) !== null) return reject(ENCOUNTERS_ERRORS.running);
     // A bot of the server never fights here, whatever its log says.
-    if (isBot(world, actor) || !isNeeded(ctx, actor, encounter.id)) {
+    if (isBot(world, actor) || !(asleep || isNeeded(ctx, actor, encounter.id))) {
       return reject(ENCOUNTERS_ERRORS.not_needed);
     }
     const running = runningMobs(world).filter(
       (mob) => world.require(mob, EncounterRun).encounterId === encounter.id,
     );
     if (running.length >= encounter.max_running) return reject(ENCOUNTERS_ERRORS.busy);
+    if ((parsed.data.siblings ?? 0) >= ENCOUNTER_LIMITS.maxPerAccount) {
+      return reject(ENCOUNTERS_ERRORS.account_busy);
+    }
     return begin(ctx, actor, encounter) ? OK : reject(ENCOUNTERS_ERRORS.unknown);
   },
 };

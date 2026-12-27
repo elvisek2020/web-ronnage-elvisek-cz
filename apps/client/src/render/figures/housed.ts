@@ -1,5 +1,5 @@
 /**
- * P2 (docs/milestones/T2.md §7.4): a small crab and its house as one mesh, so both cost one draw call and one shadow. The house hangs on a bone of its own
+ * P2 (docs/milestones/T2.md §7.4): a crab and its house as one mesh, so both cost one draw call and one shadow. The house hangs on a bone of its own
  * (`seat`, the last one of the skeleton), so it rocks as it did alone; its colours are in the vertices like those of the body. When the crab moves out, it gets its
  * own geometry back and the house is a mesh of its own again (`tenant-figure.ts`).
  */
@@ -16,7 +16,7 @@ import {
   Uint8BufferAttribute,
 } from 'three';
 import { TOWN_GLOW_ATTRIBUTE } from '../town/prop-sink';
-import { glowing, roofGeometry } from './roofs';
+import { GLOW_APART, glowing, hutGeometry, roofGeometry } from './roofs';
 
 /** A tint darker than this cannot be taken out of the colours of the house again. */
 const LEAST_TINT = 0.02;
@@ -32,13 +32,14 @@ export function housedGeometry(
   roof: MobRoof,
   tint: Color,
   seat: number,
+  isHut = false,
 ): BufferGeometry {
   const own = built.get(body) ?? new Map<string, BufferGeometry>();
   built.set(body, own);
-  const key = `${roof}:${tint.getHexString()}:${seat}`;
+  const key = `${roof}:${tint.getHexString()}:${seat}:${isHut}`;
   const known = own.get(key);
   if (known) return known;
-  const house = roofGeometry(roof, false);
+  const house = isHut ? hutGeometry(roof) : roofGeometry(roof, false);
   const at = body.getAttribute('position').count;
   const count = at + house.getAttribute('position').count;
   const geometry = new BufferGeometry();
@@ -63,7 +64,10 @@ export function housedGeometry(
   for (let i = at; i < count; i++) for (let k = 0; k < 3; k++) colors[i * size + k]! *= without[k]!;
   geometry.setAttribute('color', new Float32BufferAttribute(colors, size));
   const glow = new Float32Array(count);
-  glow.set(house.getAttribute(TOWN_GLOW_ATTRIBUTE).array, at);
+  // A blow lights up the body; a wall as big as a hut would flash across the whole picture.
+  const lit = house.getAttribute(TOWN_GLOW_ATTRIBUTE);
+  for (let i = 0; i < lit.count; i++)
+    glow[at + i] = Math.abs(lit.getX(i)) + (isHut ? GLOW_APART : 0);
   geometry.setAttribute(TOWN_GLOW_ATTRIBUTE, new Float32BufferAttribute(glow, 1));
   const bones = new Uint8Array(count * 4);
   const weights = new Float32Array(count * 4);
@@ -113,7 +117,7 @@ export class Housed {
     skin.geometry = both;
   }
 
-  static of(skin: SkinnedMesh, roof: MobRoof, seat: Bone): Housed | null {
+  static of(skin: SkinnedMesh, roof: MobRoof, seat: Bone, isHut = false): Housed | null {
     if (!fits(skin)) return null;
     const { bindMatrix, geometry, skeleton } = skin;
     let index = skeleton.bones.indexOf(seat);
@@ -125,7 +129,7 @@ export class Housed {
       skeleton.dispose();
     }
     const { color } = skin.material as MeshLambertMaterial;
-    return new Housed(skin, geometry, housedGeometry(geometry, roof, color, index));
+    return new Housed(skin, geometry, housedGeometry(geometry, roof, color, index, isHut));
   }
 
   moveOut(): void {

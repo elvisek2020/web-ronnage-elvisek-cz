@@ -461,10 +461,14 @@ export function createBotsDirector(deps: BotsDirectorDeps): BotsDirector {
   // --- starting again ------------------------------------------------------------------------
 
   /** Every bot is out of the world and saved, and the service was told that nobody is wanted. */
-  async function everybodyLeft(profiles: readonly BotProfile[], sinceMs: number): Promise<boolean> {
+  async function everybodyLeft(
+    profiles: readonly BotProfile[],
+    lastCall: typeof service,
+  ): Promise<boolean> {
     const isHere = () => profiles.some(({ characterId }) => gate.isPresent(characterId));
-    // A service that has not heard it would send them all back at once instead of one by one.
-    const isTold = () => service === null || serviceState(now()) !== 'ok' || service.atMs > sinceMs;
+    // A service that has not heard it would send them all back at once instead of one by one. Any call after `lastCall` was told, also one in the
+    // same millisecond: by the clock it looked like one from before, and everybody waited for the next.
+    const isTold = () => service !== lastCall || serviceState(now()) !== 'ok';
     for (let step = 0; step < RESET_WAIT.steps && (isHere() || !isTold()); step++) {
       await pause(RESET_WAIT.stepMs);
     }
@@ -798,6 +802,8 @@ export function createBotsDirector(deps: BotsDirectorDeps): BotsDirector {
       if (resetting) return { ok: false, reason: 'bots_reset_running' };
       if (load || starting) return { ok: false, reason: 'bots_load_running' };
       resetting = true;
+      // From here on every call hears that nobody is wanted.
+      const lastCall = service;
       graceUntilMs = 0;
       fadeUntilMs = 0;
       announce(sinceMs, false);
@@ -807,7 +813,7 @@ export function createBotsDirector(deps: BotsDirectorDeps): BotsDirector {
         return await inCreations(async () => {
           await readProfiles();
           const profiles = [...bySlot.values()];
-          if (!(await everybodyLeft(profiles, sinceMs))) {
+          if (!(await everybodyLeft(profiles, lastCall))) {
             return { ok: false, reason: 'bots_reset_busy' } as const;
           }
           let renewed;

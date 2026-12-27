@@ -22,6 +22,7 @@
  *   which waystones/landmarks count as discovered in the atlas and the waystone glow.
  * - `figure=walk|idle|run|sit|none` (default none) puts one character figure at (x, z) facing `look`; with
  *   `sit` it rests on the ground, and so does its `crowd`.
+ * - `buckles=3333333` (V3) steps of the seven buckles in the order of `EQUIP_SLOTS`; step 3 glows.
  * - `worn=<head>,<chest>,<legs>,<hands>,<feet>` (M6.5) dresses the figure in five items without the
  *   prefix (`worn=guild_helm,guild_armor,guild_leggings,guild_gloves,guild_boots`); an empty place shows
  *   simple clothes, an empty head the hair. Without `worn` the figure wears the outfit of its class.
@@ -66,9 +67,10 @@ import {
   type AftermathLook,
   type WeatherKind,
 } from '@ronnage/content-schema';
-import { encodeWorn, WORN_SLOTS } from '@ronnage/protocol';
+import { decodeBuckles, encodeBuckles, encodeWorn, WORN_SLOTS } from '@ronnage/protocol';
 import type { RenderQuality } from '../render-quality';
 import { photoModeRequested } from './photo-flag';
+import { PHOTO_DREAM_THINGS, type PhotoDream } from './photo-dream';
 import { PHOTO_WORDS, type PhotoShoals } from './photo-shoals';
 import type { PhotoSummit } from './photo-summit';
 import type { PhotoTide } from './photo-tide';
@@ -93,6 +95,8 @@ export interface PhotoPerson {
   /** Item ids, '' = nothing in that hand. */
   weapon: string;
   offhand: string;
+  /** V3: steps of its buckles (`encodeBuckles`, `buckles=3333333`); absent = none. */
+  buckles?: string;
 }
 
 export interface PhotoParams {
@@ -141,6 +145,8 @@ export interface PhotoParams {
   air: AftermathLook | null;
   /** R2.4: arches, bowl, guardian, marks; null = none of them is asked for. */
   summit: PhotoSummit | null;
+  /** V1: crusts, clods, the glow and the body of a dream; null = none of them is asked for. */
+  dream: PhotoDream | null;
   /** P1: the hour of the sea. */
   tide: PhotoTide;
   /** P5: the boat west of Brodec is loaded. */
@@ -197,6 +203,7 @@ function personOf(params: URLSearchParams): PhotoPerson {
     return option !== null && /^[a-z0-9_]{1,32}$/.test(option) ? [`${slot}=${option}`] : [];
   });
   const worn = params.get('worn')?.split(',') ?? null;
+  const buckles = encodeBuckles(decodeBuckles(params.get('buckles') ?? ''));
   return {
     classId: idOf('class', params.get('class') ?? '') || null,
     appearance: slots.join(';'),
@@ -207,13 +214,14 @@ function personOf(params: URLSearchParams): PhotoPerson {
       ),
     weapon: idOf('item', params.get('weapon') ?? ''),
     offhand: idOf('item', params.get('offhand') ?? ''),
+    ...(buckles === '' ? {} : { buckles }),
   };
 }
 
 /** The URL says who the figure is, so it wants to see one. */
 function describesPerson(params: URLSearchParams): boolean {
-  return ['class', 'worn', 'weapon', 'offhand', 'crowd', ...APPEARANCE_PARAMS].some((name) =>
-    params.has(name),
+  return ['class', 'worn', 'weapon', 'offhand', 'crowd', 'buckles', ...APPEARANCE_PARAMS].some(
+    (name) => params.has(name),
   );
 }
 
@@ -247,6 +255,13 @@ function summitOf(params: URLSearchParams): PhotoSummit | null {
     arena: params.get('arena') === '1',
     shimmer: params.get('shimmer') === '1',
   };
+}
+
+/** V1: `dream=crusts,mark&share=0.4`. */
+function dreamOf(params: URLSearchParams): PhotoDream | null {
+  const asked = (params.get('dream') ?? '').split(',');
+  const things = new Set(PHOTO_DREAM_THINGS.filter((thing) => asked.includes(thing)));
+  return things.size === 0 ? null : { things, share: num(params.get('share'), 0, 1, 1) };
 }
 
 const SHOAL_PARAMS = ['cabin', 'word', 'lamps', 'lights', 'far'] as const;
@@ -336,6 +351,7 @@ export function parsePhotoParams(search: string): PhotoParams | null {
     shoals: shoalsOf(params, preset),
     air: AFTERMATH_LOOKS.find((look) => look === (params.get('air') ?? preset.air)) ?? null,
     summit: summitOf(params),
+    dream: dreamOf(params),
     tide: tideOf(params, preset),
     load: params.get('load') === '1',
     carry: params.has('carry') ? (num(params.get('carry'), -360, 360, 0) * Math.PI) / 180 : null,

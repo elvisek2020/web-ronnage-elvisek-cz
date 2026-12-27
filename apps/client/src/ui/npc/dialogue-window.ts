@@ -4,6 +4,8 @@
  * rows of the chosen tab, or a page of the extension (quest offer, hand-in) in place of both. Drawing and keys only:
  * the node comes from `NpcController`, what stands in a tab and which row is lit from `npc/dialogue-model.ts`.
  *
+ * V3: a tab may belong to another feature (`TalkTabPart`): what it mounts stands in the place of the leaf and the rows while the tab is chosen.
+ *
  * The number keys are the tabs in the whole conversation. The lit row is the one the focus is on, or would go to; it
  * carries the key that presses it.
  */
@@ -19,6 +21,10 @@ import type {
   DialogueGroup,
   DialogueHost,
   DialogueRow,
+  GuestTab,
+  TalkTabContent,
+  TalkTabHost,
+  TalkTabPart,
 } from '../../npc/contracts';
 import {
   isEmpty,
@@ -54,15 +60,12 @@ import {
   scrollFade,
   setKids,
   setText,
-  setVars,
   stepFocus,
   type KeyUse,
 } from '../ledger';
+import { spoken } from './spoken';
 import { createTalkTabs } from './talk-tabs';
 
-/** All words of a text are readable after this long (ms). */
-const WORDS_MS = 600;
-const WORD_STEP_MS = 40;
 /** `npc_text.<person>.first`: the words of the first meeting (`.again` = every later one). */
 const FIRST_WORDS = /\.first$/;
 /** Words a talk begins with; everything else a person says is an answer. */
@@ -83,6 +86,8 @@ export interface DialogueWindowOptions {
   t: Translate;
   person: Pick<NpcGuideEntry, 'id' | 'nameKey' | 'role' | 'roleKey'>;
   extension: DialogueExtension;
+  /** V3: the tabs other features draw at this person. */
+  tabs?: readonly TalkTabPart[];
   heard: ReadonlySet<string>;
   /** A question, the shop or the chests were picked (option id of the node); false = not sent, an answer is still out. */
   choose: (optionId: string) => boolean;
@@ -115,22 +120,8 @@ export interface DialogueWindow {
 const wordsOf = (text: TalkWords, t: Translate): string =>
   bindShort('key' in text ? t(text.key) : text.words);
 
-/** The spoken text, every word in its own span so that they can appear one after the other. */
-function spoken(text: string): HTMLElement {
-  const words = text.split(' ');
-  const element = h('p', 'dlg-text');
-  setVars(element, { '--step': `${Math.min(WORD_STEP_MS, WORDS_MS / words.length)}ms` });
-  words.forEach((word, index) => {
-    const span = h('span', 'dlg-text__word', {}, word);
-    setVars(span, { '--i': index });
-    if (index > 0) element.append(' ');
-    element.append(span);
-  });
-  return element;
-}
-
 export function createDialogueWindow(options: DialogueWindowOptions): DialogueWindow {
-  const { t, person, extension } = options;
+  const { t, person, extension, tabs: guests = [] } = options;
   const now = options.now ?? (() => performance.now());
   const name = bindShort(t(person.nameKey));
   const root = frame('npc-dialogue', t('ui.npc.title', { name }));
@@ -149,6 +140,7 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
   const tabs = createTalkTabs({
     t,
     panelId: PANEL_ID,
+    guests: guests.map(({ id }) => id),
     press: pick,
     leave: options.close,
   });
@@ -188,6 +180,8 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
    */
   let asked: { id: string; question: string; wanted: boolean; door: string | null } | null = null;
   let page: { keys: (event: KeyboardEvent) => boolean } | null = null;
+  /** V3: what the chosen tab of another feature shows. */
+  let own: { readonly tab: GuestTab; readonly content: TalkTabContent } | null = null;
   let greetingWaits = false;
   let shownAtMs = 0;
   let leafText = '';
@@ -297,12 +291,13 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
   function draw(): void {
     if (!shown) return;
     view = talkView(shown, extension.rows(person.id), options.heard);
-    tabs.set({ selected: tab, empty: (one) => isEmpty(view[one]), waiting: waitingCount(view) });
+    const calls = (one: TalkTab) => guests.find(({ id }) => id === one)?.calls?.() ?? null;
+    tabs.set({ selected: tab, empty: isBare, waiting: waitingCount(view), calls });
     panel.setAttribute('aria-labelledby', tabs.idOf(tab));
     root.dataset.tab = tab;
     // One tab more needs a higher window (npc-dialogue.css).
-    root.classList.toggle('is-keeper', !isEmpty(view.chest));
-    if (page) return;
+    root.classList.toggle('is-keeper', !isEmpty(view.chest) || guests.length > 0);
+    if (page || own) return;
     const leaf = JSON.stringify(said);
     if (leaf !== leafText || list.parentElement !== panel) {
       leafText = leaf;
@@ -391,27 +386,42 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
   function dropPage(): void {
     page = null;
     delete root.dataset.page;
+    dropOwn();
+  }
+
+  function dropOwn(): void {
+    own?.content.destroy();
+    own = null;
   }
 
   /** From a page or an answer back to the greeting. */
   function toStart(words?: string): void {
-    const unseen = greetingWaits && page !== null && words === undefined;
+    const unseen = greetingWaits && (page ?? own) !== null && words === undefined;
     if (unseen) say(t(start.textKey));
-    else if (page || said.question !== null || words !== undefined) say(words ?? greetingAgain());
+    else if (page || own || said.question !== null || words !== undefined)
+      say(words ?? greetingAgain());
     dropPage();
     if (!unseen) return;
     greetingWaits = false;
     options.greeted?.(start.textKey);
   }
 
+  /** The person has nothing for this tab; one of another feature has no rows. */
+  const isBare = (one: TalkTab): boolean =>
+    isEmpty(view[one]) && !guests.some(({ id }) => id === one);
   /** The chosen tab stays one also when its last quest is gone. */
-  const isGrey = (one: TalkTab): boolean => one !== tab && isEmpty(view[one]);
+  const isGrey = (one: TalkTab): boolean => one !== tab && isBare(one);
 
   /** A tab was pressed. */
   function pick(to: TalkTab): void {
     if (isGrey(to)) {
       setText(why, t(`ui.npc.none.${to}`));
       measure();
+      return;
+    }
+    const guest = guests.find(({ id }) => id === to);
+    if (guest) {
+      mountTab(guest);
       return;
     }
     turn();
@@ -427,9 +437,27 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
     if (!options.choose(door.id) && asked) asked.door = door.id;
   }
 
+  /** V3: a tab of another feature. The words on the leaf wait behind it, as behind a page. */
+  function mountTab(guest: TalkTabPart): void {
+    turn();
+    if (own?.tab !== guest.id) {
+      dropPage();
+      own = { tab: guest.id, content: guest.mount(person.id, tabHost) };
+      tab = guest.id;
+      shownAtMs = now();
+      model = '';
+      rows = [];
+      setKids(panel, own.content.element);
+      draw();
+      measure();
+    }
+    own.content.focus();
+  }
+
   const host: DialogueHost = {
     openPage(element, keys) {
       turn();
+      dropOwn();
       page = { keys };
       // Also over an answer: the words of a quest belong to „Úkoly“, and so does the way back.
       tab = 'quests';
@@ -456,6 +484,12 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
     focus(element) {
       if (options.mayFocus()) focusOn(element, false);
     },
+  };
+
+  const tabHost: TalkTabHost = {
+    confirmKey,
+    changed: () => (shownAtMs = now()),
+    focus: (element) => host.focus(element),
   };
 
   function show(dialogue: NpcDialogueMessage, takeFocus: boolean): void {
@@ -500,6 +534,7 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
     if (pressesButton(root) && !activeElement?.matches('[role="radio"]')) {
       (activeElement as HTMLElement).click();
     } else if (page) page.keys(ENTER);
+    else if (own) own.content.keys(ENTER);
     else rows.find(({ id }) => id === lit)?.button.click();
   }
 
@@ -516,7 +551,7 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
           part.scrollBy({ top: step * SCROLL_PX });
         }
       }
-    } else if (!sideways) moveLight(step);
+    } else if (!own && !sideways) moveLight(step);
     return 'used';
   }
 
@@ -527,9 +562,13 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
     get greetingWaits() {
       return greetingWaits;
     },
-    destroy: () => detach?.(),
+    destroy() {
+      dropPage();
+      detach?.();
+    },
     show,
     escape() {
+      if (own?.content.escape()) return true;
       if (!page) return false;
       host.closePage();
       return true;
@@ -537,12 +576,12 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
     key(event) {
       const digit = digitOf(event.code);
       if (digit !== null) {
-        const to = tabOfDigit(digit);
+        const to = tabOfDigit(digit, guests[0]?.id ?? null);
         // Never the action bar, also for a number without a tab; the key of a grey tab does nothing.
         if (to !== null && !event.repeat && !isGrey(to)) tabs.press(to);
         return 'used';
       }
-      if (!beside() && page?.keys(event) === true) return 'used';
+      if (!beside() && (page ?? own?.content)?.keys(event) === true) return 'used';
       if (event.key === 'Tab') {
         stepFocus(root, event.shiftKey);
         return 'used';

@@ -1,12 +1,16 @@
 import type { ContentBundle, Item } from '@ronnage/content-schema';
 import {
+  activeBuckles,
   applyChestOps,
   applyInventoryOps,
   compareSlotKeys,
   gearBonusOf,
   isBagSlotKey,
   parseSlotKey,
+  sameBuckles,
+  temperedBuckles,
   type ApplyOptions,
+  type BuckleSteps,
   type ChestKind,
   type ChestSnapshot,
   type InventoryItem,
@@ -14,8 +18,9 @@ import {
 } from '@ronnage/shared';
 import type { EntityId, SimContext } from '../../core';
 import { refreshStats } from '../progression';
+import { Player } from '../presence';
 import { setGearBonus } from '../vitals';
-import type { Inventory } from './components';
+import { Inventory } from './components';
 import type { InventoryMutation } from './types';
 
 /** Content item by id (own properties only), undefined for unknown ids. */
@@ -45,24 +50,30 @@ export function chestPlacesOf(content: ContentBundle, kind: ChestKind): number {
   return content.balance.chest?.[kind === 'own' ? 'own_slots' : 'shared_slots'] ?? 0;
 }
 
-/** What a mutation makes of the bag, and of its chest when it has one (M6.5); null = it does not fit the view. */
+/** What a mutation makes of the bag and the buckles (V3), and of its chest when it has one (M6.5); null = it does not fit the view. */
 export function applyMutation(
   content: ContentBundle,
   inventory: Readonly<Inventory>,
-  { ops, chest }: Pick<InventoryMutation, 'ops' | 'chest'>,
+  { ops, chest, buckle }: Pick<InventoryMutation, 'ops' | 'chest' | 'buckle'>,
   newInstanceId: (opIndex: number) => string,
-): { bag: Pick<InventorySnapshot, 'currency' | 'items'>; chest?: ChestSnapshot } | null {
+): {
+  bag: Pick<InventorySnapshot, 'currency' | 'items'>;
+  buckles: BuckleSteps | undefined;
+  chest?: ChestSnapshot;
+} | null {
   const options = applyOptionsOf(content, newInstanceId);
   const { revision, currency } = inventory;
   const bag = { revision, currency, items: Object.values(inventory.items) };
+  const buckles = buckle ? temperedBuckles(inventory.buckles, buckle) : inventory.buckles;
+  if (buckles === null) return null;
   if (!chest) {
     const result = applyInventoryOps(bag, ops, options);
-    return result.ok ? { bag: result.snapshot } : null;
+    return result.ok ? { bag: result.snapshot, buckles } : null;
   }
   const { before } = chest;
   const chestSlots = chestPlacesOf(content, before.kind);
   const result = applyChestOps(bag, before, ops, { ...options, chestSlots });
-  return result.ok ? { bag: result.bag, chest: { ...before, ...result.chest } } : null;
+  return result.ok ? { bag: result.bag, buckles, chest: { ...before, ...result.chest } } : null;
 }
 
 /** Occupied places sorted by slot key (bag by index, then the paper doll). */
@@ -113,32 +124,40 @@ export function changedSlots(
 }
 
 /**
- * After the view changed: `inventory.equipment_changed` per changed `equip:*` place, then (when any
- * changed) the new gear bonus (`vitals.setGearBonus`) and `progression.refreshStats`.
+ * After the view changed: `inventory.equipment_changed` per changed `equip:*` place, then, when any of them or a buckle (V3) changed, the new gear
+ * bonus (`vitals.setGearBonus`) and `progression.refreshStats`, and `inventory.buckles_changed` last.
  */
 export function applyEquipmentChanges(
   ctx: SimContext,
   entity: EntityId,
   changed: readonly string[],
-  items: Readonly<Record<string, InventoryItem>>,
+  before: Pick<Inventory, 'buckles'>,
 ): void {
-  let any = false;
+  const { world, bus, content } = ctx;
+  const { items, buckles } = world.require(entity, Inventory);
+  let worn = false;
   for (const key of changed) {
     const parsed = parseSlotKey(key);
     if (parsed?.kind !== 'equip') continue;
-    any = true;
+    worn = true;
     const item = Object.hasOwn(items, key) ? items[key] : undefined;
-    ctx.bus.emit('inventory.equipment_changed', {
+    bus.emit('inventory.equipment_changed', {
       entity,
       slot: parsed.slot,
       itemId: item?.itemId ?? null,
     });
   }
-  if (!any) return;
+  const tempered = !sameBuckles(before.buckles, buckles);
+  if (!worn && !tempered) return;
   setGearBonus(
-    ctx.world,
+    world,
     entity,
-    gearBonusOf(Object.values(items), ctx.content.items, ctx.content.sets),
+    gearBonusOf(Object.values(items), content.items, content.sets, {
+      rules: activeBuckles(content.balance),
+      classId: world.get(entity, Player)?.classId ?? '',
+      steps: buckles,
+    }),
   );
   refreshStats(ctx, entity);
+  if (tempered) bus.emit('inventory.buckles_changed', { entity });
 }

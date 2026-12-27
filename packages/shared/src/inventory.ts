@@ -17,6 +17,7 @@ import {
   type Item,
   type ItemStats,
 } from '@ronnage/content-schema';
+import { buckleBonusOf, type BuckleSteps, type OwnBuckles } from './buckles';
 import { setBonusOf } from './gear-sets';
 
 /** A slot key string (`bag:3`, `equip:right_hand`, `chest:7`); validate with `parseSlotKey`. */
@@ -96,6 +97,11 @@ export interface InventorySnapshot {
   currency: number;
   /** Occupied places in any order; slots and instance ids unique. */
   items: InventoryItem[];
+  /**
+   * V3 (ADR 0097): steps of the buckles, stored and changed under the same revision; absent = none. `applyInventoryOps` never touches them, so its result
+   * does not name them: whoever stores a result keeps the ones it had.
+   */
+  buckles?: BuckleSteps | undefined;
 }
 
 /**
@@ -480,13 +486,15 @@ export const ZERO_GEAR: Readonly<GearBonus> = Object.freeze({
 
 /**
  * Sums the `stats` of the items in `equip:*` places (bag places are ignored, unknown item ids
- * count as nothing) and what sets of them add (R2.4). `sets` = the bundle part, undefined for a content
- * without one: nobody may forget it, so it has no default.
+ * count as nothing), what sets of them add (R2.4) and what the buckles of the character add (V3), also those of an empty place.
+ * `sets` = the bundle part, undefined for a content without one; `buckles` = undefined where nobody can have any (gear alone is
+ * compared). Nobody may forget one of them, so neither has a default.
  */
 export function gearBonusOf(
   items: readonly Pick<InventoryItem, 'slot' | 'itemId'>[],
   catalog: Readonly<Record<string, Pick<Item, 'stats'>>>,
   sets: readonly GearSet[] | undefined,
+  buckles: OwnBuckles | undefined,
 ): GearBonus {
   const bonus: GearBonus = { ...ZERO_GEAR };
   const add = (stats: ItemStats) => {
@@ -509,6 +517,7 @@ export function gearBonusOf(
     worn.map(({ itemId }) => itemId),
     sets,
   ).forEach(add);
+  if (buckles) buckleBonusOf(buckles).forEach(add);
   return bonus;
 }
 

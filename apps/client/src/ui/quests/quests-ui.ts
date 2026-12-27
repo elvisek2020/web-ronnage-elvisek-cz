@@ -25,6 +25,7 @@ import { npcsOfZone } from '../../npc/npc-guide';
 import type { AtlasThumbnailSource, QuestTarget } from '../../quests/contracts';
 import { chapterAfter, chaptersOf } from '../../quests/journal-model';
 import { MomentQueue } from '../../quests/moment-queue';
+import { keepOwnQuestLog } from '../../quests/own-log';
 import { questLine } from '../../quests/quest-journal-lines';
 import { QuestNet } from '../../quests/quest-net';
 import type { QuestLogStore } from '../../quests/quest-store';
@@ -136,6 +137,7 @@ export function createQuestsUi(options: QuestsUiOptions): QuestsUi {
   const now = options.now ?? (() => performance.now());
   const { store } = options;
   const { words } = store;
+  const forgetLog = keepOwnQuestLog(store);
   // After the row of the goal that made it ready.
   store.onReady = (questId) => queueMicrotask(() => ready(questId));
   const net = new QuestNet({
@@ -467,6 +469,7 @@ export function createQuestsUi(options: QuestsUiOptions): QuestsUi {
       lane.clear();
       tracker.destroy();
       completion.element.remove();
+      forgetLog();
       store.destroy();
     },
   };

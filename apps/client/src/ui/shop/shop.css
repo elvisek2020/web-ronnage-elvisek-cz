@@ -994,6 +994,8 @@
   font: 700 14px / 1.2 var(--rl-text);
   font-variant-numeric: lining-nums tabular-nums;
   opacity: 0;
+  /* It reaches over the gap: unseen, too, it took the lowest line of the place above away from a finger. */
+  pointer-events: none;
 }
 :is(
     .shop-cell:hover,

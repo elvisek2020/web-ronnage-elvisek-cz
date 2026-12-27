@@ -1,0 +1,9 @@
+# V3 (docs/milestones/V3.md, ADR 0097): what Radim tempers a buckle with. Only the dreams of V2 give it, so nothing does yet. Worth nothing to a trader.
+id: item.glowing_grain
+name_key: item.glowing_grain.name
+description_key: item.glowing_grain.description
+type: material
+rarity: rare
+icon: ember_grain
+price: 0
+stackable: true

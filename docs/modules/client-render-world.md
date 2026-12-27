@@ -923,7 +923,8 @@ Stejná oprava listí, deště a mokrých skal by prospěla i starým krajům; �
   vysoké kvalitě 12 vzorků stínové mapy místo pěti; na světlé dlažbě byl šum three vidět jako jemné tečky.
   Text chunku three hlídá test, při neshodě zůstane původní.
 - Výškové pole má vzorek po 4 m, proto u zdí vyčníval z vody dlážděný klín. `dropHarbourBed` spustí kreslené dno na
-  −4 m; pohne jen vrcholy aspoň 1,6 m od každé průchozí buňky.
+  −4 m; pohne jen vrcholy aspoň 1,6 m od každé průchozí buňky. Kde dno odkrývá příliv (molo v Brodci), spustí i ty blíž, na které
+  se nešlape, ale jen na −0,9 m ([client-tide.md](client-tide.md)).
 - **Nízká kvalita:** lem dlaždice bere světlo země nad ním (dřív čárkované černé čáry ve švech), na pobřeží (střed
   pohledu nebo dlaždice za z 1012) jsou metrové dlaždice jen do 40 m od středu pohledu a sektory lesa dál než
   48 m mají zjednodušené koruny (`COAST_LITE_MID_M`).

@@ -180,7 +180,7 @@ email:
     subject: Obnova hesla v RonnAge
     preheader: Odkaz pro nastavení nového hesla k tvému účtu.
     heading: Nastav si nové heslo
-    intro: Přišla žádost o obnovu hesla k účtu v RonnAge s touto e-mailovou adresou. Po nastavení nového hesla přestanou platit přihlášení na ostatních zařízeních, nejpozději do několika minut. Hra ve světě, která už běží, se ale sama neukončí.
+    intro: Přišla žádost o obnovu hesla k účtu v RonnAge s touto e-mailovou adresou. Po nastavení nového hesla se účet hned odhlásí na všech zařízeních a skončí i hra, která na něm právě běží.
     button: Nastavit nové heslo
     link_hint: 'Pokud tlačítko nefunguje, zkopíruj do prohlížeče tento odkaz:'
     text_link_hint: 'Nové heslo nastavíš po otevření tohoto odkazu v prohlížeči:'
@@ -885,6 +885,7 @@ error.inventory:
   cooldown: '{seconds, plural, one {Další předmět půjde použít za # sekundu.} few {Další předmět půjde použít za # sekundy.} other {Další předmět půjde použít za # sekund.}}'
   busy: Předchozí změna se ještě ukládá, zkus to za chvilku.
   failed: Změnu se nepodařilo uložit. Nic se neztratilo.
+  too_fast: Moc převlékání po sobě. Chvilku počkej.
 
 ui.keybind.action.inventory: Batoh
 ui.keybind.action.pickup: Promluvit / sebrat / použít
@@ -1967,6 +1968,7 @@ error.shop:
   equipped: Nejdřív si to sundej.
   not_sellable: Tohle nikdo nekoupí.
   buyback_gone: Tohle už zpět vzít nejde.
+  too_fast: Moc věcí vzatých zpět po sobě. Chvilku počkej.
 
 # M6: people (`npc.<id>.name`, `.role`), what they say (`npc_text.<id>.<node>`, at most 240
 # characters, `q_*` = the player's choice, `a_*` = the answer) and shop names.
@@ -2346,7 +2348,7 @@ ui.reset:
   back_to_login: Zpět na přihlášení
   # The /reset-password#token=… page.
   title: Nové heslo
-  text: Zvol si nové heslo k účtu. Po uložení přestanou platit přihlášení na ostatních zařízeních, nejpozději do několika minut. Hra ve světě, která už běží, se ale sama neukončí.
+  text: Zvol si nové heslo k účtu. Po uložení se účet hned odhlásí na všech zařízeních a skončí i hra, která na něm právě běží.
   password: Nové heslo
   password_confirm: Nové heslo znovu
   submit: Uložit heslo

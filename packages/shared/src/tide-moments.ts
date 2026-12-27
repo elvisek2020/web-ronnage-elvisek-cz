@@ -76,6 +76,23 @@ export function mayStartNow(
   return now.sinceMs >= msOf(start_tide.from_s) && now.sinceMs < msOf(start_tide.to_s);
 }
 
+/**
+ * Whether its first step may begin again after a restart, `agoMs` after it was last there: inside the window like any start, and later in the same
+ * part of the same tide while the whole step still fits in. A step of another tide never: it would be over before the sea it belongs to.
+ */
+export function mayBeginAgain(
+  chain: Pick<EventChain, 'start_tide' | 'start' | 'steps' | 'resume' | 'result_s'>,
+  now: TideNow | null,
+  agoMs: number,
+): boolean {
+  if (mayStartNow(chain, now)) return true;
+  const { result_s, resume, start, start_tide, steps } = chain;
+  if (!start_tide || now?.phase !== start_tide.phase) return false;
+  const needsMs = msOf(resume.announce_s + (steps[start]?.duration_s ?? 0) + result_s);
+  const from = msOf(start_tide.from_s);
+  return now.sinceMs >= from && now.sinceMs >= agoMs && now.leftMs >= needsMs;
+}
+
 /** Whether something with `under_water` can be seen and used at a point now. */
 export function isUnderWater(
   ground: TideGround,

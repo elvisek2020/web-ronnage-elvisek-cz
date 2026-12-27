@@ -1,11 +1,14 @@
 /**
  * R2.1 (docs/milestones/R2.md §2): whoever steps out of a mark on the ground does not have to start the fight again. An own walk
  * ends the auto-attack; when it began inside a mark of the other side, the target is remembered and the attack goes on by itself.
+ * V1: in a flood every step is one aside, from crust to crust too, and the attack waits on a crust until the glow has fallen or its target
+ * is in reach from there.
  */
 import type { EntityId, EventBus, SimContext, SystemDef, World } from '../../core';
-import { isInReach, startAutoAttack } from '../combat';
-import { GroundMark, marksAround } from '../marks';
+import { isInReach, registerApproachHold, startAutoAttack } from '../combat';
+import { floodsAround, GroundMark, isOnIsland, marksAround } from '../marks';
 import { MovePath, Steer } from '../movement';
+import { Player } from '../presence';
 import { Position } from '../spatial';
 import { Casting, SkillApproach, StepAside } from './components';
 import { distanceXZ } from './math';
@@ -22,10 +25,15 @@ function isOnOwnWay(world: World, entity: EntityId): boolean {
   return world.get(entity, Steer)?.active === true;
 }
 
+/** @internal What makes a step of `entity` one aside: the marks drawn for it, and a flood, also when it stands on a crust. */
+export const dangersAround = (ctx: SimContext, entity: EntityId): EntityId[] => [
+  ...new Set([...marksAround(ctx, entity), ...floodsAround(ctx, entity)]),
+];
+
 /** Remembers `target` when `entity` stands in a mark somebody drew for it. */
 function remember(ctx: SimContext, entity: EntityId, target: EntityId): void {
   const { world } = ctx;
-  const marks = marksAround(ctx, entity);
+  const marks = dangersAround(ctx, entity);
   if (marks.length === 0) return;
   const { x, z } = world.require(entity, Position);
   const seq = world.get(entity, MovePath)?.seq ?? world.get(entity, Steer)?.seq ?? 0;
@@ -38,6 +46,7 @@ function remember(ctx: SimContext, entity: EntityId, target: EntityId): void {
  */
 export function subscribeStepAside(bus: EventBus, ctx: SimContext): void {
   const { world } = ctx;
+  registerApproachHold(world, (at, walker) => world.has(walker, Player) && isOnIsland(at, walker));
 
   // `combat` ended the attack because of the walk that has just begun.
   bus.on('combat.auto_attack_stopped', ({ entity, target, reason }) => {
@@ -53,7 +62,7 @@ export function subscribeStepAside(bus: EventBus, ctx: SimContext): void {
       // As long as the mark is there, every step belongs to leaving it; afterwards a new one is a new wish.
       const marks = [
         ...step.marks.filter((mark) => world.exists(mark)),
-        ...marksAround(ctx, entity),
+        ...dangersAround(ctx, entity),
       ];
       if (marks.length === 0) forget(world, entity);
       else world.add(entity, StepAside, { ...step, marks: [...new Set(marks)], seq });
@@ -109,7 +118,7 @@ function goOn(ctx: SimContext, entity: EntityId): void {
   if (marks.some((mark) => world.has(mark, GroundMark))) {
     // It still fills: only a blow from here, never a walk back in.
     if (marksAround(ctx, entity).length > 0 || !isInReach(ctx, entity, target)) return;
-  } else {
+  } else if (!isOnIsland(ctx, entity)) {
     const wentM = distanceXZ(from, world.require(entity, Position));
     if (wentM > (content.balance.marks?.max_way_out_m ?? 0)) {
       forget(world, entity); // ran away

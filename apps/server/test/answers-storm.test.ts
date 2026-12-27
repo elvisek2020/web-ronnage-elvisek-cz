@@ -6,7 +6,7 @@ import { branchStateOf, createRng, findPlayerEntity, progressOf } from '@ronnage
 import { TEST_BRANCH_PRICES, TEST_ENCOUNTER_QUEST_ID } from '@ronnage/sim/testing';
 import { describe, expect, it } from 'vitest';
 import { type Link, Trace } from './support-trace';
-import { CANDLE, FIRE, TRACE_CONTENT, withLampQuestion } from './support-trace-world';
+import { CANDLE, FIRE, TEACHER, TRACE_CONTENT, withLampQuestion } from './support-trace-world';
 
 const POINTS = 350;
 const CANDLES = 4;
@@ -68,11 +68,14 @@ async function storm(seed: number): Promise<{ changes: number; learned: number; 
         const rank = rng.int(2, 3);
         const isNext = model.answer !== null && model.rank + 1 === rank;
         // The points and the button are gone from the room all the same, and wait for the next save.
-        if (isNext && fails) t.spoil('characters.saveState', { error: 'down' });
+        const hears = rng.next() < 0.8;
+        t.say(link, hears ? 'npc_interact' : 'npc_close', hears ? { npcId: TEACHER } : {});
+        await t.step(2);
+        if (isNext && hears && fails) t.spoil('characters.saveState', { error: 'down' });
         t.say(link, 'branch_learn', { rank });
         await t.step(4);
-        if (isNext) model.rank = rank;
-        expectSame(`${i}: learn ${rank}`);
+        if (isNext && hears) model.rank = rank;
+        expectSame(`${i}: learn ${rank}${hears ? '' : ' from nobody'}`);
       } else if (what === 5) {
         // Gone in the middle of a save, and back before or after it is through.
         const slow = fails ? t.hold('characters.saveState', 'call', 1) : null;
@@ -96,6 +99,8 @@ async function storm(seed: number): Promise<{ changes: number; learned: number; 
         // Paid and gone in the same moment; back after the candle was taken, but with a row that was read before.
         const answer = model.answer === 'stay' ? 'go' : 'stay';
         const isPaid = model.answer !== null && model.candles > 0;
+        // The save on the way out may fail, or the one before it did: the row must not get the old answer back.
+        if (rng.next() < 0.4) t.spoil('characters.saveState', { error: 'down' });
         const taken = t.hold('inventory.apply', fails ? 'answer' : 'call', 1);
         const read = t.hold('characters.findOwned', 'answer', 1);
         t.say(link, 'branch_choose', { answer });
@@ -151,6 +156,41 @@ describe('answers in a storm', () => {
     expect(Math.max(...all.map(({ left }) => left))).toBeGreaterThan(1);
   });
 
+  it.each(['call', 'answer'] as const)(
+    'a save that failed before the candle was paid does not bring the old answer back after it (%s)',
+    async (when) => {
+      const t = new Trace({ deps: { content: withLampQuestion(TRACE_CONTENT) } });
+      try {
+        await t.open();
+        const alfa = t.character('Alfa', { ...AT_LAMP, level: 5, sp: POINTS });
+        t.did(alfa, TEST_ENCOUNTER_QUEST_ID);
+        await t.owns(alfa, [{ op: 'create', itemId: CANDLE, qty: CANDLES, slot: 'bag:5' }]);
+        const link = await t.join(alfa);
+        await t.step(3);
+        t.say(link, 'branch_choose', { answer: 'stay' });
+        await t.step(11);
+        t.say(link, 'npc_interact', { npcId: TEACHER });
+        await t.step(3);
+        t.spoil('characters.saveState', { error: 'down' });
+        t.say(link, 'branch_learn', { rank: 2 });
+        await t.step(11);
+        // Gone before the room hears that the candle was taken: the save on the way out knows only the answer from before.
+        const taken = t.hold('inventory.apply', when, 1);
+        t.say(link, 'branch_choose', { answer: 'go' });
+        await t.step(1);
+        t.leaveNow(link);
+        await t.step(2);
+        await taken.release();
+        await t.step(20);
+        expect(t.characters.records.get(alfa.id)).toMatchObject({
+          ...{ sp: POINTS - spentFor(2), answer: 'go', answerRank: 2 },
+        });
+      } finally {
+        await t.close();
+      }
+    },
+  );
+
   it('a row read before the points were spent cannot give them back, not even when nobody is there yet (`newerRecord`)', async () => {
     const t = new Trace({ deps: { content: withLampQuestion(TRACE_CONTENT) } });
     try {
@@ -161,6 +201,8 @@ describe('answers in a storm', () => {
       await t.step(3);
       t.say(first, 'branch_choose', { answer: 'go' });
       await t.step(11);
+      t.say(first, 'npc_interact', { npcId: TEACHER });
+      await t.step(3);
       // A window that has read its row, and waits.
       const held = t.hold('characters.findOwned', 'answer', 1);
       const joining = t.joining(alfa);

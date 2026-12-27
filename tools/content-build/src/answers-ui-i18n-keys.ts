@@ -51,7 +51,13 @@ export const ANSWERS_UI_I18N_KEYS = [
   'ui.lamp.fight.hint.lantern',
   'ui.lamp.fight.hint.lightning',
   'ui.branch.learn.title',
+  'ui.branch.learn.where',
+  'ui.branch.learn.cost',
+  'ui.branch.learn.buttons',
   'ui.branch.learn.learn',
+  'ui.branch.learn.working',
+  'ui.branch.learn.done',
+  'ui.branch.learn.no_answer',
   'ui.branch.learn.have',
   'ui.branch.learn.missing',
   'ui.branch.learn.keeps',
@@ -59,4 +65,9 @@ export const ANSWERS_UI_I18N_KEYS = [
   'ui.branch.learn.learned',
   'ui.branch.learn.next',
   'ui.branch.learn.later',
+  'ui.branch.learn.enough',
+  'ui.npc.tab.answer',
+  // What whoever teaches them says above them (apps/client/src/ui/answers).
+  'npc_text.keeper_alzbeta.answer',
+  'npc_text.keeper_alzbeta.answer_all',
 ] as const satisfies readonly string[];

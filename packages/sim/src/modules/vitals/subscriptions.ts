@@ -1,4 +1,4 @@
-import { clampLevel, derivePlayerStats, gearBonusOf } from '@ronnage/shared';
+import { activeBuckles, clampLevel, derivePlayerStats, gearBonusOf } from '@ronnage/shared';
 import type { EventBus, SimContext } from '../../core';
 import { CombatClock, CombatStats, Faction, GearBonus, Health, Mana } from './components';
 
@@ -20,7 +20,11 @@ export function subscribeVitals(bus: EventBus, ctx: SimContext): void {
     const cls = content.classes[classId];
     if (!cls) return;
     const level = clampLevel(progress?.level ?? 1, content.balance.xp_curve.max_level);
-    const gear = gearBonusOf(inventory?.items ?? [], content.items, content.sets);
+    const gear = gearBonusOf(inventory?.items ?? [], content.items, content.sets, {
+      rules: activeBuckles(content.balance),
+      classId,
+      steps: inventory?.buckles,
+    });
     world.add(entity, GearBonus, gear);
     const derived = derivePlayerStats(cls, level, content.balance, gear);
     const maxHp = derived.maxHp;

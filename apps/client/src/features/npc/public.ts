@@ -1,7 +1,7 @@
 /** People, dialogue and shops for the other features (M4.20). */
 import type { InventoryRejectedMessage } from '@ronnage/protocol';
 import { serviceToken } from '@ronnage/shared';
-import type { DialogueExtension, NeededItems } from '../../npc/contracts';
+import type { DialogueExtension, NeededItems, TalkTabPart } from '../../npc/contracts';
 import type { NpcGuestView } from '../../npc/npc-controller';
 import type { QuestLogStore } from '../../quests/quest-store';
 import type { KeyUse } from '../../ui/ledger';
@@ -28,6 +28,8 @@ export interface NpcTalk {
   talk(npcId: string, options?: { readonly open?: 'chest' }): void;
   /** Once, while the feature is created. */
   registerView(view: NpcViewPart): void;
+  /** V3: a tab the feature draws itself, at the people it names. Once, while the feature is created. */
+  registerTab(tab: TalkTabPart): void;
   /**
    * The server opened what the view shows for this person (`chest_open`): it stands in the place of the talk now. True
    * without a change when it does already. False = this talk was closed here meanwhile, or nobody registered the view: the

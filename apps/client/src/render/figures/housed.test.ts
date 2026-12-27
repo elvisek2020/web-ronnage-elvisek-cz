@@ -12,7 +12,7 @@ import {
 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Housed, readyForHouse } from './housed';
-import { ROOF_LOOKS, roofGeometry } from './roofs';
+import { GLOW_APART, lanternGeometry, ROOF_LOOKS, roofGeometry } from './roofs';
 import { TOWN_GLOW_ATTRIBUTE } from '../town/prop-sink';
 
 const TINT = new Color('#d9a06a');
@@ -80,6 +80,22 @@ describe('a small crab and its house as one mesh (P2)', () => {
     );
     expect(drawn!.getX(at + 5) * TINT.r).toBeCloseTo(meant!.getX(5), 4);
     expect(drawn!.getZ(at + 5) * TINT.b).toBeCloseTo(meant!.getZ(5), 4);
+  });
+
+  it('a hut takes the lamp in and does not flash with its crab', () => {
+    const glowOf = (isHut: boolean) => {
+      const skin = crab();
+      const at = skin.geometry.getAttribute('position').count;
+      Housed.of(skin, 'coach_back', new Bone(), isHut);
+      return Array.from(skin.geometry.getAttribute(TOWN_GLOW_ATTRIBUTE).array).slice(at);
+    };
+    const [small, hut] = [glowOf(false), glowOf(true)];
+    expect(hut.length).toBe(
+      small.length + lanternGeometry('coach_back')!.getAttribute('position').count,
+    );
+    expect(Math.min(...hut)).toBeGreaterThanOrEqual(GLOW_APART);
+    expect(Math.max(...small)).toBeLessThan(GLOW_APART / 2);
+    small.forEach((glow, i) => expect(hut[i]! - GLOW_APART).toBeCloseTo(glow, 5));
   });
 
   it('is built once per look, and a crab that moves in again gets no second bone', () => {

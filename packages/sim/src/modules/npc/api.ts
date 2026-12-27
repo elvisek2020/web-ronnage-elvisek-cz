@@ -76,6 +76,39 @@ export function tradeStateOf(
   return openStateOf('shop', world, content, entity, npcId);
 }
 
+/**
+ * V3 (ADR 0097): whether the entity talks to somebody who tempers buckles, near enough. Nothing has to be opened first: the client draws the tab of its own
+ * accord, so any running conversation with such a person counts.
+ */
+export function smithStateOf(
+  world: World,
+  content: ContentBundle,
+  entity: EntityId,
+): 'ok' | 'no_session' | 'out_of_range' {
+  return craftState('buckles', world, content, entity);
+}
+
+/** R3 (ADR 0093, addendum): the same about somebody who teaches the buttons of an answer. */
+export function teacherStateOf(
+  world: World,
+  content: ContentBundle,
+  entity: EntityId,
+): 'ok' | 'no_session' | 'out_of_range' {
+  return craftState('answers', world, content, entity);
+}
+
+function craftState(
+  what: 'buckles' | 'answers',
+  world: World,
+  content: ContentBundle,
+  entity: EntityId,
+): 'ok' | 'no_session' | 'out_of_range' {
+  const npcId = npcSessionOf(world, entity)?.npcId ?? '';
+  if (!Object.hasOwn(content.npcs, npcId) || content.npcs[npcId]?.[what] !== true)
+    return 'no_session';
+  return nearState(world, content, entity, npcId);
+}
+
 /** M6.5: the same about the open chests of exactly this keeper. */
 export function chestStateOf(
   world: World,
@@ -95,6 +128,15 @@ function openStateOf(
 ): 'ok' | 'no_session' | 'out_of_range' {
   const session = npcSessionOf(world, entity);
   if (!session?.[what] || session.npcId !== npcId) return 'no_session';
+  return nearState(world, content, entity, npcId);
+}
+
+function nearState(
+  world: World,
+  content: ContentBundle,
+  entity: EntityId,
+  npcId: string,
+): 'ok' | 'no_session' | 'out_of_range' {
   const position = world.get(entity, Position);
   const placement = placeFor({ world, content }, entity, npcId);
   if (!placement || !position) return 'no_session';

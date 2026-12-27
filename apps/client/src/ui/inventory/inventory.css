@@ -108,6 +108,33 @@
   pointer-events: none;
 }
 
+/* V3: the steps of the buckle of a place of the body, one ember each. */
+.inv-slot__buckle {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  z-index: 1;
+  display: flex;
+  gap: 3px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.inv-slot__buckle i {
+  width: 5px;
+  height: 5px;
+  border: 1px solid #2a1405;
+  border-radius: 1px;
+  background: radial-gradient(circle at 50% 45%, #fff0c0, #ff9a3c 55%, #c8501a);
+  box-shadow: 0 0 4px rgb(255 140 50 / 75%);
+  transform: rotate(45deg);
+}
+
+.item-tooltip__buckle {
+  margin: 0;
+  color: #ffb765;
+}
+
 /* The shared use cooldown, drawn like on the action bar (skills.css); `--sweep` is on the grid. */
 .inv-slot__sweep {
   position: absolute;

@@ -50,6 +50,9 @@ export function renderTooltip(view: TooltipView, t: Translate): HTMLElement {
       ),
     );
   }
+  if (view.buckle !== null) {
+    parts.push(el('p', { className: 'item-tooltip__buckle', text: view.buckle }));
+  }
   if (view.use) parts.push(el('p', { className: 'item-tooltip__use', text: text(t, view.use) }));
   if (view.comparison) {
     const compare = el(

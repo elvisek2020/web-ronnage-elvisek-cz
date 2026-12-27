@@ -50,6 +50,10 @@ character:
   # Compared case-insensitively and without diacritics; write lower-case a-z.
   reserved_names:
     [admin, administrator, moderator, spravce, system, server, ronnage, podpora, hra, gm, root]
+  # Nobody new may begin like the staff („SprávaHry“, „GMPetr“), whom the game itself calls „Správa hry“, nor like the voice of the
+  # game („Systém“, „Server“). Characters from before keep their names.
+  reserved_beginnings:
+    [admin, moderator, sprava, spravce, spravkyne, podpora, ronnage, system, server, gm]
 
 # Movement and pathfinding (M2, sim module `movement`). The client only sends a target; the
 # server plans an A* path on the zone's 0.5 m navigation grid and walks the character along it.
@@ -199,6 +203,9 @@ marks:
   min_warn_plain_s: 2
   # A creature lays no mark when somebody inside has no free way out within this distance (m).
   max_way_out_m: 8
+  # V1 (ADR 0096): what is true of every crust a blow of an encounter leaves. Struck again nearer than this to its middle it breaks (m). A clod falls
+  # when the nearest one is farther than near_m from the feet, a second one before a long glow when more than hop_m lies between the nearest two.
+  crusts: { breaks_m: 2.5, clods: { r: 3, near_m: 6, hop_m: 2 } }
 
 # Mob spawning (M3, sim module `spawn`). Respawn time is per mob (`respawn_s` in content/mobs).
 spawn:
@@ -399,6 +406,77 @@ chest:
   shared_put_min_level: 5
   ledger_burst: 240
   ledger_per_s: 4
+
+# V3 (docs/milestones/V3.md, ADR 0097): Radim tempers a buckle for each of the seven places. It belongs to the character and the place, so other clothes never throw
+# it away. A step costs the same at every place (all: 140 000 gold, 70 grains). `bonus` = what EACH step adds; the sums over the places are the table of ADR 0097
+# (buckles.test.ts of content-build). ASLEEP until the dreams of V2 give the grains: `enabled: false` = no tab, no message, no buckle counts.
+buckles:
+  enabled: false
+  min_level: 20
+  grain: item.glowing_grain
+  steps:
+    - { gold: 2500, grains: 1 }
+    - { gold: 5500, grains: 3 }
+    - { gold: 12000, grains: 6 }
+  bonus:
+    class.warden:
+      right_hand:
+        - { patk: 2 }
+        - { patk: 2 }
+        - { patk: 2, max_hp: 2 }
+      left_hand:
+        - { pdef: 1, mdef: 1, max_hp: 2 }
+        - { pdef: 1, mdef: 1, max_hp: 2 }
+        - { pdef: 1, mdef: 1, max_hp: 2 }
+      head:
+        - { pdef: 1, max_hp: 2 }
+        - { pdef: 1, max_hp: 2 }
+        - { pdef: 1, mdef: 1, max_hp: 3 }
+      chest:
+        - { pdef: 1, max_hp: 4 }
+        - { pdef: 1, max_hp: 4 }
+        - { pdef: 2, max_hp: 5 }
+      legs:
+        - { pdef: 1, max_hp: 3 }
+        - { pdef: 1, max_hp: 3 }
+        - { pdef: 1, max_hp: 3 }
+      hands:
+        - { patk: 1, max_hp: 1 }
+        - { patk: 1, max_hp: 1 }
+        - { patk: 2, max_hp: 1 }
+      feet:
+        - { mdef: 1, max_hp: 2 }
+        - { mdef: 1, max_hp: 2 }
+        - { mdef: 1, max_hp: 2 }
+    class.rune_mage:
+      right_hand:
+        - { matk: 2, max_mp: 1 }
+        - { matk: 2, max_mp: 1 }
+        - { matk: 2, max_mp: 2 }
+      left_hand:
+        - { matk: 1, max_mp: 3 }
+        - { matk: 1, max_mp: 3 }
+        - { matk: 1, mdef: 1, max_mp: 4 }
+      head:
+        - { mdef: 1, max_hp: 1, max_mp: 2 }
+        - { mdef: 1, max_hp: 1, max_mp: 2 }
+        - { matk: 1, mdef: 1, max_hp: 2, max_mp: 2 }
+      chest:
+        - { pdef: 1, mdef: 1, max_hp: 3, max_mp: 1 }
+        - { pdef: 1, mdef: 1, max_hp: 3, max_mp: 1 }
+        - { pdef: 1, mdef: 1, max_hp: 4, max_mp: 2 }
+      legs:
+        - { pdef: 1, max_hp: 2, max_mp: 1 }
+        - { pdef: 1, max_hp: 2, max_mp: 1 }
+        - { pdef: 1, max_hp: 2, max_mp: 1 }
+      hands:
+        - { matk: 1, max_hp: 1, max_mp: 1 }
+        - { matk: 1, max_hp: 1, max_mp: 1 }
+        - { matk: 1, max_hp: 1, max_mp: 2 }
+      feet:
+        - { mdef: 1, max_hp: 1, max_mp: 1 }
+        - { mdef: 1, max_hp: 1, max_mp: 1 }
+        - { pdef: 1, mdef: 1, max_hp: 1, max_mp: 1 }
 
 # P1 (docs/milestones/T1.md): what the water of a zone with `tide` does to a player.
 tide:

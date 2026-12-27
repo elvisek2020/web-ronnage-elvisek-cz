@@ -1,11 +1,11 @@
 /** @internal R2.2 (docs/milestones/R2.md §11.1): the caster is suddenly somewhere else (`blink`). */
 import type { EntityId, SimContext } from '../../core';
 import { AutoAttack, autoAttackTargetOf, stopAutoAttack, Target } from '../combat';
-import { marksAround } from '../marks';
 import { Immobile, MovePath, Steer, straightReach, teleport } from '../movement';
 import { InZone, navGridFor, Position } from '../spatial';
 import { isEnemyOf } from './area';
 import { StepAside } from './components';
+import { dangersAround } from './step-aside';
 
 /** Straight away from its selected living enemy, without one where it looks. */
 function headingOf(ctx: SimContext, caster: EntityId): number {
@@ -38,7 +38,7 @@ export function blink(ctx: SimContext, caster: EntityId, skillId: string, distan
   const attacked = autoAttackTargetOf(world, caster) ?? step?.target;
   const marks = [
     ...(step?.marks ?? []).filter((mark) => world.exists(mark)),
-    ...marksAround(ctx, caster),
+    ...dangersAround(ctx, caster),
   ];
   // The client follows a path only under its newest number.
   const seq = Math.max(

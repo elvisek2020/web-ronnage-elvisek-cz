@@ -20,7 +20,8 @@ const MAX_TOKEN_LENGTH = 4096;
 
 /**
  * jose-based HS256 access tokens (docs/milestones/M1.md §3.10). `verify` resolves null for any
- * invalid, expired, foreign (issuer/audience/algorithm/secret) or malformed token.
+ * invalid, expired, foreign (issuer/audience/algorithm/secret) or malformed token. It never looks at the account: whoever
+ * lets somebody in verifies through `withCurrentCredentials`.
  */
 export function createAccessTokenService(options: AccessTokenOptions): AccessTokenService {
   const { secret, ttlS } = options;
@@ -31,7 +32,11 @@ export function createAccessTokenService(options: AccessTokenOptions): AccessTok
   }
   const key = new TextEncoder().encode(secret);
 
-  async function sign(accountId: string, lifetimeS: number, claims: { bot?: true }) {
+  async function sign(
+    accountId: string,
+    lifetimeS: number,
+    claims: { bot?: true; epoch?: number },
+  ) {
     const nowS = Math.floor(now() / 1000);
     const token = await new SignJWT(claims)
       .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
@@ -45,7 +50,7 @@ export function createAccessTokenService(options: AccessTokenOptions): AccessTok
   }
 
   return {
-    issue: (accountId) => sign(accountId, ttlS, {}),
+    issue: (accountId, epoch) => sign(accountId, ttlS, { epoch }),
     issueBot: (accountId, botTtlS) => sign(accountId, botTtlS, { bot: true }),
 
     async verify(token): Promise<AccessClaims | null> {
@@ -67,6 +72,7 @@ export function createAccessTokenService(options: AccessTokenOptions): AccessTok
           accountId: payload.sub,
           expiresAtMs: payload.exp * 1000,
           ...(payload.bot === undefined ? {} : { bot: true }),
+          ...(typeof payload.epoch === 'number' ? { credentialsEpoch: payload.epoch } : {}),
         };
       } catch {
         return null;

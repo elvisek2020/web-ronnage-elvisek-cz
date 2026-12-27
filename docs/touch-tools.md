@@ -28,11 +28,12 @@ node tools/touch-check/check.mjs --strict                     # skončí chybou,
 - **Rozměry** `13` (1373 × 889), `13-home` (ikona na ploše), `11` (Safari s víc kartami), `11-air`, `mini`, `portrait`. S `--mouse` 1920, 1440, 1280, 1024.
 - **Obrazovky před světem** `login`, `register`, `title`, `news`, `about`, `logout`, `lobby`, `delete`, `create`.
 - **Okna** `hud`, `bag` (`-thing`, `-worn`, `-destroy`), `skills`, `quests`, `map`, `menu`, `settings` (`-audio`, `-interface`, `-controls`, `-camera`), `feedback`,
-  `answer` (R3: půjčená odpověď na liště i pod palcem), `staff` (karta správce, jen jmenovitě přes `--scenes`), `talk`, `offer`, `shop` (`-sale`), `chest` (`-thing`, `-gold`), `stone`, `fame`, `finds` (police v Brodci), `map-stone`, `quests-task`. Nové okno = řádek v tabulce `WORLD` (`check.mjs`); kam nejde dojít, tam postavu
+  `answer` (R3: půjčená odpověď na liště i pod palcem), `staff` (karta správce) a `lesson` (záložka „Odpověď“ u Alžběty; postava pak má nejvyšší úroveň), obě jen jmenovitě přes `--scenes`, `talk`, `offer`, `shop` (`-sale`), `chest` (`-thing`, `-gold`), `stone`, `fame`, `finds` (police v Brodci), `map-stone`, `quests-task`. Nové okno = řádek v tabulce `WORLD` (`check.mjs`); kam nejde dojít, tam postavu
   přenese `goTo` (`lab.move`).
 - Boti: server laboratoře má i jejich plán (`lab.bots`), služba `apps/bots` se k němu připojí, když dostane `LAB_BOTS_TOKEN` (vnitřní rozhraní na portu + 3).
   `lab.staff(id, 'admin')` = admin místo GM.
 - Moře (P1): `WORLD_CLOCK_OFFSET_S` v prostředí nástroje posune čas světa, takže se na vodu nečeká (jeden příliv má 1 488 s).
+- `RONNAGE_CONTENT_BUNDLE=<soubor>` = jiný obsah pro server i klienta laboratoře, třeba s něčím, co v repu ještě spí.
 - U každého vypíše ovládací prvky, které prstu nedají 44 × 44 px (měří se skutečné místo, ne kresba), prvky mimo stránku, zakryté prvky
   a texty, které mluví o klávese nebo myši. Co už o rozměru řekl, neopakuje, jen spočítá.
 - `--safe 20` okraj, který si iPad dole nechává; Chrome sám žádný nemá, proto se do stránky ve světě vloží (0 = bez něj).
@@ -74,5 +75,7 @@ víc prstů s vlastními časy. Do stránky vloží Vite `probe.js`, který hlá
   startu vypne. Kdo klávesnici schová uprostřed zkoušky, dostane lištu až do dalšího startu.
 - Když se zvedne první prst dřív než druhý, XCTest jejich čísla (`pointerId`) prohodí. Zkouška, která na tom stojí
   (palec pustí páčku, druhá ruka drží dál), z toho nesmí soudit nic o hře. Na skutečném skle to nikdo neviděl.
+- Postava ve světě stojí dřív, než zmizí načítací obrazovka, a ta prsty vezme. První tah dvěma prsty pak kamerou „někdy“ neotočil (při první návštěvě vždy). `check.mjs` proto čeká, až je uprostřed stránky plátno;
+  vlastní zkouška ať dělá totéž.
 - Dvě karty se stejnou adresou odpovídají obě, proto má každá otevřená stránka v adrese vlastní značku.
 - Události XCTest nemají veřejnou hlavičku. Když je nový Xcode přejmenuje, mění se jen `Driver.m`.

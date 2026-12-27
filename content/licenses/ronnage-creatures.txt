@@ -1,0 +1,29 @@
+Pack: voices of the animals of RonnAge (recordings that recipes/creatures.yaml cuts)
+Author: RonnAge (own work of the project, not a download)
+Made: 2026-12-26, generated for this project with OpenArt (https://openart.ai/), tool Text to Sound Effect, on the project
+  owner's account, 13 takes from descriptions of real animals (roe deer, red deer stag, snake, hornet, bull, fox, frog, wild boar,
+  wolf, small rodent); then cut, pitched, layered (some with pieces of the CC0 packs rubberduck_* and artisticdude_*), levelled and
+  encoded by `pnpm assets:build` (tools/asset-pipeline/recipes/creatures.yaml)
+Real recordings: none; no sound was uploaded to the service and no person is heard.
+License: LicenseRef-RonnAge-NC (own work for non-commercial use only, all rights reserved)
+Statement: These recordings were made for RonnAge and ship only as part of the game. They are not released under a
+  public licence; only the project owner can decide otherwise.
+Limit: the terms of OpenArt (https://openart.ai/terms, section 4.1, read on 2026-12-24) claim no ownership of the output;
+  every plan may use it for non-commercial purposes, commercial use begins with the plan Plus. The recordings were made
+  on the plan Starter. That fits a free game. Before the game earns money they need another plan or new recordings;
+  the terms do not say whether a higher plan covers older output.
+Source files: not in the repository; date/name and sha256 of every recording as it was downloaded are listed below.
+
+sha256: 9b23d1787daf2cf192107377a24e7da9b2985582db0d35d0d43e0dcfa8d15e9f  2026-12-26/boar.wav
+sha256: 8efd02c1f662d5c5d3c291bfef4e09d9a5f2bb332634099a86120129e7afef06  2026-12-26/boar_squeal.wav
+sha256: bfdbdd2c1a8b99c07ebe56a794fa8701e9c5ea1b7e65ce43dda2700caf21dbca  2026-12-26/bull.wav
+sha256: f69de86ecb88f7219c37d8b7883a1d5ebc399ce6590dd01fe489bd8af29d1860  2026-12-26/critter.wav
+sha256: d2a595e6cf5248e8c7b12a1f3a76d35a4eb66cedd2bb0005c9fc61abc5fd0038  2026-12-26/deer.wav
+sha256: dd38c81ff1305aaaf849b4241f63ad23b4330d943859b186e125f6c1d10aae89  2026-12-26/deer_bark.wav
+sha256: ef12c59d0ca297768ee2f55bc11befc265e237e0cc542b3e8e05e2938d58d165  2026-12-26/fox.wav
+sha256: 48d9863d4cd627d23f73a5d93af39be462db529b54bfb0f31b2828ce88dc273b  2026-12-26/frog.wav
+sha256: 87ff4c69bc63929831ef40bfbb2dc166a8d571d6770203aa482e515b329223c3  2026-12-26/snake.wav
+sha256: db7db97ed6bb8a4794ddfd958d4dddc8212477b1c319b7fa1a0a6f7cfb84aaa4  2026-12-26/stag.wav
+sha256: 8b5cd815d4bef82a89f089227db9d1c3ee9b4d7cfa64e99e030a1ccfdac00159  2026-12-26/wasp.wav
+sha256: f930815c37004d68b83adef1d65f0d8d5cc86a2c56606e31d662e032971ecd87  2026-12-26/wolf.wav
+sha256: c6f22e74144127a5c3c65cc9923225d957817adbd37f950c46659387f25509fd  2026-12-26/wolf_yelp.wav

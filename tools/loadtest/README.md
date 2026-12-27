@@ -136,7 +136,7 @@ false}`. `--auto-loot <podíl>` (výchozí 1) určuje podíl botů, kterým zůs
     Každý obchod čeká na odpověď (`inventory_delta` nebo `shop_rejected`). Běh selže, když nikdo nic
     neprodal ani nekoupil, když některý obchod zůstal bez odpovědi 5 s nebo přišlo odmítnutí, které
     vysvětluje jen chyba serveru nebo jiný bundle (`failed`, `invalid`, `not_found`, `price_changed`,
-    `not_in_stock`, `not_sellable`, `equipped`, `buyback_gone`). `busy`, `not_enough_gold`, `bag_full`,
+    `not_in_stock`, `not_sellable`, `equipped`, `buyback_gone`, `too_fast`). `busy`, `not_enough_gold`, `bag_full`,
     konec rozhovoru kvůli zásahu a odmítnutí `npc_interact` v boji jsou běžné. Souhrn má řádek
     `shop:`, JSON objekt `shop`.
 14. Úkoly (M6.1, ADR 0051): s `--quests <podíl>` (výchozí 0) ten podíl klikajících botů jde asi jednou za

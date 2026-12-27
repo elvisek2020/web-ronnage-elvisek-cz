@@ -156,13 +156,14 @@ describe('gm_who guard and rows', () => {
     ]);
   });
 
-  it('tabs: players, bugs, announce, events, bots, maintenance', () => {
+  it('tabs: players, bugs, announce, events, quests, bots, maintenance', () => {
     expect(ADMIN_TABS).toEqual([
       'players',
       'super',
       'bugs',
       'announce',
       'events',
+      'quests',
       'bots',
       'maintenance',
     ]);

@@ -630,6 +630,8 @@ export {
   TEST_TRADER_AT,
   TEST_TRADER_ID,
   TEST_CHEST_RULES,
+  testBuckleRules,
+  withTestBuckles,
   withTestChests,
   TEST_WALK_PLAN,
   TEST_WALK_RULES,
@@ -662,6 +664,15 @@ export {
   testPortals,
   withTestEncounter,
   withTestPortals,
+  // V1: a fight that sleeps, with crusts and floods.
+  TEST_CRUST_RULES,
+  TEST_DREAM_ID,
+  TEST_DREAM_SKILLS,
+  TEST_DREAMER_ID,
+  TEST_GLOW,
+  TEST_HARDENS,
+  testDream,
+  withTestDream,
 } from './encounter-fixture';
 // R2.3: a chain of events with a step of every kind.
 export {
@@ -683,9 +694,11 @@ export {
 export {
   TEST_BRANCH_LEVEL,
   TEST_BRANCH_PRICES,
+  TEST_TEACHER_ID,
   testFormOf,
   withTestBranches,
   withTestQuestion,
+  withTestTeacher,
 } from './branch-fixture';
 // P1 (ADR 0095): a sea that comes and goes.
 export {

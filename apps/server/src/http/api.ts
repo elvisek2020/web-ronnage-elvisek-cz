@@ -22,6 +22,7 @@ import {
 import { createPasswordHasher } from '../auth/password';
 import { createPasswordResetService } from '../auth/password-reset';
 import { createBugReportService } from '../bug-reports';
+import { withCurrentCredentials } from '../auth/current-credentials';
 import { createAuthService } from '../auth/service';
 import { createCharacterService } from '../characters/service';
 import { loggableError } from '../logger';
@@ -32,6 +33,7 @@ import { mountCharacterRoutes } from './character-routes';
 import { sendError } from './errors';
 import { mountHallOfFameRoutes } from './hall-of-fame-routes';
 import { mountPasswordResetRoutes } from './password-reset-routes';
+import { createLoginAttempts } from './login-attempts';
 import { createRateLimiter } from './rate-limit';
 import type { ApiDeps, EmailVerificationSettings, PasswordResetSettings } from './types';
 
@@ -114,11 +116,13 @@ export function createApiRouter(deps: ApiDeps): Router {
     settings.passwordReset,
   );
   const passwords = deps.passwords ?? createPasswordHasher();
+  // Every route: a password reset or a deleted account ends the access tokens from before it.
+  const tokens = withCurrentCredentials(deps.tokens, deps.accounts);
 
   const auth = createAuthService({
     accounts: deps.accounts,
     sessions: deps.sessions,
-    tokens: deps.tokens,
+    tokens,
     passwords,
     refreshTokenTtlS: settings.refreshTokenTtlS,
     refreshReuseGraceS: settings.refreshReuseGraceS,
@@ -161,6 +165,7 @@ export function createApiRouter(deps: ApiDeps): Router {
   const passwordReset = createPasswordResetService({
     accounts: deps.accounts,
     tokens: deps.passwordResets,
+    passwordChanged: (accountId) => deps.moderation?.passwordChanges.tell(accountId),
     passwords,
     mailer: deps.mailer,
     compose: deps.composePasswordResetEmail,
@@ -182,8 +187,11 @@ export function createApiRouter(deps: ApiDeps): Router {
     logger,
     metrics,
   });
-  // Shared by login (counts failures) and password reset confirm (clears the e-mail's counter).
-  const loginFailuresPerEmail = createRateLimiter(limits.loginFailuresPerEmail, now);
+  // Shared by login (counts failures) and password reset confirm (clears those of the e-mail).
+  const loginFailures = createLoginAttempts(
+    { perEmailAndIp: limits.loginFailuresPerEmailAndIp, perEmail: limits.loginFailuresPerEmail },
+    now,
+  );
 
   const router = Router();
   router.use((_req, res, next) => {
@@ -200,12 +208,12 @@ export function createApiRouter(deps: ApiDeps): Router {
     limiters: {
       registerPerIp: createRateLimiter(limits.registerPerIp, now),
       loginPerIp: createRateLimiter(limits.loginPerIp, now),
-      loginFailuresPerEmail,
+      loginFailures,
       refreshPerIp: createRateLimiter(limits.refreshPerIp, now),
       verifyEmailPerIp: createRateLimiter(limits.verifyEmailPerIp, now),
     },
     accounts: deps.accounts,
-    tokens: deps.tokens,
+    tokens,
     verification,
     emailVerifications: deps.emailVerifications,
     sender,
@@ -219,7 +227,7 @@ export function createApiRouter(deps: ApiDeps): Router {
     limiters: {
       requestPerIp: createRateLimiter(limits.passwordResetRequestPerIp, now),
       confirmPerIp: createRateLimiter(limits.passwordResetConfirmPerIp, now),
-      loginFailuresPerEmail,
+      loginFailures,
     },
   });
 
@@ -231,18 +239,19 @@ export function createApiRouter(deps: ApiDeps): Router {
 
   mountCharacterRoutes(router, {
     characters,
-    tokens: deps.tokens,
+    tokens,
     emailGate,
     metrics,
     logger,
     createLimiter: createRateLimiter(limits.createCharacterPerAccount, now),
     deleteLimiter: createRateLimiter(limits.deleteCharacterPerAccount, now),
+    now,
     ...(deps.saveBarrier ? { saveBarrier: deps.saveBarrier } : {}),
   });
 
   mountBugReportRoutes(router, {
     service: bugReports,
-    tokens: deps.tokens,
+    tokens,
     limiter: createRateLimiter(limits.bugReportPerAccount, now),
     ...(deps.moderation ? { staff: deps.moderation } : {}),
     now,
@@ -252,7 +261,7 @@ export function createApiRouter(deps: ApiDeps): Router {
 
   mountAccountSettingsRoutes(router, {
     repository: deps.accountSettings,
-    tokens: deps.tokens,
+    tokens,
     readLimiter: createRateLimiter(limits.settingsReadPerAccount, now),
     writeLimiter: createRateLimiter(limits.settingsWritePerAccount, now),
     now,
@@ -262,7 +271,7 @@ export function createApiRouter(deps: ApiDeps): Router {
 
   mountHallOfFameRoutes(router, {
     repository: deps.hallOfFame,
-    tokens: deps.tokens,
+    tokens,
     emailGate,
     limiter: createRateLimiter(limits.hallOfFamePerAccount, now),
     xpToNext: deps.content.balance.progression.xp_to_next,

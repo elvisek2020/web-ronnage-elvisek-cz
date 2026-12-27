@@ -31,6 +31,7 @@ export function inventorySnapshotOf(world: World, entity: EntityId): InventorySn
     revision: inventory.revision,
     currency: inventory.currency,
     items: sortedItems(inventory).map((item) => ({ ...item })),
+    ...(inventory.buckles && { buckles: { ...inventory.buckles } }),
   };
 }
 
@@ -249,6 +250,7 @@ export function requestMutation(
   }
   if (draft.quest) mutation.quest = { ...draft.quest };
   if (draft.answer !== undefined) mutation.answer = draft.answer;
+  if (draft.buckle) mutation.buckle = { ...draft.buckle };
   if (draft.chest) {
     const { action, before } = draft.chest;
     mutation.chest = { action, before: { ...before, items: before.items.map((i) => ({ ...i })) } };

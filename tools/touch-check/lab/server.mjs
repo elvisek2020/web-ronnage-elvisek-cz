@@ -26,11 +26,15 @@ const { APP_VERSION } = await import(`${src}/version.ts`);
 const { createBotsApiServer, createBotsDirector } = await import(`${src}/bots/index.ts`);
 const { createMailer } = await import(`${src}/mail/index.ts`);
 const { GAME_MODULES } = await import(`${tree}/packages/sim/src/index.ts`);
+const { grantXp } = await import(`${tree}/packages/sim/src/modules/progression/index.ts`);
 const { matchMaker } = await import(
   `${tree}/apps/server/node_modules/@colyseus/core/build/index.mjs`
 );
 
-const { bundle: content, hash } = await loadContent(`${tree}/content/dist/content.bundle.json`);
+const { bundle: content, hash } = await loadContent(
+  // The client of Vite reads the same variable.
+  process.env.RONNAGE_CONTENT_BUNDLE ?? `${tree}/content/dist/content.bundle.json`,
+);
 const logger = createLogger({ LOG_LEVEL: 'warn', NODE_ENV: 'development' });
 const metrics = createMetrics();
 // Only this process on 127.0.0.1 ever sees it.
@@ -203,6 +207,13 @@ const lab = {
     const room = await lab.room();
     const entity = [...room.byEntity.keys()].at(-1);
     room.sim.enqueue({ type: 'branches.lend', actor: null, payload: { entity, answer, rank } });
+  },
+  /** R3: the own answer of the character that came last with so many buttons, the level it takes, and skill points on top of what it has. */
+  async answer(answer, rank, points) {
+    const room = await lab.room();
+    const entity = [...room.byEntity.keys()].at(-1);
+    grantXp(room.sim, entity, 10_000_000, points, null);
+    room.sim.enqueue({ type: 'branches.restore', actor: null, payload: { entity, answer, rank } });
   },
   /** Puts a character that is not in the game to a place, with a level, things in the bag and gold. */
   async prepare(id, { x, z, level = 1, gold = 0, things = [] }) {

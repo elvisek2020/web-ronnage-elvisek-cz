@@ -3,11 +3,13 @@ import { describe, expect, it } from 'vitest';
 import {
   DIALOGUE_GROUPS,
   type DialogueRow,
+  type GuestTab,
   type NpcMark,
   type QuestGroup,
   type QuestPlace,
 } from './contracts';
 import {
+  digitOfTab,
   heardKey,
   isEmpty,
   keptRow,
@@ -51,8 +53,8 @@ const view = (
 const ids = (tab: Parameters<typeof rowsOf>[0]) => rowsOf(tab).map(({ id }) => id);
 
 describe('tabs of a conversation', () => {
-  it('one for every group a person can have; „Úschova“ is the fourth', () => {
-    expect(TALK_TABS).toEqual(['quests', 'shop', 'ask', 'chest']);
+  it('one for every group a person can have; „Úschova“ is the fourth, V3: „Přezky“ of another feature the fifth', () => {
+    expect(TALK_TABS).toEqual(['quests', 'shop', 'ask', 'chest', 'buckles', 'answer']);
     expect(DIALOGUE_GROUPS.map((group) => TAB_OF_GROUP[group])).toEqual([
       ...['quests', 'quests', 'quests'],
       ...['shop', 'ask', 'chest'],
@@ -131,7 +133,7 @@ describe('tabs of a conversation', () => {
   });
 
   it('leaving is no row: a person without anything has only empty tabs', () => {
-    expect(TALK_TABS.map((tab) => isEmpty(view([BYE])[tab]))).toEqual(Array(4).fill(true));
+    expect(TALK_TABS.every((tab) => isEmpty(view([BYE])[tab]))).toBe(true);
     const { quests, shop, ask } = view([SHOP], [quest('later', 'side', 'locked')]);
     expect([quests, shop, ask].map(isEmpty)).toEqual([false, false, true]);
   });
@@ -196,10 +198,14 @@ describe('the light', () => {
   });
 });
 
-it('1–4 are the tabs, every other number is nothing', () => {
-  expect([0, 1, 2, 3, 4, 5, 9].map(tabOfDigit)).toEqual([
-    ...[null, 'quests', 'shop', 'ask', 'chest', null, null],
-  ]);
+it('1–4 are the tabs of everybody, 5 the one another feature draws at this person, every other number is nothing', () => {
+  const tabs = (guest: GuestTab | null) =>
+    [0, 1, 2, 3, 4, 5, 6, 9].map((digit) => tabOfDigit(digit, guest));
+  const own = [null, 'quests', 'shop', 'ask', 'chest'];
+  expect(tabs(null)).toEqual([...own, null, null, null]);
+  expect(tabs('buckles')).toEqual([...own, 'buckles', null, null]);
+  expect(tabs('answer')).toEqual([...own, 'answer', null, null]);
+  expect(TALK_TABS.map(digitOfTab)).toEqual([1, 2, 3, 4, 5, 5]);
 });
 
 it('has an icon for every role', () => {

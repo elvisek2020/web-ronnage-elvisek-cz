@@ -276,6 +276,22 @@ const WORLD = {
     },
     close: () => lab.control(`await lab.lend(null)`),
   },
+  // R3: the buttons of the own answer at Alžběta. The character is of the highest level from here on.
+  lesson: {
+    open: async (page) => {
+      await lab.control(`await lab.answer('go', 1, 60000)`);
+      await goTo(75, 129);
+      // The wreath of the new levels goes by first.
+      await sleep(6000);
+      await plate(page, 'Alžběta', '.npc-dialogue');
+      await sleep(900);
+      await page.pressOn('[data-tab="answer"]');
+    },
+    close: async (page) => {
+      await closeWindow(page);
+      await goBack();
+    },
+  },
   // R3: „Správa hry“, the answer staff lends itself.
   staff: {
     open: async (page) => {
@@ -495,7 +511,10 @@ if (options.out) mkdirSync(options.out, { recursive: true });
 const sizes = chosen(SIZES, options.sizes);
 const all = { ...SIGNED_OUT, ...EARLY, ...WORLD };
 // Another player for the rest: only by name.
-if (options.scenes === undefined) delete all.staff;
+if (options.scenes === undefined) {
+  delete all.staff;
+  delete all.lesson;
+}
 const scenes = chosen(all, options.scenes);
 const lab = await startLab({ tree: options.tree, port: Number(options.port) });
 try {

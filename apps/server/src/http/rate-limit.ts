@@ -7,7 +7,8 @@ import type { HttpRateLimits, RateLimitRule } from './types';
 export const DEFAULT_HTTP_RATE_LIMITS: HttpRateLimits = Object.freeze({
   registerPerIp: { max: 10, windowS: 600 },
   loginPerIp: { max: 20, windowS: 60 },
-  loginFailuresPerEmail: { max: 5, windowS: 900 },
+  loginFailuresPerEmailAndIp: { max: 5, windowS: 900 },
+  loginFailuresPerEmail: { max: 100, windowS: 900 },
   refreshPerIp: { max: 60, windowS: 60 },
   createCharacterPerAccount: { max: 10, windowS: 60 },
   verifyEmailPerIp: { max: 30, windowS: 600 },
@@ -50,6 +51,8 @@ export interface RateLimiter {
   peek(key: string): RateLimitResult;
   /** Forgets the key (e.g. clears an e-mail's failed-login counter after a success). */
   reset(key: string): void;
+  /** Forgets every key that begins with `prefix` (walks all keys: for rare events only). */
+  resetAll(prefix: string): void;
   /** Takes back one counted hit (an attempt that ended without a verdict, e.g. a server error). */
   release(key: string): void;
   /** Keys currently tracked (expired windows may linger until the next sweep). */
@@ -132,6 +135,9 @@ export function createRateLimiter(
     },
     reset(key) {
       windows.delete(key);
+    },
+    resetAll(prefix) {
+      for (const key of windows.keys()) if (key.startsWith(prefix)) windows.delete(key);
     },
     release(key) {
       const window = current(key, now());

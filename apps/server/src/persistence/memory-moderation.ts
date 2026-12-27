@@ -14,6 +14,7 @@
 import { randomUUID } from 'node:crypto';
 import { ADMIN_TOOLS_LIMITS } from '@ronnage/protocol';
 import { characterNameKey } from '@ronnage/shared';
+import { PasswordChanges } from '../auth/password-changes';
 import {
   PERMANENT_BAN_UNTIL,
   type AccountRole,
@@ -208,6 +209,8 @@ export function createMemoryModerationRepository(): MemoryModerationRepository {
   };
 
   return {
+    passwordChanges: new PasswordChanges(),
+
     setBot(accountId) {
       bots.add(accountId);
     },

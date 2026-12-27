@@ -11,14 +11,18 @@ import {
   TEST_KEEPER_ID,
   TEST_MARK_RULES,
   TEST_TIDE,
+  TEST_TEACHER_ID,
   TEST_TRADER_ID,
   testEffect,
   TEST_GUARDIAN_ID,
   withTestBranches,
+  TEST_DREAMER_ID,
+  withTestDream,
   withTestEncounter,
   withTestPeople,
   withTestPortals,
   withTestQuestion,
+  withTestTeacher,
   withTestQuests,
   withTestTide,
   withTestWalker,
@@ -609,9 +613,28 @@ export function withSummit(content: ContentBundle): ContentBundle {
   );
 }
 
+/** V1: the summit whose fire is warm ground too, where a fight sleeps (`TEST_DREAM_ID`). The creature stands a few blows. */
+export function withDream(content: ContentBundle): ContentBundle {
+  const dream = withTestDream(withSummit(content), TRACE_ZONE_ID, FIRE);
+  const dreamer = dream.mobs[TEST_DREAMER_ID]!;
+  return {
+    ...dream,
+    mobs: {
+      ...dream.mobs,
+      [dreamer.id]: { ...dreamer, stats: { ...dreamer.stats, hp: 400 } },
+    },
+  };
+}
+
 /** What another answer costs in the traces. */
 export const CANDLE = INV_ITEMS.hide;
 
+/** R3: who teaches the buttons stands beside the lamp, so that nobody has to walk between the two. */
+export const TEACHER = TEST_TEACHER_ID;
 /** R3: the fire is the old lamp: its quest asks for an answer, every class has two, another one costs a hide. */
 export const withLampQuestion = (content: ContentBundle): ContentBundle =>
-  withTestQuestion(withTestBranches(withSummit(withQuickEnd(content))), CANDLE);
+  withTestTeacher(
+    withTestQuestion(withTestBranches(withSummit(withQuickEnd(content))), CANDLE),
+    TRACE_ZONE_ID,
+    { x: FIRE.x + 1, z: FIRE.z + 2 },
+  );

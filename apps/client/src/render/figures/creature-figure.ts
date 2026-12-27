@@ -8,7 +8,17 @@
  * in, unless it was cached or the world is covered (same rules as `character-figure.ts`).
  */
 import type { CreatureClip } from '@ronnage/content-schema';
-import { type AnimationClip, Box3, Color, Group, type Material, Mesh, SkinnedMesh } from 'three';
+import {
+  type AnimationClip,
+  Box3,
+  Color,
+  Group,
+  type Material,
+  Mesh,
+  type Object3D,
+  SkinnedMesh,
+  Vector3,
+} from 'three';
 import {
   cloneModel,
   disposeClone,
@@ -24,6 +34,7 @@ import { deadElapsedS } from './anim-state';
 import { Animator, type ClipSet } from './animator';
 import { resolveCreature, type CreatureModelVisual } from './creature-render';
 import { setCullingSphere } from './culling';
+import { joinCreature } from './joined-creature';
 import { animRulesOf, figureRulesOf, STAND_IN_AFTER_S } from './figure-rules';
 
 const BOB_FADE_RATE = 10;
@@ -78,8 +89,12 @@ export interface CreatureFigureOptions {
    * ground speed, like `run` does; without it a creature walks at the one speed of its clip.
    */
   readonly walkClipMps?: number;
+  /** The procedural body in one mesh per material: for creatures that stand in crowds. */
+  readonly joinParts?: boolean;
   /** Once for every body of a fresh model, before it is drawn. */
   readonly prepareSkin?: (skin: SkinnedMesh) => void;
+  /** V1: once for the materials of every new body, the procedural one too, after they got their colour; `height` = of the shape, in its own units. */
+  readonly prepareMaterials?: (materials: readonly Material[], height: number) => void;
 }
 
 export class CreatureFigure {
@@ -87,6 +102,8 @@ export class CreatureFigure {
   readonly root = new Group();
   private readonly procedural: Creature;
   private readonly proceduralFx: EntityFx;
+  /** Lets go of what `joinParts` made. */
+  private readonly separate: (() => void) | null = null;
   private readonly visual: CreatureModelVisual | null;
   private instance: CreatureModelInstance | null = null;
   private models: boolean;
@@ -110,6 +127,8 @@ export class CreatureFigure {
     const resolved = resolveCreature(options.catalog, model);
     this.visual = resolved.visual;
     this.procedural = buildCreature(resolved.procedural, color);
+    if (options.joinParts) this.separate = joinCreature(this.procedural, resolved.procedural);
+    options.prepareMaterials?.(this.procedural.materials, this.procedural.height);
     this.proceduralFx = new EntityFx(this.procedural.body, this.procedural.materials, true);
     this.root.add(this.procedural.body);
     this.models = options.models;
@@ -152,6 +171,11 @@ export class CreatureFigure {
   /** The body of the model when it is one skinned mesh and wholly there (not fading in), else null. */
   get skin(): SkinnedMesh | null {
     return this.instance && !this.instance.fx.appearing ? this.instance.skin : null;
+  }
+
+  /** V1: a bone of the model, null = it has none of that name, or no model. */
+  boneOf(name: string): Object3D | null {
+    return this.instance?.object.getObjectByName(name) ?? null;
   }
 
   setModels(enabled: boolean): void {
@@ -226,6 +250,7 @@ export class CreatureFigure {
     this.disposed = true;
     this.loading += 1;
     this.dropModel();
+    this.separate?.();
     for (const material of this.procedural.materials) material.dispose();
     this.root.removeFromParent();
   }
@@ -297,6 +322,16 @@ export class CreatureFigure {
         if (tint && color instanceof Color) color.multiply(tint);
       }
     });
+    if (this.options.prepareMaterials) {
+      const { geometry } = (skin as SkinnedMesh | null) ?? {};
+      geometry?.computeBoundingBox();
+      // The longest side of a creature on four legs lies along its body, twice its height or so.
+      const size = geometry?.boundingBox?.getSize(new Vector3());
+      this.options.prepareMaterials(
+        materials,
+        size ? Math.max(size.x, size.y, size.z) / 2 : height,
+      );
+    }
     const animator = new Animator(object, clips, treads, {
       deadElapsedS: this.deadElapsedS(),
     });

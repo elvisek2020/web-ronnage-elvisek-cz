@@ -27,12 +27,13 @@ const refused = (skill: object) =>
 const own = { target: 'self', range_m: 0, cast_time_s: 0, ground: undefined };
 
 describe('shapes', () => {
-  it('are the four of R2.1, each with its own measures', () => {
+  it('are the four of R2.1 and the flood of V1, each with its own measures', () => {
     for (const shape of [
       { kind: 'circle', r: 3 },
       { kind: 'cone', r: 7, deg: 100 },
       { kind: 'line', len: 16, w: 3 },
       { kind: 'ring', inner: 5, r: 12 },
+      { kind: 'flood', r: 30 },
     ]) {
       expect(MarkShapeSchema.parse(shape)).toEqual(shape);
       expect(MarkShapeSchema.safeParse({ ...shape, extra: 1 }).success).toBe(false);
@@ -59,6 +60,45 @@ describe('shapes', () => {
     expect(ok({ shape: circle, at: 'self', arm_s: 1, wait_s: 20 })).toBe(true);
     expect(ok({ shape: circle, at: 'self', arm_s: 1 })).toBe(false);
     expect(ok({ shape: circle, at: 'self', wait_s: 20 })).toBe(false);
+  });
+});
+
+describe('V1: crusts and floods (ADR 0096)', () => {
+  const at = 'self';
+  const refusedAt = (ground: object) =>
+    SkillGroundSchema.safeParse(ground)
+      .error?.issues.map(({ path }) => path.join('.'))
+      .join(' ') ?? '';
+  const hardens = { r: 3, s: 45, most: 5 };
+  const glow = { hazard: 'ember', hp_pct_per_s: 0.04, s: 8, carries_s: 4 };
+  const flood = { kind: 'flood', r: 30 };
+
+  it('every blow that strikes once may leave a crust', () => {
+    for (const shape of [
+      { kind: 'circle', r: 3 },
+      { kind: 'cone', r: 7, deg: 100 },
+      { kind: 'line', len: 14, w: 3 },
+    ])
+      expect(refusedAt({ shape, at, hardens })).toBe('');
+    const circle = { shape: { kind: 'circle', r: 3 }, at, hardens };
+    expect(refusedAt({ ...circle, shape: { kind: 'ring', inner: 4, r: 9 } })).toBe('hardens');
+    expect(refusedAt({ ...circle, leaves: { hazard: 'ember', s: 4 } })).toBe('hardens');
+    expect(refusedAt({ ...circle, arm_s: 1, wait_s: 20 })).toBe('hardens');
+    expect(refusedAt({ ...circle, pulses: 3, every_s: 1 })).toBe('hardens');
+  });
+
+  it('a flood has a glow of its own, and nothing else has one', () => {
+    expect(refusedAt({ shape: flood, at, glow })).toBe('');
+    expect(refusedAt({ shape: flood, at })).toBe('glow');
+    expect(refusedAt({ shape: { kind: 'circle', r: 3 }, at, glow })).toBe('glow');
+    expect(refusedAt({ shape: flood, at: 'target', glow })).toBe('at');
+    expect(refusedAt({ shape: flood, at, glow, hardens })).toBe('hardens');
+    expect(refusedAt({ shape: flood, at, glow, leaves: { hazard: 'ember', s: 4 } })).toBe('shape');
+    expect(refusedAt({ shape: flood, at, glow, max_targets: 3 })).toBe('shape');
+  });
+
+  it('never asks for a third crust', () => {
+    expect(refusedAt({ shape: flood, at, glow: { ...glow, s: 8.1 } })).toBe('glow.s');
   });
 });
 
@@ -147,6 +187,9 @@ it('the rules of the warning are all there or none', () => {
     max_way_out_m: 8,
   };
   expect(MarkRulesSchema.parse(rules)).toEqual(rules);
+  // V1: only a content with crusts needs theirs.
+  const crusts = { breaks_m: 2.5, clods: { r: 3, near_m: 6, hop_m: 2 } };
+  expect(MarkRulesSchema.parse({ ...rules, crusts })).toEqual({ ...rules, crusts });
   const { grace_m: _grace, ...rest } = rules;
   expect(MarkRulesSchema.safeParse(rest).success).toBe(false);
 });

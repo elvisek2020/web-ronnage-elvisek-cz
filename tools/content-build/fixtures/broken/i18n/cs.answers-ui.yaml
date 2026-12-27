@@ -50,7 +50,13 @@ ui.lamp.fight.hint.edge: x
 ui.lamp.fight.hint.lantern: x
 ui.lamp.fight.hint.lightning: x
 ui.branch.learn.title: x
+ui.branch.learn.where: x
+ui.branch.learn.cost: x
+ui.branch.learn.buttons: x
 ui.branch.learn.learn: x
+ui.branch.learn.working: x
+ui.branch.learn.done: x
+ui.branch.learn.no_answer: x
 ui.branch.learn.have: x
 ui.branch.learn.missing: x
 ui.branch.learn.keeps: x
@@ -58,3 +64,7 @@ ui.branch.learn.no_more: x
 ui.branch.learn.learned: x
 ui.branch.learn.next: x
 ui.branch.learn.later: x
+ui.branch.learn.enough: x
+ui.npc.tab.answer: x
+npc_text.keeper_alzbeta.answer: x
+npc_text.keeper_alzbeta.answer_all: x

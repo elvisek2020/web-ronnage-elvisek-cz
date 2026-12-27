@@ -1,0 +1,15 @@
+# V1 (ADR 0096, docs/milestones/V1.md): the blow of every dream (content/encounters/dream_*.yaml): a circle under the player. Where it struck a crust
+# stays, and on it he stands when the glow rises.
+id: skill.dream_fall
+name_key: skill.dream_fall.name
+desc_key: skill.dream_fall.desc
+icon: embers
+vfx: arcane
+level_required: 1
+mp_cost: 0
+cooldown_s: 0
+cast_time_s: 1.8
+range_m: 40
+target: enemy
+ground: { shape: { kind: circle, r: 3 }, at: target, hardens: { r: 3, s: 45, most: 5 } }
+effects: [{ kind: damage, school: magic, power: 0, scaling: 0, hp_share: 0.2 }]

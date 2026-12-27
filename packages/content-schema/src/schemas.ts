@@ -289,6 +289,7 @@ export const ITEM_ICONS = [
   // P2, P3: what the sea of Příliv I gives.
   'driftwood',
   'pearl',
+  'ember_grain',
 ] as const;
 export const ItemIconSchema = z.enum(ITEM_ICONS);
 export type ItemIcon = z.output<typeof ItemIconSchema>;
@@ -720,6 +721,8 @@ export const CharacterRulesSchema = z
      * "Správce"). Write them lower-case without diacritics.
      */
     reserved_names: z.array(z.string().regex(/^[a-z]+$/, 'lower-case a-z only')).default([]),
+    /** Words of the staff: no new name may begin with one („SpravceHry“, „GMPetr“). Written like `reserved_names`. */
+    reserved_beginnings: z.array(z.string().regex(/^[a-z]{2,}$/, 'lower-case a-z only')).optional(),
   })
   .superRefine((rules, ctx) => {
     if (rules.name.max_length < rules.name.min_length) {
@@ -1099,6 +1102,42 @@ export const HazardRulesSchema = z.strictObject({
 });
 export type HazardRules = z.output<typeof HazardRulesSchema>;
 
+/** V3 (ADR 0097): most steps a buckle can have; the wire and the table `character_buckle` allow the same (content-build test). */
+export const BUCKLE_MAX_STEPS = 9;
+
+/** What one step of one buckle costs, the same at every place. */
+export const BucklePriceSchema = z.strictObject({ gold: PositiveInt, grains: PositiveInt });
+
+/**
+ * `balance.buckles` (V3, ADR 0097): a buckle for every place of the paper doll. It belongs to the character and the place, never to the piece that is worn
+ * there. Certain, without luck.
+ */
+export const BuckleRulesSchema = z
+  .strictObject({
+    /** False: nobody has a buckle, nobody sells one, and steps that are stored add nothing. */
+    enabled: z.boolean(),
+    /** Below it nobody may have one tempered, so nobody can dress a beginner with them. */
+    min_level: PositiveInt,
+    /** The stackable thing a step costs beside gold. */
+    grain: ItemId,
+    /** Prices in order: the first is step I. */
+    steps: z.array(BucklePriceSchema).min(1).max(BUCKLE_MAX_STEPS),
+    /** Class → place → what each step ADDS to the one before, as many entries as `steps`. */
+    bonus: z.record(ClassId, z.record(EquipSlotSchema, z.array(ItemStatsSchema))),
+  })
+  .superRefine(({ steps, bonus }, ctx) => {
+    for (const [classId, places] of Object.entries(bonus))
+      for (const [slot, added] of Object.entries(places))
+        if (added.length !== steps.length)
+          ctx.addIssue({
+            code: 'custom',
+            path: ['bonus', classId, slot],
+            message: `needs one entry for each of the ${steps.length} steps`,
+          });
+  });
+export type BucklePrice = z.output<typeof BucklePriceSchema>;
+export type BuckleRules = z.output<typeof BuckleRulesSchema>;
+
 /** content/balance.yaml: tunable constants used by @ronnage/shared formulas and the sim. */
 export const BalanceSchema = z.strictObject({
   /** xp_to_next(L) = round(base * L^exponent), levels 1..max_level. */
@@ -1147,6 +1186,8 @@ export const BalanceSchema = z.strictObject({
   marks: MarkRulesSchema.optional(),
   /** M6.5 (ADR 0083, optional): chests of characters and accounts; absent or `enabled: false` = none. */
   chest: ChestRulesSchema.optional(),
+  /** V3 (ADR 0097, optional): buckles of the seven places; absent or `enabled: false` = none. */
+  buckles: BuckleRulesSchema.optional(),
   /** P1 (ADR 0095, optional): what the water of `zone.tide` does; content-build asks for both or none. */
   tide: TideRulesSchema.optional(),
 });

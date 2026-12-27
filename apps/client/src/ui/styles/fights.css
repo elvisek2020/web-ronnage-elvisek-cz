@@ -59,6 +59,14 @@
   pointer-events: none;
 }
 
+/* V1: „Na kůru!“: it calls to a place, in the cold light of the rim of a crust. */
+.dodge-word--crust {
+  color: #c9fff4;
+  text-shadow:
+    0 1px 2px rgb(0 0 0 / 95%),
+    0 0 14px rgb(20 184 168 / 95%);
+}
+
 .dodge-word[hidden] {
   display: none;
 }
@@ -440,6 +448,10 @@
     animation: dodge-word 0.5s ease-in-out infinite alternate;
   }
 
+  .dodge-word--crust {
+    animation-name: crust-word;
+  }
+
   .floating-text__broken::before {
     animation: broken-left 0.7s cubic-bezier(0.2, 0.7, 0.4, 1) both;
   }
@@ -456,6 +468,20 @@
     transition:
       clip-path 0.2s ease-out,
       opacity 0.2s ease-out;
+  }
+}
+
+@keyframes crust-word {
+  from {
+    text-shadow:
+      0 1px 2px rgb(0 0 0 / 95%),
+      0 0 7px rgb(20 184 168 / 65%);
+  }
+
+  to {
+    text-shadow:
+      0 1px 2px rgb(0 0 0 / 95%),
+      0 0 19px rgb(20 184 168);
   }
 }
 

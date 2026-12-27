@@ -7,6 +7,7 @@ import type {
   BotsHours,
   BotsLoadOutcome,
   BotsLoadStep,
+  EquipSlotName,
   EventKind,
   EventOutcome,
   MaintenanceReason,
@@ -249,6 +250,8 @@ export const LEDGER_REASONS = [
   'chest_put',
   'chest_take',
   'chest_move',
+  // V3 (ADR 0097, migration 0023_v3_buckles): a step of a buckle.
+  'temper',
 ] as const;
 export type LedgerReason = (typeof LEDGER_REASONS)[number];
 
@@ -365,9 +368,35 @@ export const itemLedger = pgTable(
       .where(sql`${table.chestId} is not null`),
     check(
       'item_ledger_reason_ck',
-      sql`${table.reason} in ('loot', 'equip', 'unequip', 'move', 'destroy', 'use', 'gm_grant', 'starter_kit', 'event_reward', 'shop_buy', 'shop_sell', 'shop_buyback', 'quest_reward', 'chest_put', 'chest_take', 'chest_move')`,
+      sql`${table.reason} in ('loot', 'equip', 'unequip', 'move', 'destroy', 'use', 'gm_grant', 'starter_kit', 'event_reward', 'shop_buy', 'shop_sell', 'shop_buyback', 'quest_reward', 'chest_put', 'chest_take', 'chest_move', 'temper')`,
     ),
     check('item_ledger_op_ck', sql`${table.op} in ('create', 'delete', 'qty', 'move', 'currency')`),
+  ],
+);
+
+/**
+ * V3 (ADR 0097): the buckle of one place of a character, no row = none. Written ONLY by the InventoryService, in the transaction that takes the gold and the
+ * grains (ledger reason `temper`, `source_ref` = `buckle:<slot>:<step>`) under the lock of the character row, always exactly one step up; so
+ * `character.inventory_version` is its guard as well.
+ */
+export const characterBuckle = pgTable(
+  'character_buckle',
+  {
+    characterId: uuid('character_id')
+      .notNull()
+      .references(() => character.id, { onDelete: 'cascade' }),
+    slot: text('slot').$type<EquipSlotName>().notNull(),
+    step: smallint('step').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.characterId, table.slot] }),
+    check(
+      'character_buckle_slot_ck',
+      sql`${table.slot} in ('right_hand', 'left_hand', 'head', 'chest', 'legs', 'hands', 'feet')`,
+    ),
+    // = BUCKLE_WIRE_LIMITS.maxSteps of @ronnage/protocol.
+    check('character_buckle_step_ck', sql`${table.step} between 1 and 9`),
   ],
 );
 

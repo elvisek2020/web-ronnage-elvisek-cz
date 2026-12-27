@@ -4,8 +4,8 @@
  */
 import type { SkillCatalog, SkillCatalogEntry } from '@ronnage/content-schema';
 import type { CombatEventMessage, StatsMessage } from '@ronnage/protocol';
-import { insideMark, shieldAmount } from '@ronnage/shared';
-import type { GroundMark } from '../fights/ground-marks';
+import { shieldAmount, strikesAt } from '@ronnage/shared';
+import { crustPlaces, type GroundMark } from '../fights/ground-marks';
 import { skillOf } from '../skills/catalog';
 import { heaviestBlow, type MarkBlows } from './mark-blows';
 
@@ -108,10 +108,11 @@ export function holdsNow(
   const shield = skillOf(catalog, form)?.effects.find((effect) => effect.kind === 'shield');
   if (shield?.kind !== 'shield' || shield.holdsStaggerS === undefined || !body || !at) return false;
   const overAtMs = nowMs + shield.durationS * 1000 - CLOSES_MS;
+  const crusts = crustPlaces(marks);
   let left = shieldAmount(body, shield);
   let any = false;
   for (const mark of marks) {
-    if (mark.side !== 'mob' || !insideMark(mark, at.x, at.z, 0)) continue;
+    if (mark.side !== 'mob' || !strikesAt(mark, crusts, at.x, at.z, 0)) continue;
     const strikes = strikesAtMs(mark, nowMs);
     if (strikes === null || strikes > overAtMs) continue;
     const blow = heaviestBlow(skillOf(catalog, mark.skillId), blows, body);

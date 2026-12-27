@@ -735,6 +735,7 @@ error.inventory.not_needed: x
 error.inventory.cooldown: x
 error.inventory.busy: x
 error.inventory.failed: x
+error.inventory.too_fast: x
 ui.keybind.action.inventory: x
 ui.keybind.action.pickup: x
 ui.keybind.fixed_action.loot_labels: x
@@ -1461,6 +1462,7 @@ error.shop.not_enough_gold: x
 error.shop.equipped: x
 error.shop.not_sellable: x
 error.shop.buyback_gone: x
+error.shop.too_fast: x
 # M4.15 (comfort-two-i18n-keys.ts).
 ui.sound.label: x
 ui.sound.on: x

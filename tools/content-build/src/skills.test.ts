@@ -285,6 +285,7 @@ describe('checkSkills rules (M7.md §7.1)', () => {
       'skills/rune_burst.yaml @ ground.leaves.hazard: unknown ground "lava" (balance.hazards)',
     ]);
     let marked: string[] = [];
+    let floods: string[] = [];
     const without = messages((d) => {
       delete d.balance.marks;
       delete d.balance.hazards;
@@ -293,7 +294,12 @@ describe('checkSkills rules (M7.md §7.1)', () => {
       for (const id of ['skill.ash_brand', 'skill.kept_cinder'] as const) {
         delete mustGet(d.skills, id).ground!.leaves;
       }
-      marked = [...d.skills.values()].filter(({ ground }) => ground).map(({ id }) => id.slice(6));
+      const names = (only: (ground: NonNullable<Skill['ground']>) => boolean) =>
+        [...d.skills.values()].flatMap(({ id, ground }) =>
+          ground && only(ground) ? [id.slice(6)] : [],
+        );
+      marked = names(() => true);
+      floods = names(({ glow }) => glow !== undefined);
     });
     expect(marked).toEqual(expect.arrayContaining(['rune_burst', 'snare_rune', 'foreman_sweep']));
     expect([...without].sort()).toEqual(
@@ -301,6 +307,10 @@ describe('checkSkills rules (M7.md §7.1)', () => {
         .flatMap((id) => [
           `skills/${id}.yaml @ ground: ground needs balance.hazards`,
           `skills/${id}.yaml @ ground: ground needs balance.marks`,
+          // V1: a flood borrows its words from the ground of the map.
+          ...(floods.includes(id)
+            ? [`skills/${id}.yaml @ ground.glow.hazard: unknown ground "ember" (balance.hazards)`]
+            : []),
         ])
         .sort(),
     );

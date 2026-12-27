@@ -71,7 +71,7 @@ startovní výbava při prvním vstupu. Účet, pozice, jméno a vzhled zůstáv
 1. `BotsDirector.reset`: plán je hned `off`, místnost všechny propustí v tomtéž kroku a nikoho nepustí dovnitř. Během zátěžového testu se odmítne (`bots_load_running`), podruhé
    naráz také (`bots_reset_running`).
 2. Čeká (do 6 s), až v zóně není ani jedna z těch postav (`CharacterDeletionGate.isPresent`, tedy i bez rozběhnutého odchodu) a až se to dozví služba: kdyby `off` neslyšela, vrátila by
-   všechny naráz. Pak počká na jejich poslední uložení (`CharacterSaveBarrier`). Kdo nestihl odejít = `bots_reset_busy` a nezměnilo se nic.
+   všechny naráz. Slyšela ho každá otázka po začátku, i v téže milisekundě: rozhoduje pořadí volání, ne hodiny. Pak počká na jejich poslední uložení (`CharacterSaveBarrier`). Kdo nestihl odejít = `bots_reset_busy` a nezměnilo se nic.
 3. `BotRepository.restart`: **jedna transakce pro všechny, nebo pro nikoho.** Stará postava se vyřadí stejně jako smazaná (`retire`, společné s `softDelete`, ADR 0042): `deleted_at`, předměty, kniha i audit zůstávají
    a `inventory verify` dál sedí. Hned se založí nová pod týmž jménem a pozice se přepíše na ni.
 4. Oživení pokračuje samo a boti přicházejí po jednom jako první den (`arrival_s`).

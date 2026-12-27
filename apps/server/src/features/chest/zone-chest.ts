@@ -137,8 +137,9 @@ export class ZoneChest {
       // The bag may be behind as well, after another change of the character whose answer was lost.
       const known = inventoryOf(sim.world, entity)?.revision ?? Number.POSITIVE_INFINITY;
       if (read && (withBag || known < read.bag.revision)) {
-        const { revision, currency, items } = read.bag;
-        const payload: ReloadPayload = { entity, snapshot: { revision, currency, items } };
+        const { revision, currency, items, buckles } = read.bag;
+        const snapshot = { revision, currency, items, ...(buckles && { buckles }) };
+        const payload: ReloadPayload = { entity, snapshot };
         sim.enqueue({ type: INVENTORY_COMMANDS.reload, actor: null, payload });
       }
       const chests = read && { own: read.own, shared: read.shared };

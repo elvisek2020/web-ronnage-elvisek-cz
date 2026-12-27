@@ -538,9 +538,7 @@ export function playChain(options: ChainPlayOptions): ChainPlay {
       play,
       ledger,
       worldMs,
-      // P5: whoever loses the server in the first step of a chain with a window waits for the next tide and longer than it lives.
-      mayFall: (where) =>
-        restarts && !fallenIn.has(where) && !(chain.start_tide && where === chain.start),
+      mayFall: (where) => restarts && !fallenIn.has(where),
     });
     if (worldMs !== null) worldMs += life.ticks * 100 + DOWN_MS;
     play.lives += 1;

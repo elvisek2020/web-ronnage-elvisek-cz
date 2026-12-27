@@ -9,6 +9,13 @@ Kód: `packages/sim/src/modules/lamps/`, `apps/server/src/features/lamps/`, `app
 Práce pro toho, kdo je na souboj moc slabý. Skupina lamp hoří `burn_s` pro všechny, a dokud hoří celá, tvor z `quiets.mob` nezačne dovednost `quiets.skill`. Dnes jedna skupina: dvě lampy u Dvorku, Pan domácí při nich neotočí vlastní světlo. Nic se
 neukládá, po restartu jsou zhasnuté. Modul se neptá, kdo smí, to patří `quests` (`quests/use.ts`): svítí každý od úrovně 1, bez úkolu a i s nepřečteným deníkem, jen ne bot, sedící, mrtvý a kdo je v boji (`in_combat`, jako u ohně události). Rána kanál přeruší.
 
+## Poděkování
+
+Kdo jen svítí, dostane za to malou odměnu: `zone.lamps[].thanks`, stejně zkušeností a bodů dovedností jako za jeden krok Velké vody, podle **vlastní** úrovně (`lampThanksFor`, 2,5 % úrovně, nejméně 30), žádné zlaťáky ani věci. Vyplácí ji
+`quests` (`quests/lamp-thanks.ts`) ve chvíli, kdy tvor z `quiets.mob` padne, každému, kdo v posledních `within_s` (120 s) rozsvítil aspoň jednu lampu, stojí v zóně do `credit_radius_m` od něj a **nemá podíl na poražení** (toho se ptá `creditKill`).
+Podmínkou je, že v té době hořely všechny lampy skupiny naráz: jedna sama tvora neztiší. Pan domácí přijde jednou za příliv, takže víc než jednou za příliv odměnu nikdo nedostane; jen po restartu uprostřed přílivu přijde znovu, stejně jako pro ty,
+kdo s ním bojují. Pamatuje se jen v paměti. Hráči to řekne `system_msg` s `notice_key` (událost `quests.lamps_thanked`). Pásmo hlídá `event-economy.test.ts`.
+
 ## API
 
 | Funkce                                    | Odpověď                                                                                                                      |
@@ -36,4 +43,4 @@ S→C `lamps { groups: [{ id, lit: [{ point, leftMs }] }] }` celé zóně při z
 
 ## Testy
 
-`lamps.test.ts` (nejbližší zhasnutá, ticho jen při celé skupině, konec hoření), `quests/tide-use.test.ts` (kdo smí), `ai/casting.test.ts` (tvor dovednost vynechá), scéna `tide-visitor` záznamu serveru, `shoals.test.ts`.
+`lamps.test.ts` (nejbližší zhasnutá, ticho jen při celé skupině, konec hoření), `quests/tide-use.test.ts` (kdo smí, komu se poděkuje), `shoal-creatures.test.ts` v `tools/sim-runner` (skutečný Dvorek: poděkování jednou za příliv), `ai/casting.test.ts` (tvor dovednost vynechá), scéna `tide-visitor` záznamu serveru, `shoals.test.ts`.

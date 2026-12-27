@@ -17,16 +17,18 @@ ní zůstane, [`hazards`](hazards.md), rozhodnutí sesílat [`ai`](ai.md). Kresl
 
 ## Tvary
 
-| Tvar              | Počátek a směr          |
-| ----------------- | ----------------------- |
-| `circle {r}`      | střed                   |
-| `cone {r, deg}`   | tvor, kam se dívá       |
-| `line {len, w}`   | tvor, dopředu           |
-| `ring {inner, r}` | tvor, uvnitř je bezpečí |
+| Tvar              | Počátek a směr           |
+| ----------------- | ------------------------ |
+| `circle {r}`      | střed                    |
+| `cone {r, deg}`   | tvor, kam se dívá        |
+| `line {len, w}`   | tvor, dopředu            |
+| `ring {inner, r}` | tvor, uvnitř je bezpečí  |
+| `flood {r}`       | tvor, bezpečí je na kůře |
 
 `at: target` (jen `circle`) = kde stojí cíl, když sesílání začne. `at: near` s `near_m` (R2.4, jen `ring` a jen v souboji `content/encounters`) = volné místo
 nejvýš tak daleko od cíle: střed kruhu je jediné bezpečné místo, `fairWarnMs` a `worstWayOutM` proto berou `nearM`. Tamtéž smí rána brát podíl zdraví (`damage.hp_share`).
 `friends: true` (R3): světlo pro vlastní lidi, nikoho nezasáhne, viz níže.
+`hardens` a `glow` (V1, [ADR 0096](../adr/0096-the-blow-makes-the-ground-safe.md)): kůra po ráně a žár, viz „Kůry a žár“.
 
 Čisté funkce pro všechny (simulace, `content:check`, boti, klient):
 
@@ -54,14 +56,14 @@ nejvýš tak daleko od cíle: střed kruhu je jediné bezpečné místo, `fairWa
 
 ## Komponenty
 
-| Komponenta   | Pole                                                                                                                                | Popis                                                                               |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `marks.mark` | `source`, `skillId`, `side`, `shape`, `heading`, `fromMs`, `landsMs`, `armsMs?`, `pulses?`, `again?`, `limit?`, `leaves?`, `spared` | Vlastní entita s `Position` (počátek) a `InZone`, takže ji vidí `aoi`. Neukládá se. |
+| Komponenta   | Pole                                                                                                                                                     | Popis                                                                               |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `marks.mark` | `source`, `skillId`, `side`, `shape`, `heading`, `fromMs`, `landsMs`, `armsMs?`, `pulses?`, `again?`, `limit?`, `leaves?`, `hardens?`, `glow?`, `spared` | Vlastní entita s `Position` (počátek) a `InZone`, takže ji vidí `aoi`. Neukládá se. |
 
 ## Veřejné rozhraní (`index.ts`)
 
 `aimMark` (kam plocha padne; u `at: near` dostane místo hotové), `isFairMark`, `layMark`, `landMark` (koho zasáhla, vzestupně podle id; položí i hořící zem), `cancelMark`, `sprungTraps`, `endTraps`, `dueStrikes` a `strikeAgain` (R2.2), `marksAround` (nakreslené
-plochy druhé strany, ve kterých entita stojí), `GroundMark`.
+plochy druhé strany, ve kterých entita stojí), `floodsAround` a `isOnIsland` (V1), `GroundMark`.
 Volá je jen `skills`.
 
 ## Události
@@ -119,8 +121,45 @@ Táž plocha, která udeří víckrát, jen se `strikeAgain` i `landMark` ptají
 uvnitř, boti serveru až po hráčích. Nikdo nemusí bojovat, nikoho nezasáhne a tvorové o ní nevědí. `marks.ended.hit` = koho dosáhla. Zůstane, když sesílatel odejde; skončí jen s ním. Na drátě je to
 obyčejná `ground_mark` hráče, klient ji pozná podle `ground.friends` dovednosti v katalogu.
 
+## Kůry a žár (V1, jen souboj z `content/encounters`)
+
+Rozhodnutí [ADR 0096](../adr/0096-the-blow-makes-the-ground-safe.md), rozhraní a pořadí v ticku [V1](../milestones/V1.md). Čísla ze skutečných soubojů tamtéž v §9.
+
+| V obsahu                                                    | Co znamená                                                                                                                  |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `ground.hardens {r, s, most}`                               | kruh, kužel nebo čára po sobě nechá kůru: poloměr, za jak dlouho se sama rozpadne, kolik jich smí ležet                     |
+| `ground.shape: flood {r}` s `ground.glow`                   | udeří každého, kdo nestojí na kůře, a pak `s` vteřin pálí `hp_pct_per_s`; kůra unese `carries_s` z toho (`s` ≤ dvojnásobek) |
+| `balance.marks.crusts {breaks_m, clods {r, near_m, hop_m}}` | od jaké blízkosti nová rána starou kůru rozbije a kdy spadne hrouda                                                         |
+
+Čisté funkce pro obě strany (`packages/shared/src/crusts.ts`). Simulace počítá s `grace_m`, klient s 0:
+
+| Funkce                               | Co vrací                                                                                  |
+| ------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `strikesAt(mark, crusts, x, z, …)`   | zasáhne plocha tohle místo? U `flood` ne na kůře, u ostatních tvarů totéž co `insideMark` |
+| `burnsAt({mapAt, fires, crusts, …})` | **pálí to tady?** jediná odpověď pro mapu, hořící plochy, žár i kůry                      |
+| `onCrust`, `carrierOf`               | je bod na kůře; která jedna kůra ho nese                                                  |
+| `crustSpotOf(mark, target)`          | kde po ráně zůstane kůra                                                                  |
+| `crustsLostTo(crusts, at, most, …)`  | které kůry nová rána rozbije a které zestárly                                             |
+| `crustGoneAtMs(crust, flood)`        | kdy kůra zmizí: věkem, roztátím, nebo s koncem žáru                                       |
+| `needsHop(glow)`, `clodPlaces(…)`    | je třeba druhá kůra; kam spadnou hroudy (0 až 2)                                          |
+| `wayToCrust(crusts, from, …)`        | nejkratší cesta na kůru, jako `wayOut` u jiných tvarů                                     |
+
+Co dělá simulace:
+
+- **Rána** s `hardens` si při ohlášení zapamatuje místo (`GroundMark.hardens`), po dopadu tam `layCrust` (modul [`hazards`](hazards.md)) položí kůru, ať zasáhla nebo ne. Zrušená rána nenechá nic.
+- **Žár** (`GroundMark.glow`): při ohlášení `holdCrusts` podrží staré kůry do konce žáru a položí hroudy, které vybral ten, kdo tvora vede (`UseSkillOptions.clods`, vybírá `encounters.lead`). Dopad zasáhne podle `strikesAt` a nechá hořící zem tvaru `flood`. Zrušený žár
+  hroudy vezme s sebou a kůrám vrátí jejich věk (`releaseCrusts`).
+- **Poctivý** je, když každý, kdo na kůře nestojí, na nějakou dojde (`wayToCrust` místo `wayOut`), jinak se žár vynechá.
+- `marksAround` se ptá `strikesAt`: kdo stojí na kůře, v žáru není. `floodsAround` vrátí i ty, ve kterých stojí na kůře, a hořící žár; `isOnIsland` = stojí na kůře a kolem je žár.
+- **Rána uprostřed žáru** (`hurtingGroundBy`) padne, jen když hráč vidí, kam z ní uhnout: na kůru tak velkou, jak se kreslí (bez milosti na hraně), která bude ležet ještě ve chvíli dopadu. Kůra, která do té doby roztaje, cesta ven není. Jinak tvor ránu vynechá;
+  hráč bez kůr se dál posuzuje jako dřív.
+- **Útok z kůry neodvede:** dokud je kolem žár, auto-útok i dovednost mimo dosah na kůře čekají (`registerApproachHold` v `combat`, zapojuje `skills/step-aside.ts`). Vlastní krok, rozběh a přeskok ano. Každý vlastní krok v žáru je úkrok stranou, takže útok po přechodu na další kůru
+  pokračuje sám.
+
 ## Testy
 
+- `crust.test.ts` (sim, `encounters`): celé pravidlo v simulaci, `dreams.test.ts` (sim-runner): je to dobrý souboj, `marks-fair.test.ts`: na kůru dojde každý, odkudkoli, a z rány uprostřed dlouhého žáru také, ať přeskočil kdykoli.
+- `crusts.test.ts` (shared): hrana kůry, kdo koho nese, `burnsAt` na husté síti, pořadí zániku, 4 000 náhodných míst v aréně s hroudami v dosahu varování, cesta kolem zdi.
 - `ground-marks.test.ts` (shared): každý tvar proti slovnímu popisu na husté síti bodů, tabulka varování z návrhu, cesta ven z každého bodu za nejkratší varování, zdi,
   rohy, druhá plocha.
 - `marks.test.ts` (sim, všechny moduly): dopad, milost, boj, pořadí hodů, kdo je ušetřený, dvory a brány, hořící zem, shoda dvou běhů.

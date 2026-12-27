@@ -14,6 +14,8 @@ const SERVER_MESSAGES: Record<ServerMessageType, true> = {
   block_list: true,
   branch_rejected: true,
   branch_state: true,
+  buckle_rejected: true,
+  buckles: true,
   cast: true,
   cast_end: true,
   chat_message: true,

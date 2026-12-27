@@ -19,6 +19,8 @@ export interface EmberUniforms {
   readonly uEmberHem: { value: Color };
   /** R3: 1 = no fire but a shadow: dark all over, `uEmberVein` only along its outline. */
   readonly uEmberShade: { value: number };
+  /** V1: size of the shape: its places at rest count so many times (1 = a grown person in metres). */
+  readonly uEmberGrain: { value: number };
 }
 
 export const emberUniforms = (): EmberUniforms => ({
@@ -31,6 +33,7 @@ export const emberUniforms = (): EmberUniforms => ({
   uEmberVein: { value: new Color() },
   uEmberHem: { value: new Color() },
   uEmberShade: { value: 0 },
+  uEmberGrain: { value: 1 },
 });
 
 const COMMON = '#include <common>';
@@ -52,11 +55,14 @@ export function emberShader(source: {
   }
   return {
     vertexShader: source.vertexShader
-      .replace(COMMON, `${COMMON}\nvarying vec3 vEmberRest;\nvarying float vEmberUp;`)
+      .replace(
+        COMMON,
+        `${COMMON}\nuniform float uEmberGrain;\nvarying vec3 vEmberRest;\nvarying float vEmberUp;`,
+      )
       .replace(
         PROJECT,
         // The veins belong to the clothes (their place at rest), the edge to the world.
-        `${PROJECT}\nvEmberRest = position;\nvEmberUp = ( modelMatrix * vec4( transformed, 1.0 ) ).y;`,
+        `${PROJECT}\nvEmberRest = position * uEmberGrain;\nvEmberUp = ( modelMatrix * vec4( transformed, 1.0 ) ).y;`,
       ),
     fragmentShader: source.fragmentShader
       .replace(

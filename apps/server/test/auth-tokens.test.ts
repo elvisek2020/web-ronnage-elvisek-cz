@@ -18,23 +18,28 @@ describe('access tokens', () => {
   it('issues an HS256 JWT with sub/iss/aud/iat/exp and verifies it', async () => {
     const { clock, tokens } = service();
     const accountId = randomUUID();
-    const { token, expiresInS } = await tokens.issue(accountId);
+    const { token, expiresInS } = await tokens.issue(accountId, 3);
     expect(expiresInS).toBe(900);
     expect(decodeProtectedHeader(token)).toEqual({ alg: 'HS256', typ: 'JWT' });
     const nowS = Math.floor(clock.now() / 1000);
     expect(decodeJwt(token)).toEqual({
       sub: accountId,
+      epoch: 3,
       iss: ACCESS_TOKEN_ISSUER,
       aud: ACCESS_TOKEN_AUDIENCE,
       iat: nowS,
       exp: nowS + 900,
     });
-    expect(await tokens.verify(token)).toEqual({ accountId, expiresAtMs: (nowS + 900) * 1000 });
+    expect(await tokens.verify(token)).toEqual({
+      accountId,
+      expiresAtMs: (nowS + 900) * 1000,
+      credentialsEpoch: 3,
+    });
   });
 
   it('expires after ttl (with 5 s tolerance) using the injected clock', async () => {
     const { clock, tokens } = service();
-    const { token } = await tokens.issue(randomUUID());
+    const { token } = await tokens.issue(randomUUID(), 0);
     clock.advance(900_000 + 4_000);
     expect(await tokens.verify(token)).not.toBeNull();
     clock.advance(2_000);
@@ -43,7 +48,7 @@ describe('access tokens', () => {
 
   it('rejects a token signed with another secret', async () => {
     const other = service(manualClock(), 'another-secret-that-is-long-enough-0123456789');
-    const { token } = await other.tokens.issue(randomUUID());
+    const { token } = await other.tokens.issue(randomUUID(), 0);
     expect(await service().tokens.verify(token)).toBeNull();
   });
 

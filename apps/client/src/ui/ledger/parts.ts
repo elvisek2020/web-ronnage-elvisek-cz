@@ -98,6 +98,8 @@ export interface PrimaryState {
   text: string;
   /** Amount after the coin, null = none. */
   money?: number | null;
+  /** V3: what else it costs, behind the money. */
+  more?: Kid;
   off?: boolean;
   busy?: boolean;
   /** `Enter` does something else now: no key cap. */
@@ -120,9 +122,9 @@ export function primaryButton(keyText: string, press: () => void): PrimaryButton
   });
   return {
     element,
-    set({ text, money: gold = null, off = false, busy = false, keyless = false }) {
+    set({ text, money: gold = null, more = null, off = false, busy = false, keyless = false }) {
       setText(label, text);
-      setKids(amount, gold !== null && [coin(), h('span', '', {}, num(gold))]);
+      setKids(amount, gold !== null && [coin(), h('span', '', {}, num(gold))], more);
       setOff(element, off || busy);
       element.classList.toggle('is-busy', busy);
       key.hidden = off || busy || keyless;

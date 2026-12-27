@@ -16,3 +16,5 @@ idle: fold_arms
 kit: smithy
 dialogue: dialogue.smith_radim
 shop: shop.lipovec_weapons
+# V3 (ADR 0097): only while `balance.buckles` is on.
+buckles: true

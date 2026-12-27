@@ -1,0 +1,47 @@
+# V3 (docs/milestones/V3.md, ADR 0097): the seven buckles of Radim. The loader merges this file with cs.yaml. Required keys:
+# tools/content-build/src/buckles-i18n-keys.ts. Informal, gender-neutral. `ui.buckles`: the tab and the line in the window Postava.
+item.glowing_grain:
+  name: Žhavé zrnko
+  description: Zůstane po tom, co se v kopci jenom zdálo. Hřeje i v zavřené dlani. Kovář Radim v Lipovci s ním umí překalit přezku.
+npc_text.smith_radim:
+  # Said above the seven places, not a node of the conversation. No recording.
+  buckles: Zbroj ti nezlepším, tu máš od lepšího. Ale ty přezky, to je ostuda. Dones mi žhavé zrnko z toho kopce a já ti je překalím. Plech se mění, přezka zůstává.
+ui.npc.tab:
+  buckles: Přezky
+ui.buckles:
+  places: Sedm míst výstroje
+  purse: Máš
+  grains: '{count, plural, one {# žhavé zrnko} few {# žhavá zrnka} other {# žhavých zrnek}}'
+  # Short, seven of them stand beside each other.
+  stat:
+    patk: Útok
+    pdef: Obrana
+    matk: Mag. útok
+    mdef: Mag. obrana
+    atk_speed_pct: Rychlost útoku
+    max_hp: Životy
+    max_mp: Mana
+  whole: Hotovo
+  temper: 'Překalit na {step}. stupeň'
+  full: Víc už tahle přezka neunese
+  working: Kovář kalí…
+  question: To je velká část měšce. Opravdu?
+  confirm: Ano, překalit
+  cancel: Raději ne
+  tempered: 'Přezka má {step}. stupeň: {adds}'
+  sum: 'Všechny přezky: {stats}'
+  worn: 'Přezka {step}: {stats}'
+  no_answer: Kovář neodpověděl. Zkus to za chvíli.
+  # For whoever hears the window instead of seeing it.
+  no_step: přezka zatím bez stupně
+  has_step: 'přezka {step}. stupně'
+  next_step: '{step}. stupeň přidá {adds} a stojí {gold, plural, one {# zlaťák} few {# zlaťáky} other {# zlaťáků}} a {grains, plural, one {# žhavé zrnko} few {# žhavá zrnka} other {# žhavých zrnek}}.'
+error.buckles:
+  unavailable: Přezky teď nikdo nekalí.
+  no_session: Přezku umí překalit jen kovář Radim v Lipovci. Promluv si s ním.
+  level_too_low: 'Přezky se kalí až od {level}. úrovně.'
+  not_next: Tenhle stupeň teď na řadě není.
+  price_changed: Cena se mezitím změnila. Podívej se na ni znovu.
+  not_enough_gold: 'Chybí {missing, plural, one {# zlaťák} few {# zlaťáky} other {# zlaťáků}}.'
+  not_enough_grains: '{missing, plural, one {Chybí # žhavé zrnko.} few {Chybí # žhavá zrnka.} other {Chybí # žhavých zrnek.}}'
+  failed: Výsledek se nepodařilo potvrdit. Za chvíli uvidíš, jestli je přezka překalená.

@@ -4,16 +4,18 @@
  * button under the thumb (`touch`) ask it; itself it asks nobody while it is created, so it stands before them.
  */
 import type { BranchAnswer } from '@ronnage/content-schema';
+import type { BranchRejectedMessage } from '@ronnage/protocol';
 import { bakedBranchGuide } from '../../answers/branch-guide';
 import { setOwnBranchKey } from '../../answers/branch-name';
 import { BranchStore } from '../../answers/branch-store';
 import { isLampFight } from '../../answers/lamp';
-import { learnStrip } from '../../answers/learn';
+import { lessonOf, type Lesson } from '../../answers/learn';
 import { bakedMarkBlows } from '../../answers/mark-blows';
 import { holdsNow, POINTS_THAT_CALL, RuneCount } from '../../answers/moments';
 import { bakedEncounterGuide } from '../../encounters/encounter-guide';
 import { defineClientFeature } from '../../host/context';
 import { on } from '../../host/messages';
+import { Signal } from '../../host/signal';
 import { toBranchRejected, toBranchState } from '../../net/branch-messages';
 import { toProgress } from '../../net/progress-messages';
 import { renderCatalog } from '../../render/assets/catalog';
@@ -31,7 +33,7 @@ const NO_MOMENTS: AnswerMoments = { calls: [], points: {} };
 export const answersFeature = defineClientFeature({
   id: 'answers',
   create(ctx) {
-    const { around, character, find, hud, me, notice, provide, send, t, world } = ctx;
+    const { around, character, find, hud, me, notice, provide, t, world } = ctx;
     const catalog = ctx.skillCatalog;
     /** Some creature of this build is the shadow of whoever fights it. */
     const hasShadowFight = bakedEncounterGuide().some(isLampFight);
@@ -85,13 +87,25 @@ export const answersFeature = defineClientFeature({
       return { calls, points };
     };
     // R3.2: only where somebody can answer at all.
-    const strip = store.guide?.question
-      ? createLearnStrip({ t, catalog, learn: (rank) => void send('branch_learn', { rank }) })
-      : null;
+    const strip = store.guide?.question ? createLearnStrip({ t, catalog }) : null;
     let sp: number | null = null;
-    const showStrip = () =>
-      strip?.show(learnStrip(store.guide, character.classId, store.state(), sp), sp);
-    provide(ANSWERS, Object.assign(store, { moments, strip: strip?.element ?? null }));
+    const lessons = new Signal<[Lesson | null]>();
+    const lesson = () => lessonOf(store.guide, character.classId, store.state(), sp);
+    const showLesson = () => {
+      if (!strip) return;
+      const now = lesson();
+      strip.show(now);
+      lessons.emit(now);
+    };
+    /** Whoever teaches the buttons (`features/lessons`) says it in the talk. */
+    let saysRefusal: (message: BranchRejectedMessage) => boolean = () => false;
+    provide(
+      ANSWERS,
+      Object.assign(store, {
+        ...{ moments, lesson, onLesson: lessons.on, strip: strip?.element ?? null },
+        takeRefusals: (listener: typeof saysRefusal) => void (saysRefusal = listener),
+      }),
+    );
     // The panel is built anew whenever it opens; the last card is the one on screen.
     let card: AnswerCard | null = null;
     const noCard = addSuperCard(({ command }) => {
@@ -100,17 +114,19 @@ export const answersFeature = defineClientFeature({
     });
     store.onChange(() => {
       card?.render();
-      showStrip();
+      showLesson();
     });
 
     return {
       messages: {
         branch_state: on(toBranchState, (state) => store.tell(state)),
-        branch_rejected: on(toBranchRejected, ({ i18nKey }) => notice(i18nKey)),
+        branch_rejected: on(toBranchRejected, (message) => {
+          if (!saysRefusal(message)) notice(message.i18nKey);
+        }),
         // The core reads it too: level and experience.
         progress: on(toProgress, (progress) => {
           ({ sp } = progress);
-          showStrip();
+          showLesson();
         }),
       },
       hears: {

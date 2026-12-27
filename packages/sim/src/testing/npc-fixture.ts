@@ -3,16 +3,18 @@
  * handful of items as plain content, shared by the sim (`npc`, `shop`), server room and tool tests.
  * Never the real game content. Pure data: imports nothing from `./index`.
  */
-import type {
-  ChestRules,
-  ContentBundle,
-  Dialogue,
-  Item,
-  Npc,
-  NpcWalkRules,
-  Shop,
-  WalkLeg,
-  WalkPlan,
+import {
+  EQUIP_SLOTS,
+  type BuckleRules,
+  type ChestRules,
+  type ContentBundle,
+  type Dialogue,
+  type Item,
+  type Npc,
+  type NpcWalkRules,
+  type Shop,
+  type WalkLeg,
+  type WalkPlan,
 } from '@ronnage/content-schema';
 
 export const TEST_TRADER_ID = 'npc.test_trader';
@@ -204,6 +206,38 @@ export function withTestChests(
       ...content.dialogues,
       [trader.dialogue]: { ...dialogue, nodes: Object.fromEntries(nodes) },
     },
+  };
+}
+
+/** V3: a cheap `balance.buckles` of the tests, switched on; pelts are the grains. Every step adds 1 patk per place, the third 5 health as well. */
+export function testBuckleRules(classIds: readonly string[]): BuckleRules {
+  const added = [{ patk: 1 }, { patk: 1 }, { patk: 1, max_hp: 5 }];
+  const places = Object.fromEntries(EQUIP_SLOTS.map((slot) => [slot, added]));
+  return {
+    enabled: true,
+    min_level: 20,
+    grain: 'item.trade_pelt',
+    steps: [
+      { gold: 10, grains: 1 },
+      { gold: 20, grains: 2 },
+      { gold: 40, grains: 4 },
+    ],
+    bonus: Object.fromEntries(classIds.map((id) => [id, places])) as BuckleRules['bonus'],
+  };
+}
+
+/** V3 (ADR 0097): the trader of `withTestPeople` also tempers buckles. */
+export function withTestBuckles(
+  content: ContentBundle,
+  rules: Partial<BuckleRules> = {},
+): ContentBundle {
+  const trader = content.npcs[TEST_TRADER_ID];
+  if (!trader) throw new Error('withTestBuckles: no test trader');
+  const buckles = { ...testBuckleRules(Object.keys(content.classes)), ...rules };
+  return {
+    ...content,
+    balance: { ...content.balance, buckles },
+    npcs: { ...content.npcs, [TEST_TRADER_ID]: { ...trader, buckles: true } },
   };
 }
 

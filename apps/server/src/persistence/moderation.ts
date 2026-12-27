@@ -11,6 +11,7 @@
 import { ADMIN_TOOLS_LIMITS, type ReportCategory } from '@ronnage/protocol';
 import { characterNameKey } from '@ronnage/shared';
 import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm';
+import { PasswordChanges } from '../auth/password-changes';
 import {
   PERMANENT_BAN_UNTIL,
   type ActiveMute,
@@ -222,6 +223,8 @@ export function createModerationRepository(db: Db): ModerationAdminRepository {
   }
 
   return {
+    passwordChanges: new PasswordChanges(),
+
     async joinProfile(accountId, now) {
       if (!isUuid(accountId)) return null;
       const [row] = await db

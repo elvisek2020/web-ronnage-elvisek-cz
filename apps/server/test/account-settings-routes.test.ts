@@ -59,7 +59,7 @@ async function account(): Promise<{ accountId: string; bearer: string }> {
     ttlS: 900,
     now: harness.clock.now,
   });
-  const { token } = await tokens.issue(created.account.id);
+  const { token } = await tokens.issue(created.account.id, created.account.credentialsEpoch);
   return { accountId: created.account.id, bearer: token };
 }
 async function newCharacter(accountId: string): Promise<string> {

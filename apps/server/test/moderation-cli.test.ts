@@ -6,6 +6,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { PasswordChanges } from '../src/auth/password-changes';
 import {
   EXIT_ERROR,
   EXIT_OK,
@@ -102,6 +103,7 @@ function fakeRepository() {
   };
 
   const repo: ModerationAdminRepository = {
+    passwordChanges: new PasswordChanges(),
     joinProfile(accountId, now) {
       const account = accounts.get(accountId);
       return Promise.resolve(

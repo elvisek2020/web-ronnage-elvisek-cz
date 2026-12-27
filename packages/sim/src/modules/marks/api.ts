@@ -1,8 +1,29 @@
-import type { MarkShape, SkillGround } from '@ronnage/content-schema';
-import { insideMark, walkBeforeHitM, wayOut, type PlacedMark } from '@ronnage/shared';
+import type { FloodGlow, MarkShape, SkillGround } from '@ronnage/content-schema';
+import {
+  type Crust,
+  crustSpotOf,
+  insideMark,
+  onCrust,
+  type PlacedMark,
+  strikesAt,
+  walkBeforeHitM,
+  wayOut,
+  wayToCrust,
+} from '@ronnage/shared';
 import type { ComponentDef, EntityId, SimContext, World } from '../../core';
 import { mayMeet } from '../aoi';
-import { addPatch, hurtingGroundIn, isShelteredFromMarks } from '../hazards';
+import {
+  addPatch,
+  crustsFor,
+  crustsOf,
+  HazardPatch,
+  holdCrusts,
+  hurtingGroundBy,
+  hurtingGroundIn,
+  isShelteredFromMarks,
+  layCrust,
+  releaseCrusts,
+} from '../hazards';
 import { Immobile } from '../movement';
 import { isBot, Player, Private } from '../presence';
 import { InZone, isWalkable, navGridFor, Position } from '../spatial';
@@ -48,6 +69,10 @@ interface Stander {
   z: number;
 }
 
+/** V1: the crusts a mark of `source` spares: only a flood asks for them. */
+const crustsUnder = (world: World, source: EntityId, { shape }: PlacedMark): readonly Crust[] =>
+  shape.kind === 'flood' ? crustsOf(world, source) : [];
+
 const standersIn = (world: World, only: readonly ComponentDef[] = []): Stander[] =>
   world.query(...only, Faction, Position, InZone, Health).map((entity) => {
     const { x, z } = world.require(entity, Position);
@@ -77,11 +102,12 @@ function insideOf(
   const near = among.filter(
     ({ x, z }) => Math.abs(x - mark.x) <= reach && Math.abs(z - mark.z) <= reach,
   );
+  const crusts = crustsUnder(world, source, mark);
   const isHit = ({ entity, x, z }: Stander): boolean =>
     sideOf(world, entity) !== side &&
     isAlive(world, entity) &&
     world.require(entity, InZone).zoneId === zoneId &&
-    insideMark(mark, x, z, graceM) &&
+    strikesAt(mark, crusts, x, z, graceM) &&
     mayMeet(world, source, entity);
   return near.filter(isHit).map(({ entity }) => entity);
 }
@@ -89,13 +115,15 @@ function insideOf(
 /**
  * May `source` lay this mark? A creature may not when some player inside could not leave it in time: walls close every way, or
  * another mark that fills up holds him too. The way has to end outside all of them, on ground that does not hurt, and crosses
- * none he does not stand in. Players may always: creatures get no promise.
+ * none he does not stand in. Players may always: creatures get no promise. V1: out of a flood leads the way to a crust; `clods` = those that
+ * would fall for it.
  */
 export function isFairMark(
   ctx: SimContext,
   source: EntityId,
   mark: PlacedMark,
   warnMs: number,
+  clods: readonly Crust[] = [],
 ): boolean {
   const { world, content, clock } = ctx;
   const rules = content.balance.marks;
@@ -108,31 +136,40 @@ export function isFairMark(
   );
   if (players.length === 0) return true;
   const others = world.query(GroundMark, InZone).flatMap((entity) => {
-    const { side, landsMs } = world.require(entity, GroundMark);
+    const { side, landsMs, source: owner } = world.require(entity, GroundMark);
     if (side !== 'mob' || world.require(entity, InZone).zoneId !== zoneId) return [];
-    return [{ entity, place: placedOf(world, entity), leftMs: landsMs - clock.nowMs }];
+    const place = placedOf(world, entity);
+    const crusts = crustsUnder(world, owner, place);
+    const strikes = (x: number, z: number) => strikesAt(place, crusts, x, z, graceM);
+    return [{ entity, strikes, leftMs: landsMs - clock.nowMs }];
   });
   const grid = navGridFor(content, zoneId);
   return players.every((player) => {
     const from = world.require(player, Position);
-    const hurts = hurtingGroundIn(ctx, zoneId, player);
-    const isIn = ({ place }: (typeof others)[number]) => insideMark(place, from.x, from.z, graceM);
+    const isIn = ({ strikes }: (typeof others)[number]) => strikes(from.x, from.z);
     const own = others.filter(({ entity }) => mayMeet(world, player, entity));
     const around = own.filter(isIn);
     const beside = own.filter((other) => !isIn(other));
     const leftMs = Math.min(warnMs, ...around.map((other) => other.leftMs));
-    const way = wayOut(mark, from, {
+    const isFree = (x: number, z: number) => !around.some(({ strikes }) => strikes(x, z));
+    const options = {
       // Another mark may land on whoever crosses it: only one he stands in already is walked through, in the time it has left.
-      walkable: (x, z) =>
-        isWalkable(grid, x, z) && !beside.some(({ place }) => insideMark(place, x, z, graceM)),
-      free: (x, z) => !hurts(x, z) && !around.some(({ place }) => insideMark(place, x, z, graceM)),
-      graceM,
+      walkable: (x: number, z: number) =>
+        isWalkable(grid, x, z) && !beside.some(({ strikes }) => strikes(x, z)),
       maxM: Math.min(
         rules.max_way_out_m,
         walkBeforeHitM(leftMs, rules, content.balance.movement.player_speed_mps),
       ),
-    });
-    return way !== null;
+    };
+    if (mark.shape.kind === 'flood') {
+      const crusts = [...crustsOf(world, source), ...clods];
+      return wayToCrust(crusts, from, { ...options, free: isFree }) !== null;
+    }
+    // V1: whoever has crusts gets a way he can see, onto one that still lies there when the mark lands.
+    const byThen = hurtingGroundBy(ctx, zoneId, player, clock.nowMs + warnMs);
+    const hurts = byThen ?? hurtingGroundIn(ctx, zoneId, player);
+    const free = (x: number, z: number) => !hurts(x, z) && isFree(x, z);
+    return wayOut(mark, from, { ...options, free, graceM: byThen ? 0 : graceM }) !== null;
   });
 }
 
@@ -141,22 +178,62 @@ export function marksAround({ world }: Pick<SimContext, 'world'>, entity: Entity
   const { x, z } = world.require(entity, Position);
   const zoneId = world.get(entity, InZone)?.zoneId;
   const side = sideOf(world, entity);
-  return world
-    .query(GroundMark, InZone)
-    .filter(
-      (mark) =>
-        world.require(mark, GroundMark).side !== side &&
-        world.require(mark, InZone).zoneId === zoneId &&
-        insideMark(placedOf(world, mark), x, z, 0) &&
-        mayMeet(world, entity, mark),
-    );
+  return world.query(GroundMark, InZone).filter((mark) => {
+    const laid = world.require(mark, GroundMark);
+    if (laid.side === side || world.require(mark, InZone).zoneId !== zoneId) return false;
+    const place = placedOf(world, mark);
+    const crusts = crustsUnder(world, laid.source, place);
+    return strikesAt(place, crusts, x, z, 0) && mayMeet(world, entity, mark);
+  });
 }
+
+/** V1: the floods `entity` stands in the reach of, on a crust or not: those that are announced and those that glow, ascending. */
+export function floodsAround(
+  { world, clock }: Pick<SimContext, 'world' | 'clock'>,
+  entity: EntityId,
+): EntityId[] {
+  const { x, z } = world.require(entity, Position);
+  const zoneId = world.get(entity, InZone)?.zoneId;
+  const side = sideOf(world, entity);
+  const isAround = (flood: EntityId, { shape }: { shape: MarkShape }): boolean => {
+    const { x: ox, z: oz } = world.require(flood, Position);
+    return (
+      world.require(flood, InZone).zoneId === zoneId &&
+      insideMark({ shape, x: ox, z: oz, heading: 0 }, x, z, 0) &&
+      mayMeet(world, entity, flood)
+    );
+  };
+  const announced = world.query(GroundMark, InZone).filter((mark) => {
+    const laid = world.require(mark, GroundMark);
+    return laid.glow !== undefined && laid.side !== side && isAround(mark, laid);
+  });
+  const glowing = world.query(HazardPatch, InZone).filter((patch) => {
+    const laid = world.require(patch, HazardPatch);
+    return laid.glow !== undefined && clock.nowMs < laid.untilMs && isAround(patch, laid);
+  });
+  return [...announced, ...glowing].sort((a, b) => a - b);
+}
+
+/** V1: does `entity` stand on a crust while a flood is announced or glows? Then nothing but an own step leads it away from there. */
+export function isOnIsland(ctx: SimContext, entity: EntityId): boolean {
+  if (floodsAround(ctx, entity).length === 0) return false;
+  const { x, z } = ctx.world.require(entity, Position);
+  const graceM = ctx.content.balance.marks?.grace_m ?? 0;
+  return crustsFor(ctx.world, entity).some((crust) => onCrust(crust, x, z, graceM));
+}
+
+/** Two moments of a flood that says how it glows: when the glow ends if it begins at `fromMs`, and what a crust carries of it. */
+const floodTimes = ({ s, carries_s }: FloodGlow, fromMs: number) => ({
+  glowEndsMs: fromMs + Math.round(s * 1000),
+  carriesMs: Math.round(carries_s * 1000),
+});
 
 /** Puts a mark on the ground (`isFairMark` was asked before); null when its caster stands in no zone. */
 export function layMark(ctx: SimContext, spec: MarkSpec): EntityId | null {
   const { world, clock } = ctx;
   const { source, skillId, shape, x, z, heading, warnMs, waitMs, leaves, pulses, limit, friends } =
     spec;
+  const { hardens, feet, glow, clods } = spec;
   const zoneId = world.get(source, InZone)?.zoneId;
   if (zoneId === undefined) return null;
   const mark = world.createEntity();
@@ -164,6 +241,7 @@ export function layMark(ctx: SimContext, spec: MarkSpec): EntityId | null {
   world.add(mark, InZone, { zoneId });
   const owners = world.get(source, Private);
   if (owners) world.add(mark, Private, owners);
+  const spot = hardens && crustSpotOf(spec, feet ?? spec);
   world.add(mark, GroundMark, {
     source,
     skillId,
@@ -177,8 +255,14 @@ export function layMark(ctx: SimContext, spec: MarkSpec): EntityId | null {
     ...(pulses ? { again: { left: pulses.count - 1, everyMs: pulses.everyMs } } : {}),
     ...(limit ? { limit } : {}),
     ...(friends === undefined ? {} : { friends }),
+    ...(hardens && spot ? { hardens: { ...hardens, ...spot } } : {}),
+    ...(glow ? { glow } : {}),
     spared: [],
   });
+  if (glow) {
+    const flood = floodTimes(glow, clock.nowMs + warnMs);
+    holdCrusts(ctx, { source, skillId, zoneId }, flood, clods);
+  }
   return mark;
 }
 
@@ -235,9 +319,10 @@ function friendsIn(
 }
 
 function remove(ctx: SimContext, mark: EntityId, result: MarkEnd, hit: EntityId[]): void {
-  const { source, skillId } = ctx.world.require(mark, GroundMark);
+  const { source, skillId, glow } = ctx.world.require(mark, GroundMark);
   ctx.bus.emit('marks.ended', { mark, source, skillId, result, hit });
   ctx.world.destroyEntity(mark);
+  if (glow && result === 'cancelled') releaseCrusts(ctx, source);
 }
 
 /** The cast was broken, or its caster is gone. */
@@ -247,13 +332,13 @@ export function cancelMark(ctx: SimContext, mark: EntityId): void {
 
 /**
  * The warning is over: whom the mark hits, ascending (`skills` deals the blow). Whoever could not act at some moment while it
- * was filling is spared. Lays the patch the mark leaves behind.
+ * was filling is spared. Lays the patch or the crust the mark leaves behind, and the glow of a flood.
  */
 export function landMark(ctx: SimContext, mark: EntityId): EntityId[] {
   const { world } = ctx;
   if (!world.exists(mark)) return [];
   const laid = world.require(mark, GroundMark);
-  const { source, skillId, side, leaves, spared, again, limit, friends } = laid;
+  const { source, skillId, side, leaves, spared, again, limit, friends, hardens, glow } = laid;
   const { zoneId } = world.require(mark, InZone);
   const place = placedOf(world, mark);
   const isSpared = (entity: EntityId) =>
@@ -280,6 +365,21 @@ export function landMark(ctx: SimContext, mark: EntityId): EntityId[] {
       source,
       skillId,
     });
+  }
+  if (glow) {
+    const flood = floodTimes(glow, ctx.clock.nowMs);
+    addPatch(ctx, {
+      ...{ ...place, zoneId, source, skillId, hazard: glow.hazard },
+      ms: flood.glowEndsMs - ctx.clock.nowMs,
+      glow: { hpPctPerS: glow.hp_pct_per_s, carriesMs: flood.carriesMs },
+    });
+    holdCrusts(ctx, { source, skillId, zoneId }, flood);
+  }
+  const { crusts } = ctx.content.balance.marks ?? {};
+  if (hardens && crusts) {
+    const { x, z, r, s, most } = hardens;
+    const crust = { ...{ x, z, r, zoneId, source, skillId }, ms: Math.round(s * 1000) };
+    layCrust(ctx, crust, most, crusts);
   }
   return hit;
 }
