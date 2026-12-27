@@ -46,6 +46,11 @@ export interface CharacterSnapshot {
 interface SaveSlot {
   /** Last version read (onAuth) or written by this room; the next save expects it. */
   version: number;
+  /**
+   * A write that expected this version ended with an error: it may have reached the database all the same (a timeout, a connection that broke after the
+   * commit), and then the row is one version ahead.
+   */
+  unanswered: boolean;
   /** Saves queued or running for the character. */
   pending: number;
   /** Tail of the per-character save queue: saves of one character never overlap. */
@@ -59,7 +64,8 @@ interface SaveSlot {
  * optimistic locking (`expectedVersion`). Saves of one character are serialised, so the version
  * written by one save is the version expected by the next one (leave right after an autosave, a
  * rejoin while the leave save is still running). The last save of a character (leave, shutdown)
- * that failed with an error is tried again (`SAVE_RETRY_DELAYS_MS`); a conflict is not. Never throws: conflicts and repository errors
+ * that failed with an error is tried again (`SAVE_RETRY_DELAYS_MS`); a conflict is not, unless it is our own earlier write whose answer
+ * was lost (`unanswered`). Never throws: conflicts and repository errors
  * are logged and counted in `characterSaves{trigger,result}`.
  */
 export class CharacterSaver {
@@ -80,12 +86,16 @@ export class CharacterSaver {
   track(characterId: string, loadedVersion: number): void {
     const slot = this.slots.get(characterId);
     if (slot) {
-      slot.version = Math.max(slot.version, loadedVersion);
+      if (loadedVersion > slot.version) {
+        slot.version = loadedVersion;
+        slot.unanswered = false;
+      }
       slot.released = false;
       return;
     }
     this.slots.set(characterId, {
       version: loadedVersion,
+      unanswered: false,
       pending: 0,
       chain: Promise.resolve(),
       released: false,
@@ -120,17 +130,18 @@ export class CharacterSaver {
     const current = slot;
     current.pending++;
     const run = async (): Promise<void> => {
-      let outcome = await this.write(characterId, current.version, snapshot, leftWorld);
+      let outcome = await this.write(characterId, current, snapshot, leftWorld);
       const isLast = trigger === 'leave' || trigger === 'shutdown';
       for (const delayMs of isLast ? this.retryDelaysMs : []) {
         if (outcome.ok || outcome.reason !== 'error') break;
         this.log.warn({ characterId, trigger, delayMs }, 'character save failed, trying again');
         await pause(delayMs);
-        outcome = await this.write(characterId, current.version, snapshot, leftWorld);
+        outcome = await this.write(characterId, current, snapshot, leftWorld);
       }
       this.metrics.characterSaves.inc({ trigger, result: resultLabel(outcome) });
       if (outcome.ok) {
         current.version = outcome.version;
+        current.unanswered = false;
         onStored?.();
         return;
       }
@@ -170,7 +181,27 @@ export class CharacterSaver {
     while (this.inFlight.size > 0) await Promise.allSettled([...this.inFlight]);
   }
 
+  /**
+   * One try. Nobody but this room writes the state of a character that is in it, and of several writes that expect one version only one gets through and
+   * adds one: a conflict after a write without an answer is that very write. Without a second look the character would never be saved again.
+   */
   private async write(
+    characterId: string,
+    slot: SaveSlot,
+    snapshot: CharacterSnapshot,
+    leftWorld: boolean,
+  ): ReturnType<CharacterSaver['writeAt']> {
+    let outcome = await this.writeAt(characterId, slot.version, snapshot, leftWorld);
+    if (!outcome.ok && outcome.reason === 'version_conflict' && slot.unanswered) {
+      slot.version++;
+      slot.unanswered = false;
+      outcome = await this.writeAt(characterId, slot.version, snapshot, leftWorld);
+    }
+    if (!outcome.ok && outcome.reason === 'error') slot.unanswered = true;
+    return outcome;
+  }
+
+  private async writeAt(
     characterId: string,
     expectedVersion: number,
     snapshot: CharacterSnapshot,

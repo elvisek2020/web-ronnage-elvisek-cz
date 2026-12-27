@@ -60,6 +60,40 @@ describe('CharacterSaver', () => {
     expect(characters.saves.map((s) => s.expectedVersion)).toEqual([1, 2]);
   });
 
+  it('goes on after a save that got through while its answer was lost, whichever save comes next', async () => {
+    for (const next of ['autosave', 'leave'] as const) {
+      const { characters, metrics, saver } = setup();
+      const record = characters.add({ version: 5 });
+      saver.track(record.id, record.version);
+      const saveState = characters.saveState.bind(characters);
+      characters.saveState = async (update) => {
+        await saveState(update);
+        throw new Error('Query read timeout');
+      };
+      await saver.save(record.id, at(1), 'autosave', false);
+      characters.saveState = saveState;
+      await expect(saver.save(record.id, at(2), next, false)).resolves.toBe(7);
+      await expect(saver.save(record.id, at(3), 'autosave', false)).resolves.toBe(8);
+      expect(characters.records.get(record.id)).toMatchObject({ x: 3, version: 8 });
+      expect(await counterValue(metrics.characterSaves, { result: 'conflict' })).toBe(0);
+    }
+  });
+
+  it('a version somebody else wrote stays a conflict, also after an answered error', async () => {
+    const { characters, saver } = setup();
+    const record = characters.add({ version: 5 });
+    saver.track(record.id, record.version);
+    characters.saveMode = 'throw';
+    await saver.save(record.id, at(1), 'autosave', false);
+    characters.saveMode = 'ok';
+    // Two ahead: more than one lost write of this room can explain.
+    characters.records.set(record.id, { ...record, version: 7 });
+    await saver.save(record.id, at(2), 'autosave', false);
+    await saver.save(record.id, at(3), 'autosave', false);
+    expect(characters.saves.map(({ expectedVersion }) => expectedVersion)).toEqual([5, 5, 6, 6]);
+    expect(characters.records.get(record.id)).toMatchObject({ x: record.x, version: 7 });
+  });
+
   it('counts conflicts and repository errors without rejecting', async () => {
     const { characters, metrics, saver } = setup();
     const record = characters.add();
