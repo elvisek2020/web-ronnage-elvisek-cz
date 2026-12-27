@@ -14,6 +14,8 @@ import type { PasswordHasher } from '../src/auth/password';
 import type { HallOfFameRepository } from '../src/fame/types';
 import type { CharacterRepository } from '../src/characters/types';
 import { createAccessTokenService } from '../src/auth/tokens';
+import { createGuestDoor } from '../src/guests/door';
+import type { GuestDoor } from '../src/guests/types';
 import type { ApiDeps, HttpRateLimits, RateLimitRule } from '../src/http/types';
 import {
   createRecordingMailer,
@@ -29,6 +31,7 @@ import {
   createMemoryBugReportRepository,
   createMemoryCharacterRepository,
   createMemoryEmailVerificationRepository,
+  createMemoryGuestRepository,
   createMemoryHallOfFameRepository,
   createMemoryPasswordResetRepository,
   createMemorySessionRepository,
@@ -37,6 +40,7 @@ import {
   type MemoryBugReportRepository,
   type MemoryCharacterRepository,
   type MemoryEmailVerificationRepository,
+  type MemoryGuestRepository,
   type MemoryPasswordResetRepository,
   type MemorySessionRepository,
 } from '../src/persistence';
@@ -196,6 +200,8 @@ export function withDelayedSaves(
       firstCharacterIdOfAccount: (accountId) => repository.firstCharacterIdOfAccount(accountId),
       softDelete: (accountId, characterId, decide) =>
         repository.softDelete(accountId, characterId, decide),
+      chooseName: (accountId, characterId, to, decide) =>
+        repository.chooseName(accountId, characterId, to, decide),
       saveState: async (update) => {
         await new Promise((resolve) => setTimeout(resolve, delayMs));
         try {
@@ -225,6 +231,7 @@ export const GENEROUS_RATE_LIMITS: HttpRateLimits = {
   settingsReadPerAccount: GENEROUS,
   settingsWritePerAccount: GENEROUS,
   hallOfFamePerAccount: GENEROUS,
+  guestPerIp: GENEROUS,
 };
 
 /** M4.1: public origin used in test verification links. */
@@ -238,7 +245,7 @@ export const testVerificationComposer: VerificationEmailComposer = (input) => ({
   kind: 'verify_email',
   to: input.to,
   subject: 'verify',
-  text: input.link,
+  text: input.character === undefined ? input.link : `${input.character} ${input.link}`,
   html: `<a href="${input.link}">verify</a>`,
   actionUrl: input.link,
 });
@@ -299,6 +306,9 @@ export interface ApiHarness {
   readonly bugReports: MemoryBugReportRepository;
   /** M4.16. */
   readonly accountSettings: MemoryAccountSettingsRepository;
+  /** G1. */
+  readonly guests: MemoryGuestRepository;
+  readonly door: GuestDoor;
 }
 
 export function createApiHarness(
@@ -314,6 +324,8 @@ export function createApiHarness(
     passwordReset?: Partial<ApiDeps['settings']['passwordReset']>;
     /** M4.9: content bundle (default `httpTestContent()`, one character per account). */
     content?: ContentBundle;
+    /** G1: GUESTS_PER_DAY and GUESTS_MAX; guests exist only with `content.guests`. */
+    guests?: { perDay?: number; max?: number };
     /** M4.19: default an empty wall. */
     hallOfFame?: HallOfFameRepository;
   } = {},
@@ -323,9 +335,21 @@ export function createApiHarness(
   const accounts = createMemoryAccountRepository({ now: clock.now });
   const sessions = createMemorySessionRepository({ now: clock.now });
   const settingsStore = createMemoryAccountSettingsStore();
-  const characters = createMemoryCharacterRepository({ now: clock.now, settings: settingsStore });
+  const characters = createMemoryCharacterRepository({
+    now: clock.now,
+    settings: settingsStore,
+    accounts,
+  });
   const accountSettings = createMemoryAccountSettingsRepository(characters, settingsStore);
   const emailVerifications = createMemoryEmailVerificationRepository(accounts, { now: clock.now });
+  const guests = createMemoryGuestRepository({
+    accounts,
+    characters,
+    sessions,
+    emailVerifications,
+  });
+  const content = overrides.content ?? httpTestContent();
+  const door = createGuestDoor({ content: content.guests, max: overrides.guests?.max ?? 20 });
   const mailer = createRecordingMailer();
   const passwordResets = createMemoryPasswordResetRepository(
     { accounts, sessions, emailVerifications },
@@ -337,7 +361,8 @@ export function createApiHarness(
     sessions,
     characters,
     tokens: createAccessTokenService({ secret: TEST_JWT_SECRET, ttlS: 900, now: clock.now }),
-    content: overrides.content ?? httpTestContent(),
+    content,
+    guests: { repository: guests, door, perDay: overrides.guests?.perDay ?? 200 },
     metrics,
     logger: pino({ level: 'silent' }),
     settings: {
@@ -386,6 +411,8 @@ export function createApiHarness(
     passwordResets,
     bugReports,
     accountSettings,
+    guests,
+    door,
   };
 }
 

@@ -113,6 +113,23 @@ describe('loadConfig', () => {
     });
   });
 
+  it('GUESTS_MAX and GUESTS_PER_DAY (G1): 10 and 200, 0 turns them off, nothing above the bounds', () => {
+    const guests = (over: Record<string, string>) => {
+      const { GUESTS_MAX, GUESTS_PER_DAY } = loadConfig(over);
+      return [GUESTS_MAX, GUESTS_PER_DAY];
+    };
+    expect(guests({})).toEqual([10, 200]);
+    expect(guests({ GUESTS_MAX: '0', GUESTS_PER_DAY: '0' })).toEqual([0, 0]);
+    expect(guests({ GUESTS_MAX: '50', GUESTS_PER_DAY: '5000' })).toEqual([50, 5000]);
+    for (const [name, value] of [
+      ['GUESTS_MAX', '51'],
+      ['GUESTS_MAX', '-1'],
+      ['GUESTS_PER_DAY', '5001'],
+      ['GUESTS_PER_DAY', 'many'],
+    ] as const)
+      expect(() => guests({ [name]: value }), `${name}=${value}`).toThrow(name);
+  });
+
   describe('HTTP_RATE_LIMIT_SCALE (M2)', () => {
     it('defaults to 1', () => {
       expect(loadConfig({}).HTTP_RATE_LIMIT_SCALE).toBe(1);

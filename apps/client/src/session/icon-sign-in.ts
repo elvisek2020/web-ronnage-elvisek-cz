@@ -4,7 +4,12 @@
  * reuse: the server ends the whole family (ADR 0005) and both are signed out. So the icon never uses the copy: until
  * somebody has signed in inside it, it asks for that once. A login starts a family of its own and Safari keeps its one.
  */
-import type { CredentialsRequest, SessionResponse } from '@ronnage/protocol';
+import type {
+  CredentialsRequest,
+  GuestRequest,
+  GuestResponse,
+  SessionResponse,
+} from '@ronnage/protocol';
 import { ApiClient, ApiError, type ApiClientOptions } from '../api';
 
 /** Only in the icon: its cookie comes from a login made there. The icon has a local storage of its own, empty at first. */
@@ -27,9 +32,20 @@ export class IconApiClient extends ApiClient {
 
   override async login(credentials: CredentialsRequest): Promise<SessionResponse> {
     const session = await super.login(credentials);
+    this.ownCookie();
+    return session;
+  }
+
+  /** G1: a guest of the icon has a cookie of its own like somebody who signed in, otherwise the next start would lose him. */
+  override async startGuest(guest: GuestRequest): Promise<GuestResponse> {
+    const session = await super.startGuest(guest);
+    this.ownCookie();
+    return session;
+  }
+
+  private ownCookie(): void {
     this.signedIn = true;
     this.storage.setItem(ICON_STORAGE_KEY, '1');
-    return session;
   }
 
   override refresh(): Promise<SessionResponse> {

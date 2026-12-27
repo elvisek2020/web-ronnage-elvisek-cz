@@ -91,6 +91,7 @@ import { ANSWERS_UI_I18N_KEYS } from './answers-ui-i18n-keys'; // R3
 import { DREAMS_I18N_KEYS } from './dreams-i18n-keys'; // V1
 import { DREAMS_UI_I18N_KEYS } from './dreams-ui-i18n-keys'; // V1
 import { BUCKLES_I18N_KEYS } from './buckles-i18n-keys'; // V3
+import { GUEST_I18N_KEYS } from './guest-i18n-keys'; // G1
 
 /**
  * Keys used directly by client UI code, not referenced from content. Keep in sync with
@@ -287,6 +288,8 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     // V3 (buckles-i18n-keys.ts).
     ...BUCKLES_I18N_KEYS,
     ...Object.values(BUCKLE_REJECT_REASONS).map((reason) => reason.i18nKey),
+    // G1 (guest-i18n-keys.ts).
+    ...GUEST_I18N_KEYS,
     ...SERVER_I18N_KEYS,
     ...Object.values(ERROR_CODES).map((error) => error.i18nKey),
     ...Object.values(HTTP_ERRORS).map((error) => error.i18nKey),

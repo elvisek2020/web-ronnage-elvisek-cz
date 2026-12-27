@@ -55,6 +55,8 @@ export interface ChatPanelOptions {
   openSettings: (viaPointer: boolean) => void;
   /** Collapse state (hide to the tab, peek while typing). */
   collapse: ChatCollapseModel;
+  /** G1: nobody writes here (a guest): his sentence instead of channel and input. */
+  silent?: boolean;
   /** Display text of the first `chat_toggle` key, null when unbound (button titles). */
   toggleKeyText: () => string | null;
 }
@@ -214,7 +216,21 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
   );
   const waiting = el('span', { className: 'chat__badge chat__waiting' });
   waiting.hidden = true;
-  const bar = el('div', { className: 'chat__bar' }, channel, input, waiting, gear);
+  const { silent = false } = options;
+  const bar = silent
+    ? el(
+        'div',
+        { className: 'chat__bar chat__bar--silent' },
+        // The folded chat of a smaller iPad cuts it: a finger that rests on it reads the whole sentence.
+        el('p', {
+          className: 'chat__silent',
+          text: t('ui.guest.chat'),
+          attrs: { title: t('chat.rejected.guest') },
+        }),
+        waiting,
+        gear,
+      )
+    : el('div', { className: 'chat__bar' }, channel, input, waiting, gear);
   /** Only under fingers: shows and hides the panel at the end of the line, with the count of unseen lines. */
   let fold: { button: HTMLButtonElement; badge: HTMLElement; word: HTMLElement } | null = null;
   const foldButton = () => {
@@ -665,7 +681,7 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
       return document.activeElement === input;
     },
     open(prefill = '', replace = false) {
-      if (input.disabled) return;
+      if (input.disabled || silent) return;
       if (prefill !== '' && (replace || input.value === '')) input.value = prefill;
       // A hidden panel shows while typing (a hidden input cannot take the focus).
       collapse.peek();

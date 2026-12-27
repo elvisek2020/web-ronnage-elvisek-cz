@@ -14,5 +14,5 @@ export const AudioFilePath = z
     new RegExp(
       `^(?:[a-z0-9]+(?:[_-][a-z0-9]+)*/)*[a-z0-9]+(?:[_-][a-z0-9]+)*\\.(?:${AUDIO_FILE_EXTENSIONS.join('|')})$`,
     ),
-    'must be a relative path like "music/title.ogg" (lower-case, no "..")',
+    'must be a relative path like "music/title.m4a" (lower-case, no "..")',
   );

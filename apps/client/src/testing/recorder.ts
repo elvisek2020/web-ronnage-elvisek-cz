@@ -587,7 +587,8 @@ export class ApiDouble {
 
   constructor(
     private readonly trace: Trace,
-    private readonly answers: Readonly<Record<string, unknown>>,
+    /** The usual answers; a scene may change one for good. */
+    readonly answers: Record<string, unknown>,
   ) {}
 
   readonly fetch = (input: string, init: RequestInit = {}): Promise<Response> => {

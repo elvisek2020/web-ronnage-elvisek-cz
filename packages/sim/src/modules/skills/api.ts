@@ -12,7 +12,7 @@ import { Player } from '../presence';
 import { Level } from '../progression';
 import { InZone, navGridFor, Position } from '../spatial';
 import { mobTemplateOf } from '../spawn';
-import { CombatStats, Dead, Faction, Health, Mana } from '../vitals';
+import { CombatStats, Dead, Faction, Health, Mana, Rising } from '../vitals';
 import { endApproach, startApproach } from './approach';
 import { areaAim, weakestFriend } from './area';
 import { Casting, SkillApproach, SkillCooldowns } from './components';
@@ -145,7 +145,7 @@ function resolveTarget(
   const other = world.get(targetId, Faction)?.id;
   if (skill.target === 'enemy') {
     if (targetId === caster || own === undefined || other === undefined || own === other) {
-      return SKILLS_ERRORS.invalid_target;
+      return world.has(targetId, Rising) ? SKILLS_ERRORS.not_risen : SKILLS_ERRORS.invalid_target;
     }
   } else if (own === undefined || own !== other || !world.has(targetId, Player)) {
     return SKILLS_ERRORS.invalid_target;

@@ -152,8 +152,8 @@ error:
   not_dead: Tvoje postava není mrtvá.
   # M4.1: e-mail verification.
   email_not_verified: Nejdřív potvrď svůj e-mail. Odkaz najdeš ve zprávě, kterou jsme ti poslali po registraci.
-  verification_token_invalid: Odkaz pro potvrzení je neplatný, nebo ho nahradil novější. Přihlas se a nech si poslat nový.
-  verification_token_expired: Platnost odkazu pro potvrzení vypršela. Přihlas se a nech si poslat nový.
+  verification_token_invalid: Odkaz pro potvrzení je neplatný, nebo ho nahradil novější. Vrať se do hry a nech si poslat nový.
+  verification_token_expired: Platnost odkazu pro potvrzení vypršela. Vrať se do hry a nech si poslat nový.
   appearance_invalid: Tenhle vzhled zvolit nejde. Vyber prosím jinou možnost.
   # P1: password reset (ADR 0018).
   reset_token_invalid: Odkaz pro obnovu hesla je neplatný, už byl použitý nebo ho nahradil novější. Nech si poslat nový.

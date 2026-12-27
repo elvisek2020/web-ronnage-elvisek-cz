@@ -34,7 +34,7 @@ export function mountHallOfFameRoutes(router: Router, deps: HallOfFameRouteDeps)
   const service = createHallOfFameService(deps);
   router.get(
     API_ROUTES.hallOfFame.slice(API_PATH_PREFIX.length),
-    requireBearer(deps.tokens, deps),
+    requireBearer(deps.tokens, { now: deps.now }),
     requireVerifiedEmail(deps.emailGate),
     rateLimit(
       deps.limiter,

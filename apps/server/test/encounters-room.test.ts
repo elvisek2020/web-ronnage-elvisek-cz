@@ -77,6 +77,22 @@ describe('a private fight in the room', () => {
     expect(blowsOn(b, mob)).toEqual([]);
   });
 
+  it('an attack and a skill before he has risen are told to wait, with reasons the protocol already had', async () => {
+    const { a } = await fight();
+    await t.step(2);
+    const mob = t.mob(TEST_GUARDIAN_ID);
+    t.say(a, 'attack', { entityId: mob, seq: 1 });
+    t.say(a, 'skill_use', { skillId: SKILL.strike, targetId: mob, seq: 2 });
+    await t.step(1);
+    const i18nKey = 'error.target_not_risen';
+    expect(all(a, 'combat_rejected')).toEqual([
+      { action: 'attack', reason: 'not_attackable', i18nKey },
+    ]);
+    expect(all(a, 'skill_rejected')).toEqual([
+      { skillId: SKILL.strike, reason: 'invalid_target', i18nKey, seq: 2 },
+    ]);
+  });
+
   it('a connection lost right after the start: the creature waits from the first step on', async () => {
     const { a } = await fight();
     await t.drop(a);

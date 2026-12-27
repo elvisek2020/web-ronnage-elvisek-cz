@@ -1,5 +1,6 @@
 export * from './formulas';
 export * from './character-name';
+export * from './guest-names'; // G1
 export * from './appearance';
 export * from './steering';
 export * from './steer-predictor';

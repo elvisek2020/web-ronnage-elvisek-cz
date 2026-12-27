@@ -78,6 +78,22 @@ function rejectedWith(outcome: ChatOutcome) {
 }
 
 describe('ChatService routing', () => {
+  it('G1: a whisper to somebody who cannot answer is refused, also when one of the two blocked the other', () => {
+    const { service } = setup();
+    const a = participant('Alda');
+    const guest = participant('HostTichýRys', { silent: true, blocks: new Set([a.accountId]) });
+    const { dir } = directory([a, guest], { [a.entity]: [guest] });
+    expect(rejectedWith(service.send(a, whisper('hosttichýrys', 'Jsi tu?'), dir))).toEqual({
+      reason: 'guest',
+      i18nKey: 'ui.guest.whisper',
+      params: { name: 'HostTichýRys' },
+    });
+    // He hears everybody else.
+    const b = participant('Bára');
+    const near = directory([b, guest], { [b.entity]: [guest] }).dir;
+    expect(delivered(service.send(b, say('Ahoj'), near)).recipients).toEqual([guest]);
+  });
+
   it('sends say to the nearby participants with the configured radius and echoes it', () => {
     const { service } = setup();
     const a = participant('Alda');

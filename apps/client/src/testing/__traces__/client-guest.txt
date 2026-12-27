@@ -1,0 +1,1336 @@
+=== from „Hrát“ into the world
+> the page is opened
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
+  world.setCameraFollowEnabled(true)
+  world.setRendering(false)
+  audio.setScreen("title")
+  http GET /api/meta
+  http POST /api/auth/refresh
+  world.setClassColors([{id:"class.trace",nameKey:"class.trace.name",descriptionKey:"class.trace.desc",color:"#aa7744",appearanceDefaults:{}}])
+  world.setRendering(false)
+  audio.setScreen("title")
+  http GET /api/meta
+  hud screen: screen screen--shell title
+  = windows: -; target: -
+> look at the title
+  reads: ui.title.wordmark ui.title.tagline ui.title.play ui.title.settings ui.title.about ui.title.hint_navigate_keys ui.title.hint_navigate ui.title.hint_confirm_keys ui.title.hint_confirm ui.title.hint_back_keys ui.title.hint_back ui.news.button
+  chosen: 
+  = windows: -; target: -
+> button [data-item="play"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("title")
+  hud screen: screen screen--shell title entry
+  = windows: -; target: -
+> look at the choice
+  reads: ui.title.wordmark ui.title.tagline ui.entry.title ui.entry.guest ui.entry.guest_note ui.entry.login ui.entry.register ui.lobby.back_to_title
+  = windows: -; target: -
+> key Escape
+  world.setRendering(false)
+  audio.setScreen("title")
+  http GET /api/meta
+  the key is taken
+  hud screen: screen screen--shell title
+  = windows: -; target: -
+> button [data-item="play"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("title")
+  hud screen: screen screen--shell title entry
+  = windows: -; target: -
+> button [data-item="guest"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_new")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744",worn:""})
+  hud screen: screen screen--lobby
+  = windows: -; target: -
+> look at the creation
+  reads: ui.guest.create_title ui.appearance.rotate_hint 1 ui.characters.class class.trace.name class.trace.desc ui.guest.create_text ui.guest.enter ui.lobby_create.back
+  = windows: -; target: -
+> key Escape
+  world.setRendering(false)
+  audio.setScreen("title")
+  figure.lobby.dispose()
+  the key is taken
+  hud screen: screen screen--shell title entry
+  = windows: -; target: -
+> button [data-item="guest"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_new")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744",worn:""})
+  hud screen: screen screen--lobby
+  = windows: -; target: -
+> button [data-testid="lobby-create-submit"]
+  audio.ui("click")
+  http POST /api/auth/refresh
+  http POST /api/guest {classId:"class.trace"}
+  http GET /api/settings
+  world.setRendering(true)
+  audio.setScreen("world")
+  figure.lobby.dispose()
+  world.clearPlayers()
+  world.setChatBubbles(true)
+  world.setLootClick(fn)
+  world.setQuestSpot(fn)
+  chests.setRules(rules)
+  totems.setRules(rules)
+  world.setOwnHeadHidden(false)
+  world.cover()
+  world.setHome(40, 40)
+  world.setZoneScene(<map.trace>, <grid 400x400>)
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.setCameraFollow(null)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  world.setLabelOccluders([])
+  world.setViewShift({x:0,y:0}, false)
+  hud screen: screen screen--world
+  hud loading: entry
+  hud status: ui.connected HostTichýRys
+  = windows: -; target: -
+> server: welcome and self
+  world.placeZone(<zone.trace>)
+  world.setPlayerSpeed(5)
+  world.setTickRate(10)
+  audio.setZone(<zone.trace>, null)
+  world.setDiscoveredWaystoneIds({})
+  world.setUsing(false)
+  objects.setActive(null, null)
+  send set_look {"hideHead":false}
+  world.setSelf(7)
+  world.setViewerLevel(1, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  world.setDiscoveredWaystoneIds({"far","near"})
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  world.upsert player 7 {id:7,name:"Trace",classId:"class.trace",x:30,z:40,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:0}
+  audio.setSelfPosition(30, 40)
+  world.upsert mob 21 {id:21,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:32,z:40,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert mob 22 {id:22,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:60,z:60,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:7,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert player 8 {id:8,name:"Player8",classId:"class.trace",x:34,z:44,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:21}
+  world.upsert drop 31 {id:31,itemId:"item.pelt",nameKey:"item.pelt.name",rarity:"common",qty:1,x:80,z:60,ownerId:7,isProtected:true,expiring:false}
+  world.setCollisionGrid(<grid 400x400>)
+  world.setZoneScene(<map.trace>, <grid 400x400>)
+  audio.setZone(<zone.trace>, <map.trace>)
+  hud tracker: ui.quests.title J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  hud status: ui.connected HostTichýRys ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: ui.run.running
+  = windows: -; target: -
+> the picture is complete
+  hud area: area.trace.town ui.nav.area_safe
+  = windows: -; target: -
+> look at the chat
+  reads: ui.chat.tab_all ui.chat.tab_say ui.chat.tab_zone ui.chat.tab_whisper ui.chat.tab_system ui.chat.tab_journal ui.guest.chat
+  chosen: ui.chat.tab_all
+  = windows: -; target: -
+> key Enter (which would open the chat)
+  = windows: -; target: -
+> server system_msg {"i18nKey":"system.welcome"}
+  = windows: -; target: -
+> the character stands at the totem
+  world.upsert player 7 {x:39,z:21.5}
+  audio.setSelfPosition(39, 21.5)
+  key in the world: totem 0
+  = windows: -; target: -
+> key KeyF
+  people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
+  totems.setPlatesHidden(true)
+  world.setViewShift({x:0,y:260}, false)
+  audio.ui("menu_open")
+  world.lookAt({index:0,x:40,z:20})
+  the key is taken
+  key in the world: -
+  hud scrim: is-on
+  hud chat: chat--covered
+  hud room left of a window: 240px raised
+  = windows: fame; target: -
+> look at the hall of fame
+  reads: ui.fame.title ui.fame.intro ui.fame.tab_level ui.fame.tab_quests ui.fame.tab_discoveries ui.guest.fame
+  chosen: ui.fame.tab_level
+  = windows: fame; target: -
+> key Escape
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  key in the world: totem 0
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 240px
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+> look at the game menu
+  reads: ui.menu.title ui.menu.resume ui.menu.settings ui.guest.register ui.menu.leave
+  = windows: menu; target: -
+> „Opustit svět“
+  audio.ui("click")
+  world.leave()
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  people.setMarker("npc.reeve", "none")
+  people.setMarker("npc.smith", "none")
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  totems.setRules(null)
+  chests.setRules(null)
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  world.setLootClick(null)
+  world.clearLoot()
+  world.clearPlayers()
+  world.clearPlayers()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  room1 leave consented=true
+  audio.ui("menu_close")
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  http PUT /api/settings tracking, fog
+  http GET /api/auth/me
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(HostTichýRys)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  http PUT /api/settings tracking, fog
+  hud screen: screen screen--lobby
+  hud loading: -
+  hud area: -
+  hud tracker: -
+  hud status: -
+  hud run: -
+  hud room left of a window: -
+  = windows: -; target: -
+> look at his lobby
+  reads: ui.lobby.title ui.appearance.rotate_hint HostTichýRys ui.lobby_card.meta(class.trace.name,5) ui.guest.lobby_note ui.guest.register HostTichýRys ui.lobby_card.meta(class.trace.name,5) ui.characters.enter ui.lobby.back_to_title
+  chosen: HostTichýRys ui.lobby_card.meta(class.trace.name,5)
+  = windows: -; target: -
+> button [data-testid="lobby-title"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("title")
+  http GET /api/meta
+  figure.lobby.dispose()
+  http GET /api/auth/me
+  hud screen: screen screen--shell title
+  = windows: -; target: -
+> look at the title
+  reads: ui.title.wordmark ui.title.tagline ui.title.continue ui.guest.register ui.title.settings ui.title.about ui.title.logout ui.title.hint_navigate_keys ui.title.hint_navigate ui.title.hint_confirm_keys ui.title.hint_confirm ui.title.hint_back_keys ui.title.hint_back ui.guest.playing_as(HostTichýRys) ui.news.button
+  chosen: 
+  = windows: -; target: -
+
+=== the door closes while he chooses his looks
+> button [data-item="guest"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_new")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744",worn:""})
+  hud screen: screen screen--lobby
+  = windows: -; target: -
+> button [data-testid="lobby-create-submit"]
+  audio.ui("click")
+  http POST /api/auth/refresh
+  http POST /api/guest {classId:"class.trace"}
+  = windows: -; target: -
+> look at what he reads
+  reads: ui.guest.create_text ui.entry.closed ui.guest.enter
+  = windows: -; target: -
+> button [data-testid="lobby-back"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("title")
+  figure.lobby.dispose()
+  hud screen: screen screen--shell title entry
+  = windows: -; target: -
+> look at the choice
+  reads: ui.title.wordmark ui.title.tagline ui.entry.title ui.entry.closed ui.entry.login ui.entry.register ui.lobby.back_to_title
+  = windows: -; target: -
+> button [data-item="register"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("title")
+  hud screen: screen screen--center screen--shell
+  = windows: -; target: -
+> look at the form
+  reads: ui.title.wordmark ui.auth.subtitle ui.auth.tab_login ui.auth.tab_register ui.auth.email ui.auth.password ui.auth.password_hint(10) ui.auth.password_confirm ui.auth.submit_register ui.auth.register_notice ui.lobby.back_to_title
+  chosen: ui.auth.tab_register
+  = windows: -; target: -
+
+=== the staff keeps the door closed
+> look at the choice
+  reads: ui.title.wordmark ui.title.tagline ui.entry.title ui.entry.closed ui.entry.login ui.entry.register ui.lobby.back_to_title
+  = windows: -; target: -
+> button [data-item="login"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("title")
+  hud screen: screen screen--center screen--shell
+  = windows: -; target: -
+> look at the form
+  reads: ui.title.wordmark ui.auth.subtitle ui.auth.tab_login ui.auth.tab_register ui.auth.email ui.auth.password ui.auth.submit_login ui.reset.forgot_link ui.lobby.back_to_title
+  chosen: ui.auth.tab_login
+  = windows: -; target: -
+
+=== enough guests for today, then the server is away
+> button [data-item="guest"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_new")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744",worn:""})
+  hud screen: screen screen--lobby
+  = windows: -; target: -
+> button [data-testid="lobby-create-submit"]
+  audio.ui("click")
+  http POST /api/auth/refresh
+  http POST /api/guest {classId:"class.trace"}
+  = windows: -; target: -
+> look at what he reads
+  reads: ui.guest.create_text error.guest_limit ui.guest.enter
+  = windows: -; target: -
+> button [data-testid="lobby-create-submit"]
+  audio.ui("click")
+  http POST /api/auth/refresh
+  http POST /api/guest {classId:"class.trace"}
+  = windows: -; target: -
+> look at what he reads
+  reads: ui.guest.create_text error.server_unavailable ui.guest.enter
+  = windows: -; target: -
+> button [data-testid="lobby-create-submit"]
+  audio.ui("click")
+  http POST /api/auth/refresh
+  = windows: -; target: -
+> look at what he reads
+  reads: ui.guest.create_text error.server_unavailable ui.guest.enter
+  = windows: -; target: -
+
+=== his address had its guests for today: no word of too many attempts
+> button [data-item="guest"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_new")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744",worn:""})
+  hud screen: screen screen--lobby
+  = windows: -; target: -
+> button [data-testid="lobby-create-submit"]
+  audio.ui("click")
+  http POST /api/auth/refresh
+  http POST /api/guest {classId:"class.trace"}
+  = windows: -; target: -
+> look at what he reads
+  reads: ui.guest.create_text error.guest_limit ui.guest.enter
+  = windows: -; target: -
+
+=== another tab signed in meanwhile: no guest is made
+> button [data-item="guest"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_new")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744",worn:""})
+  hud screen: screen screen--lobby
+  = windows: -; target: -
+> button [data-testid="lobby-create-submit"]
+  audio.ui("click")
+  http POST /api/auth/refresh
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  figure.lobby.dispose()
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(Trace)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  = windows: -; target: -
+> look at the lobby of the player
+  reads: ui.lobby.title ui.lobby.slots(1,3) ui.appearance.rotate_hint Trace ui.lobby_card.meta(class.trace.name,5) ui.character_delete.action ui.lobby.new_character ui.lobby_card.free_slots(2) Trace ui.lobby_card.meta(class.trace.name,5) ui.characters.enter ui.lobby.back_to_title
+  chosen: Trace ui.lobby_card.meta(class.trace.name,5)
+  = windows: -; target: -
+
+=== an account, from the game menu to the own name
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  = windows: menu; target: -
+> „ui.guest.register“
+  audio.ui("click")
+  world.leave()
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  people.setMarker("npc.reeve", "none")
+  people.setMarker("npc.smith", "none")
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  totems.setRules(null)
+  chests.setRules(null)
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  world.setLootClick(null)
+  world.clearLoot()
+  world.clearPlayers()
+  world.clearPlayers()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  room1 leave consented=true
+  audio.ui("menu_close")
+  world.setRendering(false)
+  audio.setScreen("title")
+  http PUT /api/settings tracking, fog
+  http GET /api/auth/me
+  world.setRendering(false)
+  audio.setScreen("title")
+  hud screen: screen screen--center screen--shell
+  hud loading: -
+  hud area: -
+  hud tracker: -
+  hud status: -
+  hud run: -
+  = windows: -; target: -
+> look at the form
+  reads: ui.title.wordmark ui.auth.subtitle ui.auth.tab_login ui.auth.tab_register ui.guest.register_note(HostTichýRys) ui.auth.email ui.auth.password ui.auth.password_hint(10) ui.auth.password_confirm ui.auth.submit_register ui.auth.register_notice ui.lobby.back_to_title
+  chosen: ui.auth.tab_register
+  = windows: -; target: -
+> an address that has an account
+  = windows: -; target: -
+> button #auth-form [type="submit"]
+  audio.ui("click")
+  http POST /api/guest/account {email:"stary@example.test",password:"dlouhe-heslo-1"}
+  hud message: error.email_taken
+  = windows: -; target: -
+> button .auth__taken
+  audio.ui("click")
+  hud message: -
+  = windows: -; target: -
+> look at the form
+  reads: ui.title.wordmark ui.auth.subtitle ui.auth.tab_login ui.auth.tab_register ui.auth.email ui.auth.password ui.auth.submit_login ui.reset.forgot_link ui.lobby.back_to_title
+  chosen: ui.auth.tab_login
+  = windows: -; target: -
+> a password
+  = windows: -; target: -
+> button #auth-form [type="submit"]
+  audio.ui("click")
+  http GET /api/characters
+  = windows: panel ui.guest.login_title; target: -
+> look at the question
+  reads: ui.guest.login_title ui.guest.login_text(HostTichýRys,5) ui.guest.login_cancel ui.guest.login_confirm
+  = windows: panel ui.guest.login_title; target: -
+> key Escape (he stays)
+  the key is taken
+  = windows: -; target: -
+> button #auth-form [type="submit"]
+  audio.ui("click")
+  http GET /api/characters
+  = windows: panel ui.guest.login_title; target: -
+> button [data-testid="guest-login-confirm"]
+  audio.ui("click")
+  http POST /api/auth/login {email:"stary@example.test",password:"spatne-heslo"}
+  hud message: error.invalid_credentials
+  = windows: -; target: -
+> „Registrace“
+  audio.ui("click")
+  hud message: -
+  = windows: -; target: -
+> another address
+  = windows: -; target: -
+> button #auth-form [type="submit"]
+  audio.ui("click")
+  http POST /api/guest/account {email:"novy@example.test",password:"dlouhe-heslo-1"}
+  world.setRendering(false)
+  audio.setScreen("title")
+  = windows: -; target: -
+> look at the link is on its way
+  reads: ui.title.wordmark ui.guest.verify_title ui.guest.verify_text(novy@example.test) ui.verify.validity_hours(24) ui.verify.spam_hint ui.guest.verify_play ui.verify.check ui.verify.resend_cooldown(60) ui.guest.verify_change
+  = windows: -; target: -
+> button .verify__check
+  audio.ui("click")
+  http GET /api/auth/me
+  hud message: ui.verify.not_yet
+  = windows: -; target: -
+> 60000 ms pass
+  = windows: -; target: -
+> „Poslat znovu“
+  audio.ui("click")
+  http POST /api/auth/resend-verification
+  hud message: ui.verify.resent
+  = windows: -; target: -
+> „Hrát dál jako host“
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  http GET /api/auth/me
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(HostTichýRys)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  http PUT /api/settings tracking, fog
+  hud screen: screen screen--lobby
+  hud message: -
+  = windows: -; target: -
+> button [data-testid="lobby-register"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("title")
+  figure.lobby.dispose()
+  http GET /api/auth/me
+  world.setRendering(false)
+  audio.setScreen("title")
+  hud screen: screen screen--center screen--shell
+  = windows: -; target: -
+> look at the minute goes on
+  reads: ui.guest.verify_play ui.verify.check ui.verify.resend_cooldown(60) ui.guest.verify_change
+  = windows: -; target: -
+> 60000 ms pass
+  = windows: -; target: -
+> „Změnit e-mail“
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("title")
+  = windows: -; target: -
+> look at the form
+  reads: ui.title.wordmark ui.auth.subtitle ui.auth.tab_login ui.auth.tab_register ui.guest.register_note(HostTichýRys) ui.auth.email ui.auth.password ui.auth.password_hint(10) ui.auth.password_confirm ui.auth.submit_register ui.auth.register_notice ui.lobby.back_to_title
+  chosen: ui.auth.tab_register
+  = windows: -; target: -
+> another address: less than a minute
+  = windows: -; target: -
+> button #auth-form [type="submit"]
+  audio.ui("click")
+  http POST /api/guest/account {email:"novejsi@example.test",password:"dlouhe-heslo-1"}
+  hud message: ui.guest.mail_wait(42,42)
+  = windows: -; target: -
+> another address: almost a day
+  = windows: -; target: -
+> button #auth-form [type="submit"]
+  audio.ui("click")
+  http POST /api/guest/account {email:"novejsi@example.test",password:"dlouhe-heslo-1"}
+  hud message: ui.guest.mail_limit(23)
+  = windows: -; target: -
+> button .auth__home
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("title")
+  http GET /api/meta
+  http GET /api/auth/me
+  hud screen: screen screen--shell title
+  hud message: -
+  = windows: -; target: -
+> button [data-item="register"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("title")
+  http GET /api/auth/me
+  world.setRendering(false)
+  audio.setScreen("title")
+  hud screen: screen screen--center screen--shell
+  = windows: -; target: -
+> 60000 ms pass
+  = windows: -; target: -
+> the link ran out
+  audio.ui("click")
+  http POST /api/auth/resend-verification
+  world.setRendering(false)
+  audio.setScreen("title")
+  hud message: ui.guest.link_expired
+  = windows: -; target: -
+> look at the form
+  reads: ui.title.wordmark ui.auth.subtitle ui.auth.tab_login ui.auth.tab_register ui.guest.register_note(HostTichýRys) ui.auth.email ui.auth.password ui.auth.password_hint(10) ui.auth.password_confirm ui.guest.link_expired ui.auth.submit_register ui.auth.register_notice ui.lobby.back_to_title
+  chosen: ui.auth.tab_register
+  = windows: -; target: -
+> button .auth__home
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("title")
+  http GET /api/meta
+  http GET /api/auth/me
+  hud screen: screen screen--shell title
+  hud message: -
+  = windows: -; target: -
+> button [data-item="register"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("title")
+  http GET /api/auth/me
+  world.setRendering(false)
+  audio.setScreen("title")
+  hud screen: screen screen--center screen--shell
+  = windows: -; target: -
+> button .verify__check
+  audio.ui("click")
+  http GET /api/auth/me
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(HostTichýRys)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  http PUT /api/settings tracking, fog
+  hud screen: screen screen--lobby
+  = windows: -; target: -
+> look at the lobby of a player
+  reads: ui.lobby.title ui.lobby.slots(1,3) ui.appearance.rotate_hint HostTichýRys ui.lobby_card.meta(class.trace.name,5) ui.character_delete.action ui.lobby.new_character ui.lobby_card.free_slots(2) HostTichýRys ui.lobby_card.meta(class.trace.name,5) ui.characters.enter ui.lobby.back_to_title
+  chosen: HostTichýRys ui.lobby_card.meta(class.trace.name,5)
+  = windows: -; target: -
+> button [data-testid="lobby-enter"]
+  audio.ui("click")
+  = windows: panel ui.guest.name_title; target: -
+> look at the name
+  reads: ui.guest.name_title ui.guest.name_text(HostTichýRys) ui.characters.name ui.characters.name_hint(3,16) ui.guest.login_cancel ui.guest.name_save
+  = windows: panel ui.guest.name_title; target: -
+> too short
+  hud message: error.character_name_invalid(3,16)
+  = windows: panel ui.guest.name_title; target: -
+> button [data-testid="name-save"]
+  audio.ui("click")
+  = windows: panel ui.guest.name_title; target: -
+> a good one
+  hud message: -
+  = windows: panel ui.guest.name_title; target: -
+> button [data-testid="name-save"]
+  audio.ui("click")
+  http POST /api/characters/00000000-0000-4000-8000-0000000000c1/name {name:"Lada"}
+  = windows: panel ui.guest.name_title; target: -
+> look at he still stands in the world
+  reads: ui.guest.name_title ui.guest.name_text(HostTichýRys) ui.characters.name ui.guest.name_waiting ui.guest.login_cancel ui.guest.name_save
+  = windows: panel ui.guest.name_title; target: -
+> 56000 ms pass
+  http POST /api/characters/00000000-0000-4000-8000-0000000000c1/name {name:"Lada"}
+  http POST /api/characters/00000000-0000-4000-8000-0000000000c1/name {name:"Lada"}
+  http POST /api/characters/00000000-0000-4000-8000-0000000000c1/name {name:"Lada"}
+  http POST /api/characters/00000000-0000-4000-8000-0000000000c1/name {name:"Lada"}
+  http POST /api/characters/00000000-0000-4000-8000-0000000000c1/name {name:"Lada"}
+  http POST /api/characters/00000000-0000-4000-8000-0000000000c1/name {name:"Lada"}
+  http POST /api/characters/00000000-0000-4000-8000-0000000000c1/name {name:"Lada"}
+  hud message: ui.guest.turned
+  = windows: panel ui.guest.name_title; target: -
+> look at he still does
+  reads: ui.guest.name_title ui.guest.name_text(HostTichýRys) ui.characters.name ui.guest.name_waiting ui.guest.login_cancel ui.guest.name_save
+  = windows: panel ui.guest.name_title; target: -
+> 8000 ms pass
+  http POST /api/characters/00000000-0000-4000-8000-0000000000c1/name {name:"Lada"}
+  hud message: error.character_name_taken | ui.guest.turned
+  = windows: panel ui.guest.name_title; target: -
+> look at taken
+  reads: ui.guest.name_title ui.guest.name_text(HostTichýRys) ui.characters.name error.character_name_taken ui.guest.login_cancel ui.guest.name_save
+  = windows: panel ui.guest.name_title; target: -
+> button [data-testid="name-save"]
+  audio.ui("click")
+  http POST /api/characters/00000000-0000-4000-8000-0000000000c1/name {name:"Lada"}
+  world.setRendering(true)
+  audio.setScreen("world")
+  figure.lobby.dispose()
+  world.clearPlayers()
+  world.setChatBubbles(true)
+  world.setLootClick(fn)
+  world.setQuestSpot(fn)
+  chests.setRules(rules)
+  totems.setRules(rules)
+  world.setOwnHeadHidden(false)
+  world.cover()
+  world.setHome(40, 40)
+  world.setZoneScene(<map.trace>, <grid 400x400>)
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud screen: screen screen--world
+  hud message: -
+  hud loading: entry
+  hud status: ui.connected Lada
+  = windows: -; target: -
+> server: welcome and self
+  world.placeZone(<zone.trace>)
+  world.setPlayerSpeed(5)
+  world.setTickRate(10)
+  audio.setZone(<zone.trace>, null)
+  world.setDiscoveredWaystoneIds({})
+  world.setUsing(false)
+  objects.setActive(null, null)
+  send set_look {"hideHead":false}
+  world.setSelf(7)
+  world.setViewerLevel(1, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  world.setDiscoveredWaystoneIds({"far","near"})
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  world.upsert player 7 {id:7,name:"Trace",classId:"class.trace",x:30,z:40,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:0}
+  audio.setSelfPosition(30, 40)
+  world.upsert mob 21 {id:21,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:32,z:40,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert mob 22 {id:22,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:60,z:60,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:7,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert player 8 {id:8,name:"Player8",classId:"class.trace",x:34,z:44,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:21}
+  world.upsert drop 31 {id:31,itemId:"item.pelt",nameKey:"item.pelt.name",rarity:"common",qty:1,x:80,z:60,ownerId:7,isProtected:true,expiring:false}
+  world.setCollisionGrid(<grid 400x400>)
+  world.setZoneScene(<map.trace>, <grid 400x400>)
+  audio.setZone(<zone.trace>, <map.trace>)
+  hud tracker: ui.quests.title J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  hud status: ui.connected Lada ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: ui.run.running
+  = windows: -; target: -
+> the picture is complete
+  hud area: area.trace.town ui.nav.area_safe
+  = windows: -; target: -
+> look at the chat
+  reads: ui.chat.channel_say
+  = windows: -; target: -
+
+=== the link was opened elsewhere while he played
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  = windows: menu; target: -
+> „ui.menu.leave“
+  audio.ui("click")
+  world.leave()
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  people.setMarker("npc.reeve", "none")
+  people.setMarker("npc.smith", "none")
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  totems.setRules(null)
+  chests.setRules(null)
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  world.setLootClick(null)
+  world.clearLoot()
+  world.clearPlayers()
+  world.clearPlayers()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  room1 leave consented=true
+  audio.ui("menu_close")
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  http PUT /api/settings tracking, fog
+  http GET /api/auth/me
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(HostTichýRys)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  http PUT /api/settings tracking, fog
+  hud screen: screen screen--lobby
+  hud loading: -
+  hud area: -
+  hud tracker: -
+  hud status: -
+  hud run: -
+  = windows: -; target: -
+> look at the lobby
+  reads: ui.lobby.title ui.lobby.slots(1,3) ui.appearance.rotate_hint HostTichýRys ui.lobby_card.meta(class.trace.name,5) ui.character_delete.action ui.lobby.new_character ui.lobby_card.free_slots(2) HostTichýRys ui.lobby_card.meta(class.trace.name,5) ui.characters.enter ui.lobby.back_to_title
+  chosen: HostTichýRys ui.lobby_card.meta(class.trace.name,5)
+  = windows: -; target: -
+> button [data-testid="lobby-enter"]
+  audio.ui("click")
+  = windows: panel ui.guest.name_title; target: -
+> named in another tab
+  = windows: panel ui.guest.name_title; target: -
+> button [data-testid="name-save"]
+  audio.ui("click")
+  http POST /api/characters/00000000-0000-4000-8000-0000000000c1/name {name:"Lada"}
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  figure.lobby.dispose()
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(HostTichýRys)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  http PUT /api/settings tracking, fog
+  = windows: -; target: -
+
+=== a login leaves the guest behind
+> button [data-testid="lobby-register"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("title")
+  figure.lobby.dispose()
+  http GET /api/auth/me
+  world.setRendering(false)
+  audio.setScreen("title")
+  hud screen: screen screen--center screen--shell
+  = windows: -; target: -
+> „Přihlášení“
+  audio.ui("click")
+  = windows: -; target: -
+> the account from before
+  = windows: -; target: -
+> button #auth-form [type="submit"]
+  audio.ui("click")
+  http GET /api/characters
+  = windows: panel ui.guest.login_title; target: -
+> button [data-testid="guest-login-confirm"]
+  audio.ui("click")
+  http POST /api/auth/login {email:"stary@example.test",password:"dlouhe-heslo-1"}
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(Trace)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  hud screen: screen screen--lobby
+  = windows: -; target: -
+
+=== a login in a tab from before the guest: he is asked first
+> button [data-item="login"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("title")
+  hud screen: screen screen--center screen--shell
+  = windows: -; target: -
+> the account from before
+  = windows: -; target: -
+> button #auth-form [type="submit"]
+  audio.ui("click")
+  http POST /api/auth/refresh
+  http GET /api/characters
+  = windows: panel ui.guest.login_title; target: -
+> look at the question
+  reads: ui.guest.login_title ui.guest.login_text(HostTichýRys,5) ui.guest.login_cancel ui.guest.login_confirm
+  = windows: panel ui.guest.login_title; target: -
+> key Escape (he stays)
+  the key is taken
+  = windows: -; target: -
+> „Registrace“
+  audio.ui("click")
+  = windows: -; target: -
+> look at the form knows of him by now
+  reads: ui.title.wordmark ui.auth.subtitle ui.auth.tab_login ui.auth.tab_register ui.guest.register_note(HostTichýRys) ui.auth.email ui.auth.password ui.auth.password_hint(10) ui.auth.password_confirm ui.auth.submit_register ui.auth.register_notice ui.lobby.back_to_title
+  chosen: ui.auth.tab_register
+  = windows: -; target: -
+> a short password
+  = windows: -; target: -
+> button #auth-form [type="submit"]
+  audio.ui("click")
+  hud message: error.password_too_short(10)
+  = windows: -; target: -
+> a longer one
+  hud message: -
+  = windows: -; target: -
+> button .auth__home
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("title")
+  http GET /api/meta
+  http GET /api/auth/me
+  hud screen: screen screen--shell title
+  = windows: -; target: -
+> look at the title
+  reads: ui.title.wordmark ui.title.tagline ui.title.continue ui.guest.register ui.title.settings ui.title.about ui.title.logout ui.title.hint_navigate_keys ui.title.hint_navigate ui.title.hint_confirm_keys ui.title.hint_confirm ui.title.hint_back_keys ui.title.hint_back ui.guest.playing_as(HostTichýRys) ui.news.button
+  chosen: 
+  = windows: -; target: -
+
+=== a registration in a tab from before the guest is his
+> button [data-item="register"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("title")
+  hud screen: screen screen--center screen--shell
+  = windows: -; target: -
+> a new address
+  = windows: -; target: -
+> button #auth-form [type="submit"]
+  audio.ui("click")
+  http POST /api/auth/refresh
+  http POST /api/guest/account {email:"novy@example.test",password:"dlouhe-heslo-1"}
+  world.setRendering(false)
+  audio.setScreen("title")
+  = windows: -; target: -
+> look at the link is on its way
+  reads: ui.title.wordmark ui.guest.verify_title ui.guest.verify_text(novy@example.test) ui.verify.validity_hours(24) ui.verify.spam_hint ui.guest.verify_play ui.verify.check ui.verify.resend_cooldown(60) ui.guest.verify_change
+  = windows: -; target: -
+
+=== an account of a player; nobody began elsewhere
+> button [data-item="register"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("title")
+  hud screen: screen screen--center screen--shell
+  = windows: -; target: -
+> a new address
+  = windows: -; target: -
+> button #auth-form [type="submit"]
+  audio.ui("click")
+  http POST /api/auth/refresh
+  http POST /api/auth/register {email:"novy@example.test",password:"dlouhe-heslo-1"}
+  hud message: error.email_taken
+  = windows: -; target: -
+
+=== no place, the door, and fifteen minutes on one spot
+> button [data-testid="lobby-enter"]
+  audio.ui("click")
+  world.setRendering(true)
+  audio.setScreen("world")
+  figure.lobby.dispose()
+  world.clearPlayers()
+  world.setChatBubbles(true)
+  world.setLootClick(fn)
+  world.setQuestSpot(fn)
+  chests.setRules(rules)
+  totems.setRules(rules)
+  world.setOwnHeadHidden(false)
+  world.cover()
+  world.setHome(40, 40)
+  world.setZoneScene(<map.trace>, <grid 400x400>)
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","contentHash":"content"}
+  world.leave()
+  world.setCameraFollow(null)
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  totems.setRules(null)
+  chests.setRules(null)
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  world.setLootClick(null)
+  world.clearLoot()
+  world.clearPlayers()
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  http GET /api/auth/me
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(HostTichýRys)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  hud message: error.guest_full
+  = windows: -; target: -
+> button [data-testid="lobby-enter"]
+  audio.ui("click")
+  world.setRendering(true)
+  audio.setScreen("world")
+  figure.lobby.dispose()
+  world.clearPlayers()
+  world.setChatBubbles(true)
+  world.setLootClick(fn)
+  world.setQuestSpot(fn)
+  chests.setRules(rules)
+  totems.setRules(rules)
+  world.setOwnHeadHidden(false)
+  world.cover()
+  world.setHome(40, 40)
+  world.setZoneScene(<map.trace>, <grid 400x400>)
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","contentHash":"content"}
+  world.leave()
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  totems.setRules(null)
+  chests.setRules(null)
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  world.setLootClick(null)
+  world.clearLoot()
+  world.clearPlayers()
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  http GET /api/auth/me
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(HostTichýRys)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  hud message: error.guest_closed
+  = windows: -; target: -
+> button [data-testid="lobby-enter"]
+  audio.ui("click")
+  world.setRendering(true)
+  audio.setScreen("world")
+  figure.lobby.dispose()
+  world.clearPlayers()
+  world.setChatBubbles(true)
+  world.setLootClick(fn)
+  world.setQuestSpot(fn)
+  chests.setRules(rules)
+  totems.setRules(rules)
+  world.setOwnHeadHidden(false)
+  world.cover()
+  world.setHome(40, 40)
+  world.setZoneScene(<map.trace>, <grid 400x400>)
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  world.setLabelOccluders([])
+  world.setViewShift({x:0,y:0}, false)
+  hud screen: screen screen--world
+  hud message: -
+  hud loading: entry
+  hud status: ui.connected HostTichýRys
+  = windows: -; target: -
+> server: error 4013
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  world.leave()
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  people.setMarker("npc.reeve", "none")
+  people.setMarker("npc.smith", "none")
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  totems.setRules(null)
+  chests.setRules(null)
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  world.setLootClick(null)
+  world.clearLoot()
+  world.clearPlayers()
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  room1 leave consented=true
+  http PUT /api/settings tracking, fog
+  http GET /api/auth/me
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(HostTichýRys)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  http PUT /api/settings tracking, fog
+  hud screen: screen screen--lobby
+  hud message: error.guest_idle
+  hud loading: -
+  hud area: -
+  hud tracker: -
+  hud status: -
+  hud run: -
+  = windows: -; target: -
+> 60000 ms pass (and he is not sent back by himself)
+  = windows: -; target: -
+
+=== nothing but his own button signs him out
+> button [data-testid="lobby-enter"]
+  audio.ui("click")
+  world.setRendering(true)
+  audio.setScreen("world")
+  figure.lobby.dispose()
+  world.clearPlayers()
+  world.setChatBubbles(true)
+  world.setLootClick(fn)
+  world.setQuestSpot(fn)
+  chests.setRules(rules)
+  totems.setRules(rules)
+  world.setOwnHeadHidden(false)
+  world.cover()
+  world.setHome(40, 40)
+  world.setZoneScene(<map.trace>, <grid 400x400>)
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","contentHash":"content"}
+  http POST /api/auth/refresh
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","contentHash":"content"}
+  world.leave()
+  world.setCameraFollow(null)
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  totems.setRules(null)
+  chests.setRules(null)
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  world.setLootClick(null)
+  world.clearLoot()
+  world.clearPlayers()
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  http GET /api/auth/me
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(HostTichýRys)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  = windows: -; target: -
+> look at his lobby
+  reads: ui.lobby.title ui.appearance.rotate_hint HostTichýRys ui.lobby_card.meta(class.trace.name,5) ui.guest.lobby_note ui.guest.register HostTichýRys ui.lobby_card.meta(class.trace.name,5) ui.characters.enter ui.lobby.back_to_title
+  chosen: HostTichýRys ui.lobby_card.meta(class.trace.name,5)
+  = windows: -; target: -
+> button [data-testid="lobby-title"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("title")
+  http GET /api/meta
+  figure.lobby.dispose()
+  http GET /api/auth/me
+  hud screen: screen screen--shell title
+  = windows: -; target: -
+> button [data-item="logout"]
+  audio.ui("click")
+  = windows: panel ui.guest.logout_title; target: -
+> look at the question
+  reads: ui.guest.logout_title ui.guest.logout_text(HostTichýRys) ui.title.logout_cancel ui.guest.logout_confirm
+  = windows: panel ui.guest.logout_title; target: -
+> key Escape
+  the key is taken
+  = windows: -; target: -
+> button [data-item="logout"]
+  audio.ui("click")
+  = windows: panel ui.guest.logout_title; target: -
+> button [data-testid="logout-confirm"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("title")
+  http POST /api/auth/logout
+  world.setRendering(false)
+  audio.setScreen("title")
+  http GET /api/meta
+  = windows: -; target: -
+> look at the title
+  reads: ui.title.wordmark ui.title.tagline ui.title.play ui.title.settings ui.title.about ui.title.hint_navigate_keys ui.title.hint_navigate ui.title.hint_confirm_keys ui.title.hint_confirm ui.title.hint_back_keys ui.title.hint_back ui.news.button
+  chosen: 
+  = windows: -; target: -
+
+=== his key is gone: he may start again
+> button [data-testid="lobby-register"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("title")
+  figure.lobby.dispose()
+  http GET /api/auth/me
+  http POST /api/auth/refresh
+  world.setRendering(false)
+  audio.setScreen("title")
+  hud screen: screen screen--shell title entry
+  hud message: ui.guest.lost
+  = windows: -; target: -
+> look at the choice
+  reads: ui.title.wordmark ui.title.tagline ui.entry.title ui.guest.lost ui.entry.guest ui.entry.guest_note ui.entry.login ui.entry.register ui.lobby.back_to_title
+  = windows: -; target: -
+
+=== another tab signed in as somebody else
+> button [data-testid="lobby-register"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("title")
+  figure.lobby.dispose()
+  http GET /api/auth/me
+  http POST /api/auth/refresh
+  world.setRendering(false)
+  audio.setScreen("title")
+  hud screen: screen screen--shell title entry
+  hud message: error.session_replaced
+  = windows: -; target: -
+> look at the choice
+  reads: ui.title.wordmark ui.title.tagline ui.entry.title error.session_replaced ui.entry.guest ui.entry.guest_note ui.entry.login ui.entry.register ui.lobby.back_to_title
+  = windows: -; target: -
+
+=== banned: no form for somebody without a password
+> server: error 4008
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  world.leave()
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  people.setMarker("npc.reeve", "none")
+  people.setMarker("npc.smith", "none")
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  totems.setRules(null)
+  chests.setRules(null)
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  world.setLootClick(null)
+  world.clearLoot()
+  world.clearPlayers()
+  world.setRendering(false)
+  audio.setScreen("title")
+  http POST /api/auth/logout
+  room1 leave consented=true
+  world.setRendering(false)
+  audio.setScreen("title")
+  hud screen: screen screen--shell title entry
+  hud message: error.banned
+  hud loading: -
+  hud area: -
+  hud tracker: -
+  hud status: -
+  hud run: -
+  = windows: -; target: -
+
+=== the link of his e-mail in the same browser
+> the page is opened
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
+  world.setCameraFollowEnabled(true)
+  world.setRendering(false)
+  audio.setScreen("title")
+  http GET /api/meta
+  http POST /api/auth/refresh
+  world.setClassColors([{id:"class.trace",nameKey:"class.trace.name",descriptionKey:"class.trace.desc",color:"#aa7744",appearanceDefaults:{}}])
+  world.setRendering(false)
+  audio.setScreen("title")
+  http POST /api/auth/verify-email {token:"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}
+  http GET /api/settings
+  http GET /api/auth/me
+  hud screen: screen screen--center screen--shell
+  hud message: ui.guest.turned
+  = windows: -; target: -
+> „Pokračovat“
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(HostTichýRys)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  hud screen: screen screen--lobby
+  hud message: -
+  = windows: -; target: -
+
+=== somebody else has the address since
+> the page is opened
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
+  world.setCameraFollowEnabled(true)
+  world.setRendering(false)
+  audio.setScreen("title")
+  http GET /api/meta
+  http POST /api/auth/refresh
+  world.setClassColors([{id:"class.trace",nameKey:"class.trace.name",descriptionKey:"class.trace.desc",color:"#aa7744",appearanceDefaults:{}}])
+  world.setRendering(false)
+  audio.setScreen("title")
+  http POST /api/auth/verify-email {token:"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}
+  http GET /api/settings
+  hud screen: screen screen--center screen--shell
+  hud message: error.email_taken
+  = windows: -; target: -
+> „Pokračovat“
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  http GET /api/auth/me
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(HostTichýRys)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  hud screen: screen screen--lobby
+  hud message: -
+  = windows: -; target: -
+
+=== a dead link on another device
+> the page is opened
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
+  world.setCameraFollowEnabled(true)
+  world.setRendering(false)
+  audio.setScreen("title")
+  http GET /api/meta
+  http POST /api/auth/refresh
+  world.setClassColors([{id:"class.trace",nameKey:"class.trace.name",descriptionKey:"class.trace.desc",color:"#aa7744",appearanceDefaults:{}}])
+  world.setRendering(false)
+  audio.setScreen("title")
+  http POST /api/auth/verify-email {token:"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}
+  hud screen: screen screen--center screen--shell
+  hud message: error.verification_token_expired
+  = windows: -; target: -
+> look at what he reads
+  reads: ui.title.wordmark error.verification_token_expired ui.guest.dead_link ui.verify.login
+  = windows: -; target: -
+
+=== the reset link of a player in the browser of a guest
+> the page is opened
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
+  world.setCameraFollowEnabled(true)
+  world.setRendering(false)
+  audio.setScreen("title")
+  http GET /api/meta
+  http POST /api/auth/refresh
+  world.setClassColors([{id:"class.trace",nameKey:"class.trace.name",descriptionKey:"class.trace.desc",color:"#aa7744",appearanceDefaults:{}}])
+  world.setRendering(false)
+  audio.setScreen("title")
+  http GET /api/settings
+  hud screen: screen screen--center screen--shell
+  = windows: -; target: -
+> a new password
+  = windows: -; target: -
+> it is saved
+  audio.ui("click")
+  http POST /api/auth/password-reset/confirm {token:"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",password:"nove-dlouhe-heslo"}
+  hud message: ui.reset.success
+  = windows: -; target: -
+> „Přihlásit se“
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("title")
+  hud message: -
+  = windows: -; target: -
+> look at the form
+  reads: ui.title.wordmark ui.auth.subtitle ui.auth.tab_login ui.auth.tab_register ui.auth.email ui.auth.password ui.auth.submit_login ui.reset.forgot_link ui.lobby.back_to_title
+  chosen: ui.auth.tab_login
+  = windows: -; target: -

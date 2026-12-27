@@ -7,6 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { PasswordChanges } from '../src/auth/password-changes';
+import { createGuestDoor } from '../src/guests/door';
 import {
   EXIT_ERROR,
   EXIT_OK,
@@ -45,6 +46,7 @@ interface FakeAccount {
   bannedUntil: Date | null;
   sessionsRevoked: boolean;
   bot?: boolean;
+  guest?: boolean;
 }
 
 /** A small in-memory admin repository with just enough semantics for the CLI. */
@@ -104,11 +106,16 @@ function fakeRepository() {
 
   const repo: ModerationAdminRepository = {
     passwordChanges: new PasswordChanges(),
+    guests: createGuestDoor(),
     joinProfile(accountId, now) {
       const account = accounts.get(accountId);
       return Promise.resolve(
         account
-          ? { ...status(account, now), blocks: [], kind: account.bot ? 'bot' : 'player' }
+          ? {
+              ...status(account, now),
+              blocks: [],
+              kind: account.bot ? 'bot' : account.guest ? 'guest' : 'player',
+            }
           : null,
       );
     },
@@ -640,6 +647,16 @@ describe('runModerationCli', () => {
     expect(refused.err).toContain('is a bot of the server');
     expect(bot.role).toBe('player');
     expect(fake.audit).toEqual([]);
+  });
+
+  it('role: never for a guest (G1)', async () => {
+    const { fake, run } = setup();
+    const guest = fake.addPlayer('HostTichýRys');
+    guest.guest = true;
+    const refused = await run('role', 'HostTichýRys', 'gm');
+    expect(refused).toMatchObject({ code: EXIT_ERROR, out: '' });
+    expect(refused.err).toContain('plays as a guest');
+    expect([guest.role, fake.audit]).toEqual(['player', []]);
   });
 
   it('sanctions: status and history table, newest first', async () => {

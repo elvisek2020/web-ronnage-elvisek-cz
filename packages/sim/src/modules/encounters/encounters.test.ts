@@ -188,9 +188,25 @@ describe('encounters.start: checks in order', () => {
   });
 });
 
+/** The heroes know an enemy skill too (any will do). */
+const withHeroSkill: Change = (content) => ({
+  ...content,
+  classes: Object.fromEntries(
+    Object.entries(content.classes).map(([id, cls]) => [id, { ...cls, skills: [spark] }]),
+  ),
+});
+
+/** What the attack and the skill of the hero are told, null = nothing was refused. */
+function refusals(w: ReturnType<typeof arenaWorld>, hero: EntityId, mob: EntityId) {
+  return [
+    w.run(COMBAT_COMMANDS.attack, hero, { entityId: mob }),
+    w.run(SKILLS_COMMANDS.use, hero, { skillId: spark, targetId: mob }),
+  ].map((result) => (result.ok ? null : result.reason));
+}
+
 describe('a private fight', () => {
   it('begins with a moment in which nobody strikes', () => {
-    const w = arenaWorld();
+    const w = arenaWorld(withHeroSkill);
     const hero = w.enter('hero');
     w.start(hero);
     const { mob, preludeMs, phase, phases, remainingMs } = encounterStateOf(w.sim, hero)!;
@@ -200,16 +216,58 @@ describe('a private fight', () => {
       phases: 3,
       remainingMs: 90_000,
     });
+    // He may be selected, and the refusal says that he gets up, not that he is no enemy.
+    expect(w.run(COMBAT_COMMANDS.target, hero, { entityId: mob }).ok).toBe(true);
+    const tries = () => refusals(w, hero, mob);
+    expect(tries()).toEqual(['not_risen', 'not_risen']);
+    // Every try is a tick, and so were the beginning and the selection.
+    w.steps(PRELUDE_TICKS - 6);
+    expect(tries()).toEqual(['not_risen', 'not_risen']);
+    expect([castingOf(w.ecs, mob), autoAttackTargetOf(w.ecs, mob)]).toEqual([null, null]);
+    // Also in the very tick in which he begins: commands come before he does.
     expect(w.run(COMBAT_COMMANDS.attack, hero, { entityId: mob })).toEqual({
       ok: false,
-      reason: 'not_attackable',
+      reason: 'not_risen',
     });
-    w.steps(PRELUDE_TICKS - 2);
-    expect([castingOf(w.ecs, mob), autoAttackTargetOf(w.ecs, mob)]).toEqual([null, null]);
-    w.steps(1);
     expect(castingOf(w.ecs, mob)?.skillId).toBe(spark);
     expect(encounterStateOf(w.sim, hero)).not.toHaveProperty('preludeMs');
     expect(w.run(COMBAT_COMMANDS.attack, hero, { entityId: mob }).ok).toBe(true);
+  });
+
+  it('says that he gets up only while he does: never to others, while he waits or when it is over', () => {
+    const w = arenaWorld(withHeroSkill);
+    const [hero, other] = [w.enter('hero'), w.enter('other')];
+    w.start(hero);
+    const { mob } = encounterStateOf(w.sim, hero)!;
+    expect(refusals(w, other, mob)).toEqual(['not_found', 'not_found']);
+    // The connection is lost in the prelude and comes back: the rest of it is still to come.
+    const away = (isAway: boolean) =>
+      w.run(ENCOUNTERS_COMMANDS.away, null, { entity: hero, away: isAway });
+    w.steps(2);
+    away(true);
+    expect(refusals(w, hero, mob)).toEqual(['not_attackable', 'invalid_target']);
+    w.steps(PRELUDE_TICKS);
+    away(false);
+    expect(refusals(w, hero, mob)).toEqual(['not_risen', 'not_risen']);
+    w.steps(PRELUDE_TICKS);
+    // Later on he only waits, and when it is over he is there for one more tick.
+    away(true);
+    expect(refusals(w, hero, mob)).toEqual(['not_attackable', 'invalid_target']);
+    away(false);
+    w.run(ENCOUNTERS_COMMANDS.cancel, null, { entity: hero });
+    expect(refusals(w, hero, mob)).toEqual(['not_attackable', 'not_found']);
+
+    // Given up while he still got up, and beaten.
+    const early = arenaWorld(withHeroSkill);
+    const quitter = early.enter('hero');
+    early.start(quitter);
+    const his = encounterStateOf(early.sim, quitter)!.mob;
+    early.run(ENCOUNTERS_COMMANDS.cancel, null, { entity: quitter });
+    expect(refusals(early, quitter, his)).toEqual(['not_attackable', 'not_found']);
+    const beaten = arenaWorld(withHeroSkill);
+    const fight = beaten.fight();
+    applyDamage(beaten.ctx, fight.mob, 100_000, fight.hero);
+    expect(refusals(beaten, fight.hero, fight.mob)).toEqual(['target_dead', 'target_dead']);
   });
 
   it('is seen, struck and helped by nobody else, and strikes nobody else', () => {

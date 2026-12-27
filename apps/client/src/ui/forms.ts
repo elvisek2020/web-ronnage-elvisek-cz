@@ -61,6 +61,16 @@ export type CharacterFormResult =
   | { ok: true; name: string; classId: string }
   | { ok: false; field: 'name' | 'class'; error: FormError };
 
+/** Why a name of a character cannot be used. */
+export function nameError(reason: 'invalid' | 'reserved', rules: CharacterNameRules): FormError {
+  return reason === 'reserved'
+    ? { i18nKey: HTTP_ERRORS.character_name_reserved.i18nKey }
+    : {
+        i18nKey: HTTP_ERRORS.character_name_invalid.i18nKey,
+        params: { min: rules.minLength, max: rules.maxLength },
+      };
+}
+
 /** Validates the create-character form against the rules and classes from `/api/meta`. */
 export function validateCharacterForm(
   rawName: string,
@@ -73,13 +83,7 @@ export function validateCharacterForm(
     return {
       ok: false,
       field: 'name',
-      error:
-        name.reason === 'reserved'
-          ? { i18nKey: HTTP_ERRORS.character_name_reserved.i18nKey }
-          : {
-              i18nKey: HTTP_ERRORS.character_name_invalid.i18nKey,
-              params: { min: rules.minLength, max: rules.maxLength },
-            },
+      error: nameError(name.reason, rules),
     };
   }
   if (!classId || !meta.classes.some((playable) => playable.id === classId)) {

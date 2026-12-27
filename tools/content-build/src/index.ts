@@ -36,6 +36,7 @@ import {
   EnvironmentVisualsSchema,
   GearSetsSchema,
   BotsContentSchema,
+  GuestsContentSchema,
   BranchesContentSchema,
   EventsContentSchema,
   CONTENT_FORMAT_VERSION,
@@ -85,6 +86,7 @@ import {
   type MapLabelRef,
 } from './maps';
 import { checkBots } from './bots';
+import { checkGuests } from './guests'; // G1
 // M6.5 (docs/milestones/M6.5.md §3).
 import { checkBuckles } from './buckles'; // V3
 import { checkChests } from './chests';
@@ -175,6 +177,8 @@ const MODERATION_FILE = 'moderation.yaml';
 const EVENTS_FILE = 'events.yaml';
 /** M4.19: optional rules of the server's bots. */
 const BOTS_FILE = 'bots.yaml';
+/** G1: optional names and limits of guests. */
+const GUESTS_FILE = 'guests.yaml';
 /** M6.5: optional spoken greetings. */
 const VOICES_FILE = 'voices.yaml';
 /** M4.3: customisation catalog, licence manifest and render mapping (all required). */
@@ -216,6 +220,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
   );
   const events = await loadOptionalSingle(contentDir, EVENTS_FILE, EventsContentSchema, issues);
   const bots = await loadOptionalSingle(contentDir, BOTS_FILE, BotsContentSchema, issues); // M4.19
+  const guests = await loadOptionalSingle(contentDir, GUESTS_FILE, GuestsContentSchema, issues); // G1
   const voices = await loadOptionalSingle(contentDir, VOICES_FILE, VoicesContentSchema, issues); // M6.5
   const quests = await loadQuests(contentDir, issues); // M6.1
   const encounters = await loadEntities(
@@ -516,6 +521,17 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
       }),
     );
   }
+  // G1 (docs/milestones/G1.md).
+  if (guests) {
+    issues.push(
+      ...checkGuests({
+        guests,
+        balance: balance?.value,
+        filter: moderation?.value.filter,
+        botNames: bots?.value.roster.names ?? [],
+      }),
+    );
+  }
   // M4.3 (docs/milestones/M4.3.md §4.3, §5.4).
   if (assets) issues.push(...(await checkAssetManifest({ contentDir, assets })));
   if (appearance) {
@@ -621,6 +637,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
     ...(sets ? { sets: sets.value } : {}),
     ...(branches ? { branches: branches.value } : {}),
     ...(bots ? { bots: bots.value } : {}),
+    ...(guests ? { guests: guests.value } : {}),
     ...(Object.keys(walks).length > 0 ? { walks } : {}),
     ...(voices ? { voices: voices.value } : {}),
     appearance: appearance.value,

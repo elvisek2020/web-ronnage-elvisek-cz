@@ -64,7 +64,7 @@ export function mountAccountSettingsRoutes(router: Router, deps: AccountSettings
   const { repository, metrics, now } = deps;
   const logger = deps.logger.child({ component: 'account-settings-routes' });
   const path = API_ROUTES.accountSettings.slice(API_PATH_PREFIX.length);
-  const bearer = requireBearer(deps.tokens, deps);
+  const bearer = requireBearer(deps.tokens, { now: deps.now, guests: 'allow' });
 
   const mount = (method: 'get' | 'put', limiter: RateLimiter, handlers: RequestHandler[]) => {
     const limited = rateLimit(

@@ -1,4 +1,5 @@
 import { AUTH_LIMITS } from '@ronnage/protocol';
+import { isApiError } from '../../api';
 import type { Translate } from '../../i18n/translator';
 import { createLogo } from '../backdrop';
 import { button, el, errorBox, field, showError, type Screen } from '../dom';
@@ -14,6 +15,8 @@ export interface AuthScreenOptions {
   /** Shown when the screen opens (e.g. "session expired"). */
   notice?: FormError | null;
   initialMode?: AuthMode;
+  /** What the e-mail field holds at first (G1: the address a guest wants to correct). */
+  email?: string;
   /**
    * M4.4: back to the title screen (Esc does the same). M4.9: the full-width "Hlavní nabídka"
    * button at the bottom of the panel, below "Zapomenuté heslo?" (the lobby's wording).
@@ -24,6 +27,12 @@ export interface AuthScreenOptions {
    * `meta.passwordReset.enabled`). Receives what the e-mail field holds, for the prefill.
    */
   forgotPassword?: (email: string) => void;
+  /**
+   * G1: a guest is in this browser. `note` says in the registration what happens with his character; an address that has an account
+   * already offers the login, which would leave him behind (the app asks first). Asked anew each time: a tab from before the guest hears of
+   * him only when somebody wants to sign in.
+   */
+  guest?: () => { note: string | null } | null;
 }
 
 /** Login / registration with two tabs sharing one form. */
@@ -64,6 +73,7 @@ export function createAuthScreen(options: AuthScreenOptions): Screen {
     maxlength: String(AUTH_LIMITS.emailMaxLength),
     spellcheck: 'false',
   });
+  email.input.value = options.email ?? '';
   const password = field(t('ui.auth.password'), {
     type: 'password',
     name: 'password',
@@ -84,6 +94,20 @@ export function createAuthScreen(options: AuthScreenOptions): Screen {
     text: t('ui.auth.register_notice'),
   });
   const error = errorBox();
+  /** The error is about what the fields hold, not an answer of the server: it goes with the next change of them. */
+  let fieldError = false;
+  // Both are in the form only while they are needed.
+  const guestNote = el('p', { className: 'auth__guest' });
+  /** „Přihlásit se“ under „Účet s tímto e-mailem už existuje“. */
+  const taken = button(
+    t('ui.entry.login'),
+    () => {
+      setMode('login');
+      password.input.value = '';
+      password.input.focus();
+    },
+    'button auth__taken',
+  );
   const submit = el('button', { className: 'button button--primary', attrs: { type: 'submit' } });
   const forgotPassword = options.forgotPassword;
   const forgot = forgotPassword
@@ -123,7 +147,16 @@ export function createAuthScreen(options: AuthScreenOptions): Screen {
     confirm.input.disabled = !register;
     verificationNotice.hidden = !register;
     if (forgot) forgot.hidden = register;
+    guestNote.textContent = (register && options.guest?.()?.note) || '';
+    if (guestNote.textContent) form.prepend(guestNote);
+    else guestNote.remove();
     submit.textContent = t(register ? 'ui.auth.submit_register' : 'ui.auth.submit_login');
+    clearError();
+  }
+
+  function clearError(): void {
+    fieldError = false;
+    taken.remove();
     showError(error, t, null);
   }
 
@@ -132,6 +165,9 @@ export function createAuthScreen(options: AuthScreenOptions): Screen {
     ? button(t('ui.lobby.back_to_title'), options.back, 'button button--ghost auth__home')
     : null;
 
+  form.addEventListener('input', () => {
+    if (fieldError) clearError();
+  });
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     if (busy) return;
@@ -141,18 +177,23 @@ export function createAuthScreen(options: AuthScreenOptions): Screen {
       passwordConfirm: confirm.input.value,
     });
     if (!result.ok) {
+      clearError();
       showError(error, t, result.error);
+      fieldError = true;
       return;
     }
     busy = true;
     submit.disabled = true;
     if (back) back.disabled = true;
     if (forgot) forgot.disabled = true;
-    showError(error, t, null);
+    clearError();
     const action = mode === 'register' ? options.register : options.login;
     action(result.email, result.password)
       .catch((failure: unknown) => {
         showError(error, t, errorOf(failure));
+        if (options.guest?.() && isApiError(failure) && failure.code === 'email_taken') {
+          submit.before(taken);
+        }
         password.input.select();
       })
       .finally(() => {

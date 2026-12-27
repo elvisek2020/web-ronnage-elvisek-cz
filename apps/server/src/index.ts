@@ -39,6 +39,7 @@ import {
   createHotbarRepository,
   createInventoryRepository,
   createEventRepository,
+  createGuestRepository,
   createHallOfFameRepository,
   createMaintenanceRepository,
   createModerationRepository,
@@ -46,7 +47,10 @@ import {
   createQuestRepository,
   createSessionRepository,
   createTelemetryHeatRepository,
+  loadGuestsOpen,
+  saveGuestsOpen,
 } from './persistence';
+import { createGuestDoor } from './guests/door';
 import { inventoryRulesOf } from './inventory';
 import { createLootClaimRepository } from './persistence/inventory';
 import {
@@ -81,8 +85,18 @@ async function main(config: Config, log: Logger): Promise<void> {
   });
   const characters = createCharacterRepository(database.db);
   const accounts = createAccountRepository(database.db);
+  const guests = createGuestRepository(database.db); // G1
   // M4.7 (ADR 0023, ADR 0024): roles, blocks, sanctions, reports, GM audit.
-  const moderation = createModerationRepository(database.db);
+  // G1 (ADR 0098): without the content part `guests` nobody plays as a guest.
+  const guestDoor = createGuestDoor({
+    content: content.guests,
+    max: content.guests ? config.GUESTS_MAX : 0,
+    perDay: config.GUESTS_PER_DAY,
+    open: await loadGuestsOpen(database.db),
+    saveOpen: saveGuestsOpen(database.db),
+    counts: guests,
+  });
+  const moderation = createModerationRepository(database.db, guestDoor);
   // M5 (ADR 0027): the InventoryService (every item/currency movement = one transaction + ledger).
   const inventory = createInventoryRepository(database.db, inventoryRulesOf(content), {
     logger: log,
@@ -134,6 +148,11 @@ async function main(config: Config, log: Logger): Promise<void> {
   // M6.1 (ADR 0051): quest logs in `character_quest` and `character_quest_done`.
   const quests = createQuestRepository(database.db);
 
+  // One per process: the room, the HTTP API, the bots and housekeeping share them (M4.2 §7.2; M4.11, ADR 0042: the room
+  // attaches itself to the gate, whoever retires a character asks it).
+  const saveBarrier = new CharacterSaveBarrier();
+  const characterGate = new CharacterDeletionGate();
+
   const housekeeping = startHousekeeping({
     bugReports,
     passwordResets,
@@ -147,6 +166,16 @@ async function main(config: Config, log: Logger): Promise<void> {
     lootClaimRetentionDays: config.LOOT_CLAIM_RETENTION_DAYS,
     quests,
     questDailyRetentionDays: config.QUEST_DAILY_RETENTION_DAYS,
+    // G1 (ADR 0098): also with GUESTS_MAX=0, those from before still run out.
+    ...(content.guests
+      ? {
+          guests: {
+            repository: guests,
+            gate: characterGate,
+            noviceKeepDays: content.guests.novice_keep_days,
+          },
+        }
+      : {}),
     intervalMs: config.HOUSEKEEPING_INTERVAL_S * 1000,
     now: Date.now,
     logger: log,
@@ -160,11 +189,6 @@ async function main(config: Config, log: Logger): Promise<void> {
       'HTTP_RATE_LIMIT_SCALE > 1: HTTP API rate limits are relaxed (development/load tests only)',
     );
   }
-
-  // One per process: the room, the HTTP API and the bots share them (M4.2 §7.2; M4.11, ADR 0042: the room
-  // attaches itself to the gate, whoever retires a character asks it).
-  const saveBarrier = new CharacterSaveBarrier();
-  const characterGate = new CharacterDeletionGate();
 
   // M4.19 (ADR 0064): the server's bots exist only with a service token (and the content part `bots`).
   const bots =
@@ -252,6 +276,7 @@ async function main(config: Config, log: Logger): Promise<void> {
       moderation,
       accountSettings: createAccountSettingsRepository(database.db), // M4.16
       hallOfFame: createHallOfFameRepository(database.db), // M4.19
+      guests: { repository: guests, door: guestDoor, perDay: config.GUESTS_PER_DAY }, // G1
       characters,
       inventory, // M6.5: what the characters of the lobby wear
       tokens,

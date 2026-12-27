@@ -17,7 +17,7 @@ import {
 } from './schema';
 
 /** M4.11 (migration 0013): the name key is unique among live characters only. */
-const NAME_UNIQUE_INDEX = 'character_name_key_live_uq';
+export const NAME_UNIQUE_INDEX = 'character_name_key_live_uq';
 
 /** M4.11: `deleted_at IS NULL`. */
 const live = isNull(character.deletedAt);
@@ -106,6 +106,29 @@ export async function retire(
   await tx.delete(characterHotbar).where(eq(characterHotbar.characterId, characterId));
   await tx.delete(accountSetting).where(eq(accountSetting.characterId, characterId));
   return deleted;
+}
+
+/**
+ * Locks the account, then its living character (undefined = there is none): the same lock as `create`, so whatever happens to the
+ * characters of one account happens one after another.
+ */
+async function lockLiving(
+  tx: Pick<Db, 'select'>,
+  accountId: string,
+  characterId: string,
+): Promise<Character | undefined> {
+  const [owner] = await tx
+    .select({ id: account.id })
+    .from(account)
+    .where(eq(account.id, accountId))
+    .for('update');
+  if (!owner) return undefined;
+  const [row] = await tx
+    .select()
+    .from(character)
+    .where(and(eq(character.id, characterId), eq(character.accountId, accountId), live))
+    .for('update');
+  return row;
 }
 
 /** Drizzle implementation of CharacterRepository (docs/milestones/M1.md §4). */
@@ -230,6 +253,8 @@ export function createCharacterRepository(db: Db): CharacterRepository {
       const [row] = await db
         .select({ id: character.id })
         .from(character)
+        // G1 (ADR 0098): the funnel of newcomers knows players only.
+        .innerJoin(account, and(eq(account.id, character.accountId), eq(account.kind, 'player')))
         .where(eq(character.accountId, accountId))
         .orderBy(asc(character.createdAt), asc(character.id))
         .limit(1);
@@ -239,19 +264,7 @@ export function createCharacterRepository(db: Db): CharacterRepository {
     async softDelete(accountId, characterId, decide) {
       if (!isUuid(accountId) || !isUuid(characterId)) return { ok: false, reason: 'not_found' };
       return db.transaction(async (tx) => {
-        // The same lock as `create`: a delete and a create of one account serialise.
-        const [owner] = await tx
-          .select({ id: account.id })
-          .from(account)
-          .where(eq(account.id, accountId))
-          .for('update');
-        if (!owner) return { ok: false, reason: 'not_found' } as const;
-
-        const [row] = await tx
-          .select()
-          .from(character)
-          .where(and(eq(character.id, characterId), eq(character.accountId, accountId), live))
-          .for('update');
+        const row = await lockLiving(tx, accountId, characterId);
         if (!row) return { ok: false, reason: 'not_found' } as const;
 
         // Synchronous verdict under both row locks (presence gate, typed name; ADR 0042).
@@ -260,6 +273,28 @@ export function createCharacterRepository(db: Db): CharacterRepository {
 
         return { ok: true, character: toCharacterRecord(await retire(tx, characterId)) } as const;
       });
+    },
+
+    async chooseName(accountId, characterId, { name, nameKey }, decide) {
+      if (!isUuid(accountId) || !isUuid(characterId)) return { ok: false, reason: 'not_found' };
+      try {
+        return await db.transaction(async (tx) => {
+          const row = await lockLiving(tx, accountId, characterId);
+          if (!row) return { ok: false, reason: 'not_found' } as const;
+          const decision = decide(toCharacterRecord(row));
+          if (decision !== 'ok') return { ok: false, reason: decision } as const;
+          const [renamed] = await tx
+            .update(character)
+            .set({ name, nameKey })
+            .where(eq(character.id, characterId))
+            .returning();
+          if (!renamed) throw new Error('character name updated no row');
+          return { ok: true, character: toCharacterRecord(renamed) } as const;
+        });
+      } catch (error) {
+        if (isUniqueViolation(error, NAME_UNIQUE_INDEX)) return { ok: false, reason: 'name_taken' };
+        throw error;
+      }
     },
   };
 }

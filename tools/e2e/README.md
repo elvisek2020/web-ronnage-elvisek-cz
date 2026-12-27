@@ -54,7 +54,7 @@ pnpm e2e -- summit               # oblouk na vrchol Hlásky, vlastní strážce,
 pnpm e2e -- answers              # půjčená odpověď správce a, když se obsah ptá, celá zkouška „Dva stíny“ (R3, asi 80 s)
 pnpm e2e -- tide                 # člun, nález dne, s posunutým časem celý příliv (P1, asi 1 minuta, celý 7)
 pnpm e2e -- shoals               # kdo žije na mělčinách: nájemníček, bouda v písku, Velká voda z CLI, Pan domácí s přílivem (P2 až P5, asi 3 minuty, s posunutým časem 6)
-pnpm e2e -- game --base-url http://127.0.0.1:5173   # verify + reset + report + m1 až m4 + play + look + nav + steer + chat + rest + loot + skills + events + settings + fame + delete + admin + world + shop + chest + quest + town + wilds + ashfolk + chain + summit + answers + tide + shoals + maintenance proti pnpm dev (Vite proxy)
+pnpm e2e -- game --base-url http://127.0.0.1:5173   # verify + reset + report + m1 až m4 + play + look + nav + steer + chat + rest + loot + skills + events + settings + guest + fame + delete + admin + world + shop + chest + quest + town + wilds + ashfolk + chain + summit + answers + tide + shoals + maintenance proti pnpm dev (Vite proxy)
 pnpm e2e -- shell                # klientská skořápka M4.4 (sestavený klient: compose nebo vite preview)
 pnpm e2e -- assets               # jen doručení assetů (nginx se sestaveným klientem, M4.3.1)
 pnpm e2e -- manifest             # každý soubor z content/assets.yaml beze změny, rozpočty, žádný planned (M4.3.1)
@@ -166,6 +166,7 @@ vlastní heslo.
 | `raid`        | `pnpm e2e -- raid`        | celý nájezd M4.16 s GM v super režimu: odměny podle úrovně, právě jednou, přihlížející nic (asi 3 minuty, mimo `game` i `all`, níže)                                                                                                                                                                                                                                                                                                                            |
 | `bots`        | `pnpm e2e -- bots`        | boti serveru M4.19: admin zapne oživení a zátěžový test, shromáždění boti jsou na dohled se značkou, zpráva o testu, zastavení hned (asi 6 minut, profil `bots`, mimo `game` i `all`, níže)                                                                                                                                                                                                                                                                     |
 | `settings`    | `pnpm e2e -- settings`    | nastavení v účtu M4.16: `GET` a `PUT /api/settings` ze dvou zařízení, nejnovější změna, starší formát, sloučená mlha, cizí a smazaná postava (níže)                                                                                                                                                                                                                                                                                                             |
+| `guest`       | `pnpm e2e -- guest`       | „Hrát jako host“ G1: host bez e-mailu, co jde jen s účtem, mlčenlivý chat, tentýž klíč dvakrát, obsazená adresa, odkaz z mail sinku, vlastní jméno a tytéž věci na konci (níže)                                                                                                                                                                                                                                                                                 |
 | `fame`        | `pnpm e2e -- fame`        | „Síň slávy“ M4.19: bez tokenu 401, chybné id 400, pořadí a místa na třech deskách, čerstvá postava s dalším výpočtem (do minuty), cizí postava své místo neprozradí, cesta k totemu v Lipovci (níže)                                                                                                                                                                                                                                                            |
 | `delete`      | `pnpm e2e -- delete`      | mazání postav M4.11: `DELETE /api/characters/:id` se špatným jménem a jménem v jiné velikosti písmen → 400, cizí, neznámé a neplatné id → 404, nevalidní tělo → 400, bez tokenu → 401, postava ve světě → 409 `character_online`, po odchodu 204, jméno je znovu volné a limit počítá jen živé postavy, vstup se smazaným id → 4005, smazání všech → prázdný seznam (níže)                                                                                      |
 | `admin`       | `pnpm e2e -- admin`       | správcovské menu M4.10 + M4.12: `who` hráče → `forbidden`, `who` GM → `gm_who`, dar, `maintenance_announce` GM → `admin_only`, hlášení chyb (seznam, detail, přečteno), `player_lookup`, ban ze hry (4008, přihlášení 403), `protected`/`self`, umlčení mimo hru, unban, admin ohlásí údržbu a zruší ji, super režim (M4.15), audit (níže)                                                                                                                      |
@@ -182,11 +183,11 @@ vlastní heslo.
 | `tide`        | `pnpm e2e -- tide`        | příliv (P1): na první úrovni člunem z Kotvína do Brodce, kámen Brodce, Háta s vlastním krámem, Čeněk s truhlami, nález dne `too_far`, vyhrabaný právě jednou i po novém vstupu a bez XP, s `RONNAGE_E2E_WORLD_CLOCK_CMD` celý příliv (čtyři starty serveru s posunutým časem světa a jízda proudem, níže), člunem domů                                                                                                                                          |
 | `shoals`      | `pnpm e2e -- shoals`      | mělčiny (P2 až P5): nájemníček, `quest.the_order` u Čeňka a vlastní souboj u boudy, tři lampy Velké vody spuštěné z CLI (`need`, odměna, další krok, `events status` zná okno přílivu), s `RONNAGE_E2E_WORLD_CLOCK_CMD` Pan domácí s začátkem přílivu, obě lampy u Dvorku (`lamps`) a zakázka Háty                                                                                                                                                              |
 | `maintenance` | `pnpm e2e -- maintenance` | ohlášená údržba P1.2 přes CLI: ohlášení a zrušení před časem, zavření v čase (připomínky v posledních 10 s, `closing`, `error` 4010, zavření), vstup → 4010, zrušení po čase → návrat na uloženou pozici, volitelně restart serveru (níže); odpojí všechny, proto běží poslední                                                                                                                                                                                 |
-| `game`        | `pnpm e2e -- game`        | `verify`, `reset`, `report`, `m1` až `m4`, `play`, `look`, `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `settings`, `fame`, `delete`, `admin`, `world`, `shop`, `chest`, `quest`, `town`, `wilds`, `ashfolk`, `chain`, `summit`, `answers`, `tide`, `shoals` a nakonec `maintenance` (scénáře všech milníků, funguje i proti `pnpm dev`)                                                                                                         |
+| `game`        | `pnpm e2e -- game`        | `verify`, `reset`, `report`, `m1` až `m4`, `play`, `look`, `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `settings`, `guest`, `fame`, `delete`, `admin`, `world`, `shop`, `chest`, `quest`, `town`, `wilds`, `ashfolk`, `chain`, `summit`, `answers`, `tide`, `shoals` a nakonec `maintenance` (scénáře všech milníků, funguje i proti `pnpm dev`)                                                                                                |
 | `entrypoint`  | `pnpm e2e -- entrypoint`  | jen nginx kontejner: `index.html` a hashované assety (immutable cache, CSP bez inline skriptů, v bundlu jsou cesty API a české texty), `/ws/api/*`, `/metrics`, `/ws/metrics` → 404, žádné CORS hlavičky pro cizí `Origin` (API i Colyseus), tělo nad 32 kB → 413, `/verify-email` a `/reset-password` vrací SPA (`index.html`, `no-cache`), `/content-hash.txt` má otisk obsahu (`no-cache`), `/download/` nabízí balíčky aplikace, nebo je tam 404 (ADR 0054) |
 | `shell`       | `pnpm e2e -- shell`       | klientská skořápka M4.4 (jen klient, sestavený bundle, níže)                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `assets`      | `pnpm e2e -- assets`      | jen doručení assetů z `all` (`/CREDITS.md`, GLB s typem a immutable cache); potřebuje nginx se sestaveným klientem (M4.3.1)                                                                                                                                                                                                                                                                                                                                     |
-| `all`         | `pnpm e2e -- all`         | `entrypoint`, doručení assetů M4.3 (`/CREDITS.md`, GLB s typem a cache), `manifest`, `shell`, `verify`, `reset`, `report`, `m1`–`m4`, `play`, `look`, `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `settings`, `fame`, `delete`, `admin`, `world`, `shop`, `chest`, `quest`, `town`, `wilds`, `ashfolk`, `chain`, `summit`, `answers`, `tide`, `shoals` a nakonec `maintenance`                                                                  |
+| `all`         | `pnpm e2e -- all`         | `entrypoint`, doručení assetů M4.3 (`/CREDITS.md`, GLB s typem a cache), `manifest`, `shell`, `verify`, `reset`, `report`, `m1`–`m4`, `play`, `look`, `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `settings`, `guest`, `fame`, `delete`, `admin`, `world`, `shop`, `chest`, `quest`, `town`, `wilds`, `ashfolk`, `chain`, `summit`, `answers`, `tide`, `shoals` a nakonec `maintenance`                                                         |
 
 `entrypoint` dává smysl jen proti compose stacku (port 8080). Pod Vite dev serverem assety,
 CSP ani `/ws/api/` neplatí.
@@ -614,6 +615,20 @@ starší `format` nikdy nepřepíše novější, mlha mapy se sloučí; bez toke
 a rozbité tělo 400; cizí účet části postavy nečte ani nezapíše; smazání postavy smaže její části a účet si
 svoje nechá. Zakládá si dva účty jako `delete`.
 
+## Co se kontroluje (scénář guest)
+
+Potřebuje server s hosty (`GUESTS_MAX` nad 0, otevřené dveře) a mail sink. Bez povinného ověření e-mailu (`EMAIL_VERIFICATION_REQUIRED=false`)
+proběhne také, krok 6 je pak hned hotový.
+
+1. `POST /api/guest` bez hlavičky 403, s neznámým povoláním 400, jinak postava s daným jménem a účet bez e-mailu.
+2. Založení postavy, vlastní jméno a síň slávy vrací 403 `guest_not_allowed`.
+3. Vstup do světa, chat odpoví `guest`.
+4. Obnovení dvakrát s **týmž** klíčem (nerotuje): tatáž postava a tytéž věci.
+5. Obsazená adresa 409 `email_taken`, vlastní 202 a účet je dál hosta.
+6. Odkaz z mail sinku udělá z téhož účtu hráčský, běžící hra se nezmění a pod daným jménem se dál nepíše.
+7. Vlastní jméno: ve světě 409, dané jméno 400, pak jednou ano a podruhé 409.
+8. Přihlášení novým heslem najde tutéž postavu s týmiž věcmi a chat ji pustí ke slovu.
+
 ## Co se kontroluje (scénář delete)
 
 Scénář M4.11 ([docs/milestones/M4.11.md](../../docs/milestones/M4.11.md) §13,
@@ -905,8 +920,8 @@ v prohlížeči podle [docs/milestones/M4.4.md](../../docs/milestones/M4.4.md) �
    (`art/title.webp`, `art/lobby.webp`, `art/logo-wordmark.svg`) a české texty nových obrazovek
    (herní nabídka, nastavení, lobby).
 3. Styly obsahují třídy skořápky, nastavení, měřiče FPS a náhledu postavy.
-4. Každý soubor z `content/audio.yaml` odpoví na `/audio/<cesta>` 200 s typem zvuku (`.m4a`
-   i `.ogg`, takže se ověří i typy z nginx). Soubory jsou v repozitáři, chybějící je chyba.
+4. Každý soubor z `content/audio.yaml` odpoví na `/audio/<cesta>` 200 s typem zvuku (`.m4a`,
+   takže se ověří i typ z nginx). Soubory jsou v repozitáři, chybějící je chyba.
    Sloty `/art/*`: buď skutečný soubor (typ obrázku), nebo 404 či SPA `text/html`, což klient
    bere jako chybějící soubor (zůstane CSS pozadí, žádná chyba).
 5. `GET /api/meta` hlásí `PROTOCOL_VERSION` skriptu (M4.4 protokol neměnil, od M4.3 je 5).

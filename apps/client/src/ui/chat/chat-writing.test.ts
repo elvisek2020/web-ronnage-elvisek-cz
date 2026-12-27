@@ -21,7 +21,7 @@ const part = (selector: string) =>
   (panel.element as unknown as TraceElement).querySelector<TraceElement>(selector)!;
 const folded = () => panel.element.classList.contains('chat--line');
 
-function open(search: string): void {
+function open(search: string, silent = false): void {
   bindTouchMode({
     touchPoints: 0,
     finePointer: true,
@@ -51,6 +51,7 @@ function open(search: string): void {
     openSettings: () => undefined,
     collapse: new ChatCollapseModel(chatSettingsCollapseStorage(settings)),
     toggleKeyText: () => null,
+    silent,
   });
   page.hud.append(panel.element as unknown as TraceElement);
 }
@@ -107,4 +108,26 @@ it('with a mouse a click on the channel takes the focus as before', () => {
   panel.open();
   tap(part('.chat__channel'));
   expect(panel.isOpen).toBe(false);
+});
+
+it('G1: a guest has a sentence instead of the line, for keys and for fingers', () => {
+  for (const search of ['?touch=0', '?touch=1']) {
+    open(search, true);
+    const root = panel.element as unknown as TraceElement;
+    const sentence = root.querySelector('.chat__silent');
+    expect(sentence?.textContent).toBe('ui.guest.chat');
+    expect(sentence?.getAttribute('title')).toBe('chat.rejected.guest');
+    expect(root.querySelector('.chat__input')).toBeNull();
+    expect(root.querySelector('.chat__channel')).toBeNull();
+    panel.open('/w Lada ', true);
+    expect(panel.isOpen).toBe(false);
+    // Reading stays: the settings of the chat, and under fingers the button that unfolds it.
+    expect(root.querySelector('.chat__gear')).not.toBeNull();
+    if (search === '?touch=0') {
+      panel.destroy();
+      continue;
+    }
+    tap(part('.chat__fold'));
+    expect(folded()).toBe(false);
+  }
 });

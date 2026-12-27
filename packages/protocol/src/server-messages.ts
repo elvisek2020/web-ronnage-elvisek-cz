@@ -16,6 +16,7 @@ import type { BranchServerMessages } from './branches'; // R3
 import type { TideServerMessages } from './tide'; // P1
 import type { LampServerMessages } from './lamps'; // P3
 import type { BuckleServerMessages } from './buckles'; // V3
+import type { GuestsServerMessages } from './gm-guests'; // G1
 import type { EventChainServerMessages } from './event-chains';
 import type { FightServerMessages } from './fights';
 import type { HazardServerMessages } from './hazards';
@@ -121,7 +122,7 @@ export interface AutoAttackMessage {
  * - `invalid`: malformed or no controllable character
  * - `not_found`: no such entity in the zone (or not targetable)
  * - `out_of_range`: farther than `balance.combat.max_target_distance_m`
- * - `not_attackable`: not an enemy (players, oneself)
+ * - `not_attackable`: not an enemy (players, oneself), or not yet (`NOT_RISEN_I18N_KEY`)
  * - `target_dead`: the target is already dead
  * - `dead`: the own character is dead (only `respawn` works)
  * - `not_dead`: `respawn` while alive
@@ -137,6 +138,12 @@ export const COMBAT_REJECT_REASONS = {
   not_dead: { i18nKey: 'error.not_dead' },
 } as const satisfies Record<string, { i18nKey: string }>;
 export type CombatRejectReason = keyof typeof COMBAT_REJECT_REASONS;
+
+/**
+ * The creature of the own private fight is still getting up (`encounter_state.preludeMs`) and can be attacked in a moment: with
+ * `combat_rejected not_attackable` and `skill_rejected invalid_target`.
+ */
+export const NOT_RISEN_I18N_KEY = 'error.target_not_risen';
 
 /** A `target`, `attack` or `respawn` of this client was refused. Sent to the owner only. */
 export interface CombatRejectedMessage {
@@ -425,7 +432,8 @@ export interface ServerMessages
     BranchServerMessages,
     TideServerMessages,
     LampServerMessages,
-    BuckleServerMessages {
+    BuckleServerMessages,
+    GuestsServerMessages {
   welcome: WelcomeMessage;
   self: SelfMessage;
   path: PathMessage;

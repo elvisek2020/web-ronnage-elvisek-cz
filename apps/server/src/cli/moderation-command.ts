@@ -873,6 +873,13 @@ async function execute(
         deps.err(`${targetDisplay(target.value)} is a bot of the server: it cannot have a role.\n`);
         return EXIT_ERROR;
       }
+      // G1 (ADR 0098): likewise (`account_guest_ck`).
+      if (profile?.kind === 'guest') {
+        deps.err(
+          `${targetDisplay(target.value)} plays as a guest: a role needs an account with an e-mail.\n`,
+        );
+        return EXIT_ERROR;
+      }
       const previous = await repo.setRole(
         target.value.accountId,
         command.role,

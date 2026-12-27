@@ -79,7 +79,7 @@ Příkaz nejdřív ověří payload (`z.strictObject`, `targetId` celé ≥ 0, `
 5. hráč: `Mana.mp ≥ mp_cost` → jinak `no_mana` (moby manu neplatí);
 6. cíl: `self` = sesilatel. `enemy`: bez `targetId` → `no_target`; neexistuje, nemá `Health`
    nebo `Position` nebo je v jiné zóně → `not_found`; je to sesilatel nebo má stejnou (či žádnou)
-   frakci → `invalid_target`; `Dead` → `target_dead`. `ally`: bez cíle nebo sesilatel = sesilatel;
+   frakci → `invalid_target` (tvor vlastního souboje, který teprve vstává, → `not_risen`, viz [combat](combat.md)); `Dead` → `target_dead`. `ally`: bez cíle nebo sesilatel = sesilatel;
    jinak nenalezen → `not_found`; jiná frakce nebo ne-hráč → `invalid_target`; `Dead` →
    `target_dead`;
 7. cíl ≠ sesilatel a vzdálenost v XZ > `range_m + balance.skills.range_tolerance_m` →

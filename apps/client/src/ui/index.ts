@@ -5,6 +5,7 @@ export {
   nameRulesOf,
   validateAuthForm,
   validateCharacterForm,
+  type AuthMode,
   type FormError,
 } from './forms';
 export { createAuthScreen, type AuthScreenOptions } from './screens/auth-screen';

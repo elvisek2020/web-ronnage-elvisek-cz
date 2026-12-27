@@ -57,6 +57,10 @@ export interface Faction {
 }
 export const Faction = defineComponent<Faction>('vitals.faction');
 
+/** On no side yet, but soon: the creature of a private fight in its prelude. Written only by `joinFaction`. */
+export type Rising = Record<string, never>;
+export const Rising = defineComponent<Rising>('vitals.rising');
+
 /**
  * Last time the entity dealt or took a hit (`markInCombat`, `applyDamage`); drives regeneration
  * (`balance.regen.out_of_combat_s`). Owned by `vitals`.

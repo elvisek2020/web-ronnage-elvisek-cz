@@ -27,6 +27,17 @@ describe('titleMenuItems', () => {
     expect(titleMenuItems(true).filter((item) => item.primary)).toHaveLength(1);
   });
 
+  it('G1: a guest has the way to an account right under Pokračovat', () => {
+    expect(titleMenuItems(true, true).map((item) => item.id)).toEqual([
+      'continue',
+      'register',
+      'settings',
+      'about',
+      'logout',
+    ]);
+    expect(titleMenuItems(true, true).filter((item) => item.primary)).toHaveLength(1);
+  });
+
   it('M4.11: has no separate Ovládání item (it is a settings tab)', () => {
     for (const signedIn of [false, true]) {
       const ids: string[] = titleMenuItems(signedIn).map((item) => item.id);

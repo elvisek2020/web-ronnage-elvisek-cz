@@ -473,6 +473,7 @@ export function testDeps(overrides: Partial<GameServerDeps> = {}): GameServerDep
       saveState: () => Promise.resolve({ ok: false, reason: 'not_found' }),
       firstCharacterIdOfAccount: () => Promise.resolve(null),
       softDelete: () => Promise.resolve({ ok: false, reason: 'not_found' }),
+      chooseName: () => Promise.resolve({ ok: false, reason: 'not_found' }),
     },
     // Verification off (answers `verified`, never touches the repository); zone-join-email tests
     // pass their own gate.

@@ -57,6 +57,8 @@ export interface ChatUiOptions {
   assist?: (name: string) => { i18nKey: string; params?: MessageParams } | null;
   /** M4.15 `/gm super` without on/off: the current state (`super_state`). */
   superState?: () => SuperStateMessage;
+  /** G1: the character has the name of a guest and cannot write: a sentence stands instead of the line for it. */
+  silent?: boolean;
   /** Window for the key listener (tests: a fake target). */
   keyTarget?: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>;
   /** M5: display name of an item or currency id (GM give results). */
@@ -93,8 +95,10 @@ export function createChatUi(options: ChatUiOptions): ChatUi {
     ...(options.itemName ? { itemName: options.itemName } : {}),
     ...(options.assist ? { assist: options.assist } : {}),
     ...(options.superState ? { superState: options.superState } : {}),
+    silent: options.silent === true,
   });
 
+  const silent = options.silent === true;
   const report = (name: string) => openReportDialog({ t, overlays, controller, name });
   const openMenu = (name: string, viaPointer: boolean) =>
     openChatContextMenu({
@@ -103,6 +107,7 @@ export function createChatUi(options: ChatUiOptions): ChatUi {
       controller,
       name,
       viaPointer,
+      silent,
       whisper: (text) => panel.open(text, true),
       report,
     });
@@ -114,6 +119,7 @@ export function createChatUi(options: ChatUiOptions): ChatUi {
     openSettings: (viaPointer) =>
       openChatSettings({ t, overlays, controller, settings, viaPointer }),
     collapse,
+    silent,
     toggleKeyText: () => {
       const bindings = options.bindings();
       return bindings.chat_toggle.some((code) => code !== null)
@@ -127,7 +133,7 @@ export function createChatUi(options: ChatUiOptions): ChatUi {
   let bound: ReadonlyMap<string, unknown> = new Map();
   const unbindKeys = bindChatKeys(options.keyTarget ?? window, {
     state: () => ({
-      canOpen: options.canOpen() && !panel.isOpen,
+      canOpen: !silent && options.canOpen() && !panel.isOpen,
       isBound: (code) => {
         const bindings = options.bindings();
         if (bindings !== boundFor) {

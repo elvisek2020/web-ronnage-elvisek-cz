@@ -93,13 +93,81 @@ const panelOf = (words) => async (page) => {
 const goTo = (x, z) => lab.control(`await lab.move(${x}, ${z})`);
 const goBack = () => goTo(PLACE.x, PLACE.z);
 
-/** Nobody is signed in yet. */
+/** Nobody is signed in yet, one after the other. */
 const SIGNED_OUT = {
-  login: async (page) => {
+  entry: async (page) => {
     await page.pressOn('.title__menu button');
+    // A tree from before guests (`--tree`) has the form right behind „Hrát“.
+    await page.until(page.probe('.entry, .tabs__tab', ''), 'the choice');
+  },
+  login: async (page) => {
+    if (await page.at('.entry')) await page.pressOn('[data-item="login"]');
     await page.until(page.probe('.tabs__tab', ''), 'the login');
   },
   register: (page) => page.pressOn('.tabs__tab', 'Registrace'),
+};
+/** Only this server in memory ever sees it. */
+const PASSWORD = 'jen-pro-laborator';
+const fill = (page, email) =>
+  page.js(
+    `(() => { for (const [name, value] of ${JSON.stringify([
+      ['email', email],
+      ['password', PASSWORD],
+      ['password_confirm', PASSWORD],
+    ])}) document.querySelector(\`[name=\${name}]\`).value = value; })()`,
+  );
+/** G1: a guest from „Hrát“ until he has an account and a name; the laboratory confirms no address, so he is a player at once. */
+const GUEST = {
+  'guest-new': async (page) => {
+    await page.goto(lab.base);
+    await SIGNED_OUT.entry(page);
+    await page.pressOn('[data-item="guest"]');
+    await page.until(page.probe('.lobby-area--guest', ''), 'the creation');
+    await sleep(2000);
+  },
+  'guest-hud': async (page) => {
+    await page.pressOn('[data-testid="lobby-create-submit"]');
+    await page.until(page.probe('.chat__silent', ''), 'the chat', 90_000);
+    await page.until(`!${page.probe('.world-loading__entry', '')}`, 'the world', 90_000);
+    if (!options.mouse) await page.js(SAFE);
+    await sleep(6000);
+  },
+  'guest-menu': (page) => page.pressOn('[data-testid="hud-menu-button"]'),
+  'guest-lobby': async (page) => {
+    await page.pressOn('.overlay button', 'Opustit svět');
+    await page.until(page.probe('.lobby-guest', ''), 'the lobby');
+    await sleep(2000);
+  },
+  'guest-title': async (page) => {
+    await page.js(`document.querySelector('[data-testid="lobby-title"]').scrollIntoView()`);
+    await page.pressOn('[data-testid="lobby-title"]');
+    await page.until(page.probe('.title__account', 'Host'), 'the title of a guest');
+  },
+  'guest-logout': (page) => page.pressOn('.title__menu button', 'Odhlásit'),
+  'guest-form': async (page) => {
+    await overlayGone(page);
+    await page.pressOn('.title__menu button', 'Založit účet');
+    await page.until(page.probe('.auth__guest', ''), 'the form of a guest');
+  },
+  'guest-question': async (page) => {
+    await page.pressOn('.tabs__tab', 'Přihlášení');
+    await fill(page, 'nekdo.jiny@ronnage.test');
+    await page.pressOn('#auth-form [type="submit"]');
+    await page.until(page.probe('.logout-dialog', ''), 'the question');
+  },
+  'guest-turned': async (page) => {
+    await overlayGone(page);
+    await page.pressOn('.tabs__tab', 'Registrace');
+    await fill(page, `hosta${Math.random().toString(36).slice(2)}@ronnage.test`);
+    await page.js(`document.querySelector('#auth-form [type="submit"]').scrollIntoView()`);
+    await page.pressOn('#auth-form [type="submit"]');
+    await page.until(page.probe('.lobby-new', ''), 'the lobby of a player');
+    await sleep(2000);
+  },
+  'guest-name': async (page) => {
+    await page.pressOn('button', 'Vstoupit do světa');
+    await page.until(page.probe('.name-dialog', ''), 'the own name');
+  },
 };
 /** Before the world, one after the other. */
 const EARLY = {
@@ -430,6 +498,13 @@ async function visit(page, size, scenes) {
       if (scenes.includes(scene)) await look(page, size, scene);
     }
   }
+  if (Object.keys(GUEST).some((scene) => scenes.includes(scene))) {
+    for (const [scene, open] of Object.entries(GUEST)) {
+      await open(page);
+      await sleep(900);
+      if (scenes.includes(scene)) await look(page, size, scene);
+    }
+  }
   await enterWorld(page, lab.base, `Dotekov${letter}`, scenes.includes('staff'));
   await page.goto(`${lab.base}/?debug=render`);
   for (const [scene, { open, close }] of Object.entries(EARLY)) {
@@ -509,7 +584,7 @@ async function fingers(page, [width, height]) {
 
 if (options.out) mkdirSync(options.out, { recursive: true });
 const sizes = chosen(SIZES, options.sizes);
-const all = { ...SIGNED_OUT, ...EARLY, ...WORLD };
+const all = { ...SIGNED_OUT, ...GUEST, ...EARLY, ...WORLD };
 // Another player for the rest: only by name.
 if (options.scenes === undefined) {
   delete all.staff;

@@ -72,12 +72,19 @@ export function subscribeChest(bus: EventBus, ctx: SimContext): void {
     const { chest, entity, sourceRef: npcId = '' } = mutation;
     if (!chest) return;
     const changed = reason === 'chest_conflict';
+    // G1: over the budget of a guest; the server did not even ask the database.
+    const tooFast = reason === 'too_fast';
     bus.emit('chest.rejected', {
       entity,
       npcId,
       action: chest.action,
-      reason: changed ? CHEST_ERRORS.changed : CHEST_ERRORS.failed,
+      reason: changed
+        ? CHEST_ERRORS.changed
+        : tooFast
+          ? CHEST_ERRORS.too_fast
+          : CHEST_ERRORS.failed,
     });
+    if (tooFast) return;
     if (changed) noteRevision(state, chest.before.chestId, chest.before.revision + 1);
     // A stale bag is reloaded by the inventory of the room.
     if (changed || reason === 'conflict') return reread(entity);

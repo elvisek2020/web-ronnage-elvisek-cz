@@ -46,7 +46,11 @@ import {
   createMemoryInventoryRepository,
   type MemoryInventoryRepository,
 } from '../src/persistence/memory-inventory';
-import { createMemoryModerationRepository } from '../src/persistence/memory-moderation';
+import type { GuestDoor } from '../src/guests/types';
+import {
+  createMemoryModerationRepository,
+  type MemoryModerationRepository,
+} from '../src/persistence/memory-moderation';
 import {
   createMemoryQuestRepository,
   createMemoryQuestStore,
@@ -230,6 +234,8 @@ export interface TraceOptions {
   readonly startMs?: number;
   /** Server telemetry (off otherwise): a sample every second, the heat map every five. */
   readonly telemetry?: boolean;
+  /** G1: the door for guests; without it nobody is one. */
+  readonly guests?: GuestDoor;
   /** What a previous process left in the stores, before the room is created. */
   readonly before?: (trace: Trace) => Promise<unknown>;
   readonly deps?: Partial<GameServerDeps>;
@@ -242,7 +248,7 @@ export class Trace {
   readonly questStore = createMemoryQuestStore();
   readonly quests = createMemoryQuestRepository(this.questStore);
   readonly inventory: MemoryInventoryRepository;
-  readonly moderation = createMemoryModerationRepository();
+  readonly moderation: MemoryModerationRepository;
   readonly discoveries = createMemoryDiscoveryRepository();
   readonly hotbars = createMemoryHotbarRepository();
   readonly events = createMemoryEventRepository();
@@ -278,6 +284,7 @@ export class Trace {
 
   constructor(private readonly options: TraceOptions) {
     this.writer = new Writer(options.startMs ?? WEDNESDAY_NOON);
+    this.moderation = createMemoryModerationRepository(options.guests);
     this.characters.quests = this.questStore;
     const rules = inventoryRulesOf(options.deps?.content ?? TRACE_CONTENT);
     this.inventory = createMemoryInventoryRepository(rules, {

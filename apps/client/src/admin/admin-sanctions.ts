@@ -78,6 +78,7 @@ export function toGmPlayer(value: unknown): GmPlayerMessage | null {
     sanctions,
     ...(deleted === true ? { deleted: true } : {}),
     ...(others.length > 0 ? { otherAccounts: others } : {}),
+    ...(value.guest === true ? { guest: true } : {}), // G1
   };
 }
 

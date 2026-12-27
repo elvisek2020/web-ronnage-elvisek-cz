@@ -8,12 +8,16 @@ Server je autoritativní (Colyseus 0.18, Node 26). Herní logika žije v čisté
 `packages/sim` a obsah (moby, předměty, skilly, dropy) v YAML souborech validovaných schématem.
 Klient je Vite + three s HTML overlay UI.
 
-**Stav:** aktuální vydání je **20261227.1930** (27. 12. 2026, protokol v11, obsah formátu 13, nastavení klienta 8, migrace `0023_v3_buckles`). Přináší
+**Stav:** aktuální vydání je **20261228.0800** (28. 12. 2026, protokol v11, obsah formátu 13, nastavení klienta 8, migrace `0024_guests`). Přináší
+**hru bez přihlášení**: „Hrát jako host“, postava v databázi, registrace později z herní nabídky se vším, co postava má ([G1](docs/milestones/G1.md),
+[ADR 0098](docs/adr/0098-a-guest-is-an-account-without-a-password.md), [guests.md](docs/modules/guests.md), [client-guest.md](docs/modules/client-guest.md)), a posledních jedenáct zvuků převedených z OGG do AAC kvůli Safari.
+
+Předchozí vydání **20261227.1930** (27. 12. 2026, protokol v11, obsah formátu 13, nastavení klienta 8, migrace `0023_v3_buckles`) přineslo
 **hlasy tvorů** ([client-creatures.md](docs/modules/client-creatures.md)), učení odpovědí u Alžběty ([client-answers.md](docs/modules/client-answers.md)), záložku **Úkoly** ve „Správě hry“
 ([client-admin.md](docs/modules/client-admin.md)), druhou část bezpečnostních oprav ([přehled](docs/security-2026-12-27.md)) a drobnosti kolem Přílivu. Uvnitř spí **první sen** Výhně, probudí ho jen správa
 ([V1](docs/milestones/V1.md), [ADR 0096](docs/adr/0096-the-blow-makes-the-ground-safe.md)), a **sedm přezek** ([V3](docs/milestones/V3.md), [ADR 0097](docs/adr/0097-a-buckle-belongs-to-the-place.md)).
 
-Předchozí vydání **20261227.1430** (27. 12. 2026, protokol v11, obsah formátu 13, nastavení klienta 8, migrace `0022_p1_tide_finds`) přineslo
+Vydání **20261227.1430** (27. 12. 2026, protokol v11, obsah formátu 13, nastavení klienta 8, migrace `0022_p1_tide_finds`) přineslo
 celý **Příliv I (P1 až P5) – Kam chodí moře**: mořské dno jižně od Slanisk s přílivem každých 25 minut, vesnici Brodec a člun z Kotvína ([T1](docs/milestones/T1.md),
 [ADR 0095](docs/adr/0095-the-sea-has-a-clock.md), [tide.md](docs/modules/tide.md)), úrovně 21 až 23, nové tvory s Panem domácím, 9. kapitolu, řetěz událostí Velká voda a devět světel ([T2](docs/milestones/T2.md)).
 
@@ -952,6 +956,7 @@ RONNAGE_E2E_DATABASE_URL=postgres://ronnage:ronnage@127.0.0.1:5432/ronnage \
   pnpm e2e -- events                                   # invaze spuštěná GM a CLI, odměna jednou, XP ×2 (M5.1)
 RONNAGE_E2E_DATABASE_URL=postgres://ronnage:ronnage@127.0.0.1:5432/ronnage \
   pnpm e2e -- admin                                    # správcovské menu: who, dar, údržba ze hry jen pro admina, hlášení chyb, ban ze hry, audit (M4.10, M4.12)
+pnpm e2e -- guest                                      # hrát jako host, registrace, odkaz z mail sinku, vlastní jméno, chat (G1)
 pnpm e2e -- delete                                     # mazání postav: potvrzení jménem, ve světě 409, jméno znovu volné (M4.11)
 pnpm e2e -- world                                      # svět 1 km: běh po cestách, objevy, cestovní kameny (M6.2)
 RONNAGE_E2E_DATABASE_URL=postgres://ronnage:ronnage@127.0.0.1:5432/ronnage \
@@ -964,7 +969,7 @@ RONNAGE_E2E_DATABASE_URL=postgres://ronnage:ronnage@127.0.0.1:5432/ronnage \
   pnpm e2e -- summit                                   # oblouk na vrchol Hlásky, vlastní strážce, konec 7. kapitoly (R2.4)
 RONNAGE_E2E_DATABASE_URL=postgres://ronnage:ronnage@127.0.0.1:5432/ronnage \
   pnpm e2e -- maintenance                              # ohlášená údržba přes CLI, odmítnutý vstup 4010, uložení, zrušení (P1.2)
-pnpm e2e -- game --base-url http://127.0.0.1:5173      # verify + reset + report + m1 až m4 + play + look + nav + steer + chat + rest + loot + skills + events + settings + fame + delete + admin + world + shop + chest + quest + town + wilds + ashfolk + chain + summit + maintenance proti pnpm dev
+pnpm e2e -- game --base-url http://127.0.0.1:5173      # verify + reset + report + m1 až m4 + play + look + nav + steer + chat + rest + loot + skills + events + settings + guest + fame + delete + admin + world + shop + chest + quest + town + wilds + ashfolk + chain + summit + maintenance proti pnpm dev
 pnpm e2e -- shell                                      # klientská skořápka M4.4 (sestavený klient)
 pnpm e2e -- assets                                     # doručení assetů přes nginx se sestaveným klientem (M4.3.1)
 pnpm e2e -- manifest                                   # každý soubor z content/assets.yaml se doručí beze změny (M4.3.1)
@@ -1120,6 +1125,15 @@ Nové v M4.19 (boti serveru, [ADR 0064](docs/adr/0064-server-bots.md)), nepovinn
 | `BOTS_SERVICE_TOKEN` | –       | společné tajemství serveru a služby `bots`, aspoň 32 znaků, jiné než `JWT_SECRET`; prázdné = boti neexistují |
 | `BOTS_API_PORT`      | `9465`  | vnitřní port pro službu botů, nikdy přes nginx                                                               |
 | `BOTS_API_HOST`      | `HOST`  | adresa vnitřního portu; compose nastaví jméno, které existuje jen v síti `ronnage_bots`                      |
+
+Nové v G1 (hra bez přihlášení, [ADR 0098](docs/adr/0098-a-guest-is-an-account-without-a-password.md)), nepovinné:
+
+| Proměnná         | Výchozí | Význam                                                                                                                         |
+| ---------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `GUESTS_MAX`     | `10`    | nejvýš hostů ve světě naráz (0–50); `0` = hosté na serveru nejsou a tlačítko zmizí. Zavřít jim dveře umí i správa přímo ve hře |
+| `GUESTS_PER_DAY` | `200`   | nejvýš nových hostů za 24 hodin ze všech adres dohromady (0–5 000, z jedné adresy 10); vývojový compose má 5 000 kvůli E2E     |
+
+Jména hostů, kolik jich databáze drží a kdy zmizí, je obsah v [`content/guests.yaml`](content/guests.yaml).
 
 Nové v M6.1 (úkoly, [ADR 0051](docs/adr/0051-quests.md)), nepovinné:
 
@@ -1518,6 +1532,18 @@ postup je stejný jako u 20261225.1200. Volba složeného chatu, použitá páč
 
 **Před nasazením 20261225.1330** (dvě opravy prstů na iPadu; protokol v11, obsah formátu 13, žádná migrace ani nová proměnná): stejný postup jako u 20261225.1200,
 nic navíc.
+
+**Před nasazením 20261228.0800** (G1, hra bez přihlášení; protokol v11, obsah formátu 13, nastavení klienta 8, migrace **`0024_guests`**, nové nepovinné proměnné `GUESTS_MAX` a `GUESTS_PER_DAY`):
+
+- Server, klient i boti jen z jednoho commitu (`RONNAGE_TAG`, `check-images.sh`). Bez nových řádků v `docker-compose.yml` platí výchozí hodnoty (10 hostů naráz, 200 nových denně), řádky jsou potřeba jen
+  pro jiné číslo v `.env`. Zkopíruj nový `ops/backup/restore-test.sh`, zkouška obnovy teď počítá i `guest_control`.
+- **Migrace** přidá prázdnou tabulku `guest_control`, dva prázdné sloupce v `email_verification_token`, index a kontroly nad `account`. Žádný řádek nemění. Čeká na běžící zálohu, proto **nikdy během ní**.
+- **Hosty zavřeš i za běhu:** „Správa hry“ → „Hráči“ → „Hosté“, přepínač přežije restart. `GUESTS_MAX=0` je vypne celé, i s tlačítkem.
+- **Změny pro hráče:** po stisku „Hrát“ se odhlášenému ukáže „Jak chceš hrát?“ a teprve potom přihlášení. Kdo je přihlášený, nepozná nic.
+- Zkouška po vydání: v soukromém okně „Hrát“ → „Hrát jako host“ → ve světě, v nabídce je „Založit účet“, chat nejde psát; správce vidí kartu „Hosté“. Úklid hostů: `inventory verify` je i po něm čistý.
+- **Návrat na 20261227.1930** je bez práce s databází: hosty starší server odmítne kódem 4007 a jejich postavy počkají. Hráčů s účtem se to netýká.
+  Než se návrat rozjede, počítej s tím, že starý klient ukáže hostovi „Potvrď svůj e-mail“ s vymyšlenou adresou `…@guest.invalid` a pokusí se na ni poslat zprávu (nedoručitelná pošta v relay)
+  a že host, který tam stiskne „Odhlásit se“, o postavu přijde. Odkaz hosta z e-mailu skončí chybou 500 a po návratu k nové verzi zase funguje.
 
 **Před nasazením 20261227.1930** (hlasy tvorů, učení u Alžběty, bezpečnost; spí první sen a přezky; protokol v11, obsah formátu 13, nastavení klienta 8, migrace **`0023_v3_buckles`**, žádná nová proměnná):
 
@@ -2198,8 +2224,8 @@ Po načtení stránky se ukáže úvodní obrazovka: ilustrace přes celou ploch
 vlevo (Hrát nebo Pokračovat, Nastavení, O hře, Odhlásit se; do M4.10 i Ovládání, od M4.11 je to
 záložka Nastavení), kulatá přepínací tlačítka
 zvuku a kvality grafiky vpravo nahoře, lišta s klávesami dole a od M4.9 „Přihlášený účet: …“
-v levém dolním rohu. „Hrát“ vede na přihlášení nebo registraci (dole pod „Zapomenuté heslo?“ je
-tlačítko „Hlavní nabídka“, během odesílání vypnuté), přihlášeného hráče rovnou do lobby
+v levém dolním rohu. „Hrát“ vede na „Jak chceš hrát?“ (host, přihlášení, registrace; [client-guest.md](docs/modules/client-guest.md)). Pod formulářem a „Zapomenuté heslo?“ je
+tlačítko „Hlavní nabídka“, během odesílání vypnuté. Přihlášeného hráče vede „Pokračovat“ rovnou do lobby
 (případně na ověření e-mailu z M4.1). V lobby je vlevo seznam postav (šipky a `Enter`, dvojklik
 vstoupí do světa) s počítadlem „Postavy: 2 / 3“, tlačítka Vstoupit do světa, Nová postava (dokud
 má účet méně než tři postavy, M4.9; vytvoření jde zrušit zpět na seznam) a Hlavní nabídka (od M4.9
@@ -2221,21 +2247,21 @@ nebo stisku klávesy (pravidla prohlížečů pro automatické přehrávání).
 **Dodané soubory a jejich formát** (vše pod `apps/client/public/`, každý jde nahradit, žádný není
 povinný; zvuky jsou CC0, hlasy vlastní dílo projektu, autoři od M4.3 v `apps/client/public/CREDITS.md` a `content/assets.yaml`):
 
-| Soubor (kontext v `content/audio.yaml`)                                                     | Formát pro náhradu                                                                                              |
-| ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `art/title.webp`                                                                            | ilustrace úvodní obrazovky, přihlášení a ověření; WebP 16:9, 2560×1440 (min. 1920×1080), ≤ 600 kB, bez textu    |
-| `art/lobby.webp`                                                                            | pozadí lobby; stejný formát, klidnější kompozice, pravá polovina zůstane volná pro 3D náhled                    |
-| `art/logo-wordmark.svg`, `art/logo-wordmark-light.svg`, `art/logo-emblem.svg`               | logo „RonnAge“; SVG s průhledným pozadím, text převedený na křivky, bez skriptů a externích odkazů, poměr ≈ 4:1 |
-| `audio/music/exploration.m4a` (`title`, `field`), `harvest_season.m4a` (`lobby`)            | hudební smyčky 1–3 min, stereo, AAC ≈ 112–160 kb/s, ≈ −16 LUFS                                                  |
-| `audio/music/old_tower_inn.m4a` (`town`), `battle.m4a` (`combat`)                           | stejně jako výše                                                                                                |
-| `audio/ambient/river.m4a` (`town`), `birds.ogg` (`field`)                                   | smyčky okolí 30–90 s, ≈ −24 LUFS                                                                                |
-| `audio/sfx/{hit_1,hit_2,hit_3,crit,death,level_up}.ogg`, `{miss_1,miss_2,player_death}.m4a` | krátké efekty (< 2 s, level_up < 4 s, player_death ≈ 7 s), mono, špička ≤ −1 dBFS                               |
-| `audio/ui/{click,hover,menu_open,menu_close}.ogg`                                           | velmi krátké zvuky rozhraní (< 0,3 s), mono                                                                     |
-| `audio/voices/<jméno>_<first\|again\|after\|road>.m4a`                                      | namluvené pozdravy, jen přes `pnpm assets:voices` ([docs/assets.md](docs/assets.md#hlasy-obyvatel-m65))         |
+| Soubor (kontext v `content/audio.yaml`)                                            | Formát pro náhradu                                                                                              |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `art/title.webp`                                                                   | ilustrace úvodní obrazovky, přihlášení a ověření; WebP 16:9, 2560×1440 (min. 1920×1080), ≤ 600 kB, bez textu    |
+| `art/lobby.webp`                                                                   | pozadí lobby; stejný formát, klidnější kompozice, pravá polovina zůstane volná pro 3D náhled                    |
+| `art/logo-wordmark.svg`, `art/logo-wordmark-light.svg`, `art/logo-emblem.svg`      | logo „RonnAge“; SVG s průhledným pozadím, text převedený na křivky, bez skriptů a externích odkazů, poměr ≈ 4:1 |
+| `audio/music/exploration.m4a` (`title`, `field`), `harvest_season.m4a` (`lobby`)   | hudební smyčky 1–3 min, stereo, AAC ≈ 112–160 kb/s, ≈ −16 LUFS                                                  |
+| `audio/music/old_tower_inn.m4a` (`town`), `battle.m4a` (`combat`)                  | stejně jako výše                                                                                                |
+| `audio/ambient/river.m4a` (`town`), `birds.m4a` (`field`)                          | smyčky okolí 30–90 s, ≈ −24 LUFS                                                                                |
+| `audio/sfx/{hit_1,hit_2,hit_3,crit,death,level_up,miss_1,miss_2,player_death}.m4a` | krátké efekty (< 2 s, level_up < 4 s, player_death ≈ 7 s), mono, špička ≤ −1 dBFS                               |
+| `audio/ui/{click,hover,menu_open,menu_close}.m4a`                                  | velmi krátké zvuky rozhraní (< 0,3 s), mono                                                                     |
+| `audio/voices/<jméno>_<first\|again\|after\|road>.m4a`                             | namluvené pozdravy, jen přes `pnpm assets:voices` ([docs/assets.md](docs/assets.md#hlasy-obyvatel-m65))         |
 
 Jiné názvy nebo formáty (ogg, mp3, m4a, opus, wav, webm) nastavíš v `content/audio.yaml`; skript
-`pnpm e2e -- shell` ověří, že každý soubor z manifestu jde stáhnout. Starší Safari Ogg
-nedekóduje, takové zvuky (okolí pole a většina krátkých efektů) tam pak nejsou slyšet. Cesty k ilustracím jsou na jednom místě
+`pnpm e2e -- shell` ověří, že každý soubor z manifestu jde stáhnout. Dodávej AAC v `.m4a`:
+Safari Ogg někde nedekóduje a jinde z krátkého zvuku ztratí začátek ([docs/assets.md](docs/assets.md)). Cesty k ilustracím jsou na jednom místě
 v `apps/client/src/ui/art.ts`. Podrobnosti v [docs/milestones/M4.4.md](docs/milestones/M4.4.md)
 §12 a v [docs/modules/client-shell.md](docs/modules/client-shell.md).
 
@@ -2374,6 +2400,7 @@ Další pořadí, zdůvodnění a zásobník nápadů jsou v [docs/roadmap.md](d
 | T2     | Příliv I, díly P2 až P5 „Kam chodí moře“: úrovně 21 až 23, krabi v kbelících a kajutách, Pan domácí, 9. kapitola, řetěz Velká voda a devět světel ([spec](docs/milestones/T2.md))                                                                                                                                           | vydáno 20261227.1430                                                                                               |
 | V1     | Dřímající Výheň, první sen: každá rána po sobě nechá bezpečnou kůru, pak stoupne žár; jeden souboj vedle kamene U Hlásky, zatím jen pro správu ([spec](docs/milestones/V1.md), [ADR 0096](docs/adr/0096-the-blow-makes-the-ground-safe.md))                                                                                 | pět soubojů majitele na iPadu: stojí ve čtvrtém na kůře i bez nápovědy?                                            | spí, vydáno 20261227.1930                                                                                                                                  |
 | V3     | Sedm přezek: kovář Radim za zlaťáky a žhavá zrnka překalí přezku pro každé místo výstroje, zůstane i pod jinou zbrojí; zatím vypnuté, zrnka přijdou se sny V2 ([spec](docs/milestones/V3.md), [ADR 0097](docs/adr/0097-a-buckle-belongs-to-the-place.md))                                                                   | zaplatí se právě jednou i po výpadku databáze                                                                      | spí, vydáno 20261227.1930, migrace `0023_v3_buckles`                                                                                                       |
+| G1     | hra bez přihlášení: „Hrát jako host“, postava v databázi, registrace později z nabídky a se vším, co postava má; host nepíše ([spec](docs/milestones/G1.md), [ADR 0098](docs/adr/0098-a-guest-is-an-account-without-a-password.md))                                                                                         | z titulní obrazovky do světa bez e-mailu, po registraci tatáž postava (E2E `guest`)                                | hotovo, vydáno ve verzi 20261228.0800, migrace `0024_guests`                                                                                               |
 | M8     | party, přátelé, enchant (F2)                                                                                                                                                                                                                                                                                                | testy šancí se seedem                                                                                              | plán                                                                                                                                                       |
 | M8.1   | světový boss, podíl na boji, sezónní akce                                                                                                                                                                                                                                                                                   | scénář `boss` v `sim:run`, kořist podle podílu                                                                     | plán                                                                                                                                                       |
 | M9     | trade, craft, klany (F3), žebříčky, kosmetika                                                                                                                                                                                                                                                                               | trade bez duplikace (test souběhu)                                                                                 | plán                                                                                                                                                       |

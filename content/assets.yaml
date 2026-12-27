@@ -1799,71 +1799,71 @@ files:
     group: lazy
     notes: 60 s loop (200–260 s), mono, AAC 64 kb/s
   asset.ambient_birds:
-    file: audio/ambient/birds.ogg
+    file: audio/ambient/birds.m4a
     kind: audio
     pack: isaiah658_ambient_birds
     sources:
       - birds-isaiah658_0.ogg
-    sha256: 359e4e3f9da9d75aac64cede511c7e3ef8b461f9d9f8c230f8f80e44c4b3e35f
-    bytes: 544669
+    sha256: 193246aa043e7f5aea75845e876aad628ffe902c02e6db79c2b7b8bcda67ac32
+    bytes: 502872
     max_bytes: 600000
     group: lazy
-    notes: unchanged
+    notes: OGG → AAC (Safari)
   asset.sfx_hit_1:
-    file: audio/sfx/hit_1.ogg
+    file: audio/sfx/hit_1.m4a
     kind: audio
     pack: starninjas_impact_blocks
     sources:
       - impact.1.ogg
-    sha256: 00787cc514099b2e7f7b6b77a973f8c484863ef640326ebb318ba5d7791bf48e
-    bytes: 14102
+    sha256: c0d9d255e1c3dca10d0848dda8d6079cba9f00d52a3cd7687939ea6512bf5e47
+    bytes: 13876
     max_bytes: 20000
     group: lazy
-    notes: unchanged
+    notes: OGG → AAC (Safari)
   asset.sfx_hit_2:
-    file: audio/sfx/hit_2.ogg
+    file: audio/sfx/hit_2.m4a
     kind: audio
     pack: starninjas_impact_blocks
     sources:
       - impact.3.ogg
-    sha256: 0323ef813b34fcf63f0d9f63b6d5318029305e95a44f7ce88cdff17210f83dc9
-    bytes: 15263
+    sha256: dbb0fa08e21fb02d6dd90943dd22773e6068933aba9e9051398d83b095d4fe2f
+    bytes: 14626
     max_bytes: 20000
     group: lazy
-    notes: unchanged
+    notes: OGG → AAC (Safari)
   asset.sfx_hit_3:
-    file: audio/sfx/hit_3.ogg
+    file: audio/sfx/hit_3.m4a
     kind: audio
     pack: starninjas_impact_blocks
     sources:
       - impact.5.ogg
-    sha256: bac64ab205fe6700d579ba3dbe6424826cb92e580cf655b50da516afd8f1a040
-    bytes: 18509
+    sha256: fe8247ebec6afd1cd3dfd3c7b9a69ddb6808dc893036b653c590c5bb71ce3db2
+    bytes: 20546
     max_bytes: 22000
     group: lazy
-    notes: unchanged
+    notes: OGG → AAC (Safari)
   asset.sfx_crit:
-    file: audio/sfx/crit.ogg
+    file: audio/sfx/crit.m4a
     kind: audio
     pack: rubberduck_rpg_sfx
     sources:
       - blade_02.ogg
-    sha256: c770afec8f62f14d3d082d5437c5cec28e2751d393df645ddd938eabc2588abd
-    bytes: 17776
+    sha256: bb7f3ca6843163888d6ba3abd741adcc5eb3ba3cdf6c9057a441ee38eed5286a
+    bytes: 5284
     max_bytes: 22000
     group: lazy
-    notes: unchanged
+    notes: OGG → AAC (Safari)
   asset.sfx_death:
-    file: audio/sfx/death.ogg
+    file: audio/sfx/death.m4a
     kind: audio
     pack: rubberduck_rpg_sfx
     sources:
       - creature_die_01.ogg
-    sha256: b34a816a401c5d80c77a61dabbedef7d1918a01320bbb67286c70f22db4acd43
-    bytes: 15883
+    sha256: b19e28e66a8cf38908ca3ac24800757c59508353c9f22db0969791adc83cce52
+    bytes: 5937
     max_bytes: 20000
     group: lazy
-    notes: unchanged
+    notes: OGG → AAC (Safari)
   asset.sfx_miss_1:
     file: audio/sfx/miss_1.m4a
     kind: audio
@@ -1887,60 +1887,60 @@ files:
     group: lazy
     notes: WAV → AAC
   asset.sfx_level_up:
-    file: audio/sfx/level_up.ogg
+    file: audio/sfx/level_up.m4a
     kind: audio
     pack: kenney_music_jingles
     sources:
       - Audio/Pizzicato jingles/jingles_PIZZI00.ogg
-    sha256: b442ade3308a2bbda4b8c572c86f9f1071c7bdbcfb1e6f915d35c605b61bd475
-    bytes: 10382
+    sha256: 2258986f2aae6db06d043a2ec54e8d940eb5a40f7f1a1f7340ae89b2c392a681
+    bytes: 6022
     max_bytes: 14000
     group: lazy
-    notes: unchanged
+    notes: OGG → AAC (Safari)
   asset.ui_click:
-    file: audio/ui/click.ogg
+    file: audio/ui/click.m4a
     kind: audio
     pack: kenney_interface_sounds
     sources:
       - Audio/click_002.ogg
-    sha256: adcd1f4adc35f1b41bc1b5bbefeff7aa44f2f3f0d96d3199b544140c7c1e761c
-    bytes: 4275
+    sha256: dd98ad661010520ca27df6774bb65eaeefafad4cfce8670c4962135a48064409
+    bytes: 2042
     max_bytes: 6000
     group: lazy
-    notes: unchanged
+    notes: OGG → AAC (Safari)
   asset.ui_hover:
-    file: audio/ui/hover.ogg
+    file: audio/ui/hover.m4a
     kind: audio
     pack: kenney_interface_sounds
     sources:
       - Audio/tick_001.ogg
-    sha256: 9d057b918024c787bbe6c00beed13a7ef72a3fa0c259add3cef36582792f4230
-    bytes: 4497
+    sha256: ccd975c23945863bab102e1273c59e45c207310a0e9f9878ab1dc48af2c20c6a
+    bytes: 1869
     max_bytes: 6000
     group: lazy
-    notes: unchanged
+    notes: OGG → AAC (Safari)
   asset.ui_menu_open:
-    file: audio/ui/menu_open.ogg
+    file: audio/ui/menu_open.m4a
     kind: audio
     pack: kenney_interface_sounds
     sources:
       - Audio/open_001.ogg
-    sha256: a27c6bb0df7da1e6af5dd5937593c98bc58b6e513f42fe6a3254cd6a6949c648
-    bytes: 9834
+    sha256: 90ceb41ea2c2eea40436a9c52295e0fa38705dbb0adfd9d5b134c6e29effb669
+    bytes: 5943
     max_bytes: 12000
     group: lazy
-    notes: unchanged
+    notes: OGG → AAC (Safari)
   asset.ui_menu_close:
-    file: audio/ui/menu_close.ogg
+    file: audio/ui/menu_close.m4a
     kind: audio
     pack: kenney_interface_sounds
     sources:
       - Audio/close_001.ogg
-    sha256: 44af8249b933e0fd35ec957a638bb1a0b01f85b53fbe9674bf77bd3ca3168ef4
-    bytes: 9915
+    sha256: 37bc785bee65378df8084229b43490257d76fa2f18da5a32619c5a55de9dc108
+    bytes: 5975
     max_bytes: 12000
     group: lazy
-    notes: unchanged
+    notes: OGG → AAC (Safari)
   asset.font_cinzel:
     file: fonts/cinzel.woff2
     kind: font

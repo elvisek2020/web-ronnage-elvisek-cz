@@ -3,6 +3,7 @@ import { AppearanceCatalogSchema } from './appearance';
 import { AssetManifestSchema } from './assets';
 import { AudioManifestSchema } from './audio';
 import { BotsContentSchema } from './bots';
+import { GuestsContentSchema } from './guests';
 import { BranchesContentSchema } from './branches';
 import { EncounterSchema } from './encounters';
 import { EventsContentSchema } from './events';
@@ -85,6 +86,7 @@ import { WalkPlanSchema } from './walks';
  * R2.4 adds only optional things: parts `encounters` and `sets`, `zone.portals`, `damage.hp_share`, `ground.at: near`, the quest
  * objective `encounter`.
  * P1 (ADR 0095) adds only optional things: `zone.tide`, `balance.tide`, `map.tide`, `portal.look`, two ground types and a biome.
+ * G1 (ADR 0098) adds the optional part `guests` (content/guests.yaml).
  */
 export const CONTENT_FORMAT_VERSION = 13;
 
@@ -166,6 +168,8 @@ export const ContentBundleSchema = z.strictObject({
   branches: BranchesContentSchema.optional(),
   /** M4.19 (ADR 0064): bots of the server from content/bots.yaml; absent = the feature is off. */
   bots: BotsContentSchema.optional(),
+  /** G1 (ADR 0098): names and limits of guests from content/guests.yaml (server only); absent = nobody plays as a guest. */
+  guests: GuestsContentSchema.optional(),
   /**
    * M6.5 (ADR 0085): the routes of `zone.npcs` compiled by content-build, by NPC id; absent when nobody walks. Server and
    * client ask the same functions about it (`walks.ts` of @ronnage/shared).

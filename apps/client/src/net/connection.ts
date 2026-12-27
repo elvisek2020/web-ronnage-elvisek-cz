@@ -109,7 +109,10 @@ export type ConnectionEndReason =
   | 'email_not_verified'
   /** M4.7: the account is banned (4008, join or live): back to the login with `error.banned`. */
   | 'banned'
-  /** M4.7: a GM kicked the character (4009): back to the character list with `error.kicked`. */
+  /**
+   * M4.7: a GM kicked the character (4009): back to the character list with `error.kicked`. G1: a guest without a place
+   * (4011, 4012, 4013) ends the same way with his own reason.
+   */
   | 'kicked';
 
 export interface ConnectionEnd {
@@ -308,6 +311,13 @@ export function toMoveRejected(value: unknown): MoveRejectedMessage | null {
   };
 }
 
+/** G1: a guest loses his place or gets none: refused at the door, or let go from inside. */
+const GUEST_ENDS: readonly [number, ConnectionEndReason][] = [
+  [ERROR_CODES.guest_full.code, 'kicked'],
+  [ERROR_CODES.guest_closed.code, 'kicked'],
+  [ERROR_CODES.guest_idle.code, 'kicked'],
+];
+
 /** Join rejections that end the connection instead of being retried. */
 const END_BY_JOIN_CODE = new Map<number, ConnectionEndReason>([
   [ERROR_CODES.outdated_client.code, 'outdated'],
@@ -318,6 +328,7 @@ const END_BY_JOIN_CODE = new Map<number, ConnectionEndReason>([
   [ERROR_CODES.email_not_verified.code, 'email_not_verified'],
   // M4.7: a banned account cannot join until the ban ends.
   [ERROR_CODES.banned.code, 'banned'],
+  ...GUEST_ENDS,
 ]);
 
 /**
@@ -328,6 +339,7 @@ const END_BY_JOIN_CODE = new Map<number, ConnectionEndReason>([
 const END_BY_ERROR_CODE = new Map<number, ConnectionEndReason>([
   [ERROR_CODES.banned.code, 'banned'],
   [ERROR_CODES.kicked.code, 'kicked'],
+  ...GUEST_ENDS,
 ]);
 
 /**

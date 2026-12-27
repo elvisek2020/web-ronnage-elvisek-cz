@@ -27,6 +27,7 @@ import {
   EVENTS_SETTINGS,
   HOTBAR_STORE,
   INVENTORY_STORE,
+  GUEST_DOOR,
   MODERATION_STORE,
   PROGRESS_SAVES,
   type ProgressSaves,
@@ -77,7 +78,8 @@ export interface ZoneFeatureDeps {
   /** M7 (ADR 0032): stored action bars (table `character_hotbar`). */
   readonly hotbars?: HotbarRepository;
   /** V1: the store the room asks for sanctions, for features that let only the staff do something. */
-  readonly moderation?: Pick<ModerationRepository, 'staffStatusOf'>;
+  readonly moderation?: Pick<ModerationRepository, 'staffStatusOf'> &
+    Partial<Pick<ModerationRepository, 'guests'>>;
 }
 
 const DEFAULT_EVENTS_POLL_INTERVAL_S = 5;
@@ -93,6 +95,7 @@ export function storesOf(deps: ZoneFeatureDeps): TokenMap {
   if (deps.quests) stores.set(QUEST_STORE, deps.quests);
   if (deps.hotbars) stores.set(HOTBAR_STORE, deps.hotbars);
   if (deps.moderation) stores.set(MODERATION_STORE, deps.moderation);
+  if (deps.moderation?.guests) stores.set(GUEST_DOOR, deps.moderation.guests); // G1
   return stores;
 }
 

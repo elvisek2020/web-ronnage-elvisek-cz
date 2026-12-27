@@ -106,6 +106,8 @@ describe('HTTP fixed-window rate limiter', () => {
       settingsWritePerAccount: { max: 30, windowS: 60 },
       // M4.19 (docs/milestones/M4.19.md §7).
       hallOfFamePerAccount: { max: 20, windowS: 60 },
+      // G1 (docs/milestones/G1.md).
+      guestPerIp: { max: 10, windowS: 86_400 },
     });
   });
 });

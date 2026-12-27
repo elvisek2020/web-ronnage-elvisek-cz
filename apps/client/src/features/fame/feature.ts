@@ -29,6 +29,7 @@ export const fameFeature = defineClientFeature({
     const hall = createFameHud({
       t,
       slot: ctx.slot,
+      guest: character.nameGiven === true,
       load: () => ctx.api((api, token) => api.hallOfFame(token, character.id)),
       classColor: (classId) => colors.of(classId),
       sounds: {

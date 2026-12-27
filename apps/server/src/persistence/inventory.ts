@@ -60,7 +60,6 @@ import {
   like,
   lt,
   ne,
-  not,
   notInArray,
   or,
   sql,
@@ -95,6 +94,7 @@ import type { Db } from './db';
 import { isUuid } from './pg-errors';
 import {
   account,
+  type AccountKind,
   character,
   characterBuckle,
   characterQuest,
@@ -908,17 +908,21 @@ export function createInventoryAdminRepository(db: Db): InventoryAdminRepository
       const moneyOut = sql<string>`coalesce(-sum(${itemLedger.currencyDelta}) filter (where ${itemLedger.currencyDelta} < 0), 0)`;
       // M4.19 (ADR 0064): what the server's bots earn and spend says nothing about the players. By the account:
       // the characters they had before they started again are in no slot any more.
-      const ofBot = inArray(
-        itemLedger.characterId,
-        db
-          .select({ id: character.id })
-          .from(character)
-          .innerJoin(account, and(eq(account.id, character.accountId), eq(account.kind, 'bot'))),
-      );
+      const ofKind = (kind: AccountKind) =>
+        inArray(
+          itemLedger.characterId,
+          db
+            .select({ id: character.id })
+            .from(character)
+            .innerJoin(account, and(eq(account.id, character.accountId), eq(account.kind, kind))),
+        );
+      // G1 (ADR 0098): the players are those with an account of a player. So a guest is out, also a removed one, whose rows stay, and who
+      // registered counts from his beginning.
+      const ofPlayer = ofKind('player');
       const [botMoney] = await db
         .select({ in: moneyIn, out: moneyOut })
         .from(itemLedger)
-        .where(and(recent, ne(itemLedger.currencyDelta, 0), ofBot));
+        .where(and(recent, ne(itemLedger.currencyDelta, 0), ofKind('bot')));
       const bots = { in: toNumber(botMoney?.in ?? 0), out: toNumber(botMoney?.out ?? 0) };
       const flowRows = await db
         .select({
@@ -928,7 +932,7 @@ export function createInventoryAdminRepository(db: Db): InventoryAdminRepository
           transactions: sql<string>`count(distinct ${itemLedger.txId})`,
         })
         .from(itemLedger)
-        .where(and(recent, ne(itemLedger.currencyDelta, 0), not(ofBot)))
+        .where(and(recent, ne(itemLedger.currencyDelta, 0), ofPlayer))
         .groupBy(itemLedger.reason)
         .orderBy(asc(itemLedger.reason));
       const itemRows = await db
@@ -944,7 +948,7 @@ export function createInventoryAdminRepository(db: Db): InventoryAdminRepository
             recent,
             inArray(itemLedger.reason, ['shop_buy', 'shop_sell', 'shop_buyback']),
             ne(itemLedger.qtyDelta, 0),
-            not(ofBot),
+            ofPlayer,
           ),
         )
         .groupBy(itemLedger.reason, itemLedger.itemId)

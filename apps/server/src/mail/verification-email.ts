@@ -29,7 +29,12 @@ export function buildVerificationEmail(
   if (!isHttpLink(input.link)) {
     throw new Error('Verification link must be an http(s) URL');
   }
-  const texts = actionEmailTexts(KEY_PREFIX, input.ttlS, translate);
+  const texts = {
+    ...actionEmailTexts(KEY_PREFIX, input.ttlS, translate),
+    ...(input.character === undefined
+      ? {}
+      : { note: translate(`${KEY_PREFIX}.character`, { name: input.character }) }),
+  };
   return {
     kind: 'verify_email',
     to: input.to,

@@ -15,6 +15,7 @@ const TEST_MAIL_CATALOG: I18nCatalog = {
   'email.verify.preheader': 'Jedno kliknutí a můžeš vstoupit do hry.',
   'email.verify.heading': 'Vítej v RonnAge',
   'email.verify.intro': 'Díky za registraci! Zbývá jen potvrdit, že tahle adresa patří tobě.',
+  'email.verify.character': 'Odkaz patří k postavě {name}.',
   'email.verify.button': 'Potvrdit e-mail',
   'email.verify.link_hint': 'Pokud tlačítko nefunguje, zkopíruj do prohlížeče tento odkaz:',
   'email.verify.text_link_hint': 'Účet potvrdíš otevřením tohoto odkazu v prohlížeči:',
@@ -179,6 +180,18 @@ describe('buildVerificationEmail', () => {
     expect(mail.html).not.toContain('"b"<c>');
     // The text part is plain text: no escaping there.
     expect(mail.text).toContain(link);
+  });
+
+  it('G1: the mail of a guest says which character it confirms, the one of a player nothing', () => {
+    const input = { to: 'a@example.test', link: LINK, ttlS: DAY_S };
+    const mail = buildVerificationEmail({ ...input, character: 'HostTichýRys' }, t);
+    const line = 'Odkaz patří k postavě HostTichýRys.';
+    const lines = mail.text.split('\n');
+    expect(lines.indexOf(line)).toBe(lines.indexOf(TEST_MAIL_CATALOG['email.verify.intro']!) + 2);
+    expect(mail.html).toContain(`${line}</p>`);
+    const other = buildVerificationEmail(input, t);
+    expect(other.text).toBe(mail.text.replace(`${line}\n\n`, ''));
+    expect(other.html).toBe(message.html);
   });
 
   it('rejects a non-http(s) link', () => {

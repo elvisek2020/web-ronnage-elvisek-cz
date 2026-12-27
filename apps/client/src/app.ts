@@ -40,8 +40,6 @@ import type { SkillCatalog, WorldGuide } from '@ronnage/content-schema';
 import {
   PROTOCOL_VERSION,
   SUPER_STATE_OFF,
-  isEmailVerificationTokenFormat,
-  type AccountView,
   type CharacterSummary,
   type DiedMessage,
   type RareSightingMessage,
@@ -118,6 +116,9 @@ import { wrapAngle } from './render/camera-rig';
 import { loadMapCollision, loadZoneCollision } from './render/zone-collision';
 import { loadZoneScene } from './render/zone-scenes';
 import { SessionManager } from './session';
+import { GuestFlow, lostNotice, TURNED } from './session/guest-flow'; // G1
+import { ResetFlow } from './session/reset-flow';
+import { VerifyFlow, type VerifyHost } from './session/verify-flow';
 import { bakedSkillCatalog, classSkillIds, hotbarSlotsOf } from './skills/catalog';
 import { predictedSpeedMps } from './skills/skill-state';
 import { HUD_MENU_ITEMS, type HudMenuItemId } from './ui/hud-menu'; // M4.11
@@ -176,10 +177,10 @@ import { openDesktopPanel } from './ui/desktop-app/desktop-panel';
 import { readVerifyLink, type VerifyLink, type VerifyLinkLocation } from './util/verify-link';
 import {
   createAuthScreen,
+  type AuthMode,
   createCharactersScreen,
   createMessageScreen,
   createTitleScreen,
-  createVerifyScreen,
   createWorldHud,
   errorOf,
   escapeAction,
@@ -211,9 +212,6 @@ import { createChatUi, type ChatUi } from './ui/chat';
 import { InventoryController } from './inventory/inventory-controller';
 import { bakedItemCatalog, itemDisplayName } from './inventory/item-catalog';
 import { createLootToasts, destroyDialogOpener, type LootToasts } from './ui/inventory';
-import { resetLinkProblem } from './ui/reset-model';
-import { createForgotPasswordScreen } from './ui/screens/forgot-password-screen';
-import { createResetPasswordScreen } from './ui/screens/reset-password-screen';
 // P1.2: announced maintenance (countdown banner, maintenance screen, title/lobby note).
 import { createMaintenanceBanner, type MaintenanceBanner } from './ui/maintenance-banner';
 import {
@@ -324,9 +322,6 @@ export interface SteerInput {
 const TUTORIAL_MAX_FRAME_MOVE_M = 2;
 
 type ScreenName = ShellScreen;
-
-/** Same i18n key as `HTTP_ERRORS.verification_token_invalid`, for a token of the wrong shape. */
-const INVALID_LINK: FormError = { i18nKey: 'error.verification_token_invalid' };
 
 interface ActiveWorld {
   character: CharacterSummary;
@@ -446,6 +441,11 @@ export class App {
   private active: ActiveWorld | null = null;
   /** The session expired while in the world; shown when the player leaves it. */
   private sessionLost: FormError | null = null;
+  /** G1: it was the one of a guest, who has no login to go back to. */
+  private guestLost = false;
+  private readonly reset: ResetFlow;
+  private readonly verify: VerifyFlow;
+  private readonly guests: GuestFlow;
   /** Automatic retry of a failed screen load (server unreachable); cleared on navigation. */
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private retryAttempt = 0;
@@ -527,8 +527,15 @@ export class App {
   constructor(private readonly deps: AppDeps) {
     this.session = new SessionManager({
       api: deps.api,
-      onExpired: (i18nKey) => this.onSessionExpired({ i18nKey }),
+      onExpired: (i18nKey, account) => {
+        this.guestLost = account?.guest === true;
+        this.onSessionExpired(lostNotice({ i18nKey }, account));
+      },
     });
+    const shell = this.shellHost();
+    this.reset = new ResetFlow(shell);
+    this.guests = new GuestFlow(shell);
+    this.verify = new VerifyFlow(shell, this.guests);
     this.chatSettings =
       deps.chatSettings ?? createChatSettingsStore({ storage: browserChatStorage() });
     this.accountSettings =
@@ -647,13 +654,13 @@ export class App {
     const verifyLink = this.pendingVerify;
     if (verifyLink) {
       this.pendingVerify = null;
-      void this.followVerifyLink(verifyLink.token);
+      void this.verify.follow(verifyLink.token);
       return;
     }
     const pendingReset = this.pendingReset;
     if (pendingReset) {
       this.pendingReset = null;
-      this.showResetPassword(pendingReset.token);
+      this.reset.showReset(pendingReset.token);
       return;
     }
     // M4.4: the title screen (Pokračovat when the session was restored, else Hrát). A transient
@@ -839,6 +846,7 @@ export class App {
         if (this.active === active) active.admin.open();
       },
       staff: this.staff,
+      register: this.guests.playing ? () => void this.guests.showAccount() : null, // G1
       onClosed: () => {
         offStatus();
         this.menu = null;
@@ -1266,22 +1274,36 @@ export class App {
   private showTitle(notice: FormError | null = null): void {
     const nav = this.navigate('title');
     const signedIn = this.session.isAuthenticated && !this.sessionLost;
+    const guest = signedIn && this.guests.playing;
     this.deps.hud.show(
       createTitleScreen({
         t: this.deps.t,
         signedIn,
         email: signedIn ? (this.session.account?.email ?? null) : null,
+        guest: guest
+          ? {
+              register: () => void this.guests.showAccount(),
+              name: this.guests.titleName(() => {
+                if (nav === this.nav && this.deps.hud.overlays.depth === 0) this.showTitle();
+              }),
+            }
+          : null,
         notice,
         settings: this.settings,
         audio: this.audio,
-        play: () => (signedIn ? this.showAccount() : this.showAuth(this.sessionLost)),
-        logout: () => this.askLogout(),
+        play: () => {
+          if (signedIn) this.showAccount();
+          else if (this.sessionLost) this.showSignIn(this.sessionLost);
+          else this.guests.showEntry();
+        },
+        logout: () => (guest ? this.guests.askLogout() : this.askLogout()),
         openPanel: (panel: ShellPanel) => openShellPanel(panel, this.shellContext(), 'side'),
         maintenanceNote: this.maintenanceNote(nav, 'title__maintenance'),
         installNote: createInstallNote({
           t: this.deps.t,
           hint: this.deps.installHint ?? null,
           storage: this.deps.navStorage ?? null,
+          guest,
         }),
         desktopEntry: this.desktopEntry(nav),
       }),
@@ -1298,6 +1320,7 @@ export class App {
     void this.deps.api.meta().then(
       (meta) => {
         this.maintenance = { info: meta.maintenance, receivedAtMs: Date.now() };
+        if (this.meta) this.meta.guests = meta.guests; // G1: the staff opens and closes the door
         if (nav === this.nav) note.set(this.maintenance);
       },
       () => undefined,
@@ -1339,6 +1362,43 @@ export class App {
     openDesktopPanel({ ...offer, t: this.deps.t, overlays: this.deps.hud.overlays });
   }
 
+  /** G1: what the screens in `session/*-flow.ts` need. */
+  private shellHost(): VerifyHost {
+    const { t, hud, api } = this.deps;
+    return {
+      t,
+      hud,
+      api,
+      session: this.session,
+      meta: () => this.meta,
+      boot: () => void this.boot(),
+      navigate: (screen) => this.navigate(screen),
+      current: (nav) => nav === this.nav,
+      loading: () => this.showMessage(LOADING),
+      showAuth: (notice, mode, email) => this.showAuth(notice, mode, email),
+      showSignIn: () => this.showSignIn(this.sessionLost),
+      signedIn: () => this.session.isAuthenticated && !this.sessionLost,
+      showAccount: () => this.showAccount(),
+      askLogout: () => this.askLogout(),
+      retryLater: (nav, message, run) => this.retryLater(nav, message, run),
+      answered: () => void (this.retryAttempt = 0),
+      signOut: () => this.signOut(),
+      logout: () => void this.logoutTo(null),
+      showTitle: (notice) => this.showTitle(notice),
+      showLobby: (status) => void this.showCharacters(null, status),
+      enter: (character, first) => {
+        // Whoever has more characters keeps what this browser knows of the others.
+        if (first) this.accountSignedIn([character.id]);
+        void this.enterWhenSettled(character);
+      },
+      lobby: () => ({
+        settings: this.settings,
+        items: this.itemCatalog,
+        onShown: (character) => this.prefetchForEntry(character),
+      }),
+    };
+  }
+
   private shellContext(): ShellPanelContext {
     return {
       t: this.deps.t,
@@ -1358,7 +1418,14 @@ export class App {
     };
   }
 
-  private showAuth(notice: FormError | null = null): void {
+  /** The session is gone: the form says why, a guest starts anew. */
+  private showSignIn(notice: FormError | null): void {
+    this.sessionLost = null;
+    if (this.guestLost || this.guests.playing) this.guests.showEntry(notice);
+    else this.showAuth(notice);
+  }
+
+  private showAuth(notice: FormError | null = null, mode: AuthMode = 'login', email = ''): void {
     const nav = this.navigate('auth');
     this.sessionLost = null;
     const { t } = this.deps;
@@ -1380,113 +1447,46 @@ export class App {
       createAuthScreen({
         t,
         notice,
+        initialMode: mode,
+        email,
+        guest: () => this.guests.formNote, // G1
         back: () => {
           if (this.authPendingNav !== this.nav) this.showTitle();
         },
         ...(this.meta?.passwordReset.enabled === true
           ? {
               forgotPassword: (email: string) => {
-                if (this.authPendingNav !== this.nav) this.showForgotPassword(email);
+                if (this.authPendingNav !== this.nav) this.reset.showForgot(email);
               },
             }
           : {}),
-        login: (email, password) =>
-          submit(
+        login: async (email, password) => {
+          if (!(await this.guests.mayLeave()) || nav !== this.nav) return;
+          this.accountSettings?.flush();
+          await submit(
             () => this.session.login({ email, password }),
             () => this.showAccount(),
-          ),
-        register: (email, password) =>
-          submit(
-            () => this.session.register({ email, password }),
-            // The first link was sent with the registration: start the resend countdown.
-            () => this.showAccount(this.meta?.emailVerification.resendCooldownS ?? 0),
-          ),
-      }),
-    );
-  }
-
-  /** P1: "Zapomenuté heslo" – asks for a reset link (always 204, no hint whether the account exists). */
-  private showForgotPassword(email = ''): void {
-    this.navigate('forgot_password');
-    const meta = this.meta;
-    if (!meta) {
-      void this.boot();
-      return;
-    }
-    this.deps.hud.show(
-      createForgotPasswordScreen({
-        t: this.deps.t,
-        initialEmail: email,
-        linkTtlS: meta.passwordReset.linkTtlS,
-        resendCooldownS: meta.passwordReset.resendCooldownS,
-        request: (address) => this.deps.api.requestPasswordReset(address),
-        back: () => this.showAuth(),
-      }),
-    );
-  }
-
-  /**
-   * P1: the page was opened from the reset e-mail. A missing or malformed token is answered
-   * without a request; otherwise the new-password form POSTs the token with the password (never
-   * on mere opening, so link scanners change nothing).
-   */
-  private showResetPassword(token: string | null): void {
-    const nav = this.navigate('reset_password');
-    const problem = resetLinkProblem(token);
-    if (problem || token === null) {
-      this.showResetDeadLink(problem ?? { i18nKey: 'ui.reset.missing_token' });
-      return;
-    }
-    this.deps.hud.show(
-      createResetPasswordScreen({
-        t: this.deps.t,
-        confirm: async (password) => {
-          await this.deps.api.confirmPasswordReset(token, password);
-          if (nav !== this.nav) return;
-          // The server revoked every refresh session of the account; if this tab was logged in
-          // (as that account or another one), start from a clean login.
-          if (this.session.isAuthenticated) {
-            await this.signOut();
-            if (nav !== this.nav) return;
-          }
-          this.sessionLost = null;
-          this.deps.hud.show(
-            createMessageScreen({
-              t: this.deps.t,
-              message: { i18nKey: 'ui.reset.success' },
-              action: { labelKey: 'ui.reset.login', run: () => this.showAuth() },
-            }),
           );
         },
-        deadLink: (message) => {
-          if (nav === this.nav) this.showResetDeadLink(message);
+        register: async (email, password) => {
+          let byGuest = false; // G1
+          await submit(
+            async () => void (byGuest = await this.guests.register({ email, password })),
+            // The first link was sent with the registration: start the resend countdown.
+            () =>
+              byGuest
+                ? this.guests.showAsked()
+                : this.showAccount(this.meta?.emailVerification.resendCooldownS ?? 0),
+          );
         },
-        back: () => this.showAuth(),
       }),
     );
-  }
-
-  /** The reset link cannot be used: why, and "Poslat nový odkaz" (→ the forgot screen). */
-  private showResetDeadLink(message: FormError): void {
-    this.deps.hud.show(
-      createMessageScreen({
-        t: this.deps.t,
-        message,
-        error: true,
-        action: { labelKey: 'ui.reset.request_new', run: () => this.showForgotPassword() },
-      }),
-    );
-  }
-
-  /** True when the server requires a confirmed e-mail and this account has not confirmed it. */
-  private needsVerification(account: AccountView | null = this.session.account): boolean {
-    return this.meta?.emailVerification.required === true && account?.emailVerified === false;
   }
 
   /** After login, registration or a restored session: verify screen or the character list. */
   private showAccount(initialCooldownS = 0): void {
     this.accountSignedIn();
-    if (this.needsVerification()) this.showVerify(null, initialCooldownS);
+    if (this.verify.needed()) this.verify.show(null, initialCooldownS);
     else void this.showCharacters();
   }
 
@@ -1496,107 +1496,12 @@ export class App {
    */
   private emailNotVerified(): void {
     const account = this.session.account;
+    if (account?.guest) {
+      this.showTitle({ i18nKey: 'error.server_unavailable' }); // G1: only a server older than guests says it
+      return;
+    }
     if (account?.emailVerified) this.session.updateAccount({ ...account, emailVerified: false });
-    this.showVerify({ i18nKey: 'error.email_not_verified' });
-  }
-
-  /** "Potvrď e-mail" (M4.1) instead of the character list. */
-  private showVerify(notice: FormError | null = null, initialCooldownS = 0): void {
-    const nav = this.navigate('verify');
-    const meta = this.meta;
-    const account = this.session.account;
-    if (!meta) {
-      void this.boot();
-      return;
-    }
-    if (this.sessionLost || !account) {
-      this.showAuth(this.sessionLost);
-      return;
-    }
-    const { api } = this.deps;
-    this.deps.hud.show(
-      createVerifyScreen({
-        t: this.deps.t,
-        email: account.email,
-        linkTtlS: meta.emailVerification.linkTtlS,
-        resendCooldownS: meta.emailVerification.resendCooldownS,
-        initialCooldownS,
-        notice,
-        resend: () => this.session.withAccessToken((token) => api.resendVerification(token)),
-        check: async () => {
-          const me = await this.session.withAccessToken((token) => api.me(token));
-          if (nav !== this.nav) return false;
-          this.session.updateAccount(me.account);
-          if (!me.account.emailVerified) return false;
-          void this.showCharacters();
-          return true;
-        },
-        logout: () => this.askLogout(),
-      }),
-    );
-  }
-
-  /**
-   * The page was opened from the verification e-mail: POST the token (never a GET) and show the
-   * outcome. Works logged in or not; the action continues to the game or to the login.
-   */
-  private async followVerifyLink(token: string | null): Promise<void> {
-    const nav = this.navigate('verify_link');
-    if (token === null || !isEmailVerificationTokenFormat(token)) {
-      this.showVerifyOutcome(
-        token === null ? { i18nKey: 'ui.verify.missing_token' } : INVALID_LINK,
-        true,
-      );
-      return;
-    }
-    this.showMessage({ i18nKey: 'ui.verify.verifying' }, false);
-
-    let status;
-    try {
-      ({ status } = await this.deps.api.verifyEmail(token));
-    } catch (error) {
-      if (nav !== this.nav) return;
-      if (isTransient(error)) {
-        this.retryLater(nav, errorOf(error), () => void this.followVerifyLink(token));
-      } else {
-        this.retryAttempt = 0;
-        this.showVerifyOutcome(errorOf(error), true);
-      }
-      return;
-    }
-    if (nav !== this.nav) return;
-    this.retryAttempt = 0;
-    if (this.session.isAuthenticated) {
-      // Logged in (possibly as another account): refresh the cached state for the gate.
-      try {
-        const me = await this.session.withAccessToken((accessToken) =>
-          this.deps.api.me(accessToken),
-        );
-        this.session.updateAccount(me.account);
-      } catch {
-        // The character list or the verify screen re-checks with the server anyway.
-      }
-      if (nav !== this.nav) return;
-    }
-    this.showVerifyOutcome(
-      { i18nKey: status === 'verified' ? 'ui.verify.success' : 'ui.verify.already' },
-      false,
-    );
-  }
-
-  /** Result of the verify link with "Pokračovat" (logged in) or "Přihlásit se". */
-  private showVerifyOutcome(message: FormError, error: boolean): void {
-    const signedIn = this.session.isAuthenticated && !this.sessionLost;
-    this.deps.hud.show(
-      createMessageScreen({
-        t: this.deps.t,
-        message,
-        error,
-        action: signedIn
-          ? { labelKey: 'ui.verify.continue', run: () => this.showAccount() }
-          : { labelKey: 'ui.verify.login', run: () => this.showAuth() },
-      }),
-    );
+    this.verify.show({ i18nKey: 'error.email_not_verified' });
   }
 
   private async showCharacters(
@@ -1608,11 +1513,11 @@ export class App {
     const meta = this.meta;
     if (!meta) return this.boot();
     if (this.sessionLost || !this.session.isAuthenticated) {
-      this.showAuth(this.sessionLost);
+      this.showSignIn(this.sessionLost);
       return;
     }
-    if (this.needsVerification()) {
-      this.showVerify();
+    if (this.verify.needed()) {
+      this.verify.show();
       return;
     }
     this.showMessage(LOADING);
@@ -1623,6 +1528,12 @@ export class App {
       if (nav !== this.nav) return;
     }
 
+    // G1: the link may have been opened anywhere while he played; the list then is the one of a player.
+    if (this.guests.playing) {
+      if (await this.guests.recheck()) statusMessage ??= TURNED;
+      if (nav !== this.nav) return;
+    }
+    const guest = this.guests.playing;
     let list;
     try {
       list = await this.session.withAccessToken((token) => this.deps.api.listCharacters(token));
@@ -1631,7 +1542,7 @@ export class App {
       if (isEmailNotVerified(error)) {
         this.emailNotVerified();
       } else if (!this.session.isAuthenticated || (isApiError(error) && error.status === 401)) {
-        this.showAuth(errorOf(error));
+        this.showSignIn(lostNotice(errorOf(error), this.session.account));
       } else {
         this.retryLater(nav, errorOf(error), () => void this.showCharacters(notice, statusMessage));
       }
@@ -1640,6 +1551,7 @@ export class App {
     if (nav !== this.nav) return;
     this.retryAttempt = 0;
     this.accountSignedIn(list.characters.map(({ id }) => id)); // M4.16
+    this.guests.remember(list.characters);
 
     this.deps.hud.show(
       createCharactersScreen({
@@ -1666,6 +1578,7 @@ export class App {
         },
         overlays: this.deps.hud.overlays, // M4.11
         statusMessage, // M4.11
+        ...(guest ? { guest: { register: () => void this.guests.showAccount() } } : {}),
         deleteCharacter: async (character, confirmName) => {
           // M4.11 (docs/milestones/M4.11.md §9.2): soft delete; the dialog shows the errors.
           try {
@@ -1689,7 +1602,10 @@ export class App {
             });
           }
         },
-        enter: (character) => void this.enterWhenSettled(character),
+        enter: (character) => {
+          if (character.nameGiven && !guest) this.guests.askName(character);
+          else void this.enterWhenSettled(character);
+        },
         backToTitle: () => this.showTitle(),
         settings: this.settings,
         items: this.itemCatalog,
@@ -1851,6 +1767,7 @@ export class App {
       // M7: `/assist Jméno`.
       assist: (name) => this.assist(name),
       superState: () => own()?.superState ?? SUPER_STATE_OFF, // M4.15 `/gm super`
+      silent: character.nameGiven === true, // G1
     });
     worldHud.mountChat(chat.element);
     // P1.2: maintenance countdown banner, chat Systém lines and the "Probíhá údržba" screen.
@@ -3443,8 +3360,10 @@ export class App {
     if (!active) return;
     switch (end.reason) {
       case 'unauthorized':
+        // G1: signing him out would end the character of a guest; the lobby finds out whether his key still works.
+        if (this.guests.playing) void this.showCharacters();
         // The token was rejected even after a refresh: start over with a clean login.
-        if (this.session.isAuthenticated) void this.logoutTo({ i18nKey: end.errorKey });
+        else if (this.session.isAuthenticated) void this.logoutTo({ i18nKey: end.errorKey });
         else this.showAuth({ i18nKey: end.errorKey });
         return;
       case 'character_not_found':
@@ -3475,7 +3394,7 @@ export class App {
         else this.showAuth({ i18nKey: end.errorKey });
         return;
       case 'kicked':
-        // M4.7: a GM kick; the player may enter again from the character list.
+        // M4.7: a GM kick; the player may enter again from the character list. G1: a guest without a place too.
         void this.showCharacters({ i18nKey: end.errorKey });
         return;
     }
@@ -3503,10 +3422,11 @@ export class App {
   /** Without a notice back to the title screen (M4.4), with one to the login form. */
   private async logoutTo(notice: FormError | null): Promise<void> {
     const nav = this.navigate(notice ? 'auth' : 'title');
+    this.guestLost = this.guests.playing;
     this.showMessage(LOADING);
     await this.signOut();
     if (nav !== this.nav) return;
-    if (notice) this.showAuth(notice);
+    if (notice) this.showSignIn(notice);
     else this.showTitle();
   }
 
@@ -3525,7 +3445,7 @@ export class App {
       this.screen !== 'forgot_password' &&
       this.screen !== 'reset_password'
     ) {
-      this.showAuth(notice);
+      this.showSignIn(notice);
     }
   }
 
@@ -3617,12 +3537,6 @@ export class App {
 
 function isEmailNotVerified(error: unknown): boolean {
   return isApiError(error) && error.code === 'email_not_verified';
-}
-
-/** The server was unreachable, failed or throttled: worth retrying (not a dead link). */
-function isTransient(error: unknown): boolean {
-  if (!isApiError(error)) return true;
-  return error.status === 0 || error.status === 429 || error.status >= 500;
 }
 
 /** M4.5: the other visible players and the mobs as minimap/map dots (AOI only). */

@@ -23,6 +23,8 @@ export const API_ROUTES = {
    * `characterPath(id)`.
    */
   character: '/api/characters/:characterId',
+  /** G1 (guest.ts): `POST` the own name of a character that still has a given one (Bearer). Build a URL with `characterNamePath(id)`. */
+  characterName: '/api/characters/:characterId/name',
   /** M4.1: current account (Bearer), e.g. to re-check `emailVerified`. */
   me: '/api/auth/me',
   /** M4.1: confirms an e-mail address with the one-time token from the verification link (no auth). */
@@ -42,6 +44,10 @@ export const API_ROUTES = {
   accountSettings: '/api/settings',
   /** M4.19 (ADR 0065): `GET` the best characters (Bearer), see hall-of-fame.ts. */
   hallOfFame: '/api/hall-of-fame',
+  /** G1 (ADR 0098, guest.ts): `POST` starts a game as a guest: account, character and session at once (no auth, sets the cookie). */
+  guest: '/api/guest',
+  /** G1: `POST` e-mail and password of the account a guest wants (Bearer of a guest). */
+  guestAccount: '/api/guest/account',
 } as const;
 
 // --- e-mail verification (M4.1, ADR 0011) ---------------------------------------------------
@@ -202,6 +208,16 @@ export const HTTP_ERRORS = {
   character_online: { status: 409, i18nKey: 'error.character_online' },
   /** M4.11: `confirmName` does not match the character's name (`confirmNameMatches`). */
   character_confirm_mismatch: { status: 400, i18nKey: 'error.character_confirm_mismatch' },
+  /** G1 (ADR 0098): the staff closed the door for guests, or this server has none (GUESTS_MAX=0). */
+  guest_closed: { status: 403, i18nKey: 'error.guest_closed' },
+  /** G1: enough new guests for today (GUESTS_PER_DAY), or as many are kept as may be. No `retryAfterS`: nobody knows. */
+  guest_limit: { status: 429, i18nKey: 'error.guest_limit' },
+  /** G1: a guest asked for something that needs an account (every Bearer route that does not say `guests: 'allow'`). */
+  guest_not_allowed: { status: 403, i18nKey: 'error.guest_not_allowed' },
+  /** G1: `POST /api/guest/account` of an account that is one of a player already. */
+  not_a_guest: { status: 409, i18nKey: 'error.not_a_guest' },
+  /** G1: `POST /api/characters/:characterId/name` of a character whose name is not a given one. */
+  name_already_chosen: { status: 409, i18nKey: 'error.name_already_chosen' },
 } as const satisfies Record<string, HttpErrorDef>;
 
 export type HttpErrorName = keyof typeof HTTP_ERRORS;
@@ -294,12 +310,20 @@ export function checkPassword(password: string): PasswordCheck {
 
 export const AccountViewSchema = z.object({
   id: z.uuid(),
+  /** `''` for a guest (G1): the placeholder of the database never leaves the server. */
   email: z.string(),
   /**
    * M4.1: the account confirmed its e-mail (`account.email_verified_at` is set). Reported as stored
    * even when the server does not require verification (`MetaResponse.emailVerification.required`).
    */
   emailVerified: z.boolean(),
+  /**
+   * G1 (ADR 0098): the account is one of a guest. `emailVerified` is false for him and means nothing: the „confirm e-mail“ screen of players
+   * is not for him. Absent = a player.
+   */
+  guest: z.literal(true).optional(),
+  /** G1: only of a guest: the address that has a link which still works. */
+  pendingEmail: z.string().optional(),
 });
 export type AccountView = z.output<typeof AccountViewSchema>;
 
@@ -337,12 +361,18 @@ export const CharacterSummarySchema = z.object({
    * lobby. Absent = the server does not say.
    */
   gear: z.object({ weapon: z.string(), offhand: z.string(), worn: z.string() }).optional(),
+  /**
+   * G1 (ADR 0098): the name is one the server gave (content/guests.yaml): whoever plays under it cannot write. A player chooses his own with
+   * `API_ROUTES.characterName` before he enters. Absent = an own name.
+   */
+  nameGiven: z.literal(true).optional(),
 });
 export type CharacterSummary = z.output<typeof CharacterSummarySchema>;
 
 /** GET /api/characters (Bearer). */
 export const CharacterListResponseSchema = z.object({
   characters: z.array(CharacterSummarySchema),
+  /** 1 for a guest (G1). */
   maxCharacters: z.number().int().positive(),
 });
 export type CharacterListResponse = z.output<typeof CharacterListResponseSchema>;
@@ -485,6 +515,8 @@ export const MetaResponseSchema = z.object({
    * of the meta body is static); an older server without the field means "none".
    */
   maintenance: MaintenanceInfoSchema.nullable().default(null),
+  /** G1 (ADR 0098, additive): `open` = whether a new guest may start now. Absent = no guests on this server, no button. */
+  guests: z.object({ open: z.boolean() }).optional(),
 });
 export type MetaResponse = z.output<typeof MetaResponseSchema>;
 
@@ -503,7 +535,8 @@ export type VerifyEmailRequest = z.output<typeof VerifyEmailRequestSchema>;
 /**
  * 200 from POST /api/auth/verify-email. `verified`: this request confirmed the address;
  * `already_verified`: the token was already used (the address is confirmed). No account data:
- * the caller is not authenticated.
+ * the caller is not authenticated. The link of a guest (G1) may answer 409 `email_taken`: somebody else confirmed the address meanwhile,
+ * and the guest stays one.
  */
 export const VERIFY_EMAIL_STATUSES = ['verified', 'already_verified'] as const;
 export type VerifyEmailStatus = (typeof VERIFY_EMAIL_STATUSES)[number];

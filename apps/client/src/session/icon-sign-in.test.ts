@@ -55,6 +55,28 @@ describe('the icon on the home screen', () => {
     expect(pad.asked()).toEqual(['/api/auth/login', '/api/auth/refresh', '/api/auth/refresh']);
   });
 
+  it('G1: a guest of the icon has a cookie of its own as well', async () => {
+    const pad = icon();
+    pad.answers.push({
+      status: 201,
+      body: {
+        ...session,
+        account: { ...session.account, email: '', emailVerified: false, guest: true },
+        character: {
+          id: session.account.id,
+          name: 'HostTichýRys',
+          classId: 'class.warden',
+          level: 1,
+          zoneId: 'zone.greenhollow',
+          nameGiven: true,
+        },
+      },
+    });
+    await pad.start().startGuest({ classId: 'class.warden' });
+    await expect(pad.start().restore()).resolves.toBe(true);
+    expect(pad.asked()).toEqual(['/api/guest', '/api/auth/refresh']);
+  });
+
   it('a refused login changes nothing', async () => {
     const pad = icon();
     pad.answers.push({

@@ -26,6 +26,11 @@ export interface CreateViewOptions {
   onBusy: (busy: boolean) => void;
   /** The view is the first thing on screen (no character): the HUD focuses the class radio. */
   autofocus: boolean;
+  /**
+   * G1: a guest gets his name from the server: no field for it (so no keyboard on a tablet), what a guest is stands there instead, and
+   * everything is chosen already, so the focus is on „Vstoupit do světa“.
+   */
+  guest?: boolean;
 }
 
 export interface CreateView {
@@ -38,7 +43,7 @@ export interface CreateView {
 }
 
 export function createCreateView(options: CreateViewOptions): CreateView {
-  const { t, meta } = options;
+  const { t, meta, guest = false } = options;
 
   /** A numbered area: the number is decorative, the section's accessible name speaks it. */
   const area = (
@@ -91,7 +96,7 @@ export function createCreateView(options: CreateViewOptions): CreateView {
       },
     });
     radio.checked = index === 0;
-    if (radio.checked && options.autofocus) radio.setAttribute('data-autofocus', '');
+    if (radio.checked && options.autofocus && !guest) radio.setAttribute('data-autofocus', '');
     radio.addEventListener('change', () => {
       if (!radio.checked) return;
       // Resets the look to the class defaults; the panel reports it through onChange.
@@ -156,20 +161,23 @@ export function createCreateView(options: CreateViewOptions): CreateView {
   });
   const submit = el('button', {
     className: 'button button--primary lobby-name__submit',
-    text: t('ui.characters.create'),
+    text: t(guest ? 'ui.guest.enter' : 'ui.characters.create'),
     attrs: { type: 'submit', 'data-testid': 'lobby-create-submit' },
   });
+  if (guest && options.autofocus) submit.setAttribute('data-autofocus', '');
   // One line that keeps its height: the rule, or in its place the error (also of the request).
   const rule = el('p', {
     className: 'lobby-name__rule',
-    text: t('ui.characters.name_hint', { min: rules.minLength, max: rules.maxLength }),
+    text: guest
+      ? t('ui.guest.create_text')
+      : t('ui.characters.name_hint', { min: rules.minLength, max: rules.maxLength }),
     attrs: { id: 'character-name-rule' },
   });
   const error = errorBox('lobby-name__error');
   error.id = 'character-name-error';
   const showMessage = (value: FormError | null, nameInvalid = false) => {
     showError(error, t, value);
-    rule.hidden = value !== null;
+    rule.hidden = value !== null && !guest;
     if (nameInvalid) input.setAttribute('aria-invalid', 'true');
     else input.removeAttribute('aria-invalid');
   };
@@ -190,14 +198,24 @@ export function createCreateView(options: CreateViewOptions): CreateView {
           appearance.element,
         )
       : null,
-    area(
-      appearance ? 3 : 2,
-      nameTitle,
-      'lobby-area--name',
-      'lobby-create-name',
-      el('div', { className: 'lobby-name__row' }, input, submit),
-      el('div', { className: 'lobby-name__message' }, rule, error),
-    ),
+    guest
+      ? el(
+          'section',
+          {
+            className: 'lobby-area lobby-area--name lobby-area--guest',
+            attrs: { 'aria-label': t('ui.guest.enter'), 'data-testid': 'lobby-create-guest' },
+          },
+          rule,
+          el('div', { className: 'lobby-guest__go' }, error, submit),
+        )
+      : area(
+          appearance ? 3 : 2,
+          nameTitle,
+          'lobby-area--name',
+          'lobby-create-name',
+          el('div', { className: 'lobby-name__row' }, input, submit),
+          el('div', { className: 'lobby-name__message' }, rule, error),
+        ),
   );
 
   // Live feedback once the player has typed something; the server re-checks everything.
@@ -215,7 +233,11 @@ export function createCreateView(options: CreateViewOptions): CreateView {
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     if (busy) return;
-    const result = validateCharacterForm(input.value, selectedClass(), meta);
+    const classId = selectedClass();
+    const result =
+      guest && classId !== null
+        ? ({ ok: true, name: '', classId } as const)
+        : validateCharacterForm(input.value, classId, meta);
     if (!result.ok) {
       showMessage(result.error, result.field === 'name');
       if (result.field === 'name') input.focus();
@@ -234,7 +256,7 @@ export function createCreateView(options: CreateViewOptions): CreateView {
         options.onBusy(false);
         // A disabled button drops the focus to the page: give it back, so Enter, Tab and Esc work.
         if (document.activeElement === document.body && form.isConnected && !form.hidden) {
-          input.focus();
+          (guest ? submit : input).focus();
         }
       });
   });

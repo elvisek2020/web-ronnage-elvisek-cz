@@ -39,6 +39,9 @@ counter ronnage_event_rewards_total result
 counter ronnage_events_ended_total event outcome
 counter ronnage_events_started_total event source
 counter ronnage_gm_commands_total cmd result
+counter ronnage_guest_accounts_total step
+counter ronnage_guest_refused_total reason
+counter ronnage_guest_starts_total result
 counter ronnage_hotbar_sets_total result
 counter ronnage_housekeeping_deleted_total kind
 counter ronnage_housekeeping_runs_total result
@@ -111,6 +114,8 @@ gauge ronnage_ccu
 gauge ronnage_entities_per_zone zone
 gauge ronnage_event_aftermath aftermath chain
 gauge ronnage_event_mobs_alive zone
+gauge ronnage_guests
+gauge ronnage_guests_kept
 gauge ronnage_loot_on_ground zone
 gauge ronnage_maintenance_state
 gauge ronnage_mobs_alive zone

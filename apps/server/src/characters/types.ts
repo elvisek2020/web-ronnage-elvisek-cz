@@ -124,6 +124,13 @@ export type SoftDeleteResult =
   | { ok: true; character: CharacterRecord }
   | { ok: false; reason: 'not_found' | 'confirm_mismatch' | 'online' };
 
+/** G1 (ADR 0098): verdict of the synchronous `decide` callback of `chooseName`, under the same locks as `DeleteDecision`. */
+export type ChooseNameDecision = 'ok' | 'already_chosen' | 'online';
+
+export type ChooseNameResult =
+  | { ok: true; character: CharacterRecord }
+  | { ok: false; reason: 'not_found' | 'already_chosen' | 'online' | 'name_taken' };
+
 export interface CharacterRepository {
   /** Live characters only (M4.11: `deleted_at IS NULL`), oldest first. */
   listByAccount(accountId: string): Promise<CharacterRecord[]>;
@@ -142,7 +149,8 @@ export interface CharacterRepository {
   saveState(update: CharacterStateUpdate): Promise<SaveCharacterResult>;
   /**
    * M4.11 (telemetry, ADR 0042): id of the account's oldest character ever (`created_at`, `id`),
-   * deleted ones included; null when the account never had one.
+   * deleted ones included; null when the account never had one, or is not one of a player (G1: a guest is no newcomer yet, and when he
+   * registers, his first character is the one he has).
    */
   firstCharacterIdOfAccount(accountId: string): Promise<string | null>;
   /**
@@ -159,4 +167,14 @@ export interface CharacterRepository {
     characterId: string,
     decide: (record: CharacterRecord) => DeleteDecision,
   ): Promise<SoftDeleteResult>;
+  /**
+   * G1 (ADR 0098): one transaction with the locks of `softDelete`: `decide(record)` synchronously, on `ok` the new name and its key
+   * (`name_taken` by the unique index of live names, nothing changed). Neither `updated_at` (when it was played last) nor `version` moves.
+   */
+  chooseName(
+    accountId: string,
+    characterId: string,
+    to: { readonly name: string; readonly nameKey: string },
+    decide: (record: CharacterRecord) => ChooseNameDecision,
+  ): Promise<ChooseNameResult>;
 }

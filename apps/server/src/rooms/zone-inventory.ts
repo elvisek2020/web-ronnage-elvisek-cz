@@ -92,6 +92,8 @@ export interface ZoneInventoryHost {
   isBotCharacter(characterId: string): boolean;
   /** Account of the player who controls the entity; undefined = nobody any more. */
   accountOf(entity: EntityId): string | undefined;
+  /** G1: the account plays as a guest. */
+  isGuest(accountId: string): boolean;
 }
 
 /** Outcome of a GM grant (`/gm give`, M5.md §6.6) once the sim and the DB decided. */
@@ -223,6 +225,8 @@ export class ZoneInventory {
   private readonly grantsByRef = new Map<string, (outcome: GrantOutcome) => void>();
   /** Rows of putting on and taking off, by account: stays when the character leaves, so leaving gives nobody a fresh one. */
   private readonly ledgerBudget: LedgerBudget;
+  /** G1: guests have a smaller one, and it pays for their chests, too. */
+  private readonly guestBudget: LedgerBudget;
   private disposed = false;
 
   constructor(
@@ -230,6 +234,11 @@ export class ZoneInventory {
     private readonly host: ZoneInventoryHost,
   ) {
     this.ledgerBudget = new LedgerBudget(deps.now);
+    const ledger = deps.content.guests?.ledger;
+    this.guestBudget = new LedgerBudget(
+      deps.now,
+      ledger && { burst: ledger.burst, perSecond: ledger.per_s },
+    );
   }
 
   /** Subscribes to the sim events (call after the room's own `presence.player_entered` handler). */
@@ -464,13 +473,15 @@ export class ZoneInventory {
 
   private onMutationRequested(mutation: InventoryMutation): void {
     const { characterId, entity } = mutation;
-    const hasRows = this.ledgerBudget.take(
-      this.host.accountOf(entity) ?? characterId,
-      freeRowsOf(mutation),
-    );
+    const accountId = this.host.accountOf(entity);
+    const isGuest = accountId !== undefined && this.host.isGuest(accountId);
+    const rows = freeRowsOf(mutation);
+    const hasRows = isGuest
+      ? this.guestBudget.take(accountId, rows + (mutation.chest?.rows ?? 0))
+      : this.ledgerBudget.take(accountId ?? characterId, rows);
     this.chain(characterId, async () => {
       const result: InventoryApplyResult = hasRows
-        ? await this.apply(mutation)
+        ? await this.apply(mutation, isGuest)
         : { ok: false, reason: 'too_fast' };
       const payload: CommitPayload = result.ok
         ? {
@@ -507,7 +518,10 @@ export class ZoneInventory {
   }
 
   /** One InventoryService transaction with metrics; a throwing repository counts as `db_error`. */
-  private async apply(mutation: InventoryMutation): Promise<InventoryApplyResult> {
+  private async apply(
+    mutation: InventoryMutation,
+    isGuest: boolean,
+  ): Promise<InventoryApplyResult> {
     const { metrics, repository, log } = this.deps;
     const reason: LedgerReason = mutation.reason;
     const started = performance.now();
@@ -555,9 +569,9 @@ export class ZoneInventory {
       const known = this.committedRevisions.get(mutation.characterId) ?? -1;
       if (result.revision > known)
         this.committedRevisions.set(mutation.characterId, result.revision);
-      // M4.19: money of the server's bots is no economy of players. M6.5: with a chest it only changes its place.
+      // M4.19: money of the server's bots is no economy of players, G1: nor that of guests. M6.5: with a chest it only changes its place.
       const uncounted =
-        mutation.chest !== undefined || this.host.isBotCharacter(mutation.characterId);
+        mutation.chest !== undefined || isGuest || this.host.isBotCharacter(mutation.characterId);
       const delta = uncounted ? 0 : currencyDeltaOf(mutation.ops);
       if (delta > 0) metrics.currencyFlow.inc({ direction: 'in', reason }, delta);
       else if (delta < 0) metrics.currencyFlow.inc({ direction: 'out', reason }, -delta);

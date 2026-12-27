@@ -39,7 +39,9 @@ describe('verification e-mail with the real content catalog', () => {
     expect(TOKEN).toHaveLength(43);
 
     for (const ttlS of [86_400, 3_600, 7_200, 18_000, 1_800, 60]) {
-      const message = buildVerificationEmail({ to: 'hrac@example.test', link, ttlS }, t);
+      const character = 'HostTichýRys'; // G1
+      const message = buildVerificationEmail({ to: 'hrac@example.test', link, ttlS, character }, t);
+      expect(message.text).toContain(character);
       expect(message.subject).toBe(catalog['email.verify.subject']);
       expect(message.text).toContain(link);
       expect(message.html).toContain(`href="${link}"`);

@@ -32,6 +32,8 @@ export const COMBAT_ERRORS = {
   out_of_range: 'out_of_range',
   /** Same faction (players, oneself) or no Faction. */
   not_attackable: 'not_attackable',
+  /** It will be attackable in a moment (`Rising`): the server reports `not_attackable` with `NOT_RISEN_I18N_KEY`. */
+  not_risen: 'not_risen',
   /** The target is dead. */
   target_dead: 'target_dead',
   /**

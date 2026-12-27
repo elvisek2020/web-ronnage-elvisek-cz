@@ -8,6 +8,7 @@ import {
   Endless,
   Exposed,
   Faction,
+  Rising,
   GearBonus,
   Health,
   Mana,
@@ -130,10 +131,17 @@ export function holdRegen({ world, clock }: SimContext, entity: EntityId, ms: nu
 
 /**
  * R2.4: from now on the entity stands on this side, null = on none: nobody can attack it and it attacks nobody (a creature that
- * has not begun yet, or has given up).
+ * has not begun yet, or has given up). `rising` = it has not begun yet: whoever attacks it is told to wait, until it joins any side or none.
  */
-export function joinFaction(world: World, entity: EntityId, id: FactionId | null): void {
+export function joinFaction(
+  world: World,
+  entity: EntityId,
+  id: FactionId | null,
+  { rising = false }: { readonly rising?: boolean } = {},
+): void {
   if (!world.exists(entity)) return;
+  if (rising) world.add(entity, Rising, {});
+  else world.remove(entity, Rising);
   if (id === null) world.remove(entity, Faction);
   else world.add(entity, Faction, { id });
 }

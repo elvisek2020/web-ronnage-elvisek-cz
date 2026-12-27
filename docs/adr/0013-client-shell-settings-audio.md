@@ -80,5 +80,6 @@ neví; nic z toho nepotřebuje protokol ani databázi.
   a DB, odloženo.
 - Po sloučení s M4.2 je potřeba aktualizovat seznam ovládání (`ui/controls-model.ts`) o novou
   kameru a projít konflikty ze seznamu v M4.4.md §13.
-- Zvukové soubory musí prohlížeč umět dekódovat (doporučeno Ogg Vorbis/Opus, případně MP3/M4A;
-  starší Safari Ogg nedekóduje, takový zvuk je pak jen potichu).
+- Zvukové soubory musí prohlížeč umět dekódovat (původně doporučeno Ogg Vorbis/Opus,
+  jenže Safari na iPadu Ogg nedekóduje a zvuk je pak potichu). Dnes se doručuje jen AAC v `.m4a`,
+  viz `docs/assets.md` a [ADR 0086](0086-voices.md).

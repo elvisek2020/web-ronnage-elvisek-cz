@@ -68,6 +68,10 @@ describe('M7 skill message shape checks', () => {
     expect(refused('out_of_range', 'error.sit_stand_first')).toBe('error.sit_stand_first');
     expect(refused('out_of_range', 'evil')).toBe('error.skill_out_of_range');
     expect(refused('cooldown', 'error.skill_no_run')).toBe('error.skill_cooldown');
+    // A creature of the own private fight that is still getting up.
+    expect(refused('invalid_target', 'error.target_not_risen')).toBe('error.target_not_risen');
+    expect(refused('invalid_target', 'evil')).toBe('error.skill_invalid_target');
+    expect(refused('out_of_range', 'error.target_not_risen')).toBe('error.skill_out_of_range');
   });
 
   it('cast / cast_end', () => {

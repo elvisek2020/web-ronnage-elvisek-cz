@@ -16,6 +16,8 @@ export interface ChatContextMenuOptions {
   name: string;
   /** Opened by a mouse/touch click: the focus is not left on the name afterwards. */
   viaPointer: boolean;
+  /** G1: a guest neither whispers nor reports; blocking somebody whose words he does not want to read stays. */
+  silent?: boolean;
   /** "Šeptat": open the chat input with `text`. */
   whisper: (text: string) => void;
   /** "Nahlásit": open the report dialog. */
@@ -34,7 +36,9 @@ export function chatMenuEntries(
   blocked: boolean,
   staff: boolean,
   canQuickMute = true,
+  silent = false,
 ): ChatMenuEntry[] {
+  if (silent) return [blocked ? 'unblock' : 'block'];
   const entries: ChatMenuEntry[] = ['whisper', blocked ? 'unblock' : 'block', 'report'];
   if (staff) {
     if (canQuickMute) entries.push('gm_mute');
@@ -84,6 +88,7 @@ export function openChatContextMenu(options: ChatContextMenuOptions): OverlayHan
     controller.isBlocked(name),
     controller.staff,
     muteMinutes !== null,
+    options.silent,
   );
   const items = entries.map((entry) => {
     const item = el(

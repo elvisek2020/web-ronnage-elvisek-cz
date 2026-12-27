@@ -158,6 +158,7 @@ describe('buildPasswordResetEmail', () => {
         value,
       ]),
     );
+    verifyCatalog['email.verify.character'] = 'Postava {name}.'; // G1: only the mail of a guest has it
     const verify = buildVerificationEmail(
       { to: 'hrac@example.test', link: LINK, ttlS: HOUR_S },
       createMailTranslator(verifyCatalog, VERIFICATION_EMAIL_I18N_KEYS),

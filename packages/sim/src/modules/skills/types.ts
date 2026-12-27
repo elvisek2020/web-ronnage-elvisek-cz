@@ -57,6 +57,8 @@ export const SKILLS_ERRORS = {
   not_found: 'not_found',
   /** Wrong kind of target (enemy skill on the own faction / oneself, ally skill on a mob). */
   invalid_target: 'invalid_target',
+  /** An enemy skill on one that is attackable in a moment (`Rising`): `invalid_target` with `NOT_RISEN_I18N_KEY`. */
+  not_risen: 'not_risen',
   /** The target is dead. */
   target_dead: 'target_dead',
   /**

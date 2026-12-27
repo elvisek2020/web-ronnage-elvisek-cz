@@ -13,6 +13,7 @@
  */
 import type { AccountRole, ChatMessageChannel, ReportCategory } from '@ronnage/protocol';
 import type { PasswordChanges } from '../auth/password-changes';
+import type { GuestDoor } from '../guests/types';
 import type {
   AccountKind,
   PlayerReportContextLine,
@@ -85,6 +86,8 @@ export interface CharacterAccountRecord {
    * newest character first, at most `ADMIN_TOOLS_LIMITS.maxOtherAccounts`.
    */
   readonly otherAccountIds: readonly string[];
+  /** G1: the account of a guest; absent = no. */
+  readonly guest?: true;
 }
 
 /** What the per-command GM check needs (`staffStatusOf`). */
@@ -104,7 +107,7 @@ export interface BlockRecord {
 /** Loaded once in onAuth: the status plus the account's block list (oldest first). */
 export interface JoinModerationProfile extends ModerationStatus {
   readonly blocks: readonly BlockRecord[];
-  /** M4.19 (ADR 0064): `bot` = one of the server's bots, joins only with a token issued for it. */
+  /** M4.19 (ADR 0064): `bot` = one of the server's bots, joins only with a token issued for it; `guest` (G1): a person without an account. */
   readonly kind: AccountKind;
 }
 
@@ -202,6 +205,8 @@ export interface ModerationRepository {
    * this one anyway and ending a connection is the room's moderation (`ZoneSocial`).
    */
   readonly passwordChanges: PasswordChanges;
+  /** G1 (ADR 0098): the door for guests, here for the same reason. `joinProfile` tells it who joins (`note`). */
+  readonly guests: GuestDoor;
   /** Status + block list of an account; null when the account does not exist. */
   joinProfile(accountId: string, now: Date): Promise<JoinModerationProfile | null>;
   /**

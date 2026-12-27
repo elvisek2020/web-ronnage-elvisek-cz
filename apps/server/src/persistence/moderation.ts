@@ -12,6 +12,8 @@ import { ADMIN_TOOLS_LIMITS, type ReportCategory } from '@ronnage/protocol';
 import { characterNameKey } from '@ronnage/shared';
 import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import { PasswordChanges } from '../auth/password-changes';
+import { createGuestDoor } from '../guests/door';
+import type { GuestDoor } from '../guests/types';
 import {
   PERMANENT_BAN_UNTIL,
   type ActiveMute,
@@ -208,7 +210,11 @@ async function revokeActive(
   return revoked.length;
 }
 
-export function createModerationRepository(db: Db): ModerationAdminRepository {
+/** `guests` = the door of this process (index.ts); the CLI lets nobody in and leaves it out. */
+export function createModerationRepository(
+  db: Db,
+  guests: GuestDoor = createGuestDoor(),
+): ModerationAdminRepository {
   async function blocksOf(accountId: string): Promise<BlockRecord[]> {
     const rows = await db
       .select({
@@ -224,6 +230,7 @@ export function createModerationRepository(db: Db): ModerationAdminRepository {
 
   return {
     passwordChanges: new PasswordChanges(),
+    guests,
 
     async joinProfile(accountId, now) {
       if (!isUuid(accountId)) return null;
@@ -240,6 +247,7 @@ export function createModerationRepository(db: Db): ModerationAdminRepository {
           .where(and(eq(accountSanction.accountId, accountId), activeSanction('mute', now))),
         blocksOf(accountId),
       ]);
+      guests.note(accountId, row.kind); // G1
       return {
         accountId,
         role: row.role,
@@ -459,6 +467,7 @@ export function createModerationRepository(db: Db): ModerationAdminRepository {
           classId: character.classId,
           accountId: character.accountId,
           role: account.role,
+          kind: account.kind,
           bannedUntil: account.bannedUntil,
           deletedAt: character.deletedAt,
         })
@@ -503,6 +512,7 @@ export function createModerationRepository(db: Db): ModerationAdminRepository {
         mute: latestMute(mutes.map((mute) => mute.expiresAt)),
         deleted: row.deletedAt !== null,
         otherAccountIds: others.map((other) => other.accountId),
+        ...(row.kind === 'guest' ? { guest: true } : {}),
       };
       return record;
     },

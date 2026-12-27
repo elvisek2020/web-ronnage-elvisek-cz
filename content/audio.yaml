@@ -1,6 +1,6 @@
 # Client audio manifest (M4.4, docs/milestones/M4.4.md §5, ADR 0013). Paths are relative to
 # apps/client/public/audio/ (served at /audio/<path>). Files are CC0 (sources and authors in
-# apps/client/public/CREDITS.md and content/assets.yaml since M4.3); the client silently skips a missing or undecodable file. Recommended: Ogg Vorbis/Opus 44.1/48 kHz; .mp3/.m4a work too (edit the path).
+# apps/client/public/CREDITS.md and content/assets.yaml since M4.3); the client silently skips a missing or undecodable file. Deliver AAC in .m4a: Safari does not decode Ogg Vorbis everywhere (docs/assets.md).
 # Volumes are 0–1 gains before the player's bus volumes (master → music/sfx/ui/ambient).
 
 rules:
@@ -31,22 +31,22 @@ music:
 
 ambient:
   town: { file: ambient/river.m4a, volume: 0.4 }
-  field: { file: ambient/birds.ogg, volume: 0.5 }
+  field: { file: ambient/birds.m4a, volume: 0.5 }
   port: { file: ambient/river.m4a, volume: 0.3 }
 
 sfx:
-  hit: { files: [sfx/hit_1.ogg, sfx/hit_2.ogg, sfx/hit_3.ogg], volume: 0.8, bus: sfx }
-  crit: { files: [sfx/crit.ogg], volume: 0.9, bus: sfx }
+  hit: { files: [sfx/hit_1.m4a, sfx/hit_2.m4a, sfx/hit_3.m4a], volume: 0.8, bus: sfx }
+  crit: { files: [sfx/crit.m4a], volume: 0.9, bus: sfx }
   miss: { files: [sfx/miss_1.m4a, sfx/miss_2.m4a], volume: 0.6, bus: sfx }
-  death: { files: [sfx/death.ogg], volume: 0.8, bus: sfx }
+  death: { files: [sfx/death.m4a], volume: 0.8, bus: sfx }
   player_death: { files: [sfx/player_death.m4a], volume: 1, bus: sfx }
-  level_up: { files: [sfx/level_up.ogg], volume: 1, bus: sfx }
+  level_up: { files: [sfx/level_up.m4a], volume: 1, bus: sfx }
   # M4.18: ground that burns: the whoosh of a miss, slowed down to a short flare.
   burn: { files: [sfx/miss_1.m4a, sfx/miss_2.m4a], volume: 0.5, bus: sfx, rate: 0.6 }
-  ui_click: { files: [ui/click.ogg], volume: 0.7, bus: ui }
-  ui_hover: { files: [ui/hover.ogg], volume: 0.4, bus: ui }
-  menu_open: { files: [ui/menu_open.ogg], volume: 0.7, bus: ui }
-  menu_close: { files: [ui/menu_close.ogg], volume: 0.7, bus: ui }
+  ui_click: { files: [ui/click.m4a], volume: 0.7, bus: ui }
+  ui_hover: { files: [ui/hover.m4a], volume: 0.4, bus: ui }
+  menu_open: { files: [ui/menu_open.m4a], volume: 0.7, bus: ui }
+  menu_close: { files: [ui/menu_close.m4a], volume: 0.7, bus: ui }
   # M6: a committed trade (purchase, sale, buy-back).
   coins: { files: [ui/coins_1.m4a, ui/coins_2.m4a, ui/coins_3.m4a], volume: 0.8, bus: ui }
   # M6.1: quest accepted, one objective further, completed, chapter closed (played by the quest windows).

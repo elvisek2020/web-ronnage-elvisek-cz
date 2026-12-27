@@ -124,9 +124,9 @@ Ověření běhu:
   `sit_consistent`, `skill_approach_valid`, `loot_lifetime`, `quest_log_valid`, `quest_paid_once`, součet ledgeru.
 - `pnpm e2e -- <scénář>` – `m1` (výchozí), `m2`–`m4`, `verify`, `reset`, `report`, `play`, `look`,
   `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `raid` (odměna z celého nájezdu, asi 3 min, jen samostatně), `bots` (boti serveru, asi 6 min, jen samostatně, profil `bots`), `delete` (mazání postav), `admin`
-  (správcovské menu, hlášení chyb, ban ze hry), `world`, `shop` (rozhovor a obchod), `chest` (truhly, dvě postavy jednoho účtu), `quest` (úkoly a zakázky), `town` (Kotvín), `wilds` (žhavá země a hon na vzácné zvíře, asi 2 min), `ashfolk` (tábory Popelářů a začátek 7. kapitoly, asi 5 min), `chain` (cvičný oheň: řetěz událostí z CLI, asi 1 min), `summit` (vrchol Hlásky a konec 7. kapitoly, asi 75 s), `answers` (půjčená odpověď R3), `tide` (moře s posunutými hodinami), `shoals` (kdo žije na mělčinách, asi 3 min, s posunutým časem 6), `settings` (nastavení v účtu), `fame` (síň slávy), `maintenance` (odpojí všechny, proto běží
+  (správcovské menu, hlášení chyb, ban ze hry), `world`, `shop` (rozhovor a obchod), `chest` (truhly, dvě postavy jednoho účtu), `quest` (úkoly a zakázky), `town` (Kotvín), `wilds` (žhavá země a hon na vzácné zvíře, asi 2 min), `ashfolk` (tábory Popelářů a začátek 7. kapitoly, asi 5 min), `chain` (cvičný oheň: řetěz událostí z CLI, asi 1 min), `summit` (vrchol Hlásky a konec 7. kapitoly, asi 75 s), `answers` (půjčená odpověď R3), `tide` (moře s posunutými hodinami), `shoals` (kdo žije na mělčinách, asi 3 min, s posunutým časem 6), `settings` (nastavení v účtu), `guest` (hra bez přihlášení až po vlastní jméno), `fame` (síň slávy), `maintenance` (odpojí všechny, proto běží
   poslední); `game` = verify, reset, report, m1–m4, play, look, nav, steer, chat, rest, loot, skills,
-  events, settings, fame, delete, admin, world, shop, chest, quest, town, wilds, ashfolk, chain, summit, answers, tide, shoals, maintenance (v tomto pořadí);
+  events, settings, guest, fame, delete, admin, world, shop, chest, quest, town, wilds, ashfolk, chain, summit, answers, tide, shoals, maintenance (v tomto pořadí);
   `shell`, `entrypoint`, `assets` (jen doručení assetů přes nginx), `manifest` (každý soubor
   z `content/assets.yaml` beze změny a v rozpočtu); `all` = `game` + nginx, assety, manifest a shell.
   Scénáře s operátorským CLI (`chat`, `events`, `admin`, `shop`, `chest`, `quest`, `town`, `wilds`, `ashfolk`, `chain`, `summit`, `maintenance`) potřebují
@@ -177,7 +177,7 @@ proti `docker compose up -d postgres`; v CI je spouští job `db-tests`.
 - protokol **v11** (`PROTOCOL_VERSION`, `packages/protocol/src/version.ts`),
 - formát obsahu **13** (`CONTENT_FORMAT_VERSION`, `packages/content-schema/src/bundle.ts`),
 - nastavení klienta **verze 8** (`SETTINGS_VERSION`, klíč `ronnage.settings.v1`),
-- poslední migrace **`0023_v3_buckles`** (`apps/server/drizzle`).
+- poslední migrace **`0024_guests`** (`apps/server/drizzle`).
 
 Co z toho už běží v produkci, říká úvod `README.md`.
 
@@ -210,11 +210,11 @@ resume?, contentHash?}`. `onAuth` odmítá přes `ServerError(code, i18nKey)` v 
   tokenu), neověřený e-mail 4007, cizí, smazaná nebo neexistující postava 4005, chyba DB 4500.
 - Vypadlé spojení čeká na obnovení `RECONNECT_WINDOW_S` (20 s), postava se ukládá při odchodu
   a každých `AUTOSAVE_INTERVAL_S` (60 s).
-- Další kódy: 4003 `rate_limited`, 4006 `kicked_duplicate_login`, 4009 `kicked`. Kódy z `ERROR_CODES`
+- Další kódy: 4003 `rate_limited`, 4006 `kicked_duplicate_login`, 4009 `kicked`, jen pro hosty 4011 `guest_full`, 4012 `guest_closed` a 4013 `guest_idle`. Kódy z `ERROR_CODES`
   se kryjí s close kódy Colyseus (4001 = SERVER_SHUTDOWN). Platí jen v odmítnutém joinu nebo ve
   zprávě `error {code, i18nKey}`; po joinu **nikdy** `client.leave(<kód>)`: nejdřív pošli `error`,
   pak zavři spojení (i ban 4008, kick 4009 a údržba 4010).
-- Po 4006, 4008 a 4009 se klient sám znovu nepřipojí. 4010 je pro klienta přechodná (obrazovka údržby
+- Po 4006, 4008, 4009 a 4011 až 4013 se klient sám znovu nepřipojí. 4010 je pro klienta přechodná (obrazovka údržby
   a nové pokusy).
 - `contentHash` = prvních 16 hex znaků SHA-256 bajtů `content.bundle.json`; klient ho má zapečený
   (`__CONTENT_HASH__`) a build ho píše do `/content-hash.txt`. V produkci jiný otisk = 4001, jinde jen
@@ -401,7 +401,7 @@ reason?}`, `combat_rejected {action, reason, i18nKey}` (`invalid`, `not_found`, 
   neexistuje (`not_found`). **Kdo hledá podle vzdálenosti nebo strany, ptá se `mayMeet`; kdo přidá zprávu nebo pole o tvorovi, ráně či ploše, spustí `apps/server/test/private.test.ts`.** Kdo prochází
   něco pro každou postavu, oddělí soukromé věci předem (`patchesByCharacter`).
   Zavolá ho jen postava s otevřeným cílem `encounter`, nejvýš 8 naráz (z jednoho účtu 2), mimo `MAX_ZONE_MOBS`; nic se neukládá, prohra nic nestojí. Vede ho systém `encounters.lead` podle fází v obsahu, ne `ai`. Při výpadku
-  spojení do něj nikdo neudeří a útok i sesílání postavy skončí. `damage.hp_share` a `ground.at: near` smí jen dovednost souboje. Jestli je to dobrý souboj, říká `guardian.test.ts`: měň obsah, ne pásma.
+  spojení do něj nikdo neudeří a útok i sesílání postavy skončí. Než tvor vstane (`prelude_s`), odpovídá útok i dovednost klíčem `error.target_not_risen`. `damage.hp_share` a `ground.at: near` smí jen dovednost souboje. Jestli je to dobrý souboj, říká `guardian.test.ts`: měň obsah, ne pásma.
   C→S `encounter_start {id}` (1/s), S→C `encounter_state`, `encounter_rejected`, `encounter_fighters` (kdo další na dohled bojuje, nikdy s čím). V klientovi má pruh souboje místo událostí
   (`EVENT_BANNER_PLACE`) a bezpečné místo je vidět na každé kvalitě. `defeat: fade` = poklekne a zhasne, žádný text neříká, že umřel.
 
@@ -456,7 +456,7 @@ patk, pdef, matk, mdef, atkSpeed, critChance, attackRange}` (efektivní čísla 
 - S→C (jen vlastník) `inventory {revision, bagSlots, currency, items}` (i po resynchronizaci),
   `inventory_delta {revision, reason, upserted, removed, currency?, gained?}` po každé potvrzené
   transakci (**revize bez mezer**), `inventory_rejected {action, reason, i18nKey, params?}`.
-- Převlékání a zpětný odkup mají společný rozpočet řádků ledgeru **na účet** (240 naráz, 1 za 2 s, `inventory/ledger-budget.ts`, pak `too_fast`; odkup platí i za svůj prodej). Nový způsob, jak zapisovat řádky ledgeru zadarmo, potřebuje také svůj.
+- Převlékání a zpětný odkup mají společný rozpočet řádků ledgeru **na účet** (240 naráz, 1 za 2 s, `inventory/ledger-budget.ts`, pak `too_fast`; odkup platí i za svůj prodej). Nový způsob, jak zapisovat řádky ledgeru zadarmo, potřebuje také svůj. Host má jeden přísnější na všechno i s truhlami.
 - `balance.inventory`: 40 slotů, stoh 999, společné čekání použití 10 s.
 
 **Kořist na zemi**
@@ -840,6 +840,7 @@ health?, oneHit?}` (rychlost × `moderation.gm.super_speed_factor` 3, nekonečn�
   `self` a v kroku změny, před `steer_ack`. Neukládá se; sám se vypne (s auditem `by: left|role_lost`) při
   odchodu, bojovém setrvání, kicku, banu a ztrátě role. XP a kořist zůstávají, sezení se nepočítá do
   trychtýře nováčků ani teplotní mapy (`ronnage_super_mode_active`, `ronnage_super_kills_total`).
+- `guests {open?}` (gm i admin): bez `open` jen čte, s ním otevře nebo zavře dveře hostům (→ `gm_guests`), karta „Hosté“ v záložce „Hráči“; viz Hosté.
 - `ADMIN_QUIET_GM_COMMANDS` (čtecí příkazy panelu včetně obou historií): chat jejich `gm_result`
   nevypisuje do kanálu Systém.
 - **Tři přepínače v HUD** (`ui/admin/super-switches.ts`, `AdminMenu.superSwitches`) vidí `gm` i `admin` pořád, hráč nikdy. Stav jen z `super_state`, příkaz jde frontou panelu. Řádek je kvůli
@@ -852,6 +853,21 @@ health?, oneHit?}` (rychlost × `moderation.gm.super_speed_factor` 3, nekonečn�
   o ní neví; stav říkají tytéž funkce jako v okně Úkoly, nový důvod „zatím ne“ patří do `overviewState`. Vlastní deník jí dává `quests/own-log.ts`. Nový úkol, tabule i kraj se v ní ukáže sám.
 - Výběr předmětu v „Dát předmět“: čistý model `admin/item-picker-model.ts` (kategorie z `type` a `slot`
   katalogu, hledání bez diakritiky), pohled `ui/admin/item-picker.ts`; limity `give` rozhoduje server.
+
+### Hosté
+
+Před změnou čti: ADR 0098, `docs/modules/guests.md` (server, měření míst), `client-guest.md`; milník `docs/milestones/G1.md` (kontrakty).
+
+- **Host je účet `account.kind = 'guest'` bez hesla a e-mailu s jednou postavou**, ukládá ho tentýž kód jako hráče. Klik v e-mailu z téhož řádku udělá hráče: id účtu ani postavy se nikdy nemění.
+  **Ptej se `kind === 'player'`, nikdy `kind !== 'bot'`.** Jeho zástupná adresa se nikdy neukazuje, neloguje ani na ni nejde pošta.
+- `requireBearer` ho odmítne (403 `guest_not_allowed`), dokud trasa neřekne `guests: 'allow'`. Jeho klíč (dnešní cookie) se nestřídá, jen prodlužuje, a **odhlásí ho jen jeho vlastní tlačítko**.
+  Karta nikdy tiše nezmění majitele (`error.session_replaced`, i u hráčů) a před přihlášením i registrací se klient přesvědčí, že v prohlížeči host není (`GuestFlow.isHere`): přihlášení ho vždy nechá za sebou, proto otázka.
+- Adresu si host nezamluví, takže **jeho e-mail s odkazem říká, ke které postavě patří** (`email.verify.character`).
+- **Mlčí host i každý, kdo má jméno ze seznamu** (`content/guests.yaml`, `guestNamesOf`; slova se jen přidávají): nepíše, nehlásí a šeptat mu nejde. Není to umlčení. Jméno si vybere až jako hráč, mimo svět.
+- **Dveře** (`guests/door.ts`, `ModerationRepository.guests`, token `GUEST_DOOR`): nejvýš `GUESTS_MAX` (10) hostů ve světě (místo má, koho dveře pustily, i než se objeví), přepínač správy v `guest_control`; kdo je host, řekne poslední vstup
+  (`joinProfile`). 15 minut na místě = 4013. Ban je pro hosta konec, zruší mu klíč. Výchozí počet je změřený (`tools/sim-runner/src/crowd.ts`), kdo ubere tvory u Lipovce, změří ho znovu.
+- Zmizí se svým klíčem (30 dní, na 1. úrovni 3), úklid po stovkách (`guests/removal.ts`), jediné skutečné mazání účtů. **Nová tabulka se sloupcem účtu nebo postavy potřebuje
+  `ON DELETE CASCADE`**; `item_ledger`, `loot_claim` a `gm_audit` zůstávají. Do ekonomiky, trychtýře nováčků ani síně slávy se hosté nepočítají, do CCU ano.
 
 ### Boti serveru a síň slávy
 
@@ -1051,7 +1067,7 @@ nastavení, zvuk, vykreslování), `client-host.md` (funkce, okna, záměry, `F`
 `client-mouse.md`, `client-touch.md` (prsty, tablet), `client-tutorial.md` a `client-<oblast>.md`; milníky M4.4, M4.5, M4.8, M4.9, M4.11,
 M4.13, M4.14.
 
-- Obrazovky `title` → `auth` → `verify` | lobby (`characters`) → `world`; odkaz z e-mailu má přednost.
+- Obrazovky `title` → `entry` („Jak chceš hrát?“, viz Hosté) → `auth` → `verify` | lobby (`characters`) → `world`; odkaz z e-mailu má přednost.
   Vstup do světa (M4.15, `client-render-world.md`): načítací obrazovka stojí až do prvního úplného snímku,
   assety se stahují **před** připojením (≤ 10 s), po `self` ≤ 15 s; do té doby `inWorld` = false. Na
   `medium`/`high` se místo načítaného modelu **nikdy** nekreslí procedurální náhrada. Skok vlastní postavy
@@ -1283,8 +1299,8 @@ Před změnou čti: ADR 0003, 0020, README (env tabulka, nasazení), `ops/backup
   nebo značkou `desktop-v*` nad commitem v `main`, image `…-downloads:<verze aplikace>`, volitelná služba a profil `downloads` (síť
   `ronnage_downloads`, `RONNAGE_DOWNLOADS_TAG`), ven jen přes nginx klienta `/download/`. Klient aplikaci pozná jen podle
   User-Agentu `RonnAge/<verze>` a jen kvůli nabídce (`apps/client/src/desktop/`). Texty `cs.desktop.yaml`.
-- Návrat ke staršímu image po migraci `0013` jen s ručním rollbackem (README „Před nasazením…“); `0014` až `0023`
-  starší server snese beze změny. `0018` až `0023` při startu čekají na běžící zálohu: nikdy nenasazovat během ní.
+- Návrat ke staršímu image po migraci `0013` jen s ručním rollbackem (README „Před nasazením…“); `0014` až `0024`
+  starší server snese beze změny. `0018` až `0024` při startu čekají na běžící zálohu: nikdy nenasazovat během ní.
   **Návrat na 20261227.0700 a starší ale bere úrovně:** starší obsah má strop 20, kdo je na 21 až 23, toho při vstupu uloží jako 20 bez zkušeností (`docs/CONTRACTS.md`, P1).
 
 ## Workflow

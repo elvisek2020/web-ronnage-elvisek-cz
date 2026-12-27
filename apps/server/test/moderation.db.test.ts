@@ -19,6 +19,8 @@ import { generateRefreshToken, hashRefreshToken } from '../src/auth/refresh';
 import { createAuthService } from '../src/auth/service';
 import { createAccessTokenService } from '../src/auth/tokens';
 import type { AccountRepository, SessionRepository } from '../src/auth/types';
+import { createGuestDoor } from '../src/guests/door';
+import { guestEmail } from '../src/guests/types';
 import {
   PERMANENT_BAN_UNTIL,
   type ModerationAdminRepository,
@@ -30,6 +32,8 @@ import {
   createModerationRepository,
   createSessionRepository,
   type Database,
+  loadGuestsOpen,
+  saveGuestsOpen,
   schema,
 } from '../src/persistence';
 import { MODERATION_STATUS_MAX_IDS } from '../src/persistence/moderation';
@@ -401,6 +405,33 @@ describe.skipIf(!url)('moderation on PostgreSQL', () => {
       ).toEqual([...rows].reverse());
       expect(await repo.listAudit({ limit: 10, targetAccountId: 'junk' })).toEqual([]);
     });
+  });
+
+  // G1 (ADR 0098).
+  it('joinProfile tells the door who is a guest; the switch of the staff is one row', async () => {
+    const door = createGuestDoor({ max: 1 });
+    const withDoor = createModerationRepository(database.db, door);
+    const [guest, player] = [randomUUID(), await newAccount()];
+    await database.db
+      .insert(schema.account)
+      .values({ id: guest, email: guestEmail(guest), passwordHash: '!', kind: 'guest' });
+    for (const id of [guest, player]) await withDoor.joinProfile(id, new Date());
+    expect([door.isGuest(guest), door.isGuest(player)]).toEqual([true, false]);
+
+    // The staff has to see who is one: for him every ban is final.
+    const key = randomNameKey('host');
+    await newCharacter(guest, capitalized(key));
+    expect(await withDoor.findCharacterAccount(key, new Date())).toMatchObject({ guest: true });
+
+    await database.db.delete(schema.guestControl);
+    expect(await loadGuestsOpen(database.db)).toBe(true);
+    const save = saveGuestsOpen(database.db);
+    for (const open of [false, true, false]) {
+      await save(open, 'gm:Dozorce', new Date());
+      expect(await loadGuestsOpen(database.db)).toBe(open);
+    }
+    await database.db.delete(schema.guestControl);
+    await database.db.delete(schema.account).where(eq(schema.account.id, guest));
   });
 
   describe('sanctions', () => {

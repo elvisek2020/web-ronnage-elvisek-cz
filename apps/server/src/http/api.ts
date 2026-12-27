@@ -25,12 +25,14 @@ import { createBugReportService } from '../bug-reports';
 import { withCurrentCredentials } from '../auth/current-credentials';
 import { createAuthService } from '../auth/service';
 import { createCharacterService } from '../characters/service';
+import { createGuestService } from '../guests/service';
 import { loggableError } from '../logger';
 import { mountAccountSettingsRoutes } from './account-settings-routes';
 import { createVerificationSender, mountAuthRoutes } from './auth-routes';
 import { mountBugReportRoutes } from './bug-report-routes';
 import { mountCharacterRoutes } from './character-routes';
 import { sendError } from './errors';
+import { mountGuestRoutes } from './guest-routes';
 import { mountHallOfFameRoutes } from './hall-of-fame-routes';
 import { mountPasswordResetRoutes } from './password-reset-routes';
 import { createLoginAttempts } from './login-attempts';
@@ -152,13 +154,34 @@ export function createApiRouter(deps: ApiDeps): Router {
   });
   const emailGate = createEmailVerificationGate(deps.accounts, emailSettings.required);
   // Per-account send limits: deliberately not part of HttpRateLimits (never scaled).
+  const mailLimit = () => ({
+    cooldown: createRateLimiter({ max: 1, windowS: emailSettings.resendCooldownS }, now),
+    daily: createRateLimiter({ max: emailSettings.resendMaxPerDay, windowS: SECONDS_PER_DAY }, now),
+  });
+  const accountMails = mailLimit();
   const sender = createVerificationSender({
     required: emailSettings.required,
     service: verification,
-    cooldown: createRateLimiter({ max: 1, windowS: emailSettings.resendCooldownS }, now),
-    daily: createRateLimiter({ max: emailSettings.resendMaxPerDay, windowS: SECONDS_PER_DAY }, now),
+    ...accountMails,
     metrics,
   });
+  // G1 (ADR 0098).
+  const guests = createGuestService({
+    guests: deps.guests,
+    content: deps.content,
+    accounts: deps.accounts,
+    characters: deps.characters,
+    tokens,
+    passwords,
+    links: verification,
+    emailRequired: emailSettings.required,
+    mailLimits: { account: accountMails, address: mailLimit() },
+    refreshTokenTtlS: settings.refreshTokenTtlS,
+    now,
+    logger,
+    metrics,
+  });
+  const registerPerIp = createRateLimiter(limits.registerPerIp, now);
 
   // P1 (ADR 0018): password reset; per-account send limits never scaled (like M4.1).
   const resetSettings = settings.passwordReset;
@@ -206,7 +229,7 @@ export function createApiRouter(deps: ApiDeps): Router {
     metrics,
     logger,
     limiters: {
-      registerPerIp: createRateLimiter(limits.registerPerIp, now),
+      registerPerIp,
       loginPerIp: createRateLimiter(limits.loginPerIp, now),
       loginFailures,
       refreshPerIp: createRateLimiter(limits.refreshPerIp, now),
@@ -217,6 +240,20 @@ export function createApiRouter(deps: ApiDeps): Router {
     verification,
     emailVerifications: deps.emailVerifications,
     sender,
+    guests,
+    now,
+  });
+
+  mountGuestRoutes(router, {
+    guests,
+    settings,
+    tokens,
+    metrics,
+    limiters: {
+      guestPerIp: createRateLimiter(limits.guestPerIp, now),
+      attemptPerIp: createRateLimiter(limits.loginPerIp, now),
+      registerPerIp,
+    },
     now,
   });
 
@@ -233,7 +270,12 @@ export function createApiRouter(deps: ApiDeps): Router {
 
   // P1.2 (docs/milestones/P1.2.md §3.3, §5.5): the static body plus the live maintenance window.
   router.get(API_ROUTES.meta.slice(API_PATH_PREFIX.length), (_req, res) => {
-    const body: MetaResponse = { ...meta, maintenance: deps.maintenance?.info(now()) ?? null };
+    const open = guests.meta();
+    const body: MetaResponse = {
+      ...meta,
+      maintenance: deps.maintenance?.info(now()) ?? null,
+      ...(open ? { guests: open } : {}),
+    };
     res.status(200).json(body);
   });
 
@@ -245,6 +287,7 @@ export function createApiRouter(deps: ApiDeps): Router {
     logger,
     createLimiter: createRateLimiter(limits.createCharacterPerAccount, now),
     deleteLimiter: createRateLimiter(limits.deleteCharacterPerAccount, now),
+    nameLimiter: createRateLimiter(limits.createCharacterPerAccount, now),
     now,
     ...(deps.saveBarrier ? { saveBarrier: deps.saveBarrier } : {}),
   });

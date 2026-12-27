@@ -1,5 +1,10 @@
 /** The httpOnly refresh-token cookie (docs/milestones/M1.md §3.11, ADR 0005). */
-import { REFRESH_COOKIE_NAME, REFRESH_COOKIE_PATH } from '@ronnage/protocol';
+import {
+  CSRF_HEADER,
+  CSRF_HEADER_VALUE,
+  REFRESH_COOKIE_NAME,
+  REFRESH_COOKIE_PATH,
+} from '@ronnage/protocol';
 import { parseCookie, stringifySetCookie } from 'cookie';
 import type { Request, Response } from 'express';
 import type { ApiSettings } from './types';
@@ -10,6 +15,11 @@ export function readRefreshToken(req: Request): string | undefined {
   if (!header) return undefined;
   const value = parseCookie(header)[REFRESH_COOKIE_NAME];
   return value ? value : undefined;
+}
+
+/** What a route that reads or sets the cookie without an access token asks for. */
+export function hasCsrfHeader(req: Request): boolean {
+  return req.get(CSRF_HEADER) === CSRF_HEADER_VALUE;
 }
 
 /**

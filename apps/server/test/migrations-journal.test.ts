@@ -17,6 +17,7 @@ import {
 } from '@ronnage/protocol';
 import { FIRST_SKILLS } from '@ronnage/shared';
 import { describe, expect, it } from 'vitest';
+import { GUEST_PASSWORD_HASH } from '../src/guests/types';
 
 const DIR = fileURLToPath(new URL('../drizzle', import.meta.url));
 
@@ -76,6 +77,8 @@ describe('drizzle migration journal', () => {
       '0022_p1_tide_finds',
       // V3: character_buckle, ledger reason `temper`.
       '0023_v3_buckles',
+      // G1: account.kind `guest`, claims of verification links, guest_control.
+      '0024_guests',
     ]);
     // The local P1.2/M5 dev databases recorded 0008 with this `created_at`: 0009 must be later.
     expect(journal.entries[9]!.when).toBeGreaterThan(1797886772477);
@@ -106,6 +109,8 @@ describe('drizzle migration journal', () => {
       'public.event_chain',
       // V3
       'public.character_buckle',
+      // G1
+      'public.guest_control',
     ]) {
       expect(last.tables).toHaveProperty([table]);
     }
@@ -248,6 +253,26 @@ describe('drizzle migration journal', () => {
     expect(statements[3]).toBe(
       `ALTER TABLE "item_ledger" ADD CONSTRAINT "item_ledger_reason_ck" CHECK ("item_ledger"."reason" in (${INVENTORY_REASONS.map((reason) => `'${reason}'`).join(', ')})) NOT VALID`,
     );
+  });
+
+  it('0024 adds the door and two nullable columns, and holds a guest without a password (G1)', () => {
+    const sql = readFileSync(`${DIR}/0024_guests.sql`, 'utf8');
+    const statements = sql
+      .replace(/^--.*$/gm, '')
+      .split(/;(?:--> statement-breakpoint)?/)
+      .map((statement) => statement.trim())
+      .filter((statement) => statement !== '');
+    expect(statements[0]).toMatch(/^CREATE TABLE "guest_control" \(/);
+    expect(statements.slice(1)).toEqual([
+      'ALTER TABLE "account" DROP CONSTRAINT "account_kind_ck"',
+      // Nullable: an older server issues its links without naming them.
+      'ALTER TABLE "email_verification_token" ADD COLUMN "claim_email" text',
+      'ALTER TABLE "email_verification_token" ADD COLUMN "claim_password_hash" text',
+      `CREATE INDEX "account_guest_created_at_idx" ON "account" USING btree ("created_at") WHERE "account"."kind" = 'guest'`,
+      `ALTER TABLE "account" ADD CONSTRAINT "account_guest_ck" CHECK ("account"."kind" <> 'guest' or ("account"."role" = 'player' and "account"."password_hash" = '${GUEST_PASSWORD_HASH}' and "account"."email_verified_at" is null))`,
+      `ALTER TABLE "account" ADD CONSTRAINT "account_kind_ck" CHECK ("account"."kind" in ('player', 'bot', 'guest'))`,
+      'ALTER TABLE "email_verification_token" ADD CONSTRAINT "email_verification_token_claim_ck" CHECK (("email_verification_token"."claim_email" is null) = ("email_verification_token"."claim_password_hash" is null))',
+    ]);
   });
 
   it('0015 only adds the two quest tables (M6.1)', () => {

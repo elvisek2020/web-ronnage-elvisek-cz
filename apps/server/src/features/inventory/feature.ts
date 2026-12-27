@@ -1,12 +1,12 @@
 /** Loot, inventory and equipment (M5, ADR 0027): `ZoneInventory` behind the host. */
 import { INVENTORY_COMMANDS, LOOT_COMMANDS } from '@ronnage/sim';
 import { defineServerFeature } from '../../rooms/host/room-host';
-import { INVENTORY, INVENTORY_STORE, STORES } from '../../rooms/host/tokens';
+import { GUEST_DOOR, INVENTORY, INVENTORY_STORE, STORES } from '../../rooms/host/tokens';
 import { type InventoryOwner, ZoneInventory } from '../../rooms/zone-inventory';
 
 export const inventoryFeature = defineServerFeature({
   id: 'inventory',
-  stores: [INVENTORY_STORE],
+  stores: [INVENTORY_STORE, GUEST_DOOR],
   commands: {
     loot_pickup: LOOT_COMMANDS.pickup,
     loot_pickup_nearest: LOOT_COMMANDS.pickupNearest,
@@ -19,7 +19,9 @@ export const inventoryFeature = defineServerFeature({
   },
   room(ctx) {
     const { zoneId, content, metrics, log, sim, state, now } = ctx;
-    const repository = ctx.use(STORES).get(INVENTORY_STORE);
+    const stores = ctx.use(STORES);
+    const repository = stores.get(INVENTORY_STORE);
+    const guests = stores.find(GUEST_DOOR); // G1
     const inventory = new ZoneInventory(
       { zoneId, content, repository, metrics, log, sim, state, now },
       {
@@ -29,6 +31,7 @@ export const inventoryFeature = defineServerFeature({
         },
         isBotCharacter: ctx.isBotCharacter,
         accountOf: (entity) => ctx.ownerOf(entity)?.accountId,
+        isGuest: (accountId) => guests?.isGuest(accountId) ?? false,
       },
     );
     ctx.provide(INVENTORY, inventory);

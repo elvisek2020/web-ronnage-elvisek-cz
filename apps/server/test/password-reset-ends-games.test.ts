@@ -84,6 +84,6 @@ it('index.ts hands the room tokens that ask the account, and both sides one mode
   expect(index).toContain(
     'tokens: withCurrentCredentials(tokens, accounts, moderation.passwordChanges),',
   );
-  expect(index.match(/createModerationRepository\(database\.db\)/g)).toHaveLength(1);
+  expect(index.match(/createModerationRepository\(\s*database\.db,/g)).toHaveLength(1);
   expect(index.match(/^ +moderation,$/gm)).toHaveLength(2);
 });

@@ -260,6 +260,11 @@ const BaseConfigSchema = z.object({
    * machine, which is how a local compose stack runs (docker-compose.prod.yml pins 0).
    */
   WORLD_CLOCK_OFFSET_S: z.coerce.number().int().min(0).max(86_400).default(0),
+  // --- G1 (ADR 0098, docs/milestones/G1.md) ---
+  /** Most guests in the world at once, 0 = this server has no guests (no button either). The staff can close the door in the game besides. 10 = measured for the land of beginners (docs/modules/guests.md). */
+  GUESTS_MAX: z.coerce.number().int().min(0).max(50).default(10),
+  /** Most new guests in 24 hours, all addresses together; 0 = nobody new, those who have a character play on. */
+  GUESTS_PER_DAY: z.coerce.number().int().min(0).max(5000).default(200),
   // --- M4.19 (ADR 0064, docs/milestones/M4.19.md §3) ---
   /**
    * Shared secret of the service `bots` (`apps/bots`), at least 32 characters. Empty = the bots of the

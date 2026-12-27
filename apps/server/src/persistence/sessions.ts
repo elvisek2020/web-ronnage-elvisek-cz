@@ -1,4 +1,4 @@
-import { and, eq, isNull, lt } from 'drizzle-orm';
+import { and, eq, gt, isNull, lt } from 'drizzle-orm';
 import type { SessionRecord, SessionRepository } from '../auth/types';
 import type { Db } from './db';
 import { session, type Session } from './schema';
@@ -68,6 +68,22 @@ export function createSessionRepository(db: Db): SessionRepository {
         });
         return true;
       });
+    },
+
+    async extend(tokenHash, expiresAt, now) {
+      const rows = await db
+        .update(session)
+        .set({ expiresAt })
+        .where(
+          and(
+            eq(session.tokenHash, tokenHash),
+            isNull(session.rotatedAt),
+            isNull(session.revokedAt),
+            gt(session.expiresAt, now),
+          ),
+        )
+        .returning({ tokenHash: session.tokenHash });
+      return rows.length > 0;
     },
 
     async revokeFamily(familyId, now) {

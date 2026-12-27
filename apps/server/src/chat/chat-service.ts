@@ -1,6 +1,7 @@
 import type { Moderation } from '@ronnage/content-schema';
 import {
   type AccountRole,
+  CHAT_GUEST_WHISPER_KEY,
   CHAT_REJECT_REASONS,
   type ChatMessage,
   type ChatPayload,
@@ -28,6 +29,8 @@ export interface ChatParticipant {
   readonly role: AccountRole;
   /** Blocked ACCOUNT ids. */
   readonly blocks: ReadonlySet<string>;
+  /** G1 (ADR 0098): cannot answer (a guest, or a character with a given name): a whisper to it is refused. */
+  readonly silent?: boolean;
 }
 
 export interface ChatSender extends ChatParticipant {
@@ -161,6 +164,10 @@ export class ChatService {
       target = directory.byNameKey(characterNameKey(payload.to));
       if (!target) return rejected(chatRejection('not_found', { name: payload.to }));
       if (target.characterId === sender.characterId) return rejected(chatRejection('self'));
+      if (target.silent) {
+        const params = { name: target.name };
+        return rejected({ reason: 'guest', i18nKey: CHAT_GUEST_WHISPER_KEY, params });
+      }
       if (sender.blocks.has(target.accountId)) {
         if (sender.blockedNameKeys.has(target.nameKey)) {
           return rejected(chatRejection('you_blocked', { name: target.name }));

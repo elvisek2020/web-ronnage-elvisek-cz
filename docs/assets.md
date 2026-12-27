@@ -391,5 +391,10 @@ archivu; `CREDITS.md` jiný než `renderCredits(manifest)`; skinovaný mesh v GL
 - **Povrchy oken** `asset.ui_iron_plate`, `ui_leaf_paper`, `ui_leaf_edge`: vlastní šum s pevným semínkem
   (balíček `ronnage_window_textures`), klient je předá CSS přes `assetUrl`.
 - **Mince** `asset.ui_coins_1–3`: OGG převedené na AAC (`afconvert`), Safari je přehraje vždy.
+- **Žádný zvuk se nedoručuje jako OGG** (hlídá `shell.test.ts` v `tools/e2e`). Ptáci, rány, kritická rána, smrt, nová úroveň a zvuky rozhraní zůstávaly do 27. 12. 2026 původními
+  OGG: Safari v simulátoru iPadu je nedekódovalo a WebKit na macOS z každého ztratí prvních 128 vzorků, takže `hover` byl úplně tichý a `click` o 17 dB slabší. Dnes jsou AAC ze stejných
+  předloh, bez zesílení, délka stejná, hlasitost do 0,2 dB (ptáci 128 kbit/s, tři rány 160, ostatní 192).
+  **OGG k převodu nikdy nečti přes `afconvert`**, dělá tutéž chybu: dekóduj ho `libvorbisfile` do WAV s plovoucí čárkou (rány mají špičky nad 0 dB), do AAC ho převede `afconvert`
+  a pak ještě `withoutTimes` a `withoutFree` z `codec.ts`. Smyčka ptáků šev nemá: soubor říká, kolik vzorků je náběh kodéru, a prohlížeče ho odříznou (v Chromu i WebKitu přesně 1 473 036 vzorků), oba konce jsou tiché.
 - **Úkoly (M6.1)** `asset.ui_quest_{accept,progress,complete,chapter}` (87 kB): znělky Kenney (CC0) složené přes
   sebe s krátkým dozvukem, AAC. `jingles_STEEL07` z návrhu nepoužívej: půltóny klesá a zní jako prohra.

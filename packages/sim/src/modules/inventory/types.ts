@@ -248,6 +248,8 @@ export interface ChestMutation {
   action: 'put' | 'take' | 'move' | 'sort';
   /** The chest as it was when the move was planned; the DB must still have its revision (`chest_conflict`). */
   before: ChestSnapshot;
+  /** Rows of `item_ledger` it writes (the budget of guests, G1). */
+  rows: number;
 }
 
 /** Draft of a mutation for `requestMutation` (id, entity, character and revision are filled in). */

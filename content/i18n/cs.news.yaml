@@ -8,6 +8,13 @@ ui.news:
   close: Zavřít
   version: verze {version}
 news:
+  v20261228_0800:
+    title: Hra bez přihlášení
+    l1: Po stisku Hrát si můžeš vybrat Hrát jako host. Stačí povolání a jsi ve světě, bez e-mailu a hesla.
+    l2: Postava hosta se ukládá, ale patří jen k prohlížeči, ve kterém hraješ. Bez hraní zmizí po 30 dnech, na první úrovni už po třech.
+    l3: V herní nabídce si k ní kdykoli založíš účet, vybereš jí jméno a pokračuješ se vším, co má. Do té doby host v chatu jen čte.
+    l4: Zvuky ran, nové úrovně a tlačítek jsou v jiném formátu, aby je přehrál i iPad.
+    l5: Kdo udeří do soupeře, který teprve vstává, se dozví, že má chvilku počkat.
   v20261227_1930:
     title: Tvorové mají hlas
     l1: Tvorové se ozvou, když si tě všimnou, dostanou ránu nebo padnou, a v klidu občas i jen tak. Hlasitost má Nastavení u zvuku.

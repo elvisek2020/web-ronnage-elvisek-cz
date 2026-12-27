@@ -10,6 +10,7 @@ import {
   ADMIN_GM_BAN_PERMANENT_KEY,
   EVENT_GM_XP_OFF_KEY,
   CHAT_MESSAGE_CHANNELS,
+  CHAT_GUEST_WHISPER_KEY,
   CHAT_REJECT_REASONS,
   GM_COMMAND_NAMES,
   GM_REJECT_REASONS,
@@ -105,7 +106,10 @@ export function toChatRejected(value: unknown): ChatRejectedMessage | null {
   const i18nKey =
     reason === 'muted' && value.i18nKey === MUTED_PERMANENT_KEY
       ? MUTED_PERMANENT_KEY
-      : CHAT_REJECT_REASONS[reason].i18nKey;
+      : // G1: not the sender is the guest, but the one he whispered to.
+        reason === 'guest' && value.i18nKey === CHAT_GUEST_WHISPER_KEY
+        ? CHAT_GUEST_WHISPER_KEY
+        : CHAT_REJECT_REASONS[reason].i18nKey;
   const { retryInS } = value;
   const retry =
     typeof retryInS === 'number' && Number.isFinite(retryInS) && retryInS > 0

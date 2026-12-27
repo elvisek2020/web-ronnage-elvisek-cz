@@ -83,7 +83,8 @@ a Web Audio); DOM, WebGL a Web Audio jsou jen tenké lepidlo kolem nich.
 ## Tok obrazovek
 
 ```
-start ─▶ úvodní obrazovka ─Hrát (odhlášen)─▶ přihlášení/registrace ─▶ ověření e-mailu | lobby
+start ─▶ úvodní obrazovka ─Hrát (odhlášen)─▶ „Jak chceš hrát?“ ─▶ přihlášení/registrace ─▶ ověření e-mailu | lobby
+             │  ▲                               └─Hrát jako host─▶ povolání a vzhled ─▶ svět (client-guest.md)
              │  ▲                               │ Esc / Hlavní nabídka ─▶ úvodní obrazovka
              │  └──────────── Hlavní nabídka ─────┐
              └─Pokračovat (přihlášen)─▶ ověření | lobby ─Vstoupit do světa─▶ svět

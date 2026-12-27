@@ -32,7 +32,8 @@ Cizí tvor pro ostatní **není**: `not_found`, ne „nejde na něj útočit“,
 
 ## Průběh
 
-1. `encounters.start` u předmětu souboje. Tvor vstane, `prelude_s` nikdo neudeří (nemá stranu, `joinFaction(null)`).
+1. `encounters.start` u předmětu souboje. Tvor vstane, `prelude_s` nikdo neudeří (nemá stranu, `joinFaction(null, {rising: true})`). Kdo to zkusí, dostane `not_risen`, tedy
+   „Ještě chvilku, souboj teprve začíná.“ ([combat](combat.md)). Platí to i v ticku, kdy začne, a po návratu z výpadku, který přišel během vstávání. Při pozdějším výpadku a po konci souboje ne.
 2. Tvor **nemá mozek** modulu `ai` (`letGoOf`): netoulá se, nemá vodítko a neléčí se doma. Vede ho systém `encounters.lead`: zbytek tahu → zvláštní dovednost
    fáze (`special`, vlastní hodiny) → další tah v pořadí → obyčejný úder.
 3. **Fáze** končí, když jeho zdraví klesne na `until_hp`. Jedna rána jich může ukončit víc, zpátky žádná nejde, i když se vyléčí. Rytmus nové fáze se počítá od

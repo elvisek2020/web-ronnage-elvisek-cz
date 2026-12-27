@@ -24,7 +24,8 @@ const { inventoryRulesOf } = await import(`${src}/inventory/index.ts`);
 const tokensOf = await import(`${src}/rooms/host/tokens.ts`);
 const { APP_VERSION } = await import(`${src}/version.ts`);
 const { createBotsApiServer, createBotsDirector } = await import(`${src}/bots/index.ts`);
-const { createMailer } = await import(`${src}/mail/index.ts`);
+const { buildVerificationEmail, createMailer, createMailTranslator, SERVER_I18N_KEYS } =
+  await import(`${src}/mail/index.ts`);
 const { GAME_MODULES } = await import(`${tree}/packages/sim/src/index.ts`);
 const { grantXp } = await import(`${tree}/packages/sim/src/modules/progression/index.ts`);
 const { matchMaker } = await import(
@@ -43,9 +44,23 @@ const accounts = store.createMemoryAccountRepository();
 const sessions = store.createMemorySessionRepository();
 const quests = store.createMemoryQuestStore();
 const accountSettings = store.createMemoryAccountSettingsStore();
-const characters = store.createMemoryCharacterRepository({ quests, settings: accountSettings });
+const characters = store.createMemoryCharacterRepository({
+  quests,
+  settings: accountSettings,
+  accounts,
+});
 const emailVerifications = store.createMemoryEmailVerificationRepository(accounts);
-const moderation = store.createMemoryModerationRepository();
+// G1: guests, unless the tree is one from before them (`--tree`).
+const GUESTS_PER_DAY = 5000;
+const door = await import(`${src}/guests/door.ts`).then(
+  (door) =>
+    door.createGuestDoor?.({
+      ...{ content: content.guests, max: 20, perDay: GUESTS_PER_DAY },
+      counts: { countToday: (now) => guests.countToday(now), countKept: () => guests.countKept() },
+    }),
+  () => undefined,
+);
+const moderation = store.createMemoryModerationRepository(door);
 
 /** Character id -> account id. */
 const owners = new Map();
@@ -59,6 +74,23 @@ characters.create = async (input, limit) => {
   if (result.ok) owners.set(result.character.id, input.accountId);
   return result;
 };
+const guests =
+  door && store.createMemoryGuestRepository({ accounts, characters, sessions, emailVerifications });
+if (guests) {
+  const begin = guests.create.bind(guests);
+  guests.create = async (input, now) => {
+    const result = await begin(input, now);
+    if (result.ok) owners.set(result.character.id, result.account.id);
+    return result;
+  };
+  // The room asks its own storage who joins: here that is another one than the accounts.
+  const profile = moderation.joinProfile.bind(moderation);
+  moderation.joinProfile = (accountId, now) => {
+    const kind = accounts.peek(accountId)?.kind;
+    if (kind === 'guest' || kind === 'player') moderation.setGuest(accountId, kind);
+    return profile(accountId, now);
+  };
+}
 
 // The bots, without their service until somebody starts it with LAB_BOTS_TOKEN and `BOTS_API_URL` on port + 3.
 const saveBarrier = new CharacterSaveBarrier();
@@ -100,6 +132,18 @@ if (process.env.LAB_BOTS_TOKEN) {
   }).listen(port + 3, '127.0.0.1');
 }
 
+/** `tools/mail-sink` on this port of 127.0.0.1: e-mails go there and every address has to be confirmed. Without it nobody confirms. */
+const smtpPort = Number(process.env.LAB_SMTP_PORT ?? 0);
+const smtp = {
+  host: '127.0.0.1',
+  port: smtpPort,
+  security: 'none',
+  from: 'lab@ronnage.test',
+  fromName: 'RonnAge',
+  verifyCert: false,
+};
+const translate = createMailTranslator(content.i18n.cs, SERVER_I18N_KEYS);
+
 const publicBaseUrl = `http://127.0.0.1:${port}`;
 const server = createGameServer({
   zoneId: startZoneId(content),
@@ -114,7 +158,7 @@ const server = createGameServer({
   metrics,
   tokens,
   characters,
-  emailGate: createEmailVerificationGate(accounts, false),
+  emailGate: createEmailVerificationGate(accounts, smtpPort > 0),
   reconnectWindowS: 20,
   autosaveIntervalS: 60,
   saveBarrier,
@@ -138,8 +182,12 @@ const server = createGameServer({
     accounts,
     sessions,
     emailVerifications,
-    mailer: createMailer({ transport: 'disabled' }, logger, 'development'),
-    composeVerificationEmail: () => ({}),
+    mailer: createMailer(
+      smtpPort > 0 ? { kind: 'smtp', smtp } : { kind: 'disabled' },
+      logger,
+      'development',
+    ),
+    composeVerificationEmail: (input) => buildVerificationEmail(input, translate),
     passwordResets: store.createMemoryPasswordResetRepository({
       accounts,
       sessions,
@@ -149,6 +197,7 @@ const server = createGameServer({
     bugReports: store.createMemoryBugReportRepository(),
     moderation,
     accountSettings: store.createMemoryAccountSettingsRepository(characters, accountSettings),
+    ...(guests ? { guests: { repository: guests, door, perDay: GUESTS_PER_DAY } } : {}),
     hallOfFame: store.createMemoryHallOfFameRepository(),
     characters,
     tokens,
@@ -162,7 +211,7 @@ const server = createGameServer({
       cookieSecure: 'auto',
       rateLimits: scaleRateLimits(DEFAULT_HTTP_RATE_LIMITS, 100),
       emailVerification: {
-        required: false,
+        required: smtpPort > 0,
         tokenTtlS: 86_400,
         publicBaseUrl,
         resendCooldownS: 60,
@@ -182,6 +231,8 @@ await server.listen(port + 2, '127.0.0.1');
 
 const lab = {
   content,
+  /** G1: the door of the guests, undefined in a tree from before them. */
+  door,
   characters,
   inventory,
   quests,

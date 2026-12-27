@@ -15,6 +15,9 @@ import { randomUUID } from 'node:crypto';
 import { ADMIN_TOOLS_LIMITS } from '@ronnage/protocol';
 import { characterNameKey } from '@ronnage/shared';
 import { PasswordChanges } from '../auth/password-changes';
+import type { AccountKind } from '../auth/types';
+import { createGuestDoor } from '../guests/door';
+import type { GuestDoor } from '../guests/types';
 import {
   PERMANENT_BAN_UNTIL,
   type AccountRole,
@@ -72,6 +75,8 @@ export interface MemoryModerationRepository extends ModerationRepository {
   failMethod(method: keyof ModerationRepository, fail?: boolean): void;
   /** Test helper (M4.19): the account belongs to a bot of the server. */
   setBot(accountId: string): void;
+  /** Test helper (G1): the account is one of a guest; `player` = he registered. */
+  setGuest(accountId: string, kind?: 'guest' | 'player'): void;
   /** Every appended audit row, oldest first. */
   audit(): readonly AuditRecord[];
   /** Every sanction, oldest first. */
@@ -93,12 +98,15 @@ function isActive(sanction: SanctionRecord, now: Date): boolean {
   );
 }
 
-export function createMemoryModerationRepository(): MemoryModerationRepository {
+/** `guests` = the door for guests; the default one is open and has no place. */
+export function createMemoryModerationRepository(
+  guests: GuestDoor = createGuestDoor(),
+): MemoryModerationRepository {
   const roles = new Map<string, AccountRole>();
   const bans = new Map<string, Date | null>();
   const forgotten = new Set<string>();
-  /** M4.19: accounts of the server's bots (`setBot`). */
-  const bots = new Set<string>();
+  /** Accounts that are not one of a player (`setBot`, `setGuest`). */
+  const kinds = new Map<string, AccountKind>();
   /** Live character name key -> owning account (only what tests registered; M4.11: never deleted ones). */
   const nameOwners = new Map<string, string>();
   const blocks: StoredBlock[] = [];
@@ -210,20 +218,21 @@ export function createMemoryModerationRepository(): MemoryModerationRepository {
 
   return {
     passwordChanges: new PasswordChanges(),
+    guests,
 
     setBot(accountId) {
-      bots.add(accountId);
+      kinds.set(accountId, 'bot');
+    },
+    setGuest(accountId, kind = 'guest') {
+      kinds.set(accountId, kind);
     },
     joinProfile(accountId, now) {
-      return guard('joinProfile', (): JoinModerationProfile | null =>
-        forgotten.has(accountId)
-          ? null
-          : {
-              ...statusOf(accountId, now),
-              blocks: blocksOf(accountId),
-              kind: bots.has(accountId) ? 'bot' : 'player',
-            },
-      );
+      return guard('joinProfile', (): JoinModerationProfile | null => {
+        if (forgotten.has(accountId)) return null;
+        const kind = kinds.get(accountId) ?? 'player';
+        guests.note(accountId, kind); // G1
+        return { ...statusOf(accountId, now), blocks: blocksOf(accountId), kind };
+      });
     },
     statuses(accountIds, now) {
       return guard('statuses', () =>
@@ -320,6 +329,7 @@ export function createMemoryModerationRepository(): MemoryModerationRepository {
           mute: status.mute,
           deleted: deletedCharacters.has(found.id),
           otherAccountIds: [...others].slice(0, ADMIN_TOOLS_LIMITS.maxOtherAccounts),
+          ...(kinds.get(found.accountId) === 'guest' ? { guest: true } : {}),
         };
       });
     },

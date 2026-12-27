@@ -103,6 +103,8 @@ export interface GmWhoEntry {
   dead: boolean;
   /** M4.19: a bot of the server; absent = a player. */
   bot?: true;
+  /** G1: plays as a guest, so a ban is final; absent = no. */
+  guest?: true;
 }
 
 /**

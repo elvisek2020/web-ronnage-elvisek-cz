@@ -85,6 +85,13 @@ describe('skill_rejected', () => {
       i18nKey: 'error.skill_no_run',
       seq: 3,
     });
+    // A creature that is still getting up.
+    expect(skillRejectedMessage('skill.charge', SKILLS_ERRORS.not_risen, 4)).toEqual({
+      skillId: 'skill.charge',
+      reason: 'invalid_target',
+      i18nKey: 'error.target_not_risen',
+      seq: 4,
+    });
     for (const reason of ['too_close', 'not_yet'] as const) {
       expect(skillRejectedMessage('skill.x', SKILLS_ERRORS[reason])).toMatchObject({
         reason,

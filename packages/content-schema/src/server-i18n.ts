@@ -9,6 +9,8 @@ export const VERIFICATION_EMAIL_I18N_KEYS = [
   'email.verify.preheader',
   'email.verify.heading',
   'email.verify.intro',
+  // G1: only in the mail of a guest, which says whose account it confirms.
+  'email.verify.character',
   'email.verify.button',
   'email.verify.link_hint',
   'email.verify.text_link_hint',

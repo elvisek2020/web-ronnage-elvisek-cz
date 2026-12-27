@@ -8,12 +8,14 @@ export interface MessageScreenOptions {
   message: FormError;
   /** Error look (red accent, `role=alert`) instead of a neutral status. */
   error?: boolean;
+  /** A second, quieter sentence (G1). */
+  noteKey?: string;
   action?: { labelKey: string; run: () => void };
 }
 
 /** Centered panel with a single message: loading, or an error with a retry button. */
 export function createMessageScreen(options: MessageScreenOptions): Screen {
-  const { t, message, error = false, action } = options;
+  const { t, message, error = false, noteKey, action } = options;
   const text = el('p', {
     className: error ? 'panel__message panel__message--error' : 'panel__message',
     text: t(message.i18nKey, message.params),
@@ -31,6 +33,7 @@ export function createMessageScreen(options: MessageScreenOptions): Screen {
       { className: 'panel panel--narrow panel--glass' },
       el('h1', { className: 'panel__title panel__title--logo' }, createLogo(t, 'small')),
       text,
+      noteKey ? el('p', { className: 'panel__muted', text: t(noteKey) }) : null,
       actionButton,
     ),
   );

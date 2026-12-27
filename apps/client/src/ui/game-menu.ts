@@ -131,6 +131,8 @@ export interface GameMenuOptions extends ShellPanelContext {
   admin: () => void;
   /** `chat_status.role` is gm/admin: the „Správa hry“ item is shown. */
   staff: boolean;
+  /** G1: a guest plays: „Založit účet“ above „Opustit svět“ (it leaves the world too), and nothing he may not send. */
+  register?: (() => void) | null;
   /** After the menu closed (any way: Esc, Pokračovat, scrim, navigation). */
   onClosed: () => void;
 }
@@ -157,7 +159,9 @@ export function openGameMenu(options: GameMenuOptions): GameMenu {
     resume,
     menuItem(t('ui.menu.settings'), 'gear', panel('settings')),
     admin,
-    menuItem(t('ui.bug_report.menu_item'), 'info', options.reportBug),
+    options.register
+      ? menuItem(t('ui.guest.register'), 'scroll', options.register)
+      : menuItem(t('ui.bug_report.menu_item'), 'info', options.reportBug),
     menuItem(t('ui.menu.leave'), 'door', options.leave),
   ];
   const list = el(

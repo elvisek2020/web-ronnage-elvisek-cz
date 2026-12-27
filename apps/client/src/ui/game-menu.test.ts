@@ -12,7 +12,7 @@ import {
 import { openGameMenu } from './game-menu';
 import type { OverlayHost, OverlayOptions } from './overlay';
 
-function setup(staff: boolean) {
+function setup(staff: boolean, register: (() => void) | null = null) {
   const opened: OverlayOptions[] = [];
   const closed = vi.fn();
   const overlays: OverlayHost = {
@@ -44,6 +44,7 @@ function setup(staff: boolean) {
     version: '1',
     leave: vi.fn(),
     staff,
+    register,
     ...actions,
   });
   const root = opened[0]?.content as unknown as FakeElement;
@@ -95,6 +96,18 @@ describe('openGameMenu (M4.15)', () => {
       'ui.bug_report.menu_item',
       'ui.menu.leave',
     ]);
+  });
+
+  it('G1: a guest gets the way to an account above the way out, and no feedback', () => {
+    const register = vi.fn();
+    const { root, item } = setup(false, register);
+    expect(
+      findAll(root, byClass('menu-item'))
+        .filter((node) => !node.hidden)
+        .map((node) => node.textContent),
+    ).toEqual(['ui.menu.resume', 'ui.menu.settings', 'ui.guest.register', 'ui.menu.leave']);
+    item('ui.guest.register').click();
+    expect(register).toHaveBeenCalledTimes(1);
   });
 
   it('is only the title and the items, no lines of help under them', () => {

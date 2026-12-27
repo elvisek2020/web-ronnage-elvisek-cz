@@ -83,6 +83,18 @@ describe('resendFailure', () => {
     expect(resendFailure(rateLimited(), 0)).toEqual(tooMany);
   });
 
+  it('G1: a guest reads his own words with the time in them', () => {
+    const limit = new ApiError(429, 'rate_limited', 'ui.guest.mail_limit', { hours: 23 });
+    expect(resendFailure(limit, 0)).toEqual({
+      cooldown: null,
+      notice: { i18nKey: 'ui.guest.mail_limit', params: { hours: 23 } },
+    });
+    const wait = { seconds: 42, retryAfterS: 42 };
+    expect(
+      resendFailure(new ApiError(429, 'rate_limited', 'ui.guest.mail_wait', wait), 1000),
+    ).toEqual({ cooldown: { untilMs: 43_000 }, notice: null });
+  });
+
   it('shows other errors as they are', () => {
     const offline = new ApiError(0, 'network', 'error.server_unavailable');
     expect(resendFailure(offline, 0)).toEqual({

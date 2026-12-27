@@ -17,6 +17,7 @@ import type { CharacterDeletionGate } from '../characters/presence-gate';
 import type { CharacterSaveBarrier } from '../characters/save-barrier';
 import type { CharacterRepository } from '../characters/types';
 import type { HallOfFameRepository } from '../fame/types';
+import type { GuestDoor, GuestRepository } from '../guests/types';
 import type { InventoryRepository } from '../inventory/types';
 import type { Logger } from '../logger';
 import type { MaintenanceMonitor } from '../maintenance/types';
@@ -59,6 +60,8 @@ export interface HttpRateLimits {
   readonly settingsWritePerAccount: RateLimitRule;
   /** M4.19: GET /api/hall-of-fame per account (Bearer). */
   readonly hallOfFamePerAccount: RateLimitRule;
+  /** G1: POST /api/guest per address (`clientLoginKey`: IPv6 by its /48). */
+  readonly guestPerIp: RateLimitRule;
 }
 
 /**
@@ -104,6 +107,14 @@ export interface ApiSettings {
   readonly passwordReset: PasswordResetSettings;
 }
 
+export interface GuestApiDeps {
+  readonly repository: GuestRepository;
+  /** The room's own (`ModerationRepository.guests`): the switch of the staff and GUESTS_MAX. */
+  readonly door: Pick<GuestDoor, 'open' | 'max'>;
+  /** GUESTS_PER_DAY. */
+  readonly perDay: number;
+}
+
 export interface ApiDeps {
   readonly accounts: AccountRepository;
   readonly sessions: SessionRepository;
@@ -136,6 +147,8 @@ export interface ApiDeps {
    * repository); absent (HTTP-only tests) = nobody is staff, there is no room.
    */
   readonly moderation?: Pick<ModerationRepository, 'staffStatusOf' | 'passwordChanges'>;
+  /** G1 (ADR 0098): guests; absent (HTTP-only tests) or without `content.guests` = this server has none. */
+  readonly guests?: GuestApiDeps;
   /** M4.16 (ADR 0056): settings that follow the player. */
   readonly accountSettings: AccountSettingsRepository;
   /** M4.19 (ADR 0065): „Síň slávy“. */

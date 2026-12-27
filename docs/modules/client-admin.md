@@ -128,6 +128,9 @@ a odpoví `gm_result`. Hráč s rolí `player` panel nevidí a jeho příkaz by 
 
 ### Hráči
 
+- **Karta „Hosté“** nahoře (G1, `ui/admin/guests-card.ts`, kontrola `admin/admin-guests.ts`): kolik jich je ve hře, kolik nových za 24 hodin a kolik je uložených, a přepínač „Pouštět hosty do hry“.
+  Objeví se s první odpovědí `gm_guests`. Přepínač se sám nepřeklopí, ukazuje, co řekl server; druhý stisk před odpovědí žádá totéž. Server bez hostů (`max` 0) má místo přepínače větu. `guests`
+  se posílá při otevření panelu až jako poslední a s tlačítkem „Obnovit seznam“, do chatu ani do řádku výsledku nejde (`GUESTS_QUIET_GM_COMMANDS`), odmítnutí v řádku výsledku je.
 - Při otevření panelu a tlačítkem „Obnovit“ se pošle `who`; panel se nikdy sám neobnovuje
   (ADR 0037 §4). Odpověď `gm_who` projde kontrolou `toGmWho` a vykreslí tabulku: **Jméno** (se
   štítkem „GM“/„Admin“ u správců a „ty“ u vlastní postavy; samostatný sloupec Role zmizel),

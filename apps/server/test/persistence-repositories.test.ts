@@ -7,7 +7,11 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AccountRepository, SessionRepository } from '../src/auth/types';
-import type { CharacterRepository, NewCharacterInput } from '../src/characters/types';
+import type {
+  CharacterRepository,
+  ChooseNameDecision,
+  NewCharacterInput,
+} from '../src/characters/types';
 import {
   createAccountRepository,
   createCharacterRepository,
@@ -167,6 +171,50 @@ function repositoryContract(label: string, setup: () => Repositories) {
         expect(stored.filter((row) => row !== null)).toHaveLength(1);
       });
 
+      it('extend moves the end of a living row and of no other (G1)', async () => {
+        const account = await newAccount();
+        const now = new Date();
+        const soon = new Date(now.getTime() + 1000);
+        const later = new Date(now.getTime() + hour);
+        const insert = async (expiresAt: Date) => {
+          const tokenHash = `hash-${randomUUID()}`;
+          const familyId = randomUUID();
+          await repos.sessions.insert({
+            tokenHash,
+            accountId: account.id,
+            familyId,
+            expiresAt,
+            credentialsEpoch: 0,
+          });
+          return { tokenHash, familyId };
+        };
+        const endOf = async (tokenHash: string) =>
+          (await repos.sessions.findByHash(tokenHash))?.expiresAt.getTime();
+
+        const { tokenHash } = await insert(soon);
+        expect(await repos.sessions.extend(tokenHash, later, now)).toBe(true);
+        // The same value stays good: whoever lost the answer simply asks again.
+        expect(await repos.sessions.extend(tokenHash, later, now)).toBe(true);
+        expect(await repos.sessions.findByHash(tokenHash)).toMatchObject({
+          rotatedAt: null,
+          revokedAt: null,
+          expiresAt: later,
+        });
+
+        const rotated = await insert(soon);
+        const successor = { tokenHash: `hash-${randomUUID()}`, expiresAt: soon };
+        await repos.sessions.rotate(rotated.tokenHash, successor, now);
+        const revoked = await insert(soon);
+        await repos.sessions.revokeFamily(revoked.familyId, now);
+        const expired = await insert(now);
+        for (const dead of [rotated, revoked, expired]) {
+          const before = await endOf(dead.tokenHash);
+          expect(await repos.sessions.extend(dead.tokenHash, later, now)).toBe(false);
+          expect(await endOf(dead.tokenHash)).toBe(before);
+        }
+        expect(await repos.sessions.extend('unknown', later, now)).toBe(false);
+      });
+
       it('deleteExpired removes only expired rows of that account', async () => {
         const account = await newAccount();
         const other = await newAccount();
@@ -291,6 +339,43 @@ function repositoryContract(label: string, setup: () => Repositories) {
           await repos.characters.create(characterInput(other.id, name.toUpperCase()), 1),
         ).toEqual({ ok: false, reason: 'name_taken' });
         expect((await repos.characters.create(characterInput(other.id), 1)).ok).toBe(true);
+      });
+
+      it('chooseName changes the name and nothing else, and frees the old one (G1)', async () => {
+        const account = await newAccount();
+        const created = await repos.characters.create(characterInput(account.id), 1);
+        if (!created.ok) throw new Error(created.reason);
+        const { character } = created;
+        const taken = characterInput((await newAccount()).id);
+        expect((await repos.characters.create(taken, 1)).ok).toBe(true);
+        const { name, nameKey } = characterInput(account.id);
+        const choose = (
+          to: { name: string; nameKey: string },
+          decision: ChooseNameDecision = 'ok',
+          owner = account.id,
+        ) =>
+          repos.characters.chooseName(owner, character.id, to, (record) => {
+            expect(record).toEqual(character);
+            return decision;
+          });
+
+        for (const reason of ['already_chosen', 'online'] as const) {
+          expect(await choose({ name, nameKey }, reason)).toEqual({ ok: false, reason });
+        }
+        expect(await choose(taken)).toEqual({ ok: false, reason: 'name_taken' });
+        const unknown = { ok: false, reason: 'not_found' };
+        expect(await choose({ name, nameKey }, 'ok', randomUUID())).toEqual(unknown);
+        const list = () => repos.characters.listByAccount(account.id);
+        expect(await list()).toEqual([character]);
+
+        // `lastPlayedAt` (`updated_at`) and `version` stay.
+        const renamed = { ...character, name };
+        expect(await choose({ name, nameKey })).toEqual({ ok: true, character: renamed });
+        expect(await list()).toEqual([renamed]);
+        const heir = characterInput((await newAccount()).id, character.name);
+        expect((await repos.characters.create(heir, 1)).ok).toBe(true);
+        const twin = characterInput((await newAccount()).id, name);
+        expect(await repos.characters.create(twin, 1)).toEqual({ ok: false, reason: 'name_taken' });
       });
 
       it('allows only one of several concurrent creations when the limit is 1', async () => {

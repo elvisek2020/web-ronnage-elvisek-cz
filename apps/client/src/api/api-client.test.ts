@@ -162,6 +162,55 @@ describe('ApiClient requests', () => {
   });
 });
 
+describe('ApiClient guests (G1)', () => {
+  const guest = { id: ACCOUNT.id, email: '', emailVerified: false, guest: true };
+  const character = {
+    id: '5d0e9a8b-1c2d-4e3f-8a9b-0c1d2e3f4a5b',
+    name: 'HostTichýRys',
+    classId: 'class.warden',
+    level: 1,
+    zoneId: 'zone.greenhollow',
+    appearance: {},
+    nameGiven: true,
+  };
+
+  it('starts a guest like a login: with the header against foreign pages, without a token', async () => {
+    const { api, fetch } = client(json(201, { ...SESSION, account: guest, character }));
+    await expect(
+      api.startGuest({ classId: 'class.warden', appearance: { hair: 'long' } }),
+    ).resolves.toMatchObject({ account: guest, character });
+    const [url, init] = fetch.mock.calls[0] ?? [];
+    expect(url).toBe('/api/guest');
+    expect(init).toMatchObject({ method: 'POST', credentials: 'same-origin' });
+    expect(JSON.parse(init?.body as string)).toEqual({
+      classId: 'class.warden',
+      appearance: { hair: 'long' },
+    });
+    expect(headersOf(fetch)[CSRF_HEADER]).toBe('1');
+    expect(headersOf(fetch)).not.toHaveProperty('Authorization');
+  });
+
+  it('asks for an account and names the character with the token', async () => {
+    const pending = { ...guest, pendingEmail: 'hrac@example.test' };
+    const { api, fetch } = client(
+      json(202, { account: pending }),
+      json(200, { character: { ...character, name: 'Lada', nameGiven: undefined } }),
+    );
+    await expect(
+      api.askForAccount('jwt-1', { email: 'hrac@example.test', password: 'dlouhe-heslo-1' }),
+    ).resolves.toEqual({ account: pending });
+    const named = await api.nameCharacter('jwt-1', character.id, 'Lada');
+    expect(named.character).toMatchObject({ name: 'Lada' });
+    expect(named.character.nameGiven).toBeUndefined();
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      '/api/guest/account',
+      `/api/characters/${character.id}/name`,
+    ]);
+    for (const [, init] of fetch.mock.calls)
+      expect(init.headers).toMatchObject({ Authorization: 'Bearer jwt-1' });
+  });
+});
+
 describe('ApiClient e-mail verification (M4.1)', () => {
   const TOKEN = 'A'.repeat(43);
 

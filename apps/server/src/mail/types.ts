@@ -72,6 +72,11 @@ export interface VerificationEmailInput {
   readonly link: string;
   /** EMAIL_VERIFICATION_TTL_S (the e-mail states the expiry in hours or minutes). */
   readonly ttlS: number;
+  /**
+   * G1: the character of the guest who asked. Nobody reserves an address, so two guests may name the same one, and its owner has to tell his
+   * mail from the one of a stranger.
+   */
+  readonly character?: string;
 }
 
 /** Renders the verification e-mail (bound to the i18n catalog in index.ts). */

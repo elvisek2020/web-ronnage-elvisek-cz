@@ -5,10 +5,12 @@
  */
 import type { AudioScreen } from '../audio/types';
 
-/** Logical screens of the app state machine (`App`). P1 adds the password reset screens. */
+/** Logical screens of the app state machine (`App`). P1 adds the password reset screens, G1 „Jak chceš hrát?“ and the first character of a guest. */
 export type ShellScreen =
   | 'boot'
   | 'title'
+  | 'entry'
+  | 'guest_new'
   | 'auth'
   | 'verify'
   | 'verify_link'
@@ -32,11 +34,13 @@ const TITLE: ScreenPresentation = { art: 'title', audio: 'title', worldRendering
 export function screenPresentation(screen: ShellScreen): ScreenPresentation {
   switch (screen) {
     case 'characters':
+    case 'guest_new':
       return { art: 'lobby', audio: 'lobby', worldRendering: false };
     case 'world':
       return { art: null, audio: 'world', worldRendering: true };
     case 'boot':
     case 'title':
+    case 'entry':
     case 'auth':
     case 'verify':
     case 'verify_link':

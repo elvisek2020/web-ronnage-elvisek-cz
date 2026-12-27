@@ -25,6 +25,10 @@ describe('isFatalCode', () => {
     // M4.7: banned account, GM kick.
     expect(isFatalCode(ERROR_CODES.banned.code)).toBe(true);
     expect(isFatalCode(ERROR_CODES.kicked.code)).toBe(true);
+    // G1: whoever has no place now is not sent back by itself.
+    expect(isFatalCode(ERROR_CODES.guest_full.code)).toBe(true);
+    expect(isFatalCode(ERROR_CODES.guest_closed.code)).toBe(true);
+    expect(isFatalCode(ERROR_CODES.guest_idle.code)).toBe(true);
     expect(isFatalCode(ERROR_CODES.unauthorized.code)).toBe(false);
     expect(isFatalCode(ERROR_CODES.server_error.code)).toBe(false);
     expect(isFatalCode(502)).toBe(false);

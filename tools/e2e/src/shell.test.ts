@@ -29,8 +29,10 @@ describe('audioManifestPaths', () => {
     const file = fileURLToPath(new URL('../../../content/audio.yaml', import.meta.url));
     const paths = audioManifestPaths(readFileSync(file, 'utf8'));
     expect(paths).toContain('music/exploration.m4a');
-    expect(paths).toContain('ambient/birds.ogg');
+    expect(paths).toContain('ambient/birds.m4a');
     for (const path of paths) {
+      // Safari drops the beginning of a short Ogg Vorbis or does not decode it at all (docs/assets.md).
+      expect(path).toMatch(/\.m4a$/);
       const asset = new URL(`../../../apps/client/public/audio/${path}`, import.meta.url);
       expect(statSync(asset, { throwIfNoEntry: false })?.size ?? 0, path).toBeGreaterThan(0);
     }

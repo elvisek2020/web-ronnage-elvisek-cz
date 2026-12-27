@@ -89,6 +89,7 @@ v `@ronnage/protocol`, na konci seznamů):
 | `who`                                  | gm, admin | `gm_who {zoneId, total, truncated, players}` těsně před `gm_result ok {count}`                 |
 | `maintenance_announce {inS, reason?}`  | jen admin | `ok {minutes}` (`ceil(inS/60)`, ≥ 1), `maintenance_open {at}`, `maintenance_disabled`, `error` |
 | `maintenance_cancel`                   | jen admin | `ok`, `no_maintenance`, `maintenance_disabled`, `error`                                        |
+| `guests {open?}` (G1)                  | gm, admin | `gm_guests {open, present, max, today, perDay, kept}` před `ok {open}`, [guests.md](guests.md) |
 | ostatní (kick, mute, give, event_*, …) | gm, admin | beze změny (M4.7, M5, M5.1)                                                                    |
 
 Tok v serveru (`rooms/zone-social.ts` → `rooms/zone-admin.ts`):

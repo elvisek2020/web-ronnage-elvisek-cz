@@ -97,6 +97,8 @@ describe('chat (protocol v7)', () => {
       { cmd: 'bots_stop', what: 'all' },
       { cmd: 'bots_reset' },
       { cmd: 'map_watch', on: true },
+      { cmd: 'guests' },
+      { cmd: 'guests', open: false },
       { cmd: 'answer', answer: 'go', rank: 2 },
       // M4.10 (admin.ts)
       { cmd: 'who' },

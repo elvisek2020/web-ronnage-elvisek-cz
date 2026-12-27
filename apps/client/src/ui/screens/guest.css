@@ -1,0 +1,219 @@
+/*
+ * G1, playing as a guest (docs/modules/client-guest.md): „Jak chceš hrát?“, the creation without a name, the box in the lobby, the form
+ * and the dialog for the own name. Everything else is the shell (styles/shell.css) and the lobby (styles/lobby.css).
+ */
+
+/* --- „Jak chceš hrát?“: the title screen with another menu ------------------------------------------------ */
+
+.entry__title {
+  margin: 0;
+  font-size: 1.75em;
+  line-height: 1.25;
+  text-shadow: 0 2px 6px rgb(0 0 0 / 80%);
+}
+
+/* The way most people come for: a card with a golden edge, the sentence belongs to it. */
+.entry__guest {
+  align-items: flex-start;
+  padding-block: 0.95em;
+  border-color: rgb(217 180 90 / 45%);
+  border-left-color: var(--hud-accent);
+  background: linear-gradient(90deg, rgb(62 50 24 / 82%), rgb(18 17 14 / 62%));
+}
+
+.entry__guest .menu-item__icon {
+  margin-top: 0.05em;
+}
+
+.entry__note {
+  display: block;
+  margin-top: 0.35em;
+  color: #ded7c7;
+  font-size: 0.8em;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.45;
+}
+
+.entry__closed {
+  margin: 0;
+  padding: 0.8em 1em;
+  border-left: 3px solid var(--hud-wait);
+  border-radius: 4px;
+  background: rgb(8 12 15 / 78%);
+  line-height: 1.45;
+}
+
+/*
+ * The title of a guest has one item more than the one of a player and a note about the home screen. On a phone held sideways everything
+ * stands under each other on one page, and the line with his name does not lie over it.
+ */
+@media (max-height: 480px) {
+  .title:has([data-item='continue']):has([data-item='register']) {
+    grid-template-rows: auto auto;
+    gap: 6px 2em;
+    padding-block: 8px;
+  }
+
+  .title:has([data-item='continue']):has([data-item='register']) .logo__tagline {
+    display: none;
+  }
+
+  .title:has([data-item='continue']):has([data-item='register']) .title__main,
+  .title:has([data-item='continue']):has([data-item='register']) .title__menu {
+    gap: 4px;
+  }
+
+  .title:has([data-item='continue']):has([data-item='register']) .title__account {
+    position: static;
+  }
+}
+
+/* A phone held sideways: all four on one page. */
+@media (max-height: 480px) {
+  .entry {
+    gap: 0.7em 2em;
+    padding-block: 12px;
+  }
+
+  .entry .logo__tagline {
+    display: none;
+  }
+
+  .entry .title__main {
+    gap: 0.5em;
+  }
+}
+
+/* --- creation without a name ------------------------------------------------------------------------------ */
+
+.lobby-area--guest .lobby-name__rule {
+  color: #cfc8b8;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.lobby-area--guest .lobby-name__error {
+  font-size: 14px;
+}
+
+.lobby-area--guest .lobby-name__submit {
+  width: 100%;
+  min-height: 46px;
+  font-size: 17px;
+  letter-spacing: 0.02em;
+}
+
+.lobby-area--guest {
+  padding-block: 12px;
+}
+
+.lobby-guest__go {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* A phone held sideways: only the button stays at the lower edge, what a guest is stands under the title. */
+@container lobby (width < 900px) and (height < 560px) {
+  .screen--lobby[data-view='create'] > .lobby:has(.lobby-area--guest) {
+    grid-template-areas: 'head' 'note' 'guest' 'stage' 'class' 'look' 'name' 'foot';
+  }
+
+  .lobby-area--guest {
+    display: contents;
+  }
+
+  .lobby-area--guest > .lobby-name__rule {
+    grid-area: guest;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: rgb(12 15 18 / 82%);
+  }
+
+  .lobby-guest__go {
+    position: sticky;
+    bottom: -38px;
+    z-index: 2;
+    grid-area: name;
+    padding: 8px 14px 12px;
+    border: 1px solid var(--shell-edge);
+    border-radius: 10px;
+    background: rgb(12 15 18 / 97%);
+  }
+}
+
+/* --- lobby ------------------------------------------------------------------------------------------------- */
+
+.lobby-guest {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid rgb(217 180 90 / 26%);
+  border-radius: 10px;
+  background: rgb(12 15 18 / 78%);
+}
+
+.lobby-guest__text {
+  margin: 0;
+  color: #cfc8b8;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.lobby-guest__button {
+  width: 100%;
+  border-color: rgb(217 180 90 / 55%);
+  color: var(--shell-gold);
+}
+
+/* --- the form of a guest ------------------------------------------------------------------------------------ */
+
+.auth__guest {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--hud-accent);
+  border-radius: 4px;
+  background: rgb(217 180 90 / 10%);
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.verify__check {
+  grid-column: 1 / -1;
+}
+
+/* --- „Vyber si jméno“ --------------------------------------------------------------------------------------- */
+
+.overlay__dialog:has(> .name-dialog) {
+  width: min(92vw / var(--ui-scale, 1), 30em);
+}
+
+.name-dialog .field__input {
+  min-height: 42px;
+  font-size: 16px;
+}
+
+.name-dialog__text {
+  margin: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* It keeps two lines, so nothing moves when it speaks. */
+.name-dialog__message {
+  min-height: 2.9em;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.name-dialog__message > * {
+  margin: 0;
+  font-size: inherit;
+}
+
+.name-dialog .shell-panel__actions {
+  margin-top: 0.4em;
+}

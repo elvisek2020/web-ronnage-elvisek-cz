@@ -82,6 +82,18 @@ describe('toChatRejected', () => {
       reason: 'rate_limited',
       i18nKey: 'chat.rejected.rate_limited',
     });
+    // G1: who cannot write, and who cannot answer; no other text from the wire.
+    expect(toChatRejected({ reason: 'guest', i18nKey: 'evil.key' })).toEqual({
+      reason: 'guest',
+      i18nKey: 'chat.rejected.guest',
+    });
+    expect(
+      toChatRejected({
+        reason: 'guest',
+        i18nKey: 'ui.guest.whisper',
+        params: { name: 'HostTichýRys' },
+      }),
+    ).toEqual({ reason: 'guest', i18nKey: 'ui.guest.whisper', params: { name: 'HostTichýRys' } });
     expect(toChatRejected('x')).toBeNull();
   });
 });

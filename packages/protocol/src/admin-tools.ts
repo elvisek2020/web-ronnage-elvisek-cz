@@ -264,6 +264,8 @@ export interface GmPlayerMessage {
    * absent = none. The panel warns, `player_lookup {target, account}` opens such an account.
    */
   otherAccounts?: string[];
+  /** G1: the account of a guest, so every ban is final and an unban gives nothing back; absent = no. */
+  guest?: true;
 }
 
 /** Number of stored reports per status (the „Hlášení chyb“ tab badge shows `new`). */

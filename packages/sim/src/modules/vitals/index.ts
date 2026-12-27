@@ -24,6 +24,7 @@ import {
   RegenFactor,
   RegenPause,
   RegenSources,
+  Rising,
   Shield,
   StatModifiers,
 } from './components';
@@ -42,6 +43,7 @@ export {
   Mana,
   OneHit,
   RegenFactor,
+  Rising,
   Shield,
   StatModifiers,
   type FactionId,
@@ -113,6 +115,7 @@ export const vitalsModule: GameModule = {
     Dead,
     CombatStats,
     Faction,
+    Rising,
     CombatClock,
     RegenCarry,
     RegenFactor,

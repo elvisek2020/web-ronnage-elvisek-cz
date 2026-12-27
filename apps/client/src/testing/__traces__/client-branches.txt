@@ -274,8 +274,11 @@
   reads: ui.branch.staff.title ui.branch.staff.intro ui.branch.staff.lent(branch.stay.name,2) ui.branch.staff.back branch.stay.name ui.branch.stay skill.hold.name · skill.battle_cry.name I II branch.go.name ui.branch.go skill.bolt.name · skill.second_wind.name I II
   chosen: II
   = windows: panel ui.admin.title; target: -
-> 1000 ms pass
+> 1500 ms pass
+  send gm_command {"cmd":"guests"}
   send gm_command {"cmd":"answer","answer":"stay","rank":2}
+  hud toast: -
+  hud area: -
   = windows: panel ui.admin.title; target: -
 > press admin-answer-back
   audio.ui("click")
@@ -293,6 +296,6 @@
 > listeners and timers of the page
   window: blur blur* contextmenu error focusin focusin* keydown keydown keydown keydown keydown keydown* keydown* keydown* keydown* keydown* keydown* keydown* keydown* keyup keyup* mousedown online pagehide pageshow pointercancel* pointerdown pointerdown* pointerdown* pointerdown* pointerdown* pointermove* pointerup* pointerup* resize storage unhandledrejection wheel wheel* wheel*
   document: fullscreenchange fullscreenchange visibilitychange visibilitychange visibilitychange visibilitychange visibilitychange
-  timers: 6, frames: 2
+  timers: 4, frames: 2
   listeners of the sound: 1
   = windows: panel ui.admin.title; target: -

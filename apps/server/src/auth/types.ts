@@ -23,6 +23,8 @@ export interface AccessClaims {
   readonly credentialsEpoch?: number;
   /** `account.banned_until` as read together with the epoch (`withCurrentCredentials`); absent = nobody looked. */
   readonly bannedUntil?: Date | null;
+  /** G1 (ADR 0098): the account is one of a guest, as read together with the epoch (`withCurrentCredentials`), never a claim of the token itself. */
+  readonly guest?: true;
 }
 
 /** Used by ZoneRoom.onAuth. Resolves null for any invalid, expired or malformed token (never throws for bad input). */
@@ -58,7 +60,10 @@ export interface AccountRecord {
    * before checking the password; refresh rejects a session whose epoch differs.
    */
   readonly credentialsEpoch: number;
-  /** M4.19 (ADR 0064): a `bot` never logs in, refreshes, resets a password or gets an e-mail. */
+  /**
+   * M4.19 (ADR 0064): a `bot` never logs in, refreshes, resets a password or gets an e-mail. G1 (ADR 0098): a `guest` only refreshes, and his
+   * `email` is a placeholder that nobody may see or mail.
+   */
   readonly kind: AccountKind;
 }
 
@@ -104,6 +109,11 @@ export interface SessionRepository {
     successor: { tokenHash: string; expiresAt: Date },
     now: Date,
   ): Promise<boolean>;
+  /**
+   * G1 (ADR 0098): the key of a guest is not rotated, its row only lives longer: sets `expires_at` of a row that is neither rotated, revoked
+   * nor expired at `now`. False when there is no such row (signed out or banned meanwhile).
+   */
+  extend(tokenHash: string, expiresAt: Date, now: Date): Promise<boolean>;
   /** Sets `revoked_at` on every not yet revoked row of the family. */
   revokeFamily(familyId: string, now: Date): Promise<void>;
   /** Housekeeping: deletes rows of the account whose `expires_at` < now. */
@@ -114,9 +124,13 @@ export interface SessionRepository {
 
 /** Outcome of `EmailVerificationRepository.consume`. */
 export type ConsumeVerificationResult =
-  | { ok: true; accountId: string }
-  /** `not_found`: unknown or superseded (deleted) token; `used`: already used; `expired`: past `expires_at`. */
-  | { ok: false; reason: 'not_found' | 'used' | 'expired'; accountId?: string };
+  /** `turned` (G1): it was the link of a guest, whose account is one of a player from now on. */
+  | { ok: true; accountId: string; turned?: true }
+  /**
+   * `not_found`: unknown or superseded (deleted) token; `used`: already used; `expired`: past `expires_at`; `email_taken` (G1): somebody else
+   * confirmed the address of the claim first, everything rolled back and the guest is whole.
+   */
+  | { ok: false; reason: 'not_found' | 'used' | 'expired' | 'email_taken'; accountId?: string };
 
 /**
  * Storage of one-time verification tokens (only SHA-256 hex hashes). Owned by the server-auth
@@ -133,6 +147,8 @@ export interface EmailVerificationRepository {
    * `used`; `expires_at <= now` → `expired`; otherwise sets `used_at = now`, sets
    * `account.email_verified_at = now` (only when still null, `version + 1`) and deletes the
    * account's other unused tokens → `{ ok: true, accountId }`.
+   * G1 (ADR 0098): a token with a claim (`claim_email`, `claim_password_hash`) turns its guest into a player in the same transaction
+   * (`GuestRepository.turn`) and both columns are emptied; an account that is no guest any more is left alone and the answer is `used`.
    */
   consume(tokenHash: string, now: Date): Promise<ConsumeVerificationResult>;
   /** True when the account has an unused token with `expires_at > now` (login auto-send skips then). */

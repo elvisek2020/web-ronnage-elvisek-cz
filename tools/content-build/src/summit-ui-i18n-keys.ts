@@ -9,6 +9,8 @@ export const SUMMIT_UI_I18N_KEYS = [
   'ui.portal.arrived',
   'ui.portal.marker',
   'ui.portal.legend',
+  // Protocol NOT_RISEN_I18N_KEY, its text is in cs.encounters.yaml.
+  'error.target_not_risen',
   'ui.encounter.start',
   'ui.encounter.phase_of',
   'ui.encounter.rises',

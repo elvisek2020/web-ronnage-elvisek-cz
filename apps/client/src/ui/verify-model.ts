@@ -68,7 +68,9 @@ export function resendFailure(error: unknown, nowMs: number): ResendFailure {
     if (typeof retryAfterS === 'number' && retryAfterS > 0 && retryAfterS <= MAX_COUNTDOWN_S) {
       return { cooldown: cooldownAfter(nowMs, Math.ceil(retryAfterS)), notice: null };
     }
-    return { cooldown: null, notice: { i18nKey: TOO_MANY_ATTEMPTS_KEY } };
+    // G1: a guest reads his own words with the time in them.
+    const isOwn = error.i18nKey !== TOO_MANY_ATTEMPTS_KEY;
+    return { cooldown: null, notice: isOwn ? errorOf(error) : { i18nKey: TOO_MANY_ATTEMPTS_KEY } };
   }
   return { cooldown: null, notice: errorOf(error) };
 }

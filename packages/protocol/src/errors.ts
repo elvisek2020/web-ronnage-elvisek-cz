@@ -45,6 +45,14 @@ export const ERROR_CODES = {
    * The client shows the maintenance screen and keeps retrying the join (it is not a final end).
    */
   maintenance: { code: 4010, i18nKey: 'error.maintenance' },
+  /**
+   * G1 (ADR 0098): only guests get these three. `guest_full` and `guest_closed` reject a zone join (GUESTS_MAX reached; the staff closed the
+   * door), `guest_idle` is an `error` message right before the server closes the connection of one who stood on one spot for too long. Each
+   * ends like a kick: the character is saved, back to the lobby with the reason, no auto-rejoin.
+   */
+  guest_full: { code: 4011, i18nKey: 'error.guest_full' },
+  guest_closed: { code: 4012, i18nKey: 'error.guest_closed' },
+  guest_idle: { code: 4013, i18nKey: 'error.guest_idle' },
   server_error: { code: 4500, i18nKey: 'error.server_error' },
 } as const satisfies Record<string, ProtocolError>;
 

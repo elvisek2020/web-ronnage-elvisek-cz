@@ -26,7 +26,11 @@ node tools/touch-check/check.mjs --strict                     # skončí chybou,
 ```
 
 - **Rozměry** `13` (1373 × 889), `13-home` (ikona na ploše), `11` (Safari s víc kartami), `11-air`, `mini`, `portrait`. S `--mouse` 1920, 1440, 1280, 1024.
-- **Obrazovky před světem** `login`, `register`, `title`, `news`, `about`, `logout`, `lobby`, `delete`, `create`.
+- **Obrazovky před světem** `entry` („Jak chceš hrát?“), `login`, `register`, `title`, `news`, `about`, `logout`, `lobby`, `delete`, `create`.
+- **Host** (G1) `guest-new`, `guest-hud`, `guest-menu`, `guest-lobby`, `guest-title`, `guest-logout`, `guest-form`, `guest-question`, `guest-turned`, `guest-name`:
+  jeden skutečný host od „Hrát“ po vlastní jméno, jeden krok po druhém. Laboratoř e-mail neověřuje, takže je hráčem hned.
+- `LAB_SMTP_PORT=<port>` = laboratoř posílá e-maily do `tools/mail-sink` na 127.0.0.1 a ověření vyžaduje. Tak jde proti ní pustit i E2E
+  (`pnpm e2e -- guest --base-url http://127.0.0.1:5870`, `RONNAGE_E2E_MAIL_SINK_URL`).
 - **Okna** `hud`, `bag` (`-thing`, `-worn`, `-destroy`), `skills`, `quests`, `map`, `menu`, `settings` (`-audio`, `-interface`, `-controls`, `-camera`), `feedback`,
   `answer` (R3: půjčená odpověď na liště i pod palcem), `staff` (karta správce) a `lesson` (záložka „Odpověď“ u Alžběty; postava pak má nejvyšší úroveň), obě jen jmenovitě přes `--scenes`, `talk`, `offer`, `shop` (`-sale`), `chest` (`-thing`, `-gold`), `stone`, `fame`, `finds` (police v Brodci), `map-stone`, `quests-task`. Nové okno = řádek v tabulce `WORLD` (`check.mjs`); kam nejde dojít, tam postavu
   přenese `goTo` (`lab.move`).

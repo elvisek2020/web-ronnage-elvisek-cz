@@ -10,6 +10,8 @@ error.encounter_running: Tvůj souboj už začal.
 error.encounter_not_needed: Oheň jen tiše praská. Teď od tebe nic nechce.
 error.encounter_busy: Oheň si právě povídá s jinými. Zkus to za chvilku.
 error.encounter_account_busy: Dvě postavy z tvého účtu už bojují. Počkej, až jedna z nich skončí.
+# An attack or a skill in the first seconds of the own fight (protocol NOT_RISEN_I18N_KEY); a stone does not get up.
+error.target_not_risen: Ještě chvilku, souboj teprve začíná.
 # The same refusals at a cabin in the sand and at a stone (`encounter.object.model`, docs/milestones/T2.md §3.7); what is missing here is said as above.
 error.encounter_unknown.crab_cabin: Tady žádná kajuta není.
 error.encounter_in_combat.crab_cabin: Uprostřed boje se neklepe. Počkej, až boj utichne.

@@ -1,4 +1,4 @@
-import { SIT_STAND_FIRST_I18N_KEY } from '@ronnage/protocol';
+import { NOT_RISEN_I18N_KEY, SIT_STAND_FIRST_I18N_KEY } from '@ronnage/protocol';
 import { describe, expect, it } from 'vitest';
 import {
   MAX_COMBAT_EVENTS,
@@ -80,6 +80,14 @@ describe('toCombatRejected', () => {
       i18nKey: 'error.invalid_message',
     });
     expect(toCombatRejected({ action: 'dance', reason: 'dead' })).toBeNull();
+  });
+
+  it('keeps the words of a creature that is still getting up only on a not_attackable refusal', () => {
+    const keyOf = (reason: string, i18nKey: string) =>
+      toCombatRejected({ action: 'attack', reason, i18nKey })?.i18nKey;
+    expect(keyOf('not_attackable', NOT_RISEN_I18N_KEY)).toBe('error.target_not_risen');
+    expect(keyOf('not_attackable', 'evil')).toBe('error.target_not_attackable');
+    expect(keyOf('target_dead', NOT_RISEN_I18N_KEY)).toBe('error.target_dead');
   });
 
   it('keeps the M4.9 stand-first key only on an out_of_range refusal', () => {

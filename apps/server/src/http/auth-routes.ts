@@ -6,8 +6,6 @@ import {
   API_PATH_PREFIX,
   API_ROUTES,
   checkCredentials,
-  CSRF_HEADER,
-  CSRF_HEADER_VALUE,
   type AccountView,
   LoginRequestSchema,
   type MeResponse,
@@ -20,6 +18,7 @@ import {
 import type { Request, Response, Router } from 'express';
 import type { EmailVerificationService } from '../auth/email-verification';
 import { accountView, type AuthService, type IssuedSession } from '../auth/service';
+import type { GuestService } from '../guests/service';
 import type {
   AccessTokenVerifier,
   AccountRepository,
@@ -29,7 +28,7 @@ import { type Logger, loggableError } from '../logger';
 import type { ServerMetrics } from '../metrics';
 import { authenticatedAccountId, requireBearer } from './bearer';
 import { clientIp, clientLoginKey, clientRateLimitKey } from './client-ip';
-import { clearRefreshCookie, readRefreshToken, setRefreshCookie } from './cookies';
+import { clearRefreshCookie, hasCsrfHeader, readRefreshToken, setRefreshCookie } from './cookies';
 import { sendError, sendRateLimited } from './errors';
 import { guarded, jsonBody, rateLimit } from './middleware';
 import type { LoginAttempts } from './login-attempts';
@@ -59,6 +58,8 @@ export interface AuthRouteDeps {
   readonly emailVerifications: Pick<EmailVerificationRepository, 'hasActiveToken'>;
   /** M4.1: per-account send limits shared by register, login and resend. */
   readonly sender: VerificationSender;
+  /** G1 (ADR 0098): what these routes answer a guest. */
+  readonly guests: Pick<GuestService, 'view' | 'resend' | 'countTurned' | 'countTaken'>;
   /** Wall clock in epoch ms. */
   readonly now: () => number;
 }
@@ -71,11 +72,13 @@ export type TrySendOutcome =
   | 'sent'
   | 'already_verified'
   | 'not_required'
+  /** G1 (ADR 0098): never to a guest. */
+  | 'guest'
   | { readonly limited: number; readonly result: 'cooldown' | 'daily_limit' };
 
 export interface VerificationSender {
   /**
-   * `not_required` / `already_verified` short-circuit before any limit is counted; then the
+   * `guest` / `not_required` / `already_verified` short-circuit before any limit is counted; then the
    * per-account cooldown and daily limits (a daily rejection gives the cooldown hit back), then
    * `sendVerification`. A failure (DB) gives both hits back, counts `error` and rethrows.
    * Every outcome increments `verificationSends{trigger, result}`.
@@ -98,6 +101,10 @@ export function createVerificationSender(deps: {
 
   return {
     async trySend(account, trigger) {
+      if (account.guest) {
+        count(trigger, 'guest');
+        return 'guest';
+      }
       if (!deps.required) {
         count(trigger, 'not_required');
         return 'not_required';
@@ -138,13 +145,16 @@ export function createVerificationSender(deps: {
   };
 }
 
+/** `emailVerifications{result}` of a refused link. */
+const VERIFY_RESULTS = {
+  verification_token_expired: 'expired',
+  verification_token_invalid: 'invalid',
+  email_taken: 'taken',
+} as const;
+
 const local = (route: string) => route.slice(API_PATH_PREFIX.length);
 
-function hasCsrfHeader(req: Request): boolean {
-  return req.get(CSRF_HEADER) === CSRF_HEADER_VALUE;
-}
-
-function sessionBody(session: IssuedSession): SessionResponse {
+export function sessionBody(session: IssuedSession): SessionResponse {
   return {
     accessToken: session.accessToken,
     expiresInS: session.expiresInS,
@@ -155,7 +165,7 @@ function sessionBody(session: IssuedSession): SessionResponse {
 export function mountAuthRoutes(router: Router, deps: AuthRouteDeps): void {
   const { auth, settings, metrics, logger, limiters, accounts, verification, sender } = deps;
   const required = settings.emailVerification.required;
-  const bearer = requireBearer(deps.tokens, { banned: 'allow' });
+  const bearer = requireBearer(deps.tokens, { banned: 'allow', guests: 'allow' });
   const verified = (result: string) => metrics.emailVerifications.inc({ result });
   const registration = (result: string) => metrics.authRegistrations.inc({ result });
   const login = (result: string) => metrics.authLogins.inc({ result });
@@ -215,7 +225,8 @@ export function mountAuthRoutes(router: Router, deps: AuthRouteDeps): void {
     account: AccountView,
     trigger: 'login' | 'refresh',
   ): Promise<void> {
-    if (!required || account.emailVerified) return;
+    // G1 (ADR 0098): a guest has no address, only the link he asked for is ever mailed (guests/service.ts).
+    if (!required || account.emailVerified || account.guest) return;
     try {
       if (await deps.emailVerifications.hasActiveToken(account.id, new Date(deps.now()))) return;
       await sender.trySend(account, trigger);
@@ -296,8 +307,10 @@ export function mountAuthRoutes(router: Router, deps: AuthRouteDeps): void {
         refresh(result.ok ? 'ok' : result.outcome);
         if (result.ok) {
           setRefreshCookie(req, res, result.session.refreshToken, settings);
+          const { record } = result;
           await autoSendForSession(result.session.account, 'refresh');
-          res.status(200).json(sessionBody(result.session));
+          const account = await deps.guests.view(record);
+          res.status(200).json({ ...sessionBody(result.session), account });
           return;
         }
         // A conflict leaves the cookie alone: the browser already holds the successor.
@@ -317,7 +330,7 @@ export function mountAuthRoutes(router: Router, deps: AuthRouteDeps): void {
       async (_req, res) => {
         const account = await accounts.findById(authenticatedAccountId(res));
         if (!account) return sendError(res, 'unauthorized');
-        res.status(200).json({ account: accountView(account) } satisfies MeResponse);
+        res.status(200).json({ account: await deps.guests.view(account) } satisfies MeResponse);
       },
       () => {},
     ),
@@ -338,12 +351,15 @@ export function mountAuthRoutes(router: Router, deps: AuthRouteDeps): void {
         }
         const result = await verification.verify(body.data.token);
         if (!result.ok) {
-          verified(result.error === 'verification_token_expired' ? 'expired' : 'invalid');
+          if (result.error === 'email_taken') deps.guests.countTaken();
+          verified(VERIFY_RESULTS[result.error]);
           return sendError(res, result.error);
         }
         verified(result.status);
         // P1.2: only the first confirmation counts (`already_verified` is a repeated click).
-        if (result.status === 'verified') metrics.newcomerFunnel.inc({ step: 'email_verified' });
+        if (result.turned) deps.guests.countTurned();
+        else if (result.status === 'verified')
+          metrics.newcomerFunnel.inc({ step: 'email_verified' });
         res.status(200).json({ status: result.status } satisfies VerifyEmailResponse);
       },
       () => verified('error'),
@@ -359,6 +375,13 @@ export function mountAuthRoutes(router: Router, deps: AuthRouteDeps): void {
       async (_req, res) => {
         const account = await accounts.findById(authenticatedAccountId(res));
         if (!account) return sendError(res, 'unauthorized');
+        if (account.kind === 'guest') {
+          const sent = await deps.guests.resend(account.id);
+          if (sent.ok) return void res.status(204).end();
+          if (sent.error !== 'rate_limited') return sendError(res, sent.error);
+          metrics.httpRateLimited.inc({ route: 'resend_verification' });
+          return sendRateLimited(res, sent.retryAfterS);
+        }
         const outcome = await sender.trySend(accountView(account), 'resend');
         if (typeof outcome === 'object') {
           metrics.httpRateLimited.inc({ route: 'resend_verification' });

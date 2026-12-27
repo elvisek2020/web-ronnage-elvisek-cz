@@ -2,7 +2,15 @@ import type { CommandResult, EntityId, SimContext, World } from '../../core';
 import { mayMeet } from '../aoi';
 import { isMoveHeld, MovePath, stopMoving, stopSteering } from '../movement';
 import { InZone, Position } from '../spatial';
-import { CombatStats, Dead, effectiveCombatStats, Faction, Health, isAlive } from '../vitals';
+import {
+  CombatStats,
+  Dead,
+  effectiveCombatStats,
+  Faction,
+  Health,
+  isAlive,
+  Rising,
+} from '../vitals';
 import { AutoAttack, SwingTimer, Target } from './components';
 import { COMBAT_ERRORS, type AutoAttackStopReason } from './types';
 
@@ -83,7 +91,7 @@ export function checkTarget(
     const own = world.get(attacker, Faction);
     const other = world.get(target, Faction);
     if (!own || !other || own.id === other.id || target === attacker) {
-      return COMBAT_ERRORS.not_attackable;
+      return world.has(target, Rising) ? COMBAT_ERRORS.not_risen : COMBAT_ERRORS.not_attackable;
     }
   }
   // 6. distance

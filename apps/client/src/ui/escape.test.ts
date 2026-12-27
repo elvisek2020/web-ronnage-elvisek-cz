@@ -116,6 +116,12 @@ describe('escapeAction', () => {
     );
   });
 
+  it('G1: goes back to the title from „Jak chceš hrát?“; the creation of a guest has its own way back', () => {
+    expect(act({ ...WORLD, screen: 'entry' })).toBe('back_to_title');
+    expect(act({ ...WORLD, screen: 'entry', overlayOpen: true })).toBe('close_overlay');
+    expect(act({ ...WORLD, screen: 'guest_new' })).toBe('none');
+  });
+
   it('does nothing on the other screens', () => {
     const screens = [
       'boot',

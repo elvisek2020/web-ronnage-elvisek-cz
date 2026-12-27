@@ -27,7 +27,7 @@ import { icon, type IconName } from '../icons';
 import { bindMenuKeys } from '../overlay';
 import { createSoundButton } from '../sound-button';
 
-export type TitleMenuItemId = 'play' | 'continue' | 'settings' | 'about' | 'logout';
+export type TitleMenuItemId = 'play' | 'continue' | 'register' | 'settings' | 'about' | 'logout';
 
 export interface TitleMenuItem {
   id: TitleMenuItemId;
@@ -37,12 +37,15 @@ export interface TitleMenuItem {
   primary: boolean;
 }
 
-/** Menu items by sign-in state: Hrát when signed out, Pokračovat + Odhlásit se when signed in. */
-export function titleMenuItems(signedIn: boolean): TitleMenuItem[] {
+/** Menu items by sign-in state: Hrát when signed out, Pokračovat + Odhlásit se when signed in. G1: a guest also Založit účet. */
+export function titleMenuItems(signedIn: boolean, guest = false): TitleMenuItem[] {
   const items: TitleMenuItem[] = [
     signedIn
       ? { id: 'continue', labelKey: 'ui.title.continue', icon: 'play', primary: true }
       : { id: 'play', labelKey: 'ui.title.play', icon: 'play', primary: true },
+    ...(guest
+      ? [{ id: 'register', labelKey: 'ui.guest.register', icon: 'scroll', primary: false } as const]
+      : []),
     { id: 'settings', labelKey: 'ui.title.settings', icon: 'gear', primary: false },
     { id: 'about', labelKey: 'ui.title.about', icon: 'info', primary: false },
   ];
@@ -75,6 +78,8 @@ export interface TitleScreenOptions {
   /** A session exists: Pokračovat and Odhlásit se instead of Hrát. */
   signedIn: boolean;
   email: string | null;
+  /** G1: the account is one of a guest: his character stands where the address of a player is. */
+  guest?: { register: () => void; name: Promise<string | null> } | null;
   /** Shown under the menu (e.g. the server was unreachable while restoring the session). */
   notice?: FormError | null;
   settings: SettingsStore;
@@ -95,15 +100,17 @@ export interface TitleScreenOptions {
 
 export function createTitleScreen(options: TitleScreenOptions): Screen {
   const { t, settings } = options;
+  const guest = options.guest ?? null;
 
   const actions: Record<TitleMenuItemId, () => void> = {
     play: options.play,
     continue: options.play,
+    register: () => guest?.register(),
     settings: () => options.openPanel('settings'),
     about: () => options.openPanel('about'),
     logout: options.logout,
   };
-  const buttons = titleMenuItems(options.signedIn).map((item) => {
+  const buttons = titleMenuItems(options.signedIn, guest !== null).map((item) => {
     const button = menuItem(t(item.labelKey), item.icon, actions[item.id], item.primary);
     button.dataset.item = item.id;
     if (item.primary) button.setAttribute('data-autofocus', '');
@@ -123,9 +130,14 @@ export function createTitleScreen(options: TitleScreenOptions): Screen {
   const account = titleAccountLine(options.signedIn, options.email);
   const accountText = account ? t(account.key, account.params) : '';
   // M4.9: bottom-left corner (ellipsis for long addresses; the full text in the tooltip).
-  const signedInLine = account
-    ? el('p', { className: 'title__account', text: accountText, attrs: { title: accountText } })
-    : null;
+  const signedInLine =
+    account || guest
+      ? el('p', { className: 'title__account', text: accountText, attrs: { title: accountText } })
+      : null;
+  void guest?.name.then((name) => {
+    if (signedInLine && name !== null)
+      signedInLine.title = signedInLine.textContent = t('ui.guest.playing_as', { name });
+  });
   const news = el(
     'button',
     { className: 'title__news', attrs: { type: 'button' } },

@@ -9,6 +9,8 @@ import {
   CreateCharacterRequestSchema,
   type CreateCharacterResponse,
   DeleteCharacterRequestSchema,
+  NameCharacterRequestSchema,
+  type NameCharacterResponse,
 } from '@ronnage/protocol';
 import type { Router } from 'express';
 import type { AccessTokenVerifier, EmailVerificationGate } from '../auth/types';
@@ -16,7 +18,12 @@ import type { CharacterSaveBarrier } from '../characters/save-barrier';
 import type { CharacterService } from '../characters/service';
 import type { Logger } from '../logger';
 import type { ServerMetrics } from '../metrics';
-import { authenticatedAccountId, requireBearer, requireVerifiedEmail } from './bearer';
+import {
+  authenticatedAccountId,
+  isGuestRequest,
+  requireBearer,
+  requireVerifiedEmail,
+} from './bearer';
 import { isUuid } from '../persistence/pg-errors';
 import { sendError } from './errors';
 import { guarded, jsonBody, rateLimit } from './middleware';
@@ -42,6 +49,8 @@ export interface CharacterRouteDeps {
    * absent = DELETE is not mounted.
    */
   readonly deleteLimiter?: RateLimiter;
+  /** G1: names somebody chooses for himself, keyed by account id (the rule of new characters). */
+  readonly nameLimiter: RateLimiter;
   /** M4.2: absent = no waiting (HTTP-only tests). */
   readonly saveBarrier?: CharacterSaveBarrier;
   /** Wall clock (epoch ms): a ban in force. */
@@ -51,7 +60,8 @@ export interface CharacterRouteDeps {
 export function mountCharacterRoutes(router: Router, deps: CharacterRouteDeps): void {
   const { characters, metrics, logger } = deps;
   const path = API_ROUTES.characters.slice(API_PATH_PREFIX.length);
-  const bearer = requireBearer(deps.tokens, deps);
+  const bearer = requireBearer(deps.tokens, { now: deps.now });
+  const bearerForList = requireBearer(deps.tokens, { now: deps.now, guests: 'allow' });
   const created = (result: string) => metrics.charactersCreated.inc({ result });
   const verifiedForList = requireVerifiedEmail(deps.emailGate);
   const verifiedForCreate = requireVerifiedEmail(deps.emailGate, () =>
@@ -60,14 +70,14 @@ export function mountCharacterRoutes(router: Router, deps: CharacterRouteDeps): 
 
   router.get(
     path,
-    bearer,
+    bearerForList,
     verifiedForList,
     guarded(
       async (_req, res) => {
         const accountId = authenticatedAccountId(res);
         // Right after "Opustit svět" the leave save may still run: list the saved level (M4.2).
         await deps.saveBarrier?.waitFor(accountId, LEAVE_SAVE_WAIT_MS);
-        const list = await characters.list(accountId);
+        const list = await characters.list(accountId, { guest: isGuestRequest(res) });
         res.status(200).json(list satisfies CharacterListResponse);
       },
       () => {},
@@ -112,7 +122,47 @@ export function mountCharacterRoutes(router: Router, deps: CharacterRouteDeps): 
     ),
   );
 
+  mountNameRoute(router, deps, bearer);
   if (deps.deleteLimiter) mountDeleteRoute(router, deps, deps.deleteLimiter, bearer);
+}
+
+/**
+ * G1 (ADR 0098): `POST /api/characters/:characterId/name`, the own name of a character that still has a given one. In the same order as the
+ * deletion below; a guest is refused by `bearer`.
+ */
+function mountNameRoute(
+  router: Router,
+  deps: CharacterRouteDeps,
+  bearer: ReturnType<typeof requireBearer>,
+): void {
+  router.post(
+    API_ROUTES.characterName.slice(API_PATH_PREFIX.length),
+    bearer,
+    requireVerifiedEmail(deps.emailGate),
+    rateLimit(
+      deps.nameLimiter,
+      (_req, res) => authenticatedAccountId(res),
+      () => deps.metrics.httpRateLimited.inc({ route: 'characters_name' }),
+    ),
+    jsonBody(() => {}),
+    guarded(
+      async (req, res) => {
+        const characterId = req.params['characterId'];
+        if (typeof characterId !== 'string' || !isUuid(characterId)) {
+          return sendError(res, 'not_found');
+        }
+        const body = NameCharacterRequestSchema.safeParse(req.body);
+        if (!body.success) return sendError(res, 'invalid_request');
+        const accountId = authenticatedAccountId(res);
+        await deps.saveBarrier?.waitFor(accountId, LEAVE_SAVE_WAIT_MS);
+        const result = await deps.characters.chooseName(accountId, characterId, body.data.name);
+        if (!result.ok) return sendError(res, result.error, result.params);
+        deps.logger.info({ accountId, characterId }, 'character has its own name');
+        res.status(200).json({ character: result.character } satisfies NameCharacterResponse);
+      },
+      () => {},
+    ),
+  );
 }
 
 /**

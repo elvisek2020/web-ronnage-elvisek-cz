@@ -26,6 +26,7 @@ hodiny). Ze simulace čte jen přes veřejné API (`visibleTo`, `Position`).
 
 ## Algoritmus `send` (pořadí je závazné)
 
+0. **Mlčí** (G1, `ZoneSocial.onChat`, ještě před `send`): host a postava s daným jménem → `guest`, žádný token se nespotřebuje ([guests.md](guests.md)).
 1. **Umlčení**: aktivní `mute` odesílatele → `chat_rejected muted` (`params.until`, trvalé
    umlčení klíčem `chat.rejected.muted_permanent` bez parametrů). Token se nespotřebuje.
 2. **Limit**: profil podle stáří postavy (`now − character.created_at <
@@ -38,8 +39,8 @@ new_character.age_minutes` → přísnější `new_character.rate` / `zone_rate`
    jen doručené zprávy).
 5. **Směrování**: `say` → postavy do `say_radius_m` (30 m) od odesílatele, které zároveň leží
    v jeho AOI; `zone` → všichni v zóně; `whisper` → postava podle `characterNameKey(to)`
-   (nikdo → `not_found {name}`, stejná postava → `self`, blokuji právě toto jméno →
-   `you_blocked {name}`). Jiná postava zablokovaného účtu `you_blocked` nedostane (prozradilo
+   (nikdo → `not_found {name}`, stejná postava → `self`, příjemce, který neumí odpovědět (G1) → `guest` s klíčem
+   `ui.guest.whisper {name}`, blokuji právě toto jméno → `you_blocked {name}`). Jiná postava zablokovaného účtu `you_blocked` nedostane (prozradilo
    by to, že obě patří jednomu účtu): šepot se tiše zahodí jako šepot blokujícímu, odesílatel
    dostane běžnou ozvěnu. Rozhoduje uložené jméno z blokace (`ChatSender.blockedNameKeys`).
 6. **Blokace**: příjemci, jejichž účet blokuje účet odesílatele, zprávu nedostanou; šepot
@@ -143,6 +144,7 @@ bez `cmd`. E-maily se nikdy nezapisují.
 | `player_lookup {target}`                                      | M4.12   | gm, admin     | jméno online i offline          | audit `ok`, pak `gm_player` (jen tazateli) a `gm_result ok {name}`; vlastní účet smí (`own: true`)                                                                 |
 | `bug_reports_list`, `bug_report_show`, `bug_report_mark`      | M4.12   | gm, admin     | –                               | schránka hlášení chyb přes `ZoneAdmin`, `gm_bug_reports` / `gm_bug_report` jen tazateli, bez repozitáře `bug_reports_disabled`                                     |
 | `announce_history {}`, `maintenance_history {}`               | M4.12   | gm, admin     | –                               | tiché čtení: `gm_announcements` (≤ 8, z řádků `announce` v `gm_audit`) a `gm_maintenance_history` (≤ 6, bez repozitáře údržby `maintenance_disabled`) jen tazateli |
+| `guests {open?}`                                              | G1      | gm, admin     | –                               | dveře pro hosty: bez `open` čte, s ním přepne; audit, zápis, `gm_guests` jen tazateli, `gm_result ok {open}`; tichý i při změně ([guests.md](guests.md))           |
 | `map_watch {on}`                                              | po M6.4 | gm, admin     | –                               | tiché čtení pro atlas správce: `gm_map` hned a každé 2 s jen tazateli, audit jen při `on: true` ([gm.md](gm.md))                                                   |
 
 Ban a unban jdou od M4.12 i ze hry (gm i admin, jen na nižší roli, audit napřed, role z DB;
@@ -169,7 +171,7 @@ u akce. Server je posílá i audituje stejně jako ostatní; sankce, oznámení 
   účtech, ADR 0023 §5).
 - `unblock {name}`: podle klíče jména (i přejmenovaného účtu) → `not_blocked` / `ok`, seznam se
   znovu načte (+ `block_list`). Funguje i bez obsahu `moderation`.
-- `report_player {name, category, note?}`: cíl jako u blokování, `max_per_hour` na účet →
+- `report_player {name, category, note?}`: kdo mlčí (G1), dostane `guest`; cíl jako u blokování, `max_per_hour` na účet →
   `limit`, kontext z bufferu: nejvýš `context_lines` řádků cíle z posledních
   `context_max_age_s` (okolí, zóna a šepoty jen mezi cílem a nahlašujícím), uložení →
   `social_result ok`. Do logu jdou jen id a kategorie.

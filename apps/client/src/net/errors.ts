@@ -24,6 +24,10 @@ const FATAL_CODES = new Set<number>([
   // M4.7: banned account, GM kick (never auto-rejoin).
   ERROR_CODES.banned.code,
   ERROR_CODES.kicked.code,
+  // G1: no place for a guest now, the door is closed, he stood still for too long. The character waits.
+  ERROR_CODES.guest_full.code,
+  ERROR_CODES.guest_closed.code,
+  ERROR_CODES.guest_idle.code,
 ]);
 
 /**

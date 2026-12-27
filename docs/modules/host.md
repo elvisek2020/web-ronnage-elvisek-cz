@@ -28,7 +28,7 @@ Dnešní funkce: `inventory` → `bar` (lišta akcí, [bar.md](bar.md)) → `eve
 adaptér `rooms/zone-<id>.ts`, u `bar` a čtyř posledních rovnou v její složce (`features/bar/zone-bar.ts`, `features/chest/zone-chest.ts`, `features/fights/zone-marks.ts`, `features/walkers/zone-walkers.ts`, `features/worn/zone-worn.ts`).
 
 **V místnosti záměrně zůstává** vstup a jeho kontroly, přítomnost, převzetí, bojové setrvání, `RecentLeave`, ukládání postavy a
-značky XP, projekce, pohyb, boj, dovednosti, chat, super režim, boti, telemetrie a údržba.
+značky XP, projekce, pohyb, boj, dovednosti, chat, super režim, boti, hosté u dveří (`ZoneSocial.refusalSince`), telemetrie a údržba.
 
 ## Pořadí
 
@@ -115,6 +115,7 @@ entita zmizí a zbytek patří do `left`.
 
 | Token             | Poskytuje | K čemu                                                                                                                                                                         |
 | ----------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GUEST_DOOR`      | místnost  | v `STORES`: hraje účet jako host? (`isGuest`, [guests.md](guests.md)); dnes se ptá `inventory`                                                                                 |
 | `INVENTORY`       | inventory | řada transakcí postavy (`runExclusive`, `isBusy`, `idle`, `drain`), předměty z `/gm give`                                                                                      |
 | `EVENTS_RUNNER`   | events    | invaze, řetězy událostí a násobek XP z chatu a panelu správy                                                                                                                   |
 | `PROGRESS_SAVES`  | místnost  | značky XP a uložení postavy po odevzdání (ADR 0051); jiná cesta zaplatí XP podruhé. R3: značka je i odpověď s hodností (`setAnswer`), jde do téhož zápisu jako body dovedností |

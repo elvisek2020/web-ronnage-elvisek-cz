@@ -5,6 +5,7 @@
  * same entry is refused by the DB even when it knows the new revision.
  */
 import { randomUUID } from 'node:crypto';
+import type { ChestSnapshot } from '@ronnage/shared';
 import {
   type CommitPayload,
   createSimulation,
@@ -21,17 +22,22 @@ import { LEDGER_BUDGET } from '../src/inventory/ledger-budget';
 import { ZoneInventory } from '../src/rooms/zone-inventory';
 import { ZoneState } from '../src/rooms/zone-state';
 import { TEST_ZONE, testContent } from './fixtures';
+import { TEST_GUESTS } from './support-guests';
 import { counterValue } from './support-room';
 
 const CHARACTER = randomUUID();
 
+const GUEST_LEDGER = TEST_GUESTS.ledger;
+
 function harness() {
-  const content = testContent();
+  const content = { ...testContent(), guests: TEST_GUESTS };
   const sim = createSimulation({ modules: GAME_MODULES, content, seed: 1, tickMs: 100 });
   const repository = createMemoryInventoryRepository(inventoryRulesOf(content));
   const metrics = createMetrics();
   /** Characters the room knows as bots (M4.19). */
   const bots = new Set<string>();
+  /** Accounts that play as guests (G1). */
+  const guests = new Set<string>();
   /** Accounts of entities, and the time. */
   const accounts = new Map<number, string>();
   const clock = { nowMs: 1_000_000 };
@@ -50,6 +56,7 @@ function harness() {
       ownerOf: () => undefined,
       isBotCharacter: (id) => bots.has(id),
       accountOf: (entity) => accounts.get(entity),
+      isGuest: (accountId) => guests.has(accountId),
     },
   );
   inventory.subscribe();
@@ -75,7 +82,7 @@ function harness() {
       .step()
       .commands.filter(({ command }) => command.type === INVENTORY_COMMANDS.commit)
       .map(({ command }) => command.payload as CommitPayload);
-  return { repository, inventory, request, commits, metrics, bots, accounts, clock };
+  return { repository, inventory, request, commits, metrics, bots, guests, accounts, clock };
 }
 
 describe('ZoneInventory.runExclusive', () => {
@@ -282,6 +289,35 @@ describe('ZoneInventory and the budget of ledger rows that cost nothing', () => 
     for (let i = 0; i < 300; i++) expect(await sell(0)).toBe('ok');
     h.clock.nowMs += 8_000;
     expect([await takeBack(0), await takeBack(0)]).toEqual(['ok', 'too_fast']);
+  });
+
+  it('G1: a guest has a smaller one for everything, his chests too; his money is no economy', async () => {
+    const { h, mutate, swap } = await twoWeapons();
+    h.guests.add('me');
+    const before = { chestId: randomUUID(), kind: 'own', revision: 0, currency: 0, items: [] };
+    /** The database of this test has no such chest: what matters is whether it was asked. */
+    const chest = (i: number, rows: number) =>
+      mutate(i, {
+        reason: 'chest_put',
+        ops: [{ op: 'move', instanceId: randomUUID(), from: 'bag:1', to: 'chest:0' }],
+        chest: { action: 'put', before: before as ChestSnapshot, rows },
+      });
+    expect(await chest(0, GUEST_LEDGER.burst - 2)).toBe('not_found');
+    expect([await swap(1), await swap(0), await chest(1, 1)]).toEqual([
+      'ok',
+      'too_fast',
+      'too_fast',
+    ]);
+    // Two characters more of somebody who is no guest: the sim has counted the rows of his chest already.
+    expect([await chest(2, 10_000), await swap(2)]).toEqual(['not_found', 'ok']);
+    h.clock.nowMs += 1000 / GUEST_LEDGER.per_s;
+    expect([await chest(1, 1), await chest(1, 1)]).toEqual(['not_found', 'too_fast']);
+    const flow = () => counterValue(h.metrics.currencyFlow, { direction: 'in', reason: 'loot' });
+    const loot = { reason: 'loot', ops: [{ op: 'currency', delta: 7 }] } as const;
+    expect(await mutate(0, { ...loot, ops: [...loot.ops] })).toBe('ok');
+    expect(await flow()).toBe(0);
+    expect(await mutate(2, { ...loot, ops: [...loot.ops] })).toBe('ok');
+    expect(await flow()).toBe(7);
   });
 
   it('is never felt by somebody who changes a weapon for every fight, all evening', async () => {

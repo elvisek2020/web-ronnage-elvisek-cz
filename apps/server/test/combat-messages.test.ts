@@ -35,6 +35,17 @@ describe('combat messages', () => {
     });
   });
 
+  it('tells who attacks a creature that is still getting up to wait, as not_attackable', () => {
+    expect(combatRejectedMessage('attack', COMBAT_ERRORS.not_risen)).toEqual({
+      action: 'attack',
+      reason: 'not_attackable',
+      i18nKey: 'error.target_not_risen',
+    });
+    expect(combatRejectedMessage('attack', COMBAT_ERRORS.not_attackable).i18nKey).toBe(
+      'error.target_not_attackable',
+    );
+  });
+
   it('maps sim combat/vitals errors to protocol reasons', () => {
     expect(combatRejectReasonOf(COMBAT_ERRORS.invalid_actor)).toBe('invalid');
     expect(combatRejectReasonOf(COMBAT_ERRORS.invalid_payload)).toBe('invalid');

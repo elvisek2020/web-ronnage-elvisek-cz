@@ -24,6 +24,8 @@ export interface SelectViewOptions {
   maxCharacters: number;
   /** The app wired the delete request and the overlay host (M4.11). */
   deleteAvailable: boolean;
+  /** G1: a guest has one character and never another: instead of „Nová postava“ the way to an account. */
+  register?: (() => void) | null;
   /** Index of the initially selected character. */
   selected: number;
   /** The selection changed (click, arrows, trash of another card). */
@@ -178,7 +180,16 @@ export function createSelectView(options: SelectViewOptions): SelectView {
   const entry = lobbyCreateEntry(characters.length, options.maxCharacters, deleteAvailable);
   let newButton: HTMLButtonElement | null = null;
   let newEntry: HTMLElement;
-  if (entry.kind === 'new') {
+  if (options.register) {
+    newButton = button(t('ui.guest.register'), options.register, 'button lobby-guest__button');
+    newButton.setAttribute('data-testid', 'lobby-register');
+    newEntry = el(
+      'section',
+      { className: 'lobby-guest' },
+      el('p', { className: 'lobby-guest__text', text: t('ui.guest.lobby_note') }),
+      newButton,
+    );
+  } else if (entry.kind === 'new') {
     newButton = el(
       'button',
       { className: 'lobby-new', attrs: { type: 'button', 'data-testid': 'lobby-new' } },

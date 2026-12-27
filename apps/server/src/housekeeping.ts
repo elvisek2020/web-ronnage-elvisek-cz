@@ -5,11 +5,14 @@
  * (PLAYER_REPORT_RETENTION_DAYS), since P1.2 (docs/milestones/P1.2.md §5.4), heat map rows
  * (`telemetry_heat`, TELEMETRY_RETENTION_DAYS) and, since M5 (docs/milestones/M5.md §6.8,
  * ADR 0028), loot claims (LOOT_CLAIM_RETENTION_DAYS; the item ledger is never deleted), since M6.1
- * (ADR 0051) paid daily contracts (QUEST_DAILY_RETENTION_DAYS; finished quests stay). index.ts
+ * (ADR 0051) paid daily contracts (QUEST_DAILY_RETENTION_DAYS; finished quests stay), since G1 (ADR 0098) guests whose key died
+ * (guests/removal.ts) and what a link nobody opened would have confirmed. index.ts
  * starts it after the database is migrated and stops it on shutdown.
  */
 import type { PasswordResetRepository } from './auth/types';
 import type { BugReportRepository } from './bug-reports/types';
+import { type GuestRemovalDeps, removeGuests } from './guests/removal';
+import { GUEST_LIMITS, type GuestRepository } from './guests/types';
 import { loggableError, type Logger } from './logger';
 import type { ServerMetrics } from './metrics';
 import type { ModerationRepository } from './moderation/types';
@@ -49,6 +52,10 @@ export interface HousekeepingDeps {
   readonly quests?: Pick<QuestRepository, 'deleteContractsBefore'>;
   /** QUEST_DAILY_RETENTION_DAYS (required with `quests`). */
   readonly questDailyRetentionDays?: number;
+  /** G1: guests nobody comes back to. Optional: without it (no `content.guests`) both steps are skipped. */
+  readonly guests?: GuestRemovalDeps & {
+    readonly repository: Pick<GuestRepository, 'forgetClaims' | 'countKept'>;
+  };
   /** HOUSEKEEPING_INTERVAL_S × 1000. */
   readonly intervalMs: number;
   /** Wall clock in epoch ms. */
@@ -67,6 +74,10 @@ export interface HousekeepingResult {
   readonly lootClaimsDeleted: number;
   /** M6.1: paid contracts older than QUEST_DAILY_RETENTION_DAYS (0 without `quests`). */
   readonly questContractsDeleted: number;
+  /** G1: accounts of guests (absent without `guests`). */
+  readonly guestsDeleted?: number;
+  /** G1: links of guests that expired more than `GUEST_LIMITS.claimHoldMs` ago, with the address and the hash they carried. */
+  readonly guestClaimsDeleted?: number;
 }
 
 export interface Housekeeping {
@@ -75,7 +86,7 @@ export interface Housekeeping {
    * RESET_TOKEN_GRACE_MS)`, `playerReports.deleteResolvedReportsBefore(now −
    * playerReportRetentionDays)` and, when configured, `telemetryHeat.deleteOlderThan(now −
    * telemetryRetentionDays)` and `lootClaims.deleteOlderThan(now − lootClaimRetentionDays)`
-   * and `quests.deleteContractsBefore(day of now − questDailyRetentionDays)`;
+   * and `quests.deleteContractsBefore(day of now − questDailyRetentionDays)`, `removeGuests` and `guests.forgetClaims`;
    * counts `housekeepingDeleted{kind}` and `housekeepingRuns{result}`;
    * logs info with the counts when anything was deleted. A failing step is logged (`error`) and
    * does not stop the other steps; the promise never rejects. A call while a pass is running
@@ -98,7 +109,9 @@ type Step =
   | 'player_report'
   | 'telemetry_heat'
   | 'loot_claim'
-  | 'quest_contract';
+  | 'quest_contract'
+  | 'guest'
+  | 'guest_claim';
 
 const NOTHING_DELETED: HousekeepingResult = {
   bugReportsDeleted: 0,
@@ -136,6 +149,10 @@ export function startHousekeeping(deps: HousekeepingDeps): Housekeeping {
   if (lootClaims && !(lootClaimRetentionDays > 0)) {
     throw new RangeError(`loot claim retention must be > 0 days, got ${lootClaimRetentionDays}`);
   }
+  const { guests } = deps;
+  if (guests && !(guests.noviceKeepDays > 0)) {
+    throw new RangeError(`guests must be kept for > 0 days, got ${guests.noviceKeepDays}`);
+  }
   const quests = deps.quests;
   const questRetentionDays = deps.questDailyRetentionDays ?? 0;
   if (quests && !(questRetentionDays > 0)) {
@@ -158,6 +175,16 @@ export function startHousekeeping(deps: HousekeepingDeps): Housekeeping {
       logger.error({ err: loggableError(error), kind }, 'housekeeping step failed');
       return null;
     }
+  }
+
+  async function removeGuestsAt(nowMs: number): Promise<number> {
+    if (!guests) return 0;
+    const { removed, error } = await removeGuests(guests, new Date(nowMs));
+    metrics.guestsKept.set(await guests.repository.countKept());
+    if (error === null) return removed;
+    // `step` counts only what it gets back.
+    if (removed > 0) metrics.housekeepingDeleted.inc({ kind: 'guest' }, removed);
+    throw error;
   }
 
   async function pass(): Promise<HousekeepingResult> {
@@ -193,13 +220,21 @@ export function startHousekeeping(deps: HousekeepingDeps): Housekeeping {
             ),
           )
         : 0;
+      const guestsDeleted = guests ? await step('guest', () => removeGuestsAt(nowMs)) : 0;
+      const guestClaims = guests
+        ? await step('guest_claim', () =>
+            guests.repository.forgetClaims(new Date(nowMs - GUEST_LIMITS.claimHoldMs)),
+          )
+        : 0;
       const ok =
         bugReports !== null &&
         resetTokens !== null &&
         playerReports !== null &&
         heat !== null &&
         lootClaimsDeleted !== null &&
-        questContracts !== null;
+        questContracts !== null &&
+        guestsDeleted !== null &&
+        guestClaims !== null;
       metrics.housekeepingRuns.inc({ result: ok ? 'ok' : 'error' });
       const result: HousekeepingResult = {
         bugReportsDeleted: bugReports ?? 0,
@@ -208,15 +243,11 @@ export function startHousekeeping(deps: HousekeepingDeps): Housekeeping {
         telemetryHeatDeleted: heat ?? 0,
         lootClaimsDeleted: lootClaimsDeleted ?? 0,
         questContractsDeleted: questContracts ?? 0,
+        ...(guests
+          ? { guestsDeleted: guestsDeleted ?? 0, guestClaimsDeleted: guestClaims ?? 0 }
+          : {}),
       };
-      if (
-        result.bugReportsDeleted > 0 ||
-        result.resetTokensDeleted > 0 ||
-        result.playerReportsDeleted > 0 ||
-        result.telemetryHeatDeleted > 0 ||
-        result.lootClaimsDeleted > 0 ||
-        result.questContractsDeleted > 0
-      ) {
+      if (Object.values(result).some((deleted) => deleted > 0)) {
         logger.info(result, 'housekeeping deleted stale rows');
       } else {
         logger.debug(result, 'housekeeping pass done');

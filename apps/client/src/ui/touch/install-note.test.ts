@@ -39,3 +39,8 @@ it('says nothing on a computer and in the icon, and works without a storage', ()
   }) as unknown as FakeElement | null;
   expect(() => note?.children.at(-1)?.click()).not.toThrow();
 });
+
+it('G1: tells a guest to get an account first', () => {
+  const note = createInstallNote({ t, hint: 'ipad', storage: null, guest: true });
+  expect((note as unknown as FakeElement).textContent).toContain('ui.guest.install_note');
+});

@@ -487,6 +487,20 @@ describe('the database is right', () => {
     expect(put(world, player, 'own', [['a0', 1]])).toEqual({ ok: true });
   });
 
+  it('over the budget of a guest nothing happened, so nothing is read again', () => {
+    const world = worldOf();
+    const player = at(world, 'a', [['bag:0', MACE]]);
+    const reads = eventsOf(world.log, 'chest.load_requested').length;
+    world.db.failNext('too_fast');
+    put(world, player, 'own', [['a0', 1]]);
+    runTicks(world.sim, 2);
+    expect(reasons(world)).toEqual(['too_fast']);
+    expect(eventsOf(world.log, 'chest.load_requested')).toHaveLength(reads);
+    expect(put(world, player, 'own', [['a0', 1]])).toEqual({ ok: true });
+    runTicks(world.sim, 2);
+    expect(inside(world, player, 'own')).toEqual([['chest:0', MACE, 1]]);
+  });
+
   it('an older picture never replaces a newer one', () => {
     const world = worldOf();
     const a = at(world, 'a', [['bag:0', PELT, 5]]);

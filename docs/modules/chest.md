@@ -56,12 +56,12 @@ Deset lidí, po jednom v každé oblasti `town`: Hedvika, Johana, Rostislav, Jit
 `content:check` (`tools/content-build/src/chests.ts`) hlídá příznak, řádek, jeho místo i uzel, ve kterém by chyběl, že v každé osadě někdo truhly má,
 a že se do `ledger_burst` vejde i největší přesun. Správce nikdy nechodí po cestách (`walkers.ts`).
 
-| `balance.chest`                | Hodnota | K čemu                                                                                                              |
-| ------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------- |
-| `enabled`                      | `true`  | `false` = nikdo truhly nemá a nic po nich není vidět; co v nich leží, zůstane                                       |
-| `own_slots`, `shared_slots`    | 48 a 48 | počet míst, nejvýš 100                                                                                              |
-| `shared_put_min_level`         | 5       | od kdy se do společné **ukládá**; brát smí každý. Jinak by se vyplatilo zakládat postavy, vyprodat je a smazat      |
-| `ledger_burst`, `ledger_per_s` | 240 a 4 | řádky účetní knihy, které smí účet zapsat najednou a kolik za sekundu přibývá; přerovnání uvnitř truhly nic nestojí |
+| `balance.chest`                | Hodnota | K čemu                                                                                                                                                                         |
+| ------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `enabled`                      | `true`  | `false` = nikdo truhly nemá a nic po nich není vidět; co v nich leží, zůstane                                                                                                  |
+| `own_slots`, `shared_slots`    | 48 a 48 | počet míst, nejvýš 100                                                                                                                                                         |
+| `shared_put_min_level`         | 5       | od kdy se do společné **ukládá**; brát smí každý. Jinak by se vyplatilo zakládat postavy, vyprodat je a smazat                                                                 |
+| `ledger_burst`, `ledger_per_s` | 240 a 4 | řádky účetní knihy, které smí účet zapsat najednou a kolik za sekundu přibývá (host má navíc přísnější společný, [guests.md](guests.md)); přerovnání uvnitř truhly nic nestojí |
 
 Že se začínání od nuly nevyplatí, hlídá `tools/sim-runner/src/chest-economy.test.ts`: výbava, lov a úkoly do 5. úrovně musí za hodinu vynést méně než
 80 % lovu na 6. úrovni (dnes asi 35 % u strážce a 58 % u mága).

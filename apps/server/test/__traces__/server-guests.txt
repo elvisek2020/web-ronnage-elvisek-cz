@@ -1,0 +1,266 @@
+guests: one place: silent, the second waits, the staff closes the door, who stands still makes room, who registered enters
+
+=== Spravce joins
+db moderation.joinProfile "<account of Spravce>" T+0s
+db moderation.joinProfile -> {accountId: "<account of Spravce>", bannedUntil: null, blocks: [], kind: "player", mute: null, role: "gm"}
+db characters.findOwned "<account of Spravce>" "<Spravce>"
+db characters.findOwned -> {accountId: "<account of Spravce>", appearance: {}, classId: "class.test_fighter", createdAt: T-1798023600s, heading: 0.5, hp: 100, id: "<Spravce>", karma: 0, lastPlayedAt: null, level: 1, mp: 50, nam…
+db inventory.load "<Spravce>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
+db inventory.load -> {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_…
+db hotbars.load "<Spravce>"
+db hotbars.load -> {offered: 5, rows: []}
+db discoveries.load "<Spravce>" "zone.test_meadow"
+db discoveries.load -> []
+db quests.load "<Spravce>" {contractsSince: "2026-12-22"}
+db quests.load -> {active: [], contractsDone: [], done: [], unpaid: []}
+db events.openRuns "zone.test_meadow"
+db events.openRuns -> []
+cmd events.set_xp_boost - {factor: 1, source: null}
+Spravce.1 < welcome {playerSpeedMps: 5, protocolVersion: 11, runFactor: 1.4, serverVersion: "-", tickRateHz: 10, zone: {depth: 100, id: "zone.test_meadow", nameKey: "zone.test_meadow.name", spawnX: 50, spawnZ: 50, width: 100}}
+cmd presence.spawn - {characterId: "<Spravce>", classId: "class.test_fighter", inventory: {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#4", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}, name: "Spravce", position: {heading: 0.5, x: 50, z: 50}, progress: {level: 1, sp: 0, xp: 0}, vitals: {hp: 100, mp: 50}, zoneId: "zone.test_meadow"}
+state + zone {characterCount: 0, playerCount: 0}
+
+=== HostTichýRys joins
+db moderation.joinProfile "<account of HostTichýRys>" T+0s
+db moderation.joinProfile -> {accountId: "<account of HostTichýRys>", bannedUntil: null, blocks: [], kind: "guest", mute: null, role: "player"}
+db characters.findOwned "<account of HostTichýRys>" "<HostTichýRys>"
+db characters.findOwned -> {accountId: "<account of HostTichýRys>", appearance: {}, classId: "class.test_fighter", createdAt: T-1798023600s, heading: 0.5, hp: 100, id: "<HostTichýRys>", karma: 0, lastPlayedAt: null, level: 1, m…
+db inventory.load "<HostTichýRys>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
+db inventory.load -> {currency: 0, items: [{instanceId: "#5", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#6", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#7", itemId: "item.test_…
+db hotbars.load "<HostTichýRys>"
+db hotbars.load -> {offered: 5, rows: []}
+db discoveries.load "<HostTichýRys>" "zone.test_meadow"
+db discoveries.load -> []
+db quests.load "<HostTichýRys>" {contractsSince: "2026-12-22"}
+db quests.load -> {active: [], contractsDone: [], done: [], unpaid: []}
+HostTichýRys.1 < welcome {playerSpeedMps: 5, protocolVersion: 11, runFactor: 1.4, serverVersion: "-", tickRateHz: 10, zone: {depth: 100, id: "zone.test_meadow", nameKey: "zone.test_meadow.name", spawnX: 50, spawnZ: 50, width: 100}}
+cmd presence.spawn - {characterId: "<HostTichýRys>", classId: "class.test_fighter", inventory: {currency: 0, items: [{instanceId: "#5", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#6", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#7", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#8", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}, name: "HostTichýRys", position: {heading: 0.5, x: 57, z: 51}, progress: {level: 1, sp: 0, xp: 0}, vitals: {hp: 100, mp: 50}, zoneId: "zone.test_meadow"}
+
+--- step 1
+cmd discovery.restore - {entity: 3, landmarks: [], waystones: []}
+cmd quests.restore - {active: [], done: [], doneToday: [], entity: 3, unpaid: []}
+Spravce.1 < self {entityId: 3}
+Spravce.1 < chat_status {mutedUntil: null, role: "gm"}
+Spravce.1 < block_list {entries: [], max: 100}
+Spravce.1 < super_state {health: false, oneHit: false, speed: false, speedFactor: 1}
+Spravce.1 < system_msg {i18nKey: "system.welcome"}
+Spravce.1 < travel_state {castMs: 0, cooldownMs: 0, remainingMs: 0, to: null}
+Spravce.1 < hazard_state {hazard: null}
+cmd hazards.shelter - {away: false, entity: 3}
+Spravce.1 < inventory {bagSlots: 20, currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#4", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}
+cmd discovery.restore - {entity: 4, landmarks: [], waystones: []}
+cmd quests.restore - {active: [], done: [], doneToday: [], entity: 4, unpaid: []}
+HostTichýRys.1 < self {entityId: 4}
+HostTichýRys.1 < chat_status {mutedUntil: null, role: "player"}
+HostTichýRys.1 < block_list {entries: [], max: 100}
+HostTichýRys.1 < system_msg {i18nKey: "system.welcome"}
+HostTichýRys.1 < travel_state {castMs: 0, cooldownMs: 0, remainingMs: 0, to: null}
+HostTichýRys.1 < hazard_state {hazard: null}
+cmd hazards.shelter - {away: false, entity: 4}
+HostTichýRys.1 < inventory {bagSlots: 20, currency: 0, items: [{instanceId: "#5", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#6", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#7", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#8", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}
+cmd (at the start) quests.day_changed {day: "2026-12-23"}
+cmd (at the start) spawn.populate {zoneId: "zone.test_meadow"}
+Spravce.1 < vitals {hp: 100, maxHp: 100, maxMp: 50, mp: 50}
+HostTichýRys.1 < vitals {hp: 100, maxHp: 100, maxMp: 50, mp: 50}
+Spravce.1 < progress {level: 1, sp: 0, xp: 0, xpToNext: 100}
+Spravce.1 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 1, matk: 0, maxHp: 100, maxMp: 50, mdef: 0, patk: 19, pdef: 13}
+HostTichýRys.1 < progress {level: 1, sp: 0, xp: 0, xpToNext: 100}
+HostTichýRys.1 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 1, matk: 0, maxHp: 100, maxMp: 50, mdef: 0, patk: 19, pdef: 13}
+Spravce.1 < run_state {locked: false, run: false}
+HostTichýRys.1 < run_state {locked: false, run: false}
+Spravce.1 < sit_state {regenFactor: 3, sitting: false}
+HostTichýRys.1 < sit_state {regenFactor: 3, sitting: false}
+Spravce.1 < hotbar {slots: [{id: "skill.test_strike", type: "skill"}, {id: "skill.test_guard", type: "skill"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]}
+Spravce.1 < skills {known: ["skill.test_strike", "skill.test_guard", "skill.test_bolt", "skill.test_slow"]}
+Spravce.1 < cooldowns {entries: [], gcdMs: 0, gcdTotalMs: 0}
+Spravce.1 < effects {entity: 3, list: [], moveFactor: 1}
+HostTichýRys.1 < hotbar {slots: [{id: "skill.test_strike", type: "skill"}, {id: "skill.test_guard", type: "skill"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]}
+HostTichýRys.1 < skills {known: ["skill.test_strike", "skill.test_guard", "skill.test_bolt", "skill.test_slow"]}
+HostTichýRys.1 < cooldowns {entries: [], gcdMs: 0, gcdTotalMs: 0}
+HostTichýRys.1 < effects {entity: 4, list: [], moveFactor: 1}
+state + players 3 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 3, level: 1, moving: false, name: "Spravce", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", worn: "", x: 50.001, z: 50.001}
+state + players 4 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 4, level: 1, moving: false, name: "HostTichýRys", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", worn: "", x: 57.001, z: 51.001}
+state + mobs 1 {aggressive: false, castMs: 0, casting: "", color: "#7a5230", dead: false, eventMob: false, heading: 5.588, hpPct: 100, id: 1, level: 1, model: "boar", moving: false, nameKey: "mob.trace_dummy.name", rare: false, scale: 1.25, targetId: 0, templateId: "mob.trace_dummy", x: 82.001, z: 60.001}
+state + mobs 2 {aggressive: false, castMs: 0, casting: "", color: "#7a5230", dead: false, eventMob: false, heading: 3.363, hpPct: 100, id: 2, level: 1, model: "boar", moving: false, nameKey: "mob.trace_prey.name", rare: false, scale: 1.25, targetId: 0, templateId: "mob.trace_prey", x: 50.001, z: 80.001}
+state zone {characterCount: 2, playerCount: 2}
+view Spravce.1 +players 3, +players 4, +mobs 1, +mobs 2
+view HostTichýRys.1 +players 3, +players 4, +mobs 1, +mobs 2
+
+--- step 2
+Spravce.1 < discoveries {landmarks: [], waystones: ["home"]}
+HostTichýRys.1 < discoveries {landmarks: [], waystones: ["home"]}
+Spravce.1 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12-23", done: [], doneToday: [], resetInS: 57600}
+HostTichýRys.1 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12-23", done: [], doneToday: [], resetInS: 57600}
+
+=== HostTichýRys.1 > chat {channel: "zone", text: "Ahoj"}
+HostTichýRys.1 < chat_rejected {i18nKey: "chat.rejected.guest", reason: "guest"}
+
+=== HostTichýRys.1 > report_player {category: "other", name: "Spravce"}
+HostTichýRys.1 < social_result {action: "report", i18nKey: "ui.moderation.result.guest", ok: false, reason: "guest"}
+
+=== Spravce.1 > chat {channel: "whisper", text: "Jsi tu?", to: "HostTichýRys"}
+Spravce.1 < chat_rejected {i18nKey: "ui.guest.whisper", params: {name: "HostTichýRys"}, reason: "guest"}
+
+=== Spravce.1 > chat {channel: "zone", text: "Vítej"}
+HostTichýRys.1 < chat_message {channel: "zone", fromEntityId: 3, fromName: "Spravce", id: 1, staff: "gm", text: "Vítej", ts: T+0.3s}
+Spravce.1 < chat_message {channel: "zone", fromEntityId: 3, fromName: "Spravce", id: 1, staff: "gm", text: "Vítej", ts: T+0.3s}
+
+=== HostRanníKos joins
+db moderation.joinProfile "<account of HostRanníKos>" T+0.5s
+db moderation.joinProfile -> {accountId: "<account of HostRanníKos>", bannedUntil: null, blocks: [], kind: "guest", mute: null, role: "player"}
+db characters.findOwned "<account of HostRanníKos>" "<HostRanníKos>"
+db characters.findOwned -> {accountId: "<account of HostRanníKos>", appearance: {}, classId: "class.test_fighter", createdAt: T-1798023600s, heading: 0.5, hp: 100, id: "<HostRanníKos>", karma: 0, lastPlayedAt: null, level: 1, m…
+db inventory.load "<HostRanníKos>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
+db inventory.load -> {currency: 0, items: [{instanceId: "#9", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#10", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#11", itemId: "item.tes…
+db hotbars.load "<HostRanníKos>"
+db hotbars.load -> {offered: 5, rows: []}
+db discoveries.load "<HostRanníKos>" "zone.test_meadow"
+db discoveries.load -> []
+db quests.load "<HostRanníKos>" {contractsSince: "2026-12-22"}
+db quests.load -> {active: [], contractsDone: [], done: [], unpaid: []}
+HostRanníKos.1 refused 4011 error.guest_full
+HostRanníKos.1 closed by the server 4002
+
+=== Spravce.1 > gm_command {cmd: "guests", open: false}
+db moderation.staffStatusOf "<account of Spravce>" T+0.5s
+db moderation.staffStatusOf -> {bannedUntil: null, role: "gm"}
+db moderation.appendAudit {actorAccountId: "<account of Spravce>", actorLabel: "gm:Spravce", actorRole: "gm", applied: true, command: "guests", params: {open: false}, result: "ok", source: "game", targetAccountId: null, targetLabel: null} T+0.5s
+db moderation.appendAudit -> {actorAccountId: "<account of Spravce>", actorLabel: "gm:Spravce", actorRole: "gm", applied: true, command: "guests", createdAt: T+0.5s, id: 1, params: {open: false}, result: "ok", source: "game", tar…
+Spravce.1 < gm_guests {kept: 0, max: 1, open: false, perDay: 200, present: 1, today: 0}
+Spravce.1 < gm_result {cmd: "guests", i18nKey: "ui.gm.result.guests", ok: true, params: {open: "no"}}
+
+--- step 10
+db moderation.statuses ["<account of Spravce>", "<account of HostTichýRys>"] T+1s
+db moderation.statuses -> [{accountId: "<account of Spravce>", bannedUntil: null, mute: null, role: "gm"}, {accountId: "<account of HostTichýRys>", bannedUntil: null, mute: null, role: "player"}]
+
+--- step 20
+db moderation.statuses ["<account of Spravce>", "<account of HostTichýRys>"] T+2s
+db moderation.statuses -> [{accountId: "<account of Spravce>", bannedUntil: null, mute: null, role: "gm"}, {accountId: "<account of HostTichýRys>", bannedUntil: null, mute: null, role: "player"}]
+Spravce.1 < server_perf {bots: 0, budgetMs: 100, cpuPct: "-", mobs: 2, players: 2, rssMb: "-", tickMaxMs: 0, tickMs: 0}
+
+--- step 30
+db moderation.statuses ["<account of Spravce>", "<account of HostTichýRys>"] T+3s
+db moderation.statuses -> [{accountId: "<account of Spravce>", bannedUntil: null, mute: null, role: "gm"}, {accountId: "<account of HostTichýRys>", bannedUntil: null, mute: null, role: "player"}]
+
+--- step 40
+HostTichýRys.1 < error {code: 4013, i18nKey: "error.guest_idle"}
+HostTichýRys.1 closed by the server 4000
+db moderation.statuses ["<account of Spravce>"] T+4s
+db moderation.statuses -> [{accountId: "<account of Spravce>", bannedUntil: null, mute: null, role: "gm"}]
+cmd presence.despawn - {characterId: "<HostTichýRys>", reason: "kicked"}
+Spravce.1 < server_perf {bots: 0, budgetMs: 100, cpuPct: "-", mobs: 2, players: 1, rssMb: "-", tickMaxMs: 0, tickMs: 0}
+db characters.saveState {characterId: "<HostTichýRys>", expectedVersion: 1, heading: 0.5, hp: 100, leftWorld: true, level: 1, mp: 50, sp: 0, x: 57, xp: 0, z: 51, zoneId: "zone.test_meadow"}
+db characters.saveState -> {ok: true, version: 2}
+state zone {characterCount: 1, playerCount: 1}
+state - players 4
+view Spravce.1 -players 4
+view HostTichýRys.1 -players 3, -players 4, -mobs 1, -mobs 2
+
+=== HostTichýRys joins
+db moderation.joinProfile "<account of HostTichýRys>" T+4.3s
+db moderation.joinProfile -> {accountId: "<account of HostTichýRys>", bannedUntil: null, blocks: [], kind: "guest", mute: null, role: "player"}
+db characters.findOwned "<account of HostTichýRys>" "<HostTichýRys>"
+db characters.findOwned -> {accountId: "<account of HostTichýRys>", appearance: {}, classId: "class.test_fighter", createdAt: T-1798023600s, heading: 0.5, hp: 100, id: "<HostTichýRys>", karma: 0, lastPlayedAt: T+4s, level: 1, m…
+db inventory.load "<HostTichýRys>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
+db inventory.load -> {currency: 0, items: [{instanceId: "#5", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#6", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#7", itemId: "item.test_…
+db hotbars.load "<HostTichýRys>"
+db hotbars.load -> {offered: 5, rows: []}
+db discoveries.load "<HostTichýRys>" "zone.test_meadow"
+db discoveries.load -> []
+db quests.load "<HostTichýRys>" {contractsSince: "2026-12-22"}
+db quests.load -> {active: [], contractsDone: [], done: [], unpaid: []}
+HostTichýRys.2 refused 4012 error.guest_closed
+HostTichýRys.2 closed by the server 4002
+
+=== Spravce.1 > gm_command {cmd: "guests"}
+db moderation.staffStatusOf "<account of Spravce>" T+4.3s
+db moderation.staffStatusOf -> {bannedUntil: null, role: "gm"}
+db moderation.appendAudit {actorAccountId: "<account of Spravce>", actorLabel: "gm:Spravce", actorRole: "gm", applied: true, command: "guests", params: {}, result: "ok", source: "game", targetAccountId: null, targetLabel: null} T+4.3s
+db moderation.appendAudit -> {actorAccountId: "<account of Spravce>", actorLabel: "gm:Spravce", actorRole: "gm", applied: true, command: "guests", createdAt: T+4.3s, id: 2, params: {}, result: "ok", source: "game", targetAccountI…
+Spravce.1 < gm_guests {kept: 0, max: 1, open: false, perDay: 200, present: 0, today: 0}
+Spravce.1 < gm_result {cmd: "guests", i18nKey: "ui.gm.result.guests", ok: true, params: {open: "no"}}
+
+=== HostRanníKos joins
+db moderation.joinProfile "<account of HostRanníKos>" T+4.9s
+db moderation.joinProfile -> {accountId: "<account of HostRanníKos>", bannedUntil: null, blocks: [], kind: "player", mute: null, role: "player"}
+db characters.findOwned "<account of HostRanníKos>" "<HostRanníKos>"
+db characters.findOwned -> {accountId: "<account of HostRanníKos>", appearance: {}, classId: "class.test_fighter", createdAt: T-1798023600s, heading: 0.5, hp: 100, id: "<HostRanníKos>", karma: 0, lastPlayedAt: null, level: 1, m…
+db inventory.load "<HostRanníKos>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
+db inventory.load -> {currency: 0, items: [{instanceId: "#9", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#10", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#11", itemId: "item.tes…
+db hotbars.load "<HostRanníKos>"
+db hotbars.load -> {offered: 5, rows: []}
+db discoveries.load "<HostRanníKos>" "zone.test_meadow"
+db discoveries.load -> []
+db quests.load "<HostRanníKos>" {contractsSince: "2026-12-22"}
+db quests.load -> {active: [], contractsDone: [], done: [], unpaid: []}
+HostRanníKos.2 < welcome {playerSpeedMps: 5, protocolVersion: 11, runFactor: 1.4, serverVersion: "-", tickRateHz: 10, zone: {depth: 100, id: "zone.test_meadow", nameKey: "zone.test_meadow.name", spawnX: 50, spawnZ: 50, width: 100}}
+cmd presence.spawn - {characterId: "<HostRanníKos>", classId: "class.test_fighter", inventory: {currency: 0, items: [{instanceId: "#9", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#10", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#11", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#12", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}, name: "HostRanníKos", position: {heading: 0.5, x: 58, z: 51}, progress: {level: 1, sp: 0, xp: 0}, vitals: {hp: 100, mp: 50}, zoneId: "zone.test_meadow"}
+
+--- step 50
+db moderation.statuses ["<account of Spravce>"] T+5s
+db moderation.statuses -> [{accountId: "<account of Spravce>", bannedUntil: null, mute: null, role: "gm"}]
+cmd discovery.restore - {entity: 5, landmarks: [], waystones: []}
+cmd quests.restore - {active: [], done: [], doneToday: [], entity: 5, unpaid: []}
+HostRanníKos.2 < self {entityId: 5}
+HostRanníKos.2 < chat_status {mutedUntil: null, role: "player"}
+HostRanníKos.2 < block_list {entries: [], max: 100}
+HostRanníKos.2 < system_msg {i18nKey: "system.welcome"}
+HostRanníKos.2 < travel_state {castMs: 0, cooldownMs: 0, remainingMs: 0, to: null}
+HostRanníKos.2 < hazard_state {hazard: null}
+cmd hazards.shelter - {away: false, entity: 5}
+HostRanníKos.2 < inventory {bagSlots: 20, currency: 0, items: [{instanceId: "#9", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#10", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#11", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#12", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}
+HostRanníKos.2 < vitals {hp: 100, maxHp: 100, maxMp: 50, mp: 50}
+HostRanníKos.2 < progress {level: 1, sp: 0, xp: 0, xpToNext: 100}
+HostRanníKos.2 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 1, matk: 0, maxHp: 100, maxMp: 50, mdef: 0, patk: 19, pdef: 13}
+HostRanníKos.2 < run_state {locked: false, run: false}
+HostRanníKos.2 < sit_state {regenFactor: 3, sitting: false}
+HostRanníKos.2 < hotbar {slots: [{id: "skill.test_strike", type: "skill"}, {id: "skill.test_guard", type: "skill"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]}
+HostRanníKos.2 < skills {known: ["skill.test_strike", "skill.test_guard", "skill.test_bolt", "skill.test_slow"]}
+HostRanníKos.2 < cooldowns {entries: [], gcdMs: 0, gcdTotalMs: 0}
+HostRanníKos.2 < effects {entity: 5, list: [], moveFactor: 1}
+state + players 5 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 5, level: 1, moving: false, name: "HostRanníKos", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", worn: "", x: 58.001, z: 51.001}
+state zone {characterCount: 2, playerCount: 2}
+view Spravce.1 +players 5
+view HostRanníKos.2 +players 3, +players 5, +mobs 1, +mobs 2
+
+--- step 51
+HostRanníKos.2 < discoveries {landmarks: [], waystones: ["home"]}
+HostRanníKos.2 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12-23", done: [], doneToday: [], resetInS: 57595}
+
+=== HostRanníKos.2 > chat {channel: "zone", text: "Už smím?"}
+HostRanníKos.2 < chat_rejected {i18nKey: "chat.rejected.guest", reason: "guest"}
+
+=== stored
+HostTichýRys {hp: 100, level: 1, mp: 50, sp: 0, version: 2, x: 57, xp: 0, z: 51}
+HostTichýRys has 0 gold, revision 1, bag:0 item.test_draught 1, bag:1 item.test_axe 1, equip:right_hand item.test_club 1, equip:left_hand item.test_buckler 1
+HostRanníKos {hp: 100, level: 1, mp: 50, sp: 0, version: 1, x: 58, xp: 0, z: 51}
+HostRanníKos has 0 gold, revision 1, bag:0 item.test_draught 1, bag:1 item.test_axe 1, equip:right_hand item.test_club 1, equip:left_hand item.test_buckler 1
+Spravce {hp: 100, level: 1, mp: 50, sp: 0, version: 1, x: 50, xp: 0, z: 50}
+Spravce has 0 gold, revision 1, bag:0 item.test_draught 1, bag:1 item.test_axe 1, equip:right_hand item.test_club 1, equip:left_hand item.test_buckler 1
+
+=== counters
+ronnage_ai_tick_duration_ms {zone: "zone.test_meadow"} 54
+ronnage_aoi_cells {zone: "zone.test_meadow"} 3
+ronnage_aoi_events_total {kind: "entered"} 13
+ronnage_bots_mode {mode: "off"} 1
+ronnage_ccu {} 2
+ronnage_character_saves_total {result: "ok", trigger: "leave"} 1
+ronnage_chat_messages_total {channel: "zone"} 1
+ronnage_chat_rejected_total {reason: "guest"} 3
+ronnage_entities_per_zone {zone: "zone.test_meadow"} 4
+ronnage_event_mobs_alive {zone: "zone.test_meadow"} 0
+ronnage_gm_commands_total {cmd: "guests", result: "ok"} 2
+ronnage_guest_refused_total {reason: "closed"} 1
+ronnage_guest_refused_total {reason: "full"} 1
+ronnage_guest_refused_total {reason: "idle"} 1
+ronnage_loot_on_ground {zone: "zone.test_meadow"} 0
+ronnage_mobs_alive {zone: "zone.test_meadow"} 2
+ronnage_mobs_dormant {zone: "zone.test_meadow"} 0
+ronnage_moderation_kicks_total {reason: "kick"} 1
+ronnage_moderation_polls_total {result: "ok"} 5
+ronnage_msgs_in_total {} 7
+ronnage_path_search_tick_ms {zone: "zone.test_meadow"} 54
+ronnage_player_reports_total {result: "guest"} 1
+ronnage_tick_duration_ms {zone: "zone.test_meadow"} 54
+ronnage_xp_boost_factor {zone: "zone.test_meadow"} 1
+ronnage_zone_joins_total {result: "ok"} 5

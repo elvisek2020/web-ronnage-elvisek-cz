@@ -20,6 +20,7 @@ import {
   ADMIN_LIMITS,
   ADMIN_QUIET_GM_COMMANDS,
   BOTS_QUIET_GM_COMMANDS,
+  GUESTS_QUIET_GM_COMMANDS,
   STAFF_MAP_QUIET_GM_COMMANDS,
   CHAT_LIMITS,
   ChatTextSchema,
@@ -107,6 +108,7 @@ function toWhoEntry(value: unknown): GmWhoEntry | null {
     mutedUntil: mutedUntil,
     dead,
     ...(value.bot === true ? { bot: true } : {}), // M4.19
+    ...(value.guest === true ? { guest: true } : {}), // G1
   };
 }
 
@@ -381,11 +383,12 @@ export function isQuietCommand(cmd: string): boolean {
   return QUIET_COMMANDS.has(cmd);
 }
 
-/** M4.19 with the read-only commands of the tab „Boti“, and the players on the atlas of staff. */
+/** M4.19 with the read-only commands of the tab „Boti“, the players on the atlas of staff, and the door for guests (G1). */
 const QUIET_COMMANDS: ReadonlySet<string> = new Set([
   ...ADMIN_QUIET_GM_COMMANDS,
   ...BOTS_QUIET_GM_COMMANDS,
   ...STAFF_MAP_QUIET_GM_COMMANDS,
+  ...GUESTS_QUIET_GM_COMMANDS,
 ]);
 
 /**

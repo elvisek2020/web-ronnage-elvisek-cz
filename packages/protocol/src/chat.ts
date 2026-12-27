@@ -53,6 +53,11 @@ import {
   STAFF_MAP_GM_SUCCESS_KEYS,
 } from './staff-map';
 import {
+  GUESTS_GM_COMMAND_NAMES,
+  GUESTS_GM_COMMAND_SCHEMAS,
+  GUESTS_GM_SUCCESS_KEYS,
+} from './gm-guests';
+import {
   GM_TRAVEL_COMMAND_NAMES,
   GM_TRAVEL_COMMAND_SCHEMAS,
   GM_TRAVEL_REJECT_REASONS,
@@ -236,6 +241,7 @@ export const ADMIN_TOOLS_GM_COMMAND_SCHEMAS = adminToolsGmCommandSchemas({
  *   `gm_bots_reports`.
  * - `map_watch` (ADR 0062, staff-map.ts): everybody of the zone on the atlas of staff → `gm_map`.
  * - `travel` (M4.17, docs/milestones/M4.17.md §M4, gm-travel.ts): the own character jumps to any waystone.
+ * - `guests` (G1, gm-guests.ts): the door for guests → `gm_guests`.
  */
 export const GM_COMMAND_NAMES = [
   'kick',
@@ -249,6 +255,8 @@ export const GM_COMMAND_NAMES = [
   ...BOTS_GM_COMMAND_NAMES,
   // Players on the atlas of staff (staff-map.ts).
   ...STAFF_MAP_GM_COMMAND_NAMES,
+  // G1: the door for guests (gm-guests.ts).
+  ...GUESTS_GM_COMMAND_NAMES,
   // R3: staff lends itself an answer (branches.ts).
   ...ANSWER_GM_COMMAND_NAMES,
   // M5.1 (events.ts).
@@ -302,6 +310,8 @@ export const GmCommandSchema = z.discriminatedUnion('cmd', [
   // M4.19 bots (bots.ts).
   ...BOTS_GM_COMMAND_SCHEMAS,
   ...STAFF_MAP_GM_COMMAND_SCHEMAS,
+  // G1: the door for guests (gm-guests.ts).
+  ...GUESTS_GM_COMMAND_SCHEMAS,
   // R3: staff lends itself an answer (branches.ts).
   ...ANSWER_GM_COMMAND_SCHEMAS,
   // M5.1: `/gm event start|stop|xp` (events.ts).
@@ -382,6 +392,8 @@ export interface ChatMessage {
  * - `self`: whisper to oneself
  * - `you_blocked`: whisper to a character whose account the sender blocked
  * - `invalid`: no spawned character (race at join/leave)
+ * - `guest` (G1): the sender plays as a guest or under a given name; also a whisper to somebody like that, then `i18nKey` is
+ *   `CHAT_GUEST_WHISPER_KEY` with `params.name`
  */
 export const CHAT_REJECT_REASONS = {
   muted: { i18nKey: 'chat.rejected.muted' },
@@ -393,8 +405,12 @@ export const CHAT_REJECT_REASONS = {
   self: { i18nKey: 'chat.rejected.self' },
   you_blocked: { i18nKey: 'chat.rejected.you_blocked' },
   invalid: { i18nKey: 'error.invalid_message' },
+  guest: { i18nKey: 'chat.rejected.guest' },
 } as const satisfies Record<string, { i18nKey: string }>;
 export type ChatRejectReason = keyof typeof CHAT_REJECT_REASONS;
+
+/** G1: `chat_rejected {reason: 'guest'}` of a whisper whose target is the one who cannot write (`params.name`). */
+export const CHAT_GUEST_WHISPER_KEY = 'ui.guest.whisper';
 
 /** A `chat` of this client was refused (sender only). Params are for the i18n message. */
 export interface ChatRejectedMessage {
@@ -471,6 +487,8 @@ export const GM_SUCCESS_KEYS = {
   // M4.19 bots (bots.ts).
   ...BOTS_GM_SUCCESS_KEYS,
   ...STAFF_MAP_GM_SUCCESS_KEYS,
+  // G1: the door for guests (gm-guests.ts).
+  ...GUESTS_GM_SUCCESS_KEYS,
   // R3: staff lends itself an answer (branches.ts).
   ...ANSWER_GM_SUCCESS_KEYS,
   // M5.1 (events.ts).
@@ -520,6 +538,7 @@ export type SocialAction = (typeof SOCIAL_ACTIONS)[number];
  * - `already`: block of an account that is already blocked
  * - `error`: database failure
  * - `bot` (M4.19): block or report of a bot of the server: nothing to block, nobody to report (`name`)
+ * - `guest` (G1): a guest, or somebody with a given name, cannot report
  */
 export const SOCIAL_REJECT_REASONS = {
   not_found: { i18nKey: 'ui.moderation.result.not_found' },
@@ -529,6 +548,7 @@ export const SOCIAL_REJECT_REASONS = {
   already: { i18nKey: 'ui.moderation.result.already' },
   error: { i18nKey: 'error.server_error' },
   bot: { i18nKey: 'ui.moderation.result.bot' },
+  guest: { i18nKey: 'ui.moderation.result.guest' },
 } as const satisfies Record<string, { i18nKey: string }>;
 export type SocialRejectReason = keyof typeof SOCIAL_REJECT_REASONS;
 

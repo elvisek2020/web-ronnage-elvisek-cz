@@ -40,6 +40,8 @@ export interface FameWindowOptions {
   classColor: (classId: string) => string | undefined;
   /** The × of the window. */
   close: () => void;
+  /** G1: a guest is not in it: the window says so and asks nobody. */
+  guest?: boolean;
 }
 
 export interface FameWindow {
@@ -173,6 +175,11 @@ export function createFameWindow(options: FameWindowOptions): FameWindow {
   async function ask(): Promise<void> {
     const mine = (request += 1);
     answer = null;
+    if (options.guest) {
+      setKids(message, leaf(), h('p', '', {}, t('ui.guest.fame')));
+      show(board);
+      return;
+    }
     setKids(message, leaf(), h('p', '', {}, t('ui.fame.loading')));
     show(board);
     try {

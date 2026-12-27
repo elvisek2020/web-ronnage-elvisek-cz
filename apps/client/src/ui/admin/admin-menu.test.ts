@@ -56,7 +56,7 @@ function detailOf(n: number, status = 'new') {
   };
 }
 
-function who(players: { name: string; role?: string; mutedUntil?: number | null }[]) {
+function who(players: { name: string; role?: string; mutedUntil?: number | null; guest?: true }[]) {
   return {
     zoneId: 'zone.test',
     total: players.length,
@@ -70,6 +70,7 @@ function who(players: { name: string; role?: string; mutedUntil?: number | null 
       role: p.role ?? 'player',
       mutedUntil: p.mutedUntil ?? null,
       dead: false,
+      ...(p.guest ? { guest: true } : {}),
     })),
   };
 }
@@ -194,13 +195,61 @@ describe('admin panel structure (M4.12 §7.1, §7.2)', () => {
   it('opens with who and the first page of new bug reports; the badge shows the new count', () => {
     const { sent, emit, panel, flush } = setup();
     flush();
-    expect(sent).toEqual([{ cmd: 'who' }, { cmd: 'bug_reports_list', status: 'new', limit: 25 }]);
+    expect(sent).toEqual([
+      { cmd: 'who' },
+      { cmd: 'bug_reports_list', status: 'new', limit: 25 },
+      { cmd: 'guests' },
+    ]);
     const badge = find(panel(), byTestId('admin-bugs-badge'));
     expect(badge.hidden).toBe(true);
     emit('gm_bug_reports', { status: 'new', before: null, reports: [], hasMore: false, counts });
     expect(badge.hidden).toBe(false);
     expect(badge.textContent).toBe('3');
     expect(badge.getAttribute('aria-label')).toBe('ui.admin.bugs.tab_badge{"count":3}');
+  });
+});
+
+describe('the card „Hosté“ of the players tab (G1)', () => {
+  const guests = { open: true, present: 2, max: 20, today: 3, perDay: 200, kept: 41 };
+
+  it('is there once the server answered, shows its state and asks for the other one', () => {
+    const { panel, sent, emit, flush } = setup();
+    const card = () => find(panel(), byTestId('admin-guests'));
+    const door = () => find(panel(), byTestId('admin-guests-open'));
+    const section = () => findAll(panel(), byClass('admin__card'))[0];
+    expect(section()?.hidden).toBe(true);
+    emit('gm_guests', guests);
+    expect(section()?.hidden).toBe(false);
+    const { open: _open, ...counts } = guests;
+    expect(card().textContent).toBe(`ui.admin.guests.count${JSON.stringify(counts)}`);
+    expect(door().getAttribute('aria-checked')).toBe('true');
+    flush();
+    sent.length = 0;
+    door().click();
+    flush();
+    expect(sent).toEqual([{ cmd: 'guests', open: false }]);
+    // It never flips by itself, and nonsense changes nothing.
+    expect(door().getAttribute('aria-checked')).toBe('true');
+    for (const wrong of [null, { ...guests, open: 1 }, { ...guests, kept: -1 }]) {
+      emit('gm_guests', wrong);
+    }
+    expect(door().getAttribute('aria-checked')).toBe('true');
+    emit('gm_guests', { ...guests, open: false });
+    emit('gm_result', { cmd: 'guests', ok: true, params: { open: 'no' } });
+    expect(door().getAttribute('aria-checked')).toBe('false');
+    // The card says it, no line of the header does.
+    expect(find(panel(), byTestId('admin-result')).textContent).toBe('');
+  });
+
+  it('a server without guests says so and has no switch', () => {
+    const { panel, emit } = setup();
+    emit('gm_guests', { ...guests, max: 0 });
+    const section = findAll(panel(), byClass('admin__card'))[0] as FakeElement;
+    const [head, ...rest] = section.children.filter((node) => !node.hidden);
+    expect(head?.children.filter((node) => !node.hidden).map(text)).toEqual([
+      'ui.admin.guests.title',
+    ]);
+    expect(rest.map(text)).toEqual(['ui.admin.guests.off']);
   });
 });
 
@@ -316,6 +365,36 @@ describe('players tab (M4.12 §7.3)', () => {
     expect(find(panel(), byTestId('admin-result')).textContent).toBe(
       'ui.gm.result.banned{"name":"Kvido","days":7}',
     );
+  });
+
+  it('G1: for a guest the dialogs say that a ban is final, from the row and from the card', () => {
+    const { emit, panel, top, flush } = setup();
+    emit('gm_who', who([{ name: 'HostTichýRys', guest: true }, { name: 'Kvido' }]));
+    flush();
+    const banOf = (name: string) => {
+      const row = find(panel(), byAttr('data-name', name));
+      find(row, byAttr('data-action', 'sanctions')).click();
+      const chooser = text(top());
+      find(top(), byAttr('data-action', 'ban')).click();
+      return [chooser, text(top())].map((words) => words.includes('ui.admin.guests.ban'));
+    };
+    expect(banOf('HostTichýRys')).toEqual([true, true]);
+    expect(text(top())).not.toContain('ui.admin.ban.text');
+    expect(banOf('Kvido')).toEqual([false, false]);
+    expect(text(top())).toContain('ui.admin.ban.text');
+
+    const player = {
+      ...{ name: 'HostTichýRys', level: 1, classId: 'class.warden', accountRef: '5c1e9a00' },
+      ...{ role: 'player', online: false, own: false, bannedUntil: 0, mutedUntil: null },
+      ...{ sanctions: [], guest: true },
+    };
+    find(panel(), byTestId('admin-lookup-name')).value = player.name;
+    buttonByText(panel(), 'ui.admin.lookup.search').click();
+    flush();
+    emit('gm_player', player);
+    const card = find(panel(), byTestId('admin-lookup'));
+    find(card, byAttr('data-action', 'unban')).click();
+    expect(text(top())).toContain('ui.admin.guests.unban');
   });
 
   it('mute dialog preselects the first preset; permanent ban via „Natrvalo“ needs the acknowledgement', () => {
@@ -456,6 +535,9 @@ describe('a reused character name (M4.11)', () => {
       sanctions: [],
       otherAccounts: ['aabbccdd'],
     };
+    find(panel(), byTestId('admin-lookup-name')).value = player.name;
+    buttonByText(panel(), 'ui.admin.lookup.search').click();
+    flush();
     emit('gm_player', player);
     const card = find(panel(), byTestId('admin-lookup'));
     expect(text(find(card, byTestId('admin-lookup-reused')))).toContain('ui.admin.lookup.reused');
@@ -845,6 +927,7 @@ describe('round 4 fixes (M4.12 §18)', () => {
     expect(sent).toEqual([
       { cmd: 'who' },
       { cmd: 'bug_reports_list', status: 'new', limit: 25 },
+      { cmd: 'guests' },
       { cmd: 'announce_history' },
     ]);
     // Read-only history shows „Načítám…“ (never „Odesílám…“) until its answer.

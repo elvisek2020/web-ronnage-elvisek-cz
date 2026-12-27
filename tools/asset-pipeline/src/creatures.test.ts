@@ -32,7 +32,7 @@ describe('creatures.yaml', () => {
     for (const [id, { file, group, process }] of clips) {
       expect(group, id).toBe('lazy');
       expect(file).toBe(`audio/creatures/${id.slice('asset.mob_'.length)}.m4a`);
-      // Not louder than the ordinary hit: sfx/hit_1.ogg has -19.4 LUFS and the volume of the voices is lower.
+      // Not louder than the ordinary hit: sfx/hit_1.m4a has -19.4 LUFS and the volume of the voices is lower.
       expect(process, id).toMatchObject({ type: 'sound', lean: true, lufs: -20, peak_db: -1.5 });
     }
   });

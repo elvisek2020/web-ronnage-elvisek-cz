@@ -58,6 +58,8 @@ export interface ActionEmailTexts {
   readonly preheader: string;
   readonly heading: string;
   readonly intro: string;
+  /** One more paragraph under the intro (G1: whose account the link confirms). */
+  readonly note?: string;
   readonly button: string;
   readonly linkHint: string;
   /** Text-part variant of `linkHint` (the plain-text part has no button). */
@@ -97,13 +99,14 @@ export function isHttpLink(link: string): boolean {
   return /^https?:\/\//.test(link);
 }
 
-/** The text/plain part: heading, intro, link hint + link line, expiry, ignore, signature, footer. */
+/** The text/plain part: heading, intro, note, link hint + link line, expiry, ignore, signature, footer. */
 export function renderActionText(texts: ActionEmailTexts, link: string): string {
   return [
     texts.heading,
     '',
     texts.intro,
     '',
+    ...(texts.note ? [texts.note, ''] : []),
     texts.textLinkHint,
     link,
     '',
@@ -148,7 +151,7 @@ export function renderActionHtml(texts: ActionEmailTexts, link: string): string 
 <tr>
 <td style="padding:32px 32px 8px 32px;">
 <h1 style="margin:0 0 16px 0;font-family:${s.font};font-size:24px;line-height:32px;font-weight:700;color:${s.text};">${escapeHtml(texts.heading)}</h1>
-${paragraph(texts.intro, bodyText)}
+${[texts.intro, ...(texts.note ? [texts.note] : [])].map((text) => paragraph(text, bodyText)).join('\n')}
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;">
 <tr>
 <td align="center" bgcolor="${s.accent}" style="border-radius:6px;background-color:${s.accent};">

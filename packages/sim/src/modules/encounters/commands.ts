@@ -52,7 +52,7 @@ function begin(ctx: SimContext, fighter: EntityId, encounter: Encounter): boolea
   world.add(mob, Private, { characterIds: [characterId] });
   letGoOf(world, mob);
   if (stands) world.add(mob, Planted, { by: ENCOUNTERS_MODULE_ID });
-  joinFaction(world, mob, null);
+  joinFaction(world, mob, null, { rising: true });
   const now = clock.nowMs;
   const preludeEndsMs = now + prelude_s * 1000;
   world.add(mob, EncounterRun, {
@@ -139,6 +139,8 @@ export const awayCommand: CommandHandler<EncounterAwayPayload> = {
       standBack(ctx, mob, run.fighter);
     } else if (run.awaySinceMs !== null) {
       const goneMs = clock.nowMs - run.awaySinceMs;
+      // `standBack` made him one who fights nobody; the rest of the prelude is still to come.
+      if (run.awaySinceMs < run.preludeEndsMs) joinFaction(world, mob, null, { rising: true });
       writeRun(world, mob, {
         awaySinceMs: null,
         preludeEndsMs: run.preludeEndsMs + goneMs,

@@ -252,8 +252,9 @@ export function requestMutation(
   if (draft.answer !== undefined) mutation.answer = draft.answer;
   if (draft.buckle) mutation.buckle = { ...draft.buckle };
   if (draft.chest) {
-    const { action, before } = draft.chest;
-    mutation.chest = { action, before: { ...before, items: before.items.map((i) => ({ ...i })) } };
+    const { action, before, rows } = draft.chest;
+    const items = before.items.map((i) => ({ ...i }));
+    mutation.chest = { action, before: { ...before, items }, rows };
   }
   world.add(entity, PendingMutation, { mutationId });
   state.pending.set(mutationId, mutation);

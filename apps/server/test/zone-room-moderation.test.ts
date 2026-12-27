@@ -107,6 +107,7 @@ describe('authenticateZoneJoin moderation profile', () => {
         saveState: () => Promise.resolve({ ok: false, reason: 'not_found' }),
         firstCharacterIdOfAccount: () => Promise.resolve(null),
         softDelete: () => Promise.resolve({ ok: false, reason: 'not_found' }),
+        chooseName: () => Promise.resolve({ ok: false, reason: 'not_found' }),
       },
       emailGate: {
         status: () => {

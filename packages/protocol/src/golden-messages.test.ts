@@ -46,6 +46,7 @@ const SERVER_MESSAGES: Record<ServerMessageType, true> = {
   gm_bots_reports: true,
   gm_bug_report: true,
   gm_bug_reports: true,
+  gm_guests: true,
   gm_maintenance_history: true,
   gm_map: true,
   gm_player: true,

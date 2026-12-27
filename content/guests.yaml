@@ -1,0 +1,99 @@
+# G1 playing as a guest (ADR 0098, docs/milestones/G1.md): optional bundle part `guests`, only the server reads it. Without this file nobody
+# plays as a guest. How many are in the world at once and how many may come in a day says the environment (GUESTS_MAX, GUESTS_PER_DAY).
+names:
+  # A guest is called Host + adjective + noun („HostTichýRys“). 40 × 40 = 1 600 names.
+  # Words are only ever ADDED at the end, never changed, moved or taken out: a character whose name is on this list cannot write, and whoever
+  # got a word that is gone would suddenly talk under it. At most 7 letters for an adjective and 5 for a noun (16 altogether), all masculine,
+  # all from nature. content:check tries every combination: rules of players' names, bad words, look-alikes, names of the bots.
+  prefix: Host
+  adjectives:
+    - Tichý
+    - Ranní
+    - Rudý
+    - Modrý
+    - Zlatý
+    - Šedý
+    - Zelený
+    - Zimní
+    - Jarní
+    - Lesní
+    - Horský
+    - Polní
+    - Luční
+    - Říční
+    - Noční
+    - Večerní
+    - Mlžný
+    - Sněžný
+    - Mrazivý
+    - Větrný
+    - Slunný
+    - Stinný
+    - Rosný
+    - Jasný
+    - Jiskrný
+    - Bystrý
+    - Klidný
+    - Plachý
+    - Hbitý
+    - Smělý
+    - Bdělý
+    - Veselý
+    - Hravý
+    - Rychlý
+    - Toulavý
+    - Dávný
+    - Skalní
+    - Pestrý
+    - Lipový
+    - Medový
+  nouns:
+    - Rys
+    - Kos
+    - Dub
+    - Buk
+    - Javor
+    - Jasan
+    - Smrk
+    - Habr
+    - Topol
+    - Klen
+    - Jelen
+    - Daněk
+    - Zajíc
+    - Ježek
+    - Bobr
+    - Krtek
+    - Zubr
+    - Sysel
+    - Svišť
+    - Čáp
+    - Sokol
+    - Orel
+    - Výr
+    - Sýček
+    - Datel
+    - Drozd
+    - Holub
+    - Čížek
+    - Racek
+    - Kulík
+    - Kapr
+    - Okoun
+    - Losos
+    - Rak
+    - Mlok
+    - Čolek
+    - Motýl
+    - Potok
+    - Vítr
+    - Oblak
+
+# Guests the database keeps (whoever registers is no guest any more).
+kept_max: 1000
+# 15 minutes on one spot and the place in the world goes to somebody else.
+idle_s: 900
+# Who never got past level 1 is forgotten after 3 days, the others 30 days after they opened the game last.
+novice_keep_days: 3
+# Free rows of the ledger for clothes, buyback and chests together: 240 at once, then one every 10 s.
+ledger: { burst: 240, per_s: 0.1 }

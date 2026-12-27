@@ -804,52 +804,52 @@ assets:
     notes: '60 s loop (200–260 s), mono, AAC 64 kb/s'
     process: { type: existing, sources: ['park_ambience_river.wav'] }
   asset.ambient_birds:
-    file: audio/ambient/birds.ogg
+    file: audio/ambient/birds.m4a
     kind: audio
     pack: isaiah658_ambient_birds
     group: lazy
     max_bytes: 600000
-    notes: 'unchanged'
+    notes: 'OGG → AAC (Safari)'
     process: { type: existing, sources: ['birds-isaiah658_0.ogg'] }
   asset.sfx_hit_1:
-    file: audio/sfx/hit_1.ogg
+    file: audio/sfx/hit_1.m4a
     kind: audio
     pack: starninjas_impact_blocks
     group: lazy
     max_bytes: 20000
-    notes: 'unchanged'
+    notes: 'OGG → AAC (Safari)'
     process: { type: existing, sources: ['impact.1.ogg'] }
   asset.sfx_hit_2:
-    file: audio/sfx/hit_2.ogg
+    file: audio/sfx/hit_2.m4a
     kind: audio
     pack: starninjas_impact_blocks
     group: lazy
     max_bytes: 20000
-    notes: 'unchanged'
+    notes: 'OGG → AAC (Safari)'
     process: { type: existing, sources: ['impact.3.ogg'] }
   asset.sfx_hit_3:
-    file: audio/sfx/hit_3.ogg
+    file: audio/sfx/hit_3.m4a
     kind: audio
     pack: starninjas_impact_blocks
     group: lazy
     max_bytes: 22000
-    notes: 'unchanged'
+    notes: 'OGG → AAC (Safari)'
     process: { type: existing, sources: ['impact.5.ogg'] }
   asset.sfx_crit:
-    file: audio/sfx/crit.ogg
+    file: audio/sfx/crit.m4a
     kind: audio
     pack: rubberduck_rpg_sfx
     group: lazy
     max_bytes: 22000
-    notes: 'unchanged'
+    notes: 'OGG → AAC (Safari)'
     process: { type: existing, sources: ['blade_02.ogg'] }
   asset.sfx_death:
-    file: audio/sfx/death.ogg
+    file: audio/sfx/death.m4a
     kind: audio
     pack: rubberduck_rpg_sfx
     group: lazy
     max_bytes: 20000
-    notes: 'unchanged'
+    notes: 'OGG → AAC (Safari)'
     process: { type: existing, sources: ['creature_die_01.ogg'] }
   asset.sfx_miss_1:
     file: audio/sfx/miss_1.m4a
@@ -868,44 +868,44 @@ assets:
     notes: 'WAV → AAC'
     process: { type: existing, sources: ['RPG Sound Pack/battle/swing2.wav'] }
   asset.sfx_level_up:
-    file: audio/sfx/level_up.ogg
+    file: audio/sfx/level_up.m4a
     kind: audio
     pack: kenney_music_jingles
     group: lazy
     max_bytes: 14000
-    notes: 'unchanged'
+    notes: 'OGG → AAC (Safari)'
     process: { type: existing, sources: ['Audio/Pizzicato jingles/jingles_PIZZI00.ogg'] }
   asset.ui_click:
-    file: audio/ui/click.ogg
+    file: audio/ui/click.m4a
     kind: audio
     pack: kenney_interface_sounds
     group: lazy
     max_bytes: 6000
-    notes: 'unchanged'
+    notes: 'OGG → AAC (Safari)'
     process: { type: existing, sources: ['Audio/click_002.ogg'] }
   asset.ui_hover:
-    file: audio/ui/hover.ogg
+    file: audio/ui/hover.m4a
     kind: audio
     pack: kenney_interface_sounds
     group: lazy
     max_bytes: 6000
-    notes: 'unchanged'
+    notes: 'OGG → AAC (Safari)'
     process: { type: existing, sources: ['Audio/tick_001.ogg'] }
   asset.ui_menu_open:
-    file: audio/ui/menu_open.ogg
+    file: audio/ui/menu_open.m4a
     kind: audio
     pack: kenney_interface_sounds
     group: lazy
     max_bytes: 12000
-    notes: 'unchanged'
+    notes: 'OGG → AAC (Safari)'
     process: { type: existing, sources: ['Audio/open_001.ogg'] }
   asset.ui_menu_close:
-    file: audio/ui/menu_close.ogg
+    file: audio/ui/menu_close.m4a
     kind: audio
     pack: kenney_interface_sounds
     group: lazy
     max_bytes: 12000
-    notes: 'unchanged'
+    notes: 'OGG → AAC (Safari)'
     process: { type: existing, sources: ['Audio/close_001.ogg'] }
 
   # --- Fonts (OFL-1.1, group lobby): Latin + Czech subsets, licence text shipped alongside ------

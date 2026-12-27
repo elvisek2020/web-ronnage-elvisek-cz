@@ -1,5 +1,5 @@
 /**
- * Usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|bots|fame|settings|delete|admin|world|shop|chest|quest|town|wilds|ashfolk|chain|summit|answers|tide|shoals|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url http://127.0.0.1:8080]]
+ * Usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|bots|fame|settings|guest|delete|admin|world|shop|chest|quest|town|wilds|ashfolk|chain|summit|answers|tide|shoals|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url http://127.0.0.1:8080]]
  * Scenarios: `m1` (default, gameplay acceptance of M1; M4.9 step 3b: account A fills its three
  * character slots, the fourth is refused with 409 `character_limit_reached`, joins with the second
  * character), `m2` (movement, AOI, persistence),
@@ -29,7 +29,9 @@
  * test on, the gathered bots are in sight, the report has every step, stop is at once; about 6 minutes, needs
  * the moderation CLI and the compose profile `bots`, in no list), `fame` (M4.19 hall of fame: refusals, order and ranks, the walk to a totem,
  * a fresh character with the next numbers; about a minute), `settings` (M4.16 settings in the account: two
- * devices, newest change, older format, merged fog, foreign and deleted character, limits), `delete` (M4.11 character deletion on two fresh accounts: typed-name
+ * devices, newest change, older format, merged fog, foreign and deleted character, limits), `guest` (G1: „Hrát jako host“ without an
+ * e-mail, silent in the chat, the same key twice, an account through the mail sink, the own name, the same things after all of it; needs
+ * guests on the server), `delete` (M4.11 character deletion on two fresh accounts: typed-name
  * confirmation 400, foreign/unknown/malformed id 404, no token 401, in the zone 409
  * `character_online`, 204, name reuse, the limit counts live characters, join with the deleted id
  * 4005, empty list after deleting all), `admin` (M4.10 admin menu commands: player `who` refused, GM `who`
@@ -63,7 +65,7 @@
  * cancel before the time, close at the time with the per-second reminders, `closing`, 4010 and the
  * close, join refused with 4010, cancel reopens at the saved position, optional server restart;
  * disconnects everyone, so it runs last), `game` (verify + reset + report + m1 + m2 + m3 + m4 +
- * play + look + nav + steer + chat + rest + loot + skills + events + settings + fame + delete + admin + world +
+ * play + look + nav + steer + chat + rest + loot + skills + events + settings + guest + fame + delete + admin + world +
  * shop + chest + quest + town + wilds + ashfolk + chain + summit + answers + tide + shoals + maintenance),
  * `entrypoint` (nginx container: SPA assets, internal 404s, no CORS, body limit, /verify-email and
  * /reset-password; compose stack only), `shell` (M4.4 client shell: bundle wiring, art/audio slots,
@@ -99,6 +101,7 @@ import { runDelete } from './delete-scenario';
 import { runEntrypoint } from './entrypoint';
 import { runEvents } from './events-scenario';
 import { runFame } from './fame-scenario';
+import { runGuest } from './guest-scenario';
 import { runLook, runLookAssets } from './look';
 import { runLoot } from './loot-scenario';
 import { runM1 } from './m1';
@@ -150,6 +153,8 @@ const SCENARIOS = {
   fame: [runFame],
   /** M4.16: settings that follow the player (GET and PUT /api/settings) on fresh accounts. */
   settings: [runSettings],
+  /** G1: from „Hrát jako host“ to an account and an own name; needs guests on the server and the mail sink. */
+  guest: [runGuest],
   /** M4.11: character deletion (DELETE /api/characters/:id) on fresh accounts. */
   delete: [runDelete],
   /**
@@ -202,6 +207,7 @@ const SCENARIOS = {
     runSkills,
     runEvents,
     runSettings,
+    runGuest,
     runFame,
     runDelete,
     runAdmin,
@@ -249,6 +255,7 @@ const SCENARIOS = {
     runSkills,
     runEvents,
     runSettings,
+    runGuest,
     runFame,
     runDelete,
     runAdmin,
@@ -270,7 +277,7 @@ const SCENARIOS = {
 type ScenarioName = keyof typeof SCENARIOS;
 
 const USAGE =
-  'usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|bots|fame|settings|delete|admin|world|shop|chest|quest|town|wilds|ashfolk|chain|summit|answers|tide|shoals|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url <url>]]  (default http://127.0.0.1:8080)';
+  'usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|bots|fame|settings|guest|delete|admin|world|shop|chest|quest|town|wilds|ashfolk|chain|summit|answers|tide|shoals|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url <url>]]  (default http://127.0.0.1:8080)';
 
 function loadLocalEnv(): void {
   const file = fileURLToPath(new URL('../.env', import.meta.url));

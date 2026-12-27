@@ -30,6 +30,11 @@ export interface VerifyScreenOptions {
    */
   check: () => Promise<boolean>;
   logout: () => void;
+  /**
+   * G1: a guest who asked for an account. Nothing waits for his click, so playing on is the first button and nobody signs him out here;
+   * `change` = another address, which sends another link, so it cools down with the first one.
+   */
+  guest?: { play: () => void; change: () => void };
   /** Wall clock in ms (tests). */
   now?: () => number;
 }
@@ -39,7 +44,7 @@ export interface VerifyScreenOptions {
  * confirmed its address. Offers a new link (with a cooldown), a re-check and logging out.
  */
 export function createVerifyScreen(options: VerifyScreenOptions): Screen {
-  const { t } = options;
+  const { t, guest } = options;
   const now = options.now ?? (() => Date.now());
 
   const notice = el('p', { className: 'panel__message', attrs: { role: 'status' } });
@@ -51,15 +56,25 @@ export function createVerifyScreen(options: VerifyScreenOptions): Screen {
 
   const validity = validityMessage(options.linkTtlS);
   const resendButton = button('', () => void resend(), 'button');
-  const checkButton = button(t('ui.verify.check'), () => void check(), 'button button--primary');
-  checkButton.setAttribute('data-autofocus', '');
-  const logoutButton = button(t('ui.auth.logout'), options.logout, 'button button--ghost');
+  const checkButton = button(
+    t('ui.verify.check'),
+    () => void check(),
+    guest ? 'button verify__check' : 'button button--primary',
+  );
+  const playButton = guest
+    ? button(t('ui.guest.verify_play'), guest.play, 'button button--primary')
+    : null;
+  (playButton ?? checkButton).setAttribute('data-autofocus', '');
+  const lastButton = guest
+    ? button(t('ui.guest.verify_change'), guest.change, 'button')
+    : button(t('ui.auth.logout'), options.logout, 'button button--ghost');
 
   let busy = false;
   let cooling = false;
   const refreshButtons = () => {
     resendButton.disabled = busy || cooling;
     checkButton.disabled = busy;
+    if (guest) lastButton.disabled = busy || cooling;
   };
   const ticker = new CooldownTicker({
     now,
@@ -118,16 +133,26 @@ export function createVerifyScreen(options: VerifyScreenOptions): Screen {
       'div',
       { className: 'panel panel--narrow panel--glass verify' },
       createLogo(t, 'small'),
-      el('h1', { className: 'panel__title', text: t('ui.verify.title') }),
+      el('h1', {
+        className: 'panel__title',
+        text: t(guest ? 'ui.guest.verify_title' : 'ui.verify.title'),
+      }),
       el('p', {
         className: 'verify__sent',
-        text: t('ui.verify.sent_to', { email: options.email }),
+        text: t(guest ? 'ui.guest.verify_text' : 'ui.verify.sent_to', { email: options.email }),
       }),
-      el('p', { text: t('ui.verify.explanation') }),
+      guest ? null : el('p', { text: t('ui.verify.explanation') }),
       el('p', { className: 'panel__muted', text: t(validity.key, validity.params) }),
       el('p', { className: 'panel__muted', text: t('ui.verify.spam_hint') }),
       notice,
-      el('div', { className: 'verify__actions' }, checkButton, resendButton, logoutButton),
+      el(
+        'div',
+        { className: 'verify__actions' },
+        playButton,
+        checkButton,
+        resendButton,
+        lastButton,
+      ),
     ),
   );
   return { element, destroy: () => ticker.stop() };

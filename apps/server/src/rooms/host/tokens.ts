@@ -8,6 +8,7 @@ import type { DiscoveryRepository } from '../../characters/discoveries';
 import type { HotbarRepository } from '../../characters/hotbars';
 import type { QuestRepository } from '../../characters/quests';
 import type { EventRepository } from '../../events/types';
+import type { GuestDoor } from '../../guests/types';
 import type { InventoryRepository } from '../../inventory/types';
 import type { ModerationRepository } from '../../moderation/types';
 import type { QuestXpMarks } from '../quest-xp-marks';
@@ -29,6 +30,9 @@ export const HOTBAR_STORE = serviceToken<HotbarRepository>('store.hotbars');
 /** V1: whether an account belongs to the staff now, read from the database; without it nobody does. */
 export const MODERATION_STORE =
   serviceToken<Pick<ModerationRepository, 'staffStatusOf'>>('store.moderation');
+
+/** G1 (ADR 0098): who plays as a guest (the budget of free ledger rows, `currencyFlow`); without it nobody does. */
+export const GUEST_DOOR = serviceToken<Pick<GuestDoor, 'isGuest'>>('store.guests');
 
 /** Config EVENTS_POLL_INTERVAL_S and EVENTS_SCHEDULE_ENABLED. */
 export const EVENTS_SETTINGS = serviceToken<{

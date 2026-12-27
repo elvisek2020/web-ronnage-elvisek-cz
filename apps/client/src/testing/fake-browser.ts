@@ -650,6 +650,8 @@ interface PageOptions {
   readonly now: Date;
   readonly hooks?: BrowserHooks;
   readonly search?: string;
+  readonly pathname?: string;
+  readonly hash?: string;
   /** What `localStorage` holds from the last visit. */
   readonly stored?: Readonly<Record<string, string>>;
 }
@@ -720,9 +722,9 @@ export function openPage(options: PageOptions): Page {
     navigator: { userAgent: 'trace', maxTouchPoints: 0, language: 'cs' },
     location: {
       origin: 'http://trace.test',
-      pathname: '/',
+      pathname: options.pathname ?? '/',
       search: options.search ?? '',
-      hash: '',
+      hash: options.hash ?? '',
     },
     history: { replaceState: () => undefined },
     innerWidth: VIEW.width,

@@ -139,6 +139,19 @@ export class FakeCharacters implements CharacterRepository {
     return Promise.resolve(first?.id ?? null);
   }
 
+  /** G1: likewise. */
+  chooseName: CharacterRepository['chooseName'] = (accountId, characterId, { name }, decide) => {
+    const record = this.records.get(characterId);
+    if (!record || record.accountId !== accountId || this.deleted.has(characterId)) {
+      return Promise.resolve({ ok: false, reason: 'not_found' });
+    }
+    const decision = decide(record);
+    if (decision !== 'ok') return Promise.resolve({ ok: false, reason: decision });
+    const character = { ...record, name };
+    this.records.set(characterId, character);
+    return Promise.resolve({ ok: true, character });
+  };
+
   /** M4.11: synchronous like the locked DB transaction. */
   softDelete(
     accountId: string,

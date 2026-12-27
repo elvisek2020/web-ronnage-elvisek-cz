@@ -26,6 +26,8 @@ services:
       # Relaxed HTTP API limits for local E2E runs and `pnpm loadtest` (50 bot accounts from one
       # IP); the base file and production keep 1.
       HTTP_RATE_LIMIT_SCALE: ${HTTP_RATE_LIMIT_SCALE:-20}
+      # E2E runs start guests again and again (G1).
+      GUESTS_PER_DAY: ${GUESTS_PER_DAY:-5000}
       # Verification e-mails go to the dev mail sink (plain SMTP inside ronnage_dev_mail), never
       # to a real relay, whatever .env says. Links point at the local entrypoint.
       PUBLIC_BASE_URL: http://127.0.0.1:${CLIENT_DEV_PORT:-8080}

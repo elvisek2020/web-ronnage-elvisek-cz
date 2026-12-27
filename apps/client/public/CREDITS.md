@@ -27,7 +27,7 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Licence: CC0-1.0 („CC0“)
 - Staženo: 2026-12-21, důkaz: `content/licenses/isaiah658-ambient-birds.txt`
 - Soubory:
-  - `audio/ambient/birds.ogg` (zvuk) – unchanged
+  - `audio/ambient/birds.m4a` (zvuk) – OGG → AAC (Safari)
 
 ### KayKit - Character Pack: Adventurers – Kay Lousberg
 
@@ -53,10 +53,10 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Licence: CC0-1.0 („Creative Commons CC0“)
 - Staženo: 2026-12-21, důkaz: `content/licenses/kenney-interface-sounds.txt`
 - Soubory:
-  - `audio/ui/click.ogg` (zvuk) – unchanged
-  - `audio/ui/hover.ogg` (zvuk) – unchanged
-  - `audio/ui/menu_close.ogg` (zvuk) – unchanged
-  - `audio/ui/menu_open.ogg` (zvuk) – unchanged
+  - `audio/ui/click.m4a` (zvuk) – OGG → AAC (Safari)
+  - `audio/ui/hover.m4a` (zvuk) – OGG → AAC (Safari)
+  - `audio/ui/menu_close.m4a` (zvuk) – OGG → AAC (Safari)
+  - `audio/ui/menu_open.m4a` (zvuk) – OGG → AAC (Safari)
   - `audio/ui/quest_progress.m4a` (zvuk) – with a short room, OGG → AAC (Safari)
 
 ### Music Jingles – Kenney
@@ -65,7 +65,7 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Licence: CC0-1.0 („Creative Commons CC0“)
 - Staženo: 2026-12-21, důkaz: `content/licenses/kenney-music-jingles.txt`
 - Soubory:
-  - `audio/sfx/level_up.ogg` (zvuk) – unchanged
+  - `audio/sfx/level_up.m4a` (zvuk) – OGG → AAC (Safari)
   - `audio/ui/quest_accept.m4a` (zvuk) – with a short room, OGG → AAC (Safari)
   - `audio/ui/quest_chapter.m4a` (zvuk) – the same melody and once more a fourth higher, with a hall, OGG → AAC (Safari)
   - `audio/ui/quest_complete.m4a` (zvuk) – two jingles layered, with a room, OGG → AAC (Safari)
@@ -392,8 +392,8 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
   - `audio/sfx/chain.m4a` (zvuk) – a spark that jumps on: layered and filtered, OGG and WAV → AAC
   - `audio/sfx/charge.m4a` (zvuk) – a heavy body runs past: layered and filtered, OGG and WAV → AAC
   - `audio/sfx/choir.m4a` (zvuk) – nine stones answer at once: layered and filtered, OGG and WAV → AAC
-  - `audio/sfx/crit.ogg` (zvuk) – unchanged
-  - `audio/sfx/death.ogg` (zvuk) – unchanged
+  - `audio/sfx/crit.m4a` (zvuk) – OGG → AAC (Safari)
+  - `audio/sfx/death.m4a` (zvuk) – OGG → AAC (Safari)
   - `audio/sfx/finisher.m4a` (zvuk) – the last blow of a fight: layered and filtered, OGG and WAV → AAC
   - `audio/sfx/flame_out.m4a` (zvuk) – a fire goes out quietly: layered and filtered, OGG and WAV → AAC
   - `audio/sfx/flame_rise.m4a` (zvuk) – a fire stands up: layered and filtered, OGG and WAV → AAC
@@ -423,9 +423,9 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Licence: CC0-1.0 („CC0“)
 - Staženo: 2026-12-21, důkaz: `content/licenses/starninjas-impact-shield-blocks.txt`
 - Soubory:
-  - `audio/sfx/hit_1.ogg` (zvuk) – unchanged
-  - `audio/sfx/hit_2.ogg` (zvuk) – unchanged
-  - `audio/sfx/hit_3.ogg` (zvuk) – unchanged
+  - `audio/sfx/hit_1.m4a` (zvuk) – OGG → AAC (Safari)
+  - `audio/sfx/hit_2.m4a` (zvuk) – OGG → AAC (Safari)
+  - `audio/sfx/hit_3.m4a` (zvuk) – OGG → AAC (Safari)
 
 ### Park Ambiences – Thimras
 

@@ -8,12 +8,19 @@ import type {
   AccountKind,
   AccountRecord,
   AccountRepository,
+  ConsumeVerificationResult,
   EmailVerificationRepository,
   PasswordResetRepository,
   SessionRecord,
   SessionRepository,
 } from '../auth/types';
-import type { CharacterRecord, CharacterRepository } from '../characters/types';
+import type { CharacterRecord, CharacterRepository, NewCharacterInput } from '../characters/types';
+import {
+  GUEST_PASSWORD_HASH,
+  type GuestClaim,
+  type GuestLink,
+  type TurnGuestResult,
+} from '../guests/types';
 import {
   forgetCharacterSettings,
   type MemoryAccountSettingsStore,
@@ -40,6 +47,17 @@ export interface MemoryAccountRepository extends AccountRepository {
   setPasswordHash(id: string, passwordHash: string): void;
   /** M4.19: marks an existing account as one of the server's bots (what the memory bot repository calls). */
   setKind(id: string, kind: AccountKind): void;
+  // What the memory guest and verification repositories call (G1), all of it synchronous:
+  /** A stored account. */
+  peek(id: string): AccountRecord | null;
+  /** A new account of a guest, created `at`. */
+  insertGuest(email: string, at: Date): AccountRecord;
+  /** The one UPDATE of `GuestRepository.turn`, all or nothing. */
+  turnGuest(id: string, claim: GuestClaim, at: Date): TurnGuestResult;
+  /** Every account of a guest, oldest first. */
+  guests(): AccountRecord[];
+  /** DELETE; the rows of other stores are the caller's matter. */
+  remove(id: string): void;
 }
 
 export function createMemoryAccountRepository(
@@ -95,6 +113,44 @@ export function createMemoryAccountRepository(
       if (!record) throw new Error(`unknown account ${id}`);
       byId.set(id, { ...record, kind });
     },
+    peek: (id) => byId.get(id) ?? null,
+    insertGuest(email, createdAt) {
+      const key = email.toLowerCase();
+      if (byEmail.has(key)) throw new Error('duplicate placeholder address');
+      const record: AccountRecord = {
+        id: randomUUID(),
+        email,
+        passwordHash: GUEST_PASSWORD_HASH,
+        bannedUntil: null,
+        createdAt,
+        emailVerifiedAt: null,
+        credentialsEpoch: 0,
+        kind: 'guest',
+      };
+      byId.set(record.id, record);
+      byEmail.set(key, record.id);
+      return record;
+    },
+    turnGuest(id, { email, passwordHash }, emailVerifiedAt) {
+      const record = byId.get(id);
+      if (record?.kind !== 'guest') return 'not_a_guest';
+      const key = email.toLowerCase();
+      if (byEmail.has(key)) return 'email_taken';
+      byEmail.delete(record.email.toLowerCase());
+      byEmail.set(key, id);
+      byId.set(id, { ...record, email, passwordHash, emailVerifiedAt, kind: 'player' });
+      return 'turned';
+    },
+    guests: () =>
+      [...byId.values()]
+        .filter(({ kind }) => kind === 'guest')
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()),
+    remove(id) {
+      const record = byId.get(id);
+      if (!record) return;
+      byId.delete(id);
+      byEmail.delete(record.email.toLowerCase());
+    },
   };
 }
 
@@ -106,6 +162,8 @@ export interface MemorySessionRepository extends SessionRepository {
    * memory reset repository calls, synchronously).
    */
   revokeAllForAccount(accountId: string, at: Date): number;
+  /** G1: the cascade of a removed account. */
+  removeAllOf(accountId: string): void;
 }
 
 export function createMemorySessionRepository(
@@ -152,6 +210,13 @@ export function createMemorySessionRepository(
       });
       return Promise.resolve(true);
     },
+    extend(tokenHash, expiresAt, at) {
+      const row = rows.get(tokenHash);
+      if (!row || row.rotatedAt !== null || row.revokedAt !== null || row.expiresAt <= at)
+        return Promise.resolve(false);
+      rows.set(tokenHash, { ...row, expiresAt });
+      return Promise.resolve(true);
+    },
     revokeFamily(familyId, at) {
       for (const [hash, row] of rows) {
         if (row.familyId === familyId && row.revokedAt === null) {
@@ -180,6 +245,9 @@ export function createMemorySessionRepository(
       }
       return revoked;
     },
+    removeAllOf(accountId) {
+      for (const [hash, row] of rows) if (row.accountId === accountId) rows.delete(hash);
+    },
   };
 }
 
@@ -201,6 +269,13 @@ export interface MemoryCharacterRepository extends CharacterRepository {
     characterId: string,
     to: { readonly name: string; readonly nameKey: string },
   ): 'renamed' | 'name_taken' | 'gone';
+  // What the memory guest repository calls (G1), synchronous:
+  /** `create` without a limit, created `at`; null = the name is taken. */
+  insert(input: NewCharacterInput, at: Date): CharacterRecord | null;
+  /** Keys of all live names. */
+  liveNameKeys(): string[];
+  /** The cascade of a removed account. */
+  removeAllOf(accountId: string): void;
 }
 
 /**
@@ -213,6 +288,8 @@ export function createMemoryCharacterRepository(
     quests?: MemoryQuestStore;
     /** M4.16: the store of the memory account settings: a soft delete drops the character's rows. */
     settings?: MemoryAccountSettingsStore;
+    /** G1: whose first character `firstCharacterIdOfAccount` tells; absent = every account is one of a player. */
+    accounts?: Pick<MemoryAccountRepository, 'peek'>;
   } = {},
 ): MemoryCharacterRepository {
   const now = options.now ?? Date.now;
@@ -225,6 +302,38 @@ export function createMemoryCharacterRepository(
     rowsOf(accountId)
       .filter((stored) => stored.deletedAt === null)
       .map((stored) => stored.record);
+  const isNameTaken = (nameKey: string, except?: string) =>
+    [...byId].some(
+      ([id, stored]) => id !== except && stored.deletedAt === null && stored.nameKey === nameKey,
+    );
+  const insert = (input: NewCharacterInput, createdAt: Date): CharacterRecord | null => {
+    if (isNameTaken(input.nameKey)) return null;
+    const record: CharacterRecord = {
+      id: randomUUID(),
+      accountId: input.accountId,
+      name: input.name,
+      classId: input.classId,
+      level: 1,
+      xp: 0,
+      sp: 0,
+      zoneId: input.zoneId,
+      x: input.x,
+      z: input.z,
+      heading: 0,
+      hp: input.hp,
+      mp: input.mp,
+      karma: 0,
+      pkCount: 0,
+      answer: null,
+      answerRank: 0,
+      appearance: { ...input.appearance },
+      version: 1,
+      createdAt,
+      lastPlayedAt: null,
+    };
+    byId.set(record.id, { record, nameKey: input.nameKey, lastSeenAt: null, deletedAt: null });
+    return record;
+  };
   if (options.quests) {
     options.quests.answered = (characterId, answer) => {
       const stored = byId.get(characterId);
@@ -253,35 +362,8 @@ export function createMemoryCharacterRepository(
         return Promise.resolve({ ok: false, reason: 'limit_reached' } as const);
       }
       const everBefore = rowsOf(input.accountId).length;
-      for (const stored of byId.values()) {
-        if (stored.deletedAt === null && stored.nameKey === input.nameKey) {
-          return Promise.resolve({ ok: false, reason: 'name_taken' } as const);
-        }
-      }
-      const record: CharacterRecord = {
-        id: randomUUID(),
-        accountId: input.accountId,
-        name: input.name,
-        classId: input.classId,
-        level: 1,
-        xp: 0,
-        sp: 0,
-        zoneId: input.zoneId,
-        x: input.x,
-        z: input.z,
-        heading: 0,
-        hp: input.hp,
-        mp: input.mp,
-        karma: 0,
-        pkCount: 0,
-        answer: null,
-        answerRank: 0,
-        appearance: { ...input.appearance },
-        version: 1,
-        createdAt: new Date(now()),
-        lastPlayedAt: null,
-      };
-      byId.set(record.id, { record, nameKey: input.nameKey, lastSeenAt: null, deletedAt: null });
+      const record = insert(input, new Date(now()));
+      if (!record) return Promise.resolve({ ok: false, reason: 'name_taken' } as const);
       return Promise.resolve({
         ok: true,
         character: record,
@@ -325,7 +407,8 @@ export function createMemoryCharacterRepository(
       return byId.get(characterId)?.lastSeenAt ?? null;
     },
     firstCharacterIdOfAccount(accountId) {
-      return Promise.resolve(rowsOf(accountId)[0]?.record.id ?? null);
+      const kind = options.accounts?.peek(accountId)?.kind ?? 'player';
+      return Promise.resolve(kind === 'player' ? (rowsOf(accountId)[0]?.record.id ?? null) : null);
     },
     softDelete(accountId, characterId, decide) {
       // Synchronous like the locked DB transaction: nothing interleaves with `decide`.
@@ -347,13 +430,30 @@ export function createMemoryCharacterRepository(
     rename(characterId, { name, nameKey }) {
       const stored = byId.get(characterId);
       if (!stored || stored.deletedAt !== null) return 'gone';
-      for (const [id, other] of byId) {
-        if (id !== characterId && other.deletedAt === null && other.nameKey === nameKey) {
-          return 'name_taken';
-        }
-      }
+      if (isNameTaken(nameKey, characterId)) return 'name_taken';
       byId.set(characterId, { ...stored, nameKey, record: { ...stored.record, name } });
       return 'renamed';
+    },
+    chooseName(accountId, characterId, { name, nameKey }, decide) {
+      const stored = byId.get(characterId);
+      if (!stored || stored.record.accountId !== accountId || stored.deletedAt !== null) {
+        return Promise.resolve({ ok: false, reason: 'not_found' } as const);
+      }
+      const decision = decide(stored.record);
+      if (decision !== 'ok') return Promise.resolve({ ok: false, reason: decision } as const);
+      if (isNameTaken(nameKey, characterId)) {
+        return Promise.resolve({ ok: false, reason: 'name_taken' } as const);
+      }
+      const character: CharacterRecord = { ...stored.record, name };
+      byId.set(characterId, { ...stored, nameKey, record: character });
+      return Promise.resolve({ ok: true, character } as const);
+    },
+    insert,
+    liveNameKeys: () =>
+      [...byId.values()].flatMap(({ nameKey, deletedAt }) => (deletedAt === null ? nameKey : [])),
+    removeAllOf(accountId) {
+      for (const { record } of rowsOf(accountId)) byId.delete(record.id);
+      options.settings?.delete(accountId);
     },
   };
 }
@@ -365,6 +465,8 @@ export interface MemoryVerificationTokenRow {
   readonly createdAt: Date;
   readonly expiresAt: Date;
   readonly usedAt: Date | null;
+  /** G1: only the link of a guest, until it is used. */
+  readonly claim: GuestClaim | null;
 }
 
 export interface MemoryEmailVerificationRepository extends EmailVerificationRepository {
@@ -375,6 +477,15 @@ export interface MemoryEmailVerificationRepository extends EmailVerificationRepo
    * repository calls when a password reset is consumed).
    */
   deleteUnusedForAccount(accountId: string): number;
+  // What the memory guest repository calls (G1), synchronous:
+  /** `issue`, with the claim of a guest. */
+  issueClaim(link: GuestLink, claim: GuestClaim, now: Date): void;
+  /** The claim of the account whose link still works. */
+  livingClaim(accountId: string, now: Date): GuestClaim | null;
+  /** `GuestRepository.forgetClaims`. */
+  forgetClaims(before: Date): number;
+  /** The cascade of a removed account. */
+  removeAllOf(accountId: string): void;
 }
 
 /**
@@ -391,45 +502,56 @@ export function createMemoryEmailVerificationRepository(
   const rows = new Map<string, MemoryVerificationTokenRow>();
 
   const deleteWhere = (predicate: (row: MemoryVerificationTokenRow) => boolean) => {
-    for (const [hash, row] of rows) if (predicate(row)) rows.delete(hash);
+    let deleted = 0;
+    for (const [hash, row] of rows) {
+      if (!predicate(row)) continue;
+      rows.delete(hash);
+      deleted += 1;
+    }
+    return deleted;
+  };
+  const insert = (link: GuestLink, claim: GuestClaim | null, now: Date) => {
+    deleteWhere(
+      (row) =>
+        row.accountId === link.accountId &&
+        (row.usedAt === null || row.expiresAt.getTime() <= now.getTime()),
+    );
+    if (rows.has(link.tokenHash)) throw new Error('duplicate verification token hash');
+    rows.set(link.tokenHash, {
+      tokenHash: link.tokenHash,
+      accountId: link.accountId,
+      createdAt: new Date(clock()),
+      expiresAt: link.expiresAt,
+      usedAt: null,
+      claim,
+    });
+  };
+
+  const consume = (tokenHash: string, now: Date): ConsumeVerificationResult => {
+    const row = rows.get(tokenHash);
+    if (!row) return { ok: false, reason: 'not_found' };
+    if (row.usedAt !== null) return { ok: false, reason: 'used', accountId: row.accountId };
+    if (row.expiresAt.getTime() <= now.getTime()) {
+      return { ok: false, reason: 'expired', accountId: row.accountId };
+    }
+    const { accountId, claim } = row;
+    const accountRecord = accounts.peek(accountId);
+    // G1: see the Drizzle version.
+    if (accountRecord?.kind === 'guest' && !claim) return { ok: false, reason: 'not_found' };
+    const turn = claim && accounts.turnGuest(accountId, claim, now);
+    if (turn === 'email_taken') return { ok: false, reason: turn, accountId };
+    rows.set(tokenHash, { ...row, usedAt: now, claim: null });
+    if (turn === 'not_a_guest') return { ok: false, reason: 'used', accountId };
+    if (accountRecord?.emailVerifiedAt === null && !turn) {
+      accounts.setEmailVerifiedAt(accountId, now);
+    }
+    deleteWhere((other) => other.accountId === accountId && other.usedAt === null);
+    return { ok: true, accountId, ...(turn ? { turned: true } : {}) };
   };
 
   return {
-    issue(input, now) {
-      deleteWhere(
-        (row) =>
-          row.accountId === input.accountId &&
-          (row.usedAt === null || row.expiresAt.getTime() <= now.getTime()),
-      );
-      if (rows.has(input.tokenHash)) {
-        return Promise.reject(new Error('duplicate verification token hash'));
-      }
-      rows.set(input.tokenHash, {
-        tokenHash: input.tokenHash,
-        accountId: input.accountId,
-        createdAt: new Date(clock()),
-        expiresAt: input.expiresAt,
-        usedAt: null,
-      });
-      return Promise.resolve();
-    },
-    async consume(tokenHash, now) {
-      const row = rows.get(tokenHash);
-      if (!row) return { ok: false, reason: 'not_found' } as const;
-      if (row.usedAt !== null)
-        return { ok: false, reason: 'used', accountId: row.accountId } as const;
-      if (row.expiresAt.getTime() <= now.getTime()) {
-        return { ok: false, reason: 'expired', accountId: row.accountId } as const;
-      }
-      rows.set(tokenHash, { ...row, usedAt: now });
-      // Synchronous like the rest of this block (findById of the memory repo resolves a stored value).
-      const accountRecord = await accounts.findById(row.accountId);
-      if (accountRecord && accountRecord.emailVerifiedAt === null) {
-        accounts.setEmailVerifiedAt(row.accountId, now);
-      }
-      deleteWhere((other) => other.accountId === row.accountId && other.usedAt === null);
-      return { ok: true, accountId: row.accountId } as const;
-    },
+    issue: (input, now) => new Promise((resolve) => resolve(insert(input, null, now))),
+    consume: (tokenHash, now) => Promise.resolve(consume(tokenHash, now)),
     hasActiveToken(accountId, now) {
       for (const row of rows.values()) {
         if (
@@ -445,15 +567,17 @@ export function createMemoryEmailVerificationRepository(
     all() {
       return [...rows.values()];
     },
-    deleteUnusedForAccount(accountId) {
-      let deleted = 0;
-      for (const [hash, row] of rows) {
-        if (row.accountId === accountId && row.usedAt === null) {
-          rows.delete(hash);
-          deleted += 1;
-        }
-      }
-      return deleted;
+    deleteUnusedForAccount: (accountId) =>
+      deleteWhere((row) => row.accountId === accountId && row.usedAt === null),
+    issueClaim: insert,
+    livingClaim: (accountId, now) =>
+      [...rows.values()].find(
+        (row) =>
+          row.accountId === accountId && row.usedAt === null && row.claim && row.expiresAt > now,
+      )?.claim ?? null,
+    forgetClaims: (before) => deleteWhere((row) => row.claim !== null && row.expiresAt < before),
+    removeAllOf(accountId) {
+      deleteWhere((row) => row.accountId === accountId);
     },
   };
 }

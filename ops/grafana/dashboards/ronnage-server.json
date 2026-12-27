@@ -3869,6 +3869,151 @@
           "legendFormat": "test {{outcome}}"
         }
       ]
+    },
+    {
+      "id": 120,
+      "type": "row",
+      "title": "Hosté (G1)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 318,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 121,
+      "type": "timeseries",
+      "title": "Guests in the zone and kept in the database",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 319
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(ronnage_guests)",
+          "legendFormat": "in the zone"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(ronnage_guests_kept)",
+          "legendFormat": "kept"
+        },
+        {
+          "refId": "C",
+          "expr": "sum(ronnage_ccu)",
+          "legendFormat": "all players and guests"
+        }
+      ]
+    },
+    {
+      "id": 122,
+      "type": "timeseries",
+      "title": "New guests by result, refused at the door or idle (per hour)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 319
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (result) (increase(ronnage_guest_starts_total[1h]))",
+          "legendFormat": "start {{result}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (reason) (increase(ronnage_guest_refused_total[1h]))",
+          "legendFormat": "out {{reason}}"
+        }
+      ],
+      "description": "Many `address` mean that all visitors come with one address (a proxy): then the limit per address hurts everybody."
+    },
+    {
+      "id": 123,
+      "type": "timeseries",
+      "title": "Guests on the way to an account, removed by housekeeping (per day)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 319
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (step) (increase(ronnage_guest_accounts_total[1d]))",
+          "legendFormat": "account {{step}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (kind) (increase(ronnage_housekeeping_deleted_total{kind=~\"guest.*\"}[1d]))",
+          "legendFormat": "removed {{kind}}"
+        }
+      ]
     }
   ]
 }

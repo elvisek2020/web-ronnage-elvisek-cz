@@ -1,0 +1,85 @@
+# G1 playing as a guest (docs/milestones/G1.md, ADR 0098). The loader merges this file with cs.yaml. Required keys:
+# tools/content-build/src/guest-i18n-keys.ts; the refusals `error.*`, `chat.rejected.guest`, `ui.moderation.result.guest` and
+# `ui.gm.result.guests` come from the protocol. Informal, gender-neutral. No text names a key or a click, so none needs a `touch.*` twin.
+
+# The screen after „Hrát“.
+ui.entry:
+  title: Jak chceš hrát?
+  guest: Hrát jako host
+  guest_note: Bez e-mailu a hesla. Účet si můžeš založit kdykoli později a postava ti zůstane.
+  login: Přihlásit se
+  register: Založit účet
+  # Instead of the first button while the door is closed.
+  closed: Hrát jako host teď nejde. S účtem hrát můžeš.
+
+ui.guest:
+  create_title: Vyber si postavu
+  create_text: 'Jméno zatím dostaneš od nás. Postava se ukládá, ale patří jen k tomuhle prohlížeči: když smažeš jeho data nebo 30 dní nepřijdeš, zmizí. Kdo zůstane na první úrovni, toho si pamatujeme 3 dny.'
+  enter: Vstoupit do světa
+  playing_as: Hraješ jako {name}
+  register: Založit účet
+  lobby_note: Hraješ bez účtu. S účtem ti postava zůstane natrvalo a dostaneš se k ní i z jiného zařízení.
+  register_note: Postava {name} přejde na nový účet se vším, co má. Přejde, jakmile potvrdíš e-mail.
+  verify_title: Potvrď e-mail
+  verify_text: Na adresu {email} jsme poslali odkaz. Než ho otevřeš, hraješ dál jako host a o nic nepřijdeš. Při dalším vstupu do světa si pak vybereš jméno a můžeš i psát.
+  verify_play: Hrát dál jako host
+  verify_change: Změnit e-mail
+  # The form opens again: the server does not know the address any more.
+  link_expired: Platnost odkazu vypršela. Zadej e-mail a heslo znovu a pošleme ti nový.
+  # Too many e-mails: a short wait, and the limit of a day.
+  mail_wait: '{seconds, plural, one {Další odkaz jde poslat za # sekundu.} few {Další odkaz jde poslat za # sekundy.} other {Další odkaz jde poslat za # sekund.}}'
+  mail_limit: '{hours, plural, one {Odkazů už dnes odešlo dost, další jde poslat nejpozději za # hodinu.} few {Odkazů už dnes odešlo dost, další jde poslat nejpozději za # hodiny.} other {Odkazů už dnes odešlo dost, další jde poslat nejpozději za # hodin.}} Do té doby hraješ dál jako host a o nic nepřijdeš.'
+  # Under a link that does not work, opened where nobody is signed in.
+  dead_link: Hraješ jako host? Nový odkaz pošleš jen z prohlížeče, ve kterém hraješ.
+  turned: Hotovo, postava už patří k tvému účtu.
+  name_title: Vyber si jméno
+  name_text: Jméno {name} bylo jen pro hosta. Nové jméno už potom změnit nepůjde.
+  name_save: Uložit jméno
+  # The world still has the character: another tab plays it (the link opens in a new one), or it left in a fight. The dialog tries again by itself.
+  name_waiting: Postava je ještě ve světě. Jestli hra běží v jiné kartě, opusť tam svět. Po boji stačí chvíli počkat. Jméno se pak uloží samo.
+  # The key of the guest does not work any more.
+  lost: Tenhle prohlížeč už k postavě hosta nemá přístup. Můžeš začít znovu, nebo se přihlásit.
+  login_title: Přihlásit se k jinému účtu?
+  login_text: Postava {name} (úroveň {level, number}) na ten účet nepřejde a už se k ní nedostaneš. Když si ji chceš nechat, založ si nový účet.
+  login_confirm: Přihlásit se
+  login_cancel: Zpět
+  logout_title: Odhlásit hosta?
+  logout_text: Host nemá heslo. Po odhlášení se k postavě {name} už nikdo nedostane.
+  logout_confirm: Odhlásit a ztratit postavu
+  # Instead of the line for writing. Also true for somebody who confirmed his e-mail and has not chosen his name yet. Two lines of 156 px
+  # hold it (the folded chat of an iPad 13″); a smaller one shows „Psát půjde s účtem a…“ and, held, `chat.rejected.guest`.
+  chat: Psát půjde s účtem a vlastním jménem.
+  # Whispered to a guest.
+  whisper: '{name} hraje jako host a nemůže odpovídat.'
+  fame: Do síně slávy se zapisují jen hráči s účtem.
+  # The home screen of an iPad has cookies of its own.
+  install_note: Hra na ploše má vlastní přihlášení. Nejdřív si založ účet, jinak tam tuhle postavu nenajdeš.
+
+# One more paragraph in the verification e-mail of a guest: two guests may name the same address, and its owner has to know his own.
+email.verify.character: Odkaz patří k postavě {name}. Jestli ji neznáš, neotevírej ho, někdo jen zadal tvoji adresu.
+
+chat.rejected.guest: Psát půjde, až bude mít postava účet a vlastní jméno.
+ui.moderation.result.guest: Nahlásit hráče jde jen s účtem.
+
+error:
+  guest_full: Hostů je teď ve hře plno. Postava počká, zkus to za chvíli. S účtem se na místo nečeká.
+  guest_closed: Hosté teď do hry nemůžou. Postava počká. S účtem hrát můžeš.
+  guest_idle: Postava dlouho stála na jednom místě, a tak uvolnila místo dalším. Všechno je uložené, můžeš se vrátit.
+  guest_limit: Nových hostů je teď moc. Zkus to později, nebo si založ účet.
+  guest_not_allowed: Tohle jde jen s účtem.
+  not_a_guest: Tahle postava už k účtu patří. Vrať se do hlavní nabídky.
+  name_already_chosen: Tahle postava už své jméno má.
+  # The browser signed in as somebody else meanwhile (another tab).
+  session_replaced: V tomhle prohlížeči je teď přihlášený jiný účet.
+
+# „Správa hry“, tab „Hráči“.
+ui.admin.guests:
+  title: Hosté
+  count: Ve hře {present, number} z {max, number}, za 24 hodin nových {today, number} z {perDay, number}, uložených {kept, number}
+  switch: Pouštět hosty do hry
+  hint: Host hraje bez účtu a nemůže psát. Po vypnutí dohrají ti, kdo jsou uvnitř, ostatním postavy počkají.
+  # In the dialogs of a sanction: he has no password to come back with.
+  ban: Host se hned odpojí a k postavě se už nikdy nedostane, ani po kratším zákazu. Na napomenutí stačí odpojení ze hry.
+  unban: Host nemá heslo, takže se k postavě nedostane ani po zrušení zákazu.
+  'off': Hosté jsou na tomhle serveru vypnutí (GUESTS_MAX=0).
+ui.gm.result.guests: '{open, select, yes {Hosté do hry můžou.} other {Hosté do hry nemůžou. Kdo je uvnitř, dohraje.}}'

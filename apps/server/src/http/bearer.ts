@@ -11,14 +11,25 @@ export function authenticatedAccountId(res: Response): string {
   return accountId;
 }
 
-/** What a route does with somebody who was banned while his access token still lives. */
-export type BannedRule = { readonly banned: 'allow' } | { readonly now: () => number };
+/** G1 (ADR 0098): whether the caller is a guest; only a route that says `guests: 'allow'` ever sees one. After `requireBearer`. */
+export function isGuestRequest(res: Response): boolean {
+  return res.locals.guest === true;
+}
+
+/**
+ * What a route does with somebody who was banned while his access token still lives, and (G1, ADR 0098) with a guest: 403
+ * `guest_not_allowed`, unless it says `guests: 'allow'`, so a route written later is closed to him by itself.
+ */
+export type BannedRule = ({ readonly banned: 'allow' } | { readonly now: () => number }) & {
+  readonly guests?: 'allow';
+};
 
 /**
  * `Authorization: Bearer <access token>` → `res.locals.accountId`, else `401 unauthorized`. M4.19 (ADR 0064):
  * the token of a bot is good for the zone room only. With `now` a banned account gets `403 account_banned`; `banned: 'allow'`
  * is for the routes that stay open to it on purpose (its own account, a bug report). The ban comes with the token
  * (`AccessClaims.bannedUntil`), never through the e-mail gate: `onAuth` asks the same gate and knows three answers only.
+ * A guest (`AccessClaims.guest`) gets `403 guest_not_allowed` wherever the rule does not let him in.
  */
 export function requireBearer(tokens: AccessTokenVerifier, rule: BannedRule): RequestHandler {
   return async (req: Request, res: Response, next) => {
@@ -34,7 +45,9 @@ export function requireBearer(tokens: AccessTokenVerifier, rule: BannedRule): Re
     if ('now' in rule && claims.bannedUntil && claims.bannedUntil.getTime() > rule.now()) {
       return sendError(res, 'account_banned');
     }
+    if (claims.guest && rule.guests !== 'allow') return sendError(res, 'guest_not_allowed');
     res.locals.accountId = claims.accountId;
+    res.locals.guest = claims.guest === true;
     next();
   };
 }

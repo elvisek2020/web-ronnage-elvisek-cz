@@ -4,12 +4,13 @@ import { createChestMetrics, type ChestMetrics } from './chest-metrics'; // M6.5
 import { createNpcMetrics, type NpcMetrics } from './npc-metrics'; // M6
 import { createQuestMetrics, type QuestMetrics } from './quest-metrics'; // M6.1
 import { createEncounterMetrics, type EncounterMetrics } from './encounter-metrics'; // R2.4
+import { createGuestMetrics, type GuestMetrics } from './guest-metrics'; // G1
 import { type ConnectionMetrics, createConnectionMetrics } from './connection-metrics';
 import { type ComfortMetrics, createComfortMetrics } from './comfort-metrics'; // M4.15
 import { createWorldMetrics, type WorldMetrics } from './world-metrics'; // M6.2
 
 /** Prometheus metrics of one server process (own registry, so tests can create many). */
-export interface ServerMetrics {
+export interface ServerMetrics extends GuestMetrics {
   readonly registry: Registry;
   /** Wall time of one simulation step incl. state projection. */
   readonly tickDuration: Histogram<'zone'>;
@@ -107,14 +108,14 @@ export interface ServerMetrics {
 
   // --- M4.1: e-mail verification ---
   /**
-   * POST /api/auth/verify-email; result: verified | already_verified | invalid | expired |
+   * POST /api/auth/verify-email; result: verified | already_verified | invalid | expired | taken (G1) |
    * invalid_request | rate_limited | error
    */
   readonly emailVerifications: Counter<'result'>;
   /**
    * Verification e-mail requests (resend endpoint, registration, login/refresh auto-send); trigger:
-   * register | login | refresh | resend, result: sent | already_verified | not_required | cooldown |
-   * daily_limit | error. Login and refresh only count when they try to send.
+   * register | login | refresh | resend | guest (G1: the link he asked for), result: sent | already_verified | not_required | guest |
+   * cooldown | daily_limit | error. Login and refresh only count when they try to send.
    */
   readonly verificationSends: Counter<'trigger' | 'result'>;
   /** Outgoing e-mails by kind (`verify_email`, `reset_password`) and result: ok | logged | skipped | error */
@@ -141,7 +142,7 @@ export interface ServerMetrics {
   readonly bugReports: Counter<'result'>;
   /**
    * Rows deleted by the housekeeping job; kind: bug_report | password_reset_token | player_report |
-   * telemetry_heat (P1.2)
+   * telemetry_heat (P1.2) | loot_claim (M5) | quest_contract (M6.1) | guest | guest_claim (G1)
    */
   readonly housekeepingDeleted: Counter<'kind'>;
   /** Housekeeping runs; result: ok | error */
@@ -860,5 +861,6 @@ export function createMetrics(): ServerMetrics {
     comfort: createComfortMetrics(registers), // M4.15
     bots: createBotMetrics(registers), // M4.19
     connections: createConnectionMetrics(registers),
+    ...createGuestMetrics(registers), // G1
   };
 }

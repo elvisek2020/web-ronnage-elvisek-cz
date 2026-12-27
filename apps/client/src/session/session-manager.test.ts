@@ -7,6 +7,7 @@ import {
   SessionManager,
   refreshDelayMs,
   type SessionApi,
+  type SessionManagerOptions,
 } from './session-manager';
 
 const ACCOUNT = {
@@ -14,6 +15,22 @@ const ACCOUNT = {
   email: 'hrac@example.test',
   emailVerified: true,
 };
+/** G1. */
+const GUEST = {
+  id: '5f0d3c1b-4c55-4d7c-9a51-2f3e4d5c6b7a',
+  email: '',
+  emailVerified: false,
+  guest: true,
+} as const;
+const HOST = {
+  id: '6a1e4d2c-4c55-4d7c-9a51-2f3e4d5c6b7a',
+  name: 'HostTichýRys',
+  classId: 'class.warden',
+  level: 1,
+  zoneId: 'zone.greenhollow',
+  appearance: {},
+  nameGiven: true,
+} as const;
 const CREDENTIALS = { email: ACCOUNT.email, password: 'tajne-heslo-1' };
 
 const session = (accessToken: string, expiresInS = 900): SessionResponse => ({
@@ -31,12 +48,15 @@ function fakeApi() {
     register: vi.fn<SessionApi['register']>(() => Promise.resolve({ account: ACCOUNT })),
     refresh: vi.fn<SessionApi['refresh']>(),
     logout: vi.fn<SessionApi['logout']>(() => Promise.resolve()),
+    startGuest: vi.fn<SessionApi['startGuest']>(() =>
+      Promise.resolve({ ...session('guest-token'), account: GUEST, character: HOST }),
+    ),
   };
 }
 
 function setup() {
   const api = fakeApi();
-  const onExpired = vi.fn<(key: string) => void>();
+  const onExpired = vi.fn<NonNullable<SessionManagerOptions['onExpired']>>();
   const manager = new SessionManager({ api, onExpired });
   return { api, onExpired, manager };
 }
@@ -126,7 +146,7 @@ describe('SessionManager', () => {
     await vi.advanceTimersByTimeAsync(840_000);
     expect(manager.isAuthenticated).toBe(false);
     expect(manager.accessToken).toBeNull();
-    expect(onExpired).toHaveBeenCalledWith('error.session_expired');
+    expect(onExpired).toHaveBeenCalledWith('error.session_expired', ACCOUNT);
   });
 
   it('keeps the session and retries later when the server is unreachable', async () => {
@@ -218,6 +238,46 @@ describe('SessionManager', () => {
     expect(manager.isAuthenticated).toBe(false);
     await vi.advanceTimersByTimeAsync(3_600_000);
     expect(api.refresh).not.toHaveBeenCalled();
+    expect(onExpired).not.toHaveBeenCalled();
+  });
+
+  it('G1: a new guest is signed in like after a login', async () => {
+    const { api, manager } = setup();
+    await expect(manager.startGuest({ classId: 'class.warden' })).resolves.toEqual(HOST);
+    expect(manager.account).toEqual(GUEST);
+    expect(manager.accessToken).toBe('guest-token');
+    api.refresh.mockResolvedValueOnce({ ...session('renewed'), account: GUEST });
+    await vi.advanceTimersByTimeAsync(840_000);
+    expect(manager.accessToken).toBe('renewed');
+  });
+
+  it('G1: a renewal that brings somebody else ends the session, for a player and for a guest', async () => {
+    const other = { ...ACCOUNT, id: 'ffffffff-4c55-4d7c-9a51-2f3e4d5c6b7a' };
+    for (const [who, begin] of [
+      [ACCOUNT, (manager: SessionManager) => manager.login(CREDENTIALS)],
+      [GUEST, (manager: SessionManager) => manager.startGuest({ classId: 'class.warden' })],
+    ] as const) {
+      const { api, manager, onExpired } = setup();
+      await begin(manager);
+      api.refresh.mockResolvedValueOnce({ ...session('foreign'), account: other });
+      const call = vi.fn(() => Promise.resolve(1));
+      await expect(manager.refresh()).resolves.toBe(false);
+      expect(onExpired.mock.calls).toEqual([['error.session_replaced', who]]);
+      expect(manager.account).toBeNull();
+      // Nothing goes out with the token of the other one, and his cookie is left alone.
+      await expect(manager.withAccessToken(call)).rejects.toMatchObject({ code: 'unauthorized' });
+      expect(call).not.toHaveBeenCalled();
+      expect(api.logout).not.toHaveBeenCalled();
+    }
+  });
+
+  it('G1: the renewal after the turn brings the same account as a player', async () => {
+    const { api, manager, onExpired } = setup();
+    await manager.startGuest({ classId: 'class.warden' });
+    const turned = { ...ACCOUNT, id: GUEST.id };
+    api.refresh.mockResolvedValueOnce({ ...session('player'), account: turned });
+    await expect(manager.refresh()).resolves.toBe(true);
+    expect(manager.account).toEqual(turned);
     expect(onExpired).not.toHaveBeenCalled();
   });
 

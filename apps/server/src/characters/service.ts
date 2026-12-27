@@ -17,15 +17,16 @@ import {
   type AppearanceRules,
   appearanceRulesOf,
   characterNameRules,
-  derivePlayerStats,
+  type GuestNames,
+  guestNamesOf,
   parseSlotKey,
   planStarterKit,
   resolveAppearance,
-  validateAppearance,
   validateNewCharacterName,
 } from '@ronnage/shared';
 import type { InventoryRepository } from '../inventory/types';
 import { type Logger, loggableError } from '../logger';
+import { newCharacterStart, type NewCharacterRequest } from './new-character';
 import { CharacterDeletionGate } from './presence-gate';
 import type { CharacterRecord, CharacterRepository } from './types';
 
@@ -52,6 +53,24 @@ export type CreateCharacterOutcome =
       outcome: 'class_unknown' | 'appearance_invalid' | 'invalid' | 'reserved' | 'taken' | 'limit';
     };
 
+type CreateFailure = Extract<CreateCharacterOutcome, { ok: false }>;
+type OwnName = { ok: true; name: string; key: string } | CreateFailure;
+
+/** G1 (ADR 0098): result of `CharacterService.chooseName`. */
+export type ChooseNameOutcome =
+  | { ok: true; character: CharacterSummary }
+  | {
+      ok: false;
+      error:
+        | 'not_found'
+        | 'character_online'
+        | 'name_already_chosen'
+        | 'character_name_invalid'
+        | 'character_name_reserved'
+        | 'character_name_taken';
+      params?: HttpErrorParams;
+    };
+
 /**
  * M4.11 (ADR 0042): result of `CharacterService.delete`; `outcome` is the
  * `charactersDeleted{result}` metric label.
@@ -65,17 +84,20 @@ export type DeleteCharacterOutcome =
     };
 
 export interface CharacterService {
-  /** Characters of the account, oldest first, plus the per-account maximum. */
-  list(accountId: string): Promise<{ characters: CharacterSummary[]; maxCharacters: number }>;
+  /** Characters of the account, oldest first, plus the per-account maximum (1 for a guest, G1). */
+  list(
+    accountId: string,
+    owner?: { readonly guest: boolean },
+  ): Promise<{ characters: CharacterSummary[]; maxCharacters: number }>;
   create(
     accountId: string,
-    request: {
-      name: string;
-      classId: string;
-      /** M4.3: requested `slot -> option`; absent slots take the class defaults. */
-      appearance?: Readonly<Record<string, string>> | undefined;
-    },
+    request: NewCharacterRequest & { readonly name: string },
   ): Promise<CreateCharacterOutcome>;
+  /**
+   * G1 (ADR 0098): the own name of a live character that still has a given one, once, while the zone does not hold it (it would play on
+   * under the old one). A join that read the old name meanwhile is refused by the gate, like one of a deleted character.
+   */
+  chooseName(accountId: string, characterId: string, name: string): Promise<ChooseNameOutcome>;
   /**
    * M4.11 (ADR 0042, docs/milestones/M4.11.md §8.3–§8.4): soft-deletes a live character of the
    * account when `confirmName` matches its name (`confirmNameMatches`) and the zone does not hold
@@ -87,6 +109,13 @@ export interface CharacterService {
     confirmName: string,
   ): Promise<DeleteCharacterOutcome>;
 }
+
+const CHOOSE_NAME_ERRORS = {
+  not_found: 'not_found',
+  online: 'character_online',
+  already_chosen: 'name_already_chosen',
+  name_taken: 'character_name_taken',
+} as const;
 
 type Equipped = Readonly<Partial<Record<EquipSlot, string>>>;
 
@@ -102,6 +131,8 @@ export function toCharacterSummary(
   record: CharacterRecord,
   appearanceRules: AppearanceRules,
   equipped: Equipped | null = null,
+  /** G1 (ADR 0098): `guestNamesOf(content.guests)`; whoever has one of these names is silent and may choose his own. */
+  givenNames?: Pick<GuestNames, 'has'>,
 ): CharacterSummary {
   return {
     id: record.id,
@@ -112,6 +143,7 @@ export function toCharacterSummary(
     appearance: resolveAppearance(record.appearance, appearanceRules, record.classId),
     ...(record.lastPlayedAt ? { lastPlayedAt: record.lastPlayedAt.toISOString() } : {}),
     ...gearOf(equipped),
+    ...(givenNames?.has(record.name) ? { nameGiven: true } : {}),
   };
 }
 
@@ -130,8 +162,9 @@ export function createCharacterService(deps: {
   const nameRules = characterNameRules(rules);
   const maxPerAccount = rules.max_per_account;
   const appearanceRules = appearanceRulesOf(content);
+  const givenNames = guestNamesOf(content.guests);
   const summary = (record: CharacterRecord, equipped: Equipped | null = null) =>
-    toCharacterSummary(record, appearanceRules, equipped);
+    toCharacterSummary(record, appearanceRules, equipped, givenNames);
 
   /** Item ids per character that wears or holds something; null = unknown, the list goes out without them. */
   const equippedOf = async (records: readonly CharacterRecord[]) => {
@@ -160,8 +193,22 @@ export function createCharacterService(deps: {
     );
   };
 
+  /** A name somebody may choose for himself; the ones of guests (G1) are only ever given. */
+  const ownName = (raw: string): OwnName => {
+    const name = validateNewCharacterName(raw, nameRules);
+    if (name.ok && !givenNames.resembles(name.name)) return name;
+    return name.ok || name.reason === 'reserved'
+      ? { ok: false, error: 'character_name_reserved', outcome: 'reserved' }
+      : {
+          ok: false,
+          error: 'character_name_invalid',
+          params: { min: nameRules.minLength, max: nameRules.maxLength },
+          outcome: 'invalid',
+        };
+  };
+
   return {
-    async list(accountId) {
+    async list(accountId, owner) {
       const records = await characters.listByAccount(accountId);
       // Entering saves nothing: a character still in the zone counts as played since it came in.
       const played = (record: CharacterRecord): CharacterRecord => {
@@ -177,62 +224,20 @@ export function createCharacterService(deps: {
           const kit = record.lastPlayedAt === null ? starterEquipment(record.classId) : {};
           return summary(record, equipped && (equipped.get(record.id) ?? kit));
         }),
-        maxCharacters: maxPerAccount,
+        maxCharacters: owner?.guest ? 1 : maxPerAccount,
       };
     },
 
     async create(accountId, request): Promise<CreateCharacterOutcome> {
-      const characterClass = Object.hasOwn(content.classes, request.classId)
-        ? content.classes[request.classId]
-        : undefined;
-      if (!characterClass) return { ok: false, error: 'class_unknown', outcome: 'class_unknown' };
+      // M4.3: class and look before the name, so a bad one never costs a name check or a DB round trip.
+      const planned = newCharacterStart(content, request);
+      if (!planned.ok) return { ...planned, outcome: planned.error };
 
-      // M4.3: before the name, so a bad appearance never costs a name check or a DB round trip.
-      const appearance = validateAppearance(request.appearance, appearanceRules, characterClass.id);
-      if (!appearance.ok) {
-        return {
-          ok: false,
-          error: 'appearance_invalid',
-          ...(appearance.slot === undefined ? {} : { params: { slot: appearance.slot } }),
-          outcome: 'appearance_invalid',
-        };
-      }
+      const name = ownName(request.name);
+      if (!name.ok) return name;
 
-      const name = validateNewCharacterName(request.name, nameRules);
-      if (!name.ok) {
-        return name.reason === 'reserved'
-          ? { ok: false, error: 'character_name_reserved', outcome: 'reserved' }
-          : {
-              ok: false,
-              error: 'character_name_invalid',
-              params: { min: nameRules.minLength, max: nameRules.maxLength },
-              outcome: 'invalid',
-            };
-      }
-
-      const zone = content.zones[characterClass.starting_zone];
-      if (!zone) {
-        // content-build validates references, so this is a broken bundle, not a client error.
-        throw new Error(
-          `class ${characterClass.id} starts in unknown zone ${characterClass.starting_zone}`,
-        );
-      }
-
-      // M4: start at full level-1 derived HP/MP (attributes change them from the class base).
-      const start = derivePlayerStats(characterClass, 1, content.balance);
       const created = await characters.create(
-        {
-          accountId,
-          name: name.name,
-          nameKey: name.key,
-          classId: characterClass.id,
-          zoneId: zone.id,
-          x: zone.spawn_point.x,
-          z: zone.spawn_point.z,
-          hp: start.maxHp,
-          mp: start.maxMp,
-          appearance: appearance.appearance,
-        },
+        { ...planned.start, accountId, name: name.name, nameKey: name.key },
         maxPerAccount,
       );
       if (created.ok) {
@@ -250,6 +255,40 @@ export function createCharacterService(deps: {
             params: { max: maxPerAccount },
             outcome: 'limit',
           };
+    },
+
+    async chooseName(accountId, characterId, raw): Promise<ChooseNameOutcome> {
+      const name = ownName(raw);
+      if (!name.ok) {
+        const { params, outcome } = name;
+        const error = outcome === 'reserved' ? 'character_name_reserved' : 'character_name_invalid';
+        return { ok: false, error, ...(params ? { params } : {}) };
+      }
+      const mark: { finish: ((committed: boolean) => void) | null } = { finish: null };
+      let committed = false;
+      let given = '';
+      try {
+        const result = await characters.chooseName(
+          accountId,
+          characterId,
+          { name: name.name, nameKey: name.key },
+          (record) => {
+            given = record.name;
+            if (!givenNames.has(given)) return 'already_chosen';
+            mark.finish = gate.tryBeginDelete(record.id);
+            return mark.finish ? 'ok' : 'online';
+          },
+        );
+        committed = result.ok;
+        if (result.ok) {
+          // The given name is free again and the next guest may get it: whoever looks for the one from before finds him here.
+          deps.logger?.info({ accountId, characterId, given }, 'own name instead of a given one');
+          return { ok: true, character: summary(result.character) };
+        }
+        return { ok: false, error: CHOOSE_NAME_ERRORS[result.reason] };
+      } finally {
+        mark.finish?.(committed);
+      }
     },
 
     async delete(accountId, characterId, confirmName): Promise<DeleteCharacterOutcome> {

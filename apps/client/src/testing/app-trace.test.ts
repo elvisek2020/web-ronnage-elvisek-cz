@@ -12,6 +12,8 @@
 import { readFileSync } from 'node:fs';
 import { openCollisionGrid } from '@ronnage/shared';
 import type {
+  AccountView,
+  CharacterSummary,
   CombatEventMessage,
   HotbarEntry,
   ServerMessages,
@@ -632,6 +634,8 @@ interface Visit {
   readonly guide?: boolean;
   /** Query of the address. */
   readonly search?: string;
+  /** The link of an e-mail: path and fragment of the address. */
+  readonly link?: readonly [pathname: string, hash: string];
   /** Settings as the browser kept them. */
   readonly settings?: object;
   /** The chat shows the diary (Deník) instead of everything. */
@@ -696,6 +700,7 @@ class Play {
       late,
       pages,
       guide,
+      link,
       raiders,
       search,
       settings,
@@ -714,6 +719,7 @@ class Play {
     this.page = openPage({
       now: NOON,
       ...(search === undefined ? {} : { search }),
+      ...(link === undefined ? {} : { pathname: link[0], hash: link[1] }),
       stored: {
         ...records,
         ...(settings === undefined ? {} : { [SETTINGS_STORAGE_KEY]: JSON.stringify(settings) }),
@@ -3931,6 +3937,361 @@ describe('client trace (M4.20)', () => {
     await other.lobby();
   });
 
+  /** G1: „Hrát jako host“ and everything a guest meets that a player does not. */
+  file('guest', async (trace) => {
+    const GUEST: AccountView = {
+      id: SESSION.account.id,
+      email: '',
+      emailVerified: false,
+      guest: true,
+    };
+    const PENDING: AccountView = { ...GUEST, pendingEmail: 'novy@example.test' };
+    const HOST: CharacterSummary = { ...CHARACTER, name: 'HostTichýRys', nameGiven: true };
+    const no = (status: number, code: string, params?: Record<string, number>) => ({
+      status,
+      body: { error: { code, i18nKey: `error.${code}`, ...(params && { params }) } },
+    });
+    const GONE = no(401, 'session_expired');
+    /** What the server says once he is one, and once he is a player. */
+    const isGuest = (play: Play, account: AccountView = GUEST) =>
+      Object.assign(play.api.answers, {
+        'GET /api/auth/me': { account },
+        'POST /api/auth/refresh': { ...SESSION, account },
+        'GET /api/characters': { characters: [HOST], maxCharacters: 1 },
+      });
+    const isPlayer = (play: Play) => {
+      const account = { ...SESSION.account, email: 'novy@example.test' };
+      Object.assign(play.api.answers, {
+        'GET /api/auth/me': { account },
+        'POST /api/auth/refresh': { ...SESSION, account },
+        'GET /api/characters': { characters: [HOST], maxCharacters: 3 },
+      });
+    };
+    const page = (title: string, over: Visit = {}, open = true) => {
+      closePage();
+      const play = new Play(trace, title, over);
+      play.api.answers['GET /api/meta'] = { ...META, guests: { open } };
+      return play;
+    };
+    /** A browser with the key of a guest, in his lobby. */
+    const guest = async (title: string, over: Visit = {}, account: AccountView = GUEST) => {
+      const play = page(title, over);
+      isGuest(play, account);
+      await play.quietly(() => play.lobby());
+      return play;
+    };
+    /** Nobody is signed in, „Jak chceš hrát?“ is open. */
+    const visitor = async (title: string, open = true) => {
+      const play = page(title, {}, open);
+      play.api.answers['POST /api/guest'] = { ...SESSION, account: GUEST, character: HOST };
+      play.api.once.set('POST /api/auth/refresh', [GONE, GONE]);
+      await play.quietly(async () => {
+        await play.load();
+        await play.button('[data-item="play"]');
+      });
+      return play;
+    };
+    const fill = (play: Play, email: string) => {
+      play.write('[name="email"]', email);
+      play.write('[name="password"]', 'dlouhe-heslo-1');
+      play.write('[name="password_confirm"]', 'dlouhe-heslo-1');
+    };
+    const send = (play: Play) => play.button('#auth-form [type="submit"]');
+    const reads = (play: Play) => play.look('what he reads', '.lobby-area--guest');
+    const menu = async (play: Play, item: string) => {
+      await play.press('Escape');
+      await play.act(`„${item}“`, () => play.menuItem(item));
+    };
+
+    let play = page('from „Hrát“ into the world');
+    play.api.answers['POST /api/guest'] = { ...SESSION, account: GUEST, character: HOST };
+    play.api.once.set('POST /api/auth/refresh', [GONE, GONE]);
+    await play.load();
+    await play.look('the title', '.title');
+    await play.button('[data-item="play"]');
+    await play.look('the choice', '.entry');
+    await play.press('Escape');
+    await play.button('[data-item="play"]');
+    await play.button('[data-item="guest"]');
+    await play.look('the creation', '.lobby');
+    await play.press('Escape');
+    await play.button('[data-item="guest"]');
+    await play.button('[data-testid="lobby-create-submit"]');
+    await play.arrive();
+    await play.look('the chat', '.chat');
+    await play.press('Enter', 'which would open the chat');
+    await play.say('system_msg', { i18nKey: 'system.welcome' });
+    await play.stand('at the totem', SQUARE);
+    await play.press('KeyF');
+    await play.look('the hall of fame', '.fame-window');
+    await play.press('Escape');
+    await play.press('Escape');
+    await play.look('the game menu', '.game-menu');
+    isGuest(play);
+    await play.act('„Opustit svět“', () => play.menuItem('ui.menu.leave'));
+    await play.look('his lobby', '.lobby');
+    await play.button('[data-testid="lobby-title"]');
+    await play.look('the title', '.title');
+
+    play = await visitor('the door closes while he chooses his looks');
+    await play.button('[data-item="guest"]');
+    play.api.once.set('POST /api/guest', [no(403, 'guest_closed')]);
+    await play.button('[data-testid="lobby-create-submit"]');
+    await reads(play);
+    await play.button('[data-testid="lobby-back"]');
+    await play.look('the choice', '.entry');
+    await play.button('[data-item="register"]');
+    await play.look('the form', '.panel');
+
+    play = await visitor('the staff keeps the door closed', false);
+    await play.look('the choice', '.entry');
+    await play.button('[data-item="login"]');
+    await play.look('the form', '.panel');
+
+    play = await visitor('enough guests for today, then the server is away');
+    await play.button('[data-item="guest"]');
+    play.api.once.set('POST /api/guest', [no(429, 'guest_limit'), null]);
+    play.api.once.set('POST /api/auth/refresh', [GONE, GONE, null]);
+    for (let n = 0; n < 3; n++) {
+      await play.button('[data-testid="lobby-create-submit"]');
+      await reads(play);
+    }
+
+    play = await visitor('his address had its guests for today: no word of too many attempts');
+    await play.button('[data-item="guest"]');
+    play.api.once.set('POST /api/auth/refresh', [GONE]);
+    play.api.once.set('POST /api/guest', [no(429, 'rate_limited', { retryAfterS: 86_375 })]);
+    await play.button('[data-testid="lobby-create-submit"]');
+    await reads(play);
+
+    play = await visitor('another tab signed in meanwhile: no guest is made');
+    await play.button('[data-item="guest"]');
+    play.api.once.set('POST /api/auth/refresh', []);
+    await play.button('[data-testid="lobby-create-submit"]');
+    await play.look('the lobby of the player', '.lobby');
+
+    play = await guest('an account, from the game menu to the own name');
+    await play.quietly(async () => {
+      await play.button('[data-testid="lobby-enter"]');
+      await play.arrive();
+    });
+    await menu(play, 'ui.guest.register');
+    await play.look('the form', '.panel');
+    await play.act('an address that has an account', () => fill(play, 'stary@example.test'));
+    play.api.once.set('POST /api/guest/account', [no(409, 'email_taken')]);
+    await send(play);
+    await play.button('.auth__taken');
+    await play.look('the form', '.panel');
+    await play.act('a password', () => play.write('[name="password"]', 'spatne-heslo'));
+    await send(play);
+    await play.look('the question', '.logout-dialog');
+    await play.press('Escape', 'he stays');
+    await send(play);
+    play.api.once.set('POST /api/auth/login', [no(401, 'invalid_credentials')]);
+    await play.button('[data-testid="guest-login-confirm"]');
+    await play.act('„Registrace“', () => play.textButton('ui.auth.tab_register'));
+    await play.act('another address', () => fill(play, 'novy@example.test'));
+    play.api.answers['POST /api/guest/account'] = { account: PENDING };
+    isGuest(play, PENDING);
+    await send(play);
+    await play.look('the link is on its way', '.verify');
+    await play.button('.verify__check');
+    await play.wait(60_000);
+    play.api.once.set('POST /api/auth/resend-verification', [
+      { status: 204 },
+      no(410, 'verification_token_expired'),
+    ]);
+    await play.act('„Poslat znovu“', () => play.textButton('ui.verify.resend'));
+    await play.act('„Hrát dál jako host“', () => play.textButton('ui.guest.verify_play'));
+    await play.button('[data-testid="lobby-register"]');
+    await play.look('the minute goes on', '.verify__actions');
+    await play.wait(60_000);
+    await play.act('„Změnit e-mail“', () => play.textButton('ui.guest.verify_change'));
+    await play.look('the form', '.panel');
+    play.api.once.set('POST /api/guest/account', [
+      no(429, 'rate_limited', { retryAfterS: 42 }),
+      no(429, 'rate_limited', { retryAfterS: 80_000 }),
+    ]);
+    for (const wait of ['less than a minute', 'almost a day']) {
+      await play.act(`another address: ${wait}`, () => fill(play, 'novejsi@example.test'));
+      await send(play);
+    }
+    await play.button('.auth__home');
+    await play.button('[data-item="register"]');
+    await play.wait(60_000);
+    await play.act('the link ran out', () => play.textButton('ui.verify.resend'));
+    await play.look('the form', '.panel');
+    await play.button('.auth__home');
+    await play.button('[data-item="register"]');
+    isPlayer(play);
+    await play.button('.verify__check');
+    await play.look('the lobby of a player', '.lobby');
+    await play.button('[data-testid="lobby-enter"]');
+    await play.look('the name', '.name-dialog');
+    await play.act('too short', () => play.write('[data-testid="name-input"]', 'Ab'));
+    await play.button('[data-testid="name-save"]');
+    await play.act('a good one', () => play.write('[data-testid="name-input"]', 'Lada'));
+    const online = no(409, 'character_online');
+    const name = `POST /api/characters/${HOST.id}/name`;
+    // Longer than the wait after a fight: another tab plays him.
+    const waits = Array.from({ length: 8 }, () => online);
+    play.api.once.set(name, [...waits, no(409, 'character_name_taken')]);
+    await play.button('[data-testid="name-save"]');
+    await play.look('he still stands in the world', '.name-dialog');
+    await play.wait(56_000);
+    await play.look('he still does', '.name-dialog');
+    await play.wait(8000);
+    await play.look('taken', '.name-dialog');
+    play.api.answers[name] = { character: { ...CHARACTER, name: 'Lada' } };
+    await play.button('[data-testid="name-save"]');
+    await play.arrive();
+    await play.look('the chat', '.chat__bar');
+
+    play = await guest('the link was opened elsewhere while he played');
+    await play.quietly(async () => {
+      await play.button('[data-testid="lobby-enter"]');
+      await play.arrive();
+    });
+    isPlayer(play);
+    await menu(play, 'ui.menu.leave');
+    await play.look('the lobby', '.lobby');
+    await play.button('[data-testid="lobby-enter"]');
+    play.api.once.set(`POST /api/characters/${HOST.id}/name`, [no(409, 'name_already_chosen')]);
+    await play.act('named in another tab', () => play.write('[data-testid="name-input"]', 'Lada'));
+    await play.button('[data-testid="name-save"]');
+
+    play = await guest('a login leaves the guest behind');
+    await play.button('[data-testid="lobby-register"]');
+    await play.act('„Přihlášení“', () => play.textButton('ui.auth.tab_login'));
+    await play.act('the account from before', () => fill(play, 'stary@example.test'));
+    await send(play);
+    play.api.answers['GET /api/characters'] = { characters: [CHARACTER], maxCharacters: 3 };
+    await play.button('[data-testid="guest-login-confirm"]');
+
+    /** The form in a tab that knows of nobody; a guest began in another one meanwhile. */
+    const oldTab = async (title: string, item: string) => {
+      const play = await visitor(title);
+      await play.button(`[data-item="${item}"]`);
+      isGuest(play);
+      play.api.once.delete('POST /api/auth/refresh');
+      return play;
+    };
+    play = await oldTab('a login in a tab from before the guest: he is asked first', 'login');
+    await play.act('the account from before', () => fill(play, 'stary@example.test'));
+    await send(play);
+    await play.look('the question', '.logout-dialog');
+    await play.press('Escape', 'he stays');
+    await play.act('„Registrace“', () => play.textButton('ui.auth.tab_register'));
+    await play.look('the form knows of him by now', '.panel');
+    await play.act('a short password', () => play.write('[name="password"]', 'kratke'));
+    await send(play);
+    await play.act('a longer one', () => play.write('[name="password"]', 'dlouhe-heslo-2'));
+    await play.button('.auth__home');
+    await play.look('the title', '.title');
+
+    play = await oldTab('a registration in a tab from before the guest is his', 'register');
+    await play.act('a new address', () => fill(play, 'novy@example.test'));
+    play.api.answers['POST /api/guest/account'] = { account: PENDING };
+    await send(play);
+    await play.look('the link is on its way', '.verify');
+
+    play = await visitor('an account of a player; nobody began elsewhere');
+    await play.button('[data-item="register"]');
+    await play.act('a new address', () => fill(play, 'novy@example.test'));
+    play.api.once.set('POST /api/auth/refresh', [GONE]);
+    play.api.once.set('POST /api/auth/register', [no(409, 'email_taken')]);
+    await send(play);
+
+    play = await guest('no place, the door, and fifteen minutes on one spot');
+    for (const code of [4011, 4012]) {
+      play.server.refusals.push(code);
+      await play.button('[data-testid="lobby-enter"]');
+    }
+    await play.button('[data-testid="lobby-enter"]');
+    await play.quietly(() => play.arrive());
+    await play.sayAll('error 4013', (room) =>
+      room.emit('error', { code: 4013, i18nKey: 'error.guest_idle' }),
+    );
+    await play.wait(60_000, 'and he is not sent back by himself');
+
+    play = await guest('nothing but his own button signs him out');
+    play.server.refusals.push(4004, 4004);
+    await play.button('[data-testid="lobby-enter"]');
+    await play.look('his lobby', '.lobby');
+    await play.button('[data-testid="lobby-title"]');
+    await play.button('[data-item="logout"]');
+    await play.look('the question', '.logout-dialog');
+    await play.press('Escape');
+    await play.button('[data-item="logout"]');
+    await play.button('[data-testid="logout-confirm"]');
+    await play.look('the title', '.title');
+
+    play = await guest('his key is gone: he may start again');
+    play.api.once.set('GET /api/auth/me', [no(401, 'unauthorized')]);
+    play.api.once.set('POST /api/auth/refresh', [GONE]);
+    await play.button('[data-testid="lobby-register"]');
+    await play.look('the choice', '.entry');
+
+    play = await guest('another tab signed in as somebody else');
+    play.api.once.set('GET /api/auth/me', [no(401, 'unauthorized')]);
+    play.api.answers['POST /api/auth/refresh'] = {
+      ...SESSION,
+      account: { ...SESSION.account, id: '00000000-0000-4000-8000-0000000000ff' },
+    };
+    await play.button('[data-testid="lobby-register"]');
+    await play.look('the choice', '.entry');
+
+    play = await guest('banned: no form for somebody without a password');
+    await play.quietly(async () => {
+      await play.button('[data-testid="lobby-enter"]');
+      await play.arrive();
+    });
+    await play.sayAll('error 4008', (room) =>
+      room.emit('error', { code: 4008, i18nKey: 'error.banned' }),
+    );
+
+    const TOKEN = 'A'.repeat(43);
+    play = page('the link of his e-mail in the same browser', {
+      link: ['/verify-email', `#token=${TOKEN}`],
+    });
+    isGuest(play, PENDING);
+    isPlayer(play);
+    play.api.once.set('POST /api/auth/refresh', [
+      { status: 200, body: { ...SESSION, account: PENDING } },
+    ]);
+    play.api.answers['POST /api/auth/verify-email'] = { status: 'verified' };
+    await play.load();
+    await play.act('„Pokračovat“', () => play.textButton('ui.verify.continue'));
+
+    play = page('somebody else has the address since', {
+      link: ['/verify-email', `#token=${TOKEN}`],
+    });
+    isGuest(play);
+    play.api.once.set('POST /api/auth/verify-email', [no(409, 'email_taken')]);
+    await play.load();
+    await play.act('„Pokračovat“', () => play.textButton('ui.verify.continue'));
+
+    play = page('a dead link on another device', { link: ['/verify-email', `#token=${TOKEN}`] });
+    play.api.once.set('POST /api/auth/refresh', [GONE]);
+    play.api.once.set('POST /api/auth/verify-email', [no(410, 'verification_token_expired')]);
+    await play.load();
+    await play.look('what he reads', '.panel');
+
+    play = page('the reset link of a player in the browser of a guest', {
+      link: ['/reset-password', `#token=${TOKEN}`],
+    });
+    isGuest(play);
+    play.api.once.set('POST /api/auth/password-reset/confirm', [{ status: 204 }]);
+    await play.load();
+    await play.act('a new password', () => {
+      play.write('[name="new-password"]', 'nove-dlouhe-heslo');
+      play.write('[name="new-password-confirm"]', 'nove-dlouhe-heslo');
+    });
+    await play.act('it is saved', () => play.textButton('ui.reset.submit'));
+    await play.act('„Přihlásit se“', () => play.textButton('ui.reset.login'));
+    await play.look('the form', '.panel');
+  });
+
   /** Release 20261224.1900: fingers on the world. */
   file('touch', async (trace) => {
     let play = await world(trace, 'a tap is a left click');
@@ -6616,7 +6977,8 @@ describe('client trace (M4.20)', () => {
     });
     await play.say('branch_state', lent('stay', 2));
     await play.look('the card', '.admin-answer');
-    await play.wait(1000);
+    // The panel asked for its guests as well (G1), one command in 550 ms.
+    await play.wait(1500);
     await press('admin-answer-back');
     await play.say('branch_state', { answer: null, rank: 0 });
     await play.look('the card', '.admin-answer');

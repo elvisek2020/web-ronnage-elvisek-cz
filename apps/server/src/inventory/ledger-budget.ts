@@ -12,6 +12,9 @@ import type { InventoryMutation } from '@ronnage/sim';
  */
 export const LEDGER_BUDGET = { burst: 240, perSecond: 0.5 } as const;
 
+/** How many rows at once, and how many more each second. */
+export type BudgetRules = Readonly<Record<keyof typeof LEDGER_BUDGET, number>>;
+
 /** Above this many remembered accounts the ones with a full budget are forgotten. */
 const SWEEP_SIZE = 1000;
 
@@ -32,7 +35,10 @@ export class LedgerBudget {
   private readonly accounts = new Map<string, { readonly rows: number; readonly atMs: number }>();
 
   /** `now` = epoch ms. */
-  constructor(private readonly now: () => number) {}
+  constructor(
+    private readonly now: () => number,
+    private readonly rules: BudgetRules = LEDGER_BUDGET,
+  ) {}
 
   /** Takes `rows` from what the account may still write; false (nothing taken) when they do not fit. */
   take(accountId: string, rows: number): boolean {
@@ -42,7 +48,7 @@ export class LedgerBudget {
     if (left < 0) return false;
     if (this.accounts.size >= SWEEP_SIZE) {
       for (const id of this.accounts.keys()) {
-        if (this.leftOf(id, nowMs) >= LEDGER_BUDGET.burst) this.accounts.delete(id);
+        if (this.leftOf(id, nowMs) >= this.rules.burst) this.accounts.delete(id);
       }
     }
     this.accounts.set(accountId, { rows: left, atMs: nowMs });
@@ -50,7 +56,7 @@ export class LedgerBudget {
   }
 
   private leftOf(accountId: string, nowMs: number): number {
-    const { burst, perSecond } = LEDGER_BUDGET;
+    const { burst, perSecond } = this.rules;
     const last = this.accounts.get(accountId);
     if (!last) return burst;
     return Math.min(burst, last.rows + (Math.max(0, nowMs - last.atMs) / 1000) * perSecond);

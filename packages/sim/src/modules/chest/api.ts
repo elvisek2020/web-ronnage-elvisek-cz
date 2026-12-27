@@ -88,7 +88,7 @@ export function requestMove(
     reason,
     ops,
     sourceRef: npcId,
-    chest: { action, before },
+    chest: { action, before, rows },
   });
   if (requested.ok) return null;
   return requested.reason === 'busy' ? CHEST_ERRORS.busy : CHEST_ERRORS.invalid;

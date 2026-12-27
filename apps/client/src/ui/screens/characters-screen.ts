@@ -66,6 +66,11 @@ export interface CharactersScreenOptions {
   onShown?: (character: CharacterSummary) => void;
   /** P1.2: the app's maintenance note (ui/maintenance-note.ts), shown over the top of the stage. */
   maintenanceNote?: HTMLElement | null;
+  /**
+   * G1 (docs/modules/client-guest.md): `register` = the lobby of a guest: his one character and the way to an account. `back` = nobody is
+   * signed in yet: the creation without a name (`create` gets `''`), and the way back to „Jak chceš hrát?“.
+   */
+  guest?: { register: () => void } | { back: () => void };
 }
 
 /**
@@ -92,7 +97,10 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
   const { t, meta, characters } = options;
   const classById = new Map(meta.classes.map((playable) => [playable.id, playable]));
   // M4.11: the delete action needs the app's request and the overlay host for the dialog.
-  const deleteAvailable = Boolean(options.deleteCharacter && options.overlays);
+  const { guest } = options;
+  const deleteAvailable = Boolean(options.deleteCharacter && options.overlays && !guest);
+  /** G1: the way back from the creation of a guest, null = an ordinary lobby. */
+  const leaveGuest = guest && 'back' in guest ? guest.back : null;
   let deleteDialog: OverlayHandle | null = null;
   let creating = false;
   /** A create request runs: its answer belongs to the form, so nobody leaves it (like the dialog). */
@@ -158,6 +166,7 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
           characters,
           maxCharacters: options.maxCharacters,
           deleteAvailable,
+          register: guest && 'register' in guest ? guest.register : null,
           selected: initial,
           onSelect: (index) => {
             selectionHint.id = characters[index]?.id ?? null;
@@ -174,8 +183,9 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
         t,
         meta,
         autofocus: selectView === null,
+        guest: leaveGuest !== null,
         create: (name, classId, appearance) => {
-          selectionHint.createdName = name;
+          if (name !== '') selectionHint.createdName = name;
           return options.create(
             name,
             classId,
@@ -232,7 +242,7 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
     { className: 'lobby__header' },
     title,
     slots,
-    characters.length === 0
+    characters.length === 0 && !leaveGuest
       ? el('p', { className: 'lobby__empty', text: t('ui.characters.empty') })
       : null,
   );
@@ -267,7 +277,8 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
     way.addEventListener('click', onClick);
     return way;
   };
-  const backButton = wayBack(t('ui.lobby_create.back'), 'lobby-back', () => setCreating(false));
+  const goBack = leaveGuest ?? (() => setCreating(false));
+  const backButton = wayBack(t('ui.lobby_create.back'), 'lobby-back', goBack);
   const menuButton = options.backToTitle
     ? wayBack(t('ui.lobby.back_to_title'), 'lobby-title', options.backToTitle)
     : null;
@@ -277,13 +288,19 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
     const view = currentView();
     const which = lobbyScreenOf(view);
     element.dataset.view = which;
-    title.textContent = t(which === 'create' ? 'ui.characters.title_create' : 'ui.lobby.title');
+    title.textContent = t(
+      leaveGuest
+        ? 'ui.guest.create_title'
+        : which === 'create'
+          ? 'ui.characters.title_create'
+          : 'ui.lobby.title',
+    );
     if (selectView) selectView.element.hidden = which !== 'select';
     if (createView) createView.element.hidden = which !== 'create';
     // One way back: to the cards when there are some, else to the title screen.
-    backButton.hidden = view !== 'create';
+    backButton.hidden = view !== 'create' && !leaveGuest;
     if (menuButton) menuButton.hidden = view === 'create';
-    slots.hidden = view === 'create_only';
+    slots.hidden = view === 'create_only' || guest !== undefined;
     showFigure();
   }
 
@@ -322,9 +339,9 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
   // A dialog above consumes Esc before (`bindEscapeKey` listens in the capture phase).
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || event.repeat || event.defaultPrevented) return;
-    if (!element.isConnected || currentView() !== 'create') return;
+    if (!element.isConnected || (currentView() !== 'create' && !leaveGuest)) return;
     event.preventDefault();
-    setCreating(false);
+    if (!creatingBusy) goBack();
   };
   window.addEventListener('keydown', onKeyDown);
   const unsubscribe = options.settings?.subscribe((next) => {
@@ -333,6 +350,8 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
     showFigure();
   });
   render();
+  // The focus of a new guest is on the button at the end; where the page scrolls it still begins with the figure.
+  if (leaveGuest) queueMicrotask(() => (frame.scrollTop = 0));
 
   return {
     element,

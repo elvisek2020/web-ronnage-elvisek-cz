@@ -3,10 +3,22 @@
  * httpOnly refresh cookie restores the session after a reload (`restore()`) and renews the access
  * token shortly before it expires. The refresh token itself is never visible to scripts.
  */
-import type { AccountView, CredentialsRequest, SessionResponse } from '@ronnage/protocol';
+import type {
+  AccountView,
+  CharacterSummary,
+  CredentialsRequest,
+  GuestRequest,
+  SessionResponse,
+} from '@ronnage/protocol';
 import { ApiError, isApiError, type ApiClient } from '../api';
 
-export type SessionApi = Pick<ApiClient, 'login' | 'register' | 'refresh' | 'logout'>;
+export type SessionApi = Pick<
+  ApiClient,
+  'login' | 'register' | 'refresh' | 'logout' | 'startGuest'
+>;
+
+/** G1: the cookie is shared by all tabs, and another one signed in as somebody else. */
+export const SESSION_REPLACED_KEY = 'error.session_replaced';
 
 export interface SessionManagerOptions {
   api: SessionApi;
@@ -14,9 +26,10 @@ export interface SessionManagerOptions {
   now?: () => number;
   /**
    * The session ended involuntarily (refresh token expired, revoked or reused, account banned).
-   * `i18nKey` explains why. Not called for `logout()`.
+   * `i18nKey` explains why, `account` is who it was. Not called for `logout()`. G1: also when a renewal brings another
+   * account than the tab had (`SESSION_REPLACED_KEY`): a tab never changes its owner silently.
    */
-  onExpired?: (i18nKey: string) => void;
+  onExpired?: (i18nKey: string, account: AccountView | null) => void;
 }
 
 /** Renew the access token this long before it expires. */
@@ -114,6 +127,14 @@ export class SessionManager {
     return session.account;
   }
 
+  /** G1: a new guest, signed in like after a login; the server made his character. */
+  async startGuest(guest: GuestRequest): Promise<CharacterSummary> {
+    const session = await this.api.startGuest(guest);
+    this.epoch++;
+    this.apply(session);
+    return session.character;
+  }
+
   /** Registers the account and logs in with the same credentials. */
   async register(credentials: CredentialsRequest): Promise<AccountView> {
     await this.api.register(credentials);
@@ -170,19 +191,29 @@ export class SessionManager {
     try {
       const session = await this.refreshWithConflictRetry();
       if (epoch !== this.epoch) return false;
+      if (this.active && this.active.account.id !== session.account.id) {
+        this.lose(SESSION_REPLACED_KEY);
+        return false;
+      }
       this.apply(session);
       return true;
     } catch (error) {
       if (epoch !== this.epoch) return false;
       if (isSessionLost(error)) {
-        this.clear();
-        this.options.onExpired?.(isApiError(error) ? error.i18nKey : 'error.session_expired');
+        this.lose(isApiError(error) ? error.i18nKey : 'error.session_expired');
         return false;
       }
       // Network, 5xx, 429 or a repeated conflict: keep the session and try again later.
       if (this.active) this.schedule(REFRESH_RETRY_MS);
       return false;
     }
+  }
+
+  /** The session is over without a word of the player. */
+  private lose(i18nKey: string): void {
+    const { account } = this;
+    this.clear();
+    this.options.onExpired?.(i18nKey, account);
   }
 
   private async refreshWithConflictRetry(): Promise<SessionResponse> {

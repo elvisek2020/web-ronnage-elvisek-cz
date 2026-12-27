@@ -1,11 +1,12 @@
 /**
  * Shape checks of the M3 combat messages. The server is trusted, but a malformed message must
  * never crash the client; texts always come from the protocol tables, never from the wire (only
- * the M4.9 marker `SIT_STAND_FIRST_I18N_KEY` of an `out_of_range` refusal is kept).
+ * the markers `SIT_STAND_FIRST_I18N_KEY` (M4.9) and `NOT_RISEN_I18N_KEY` of their refusals are kept).
  */
 import {
   AUTO_ATTACK_STOP_REASONS,
   COMBAT_REJECT_REASONS,
+  NOT_RISEN_I18N_KEY,
   SIT_STAND_FIRST_I18N_KEY,
   type AutoAttackMessage,
   type AutoAttackStopReason,
@@ -92,6 +93,15 @@ export function toAutoAttack(value: unknown): AutoAttackMessage | null {
 
 const COMBAT_ACTIONS = ['target', 'attack', 'respawn'] as const;
 
+/**
+ * Reasons that may come with words of their own. M4.9: a seated attacker's out-of-reach target („stand up first“); a creature of
+ * the own private fight that is still getting up.
+ */
+const OWN_WORDS: Partial<Record<CombatRejectReason, string>> = {
+  out_of_range: SIT_STAND_FIRST_I18N_KEY,
+  not_attackable: NOT_RISEN_I18N_KEY,
+};
+
 /** Unknown reasons fall back to `invalid`; the i18n key comes from `COMBAT_REJECT_REASONS`. */
 export function toCombatRejected(value: unknown): CombatRejectedMessage | null {
   if (!isRecord(value)) return null;
@@ -103,12 +113,12 @@ export function toCombatRejected(value: unknown): CombatRejectedMessage | null {
     typeof reason === 'string' && Object.hasOwn(COMBAT_REJECT_REASONS, reason)
       ? (reason as CombatRejectReason)
       : 'invalid';
-  // M4.9: a seated attacker's out-of-reach target keeps the "stand up first" marker key.
-  const standFirst = known === 'out_of_range' && i18nKey === SIT_STAND_FIRST_I18N_KEY;
+  const words = OWN_WORDS[known];
   return {
     action: action as CombatRejectedMessage['action'],
     reason: known,
-    i18nKey: standFirst ? SIT_STAND_FIRST_I18N_KEY : COMBAT_REJECT_REASONS[known].i18nKey,
+    i18nKey:
+      words !== undefined && words === i18nKey ? words : COMBAT_REJECT_REASONS[known].i18nKey,
   };
 }
 

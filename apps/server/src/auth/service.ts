@@ -50,7 +50,8 @@ export type LoginResult =
  * window: the family is revoked), `conflict` (concurrent rotation, nothing revoked).
  */
 export type RefreshResult =
-  | { ok: true; session: IssuedSession }
+  /** `record`: the account as it was read, for what the view of a guest needs besides (`GuestService.view`). */
+  | { ok: true; session: IssuedSession; record: AccountRecord }
   | {
       ok: false;
       error: 'session_expired' | 'account_banned' | 'refresh_conflict';
@@ -67,8 +68,14 @@ export interface AuthService {
   logout(refreshToken: string | undefined): Promise<void>;
 }
 
-/** Wire view of an account (`emailVerified` = stored truth, also when verification is off). */
+/**
+ * Wire view of an account (`emailVerified` = stored truth, also when verification is off). Of a guest (G1, ADR 0098) never the placeholder
+ * address; `pendingEmail` is added by who asked for it (`GuestService.view`).
+ */
 export function accountView(account: AccountRecord): AccountView {
+  if (account.kind === 'guest') {
+    return { id: account.id, email: '', emailVerified: false, guest: true };
+  }
   return { id: account.id, email: account.email, emailVerified: account.emailVerifiedAt !== null };
 }
 
@@ -100,8 +107,8 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
 
     async login(email, password) {
       const account = await accounts.findByEmail(email);
-      // M4.19 (ADR 0064): nobody signs in as a bot of the server; the answer looks like an unknown e-mail.
-      if (!account || account.kind === 'bot') {
+      // M4.19 (ADR 0064), G1 (ADR 0098): nobody signs in as a bot or a guest; the answer looks like an unknown e-mail.
+      if (account?.kind !== 'player') {
         await passwords.verifyDummy(password);
         return { ok: false, error: 'invalid_credentials' };
       }
@@ -148,7 +155,7 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
       }
 
       const account = await accounts.findById(row.accountId);
-      if (!account || account.kind === 'bot') {
+      if (account?.kind !== 'player' && account?.kind !== 'guest') {
         await sessions.revokeFamily(row.familyId, now);
         return expired;
       }
@@ -167,6 +174,14 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
         return expired;
       }
 
+      // G1 (ADR 0098): the key of a guest is not rotated. He has no password, so one lost answer would cost him the character. After he
+      // registered, the first renewal rotates as for everybody.
+      if (account.kind === 'guest') {
+        const extended = await sessions.extend(tokenHash, new Date(nowMs + ttlMs), now);
+        if (!extended) return expired;
+        return { ok: true, session: await issue(account, refreshToken), record: account };
+      }
+
       const successor = generateRefreshToken();
       const rotated = await sessions.rotate(
         tokenHash,
@@ -174,7 +189,7 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
         now,
       );
       if (!rotated) return conflict;
-      return { ok: true, session: await issue(account, successor) };
+      return { ok: true, session: await issue(account, successor), record: account };
     },
 
     async logout(refreshToken) {

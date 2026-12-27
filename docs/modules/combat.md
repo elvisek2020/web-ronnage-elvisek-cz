@@ -49,7 +49,7 @@ dálku), LOS ani tabulku hrozby.
 1. útočník existuje a má `Position`, `InZone`, `Health`, `CombatStats` → jinak `invalid_actor`;
 2. útočník je mrtvý → `dead`;
 3. cíl existuje, má `Position`, `InZone`, `Health` a je ve stejné zóně → jinak `not_found`;
-4. chybí `Faction` u jednoho z nich, stejné frakce nebo cíl = útočník → `not_attackable`;
+4. chybí `Faction` u jednoho z nich, stejné frakce nebo cíl = útočník → `not_attackable`; cíl, který teprve vstává (`vitals.Rising`), → `not_risen`;
 5. vzdálenost (střed–střed v rovině XZ) > `R.max_target_distance_m` → `out_of_range`;
 6. cíl je mrtvý → `target_dead`.
 
@@ -311,4 +311,7 @@ nejde blíž, dokud nedoběhne. Útok, který skončil krokem z plochy na zemi, 
 ## R2.4 (soukromý tvor)
 
 `checkTarget` se hned po existenci cíle ptá `mayMeet` (modul `aoi`): soukromý tvor někoho jiného pro postavu neexistuje, výběr i útok vrátí `not_found`. Tvor bez
-strany (`vitals.joinFaction(…, null)`, než souboj začne) je `not_attackable`.
+strany (`vitals.joinFaction(…, null)`) je `not_attackable`.
+
+Než vlastní souboj začne (`prelude_s`), nese tvor navíc `vitals.Rising` a útok i dovednost na nepřítele vrátí `not_risen`. Na drátě to nic nového není: `combat_rejected not_attackable`
+a `skill_rejected invalid_target`, jen s klíčem `error.target_not_risen` (`NOT_RISEN_I18N_KEY`, „Ještě chvilku, souboj teprve začíná.“). Klient takový klíč přijme jen u těchto dvou důvodů.

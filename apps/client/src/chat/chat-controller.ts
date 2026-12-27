@@ -12,6 +12,7 @@
  */
 import {
   SUPER_STATE_OFF,
+  SYSTEM_MESSAGE_KEYS,
   type BlockListMessage,
   type ChatMessage,
   type ChatStatusMessage,
@@ -100,6 +101,8 @@ export interface ChatControllerOptions {
   assist?: (name: string) => { i18nKey: string; params?: MessageParams } | null;
   /** M4.15 `/gm super` without on/off toggles from this state; absent = all off. */
   superState?: () => SuperStateMessage;
+  /** G1: a guest cannot write: the greeting, which explains how, is not for him. */
+  silent?: boolean;
 }
 
 /** What the input does after `submit`. */
@@ -313,6 +316,7 @@ export class ChatController {
       this.statusListeners.emit(status);
     });
     on('system_msg', toSystemMessage, (message) => {
+      if (this.options.silent && message.i18nKey === SYSTEM_MESSAGE_KEYS.welcome) return;
       // M5.1: the `name` of an event announcement is an i18n key (translated first); outcomes and
       // XP boost switches also go to the Deník.
       const params = eventSystemParams(message.i18nKey, message.params, this.t);

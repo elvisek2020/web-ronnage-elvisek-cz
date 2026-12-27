@@ -443,6 +443,22 @@ button.chat__name:focus-visible {
   color: #f2a29a;
 }
 
+/* G1: who cannot write reads why, where the line for writing would be. */
+.chat__silent {
+  display: -webkit-box;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  padding: 2px 4px;
+  color: var(--hud-muted);
+  font-size: 13px;
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
 .chat__gear {
   display: inline-flex;
   flex: none;
@@ -788,6 +804,11 @@ html.is-touch .chat--line .chat__channel {
 
 html.is-touch .chat--line .chat__input {
   padding-inline: 4px 0;
+}
+
+/* The bar of a finger is `--tap` high; two lines of the sentence fit into it. */
+html.is-touch .chat__bar--silent {
+  align-items: center;
 }
 
 html.is-touch :is(.chat__gear, .chat__fold) {

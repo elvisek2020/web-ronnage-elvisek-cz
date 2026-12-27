@@ -94,7 +94,12 @@ export interface DialogTarget {
   account?: string;
   /** Another account has or had a character of this name (M4.11): the dialog warns. */
   reused?: boolean;
+  /** G1: a guest has no password, so what ends his key ends his character. */
+  guest?: boolean;
 }
+
+/** What any ban does to a guest, instead of „dokud zákaz neskončí“ (G1). */
+export const GUEST_BAN_KEY = 'ui.admin.guests.ban';
 
 /** The optional `account` of a sanction command (`GmAccountRefSchema`). */
 export function accountOf(target: DialogTarget): { account?: string } {
@@ -350,7 +355,10 @@ export function openBanDialog(context: DialogContext, target: DialogTarget): voi
     target,
     testId: 'admin-ban-dialog',
     body: [
-      el('p', { className: 'admin__muted', text: t('ui.admin.ban.text') }),
+      el('p', {
+        className: 'admin__muted',
+        text: t(target.guest ? GUEST_BAN_KEY : 'ui.admin.ban.text'),
+      }),
       el(
         'div',
         { className: 'admin-form' },
@@ -471,7 +479,12 @@ export function openUnbanDialog(context: DialogContext, target: DialogTarget): v
     title: t('ui.admin.ban.unban_title', { name: target.name }),
     target,
     testId: 'admin-unban-dialog',
-    body: [el('p', { className: 'admin__muted', text: t('ui.admin.ban.unban_text') })],
+    body: [
+      el('p', {
+        className: 'admin__muted',
+        text: t(target.guest ? 'ui.admin.guests.unban' : 'ui.admin.ban.unban_text'),
+      }),
+    ],
     confirmLabel: t('ui.admin.ban.unban_confirm'),
     confirm: () => {
       context.command({ cmd: 'unban', target: target.name, ...accountOf(target) });

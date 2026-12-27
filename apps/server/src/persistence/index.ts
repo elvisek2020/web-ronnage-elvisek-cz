@@ -6,6 +6,7 @@ export { createEmailVerificationRepository } from './email-verifications';
 export { createPasswordResetRepository } from './password-resets';
 export { createBugReportRepository } from './bug-reports';
 export { createModerationRepository } from './moderation';
+export { loadGuestsOpen, saveGuestsOpen } from './guest-control'; // G1
 // P1.2 (docs/milestones/P1.2.md §4).
 export { createMaintenanceRepository } from './maintenance';
 export { createTelemetryHeatRepository } from './telemetry';
@@ -81,4 +82,7 @@ export { createBotRepository } from './bots';
 export { createMemoryBotRepository, type MemoryBotRepository } from './memory-bots';
 export { createHallOfFameRepository } from './hall-of-fame';
 export { createMemoryHallOfFameRepository } from './memory-hall-of-fame';
+// G1 (ADR 0098): guests.
+export { createGuestRepository } from './guests';
+export { createMemoryGuestRepository, type MemoryGuestRepository } from './memory-guests';
 export * as schema from './schema';

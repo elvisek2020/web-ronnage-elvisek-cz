@@ -404,6 +404,21 @@ function forgetOld<T>(news: Map<string, T>, atMsOf: (entry: T) => number, nowMs:
   }
 }
 
+/**
+ * How long a place is kept for a guest who was let in and has not appeared (G1). He does within a tick or, after a quick return, once his
+ * last save is done; whoever closed the page in between gives the place back after this.
+ */
+const GUEST_COMING_MS = 10_000;
+
+/** Where a guest stood when he was seen there first (G1). */
+interface Standing {
+  /** A new connection of his begins to count anew. */
+  readonly client: SocialClient;
+  readonly x: number;
+  readonly z: number;
+  readonly sinceMs: number;
+}
+
 /** Polled account ids per `statuses` call (the repository's limit). */
 const POLL_CHUNK = 1000;
 const HOUR_MS = 3_600_000;
@@ -514,6 +529,10 @@ export class ZoneSocial {
   private readonly passwordChangedAtMs = new Map<string, number>();
   /** Account id -> epoch ms of its last logged GM refusal (log throttle, not a decision input). */
   private readonly gmRefusalLoggedAt = new Map<string, number>();
+  /** G1: guests at the last poll. */
+  private readonly standing = new WeakMap<SocialMember, Standing>();
+  /** G1: guests who were let in and do not stand in the world yet: account id -> when. */
+  private readonly comingGuests = new Map<string, number>();
 
   constructor(
     private readonly deps: ZoneSocialDeps,
@@ -557,7 +576,103 @@ export class ZoneSocial {
   refusalSince(accountId: string, profileReadAtMs: number): ProtocolError | null {
     if (this.bannedSince(accountId, profileReadAtMs)) return ERROR_CODES.banned;
     const changedAtMs = this.passwordChangedAtMs.get(accountId) ?? -Infinity;
-    return changedAtMs >= profileReadAtMs ? ERROR_CODES.unauthorized : null;
+    if (changedAtMs >= profileReadAtMs) return ERROR_CODES.unauthorized;
+    return this.guestRefusal(accountId);
+  }
+
+  // --- guests (G1, ADR 0098, docs/modules/guests.md) ---------------------------------------------
+
+  /**
+   * 4011 / 4012 for a guest who comes in anew. A second tab of one who is inside takes his character over. Whoever is let in has his place at
+   * once: his character spawns a tick later, and any number of connections may arrive in between.
+   */
+  private guestRefusal(accountId: string): ProtocolError | null {
+    const { repository, metrics } = this.deps;
+    if (this.membersOfAccount(accountId).length > 0) return null;
+    const nowMs = this.deps.now();
+    for (const [coming, atMs] of this.comingGuests) {
+      if (nowMs - atMs > GUEST_COMING_MS) this.comingGuests.delete(coming);
+    }
+    const others = this.comingGuests.size - (this.comingGuests.has(accountId) ? 1 : 0);
+    const refusal = repository.guests.refusal(accountId, this.guestMembers().length + others);
+    if (refusal) {
+      const reason = refusal === ERROR_CODES.guest_closed ? 'closed' : 'full';
+      metrics.guestRefused.inc({ reason });
+    } else if (repository.guests.isGuest(accountId)) {
+      this.comingGuests.set(accountId, nowMs);
+    }
+    return refusal;
+  }
+
+  /** Without those who linger after a fight or have not spawned yet (`comingGuests`). */
+  private guestMembers(): SocialMember[] {
+    return this.host
+      .members()
+      .filter(({ accountId }) => this.deps.repository.guests.isGuest(accountId));
+  }
+
+  private isSilent({ accountId, record }: SocialMember): boolean {
+    return this.deps.repository.guests.isSilent(accountId, record.name);
+  }
+
+  /** `gm_who`: for a guest a ban is final, so the staff has to see who is one. */
+  private whoWithGuests(message: GmWhoMessage): GmWhoMessage {
+    const guests = new Set(this.guestMembers().map(({ entity }) => entity));
+    if (guests.size === 0) return message;
+    return {
+      ...message,
+      players: message.players.map((entry) =>
+        guests.has(entry.entityId) ? { ...entry, guest: true } : entry,
+      ),
+    };
+  }
+
+  /** With every poll: counts the guests, and whoever stands on one spot for too long makes room (4013). */
+  private checkGuests(): void {
+    const { repository, metrics, log } = this.deps;
+    const nowMs = this.deps.now();
+    const guests = this.guestMembers();
+    for (const member of guests) {
+      const at = member.entity === null ? undefined : this.host.positionOf(member.entity);
+      if (!at) continue;
+      const last = this.standing.get(member);
+      if (last?.client !== member.client || last.x !== at.x || last.z !== at.z) {
+        this.standing.set(member, { client: member.client, x: at.x, z: at.z, sinceMs: nowMs });
+      } else if (nowMs - last.sinceMs >= repository.guests.idleMs) {
+        metrics.guestRefused.inc({ reason: 'idle' });
+        log.info({ accountId: member.accountId }, 'guest stood still for too long');
+        this.host.kick(member, ERROR_CODES.guest_idle, 'kick');
+      }
+    }
+    metrics.guests.set(this.guestMembers().length);
+  }
+
+  /**
+   * `guests {open?}`: the audit row, then the switch, then `gm_guests` and `gm_result ok {open}`. Closing ends nobody's game.
+   */
+  private async guestsCommand(run: GmRun, open: boolean | undefined): Promise<void> {
+    const { guests } = this.deps.repository;
+    if (!(await this.audit(run, null, 'ok', true))) return;
+    try {
+      const now = new Date(this.deps.now());
+      // The numbers first: when they cannot be read, nothing has changed yet.
+      const numbers = await guests.numbers(now);
+      if (open !== undefined) await guests.setOpen(open, this.actorOf(run).label, now);
+      if (this.host.isLive(run.gm)) {
+        run.gm.client.send('gm_guests', {
+          open: guests.open,
+          present: this.guestMembers().length,
+          max: guests.max,
+          ...numbers,
+        });
+      }
+    } catch (err) {
+      this.deps.log.error({ err: loggableError(err), cmd: run.cmd }, 'gm guests failed');
+      await this.auditFailure(run, null, 'error');
+      this.gmFinish(run, 'error');
+      return;
+    }
+    this.gmFinish(run, 'ok', { open: guests.open ? 'yes' : 'no' });
   }
 
   /** Routes one validated social message of a spawned member. */
@@ -600,6 +715,7 @@ export class ZoneSocial {
    * happened to its account between `onAuth` and now.
    */
   sendStatus(member: SocialMember): void {
+    this.comingGuests.delete(member.accountId); // G1: he stands in the world and is counted there
     const joinedAtMs = member.client.auth?.profileReadAtMs ?? Infinity;
     if ((this.passwordChangedAtMs.get(member.accountId) ?? -Infinity) >= joinedAtMs) {
       this.host.kick(member, ERROR_CODES.unauthorized, 'kick');
@@ -647,6 +763,11 @@ export class ZoneSocial {
       member.client.send('chat_rejected', chatRejection('invalid'));
       return;
     }
+    if (this.isSilent(member)) {
+      metrics.chatRejected.inc({ reason: 'guest' });
+      member.client.send('chat_rejected', chatRejection('guest'));
+      return;
+    }
     const sender: ChatSender = {
       ...this.participantOf(member, member.entity),
       blockedNameKeys: new Set(member.social.blockList.map((b) => characterNameKey(b.blockedName))),
@@ -676,6 +797,7 @@ export class ZoneSocial {
       nameKey: characterNameKey(member.record.name),
       role: member.social.role,
       blocks: member.social.blocks,
+      silent: this.isSilent(member),
     };
   }
 
@@ -822,6 +944,12 @@ export class ZoneSocial {
     // ADR 0062: everybody of the zone on the atlas of staff, no target.
     if (payload.cmd === 'map_watch') {
       await this.mapWatchCommand(run, payload.on, mapTicket);
+      return;
+    }
+
+    // G1 (docs/milestones/G1.md): the door for guests, no target.
+    if (payload.cmd === 'guests') {
+      await this.guestsCommand(run, payload.open);
       return;
     }
 
@@ -1236,7 +1364,7 @@ export class ZoneSocial {
         return;
       }
       if (!(await this.audit(run, null, 'ok', true))) return;
-      const message = admin.who();
+      const message = this.whoWithGuests(admin.who());
       if (this.host.isLive(run.gm)) run.gm.client.send('gm_who', message);
       this.gmFinish(run, 'ok', { count: message.total });
       return;
@@ -1496,6 +1624,7 @@ export class ZoneSocial {
       ...(target.otherAccountIds.length > 0
         ? { otherAccounts: target.otherAccountIds.map((id) => id.slice(0, 8)) }
         : {}),
+      ...(target.guest ? { guest: true } : {}), // G1
     };
     if (this.host.isLive(run.gm)) run.gm.client.send('gm_player', message);
     this.gmFinish(run, 'ok', { name: target.name });
@@ -2043,6 +2172,7 @@ export class ZoneSocial {
       this.socialFinish(member, 'report', result, params);
     };
     if (!rules || !this.chat) return finish('error');
+    if (this.isSilent(member)) return finish('guest'); // G1
     const target = this.findTarget(characterNameKey(payload.name));
     if (!target) return finish('not_found', { name: payload.name });
     if (target.bot) return finish('bot', { name: target.name }); // M4.19: nobody sits behind it
@@ -2124,9 +2254,10 @@ export class ZoneSocial {
 
   /**
    * Picks up CLI bans, mutes and role changes for every live member (one `statuses` call per
-   * 1000 accounts). A run is skipped while the previous one is still pending.
+   * 1000 accounts). A run is skipped while the previous one is still pending. G1: and sees who of the guests stands still.
    */
   async poll(): Promise<void> {
+    this.checkGuests();
     if (this.polling) return;
     this.polling = true;
     const { repository, metrics, log } = this.deps;

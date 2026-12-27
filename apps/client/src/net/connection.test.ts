@@ -393,9 +393,24 @@ describe('ZoneConnection', () => {
     expect(ends).toEqual([{ reason: 'banned', errorKey: ERROR_CODES.banned.i18nKey }]);
   });
 
+  it.each([ERROR_CODES.guest_full, ERROR_CODES.guest_closed])(
+    'G1: a guest who is refused at the door ($i18nKey) is not sent back by itself',
+    async ({ code, i18nKey }) => {
+      const { connection, ends, joinOrCreate } = setup([codeError(code), new FakeRoom()]);
+      connection.start();
+      await vi.runAllTimersAsync();
+      expect(joinOrCreate).toHaveBeenCalledTimes(1);
+      expect(ends).toEqual([{ reason: 'kicked', errorKey: i18nKey }]);
+    },
+  );
+
   it.each([
     ['banned', ERROR_CODES.banned],
     ['kicked', ERROR_CODES.kicked],
+    // G1: a guest without a place.
+    ['kicked', ERROR_CODES.guest_full],
+    ['kicked', ERROR_CODES.guest_closed],
+    ['kicked', ERROR_CODES.guest_idle],
   ] as const)(
     'M4.7: a live %s error ends the connection at once and never rejoins',
     async (reason, error) => {

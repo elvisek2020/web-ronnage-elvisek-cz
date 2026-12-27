@@ -35,7 +35,7 @@ beforeEach(() => {
 });
 afterEach(() => void vi.unstubAllGlobals());
 
-function setup(load: () => Promise<HallOfFameResponse>) {
+function setup(load: () => Promise<HallOfFameResponse>, guest = false) {
   const slot = new FakeElement('body');
   const changed = vi.fn();
   const sounds = { open: vi.fn(), close: vi.fn() };
@@ -45,6 +45,7 @@ function setup(load: () => Promise<HallOfFameResponse>) {
     t: (key) => key,
     slot: slot as unknown as HTMLElement,
     load,
+    guest,
     classColor: () => '#aa3322',
     sounds,
     changed,
@@ -152,4 +153,17 @@ it('takes its own keys only: the world keeps walking, the bar and the fight', as
   hud.destroy();
   expect(hud.isOpen).toBe(false);
   expect(bound()).toBe(false);
+});
+
+it('G1: a guest reads why he is not in it, and nobody is asked', async () => {
+  const load = vi.fn(() => Promise.resolve(ANSWER));
+  const { hud, slot, settle, rows, tab } = setup(load, true);
+  hud.open();
+  await settle();
+  tab('quests').click();
+  await settle();
+  expect(load).not.toHaveBeenCalled();
+  expect(rows()).toHaveLength(0);
+  expect(slot.textContent).toContain('ui.guest.fame');
+  expect(slot.textContent).not.toContain('ui.fame.loading');
 });

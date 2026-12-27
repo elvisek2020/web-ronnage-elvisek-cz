@@ -9,7 +9,7 @@
  *   stay on ONE line: „Sankce…“ (opens the chooser with mute/unmute, kick, ban by the rank rule) |
  *   teleport, summon, „Dát předmět…“ (always last, at the right edge). The lookup (`player_lookup` →
  *   `gm_player`, works for offline characters) shows a card „Hráč mimo hru: Jméno“ with state chips,
- *   the sanction history (source „GM Jméno“ / „konzole (CLI)“) and actions;
+ *   the sanction history (source „GM Jméno“ / „konzole (CLI)“) and actions; on top the card „Hosté“ (G1, `guests-card.ts`);
  * - Super režim (M4.15, `super-tab.ts`): the three switches of the own character's test mode
  *   (`super_mode`); they show the server's `super_state`, handed over by the app (`setSuper`);
  * - Zpětná vazba: the inbox of bug reports and ideas (`bug_reports_list` → `gm_bug_reports`, `bug_report_show` /
@@ -50,6 +50,7 @@ import {
   type GmBotsReport,
   type GmBugReportSummary,
   type GmCommandPayload,
+  type GmGuestsMessage,
   type GmMaintenanceHistoryMessage,
   type GmPlayerMessage,
   type GmResultMessage,
@@ -85,6 +86,7 @@ import {
   toGmBugReports,
   type BugInbox,
 } from '../../admin/admin-bugs';
+import { toGmGuests } from '../../admin/admin-guests';
 import { superModeCommand, superResultText } from '../../admin/super-mode';
 import {
   maintenanceEntryState,
@@ -143,6 +145,7 @@ import { el } from '../dom';
 import type { OverlayHandle, OverlayHost } from '../overlay';
 import {
   accountOf,
+  GUEST_BAN_KEY,
   openBanDialog,
   openConfirmDialog,
   openGiveDialog,
@@ -173,6 +176,7 @@ import {
   withUnit,
 } from './admin-dom';
 import { createBotsTab } from './bots-tab';
+import { createGuestsCard } from './guests-card';
 import { createQuestsPanel } from './quests-panel';
 import { createSuperSwitches } from './super-switches';
 import { createSuperTab } from './super-tab';
@@ -273,6 +277,8 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
   let role: AccountRole = 'player';
   let room: AdminRoom | null = null;
   let who: GmWhoMessage | null = null;
+  /** G1: the door for guests as the server said last. */
+  let guests: GmGuestsMessage | null = null;
   let lookup: GmPlayerMessage | null = null;
   /** Name key of the character the lookup card waits for (null = no card wanted). */
   let lookupWanted: string | null = null;
@@ -508,6 +514,7 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
       superState: () => superState,
       superBusy: () => queue.has('super_mode') || pending.waitingFor('super_mode', now()),
       who: () => who,
+      guests: () => guests,
       lookup: () => lookup,
       inbox: () => inbox,
       inboxDisabledText: () => inboxDisabledText,
@@ -538,10 +545,11 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
     askOpeningData();
   };
 
-  /** What an open panel asks right away: the players and the first inbox page (badge). */
+  /** What an open panel asks right away: the players, the first inbox page (badge) and the guests. */
   const askOpeningData = () => {
     command({ cmd: 'who' });
     command(firstPageRequest(inbox.filter));
+    command({ cmd: 'guests' });
   };
 
   const close = () => handle?.close();
@@ -571,7 +579,7 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
     setRoom(next) {
       if (next === room) return;
       room = next;
-      who = null;
+      who = guests = null;
       lookup = null;
       lookupWanted = null;
       inbox = INITIAL_BUG_INBOX;
@@ -683,6 +691,10 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
         options.announce?.('ui.admin.bots.load_ended', { outcome }, view !== null);
         watchBots(shownTab === 'bots');
       });
+      listen('gm_guests', (payload) => {
+        guests = toGmGuests(payload) ?? guests;
+        view?.renderPlayers();
+      });
       // Round 4: a new room (rejoin, resumed connection) while the panel is open asks its data
       // again – the players, the inbox and the history of the tab on screen – instead of leaving
       // empty lists until the next tab switch.
@@ -775,6 +787,7 @@ interface PanelContext {
   superBusy: () => boolean;
   close: () => void;
   who: () => GmWhoMessage | null;
+  guests: () => GmGuestsMessage | null;
   lookup: () => GmPlayerMessage | null;
   inbox: () => BugInbox;
   inboxDisabledText: () => string | null;
@@ -945,7 +958,11 @@ function buildPanel(context: PanelContext): PanelView {
   });
   card.hidden = true;
 
-  const playersRefresh = adminButton(t('ui.admin.players_refresh'), () => command({ cmd: 'who' }));
+  const playersRefresh = adminButton(t('ui.admin.players_refresh'), () => {
+    command({ cmd: 'who' });
+    command({ cmd: 'guests' });
+  });
+  const guestsCard = createGuestsCard(t, command);
   const playersPanel = el(
     'div',
     { className: 'admin__tab-panel' },
@@ -955,6 +972,7 @@ function buildPanel(context: PanelContext): PanelView {
       el('div', { className: 'admin__toolbar-start' }, playersRefresh, count, truncated),
       lookupForm,
     ),
+    guestsCard.element,
     card,
     table,
     empty,
@@ -1019,6 +1037,7 @@ function buildPanel(context: PanelContext): PanelView {
     role: entry.role,
     online: true,
     mutedUntil: entry.mutedUntil,
+    ...(entry.guest ? { guest: true } : {}),
   });
 
   /** „Sankce…“: one caution button per row opening the chooser (mute/unmute, kick, ban). */
@@ -1026,7 +1045,8 @@ function buildPanel(context: PanelContext): PanelView {
     const choices: SanctionChoice[] = [];
     for (const action of sanctions) {
       if (action === 'mute' || action === 'unmute' || action === 'kick' || action === 'ban') {
-        choices.push({ action, label: t(ACTION_LABELS[action]), hint: t(SANCTION_HINTS[action]) });
+        const hint = action === 'ban' && entry.guest ? GUEST_BAN_KEY : SANCTION_HINTS[action];
+        choices.push({ action, label: t(ACTION_LABELS[action]), hint: t(hint) });
       }
     }
     const target = rowTarget(entry);
@@ -1049,6 +1069,7 @@ function buildPanel(context: PanelContext): PanelView {
   };
 
   const renderPlayers = () => {
+    guestsCard.render(context.guests());
     const list = context.who();
     const players = list ? sortWhoRows(list.players) : [];
     count.textContent = list
@@ -1302,6 +1323,7 @@ function buildPanel(context: PanelContext): PanelView {
       bannedUntil: player.bannedUntil,
       account: player.accountRef,
       reused: others.length > 0,
+      ...(player.guest ? { guest: true } : {}),
     };
     for (const action of actionsOf) {
       buttons.append(actionButton(action, lookupTarget));

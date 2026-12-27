@@ -9,13 +9,20 @@ export interface InstallNoteOptions {
   readonly t: Translate;
   readonly hint: InstallHint | null;
   readonly storage: Pick<Storage, 'getItem' | 'setItem'> | null;
+  /** G1: a guest does not exist in the icon: he needs an account first. */
+  readonly guest?: boolean;
 }
 
 /** Of the device, not of the account: every iPad has a home screen of its own. */
 export const INSTALL_NOTE_KEY = 'ronnage.install.v1';
 
 /** Null = nothing to say: another browser, the icon itself, or the player closed it once. */
-export function createInstallNote({ t, hint, storage }: InstallNoteOptions): HTMLElement | null {
+export function createInstallNote({
+  t,
+  hint,
+  storage,
+  guest = false,
+}: InstallNoteOptions): HTMLElement | null {
   if (hint !== 'ipad' || storage?.getItem(INSTALL_NOTE_KEY)) return null;
   const label = t('ui.touch.install_close');
   const close = el(
@@ -29,7 +36,10 @@ export function createInstallNote({ t, hint, storage }: InstallNoteOptions): HTM
   const note = el(
     'div',
     { className: 'install-note', attrs: { 'data-testid': 'install-note' } },
-    el('p', { className: 'install-note__text', text: t('ui.fullscreen.install_ipad') }),
+    el('p', {
+      className: 'install-note__text',
+      text: t(guest ? 'ui.guest.install_note' : 'ui.fullscreen.install_ipad'),
+    }),
     close,
   );
   close.addEventListener('click', () => {

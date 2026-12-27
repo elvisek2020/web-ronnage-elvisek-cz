@@ -258,7 +258,7 @@ export interface InventoryAdminRepository {
   chestsOf(characterId: string): Promise<ChestsRecord | null>;
   /**
    * M6 (`inventory economy`): the whole ledger since `since`, summed per reason (money, only reasons
-   * that moved any) and per shop reason and item (pieces). M4.19: players only; `bots` = the money of the
+   * that moved any) and per shop reason and item (pieces). M4.19: players only (G1: no guests, neither living nor removed); `bots` = the money of the
    * server's bots, null when they moved none. M6.5: without chests, there money only changes its place.
    */
   economy(since: Date): Promise<EconomyData>;

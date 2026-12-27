@@ -4,6 +4,7 @@ import {
   type CombatEventMessage,
   type CombatRejectedMessage,
   type CombatRejectReason,
+  NOT_RISEN_I18N_KEY,
   SIT_STAND_FIRST_I18N_KEY,
 } from '@ronnage/protocol';
 import {
@@ -46,6 +47,7 @@ const PASS_THROUGH: ReadonlySet<string> = new Set<CombatRejectReason>([
  */
 export function combatRejectReasonOf(reason: string): CombatRejectReason {
   if (reason === COMBAT_ERRORS.held) return 'out_of_range';
+  if (reason === COMBAT_ERRORS.not_risen) return 'not_attackable';
   return PASS_THROUGH.has(reason) ? (reason as CombatRejectReason) : 'invalid';
 }
 
@@ -58,14 +60,19 @@ export function isStandFirstCombatRefusal(simReason: string): boolean {
   return simReason === COMBAT_ERRORS.held;
 }
 
+/** Sim reasons with words of their own instead of those of the protocol reason. */
+const OWN_WORDS: Readonly<Record<string, string>> = {
+  [COMBAT_ERRORS.held]: SIT_STAND_FIRST_I18N_KEY,
+  [COMBAT_ERRORS.not_risen]: NOT_RISEN_I18N_KEY,
+};
+
 export function combatRejectedMessage(
   action: CombatRejectedMessage['action'],
   simReason: string,
 ): CombatRejectedMessage {
   const reason = combatRejectReasonOf(simReason);
-  const i18nKey = isStandFirstCombatRefusal(simReason)
-    ? SIT_STAND_FIRST_I18N_KEY
-    : COMBAT_REJECT_REASONS[reason].i18nKey;
+  const words = Object.hasOwn(OWN_WORDS, simReason) ? OWN_WORDS[simReason] : undefined;
+  const i18nKey = words ?? COMBAT_REJECT_REASONS[reason].i18nKey;
   return { action, reason, i18nKey };
 }
 

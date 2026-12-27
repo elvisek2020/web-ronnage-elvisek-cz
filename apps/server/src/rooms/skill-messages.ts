@@ -1,6 +1,7 @@
 import type { ContentBundle } from '@ronnage/content-schema';
 import {
   CAST_INTERRUPT_REASONS,
+  NOT_RISEN_I18N_KEY,
   SIT_STAND_FIRST_I18N_KEY,
   SKILL_NO_RUN_I18N_KEY,
   SKILL_REJECT_REASONS,
@@ -48,10 +49,14 @@ export function skillRejectReasonOf(simReason: string): SkillRejectReason {
   return PASS_THROUGH.has(simReason) ? (simReason as SkillRejectReason) : 'invalid';
 }
 
-/** Sim reasons that are `out_of_range` with words of their own. */
-const OUT_OF_RANGE_BECAUSE: Readonly<Record<string, string>> = {
-  [SKILLS_ERRORS.held]: SIT_STAND_FIRST_I18N_KEY,
-  [SKILLS_ERRORS.no_run]: SKILL_NO_RUN_I18N_KEY,
+/**
+ * Sim reasons without a protocol reason of the same name, which say why in words of their own. M4.16: seated = the refusal of the
+ * auto-attack: stand up first.
+ */
+const OWN_WORDS: Readonly<Record<string, { reason: SkillRejectReason; i18nKey: string }>> = {
+  [SKILLS_ERRORS.held]: { reason: 'out_of_range', i18nKey: SIT_STAND_FIRST_I18N_KEY },
+  [SKILLS_ERRORS.no_run]: { reason: 'out_of_range', i18nKey: SKILL_NO_RUN_I18N_KEY },
+  [SKILLS_ERRORS.not_risen]: { reason: 'invalid_target', i18nKey: NOT_RISEN_I18N_KEY },
 };
 
 /** `skill_rejected {skillId, reason, i18nKey, seq?}` for a refused `skill_use`. */
@@ -60,15 +65,12 @@ export function skillRejectedMessage(
   simReason: string,
   seq?: number,
 ): SkillRejectedMessage {
-  // Out of range, and why. M4.16: seated = the refusal of the auto-attack: stand up first.
-  const why = Object.hasOwn(OUT_OF_RANGE_BECAUSE, simReason)
-    ? OUT_OF_RANGE_BECAUSE[simReason]
-    : undefined;
-  const reason = why === undefined ? skillRejectReasonOf(simReason) : 'out_of_range';
+  const words = Object.hasOwn(OWN_WORDS, simReason) ? OWN_WORDS[simReason] : undefined;
+  const reason = words?.reason ?? skillRejectReasonOf(simReason);
   const message: SkillRejectedMessage = {
     skillId,
     reason,
-    i18nKey: why ?? SKILL_REJECT_REASONS[reason].i18nKey,
+    i18nKey: words?.i18nKey ?? SKILL_REJECT_REASONS[reason].i18nKey,
   };
   if (seq !== undefined) message.seq = seq;
   return message;

@@ -11,6 +11,10 @@ import {
   CSRF_HEADER_VALUE,
   CharacterListResponseSchema,
   CreateCharacterResponseSchema,
+  GuestAccountResponseSchema,
+  GuestResponseSchema,
+  NameCharacterResponseSchema,
+  characterNamePath,
   characterPath,
   HallOfFameResponseSchema,
   HttpErrorBodySchema,
@@ -27,9 +31,13 @@ import {
   type CreateCharacterResponse,
   type CredentialsRequest,
   type DeleteCharacterRequest,
+  type GuestAccountResponse,
+  type GuestRequest,
+  type GuestResponse,
   type HallOfFameResponse,
   type MeResponse,
   type MetaResponse,
+  type NameCharacterResponse,
   type PasswordResetConfirmRequest,
   type PasswordResetRequest,
   type PutAccountSettingsRequest,
@@ -124,6 +132,31 @@ export class ApiClient {
       path: API_ROUTES.login,
       body: credentials,
       schema: SessionResponseSchema,
+    });
+  }
+
+  /** G1: a new guest with his one character, signed in like after a login. */
+  startGuest(guest: GuestRequest): Promise<GuestResponse> {
+    return this.request({
+      method: 'POST',
+      path: API_ROUTES.guest,
+      body: guest,
+      csrf: true,
+      schema: GuestResponseSchema,
+    });
+  }
+
+  /** G1: a guest asks for an account; the link in the e-mail makes it one (`account.pendingEmail`). */
+  askForAccount(
+    accessToken: string,
+    credentials: CredentialsRequest,
+  ): Promise<GuestAccountResponse> {
+    return this.request({
+      method: 'POST',
+      path: API_ROUTES.guestAccount,
+      accessToken,
+      body: credentials,
+      schema: GuestAccountResponseSchema,
     });
   }
 
@@ -267,6 +300,21 @@ export class ApiClient {
       accessToken,
       body: character,
       schema: CreateCharacterResponseSchema,
+    });
+  }
+
+  /** G1: the own name of a character that still has a given one, once. */
+  nameCharacter(
+    accessToken: string,
+    characterId: string,
+    name: string,
+  ): Promise<NameCharacterResponse> {
+    return this.request({
+      method: 'POST',
+      path: characterNamePath(characterId),
+      accessToken,
+      body: { name },
+      schema: NameCharacterResponseSchema,
     });
   }
 

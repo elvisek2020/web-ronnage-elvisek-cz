@@ -600,7 +600,8 @@ nové se vloží v tomto pořadí.
 | R2 | souboje: ohlášené útoky na zemi, přerušení, dvanáct dovedností 10.–20. úrovně, druhá stránka lišty; pak lidští nepřátelé, řetěz událostí a vrchol Hlásky | kdo vidí značku, stihne z ní odejít i se zpožděním 200 ms | hotovo, vydané celé, [spec](milestones/R2.md) |
 | M6.6 | hostinec s odpočatými zkušenostmi, úspěchy a tituly, centrum oznámení (vyňato z M6.1) | – | návrh |
 | M6.7 ★ | ovládání prsty na iPadu: tlačítka u palců, podržení, velká místa v oknech, klávesnice, texty bez kláves | celá hra na iPadu bez klávesnice, na počítači beze změny (záznamy a obrázky) | hotovo, vydáno ve verzi 20261225.2030, [spec](milestones/M6.7.md) |
-| V1 | Dřímající Výheň, první sen: rána nechá bezpečnou kůru, pak stoupne žár; zatím jen pro správu | pět soubojů majitele na iPadu | hotovo na větvi, spí, nevydáno, [spec](milestones/V1.md) |
+| V1 | Dřímající Výheň, první sen: rána nechá bezpečnou kůru, pak stoupne žár; zatím jen pro správu | pět soubojů majitele na iPadu | hotovo, spí, vydáno ve verzi 20261227.1930, [spec](milestones/V1.md) |
+| G1 | hrát bez přihlášení jako host, registrace později a s toutéž postavou | host po registraci pokračuje se vším, co má (E2E `guest`) | hotovo, vydáno ve verzi 20261228.0800, [spec](milestones/G1.md) |
 | M8 | party, přátelé, enchant (F2) | testy šancí se seedem | plán |
 | M8.1 | světový boss, podíl na boji, sezónní akce | scénář `boss` v `sim:run`, kořist podle podílu | plán |
 | M9 | trade, craft, klany (F3), žebříčky, kosmetika | trade bez duplikace (test souběhu) | plán |

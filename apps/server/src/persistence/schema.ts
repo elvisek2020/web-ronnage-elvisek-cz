@@ -33,8 +33,8 @@ import {
 import type { StoredQuestProgress } from '../characters/quests';
 import type { CharacterAnswer } from '../characters/types';
 
-/** M4.19 (ADR 0064): who plays the characters of an account. */
-export type AccountKind = 'player' | 'bot';
+/** Who plays the characters of an account: `bot` M4.19 (ADR 0064), `guest` G1 (ADR 0098): a person without an e-mail and a password. */
+export type AccountKind = 'player' | 'bot' | 'guest';
 
 export const account = pgTable(
   'account',
@@ -63,8 +63,9 @@ export const account = pgTable(
     role: text('role').$type<AccountRole>().notNull().default('player'),
     /**
      * M4.19 (ADR 0064): `player`, or `bot` for an account the server made for one of its own bots.
-     * Never changes. The check below keeps a bot without a password and without a staff role even when
-     * the code has a mistake.
+     * Never changes, but for a `guest` (G1, ADR 0098) who confirms an e-mail and is a `player` from then on. The checks below keep a bot and a
+     * guest without a password and without a staff role even when the code has a mistake. The e-mail of a guest is a placeholder
+     * (`guestEmail`).
      */
     kind: text('kind').$type<AccountKind>().notNull().default('player'),
     version: integer('version').notNull().default(1),
@@ -72,12 +73,20 @@ export const account = pgTable(
   (table) => [
     uniqueIndex('account_email_lower_uq').on(sql`lower(${table.email})`),
     check('account_role_ck', sql`${table.role} in ('player', 'gm', 'admin')`),
-    check('account_kind_ck', sql`${table.kind} in ('player', 'bot')`),
+    check('account_kind_ck', sql`${table.kind} in ('player', 'bot', 'guest')`),
     // `!` is no argon2 hash (`BOT_PASSWORD_HASH`): nothing verifies against it.
     check(
       'account_bot_ck',
       sql`${table.kind} <> 'bot' or (${table.role} = 'player' and ${table.passwordHash} = '!')`,
     ),
+    // `GUEST_PASSWORD_HASH`. Whoever confirms an e-mail is no guest any more, in the same statement.
+    check(
+      'account_guest_ck',
+      sql`${table.kind} <> 'guest' or (${table.role} = 'player' and ${table.passwordHash} = '!' and ${table.emailVerifiedAt} is null)`,
+    ),
+    index('account_guest_created_at_idx')
+      .on(table.createdAt)
+      .where(sql`${table.kind} = 'guest'`),
   ],
 );
 
@@ -87,6 +96,8 @@ export const account = pgTable(
  * tokens, so only the newest link works; using one sets `used_at`, confirms the account and deletes
  * the account's other unused tokens. Used rows stay so a second click answers `already_verified`.
  * Rows are only inserted, marked used once (guarded by `used_at IS NULL`) or deleted: no `version`.
+ * G1 (ADR 0098): the link of a guest carries what it confirms, the address and the password hash he asked for (`claim_*`). Using it empties
+ * both, and `GuestRepository.forgetClaims` deletes the ones nobody used.
  */
 export const emailVerificationToken = pgTable(
   'email_verification_token',
@@ -98,10 +109,16 @@ export const emailVerificationToken = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     usedAt: timestamp('used_at', { withTimezone: true }),
+    claimEmail: text('claim_email'),
+    claimPasswordHash: text('claim_password_hash'),
   },
   (table) => [
     index('email_verification_token_account_id_idx').on(table.accountId),
     index('email_verification_token_expires_at_idx').on(table.expiresAt),
+    check(
+      'email_verification_token_claim_ck',
+      sql`(${table.claimEmail} is null) = (${table.claimPasswordHash} is null)`,
+    ),
   ],
 );
 
@@ -1065,6 +1082,22 @@ export const botControl = pgTable(
     check('bot_control_one_row_ck', sql`${table.id} = 1`),
     check('bot_control_count_ck', sql`${table.lifeCount} between 0 and 50`),
   ],
+);
+
+/**
+ * G1 (ADR 0098): the door for guests, one row, written by `gm_command guests`; no row = open. The limits are configuration (GUESTS_MAX,
+ * GUESTS_PER_DAY).
+ */
+export const guestControl = pgTable(
+  'guest_control',
+  {
+    id: smallint('id').primaryKey().default(1),
+    open: boolean('open').notNull(),
+    changedAt: timestamp('changed_at', { withTimezone: true }).notNull(),
+    /** `gm:<character name>`. */
+    changedBy: text('changed_by').notNull(),
+  },
+  (table) => [check('guest_control_one_row_ck', sql`${table.id} = 1`)],
 );
 
 /**
