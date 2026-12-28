@@ -12,7 +12,7 @@ import { questGoals, trackedPlaces } from '../ui/nav/quest-map';
 import { TEST_WORLD_GUIDE } from '../world-guide';
 import { entry, logOf, testStore } from './quest-fixture';
 import { metresTo } from './quest-target';
-import { archToward, atlasArch, behindArch, sideOf } from './quest-ways';
+import { archToward, atlasArch, behindArch, sideOf, wayInto } from './quest-ways';
 
 /** The wolves live on a rock: an arch leads up from the meadow and another one down again. */
 const { areas, town } = TEST_WORLD_GUIDE.zones['zone.test']!;
@@ -130,6 +130,25 @@ describe.skipIf(!existsSync(DIST))('the real top of Černá Hláska', () => {
     // The camp, and everything else of the watch, is walked to.
     expect(archToward(guide, ignac, { x: 828, z: 744 })).toBeNull();
     expect(archToward(guide, ignac, { x: 705, z: 565 })).toBeNull();
+  });
+
+  it('the castle on its rock is reached from Pobořená brána, not through the cliff (H1)', () => {
+    const { guide } = open();
+    const [court, kitchen] = [
+      { x: 954, z: 540 },
+      { x: 976, z: 512 },
+    ];
+    const gate = { x: 850, z: 591 };
+    for (const from of [
+      { x: 786, z: 422 }, // Sedlo
+      { x: 898, z: 497 }, // under the north-western cliff
+      { x: 60, z: 140 }, // Lipovec
+    ])
+      for (const goal of [court, kitchen]) expect(wayInto(guide, from, goal)).toEqual(gate);
+    // From the turning on, from the south and inside: straight there.
+    for (const from of [gate, { x: 898, z: 589 }, { x: 955, z: 610 }, { x: 954, z: 575 }, court])
+      expect(wayInto(guide, from, kitchen)).toBeNull();
+    expect(wayInto(guide, { x: 786, z: 422 }, { x: 828, z: 744 })).toBeNull();
   });
 
   describe('the towns of the boat (P1)', () => {

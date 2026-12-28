@@ -72,6 +72,7 @@ import {
 } from './world-layout';
 import { borderHillAdd } from './border-hills';
 import { raiseRimHills } from './rim-hills';
+import { raiseCastle } from './castle-rock';
 import { raiseVolcano } from './volcano';
 import { levelWatchTop } from './watch-top';
 import { settleWaters } from './waters';
@@ -654,8 +655,10 @@ export interface HeightResult {
   samples: Uint16Array;
   /** Heights read back from the quantised samples (what content-build and the client see). */
   grid: HeightGrid;
-  /** The land before the last step (./volcano): it says which cells are open and which are rock. */
+  /** The land before the volcano: it says which cells are open and which are rock. */
   walked: HeightGrid;
+  /** The land before the castle (./castle-rock, H1), with the volcano on it. */
+  bare: HeightGrid;
   /** Rivers with the level of their banks (falling, ./waters). */
   rivers: RiverProfile[];
   /** Pools of the marsh as the painter fills them. */
@@ -711,8 +714,10 @@ export function buildHeights(seed: number): HeightResult {
   };
   const { read: walked } = written();
   raiseVolcano(grid, seed);
+  const { read: bare } = written();
+  raiseCastle(grid);
   const { samples, read } = written();
-  return { samples, grid: read, walked, rivers: waters.rivers, pools: waters.pools, roads };
+  return { samples, grid: read, walked, bare, rivers: waters.rivers, pools: waters.pools, roads };
 }
 
 /** Steepness s of the quad (i, j) (M6.2 §3.3 step 6). */

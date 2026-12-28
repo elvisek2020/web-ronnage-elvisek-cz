@@ -564,7 +564,7 @@ a mapách jsou menší a šedozelení (`BOT_COLOR`), pod skutečnými hráči. N
 - Okno postavy s batohem (M4.14, `C`/`I`, [client-inventory.md](client-inventory.md)) končí 8 px nad
   řadou ukazatelů (ta vede od M4.13 i nad tlačítky oken), takže ukazatele, lišta i tlačítka zůstanou
   při otevřeném okně vidět a použitelné; od místní velikosti 1600 × 740 px sedí okno vpravo pod
-  minimapou; hlášky (`.hud__notice`, `.hud__toast`) a panel smrti jsou nad ním. Oznámení o sebrané
+  minimapou; hlášky (`.hud__notice`, `.hud__toast`) a panel smrti jsou nad ním. Krátká hláška stojí 2,5 s, celá věta, než se dá přečíst (60 ms na znak, nejvýš 10 s, `ui/notice-time.ts`). Oznámení o sebrané
   kořisti (`.loot-toasts`) jsou nad celkem (`bottom: 212px`, místní px), s otevřeným oknem postavy na
   jeho horní hraně. Od M4.10 jdou na lištu dát
   použitelné předměty (viz výše).

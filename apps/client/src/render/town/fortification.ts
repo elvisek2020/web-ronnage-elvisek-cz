@@ -21,6 +21,7 @@ import {
   stringCourse,
   wallBanner,
   windowPart,
+  type GateArms,
   type KitContext,
   type RoofShape,
 } from './kit-parts';
@@ -427,9 +428,20 @@ function roundTower(context: KitContext): void {
   }
 }
 
+const KOTVIN: GateArms = {
+  sign: anchor,
+  shield: TOWN_BLUE,
+  banners: [BEACON_RED, TOWN_BLUE],
+  flags: [FLAG_RED, FLAG_BLUE],
+  roof: { tint: 0x9f6957, layer: 'tiles' },
+  lamps: true,
+};
+
 function townGate(context: KitContext): void {
-  const { plan, w, moving, far } = context;
+  const { plan, w, moving, far, arms = KOTVIN } = context;
   const { width, height, hash } = plan;
+  /** Where nobody lights the lanterns nobody sits behind the windows. */
+  const lit = (light: number) => (arms.lamps ? light : 1);
   const centre = width / 2 + 1;
   const stone = paint('stone', shade(WALL_STONE, 1.02));
   const trim = paint('plaster', TRIM_STONE);
@@ -464,17 +476,17 @@ function townGate(context: KitContext): void {
             [0.72, 7.55, zf + 0.22],
             [-0.72, 7.55, zf + 0.22],
           ],
-          paint('plaster', TOWN_BLUE),
+          paint('plaster', arms.shield),
         );
         for (const x of [-2.3, 2.3]) {
           w.at(0, 0, zf, 0, () =>
-            windowPart(w, x, 6.7, 0.75, 1.05, { frame: WOOD_DARK, light: 0.02, stone: true }),
+            windowPart(w, x, 6.7, 0.75, 1.05, { frame: WOOD_DARK, light: lit(0.02), stone: true }),
           );
         }
-        for (const x of [-clear / 2 + 0.15, clear / 2 - 0.15])
+        for (const x of arms.lamps ? [-clear / 2 + 0.15, clear / 2 - 0.15] : [])
           w.at(x, 0, zf + 0.42, 0, () => wallLantern(w, 0, 2.42));
       }
-      anchor(w, 0, 6.55, zf + 0.26, 1.25, paint('plaster', GOLD, 'metal'));
+      arms.sign(w, 0, 6.55, zf + 0.26, 1.25, paint('plaster', GOLD, 'metal'));
       // Parapet.
       const out = zf + 0.3;
       w.box(-half, half, deck - 0.1, height + 0.05, zf - 0.15, out, stone, 'tfb', 0.95);
@@ -528,7 +540,7 @@ function townGate(context: KitContext): void {
     verge: [0.4, 0.4],
     hip: [0.55, 0.55],
     sag: 0.08,
-    look: { tint: 0x9f6957, layer: 'tiles' },
+    look: arms.roof,
     board: WOOD_DARK,
   };
   for (const side of SIDES) {
@@ -546,7 +558,7 @@ function townGate(context: KitContext): void {
       );
       if (side % 2 === 0)
         for (const x of [-1.3, 0, 1.3])
-          windowPart(w, x, height + 0.75, 0.7, 0.85, { frame: WOOD_DARK, light: 0.05 }, far);
+          windowPart(w, x, height + 0.75, 0.7, 0.85, { frame: WOOD_DARK, light: lit(0.05) }, far);
       else
         w.poly(
           [
@@ -571,15 +583,15 @@ function townGate(context: KitContext): void {
           roof: { tint: 0x64707c, layer: 'slate' },
           rise: 4.6,
           segments: 16,
-          flagCloth: s > 0 ? FLAG_BLUE : FLAG_RED,
+          flagCloth: arms.flags[s > 0 ? 1 : 0],
         },
       );
       if (!far)
         for (const yaw of [0, Math.PI])
           w.at(0, 0, yaw === 0 ? 1.95 : -1.95, yaw, () =>
-            windowPart(w, 0, 7.0, 0.55, 0.95, { frame: WOOD_DARK, light: 0.3, stone: true }),
+            windowPart(w, 0, 7.0, 0.55, 0.95, { frame: WOOD_DARK, light: lit(0.3), stone: true }),
           );
-      if (moving) wallBanner2(moving, 1.95, height * 0.7, s > 0 ? TOWN_BLUE : BEACON_RED, s);
+      if (moving) wallBanner2(moving, height * 0.7, arms.banners[s > 0 ? 1 : 0], s, arms.sign);
     };
     const saved = moving;
     if (saved) saved.at(s * centre, 0, 0, 0, () => w.at(s * centre, 0, 0, 0, draw));
@@ -590,14 +602,15 @@ function townGate(context: KitContext): void {
 /** Banners on the outer and the town side of a gate drum. */
 function wallBanner2(
   moving: KitWriter,
-  r: number,
   top: number,
   cloth: number,
   phase: number,
+  sign: GateArms['sign'],
 ): void {
+  const r = 1.95;
   for (const yaw of [0, Math.PI]) {
     moving.at(0, 0, yaw === 0 ? r : -r, yaw, () =>
-      wallBanner(moving, 0, top, 1.15, 3.1, cloth, phase + yaw),
+      wallBanner(moving, 0, top, 1.15, 3.1, cloth, phase + yaw, sign),
     );
   }
 }

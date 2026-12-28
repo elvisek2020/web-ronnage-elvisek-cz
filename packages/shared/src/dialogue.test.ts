@@ -35,6 +35,12 @@ describe('dialogue conditions (M6)', () => {
     expect(conditionHolds(done, facts)).toBe(true);
     expect(conditionHolds({ ...done, ...active }, facts)).toBe(true);
     expect(conditionHolds({ quest_done: 'quest.second' }, facts)).toBe(false);
+    expect(conditionHolds({ quest_open: 'quest.second' }, facts)).toBe(true);
+    expect(conditionHolds({ quest_open: 'quest.first' }, facts)).toBe(false);
+    // While the log is not known nothing is said about it.
+    expect(conditionHolds({ quest_open: 'quest.first' }, { ...facts, questsDone: undefined })).toBe(
+      false,
+    );
     expect(conditionHolds({ ...done, level_min: 6 }, facts)).toBe(false);
   });
 

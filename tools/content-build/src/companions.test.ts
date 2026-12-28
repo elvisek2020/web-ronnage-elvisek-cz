@@ -17,7 +17,7 @@ import { activeCompanions } from '@ronnage/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { checkCompanions } from './companions';
 import { checkContent } from './index';
-import { peopleWithoutArt } from './people-without-art';
+import { peopleWithoutVoice } from './people-without-art';
 
 const REAL_CONTENT = resolve(import.meta.dirname, '../../../content');
 const TONIK = 'companion.tonik';
@@ -93,8 +93,8 @@ describe('content/companions/tonik.yaml', () => {
       ])
       .filter(({ x, z }) => Math.hypot(x - him!.x, z - him!.z) < 8);
     expect(near).toEqual([]);
-    expect(peopleWithoutArt(asleep.npcs)).not.toContain('runaway_tonik');
-    expect(peopleWithoutArt(awake.npcs)).toContain('runaway_tonik');
+    expect(peopleWithoutVoice(asleep.npcs)).not.toContain('runaway_tonik');
+    expect(peopleWithoutVoice(awake.npcs)).toContain('runaway_tonik');
   });
 
   it('does not wake up with less to say than an evening needs', async () => {

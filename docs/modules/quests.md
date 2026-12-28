@@ -170,6 +170,12 @@ srážky za rozdíl úrovní, na stropu propadne jako u zabití, ale dokončení
 - **Kapitola 8, zkouška (R3.2, `chapter_8.yaml`):** jediný úkol `quest.two_shadows` pro obě povolání: Alžběta → Libuše a Ignác (v libovolném pořadí) → vrchol Hlásky → oba stíny u staré
   lampy (`encounter`, v libovolném pořadí) → vlastní odpověď (`answer`) → zpět k Alžbětě. Dává 600 zlaťáků a svíčku, žádné XP ani body dovedností. Bez vlastní odpovědi čeká;
   půjčená (zkouška, správce) se nepočítá. Cestu od nabídky po odměnu hraje `quest-two-shadows.test.ts`, slova hlídá `two-shadows.test.ts`.
+- **Hrad Strážov (H1, `castle.yaml`):** čtyři vedlejší úkoly po sobě od úrovně 14 do 17, bez boje, výstroje a lektvarů, 8,2 až 8,5 % úrovně. Vlastní pásmo má `castle-economy.test.ts`
+  (s vnitrozemím a pobřežím nejvýš 54 % XP z úkolů a žádná úroveň nad 80 %), celé je hraje `castle-walk.test.ts` oběma povoláními bez super režimu. `quest.fell_asleep` chce i `quest.broken_gate` a nemá `or_level`.
+- **`beckons: true` (H1):** vedlejší úkol, jehož značka ve světě nezmizí ani tomu, kdo ho přerostl o víc než `trivial_levels` (`isTrivial`, počítá stejně simulace i klient). Mají ho jen čtyři úkoly hradu:
+  bez něj by postava na úrovni 20 celý hrad minula. Nový si ho smí vzít jen s takovým důvodem.
+- **`object.in_order: true` (H1):** směr ukazuje na první nepoužitý bod v napsaném pořadí, ne na nejbližší (`hintToward`). Použít je jde v libovolném. Je pro věci na podlahách v různé výšce, kde nejbližší bod leží za zdí a o patro výš.
+- **Oblast na skále (H1, `areas[].way_in {x, z, from}`):** kdo stojí v obdélníku `from`, toho sledovaný úkol, kompas i mapy vedou nejdřív k tomuto bodu (`wayInto` v klientovi), ne vzdušnou čarou do útesu. Platí pro všechno, co v oblasti leží.
 - **Předmět úkolu v zavřené zemi (R2.4):** bod smí být zavřený jen u modelu `fire_bowl` (ohniště je samo pevné), když se vedle něj do `use_radius_m` dá stát.
 - **Tábor je na mapě jedno místo (R2.2):** dvojice téže skupiny (`pack_call.band`) do 20 m od sebe složí `questCatalogOf` do jednoho kruhu (`campsOf`). Samotná dvojice má
   metr a kompas by ukazoval na první z nich, i když postava bojuje u druhé nebo v jiném táboře.

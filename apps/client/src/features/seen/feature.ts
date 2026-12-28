@@ -1,11 +1,11 @@
 /**
  * P2 to P4 (docs/modules/client-shoals.md „Co je vidět“): one line, on the screen and in the diary, right after a point of a quest object was used: what one saw from the
- * lantern, what is cut into the stick, which word the stone says. The words are `quest_seen.<object>.<how many of its points were used>`; an object without them is as
- * silent as ever.
+ * lantern, what is cut into the stick, which word the stone says. The words are `quest_seen.<object>.<how many of its points were used>`, or since H1
+ * `quest_seen.<object>.at_<number of the point>` where every place has its own; an object without them is as silent as ever.
  */
 import { defineClientFeature } from '../../host/context';
 import { QUESTS_IN_TALK } from '../npc/public';
-import { seenKey, usedSince, usesNow, type UseNow } from './model';
+import { seenKeys, usedSince, usesNow, type UseNow } from './model';
 
 export const seenFeature = defineClientFeature({
   id: 'seen',
@@ -21,8 +21,8 @@ export const seenFeature = defineClientFeature({
       const news = known ? usedSince(known, now) : [];
       known = now;
       for (const one of news) {
-        const i18nKey = seenKey(one);
-        if (t(i18nKey) === i18nKey) continue;
+        const i18nKey = seenKeys(one).find((key) => t(key) !== key);
+        if (i18nKey === undefined) continue;
         notice(i18nKey);
         journal({ i18nKey });
       }

@@ -1,0 +1,10 @@
+# Required keys of the life of the castle (castle-life-i18n-keys.ts).
+ui.castle_life.bell: 'x'
+ui.castle_life.orders: 'x'
+ui.castle_life.nobody: 'x'
+ui.castle_life.sight: 'x {name}'
+ui.castle_life.who: 'x'
+ui.castle_life.pass: 'x'
+ui.castle_life.silence.1: 'x'
+ui.castle_life.silence.2: 'x'
+ui.castle_life.silence.3: 'x'

@@ -209,7 +209,7 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
     pitchPerPixel: 0,
     pitchPerSecond: 0,
   });
-  rig.setGround((x, z) => world.heightAt(x, z));
+  rig.setGround((x, z) => world.landAt(x, z));
   // M4.14: as in the game, but only around a figure (the landscape presets keep their framing).
   if (params.figure !== 'none') rig.setWalls(world.wallsOnRay);
   const lookAt = new Vector3(params.x, 0, params.z);

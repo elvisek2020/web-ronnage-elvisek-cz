@@ -282,6 +282,7 @@ klávesy pod obchodem (ukážou se, až když hráč nějakou stiskne) a e-maily
   nezná, proto ho tlačítko neukazuje.
 - **Vzít** říká, co by teď udělala klávesa `F`: `grabKind` se ptá `ctx.keys.taken` v pořadí `KEY_ORDER` (Použít, Promluvit, Číst, Použít) a nakonec
   `DROPS.mine`. Podržené ukáže na 3 s jména vší kořisti a nic nesebere. Protože má vlastní podržení, nemá `title`.
+- Věc na místě (`KEY_ORDER.place`) smí mít vlastní slovo a obrázek (`KeyOffer.says`, H1): zbroj se neoslovuje slovem Číst.
 - **Stát** je vidět při útoku a na cestě delší než 20 m, a pak už až do cíle (`LongWalk`): tlačítko, které zmizí pod palcem, pustí ťuknutí na zem.
   Ze stejného důvodu obě mizející tlačítka berou prst ještě 0,35 s poté, co je oko nevidí.
 - **Stisk** (`pressable`): třída `is-down` hned s `pointerdown`, nejméně 140 ms. `:active` na to nestačí: u rychlého ťuknutí by stisk nebyl vidět. Po prstu, který

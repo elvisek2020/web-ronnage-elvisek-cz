@@ -7,6 +7,7 @@ import { resolve } from 'node:path';
 import { checkContent } from '@ronnage/content-build';
 import type { Zone } from '@ronnage/content-schema';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeCastle } from './castle-testing';
 import { nearestOnPolyline } from './canvas';
 import {
   FAME_TOTEMS,
@@ -102,7 +103,9 @@ describe('totems of the hall of fame', () => {
   });
 
   it('change nothing else of the old land: with their cells open it is the one of release 20261224.0700, the camps of R2.2 and the top of R2.4', () => {
-    const { canvas, north, totems, campStore, watchTop } = generated;
+    const { canvas, totems, campStore, watchTop } = generated;
+    // H1: without the castle, which came after everything else (./castle.test.ts).
+    const { north } = beforeCastle(generated);
     const blocked = north.blocked.slice();
     // The wagons of R2.3 (./camp-store) came the same way and are opened with them.
     for (const prop of [...totems, ...campStore])

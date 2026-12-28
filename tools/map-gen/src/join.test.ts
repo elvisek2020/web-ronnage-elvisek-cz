@@ -11,6 +11,7 @@ import { inflateSync } from 'node:zlib';
 import { BIOMES, GROUND_TYPES } from '@ronnage/content-schema';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { nearestOnPolyline } from './canvas';
+import { beforeCastle } from './castle-testing';
 import {
   ASH_CAMPS,
   BLACK_WATCH,
@@ -79,7 +80,8 @@ const REPAIRED: readonly (readonly [name: string, x: number, z: number, reach: n
 
 describe('M6.4: the old land', () => {
   it(`north of z ${JOIN_Z0} changes only at the pass roads, the decks and the repaired places`, () => {
-    const { canvas, world, valleyProps, totems } = generated;
+    const { world, valleyProps, totems } = generated;
+    const { canvas } = beforeCastle(generated); // H1: ./castle.test.ts holds what came with the castle
     const decks = [...valleyProps, ...world.props].filter(isTurnedDeck);
     const elsewhere: string[] = [];
     for (let index = 0; index < JOIN_Z0 * 2 * COLS; index++) {

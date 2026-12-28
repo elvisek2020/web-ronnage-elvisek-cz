@@ -13,6 +13,7 @@ import {
   type HeightField,
   I18nKey,
   MAP_CELL_SIZE_M,
+  MapFloorSchema,
   OPTIONAL_PROP_STYLES_OF,
   PROP_MODELS,
   propStylesOf,
@@ -21,6 +22,7 @@ import {
   ZoneMapSchema,
   type GroundType,
   type MapArea,
+  type MapFloor,
   type MapProp,
   type MapSpawn,
   type PropModel,
@@ -32,6 +34,9 @@ import {
   TILED_BIOME_LAYER,
   TILED_BIOME_PROPERTY,
   TILED_CELL_SIZE_PROPERTY,
+  TILED_FLOOR_CLASS,
+  TILED_FLOOR_LAYER,
+  TILED_FLOOR_PROPERTIES,
   TILED_GID_MASK,
   TILED_GROUND_PROPERTY,
   TILED_LAYERS,
@@ -399,6 +404,17 @@ export function importTiledMap(
       labels.push({ path: objectPath(object), key: prop.label_key });
   }
 
+  // H1: optional layer of floors over the land.
+  const floorLayer = map.layers.some(({ name }) => name === TILED_FLOOR_LAYER)
+    ? findLayer(map, TILED_FLOOR_LAYER, 'objectgroup', issue)
+    : undefined;
+  const floors = (floorLayer?.objects ?? []).flatMap((object) => {
+    const floor = convertFloor(object, pxToM);
+    if (typeof floor !== 'string') return [floor];
+    issue(objectPath(object), floor);
+    return [];
+  });
+
   if (issues.length > 0) return { ok: false, issues };
 
   // --- compile ------------------------------------------------------------------------------
@@ -455,6 +471,7 @@ export function importTiledMap(
     props,
     ...(extras.height ? { height: extras.height } : {}),
     ...(biomeGrid ? { biome: biomeGrid } : {}),
+    ...(floors.length > 0 ? { floors } : {}),
   });
   if (!compiled.success) {
     return {
@@ -581,6 +598,31 @@ function decodeLayer(
     return undefined;
   }
   return gids;
+}
+
+/** One rectangle of the layer `floors`, or what is wrong with it (heights and rooms: `MapFloorSchema`). */
+function convertFloor(object: TiledObject, pxToM: number): MapFloor | string {
+  if (objectClass(object) !== TILED_FLOOR_CLASS)
+    return `unknown class "${objectClass(object)}" (expected "${TILED_FLOOR_CLASS}")`;
+  if (object.rotation !== 0 || object.point === true) return 'a floor is an unturned rectangle';
+  const value = (key: keyof typeof TILED_FLOOR_PROPERTIES) =>
+    propertyValue(object.properties, TILED_FLOOR_PROPERTIES[key]);
+  const [y, axis, to, room] = [value('y'), value('axis'), value('to'), value('room')];
+  if ((axis === undefined) !== (to === undefined))
+    return `a ramp needs both "${TILED_FLOOR_PROPERTIES.axis}" and "${TILED_FLOOR_PROPERTIES.to}"`;
+  const floor = MapFloorSchema.safeParse({
+    x: roundMm(object.x * pxToM),
+    z: roundMm(object.y * pxToM),
+    width: roundMm(object.width * pxToM),
+    depth: roundMm(object.height * pxToM),
+    y,
+    ...(axis === undefined ? {} : { ramp: { axis, to } }),
+    ...(room === undefined ? {} : { room }),
+  });
+  if (floor.success) return floor.data;
+  return floor.error.issues
+    .map(({ path, message }) => `floor ${formatPath(path) ?? ''}: ${message}`)
+    .join('; ');
 }
 
 const optionalStyles = (model: string): readonly unknown[] =>

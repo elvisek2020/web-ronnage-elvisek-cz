@@ -29,12 +29,17 @@ export interface NightLightSource {
   readonly intensity: number;
   /** Where the glow is seen when the light works from somewhere else (a lantern in a hand), same height. */
   glow: { readonly x: number; readonly z: number } | null;
+  /** H1: a lamp of a room: it burns by day too, works only for whoever is in a room, and has no halo (its flame is drawn). */
+  readonly inside?: boolean;
+  /** H1: the wall it hangs on is not drawn now, so its glow would hang in the air. It still lights what is around it. */
+  readonly isGone?: () => boolean;
 }
 
 /** The place of the glass of a carried lantern. */
 type GlowPlace = NonNullable<NightLightSource['glow']>;
 
 const sources = new Set<NightLightSource>();
+const roomSources = new Set<NightLightSource>();
 let version = 0;
 /** Counts the moves of sources: only their places are written again. */
 let moves = 0;
@@ -42,7 +47,7 @@ let moves = 0;
 /**
  * Registers a night light source at (x, y, z) (y = height of the flame/window, world metres).
  * `intensity` is the point light intensity at full night (around 4–12 for a lantern or a fire).
- * Returns the function that removes it again (call it when the prop is disposed).
+ * Returns the function that removes it again (call it when the prop is disposed). `isGone` = asked in every frame: no glow now.
  */
 export function registerNightLight(
   x: number,
@@ -50,8 +55,24 @@ export function registerNightLight(
   z: number,
   color: ColorRepresentation,
   intensity: number,
+  isGone?: () => boolean,
 ): () => void {
-  return registerCarriedLight(x, y, z, color, intensity).remove;
+  return registerCarriedLight(x, y, z, color, intensity, undefined, isGone).remove;
+}
+
+/**
+ * H1: a lamp or a hearth under a roof (docs/modules/client-indoors.md). The nearest few get the real lights of the pool while the character is
+ * in a room, by day as well; those outside rest then, their light would come through the walls.
+ */
+export function registerRoomLight(
+  ...[x, y, z, color, intensity]: Parameters<typeof registerNightLight>
+): () => void {
+  const source: NightLightSource = {
+    ...{ x, y, z, color: new Color(color), intensity: Math.max(0, intensity) },
+    ...{ glow: null, inside: true },
+  };
+  roomSources.add(source);
+  return () => void roomSources.delete(source);
 }
 
 export interface CarriedLight {
@@ -70,6 +91,7 @@ export function registerCarriedLight(
   color: ColorRepresentation,
   intensity: number,
   glow?: GlowPlace,
+  isGone?: () => boolean,
 ): CarriedLight {
   const source: NightLightSource = {
     x,
@@ -78,6 +100,7 @@ export function registerCarriedLight(
     color: new Color(color),
     intensity: Math.max(0, intensity),
     glow: glow ? { x: glow.x, z: glow.z } : null,
+    ...(isGone && { isGone }),
   };
   sources.add(source);
   version++;
@@ -152,6 +175,7 @@ export function nightLightSources(): ReadonlySet<NightLightSource> {
 /** Removes every source (tests). */
 export function clearNightLightsForTests(): void {
   sources.clear();
+  roomSources.clear();
   version++;
   level = 0;
 }
@@ -243,8 +267,17 @@ export interface NightLightPool {
   readonly group: Group;
   /** Number of real point lights (changing it recompiles lit materials once). */
   setPoolSize(size: number): void;
-  /** Per frame: brightness 0–1, focus point, animation time, sprite size scale (px·m). */
-  update(lights: number, focusX: number, focusZ: number, timeS: number, dtS: number): void;
+  /**
+   * Per frame: brightness 0–1, focus point, animation time, seconds since the last one, and how far the character is in a room (0–1).
+   */
+  update(
+    lights: number,
+    focusX: number,
+    focusZ: number,
+    timeS: number,
+    dtS: number,
+    indoors?: number,
+  ): void;
   setPixelScale(scale: number): void;
   dispose(): void;
 }
@@ -255,9 +288,13 @@ export function createNightLightPool(): NightLightPool {
   const pool: PointLight[] = [];
   const assigned: NightLightSource[] = [];
   let sinceAssignS = Infinity;
+  /** The lamps of a room are in the pool, not those outside. */
+  let inside = false;
   let builtVersion = -1;
   let builtMoves = 0;
   let drawn: readonly NightLightSource[] = [];
+  /** Those of `drawn` whose wall may go, and what they answered last. */
+  let onWalls: { readonly isGone: () => boolean; gone: boolean }[] = [];
 
   const geometry = new BufferGeometry();
   const glowUniforms: Record<string, IUniform> = {
@@ -286,6 +323,7 @@ export function createNightLightPool(): NightLightPool {
     builtMoves = moves;
     const list = [...sources].slice(0, GLOW_MAX);
     drawn = list;
+    onWalls = [];
     const positions = new Float32Array(list.length * 3);
     const colors = new Float32Array(list.length * 3);
     const seeds = new Float32Array(list.length);
@@ -294,7 +332,10 @@ export function createNightLightPool(): NightLightPool {
       positions[i * 3] = at.x;
       positions[i * 3 + 1] = source.y;
       positions[i * 3 + 2] = at.z;
-      const k = Math.min(source.intensity / 8, 1.5) * quietOf(source);
+      const { isGone } = source;
+      const gone = isGone?.() ?? false;
+      if (isGone) onWalls.push({ isGone, gone });
+      const k = gone ? 0 : Math.min(source.intensity / 8, 1.5) * quietOf(source);
       colors[i * 3] = source.color.r * k;
       colors[i * 3 + 1] = source.color.g * k;
       colors[i * 3 + 2] = source.color.b * k;
@@ -329,29 +370,38 @@ export function createNightLightPool(): NightLightPool {
       }
       sinceAssignS = Infinity;
     },
-    update(lights, focusX, focusZ, timeS, dtS) {
+    update(lights, focusX, focusZ, timeS, dtS, indoors = 0) {
       level = lights;
-      if (builtVersion !== version) rebuildGlow();
+      if (inside !== indoors > 0.5) {
+        inside = !inside;
+        sinceAssignS = Infinity;
+      }
+      // At a door the old lamps go out and the new ones come up.
+      const door = Math.abs(indoors - 0.5) * 2;
+      const strength = inside ? door : lights * (indoors > 0 ? door : 1);
+      const isChanged = onWalls.some(({ isGone, gone }) => isGone() !== gone);
+      if (builtVersion !== version || isChanged) rebuildGlow();
       else if (builtMoves !== moves) moveGlow();
-      const halo = glowStrength(lights);
+      // From a room one sees no lantern of the court through the wall that is not drawn.
+      const halo = glowStrength(lights) * (1 - indoors);
       glowUniforms.uLights!.value = halo;
       glowUniforms.uTime!.value = timeS;
       glow.visible = halo > 0 && geometry.drawRange.count > 0;
       sinceAssignS += dtS;
       if (sinceAssignS >= NIGHT_LIGHT_REASSIGN_S) {
         sinceAssignS = 0;
-        nearestSources(sources, focusX, focusZ, pool.length, assigned);
+        nearestSources(inside ? roomSources : sources, focusX, focusZ, pool.length, assigned);
       }
       pool.forEach((light, i) => {
         const source = assigned[i];
-        if (!source || lights <= 0.01) {
+        if (!source || strength <= 0.01) {
           light.intensity = 0;
           return;
         }
         light.position.set(source.x, source.y, source.z);
         light.color.copy(source.color);
         const flicker = 0.9 + 0.1 * Math.sin(timeS * (6.3 + i) + i * 1.7);
-        light.intensity = source.intensity * lights * flicker * quietOf(source);
+        light.intensity = source.intensity * strength * flicker * quietOf(source);
       });
       let last = pool.length - 1;
       for (const flash of FLASH_LIGHTS) {

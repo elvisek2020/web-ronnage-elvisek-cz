@@ -15,6 +15,7 @@ import {
   type TiledObject,
 } from '@ronnage/content-build';
 import {
+  createFloorField,
   BIOMES,
   decodeHeightField,
   GROUND_TYPES,
@@ -240,6 +241,7 @@ describe('generateGreenhollow: files', () => {
       'spawns',
       'areas',
       'props',
+      'floors', // H1
     ]);
     for (const layer of generated.map.layers) {
       if (layer.type !== 'tilelayer') continue;
@@ -612,11 +614,13 @@ describe('M6.2 world rules (docs/milestones/M6.2.md §3)', () => {
     // M4.17: one rule for the whole zone, cell by cell: open ground is flatter than WALK_SLOPE (and its fray).
     const field = decodeHeightField(map.height!);
     const at = (x: number, z: number) => heightFieldAt(field, x, z);
+    const floors = createFloorField(map.floors);
     const steep: string[] = [];
     for (let r = 2; r < 2 * 1000; r++) {
       for (let c = 2; c < nav.cols - 2; c++) {
         if (nav.blocked[r * nav.cols + c] !== 0) continue;
         const [x, z] = [(c + 0.5) / 2, (r + 0.5) / 2];
+        if (floors.at(x, z) !== null) continue; // H1: on the bridge one does not walk on the moat
         // Measured over 2 m inside one quad: a cell at the foot of a wall is flat itself.
         if (Math.abs((x % 4) - 2) > 1 || Math.abs((z % 4) - 2) > 1) continue;
         const slope = slopeAt({ at }, x, z);

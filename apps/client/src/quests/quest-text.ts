@@ -20,7 +20,7 @@ import type { GroundPoint } from '../npc/contracts';
 import { npcsOfZone } from '../npc/npc-guide';
 import { isHere } from '../npc/presence';
 import { zoneGuideOf } from '../world-guide';
-import { archToward } from './quest-ways';
+import { archToward, wayInto } from './quest-ways';
 
 export interface QuestTextSource {
   t: Translate;
@@ -80,11 +80,14 @@ export class QuestWords {
     return area ? this.source.t(area.nameKey) : '';
   }
 
-  /** R2.4: the arch that leads from here to there and its name, null = feet get there. */
+  /** R2.4: the arch that leads from here to there and its name; H1: else the place where the way up to it begins; null = straight there. */
   archToward(from: GroundPoint, goal: GroundPoint): (GroundPoint & { label: string }) | null {
     const guide = zoneGuideOf(this.source.world, this.source.zoneId());
     const arch = archToward(guide, from, goal);
-    return arch && { x: arch.x, z: arch.z, label: this.source.t(arch.nameKey) };
+    if (arch) return { x: arch.x, z: arch.z, label: this.source.t(arch.nameKey) };
+    const way = wayInto(guide, from, goal);
+    const place = way && areaAt(guide.areas, way.x, way.z);
+    return place && { ...way, label: this.source.t(place.nameKey) };
   }
 
   /** „Promluv: Rychtář Matěj“. */

@@ -7,6 +7,7 @@
  */
 import { Matrix4, Vector3, type Camera, type Object3D, type Scene } from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { isNameSeen } from './atmosphere/indoors';
 
 /** Labels that hang on something, in the order they came. */
 const hanging = new Set<WorldLabel>();
@@ -76,7 +77,10 @@ export class LabelLayer {
       label.distance = at.distanceToSquared(eye);
       sorted.push(label);
       at.applyMatrix4(viewProjection);
-      const visible = at.z >= -1 && at.z <= 1 && label.layers.test(camera.layers);
+      // H1: no name shows through the wall of a room.
+      const [x, z] = [label.matrixWorld.elements[12], label.matrixWorld.elements[14]] as const;
+      const visible =
+        at.z >= -1 && at.z <= 1 && label.layers.test(camera.layers) && isNameSeen(x, z);
       show(label, visible);
       if (visible) this.place(label, at);
     }

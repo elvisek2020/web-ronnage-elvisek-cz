@@ -8,6 +8,7 @@ import {
   type QuestObjectiveKind,
   rareHuntsOf,
 } from '@ronnage/content-schema';
+import { withoutCastles } from './castles';
 import { withoutWalkers } from './walkers';
 
 /** The content as the bots read it: the server offers these quests, they never ask for them. */
@@ -137,5 +138,7 @@ export function withoutCompanions(content: ContentBundle): ContentBundle {
 /** What a bot of the server knows of the content: everything that belongs to players is not in it. */
 export const contentForBots = (bundle: ContentBundle): ContentBundle =>
   withoutCompanions(
-    withoutTide(withoutEvents(withoutWalkers(withoutCreaturePeople(withoutRareHunts(bundle))))),
+    withoutCastles(
+      withoutTide(withoutEvents(withoutWalkers(withoutCreaturePeople(withoutRareHunts(bundle))))),
+    ),
   );

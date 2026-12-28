@@ -57,6 +57,8 @@ export function conditionHolds(
   if (when.level_max !== undefined && facts.level > when.level_max) return false;
   if (when.class !== undefined && facts.classId !== when.class) return false;
   if (when.quest_done !== undefined && !facts.questsDone?.has(when.quest_done)) return false;
+  if (when.quest_open !== undefined && (facts.questsDone?.has(when.quest_open) ?? true))
+    return false;
   if (when.quest_active !== undefined && !facts.questsActive?.has(when.quest_active)) return false;
   if (when.answer !== undefined && facts.answer !== when.answer) return false;
   if (when.at_stop !== undefined && facts.atStop !== when.at_stop) return false;

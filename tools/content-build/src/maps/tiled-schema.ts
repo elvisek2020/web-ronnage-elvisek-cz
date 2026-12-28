@@ -18,6 +18,22 @@ export const TILED_BIOME_PROPERTY = 'biome';
  */
 export const TILED_BIOME_LAYER = 'biome';
 
+/**
+ * H1 (ADR 0102): optional object layer of floors over the land (`map.floors`): rectangles of class `floor`, heights in metres over the
+ * sea. Not in TILED_LAYERS because it is optional.
+ */
+export const TILED_FLOOR_LAYER = 'floors';
+export const TILED_FLOOR_CLASS = 'floor';
+export const TILED_FLOOR_PROPERTIES = {
+  /** Float: height; of a ramp at its western or northern edge. */
+  y: 'y_m',
+  /** String `x` or `z` and float, always both: a ramp and its height at the opposite edge. */
+  axis: 'ramp_axis',
+  to: 'ramp_to_m',
+  /** String: the room under a roof. */
+  room: 'room',
+} as const;
+
 /** Layer names the importer looks for (each must exist exactly once). */
 export const TILED_LAYERS = {
   /** Tile layer: every cell has a terrain tile whose `ground` property is the ground type. */

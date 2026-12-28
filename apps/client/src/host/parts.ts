@@ -77,6 +77,8 @@ export interface KeyOffer {
   take(): void;
   /** Where it is, for somebody before it who gives way to the nearer thing (`Keys.nextAt`). */
   readonly at?: Ground;
+  /** What the round button of the thumb says instead of the word of its order (a suit of armour is not read), with one of its pictures. */
+  readonly says?: { readonly key: string; readonly picture: 'read' | 'sight' | 'talk' | 'use' };
 }
 export const KEY_ORDER = {
   /** At hand: a quest object in reach. */
@@ -98,6 +100,8 @@ export interface Keys {
   taken(order: number): boolean;
   /** Where the first offer behind `order` is. */
   nextAt(order: number): Ground | null;
+  /** Own words of whoever would take it now. */
+  says?(): KeyOffer['says'] | null;
 }
 
 export interface ClientFeaturePart {

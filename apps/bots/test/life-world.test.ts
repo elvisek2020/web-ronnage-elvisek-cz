@@ -20,6 +20,16 @@ import { loadDestination, peopleInReach } from '../src/load/load-bot';
 
 const BUNDLE = fileURLToPath(new URL('../../../content/dist/content.bundle.json', import.meta.url));
 
+/** H1: the quests of the castle Strážov. */
+const CASTLE = [
+  'quest.light_in_the_castle',
+  'quest.eight_spoons',
+  'quest.the_round',
+  'quest.fell_asleep',
+];
+/** A side quest bots take as well. */
+const FOR_ANYBODY = 'quest.longear_pillows';
+
 describe.skipIf(!existsSync(BUNDLE))('real content', () => {
   const content = parseContentBundle(JSON.parse(readFileSync(BUNDLE, 'utf8')));
   const rules = content.bots!.life;
@@ -73,6 +83,30 @@ describe.skipIf(!existsSync(BUNDLE))('real content', () => {
       if (!('center' in spawn)) throw new Error(`${spawn.mob} lives in a circle`);
       const { x, z } = spawn.center;
       expect(world.grounds.filter((ground) => ground.x === x && ground.z === z)).toEqual([]);
+    }
+  });
+
+  it('no ground, place or person leads into the castle: it belongs to the players (H1)', () => {
+    const { rect } = zone.areas.find(({ id }) => id === 'strazov')!;
+    const inside = ({ x, z }: { x: number; z: number }) =>
+      x >= rect.x && x <= rect.x + rect.width && z >= rect.z && z <= rect.z + rect.depth;
+    expect([...world.places, ...world.people].filter(inside)).toEqual([]);
+    const random = seededRandom(5);
+    for (const ground of world.grounds)
+      for (let i = 0; i < 5; i++) {
+        const spot = world.spotIn(ground, random);
+        if (spot) expect(inside(spot), JSON.stringify(ground)).toBe(false);
+      }
+  });
+
+  it('takes no quest that begins, ends or leads into the castle (H1)', () => {
+    const all = content.quests!.quests.map(({ id }) => id as string);
+    expect(all).toEqual(expect.arrayContaining(CASTLE));
+    for (const { quests } of [world.quests!, world.questWorld!.quests]) {
+      const known = quests.map(({ id }) => id as string);
+      expect(known.filter((id) => CASTLE.includes(id))).toEqual([]);
+      // Rostislav, who sends one there, has others.
+      expect(known).toContain('quest.granite_for_wall');
     }
   });
 
@@ -168,6 +202,7 @@ describe.skipIf(!existsSync(BUNDLE))('real content', () => {
       ...Object.values(content.companions ?? {})
         .map(({ quest }) => quest.id)
         .filter((id) => content.quests!.quests.some((quest) => quest.id === id)),
+      ...CASTLE,
     ];
     for (const quests of [world.quests!.quests, world.questWorld!.quests.quests]) {
       expect(quests).toHaveLength(content.quests!.quests.length - left.length);
@@ -179,7 +214,7 @@ describe.skipIf(!existsSync(BUNDLE))('real content', () => {
 
   it('takes no part in an event: no quest, no board with such a contract, and it knows the places (R2.3)', () => {
     const quests = content.quests!;
-    const [quest] = quests.quests.filter(({ category }) => category === 'side');
+    const quest = quests.quests.find(({ id }) => id === FOR_ANYBODY);
     const [board, ...boards] = quests.boards;
     const part = { id: 'a', kind: 'event', event: 'event.test', outcome: 'any' } as const;
     // R2.4: nor a fight on the top of Černá Hláska.
@@ -235,7 +270,7 @@ describe.skipIf(!existsSync(BUNDLE))('real content', () => {
   it('leaves what the sea brings and opens to players, and finds nobody where a story has not put him (P3, P4)', () => {
     const quests = content.quests!;
     const [board] = quests.boards;
-    const [quest] = quests.quests.filter(({ category }) => category === 'side');
+    const quest = quests.quests.find(({ id }) => id === FOR_ANYBODY);
     const kill = { id: 'a', kind: 'kill', mobs: ['mob.landlord'], count: 1 } as const;
     const dig = { id: 'a', kind: 'use', object: 'pearl_oyster', count: 1 } as const;
     const contract = board!.contracts[0]!;
@@ -296,8 +331,7 @@ describe.skipIf(!existsSync(BUNDLE))('real content', () => {
   });
 
   it('visits nobody who walks, takes no quest that needs them and keeps their stops free (M6.5)', () => {
-    const side = content.quests!.quests.filter(({ category }) => category === 'side');
-    const npc = side[0]!.giver;
+    const npc = content.quests!.quests.find(({ id }) => id === FOR_ANYBODY)!.giver;
     const stops = [
       { x: 300, z: 300 },
       { x: 340, z: 300 },

@@ -9,6 +9,7 @@
  */
 import { z } from 'zod';
 import { contentId, I18nKey, NonNegativeInt, Positive, PositiveInt } from './common';
+import { MapFloorSchema, MAX_FLOORS_PER_MAP } from './floors';
 import { TideGridSchema } from './tide';
 import { BiomeGridSchema, HeightFieldSchema } from './world';
 
@@ -416,6 +417,8 @@ export const ZoneMapSchema = z
     biome: BiomeGridSchema.optional(),
     /** P1 (ADR 0095): where the tide slows and carries, and how far the sea rises; absent = no water moves. Needs `height`. */
     tide: TideGridSchema.optional(),
+    /** H1 (ADR 0102): floors over the land, i.e. battlements, stairs and rooms; absent = one walks on the land everywhere. Needs `height`. */
+    floors: z.array(MapFloorSchema).max(MAX_FLOORS_PER_MAP).optional(),
   })
   .superRefine((map, ctx) => {
     const sameSize = (cols: number, rows: number, cell: number, path: string) => {
@@ -444,6 +447,13 @@ export const ZoneMapSchema = z
         });
       }
     }
+    if (map.floors && !map.height) {
+      ctx.addIssue({ code: 'custom', path: ['floors'], message: 'need a height field under them' });
+    }
+    map.floors?.forEach(({ x, z, width, depth }, i) => {
+      if (x >= 0 && z >= 0 && x + width <= map.width_m && z + depth <= map.depth_m) return;
+      ctx.addIssue({ code: 'custom', path: ['floors', i], message: 'lies outside the map' });
+    });
     if (map.height) {
       // Samples sit on the cell corners: (cols - 1) * spacing = width.
       const { cols, rows, spacing_m: spacing } = map.height;

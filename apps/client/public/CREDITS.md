@@ -489,7 +489,7 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Vlastní dílo projektu, vytvořeno: 2026-12-22, nástroj: <https://openart.ai/>
 - Licence: LicenseRef-RonnAge-NC („Own work of the RonnAge project for non-commercial use only, all rights reserved“), důkaz: `content/licenses/ronnage-painted-portraits.txt`
 - Soubory:
-  - `game/portraits/` (počet obrázků: 58)
+  - `game/portraits/` (počet obrázků: 64)
 
 ### Zbraně, hole a runy – RonnAge
 

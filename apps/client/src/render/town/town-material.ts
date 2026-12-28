@@ -10,7 +10,9 @@
  *   leaves and embers, which would cost thousands of triangles as geometry;
  * - keeps flag poles visible from afar;
  * - dithers away everything above the foot of the buildings that hide the character
- *   (`building-fade.ts`).
+ *   (`building-fade.ts`);
+ * - in the rooms of a castle (`TownMaterialOptions.room`, a program of its own) adds the light of hearths, torches and windows that
+ *   `castle-light.ts` baked into `townInside`, by day and on every preset.
  *
  * `low` compiles without the texture array and with flat colours. The levels are `defines` on one
  * material, so a quality change recompiles it in place.
@@ -21,7 +23,7 @@ import { smoothShadows } from '../soft-shadows';
 import { FADES_WHOLE, TOWN_LAYERS, TOWN_LAYER_REPEAT_M, TOWN_SURFACES } from './kit-writer';
 import { TOWN_CUT_M, type TownDetail, type TownFade } from './types';
 
-/** At most this many buildings fade at once. */
+/** At most this many buildings of Kotvín fade at once; the castle has slots of its own (`castle-cut.ts`). */
 export const TOWN_FADE_SLOTS = 6;
 /** The foot of a faded building stays whole up to this height above the ground (m). */
 export const TOWN_FADE_FLOOR_M = TOWN_CUT_M;
@@ -41,13 +43,16 @@ export interface TownUniforms {
 }
 
 /** All slots free. */
-export const createTownFade = (): TownFade => ({
-  value: Array.from({ length: TOWN_FADE_SLOTS }, () => new Vector3()),
+export const createTownFade = (slots = TOWN_FADE_SLOTS): TownFade => ({
+  value: Array.from({ length: slots }, () => new Vector3()),
 });
 
-export function createTownUniforms(fade: TownFade = createTownFade()): TownUniforms {
+export function createTownUniforms(
+  fade: TownFade = createTownFade(),
+  layers: TownUniforms['townLayers'] = { value: null },
+): TownUniforms {
   return {
-    townLayers: { value: null },
+    townLayers: layers,
     townFade: fade,
     townNight: { value: 0 },
   };
@@ -70,17 +75,25 @@ const layer = (name: (typeof TOWN_LAYERS)[number]): string => f(TOWN_LAYERS.inde
 const VERTEX_PARS = /* glsl */ `
 attribute vec4 townTint;
 attribute vec4 townData;
-uniform vec3 townFade[ ${TOWN_FADE_SLOTS} ];
+uniform vec3 townFade[ TOWN_SLOTS ];
 varying vec2 vTownUv;
 varying vec4 vTownTint;
 varying vec4 vTownPos;
 flat varying vec4 vTownCode;
-flat varying vec2 vTownFade;`;
+flat varying vec2 vTownFade;
+#ifdef TOWN_ROOM
+attribute vec2 townInside;
+varying vec2 vTownInside;
+#endif`;
+
+/** The programs differ in the number of slots (`TOWN_SLOTS`), so what the castle needs costs Kotvín nothing. */
+const vertexPars = (slots: number, room: boolean): string =>
+  `#define TOWN_SLOTS ${slots}\n${room ? '#define TOWN_ROOM\n' : ''}${VERTEX_PARS}`;
 
 /** Flag poles grow with the distance (along their round normals): never thinner than ~1.5 pixels. */
 const VERTEX_POLE = /* glsl */ `
 vTownFade = vec2( 0.0, ${f(TOWN_CUT_M)} );
-for ( int i = 0; i < ${TOWN_FADE_SLOTS}; i ++ ) {
+for ( int i = 0; i < TOWN_SLOTS; i ++ ) {
   if ( abs( townFade[ i ].x - townData.z ) < 0.5 ) vTownFade = townFade[ i ].yz;
 }
 // The cap on the cut (parameter 1) lies at the height of the cut.
@@ -95,6 +108,9 @@ if ( abs( floor( townData.x / 16.0 + 0.01 ) - ${kind('pole')} ) < 0.5 ) {
 const VERTEX_MAIN = /* glsl */ `
 vTownUv = uv;
 vTownTint = townTint;
+#ifdef TOWN_ROOM
+vTownInside = townInside;
+#endif
 float townKind = floor( townData.x / 16.0 + 0.01 );
 float townLayer = townData.x - townKind * 16.0;
 float townWhole = step( ${f(FADES_WHOLE - 0.5)}, townLayer );
@@ -126,6 +142,15 @@ varying vec4 vTownTint;
 varying vec4 vTownPos;
 flat varying vec4 vTownCode;
 flat varying vec2 vTownFade;
+#ifdef TOWN_ROOM
+varying vec2 vTownInside;
+// Neither moss nor splashed dirt under a roof.
+#define TOWN_OUTSIDE ( 1.0 - step( 0.004, vTownInside.x + vTownInside.y ) )
+// What the sky sends through a window: the brightness of the key light, a little bluer than the sun.
+#define TOWN_SKY ( vec3( 0.82, 0.94, 1.16 ) * dot( townSun, vec3( 0.32, 0.5, 0.18 ) ) )
+#else
+#define TOWN_OUTSIDE 1.0
+#endif
 float townHash( vec2 p ) {
   vec3 p3 = fract( vec3( p.xyx ) * 0.1031 );
   p3 += dot( p3, p3.yzx + 33.33 );
@@ -157,8 +182,12 @@ if ( vTownFade.x != 0.0 ) {
     bool inner = abs( vTownCode.x - ${kind('cut')} ) < 0.5;
     // A building the camera stands in keeps no ghost of its walls either, and no room under them.
     float open = 1.0 - smoothstep( 0.0, 0.4, vTownFade.y );
+    #ifdef TOWN_ROOM
+    // Of the wall before a room no ghost stays either: its windows would hang in the air.
+    open = 1.0;
+    #endif
     townGone = vTownPos.w > vTownFade.y + 0.005 && ( ! inner || vTownCode.z < 0.9 ) ? vTownFade.x * mix( ${f(1 - TOWN_FADE_KEEP)}, 1.0, inner ? 1.0 : open ) : 0.0;
-    if ( inner ) townGone = max( townGone, open );
+    if ( inner ) townGone = max( townGone, 1.0 - smoothstep( 0.0, 0.4, vTownFade.y ) );
     // What is left of it never lies across the lens.
     townGone = max( townGone, vTownFade.x * ( 1.0 - smoothstep( ${f(TOWN_FADE_NEAR_M[0])}, ${f(TOWN_FADE_NEAR_M[1])}, distance( cameraPosition, vTownPos.xyz ) ) ) );
   }
@@ -228,11 +257,11 @@ if ( townIs( ${kind('solid')} ) || townIs( ${kind('pole')} ) ) {
     float streak = townNoise( vec2( q.x * 2.7, q.y * 0.23 ) + 5.0 );
     townColor *= 1.0 - ( wood ? 0.07 : 0.055 ) * smoothstep( 0.52, 0.85, streak );
     // Splashed dirt and moss at the foot of the wall.
-    float foot = smoothstep( 1.25, 0.0, vTownPos.w + ( fine - 0.5 ) * 0.9 );
+    float foot = smoothstep( 1.25, 0.0, vTownPos.w + ( fine - 0.5 ) * 0.9 ) * TOWN_OUTSIDE;
     townColor = mix( townColor, townColor * vec3( 0.7, 0.68, 0.62 ), foot * 0.65 );
     if ( ! wood && ! plaster ) {
       float green = smoothstep( 0.5, 0.8, broad * 0.6 + fine * 0.35 + foot * 0.3 );
-      townColor = mix( townColor, vec3( 0.4, 0.43, 0.27 ) * ( 0.45 + townLumi ), green * 0.22 );
+      townColor = mix( townColor, vec3( 0.4, 0.43, 0.27 ) * ( 0.45 + townLumi ), green * 0.22 * TOWN_OUTSIDE );
     }
   }
   #endif
@@ -301,6 +330,14 @@ if ( townIs( ${kind('solid')} ) || townIs( ${kind('pole')} ) ) {
   // The first lamps burn at full strength against the evening sun: a room is lit or it is not.
   float lamp = max( townLights, 0.85 * smoothstep( 0.03, 0.2, townLights ) );
   townGlow = warm * room * on * lamp * mix( 0.8, 0.03, bars );
+  #ifdef TOWN_ROOM
+  if ( vTownCode.z > 0.95 ) {
+    // Seen from the room: the sky behind old panes, brighter towards the top.
+    vec3 sky = mix( vec3( 0.95, 0.97, 0.9 ), vec3( 0.8, 0.93, 1.12 ), p.y ) * ( 0.8 + 0.3 * tilt );
+    townColor = mix( vec3( 0.2, 0.24, 0.28 ), townTintC * 0.3, bars );
+    townGlow = sky * TOWN_SKY * 0.34 * mix( 1.0, 0.05, bars );
+  }
+  #endif
 } else if ( townIs( ${kind('vine')} ) && vTownCode.z > 0.5 ) {
   // Blossoms of a flower box.
   vec2 p = vec2( vTownPos.x + vTownPos.z, vTownPos.y ) * 10.0;
@@ -473,6 +510,14 @@ townColor *= 1.0 - 0.3 * townWet * step( vTownCode.x, 0.5 );
 #endif
 diffuseColor.rgb = pow( clamp( townColor, 0.0, 1.0 ), vec3( 2.2 ) ) * townAo;`;
 
+/** Light of flames on a wall (linear). */
+const FIRE_LIGHT = 'vec3( 1.0, 0.43, 0.13 )';
+/** After the emissive light: flames breathe slowly, daylight stands still. Both were stored as square roots. */
+const FRAGMENT_ROOM = /* glsl */ `
+float townBreath = 0.94 + 0.06 * sin( townClock * 5.3 + vTownPos.x * 0.4 ) * sin( townClock * 2.1 + vTownPos.z * 0.3 );
+totalEmissiveRadiance += diffuseColor.rgb * ( ${FIRE_LIGHT} * ( 5.6 * vTownInside.x * vTownInside.x * townBreath )
+  + TOWN_SKY * ( 1.1 * vTownInside.y * vTownInside.y ) );`;
+
 /** `high`: the grain also tilts the normal (tiles, stones and boards catch the light). */
 const FRAGMENT_NORMAL = /* glsl */ `
 #ifdef TOWN_RICH
@@ -495,13 +540,19 @@ if ( townIs( ${kind('solid')} ) ) {
 
 export interface TownMaterialOptions {
   readonly uniforms: TownUniforms;
-  readonly atmosphere: AtmosphereUniforms;
+  readonly atmosphere: Pick<
+    AtmosphereUniforms,
+    'uNightLights' | 'uWetness' | 'uTime' | 'uSunColor'
+  >;
+  /** H1: the geometry carries `townInside` (`castle-light.ts`). */
+  readonly room?: boolean;
 }
 
 export function createTownMaterial(options: TownMaterialOptions): MeshLambertMaterial {
-  const { uniforms, atmosphere } = options;
+  const { uniforms, atmosphere, room = false } = options;
   const material = new MeshLambertMaterial({ name: 'town:kit' });
   material.defines = {};
+  const slots = uniforms.townFade.value.length;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.townLayers = uniforms.townLayers;
     shader.uniforms.townFade = uniforms.townFade;
@@ -511,14 +562,17 @@ export function createTownMaterial(options: TownMaterialOptions): MeshLambertMat
     shader.uniforms.townClock = atmosphere.uTime;
     shader.uniforms.townSun = atmosphere.uSunColor;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${VERTEX_PARS}`)
+      .replace('#include <common>', `#include <common>\n${vertexPars(slots, room)}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERTEX_POLE}`)
       .replace(
         '#include <project_vertex>',
         `#include <project_vertex>\n${VERTEX_MAIN}\nvTownPos = vec4( ( modelMatrix * vec4( transformed, 1.0 ) ).xyz, townData.w * 0.01 + townLift );`,
       );
     shader.fragmentShader = smoothShadows(shader.fragmentShader, 'defined( TOWN_RICH )')
-      .replace('#include <common>', `#include <common>\n${FRAGMENT_PARS}`)
+      .replace(
+        '#include <common>',
+        `#include <common>\n${room ? '#define TOWN_ROOM\n' : ''}${FRAGMENT_PARS}`,
+      )
       .replace('#include <map_fragment>', FRAGMENT_COLOR)
       .replace(
         '#include <normal_fragment_maps>',
@@ -526,10 +580,11 @@ export function createTownMaterial(options: TownMaterialOptions): MeshLambertMat
       )
       .replace(
         '#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\n// Light bounced between the pale walls of a street: shaded fronts keep their colour.\ntotalEmissiveRadiance += townGlow + diffuseColor.rgb * townBounce * townSun;',
+        '#include <emissivemap_fragment>\n// Light bounced between the pale walls of a street: shaded fronts keep their colour.\ntotalEmissiveRadiance += townGlow + diffuseColor.rgb * townBounce * townSun;' +
+          (room ? FRAGMENT_ROOM : ''),
       );
   };
-  material.customProgramCacheKey = () => 'town-kit';
+  material.customProgramCacheKey = () => `town-kit:${slots}${room ? ':room' : ''}`;
   return material;
 }
 

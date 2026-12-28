@@ -73,3 +73,13 @@ export interface QuestModelLook {
   /** Shipped model with its scale, null = always procedural. */
   readonly asset: { readonly id: string; readonly scale: number } | null;
 }
+
+/** Where an object is drawn when that is not the point the character stands on. */
+export interface QuestAnchor {
+  /** From the point of the content (m). */
+  readonly dx: number;
+  readonly dz: number;
+  /** Above the ground there (m), or above the ground of the point (`level`): a thing on a wall one stands on. */
+  readonly up: number;
+  readonly level?: true;
+}

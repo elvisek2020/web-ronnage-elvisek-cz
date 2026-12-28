@@ -135,6 +135,10 @@ ui.touch.take: Vzít
 ui.touch.talk: Promluvit
 ui.touch.use: Použít
 ui.touch.read: Číst
+# H1, in the castle: a bell, the armour at the head of the table, an embrasure.
+ui.touch.ring: Zazvonit
+ui.touch.speak_to: Oslovit
+ui.touch.look: Podívat se
 ui.touch.stop: Stát
 ui.touch.stance: Sezení a běh
 ui.touch.clear_target: Zrušit cíl

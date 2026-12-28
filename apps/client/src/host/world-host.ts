@@ -6,7 +6,15 @@ import type { ServerMessages, ZoneInfo } from '@ronnage/protocol';
 import type { MobSnapshot, PlayerSnapshot } from '../net';
 import type { IntentKind } from './intents';
 import type { HeardMessage, MessageRoute, RawRoutes } from './messages';
-import type { ClientFeaturePart, EscapePart, Ground, KeyPart, Keys, PickPart } from './parts';
+import type {
+  ClientFeaturePart,
+  EscapePart,
+  Ground,
+  KeyOffer,
+  KeyPart,
+  Keys,
+  PickPart,
+} from './parts';
 import { HostWindows, type WindowStage } from './windows';
 
 export interface HostedFeature {
@@ -126,6 +134,14 @@ export class WorldHost implements Keys {
     for (const part of this.keyParts) {
       const found = part.order > order ? part.offer() : null;
       if (found) return found.at ?? null;
+    }
+    return null;
+  }
+
+  says(): KeyOffer['says'] | null {
+    for (const { offer } of this.keyParts) {
+      const found = offer();
+      if (found) return found.says ?? null;
     }
     return null;
   }

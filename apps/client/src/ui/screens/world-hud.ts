@@ -8,6 +8,7 @@ import { createDragLayer, type DragLayer, type DragPayload } from '../drag';
 import { button, el, type Screen } from '../dom';
 import type { HudMenu, HudMenuItemId } from '../hud-menu';
 import { icon } from '../icons';
+import { noticeMsOf } from '../notice-time';
 import { createProgressHud, type ProgressHud } from '../progress-hud';
 // M4.11: top-left column (menu button + status box), its layout tokens and the window buttons.
 import '../styles/hud-layout.css';
@@ -143,8 +144,6 @@ export function runPillState(state: { run: boolean; locked: boolean }): RunPill 
   return state.locked ? 'locked' : 'running';
 }
 
-/** How long a movement rejection stays on screen (ms). */
-export const MOVE_NOTICE_MS = 2_500;
 /** M4.19: a whole sentence that came without the player doing anything. */
 export const LONG_NOTICE_MS = 9_000;
 
@@ -317,7 +316,7 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
   // M6.1: waystone panel and tracked quests; finished quests.
   const rightColumn = el('div', { className: 'hud__right' });
   const momentsSlot = el('div', { className: 'hud__moments' });
-  const showToast = (text: string, i18nKey: string, ms = MOVE_NOTICE_MS) => {
+  const showToast = (text: string, i18nKey: string, ms = noticeMsOf(text)) => {
     clearToastTimer();
     toast.dataset.notice = i18nKey; // M6.1: the wreath of a finished quest names a new level itself
     toast.textContent = text;

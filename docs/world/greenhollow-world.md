@@ -358,6 +358,7 @@ před regionem, který je obklopuje. Pro region 9 to jsou Černá Hláska (700�
   - ? **Orlí římsa** (1000,350): římsa na úbočí masivu. Vedou k ní dvě cesty: kotlinou kolosa a od M4.17 loukou
     severně od masivu (890,318) → (990,338).
   - **Kamenný most** (790,470) přes Bystřinu na Staré kupecké cestě.
+  - ★ **Hrad Strážov** (954,529, H1): nad Pobořenou branou, kde do té doby stála zasněžená skála. Projde se celý a nikdo v něm neútočí, od první úrovně (kapitola 18).
 - **Tvorové:**
   - Skalní tur (bull, pasivní dokud ho nikdo nezasáhne, 13)
   - Žulový krunýř (beetle, 14)
@@ -495,6 +496,9 @@ v `content/dialogues` a `cs.yaml` (`npc_text.*`). Rozhodnutí popisuje ADR 0049.
   jména, popelaví předáci v Černé Hlásce.
 - Lidé o sobě mluví ve svém rodě, hráče oslovují neutrálně. Jména patří jen tomuto světu (ADR 0004).
 
+- **H1 přidalo dva lidi hradu Strážov** (kapitola 18): **klíčnici Kunhutu** (kuchyně, všechno počítá na talíře) a **hlídače Lamperta**, který obchází hradby
+  a třicet let nikde neusnul. Rostislav, Přibík, Drahomíra a Ignác mají řádek navíc, vždy jen pro toho, kdo tam byl. Portrét ani hlas zatím nemají.
+
 **Jak přidat člověka:**
 
 1. `content/npcs/<jméno>.yaml` (role, podoba, rozhovor, případně obchod),
@@ -597,14 +601,14 @@ s klíčem `sign.<id>`):
 **Vrchy a průsmyky** (přebráno z konceptu postupu, šířka průsmyku aspoň 16 m; od ADR 0094 stojí místo tří rovných hřbetů jednotlivé vrchy se stěnou
 k nižší úrovni a volnou zemí mezi nimi):
 
-| Vrchy           | Poloha                                  | Průsmyky                                                                                                                     |
-| --------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Východ úžlabiny | x 256–285, z 0–250                      | Lipová brána (z 112–152, hlavní), Lesní průsek (z 56–72)                                                                     |
-| Jih úžlabiny    | z 256–285, x 0–215                      | Potoční soutěska (x 96–152)                                                                                                  |
-| Před hvozdem    | x 550–590, z 0–295                      | Smolná brána (z 120–160)                                                                                                     |
-| Masivy Hřebene  | 880–1008 × 330–450 a 900–1008 × 490–580 | žádný, Orlí římsa je římsa po úbočí                                                                                          |
-| Útes Hlásky     | 700–780 × 560–640                       | pěšky žádný; cesta vede kolem. Oblouk na západní patě (707, 600) od R2.2 spí a s úkolem Poslední uhlík (R2.4) vede na vrchol |
-| Okraj Kotle     | prstenec 40–60 m kolem (900,900)        | Kotelní průrva od SZ                                                                                                         |
+| Vrchy           | Poloha                           | Průsmyky                                                                                                                     |
+| --------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Východ úžlabiny | x 256–285, z 0–250               | Lipová brána (z 112–152, hlavní), Lesní průsek (z 56–72)                                                                     |
+| Jih úžlabiny    | z 256–285, x 0–215               | Potoční soutěska (x 96–152)                                                                                                  |
+| Před hvozdem    | x 550–590, z 0–295               | Smolná brána (z 120–160)                                                                                                     |
+| Masivy Hřebene  | 880–1008 × 330–450               | žádný, Orlí římsa je římsa po úbočí. Na skále v 900–1008 × 490–604 stojí od H1 hrad Strážov (kapitola 18)                    |
+| Útes Hlásky     | 700–780 × 560–640                | pěšky žádný; cesta vede kolem. Oblouk na západní patě (707, 600) od R2.2 spí a s úkolem Poslední uhlík (R2.4) vede na vrchol |
+| Okraj Kotle     | prstenec 40–60 m kolem (900,900) | Kotelní průrva od SZ                                                                                                         |
 
 Content-build kontroluje dosažitelnost: ze spawnu musí jít dojít do každé oblasti, ke každému
 cestovnímu kameni, bodu oživení a mob area.
@@ -619,7 +623,7 @@ cestovnímu kameni, bodu oživení a mob area.
   dostane postava jednorázově XP (přes `progression.grantXp`), toast „Objev“ a záznam do Deníku.
   XP roste s úrovní regionu, čísla jsou jen v YAML.
 - Oblast může nést `vista: {yaw_deg, tilt_deg, distance_m}`. Platí to pro Vyhlídku nad úžlabinou
-  a Vyhlídku na Hřebeni. Kamera stojí `distance_m` **za** postavou, proto musí být za ní volno: Vyhlídka na Hřebeni se kvůli
+  a Vyhlídku na Hřebeni, od H1 i pro severovýchodní baštu Strážova (Bílá stužka). Kamera stojí `distance_m` **za** postavou, proto musí být za ní volno: Vyhlídka na Hřebeni se kvůli
   tomu v M6.4 přesunula na (813, 375) nad Sedlo a ukazuje jezero, Sedlo a Černou Hlásku. Při prvním vstupu klient na 6 s oddálí kameru, prodlouží mlhu a ukáže
   název (jen klient). Pak se kamera vrátí.
 - Objevy kamenů i míst se ukládají spolu v tabulce `character_discovery`.
@@ -1399,7 +1403,7 @@ nepřijde. **Kdo nehrál kapitolu 9, nesmí nikde slyšet, proč moře odchází
 | Háta, převoznice      | Brodec, u paty mola                    | člun, bedna, tabule s perlami | cestu měří písničkami, perlami platí za sloky                           |
 | Kašpar, počítá vlny   | u kamene za Nádechem, pak vedle Aloise | do kapitoly 9 nic, jen počítá | dvě věty; doma tři. O tom, co zmeškal, mluví tak, jako by to bylo včera |
 
-Portréty a namluvené pozdravy zatím nemají (rozhodne majitel, až je uvidí): drží je jmenovitý seznam `PEOPLE_WITHOUT_ART` v `tools/content-build`, kdo je dostane, ze seznamu odejde.
+Portréty mají od 28. 12. 2026, namluvené pozdravy zatím ne: drží je jmenovitý seznam `PEOPLE_WITHOUT_VOICE` v `tools/content-build`, kdo je dostane, ze seznamu odejde.
 
 **Kde je Háta a kde zvonek:** na západním molu Kotvína nikdo nestojí, visí tam jen zvonek; kdo zazvoní, pro toho člun přijede. Háta stojí v Brodci. Texty se toho drží.
 
@@ -1502,3 +1506,51 @@ Když svítí všech devět, odpoví večer něco z mlhy. Žádný text neřík�
 
 **Jak přidat světlo** (nebo jiný řetěz výměn u Háty): 1. řádek na konec `zone.tide.lights` (místo, úkol), 2. úkol `deliver` v `shoals.yaml` s `requires` na předchozí, 3. texty `light.<id>.name` a `quest.light_for_<id>.*` s číslem sloky, řemeslem, větou o tom, kde bude viset, a s vlastním
 koncem, 4. `pnpm content:check` a `sea-story.test.ts`.
+
+---
+
+## 18. Hrad Strážov (H1)
+
+Nad Pobořenou branou stojí hrad. Ta brána byla ve hře vždycky a nikdo nikdy neřekl, k čemu patřila. Projde se celý, od první úrovně a bez jediného boje; úkoly začínají na úrovni 14.
+Stavba a čísla: [H1](../milestones/H1.md), texty `content/i18n/cs.castle.yaml`, úkoly `content/quests/castle.yaml`, slova hlídá `tools/content-build/src/castle.test.ts`.
+
+**Co se doopravdy stalo** (musí to platit i pro každý další text):
+
+- Hrad postavili **hlídači**, ne Stavitelé. Pozná se to podle schodů. Devět kamenů, devět rodů, devět židlí u jednoho stolu.
+- Za devět pokolení jich nikdy nebylo dost. Prázdná místa na hradbách zaplnily **zbroje**, zdálky to vypadalo jako posádka. Do čela stolu, aby ta židle nezela, posadili tu největší.
+  Děti se ptaly, kdo to je. „**Nikdo**,“ řekli jim.
+- Devětkrát nabídli tomu na Hlásce střídání, devětkrát jim poslal zpátky prázdný hrnec a ani slovo. Sám zůstal, protože chtěl. Kapitola 4 („zůstal na ni sám“) proto platí dál.
+- Před třiceti lety světlo na Hlásce **zhaslo** (nezčervenalo, cizí oheň přišel až potom) a poslední hlídači tam běželi. U dolní brány si na chvilku sedli. Probudili se pozdě, všem bylo hanba
+  a každý šel jinam. Tak tedy **první hlídka padla u Pobořené brány: únavou.** Prapor tam nechal ležet Lampert.
+- Kunhuta zůstala u polévky. Prostírá pořád pro devět.
+- **Sedlo** hrad celou tu dobu hlásí jako prázdný a kouř z komína hlásí zvlášť. Rostislav to říká sám, jinak by se někdo ptal.
+
+| Kdo                           | Kde                                             | Jak mluví                                                                                              |
+| ----------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| **Kunhuta**, klíčnice         | kuchyně                                         | přes sedmdesát, přísná na boty, všechno počítá na talíře. Směje se, jen když to vidí Nikdo             |
+| **Lampert**, hlídač           | nádvoří a východní bašty, mezi nimi po hradbách | bylo mu šestnáct a usnul první. Hlásí klid, zívá, když stojí, a počítá ovečky (skončil u čísla 11 402) |
+| **Nikdo**, zbroj v čele stolu | velká síň (jen obraz klienta)                   | nemluví. Všichni o něm mluví jako o člověku, a proto má vždycky velké písmeno                          |
+| krkavec                       | hnízdo na věži                                  | sbírá lesklé věci. Má i dalekohled Sedla s vyrytým R, o který Rostislav přišel dávno (Oči na hřebeni)  |
+
+| #   | Úkol            | Od úrovně | Kdo zadává         | Co se dělá                                                                | Co se na hradě změní (jen tomu, kdo ho dokončil) |
+| --- | --------------- | --------: | ------------------ | ------------------------------------------------------------------------- | ------------------------------------------------ |
+| 1   | Svítí se tam    |        14 | Rostislav, Kunhuta | dojít na hrad                                                             | lucerna u brány                                  |
+| 2   | Osm lžic        |        15 | Kunhuta            | osm lžic na osmi místech, tedy prohlídka celého hradu                     | prostřený stůl a oheň v krbu                     |
+| 3   | Obchůzka        |        16 | Lampert            | zapálit ohně na čtyřech baštách                                           | hoří každou noc                                  |
+| 4   | Nedořečená věta |        17 | Kunhuta            | poslední stránka knihy služby, Lampert, Drahomíra, pověsit prapor nad krb | prapor nad krbem                                 |
+
+- Jdou po sobě a na nikoho nečekají: žádný tvor, druhý hráč, událost ani hodina. Čtvrtý chce navíc **Prapor od brány**, jinak není co pověsit, a žádná úroveň ho neotevře.
+- Všechny čtyři jako jediné úkoly hry **lákají** (`beckons`): jejich značka nezmizí ani tomu, kdo je dávno přerostl.
+- **Někdo vždycky řekne, kudy dál:** kdo přijde na hrad sám od úrovně 14, toho Kunhuta pošle za Rostislavem, po lžících za Lampertem a bez praporu od brány za Drahomírou.
+- Co postava u lžíce viděla, patří místu, ne pořadí (`quest_seen.castle_spoon.at_<bod>`). Ohně se počítají (`quest_seen.bastion_fire.<kolikátý>`), protože poslední větu má ozvěna.
+- **Rostislav** po prvním úkolu přizná, že psal „hrad prázdný“ a „kouř z komína“ pod sebe, a po druhém nechá krkavci dalekohled: „Když už hlídá, ať vidí.“ **Přibík** říká, jak klepal,
+  dokud první úkol běží. **Drahomíru** prapor budil; teď spí jako ta první hlídka. **Ignáce** se jde po kapitole 7 zeptat, jestli by střídání přijal.
+
+**Pravidla textů hradu:**
+
+- „Nikdo“ s velkým N je zbroj, s malým obyčejné slovo. Na začátku věty se to nepozná a tak to má být.
+- Hlídači jsou **hlídači**. „Strážce“ je povolání hráče. Jméno toho na Hlásce zazní až po kapitole 7.
+- Nikdo neumřel, nikdo není padouch a žádná nová hlídka nevzniká. O usnulých se nežertuje na jejich účet: komu je do smíchu, ten to říká sám.
+- **Co na hradě ještě není, o tom žádný text nemluví** ani náznakem: hlídá to `castle.test.ts`.
+- Že někdo usnul, se dřív než v knize služby nikde neříká, **ani názvem úkolu** (proto „Nedořečená věta“). Lampert smí zívat.
+- **Deváté pokolení** hlídačů, které leží v mohylách u Zdislava, jsou rodiče a prarodiče těch posledních. Kunhuta, Lampert a čtyři další jsou to, co z něj zbylo; desáté pokolení už nikdo nepočítal.

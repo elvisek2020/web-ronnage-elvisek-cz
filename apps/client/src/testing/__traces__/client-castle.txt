@@ -1,0 +1,161 @@
+=== the bell at the outer gate
+> the character stands before the ward
+  world.upsert player 7 {x:904,z:591}
+  audio.setSelfPosition(904, 591)
+  = windows: -; target: -
+> 1100 ms pass
+  http PUT /api/settings tracking
+  audio.loadFiles(["sfx/shield_knock.m4a","sfx/hit_1.m4a"])
+  hud area: area.trace.strazov
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(970) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: -
+> click the bell
+  send move_to {"x":897.75,"z":588.25,"seq":1,"run":true}
+  world.moveIntent(897.75, 588.25, 1)
+  = windows: -; target: -
+> the character stands at the bell
+  world.upsert player 7 {x:898,z:588.5}
+  audio.setSelfPosition(898, 588.5)
+  world.lookAt({x:896.8,y:27.3,z:586.7,high:1.6})
+  audio.seaTone("bell", {id:"bell",yaw:0,x:896.8,y:28.9,z:586.7})
+  = windows: -; target: -
+> 200 ms pass
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(965) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: -
+> 1600 ms pass (somebody answers)
+  audio.loadFiles(["sfx/shield_knock.m4a","sfx/hit_1.m4a"])
+  notice ui.castle.bell.a1
+  hud toast: ui.castle.bell.a1
+  = windows: -; target: -
+> key KeyF (once more)
+  world.lookAt({x:896.8,y:27.3,z:586.7,high:1.6})
+  audio.seaTone("bell", {id:"bell",yaw:0,x:896.8,y:28.9,z:586.7})
+  the key is taken
+  = windows: -; target: -
+> 1600 ms pass
+  audio.loadFiles(["sfx/shield_knock.m4a","sfx/hit_1.m4a"])
+  audio.loadFiles(["sfx/shield_knock.m4a","sfx/hit_1.m4a"])
+  notice ui.castle.bell.a2
+  hud toast: ui.castle.bell.a2
+  hud area: -
+  = windows: -; target: -
+
+=== the orders at the gate
+> the character stands on the bridge
+  world.upsert player 7 {x:955,z:562}
+  audio.setSelfPosition(955, 562)
+  = windows: -; target: -
+> key KeyF (he reads them)
+  world.lookAt({x:957.75,y:32.95,z:559.6,high:1.4})
+  notice ui.castle.orders
+  the key is taken
+  hud toast: ui.castle.orders
+  chat: ui.castle.orders
+  = windows: -; target: -
+> click the ground instead
+  send move_to {"x":954,"z":569,"seq":2,"run":true}
+  world.moveIntent(954, 569, 2)
+  = windows: -; target: -
+
+=== the suits in the court
+> the character stands in the middle of it
+  world.upsert player 7 {x:954,z:533}
+  audio.setSelfPosition(954, 533)
+  = windows: -; target: -
+> 300 ms pass
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(980) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: -
+> the character stands before one of them
+  world.upsert player 7 {x:953.4,z:523}
+  audio.setSelfPosition(953.4, 523)
+  audio.fileAt("sfx/shield_knock.m4a", {id:"armour_court_5",yaw:0,x:953.4,y:32.16,z:520}, {volume:0.14,rate:1.5,refM:2.5,maxM:16})
+  = windows: -; target: -
+> 300 ms pass
+  audio.loadFiles(["sfx/shield_knock.m4a","sfx/hit_1.m4a"])
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(975) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: -
+> 2400 ms pass (it has thought about it)
+  audio.loadFiles(["sfx/shield_knock.m4a","sfx/hit_1.m4a"])
+  audio.loadFiles(["sfx/shield_knock.m4a","sfx/hit_1.m4a"])
+  hud toast: -
+  = windows: -; target: -
+> the character stands before the next one
+  world.upsert player 7 {x:960.7}
+  audio.setSelfPosition(960.7, 523)
+  audio.fileAt("sfx/shield_knock.m4a", {id:"armour_court_6",yaw:0,x:960.7,y:32.16,z:520}, {volume:0.14,rate:1.5,refM:2.5,maxM:16})
+  = windows: -; target: -
+> 300 ms pass
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(980) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: -
+
+=== the hall
+> the character stands beside the table
+  world.upsert player 7 {x:961.2,z:508.4}
+  audio.setSelfPosition(961.2, 508.4)
+  = windows: -; target: -
+> 300 ms pass
+  audio.loadFiles(["sfx/shield_knock.m4a","sfx/hit_1.m4a"])
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(975) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: -
+> key KeyF (he speaks to Nikdo)
+  world.lookAt({x:964,y:32.4,z:507.25,high:2.4})
+  notice ui.castle_life.silence.1
+  the key is taken
+  hud toast: ui.castle_life.silence.1
+  = windows: -; target: -
+> 1200 ms pass
+  audio.loadFiles(["sfx/shield_knock.m4a","sfx/hit_1.m4a"])
+  = windows: -; target: -
+> key KeyF (and again)
+  world.lookAt({x:964,y:32.4,z:507.25,high:2.4})
+  notice ui.castle_life.silence.2
+  the key is taken
+  hud toast: ui.castle_life.silence.2
+  = windows: -; target: -
+
+=== the seventh step
+> the character stands under the grand stairs
+  world.upsert player 7 {x:953,z:511}
+  audio.setSelfPosition(953, 511)
+  = windows: -; target: -
+> 100 ms pass
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(965) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: -
+> the character stands at -2.9
+  world.upsert player 7 {x:951.1}
+  audio.setSelfPosition(951.1, 511)
+  = windows: -; target: -
+> the character stands at -3.3
+  world.upsert player 7 {x:950.7}
+  audio.setSelfPosition(950.7, 511)
+  = windows: -; target: -
+> the character stands at -3.7
+  world.upsert player 7 {x:950.3}
+  audio.setSelfPosition(950.3, 511)
+  audio.fileAt("sfx/hit_1.m4a", {id:"seventh_step",yaw:1.571,x:950.47,y:33.76,z:511}, {volume:0.32,rate:0.62,refM:3,maxM:14})
+  notice ui.castle.step
+  hud toast: ui.castle.step
+  = windows: -; target: -
+> the character stands at -4.2
+  world.upsert player 7 {x:949.8}
+  audio.setSelfPosition(949.8, 511)
+  = windows: -; target: -
+> 1600 ms pass
+  audio.loadFiles(["sfx/shield_knock.m4a","sfx/hit_1.m4a"])
+  audio.loadFiles(["sfx/shield_knock.m4a","sfx/hit_1.m4a"])
+  = windows: -; target: -
+> the character stands back at -3.7
+  world.upsert player 7 {x:950.3}
+  audio.setSelfPosition(950.3, 511)
+  = windows: -; target: -
+> the character stands back at -3.3
+  world.upsert player 7 {x:950.7}
+  audio.setSelfPosition(950.7, 511)
+  audio.fileAt("sfx/hit_1.m4a", {id:"seventh_step",yaw:1.571,x:950.47,y:33.76,z:511}, {volume:0.32,rate:0.62,refM:3,maxM:14})
+  = windows: -; target: -
+> listeners and timers of the page
+  window: blur blur* contextmenu error focusin focusin* keydown keydown keydown keydown keydown keydown* keydown* keydown* keydown* keydown* keydown* keydown* keyup keyup* mousedown online pagehide pageshow pointercancel* pointerdown pointerdown* pointerdown* pointerdown* pointerdown* pointermove* pointerup* resize storage unhandledrejection wheel wheel* wheel*
+  document: fullscreenchange fullscreenchange visibilitychange visibilitychange
+  timers: 4, frames: 2
+  listeners of the sound: 1
+  = windows: -; target: -

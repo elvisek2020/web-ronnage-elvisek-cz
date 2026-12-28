@@ -279,4 +279,17 @@ describe('story and marks', () => {
     expect(mark('npc.anna', old)).toEqual({ kind: 'side', trivial: true });
     expect(mark('npc.anna', { ...old, level: 7 })).toEqual({ kind: 'side', trivial: false });
   });
+
+  it('keeps the mark of a side quest that beckons for whoever has outgrown it', () => {
+    const quests = content.quests.map((quest) =>
+      quest.id === 'quest.side' ? { ...quest, beckons: true as const } : quest,
+    );
+    const old = who({
+      level: 23,
+      done: new Set(['quest.first', 'quest.second', 'quest.third']),
+    });
+    const mark = (all: typeof content) => npcMark('npc.anna', all, old, noItems);
+    expect(mark(content)).toEqual({ kind: 'side', trivial: true });
+    expect(mark({ ...content, quests })).toEqual({ kind: 'side', trivial: false });
+  });
 });

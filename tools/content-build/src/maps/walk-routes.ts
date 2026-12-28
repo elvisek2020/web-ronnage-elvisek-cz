@@ -6,6 +6,8 @@
  * A* over a 1 m grid; free is a point with 0.6 m of walkable ground around it, no burning ground and some distance from
  * people and stones; off the roads a metre costs more. Then the points are pulled straight as long as that is not dearer,
  * and every piece of the result is free every 0.25 m. Deterministic.
+ *
+ * H1: stairs that are free only between the points of the grid are walked straight from one written point to the next (`via`).
  */
 import { decodeGroundRuns, type GroundType, type ZoneMap } from '@ronnage/content-schema';
 import { decodeNav, type DecodedNav } from './zone-checks';
@@ -272,6 +274,7 @@ export function findWalk(ground: WalkGround, points: readonly WalkPoint[]): Walk
     const [from, to] = [points[i - 1] as WalkPoint, points[i] as WalkPoint];
     const found =
       search(ground, from, to, MARGIN_M) ??
+      (blockedOn(ground, from, to) ? null : [from, to]) ??
       search(ground, from, to, Math.max(ground.width, ground.depth));
     if (!found) return null;
     way.push(...pullStraight(ground, found).slice(i === 1 ? 0 : 1));

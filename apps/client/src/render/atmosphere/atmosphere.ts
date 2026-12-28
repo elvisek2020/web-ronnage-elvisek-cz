@@ -62,6 +62,7 @@ import {
   type BiomeSampler,
   type MoodLook,
 } from './moods';
+import { followIndoors, indoorShare } from './indoors';
 import { createNightLightPool, quietenLights } from './night-lights';
 import { createWaystoneAwakening } from './awakening';
 import { createAtmosphereParticles } from './particles';
@@ -118,6 +119,8 @@ const NIGHT_GRADE = new Color('#c4d2ff');
 const MOON_DISC_COLOR = new Color('#dfe6ff');
 /** Night loses this share of the grade saturation (moonlight is nearly colourless). */
 const NIGHT_DESATURATION = 0.4;
+/** H1: share of the two that is taken back for whoever is in a room. */
+const ROOM_KEEPS_WARM = 0.85;
 const WHITE = new Color(1, 1, 1);
 /**
  * Round 3: the blended region fog tint is pulled this share towards white before it multiplies
@@ -440,7 +443,10 @@ function createDynamicAtmosphere(
       uniforms.uTime.value = timeS;
       // Focus height: the target's y (entities stand on the terrain; 0 on a flat map).
       if (Number.isFinite(target.y)) focusGround = target.y;
-      if (Math.hypot(target.x - seenFrom.x, target.z - seenFrom.z) > RELOCATE_M) airNow = true;
+      const jumped = Math.hypot(target.x - seenFrom.x, target.z - seenFrom.z) > RELOCATE_M;
+      if (jumped) airNow = true;
+      followIndoors(target.x, target.z, dtS, firstFrame || jumped);
+      const underSky = 1 - indoorShare();
       seenFrom.copy(target);
       focusPoint.set(target.x, 0, target.z);
       fogBase = firstFrame
@@ -660,7 +666,7 @@ function createDynamicAtmosphere(
       sky.follow(camera);
 
       // Night lights (real pool + glow sprites) and a waystone burst if one plays.
-      nightLights.update(look.lights, target.x, target.z, timeS, dtS);
+      nightLights.update(look.lights, target.x, target.z, timeS, dtS, 1 - underSky);
       if (awakening.playing) {
         awakening.setOutput(composer ? AWAKENING_HDR / exposure : 1, pixelScale);
         awakening.update(dtS, timeS);
@@ -694,6 +700,8 @@ function createDynamicAtmosphere(
                 : kind === 'embers'
                   ? 1
                   : 0.35 + 0.65 * Math.max(sunVis, moonVis * 0.5);
+        // Nothing drifts through a room.
+        particleVis[i] = (particleVis[i] ?? 0) * underSky;
       });
       const leaves = particleShares[PARTICLE_KINDS.indexOf('leaves')] ?? 0;
       const lowSun = 1 - Math.min(Math.max((sunElevation - 8) / 40, 0), 1);
@@ -735,8 +743,8 @@ function createDynamicAtmosphere(
         wind,
         shares: particleShares,
         visibility: particleVis,
-        rain: quality.weatherEffects ? weather.rain : 0,
-        shafts,
+        rain: quality.weatherEffects ? weather.rain * underSky : 0,
+        shafts: shafts * underSky,
         rainColor,
         shaftColor,
         ambient: particleLight,
@@ -751,8 +759,10 @@ function createDynamicAtmosphere(
       post.vignetteOffset = p.vignette.offset;
       post.vignetteDarkness = p.vignette.darkness;
       post.grade.contrast = p.grade.contrast;
+      // H1: the moon stays outside, by the hearth of a room its colours are those of the fire.
+      const moonlit = look.stars * (1 - ROOM_KEEPS_WARM * (1 - underSky));
       post.grade.saturation =
-        p.grade.saturation * (1 - weather.grey * 0.25) * (1 - NIGHT_DESATURATION * look.stars);
+        p.grade.saturation * (1 - weather.grey * 0.25) * (1 - NIGHT_DESATURATION * moonlit);
       post.grade.warmth = p.grade.warmth;
       post.grade.lift = p.grade.lift;
       // Round 3: complementary split tone, stronger under a low sun, off at night.
@@ -762,7 +772,7 @@ function createDynamicAtmosphere(
         (1 + LOW_SUN_SPLIT_BOOST * lowSunSplit) *
         (1 - look.stars * 0.7);
       regionDay.applyPost(post, t);
-      tmp.copy(mood.gradeTint).lerp(NIGHT_GRADE, look.stars * 0.4);
+      tmp.copy(mood.gradeTint).lerp(NIGHT_GRADE, moonlit * 0.4);
       post.grade.tintR = tmp.r;
       post.grade.tintG = tmp.g;
       post.grade.tintB = tmp.b;

@@ -2103,6 +2103,16 @@ assets:
       type: existing
       sources:
         - portraits/farmer_vojta.png
+  asset.portrait_ferrywoman_hata:
+    file: game/portraits/ferrywoman_hata.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - por/ferrywoman_hata.png
   asset.portrait_fishmonger_alois:
     file: game/portraits/fishmonger_alois.webp
     kind: texture
@@ -2253,6 +2263,16 @@ assets:
       type: existing
       sources:
         - portraits/keeper_prokop.png
+  asset.portrait_keykeeper_kunhuta:
+    file: game/portraits/keykeeper_kunhuta.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - por/keykeeper_kunhuta.png
   asset.portrait_mayor_ctirad:
     file: game/portraits/mayor_ctirad.webp
     kind: texture
@@ -2273,6 +2293,16 @@ assets:
       type: existing
       sources:
         - portraits/mirewife_otylie.png
+  asset.portrait_night_watch_lampert:
+    file: game/portraits/night_watch_lampert.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - por/night_watch_lampert.png
   asset.portrait_patrol_slavek:
     file: game/portraits/patrol_slavek.webp
     kind: texture
@@ -2333,6 +2363,16 @@ assets:
       type: existing
       sources:
         - portraits-r22/runaway_blanka.png
+  asset.portrait_runaway_tonik:
+    file: game/portraits/runaway_tonik.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - por/runaway_tonik.png
   asset.portrait_salter_vilem:
     file: game/portraits/salter_vilem.webp
     kind: texture
@@ -2363,6 +2403,16 @@ assets:
       type: existing
       sources:
         - portraits/shepherd_zdena.png
+  asset.portrait_sleepless_kaspar:
+    file: game/portraits/sleepless_kaspar.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - por/sleepless_kaspar.png
   asset.portrait_smith_havel:
     file: game/portraits/smith_havel.webp
     kind: texture
@@ -2443,6 +2493,16 @@ assets:
       type: existing
       sources:
         - portraits-m65/soldier_pribik.png
+  asset.portrait_tide_keeper_cenek:
+    file: game/portraits/tide_keeper_cenek.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - por/tide_keeper_cenek.png
   asset.portrait_trader_blazena:
     file: game/portraits/trader_blazena.webp
     kind: texture

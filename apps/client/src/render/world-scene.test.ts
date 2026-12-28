@@ -198,6 +198,21 @@ describe('createWorldScene (M4.3 quality)', () => {
   });
 });
 
+describe('createWorldScene: floors over the land (H1, ADR 0102)', () => {
+  it('carry feet, light and marks, and are no hill for the camera', () => {
+    const world = createWorldScene();
+    world.setZoneScene(tinyScene());
+    const land = world.heightAt(1.5, 1.5);
+    expect(world.landAt(1.5, 1.5)).toBe(land);
+    const walls = createWorldScene();
+    const floors = [{ x: 1, z: 1, width: 1, depth: 1, y: 5, ramp: { axis: 'x' as const, to: 9 } }];
+    walls.setZoneScene({ ...tinyScene(), floors });
+    expect(walls.heightAt(1.5, 1.5)).toBe(7);
+    expect(walls.landAt(1.5, 1.5)).toBe(land);
+    expect(walls.heightAt(0.5, 0.5)).toBe(world.heightAt(0.5, 0.5));
+  });
+});
+
 describe('createWorldScene (M4.3.1 environment)', () => {
   const env = fakeEnvironment();
   const make = (environment = env) => {

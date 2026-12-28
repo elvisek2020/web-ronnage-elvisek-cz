@@ -11,7 +11,9 @@ import {
   type PropModel,
   type ZoneScene,
 } from '@ronnage/content-schema';
+import { castleBoxes, type CastleBox } from '../atlas/castle-paint';
 import {
+  CASTLE_COLORS,
   DOT_COLORS,
   FLAT_GROUND_COLOR,
   GROUND_COLORS,
@@ -138,6 +140,12 @@ function groundOps(scene: ZoneScene, pxPerM: number, ops: RasterOp[]): void {
   }
 }
 
+/** H1: a part of the castle, whose walls are no props of the map. */
+const castleOp = ({ paint, x0, z0, x1, z1 }: CastleBox, pxPerM: number): RasterRectOp => ({
+  ...{ kind: 'rect', x: x0 * pxPerM, y: z0 * pxPerM },
+  ...{ w: (x1 - x0) * pxPerM, h: (z1 - z0) * pxPerM, color: CASTLE_COLORS[paint] },
+});
+
 /**
  * @param scene the baked zone scene, or null (no map: only the flat background of the zone size)
  * @param size zone extent in metres (`ZoneInfo.width/depth`), used when there is no scene
@@ -190,5 +198,6 @@ export function minimapRasterSpec(
       });
     }
   }
+  for (const box of castleBoxes(scene)) spec.ops.push(castleOp(box, pxPerM));
   return spec;
 }

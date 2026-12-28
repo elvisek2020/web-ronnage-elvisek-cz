@@ -8,7 +8,7 @@
  * (loading screen, photo mode). Neither writer edits `world-scene.ts`.
  */
 import type { MapProp, WorldVisuals, ZoneScene } from '@ronnage/content-schema';
-import type { Group, Vector3 } from 'three';
+import type { DataArrayTexture, Group, Vector3 } from 'three';
 import type { AssetRegistry } from '../assets/asset-registry';
 import type { AtmosphereUniforms } from '../atmosphere';
 import type { RenderQuality } from '../render-quality';
@@ -48,6 +48,8 @@ export interface TownContext {
   readonly residents?: readonly { readonly x: number; readonly z: number }[];
   /** M6.3: the buildings that fade (`building-fade.ts`), shared by the kit and the things on its walls. */
   readonly fade?: TownFade;
+  /** H1: the texture array of the town kit, made by the town layer; the castle is built of the same stone. */
+  readonly layers?: { value: DataArrayTexture | null };
 }
 
 /** x = building id (`planTownBuildings`, 0 = free slot), y = fade 0–1, z = height of its cut (m, 0 = nothing stays). */

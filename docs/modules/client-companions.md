@@ -34,7 +34,7 @@ Dokud v obsahu spí (`bakedCompanionGuide()` je `null`) nebo postava nemá hotov
 ## Rámeček
 
 236 × 52 px jako rámeček přítele z družiny, **vpravo pod sledovanými úkoly** (`.hud__right`, `ui/companion/companion-place.ts`; tak si to přál majitel 28. 12. 2026). Seznam úkolů se kvůli němu zkrátí sám, vedle okna Postava
-a knihy dovedností je rámeček široký jako minimapa (184 px). Nabídka i slova se od něj otevírají doleva a nabídka roste nahoru, pod ním jsou tlačítka pravého palce.
+a knihy dovedností je rámeček široký jako minimapa (184 px). Vpravo má šaty seznamu úkolů (bronzová čára u kraje, pozadí do ztracena, stejné písmo), vlevo vypadá jako rámeček přítele. Nabídka i slova se od něj otevírají doleva a nabídka roste nahoru, pod ním jsou tlačítka pravého palce.
 
 - **Nemá kam uhnout:** když jeho místo zakryje okno nebo je na něj sloupec u cestovního kamene moc krátký, stojí tam neviditelný (`is-covered`) a nabídka se zavře.
 - **Na nízké stránce** (sloupec pod 190 px: Safari s kartami na iPadu mini a 11″) by pod ním nezbyl ani jeden úkol, proto tam stojí jako dřív v levém sloupci pod družinou (`placeFriendFrame`). Panel cestovního kamene sloupec
@@ -48,6 +48,7 @@ a knihy dovedností je rámeček široký jako minimapa (184 px). Nabídka i slo
 
 - Nabídka není okno: svět běží, zavře ji volba, ťuknutí jinam a `Esc` (`ESCAPE_ORDER.question`). Příkaz jde nejvýš jednou za 1,05 s, druhý počká.
 - Druhý řádek říká náladu, u odmítnuté země její důvod (`ui.companion.stays.<refuses[].id>`, hlídá `content:check`): i kdo ho umlčel, ví, proč stojí opodál.
+- Na znaku je hlava z malovaného portrétu (`npcPortraitUrl`), dokud se nestáhne, stojí tam znak role.
 - Kamínek na jeho znaku: světlý = má ho, prázdný obrys = hledá další.
 - **Slova vedle rámečku** (`.companion-said`) nahrazují bublinu, když ho nikdo nevidí: ještě nedorazil, je za HUD nebo mimo obraz. Přejdou tam i uprostřed věty (`isUnread`), když se s nimi jeho jmenovka mezi ostatní nevešla.
 - iPad mini (rámeček vlevo): je s ním stavový panel jeden řádek (jméno a úroveň). Nad kartou prvních kroků má páčka 167 px, na 11″ 175 px, na 13″ plných 306 px. Dva kamarádi mimo hru, Toník pod nimi a k tomu karta prvních kroků jí nechají jen 96 px na mini a 141 na 11″, bez karty 194 na mini.

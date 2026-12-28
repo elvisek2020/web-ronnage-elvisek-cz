@@ -4188,13 +4188,31 @@ Rules, refusals, functions, hooks and who owns what: [D2.md](milestones/D2.md) �
 
 - **Protocol (additive, `companions.ts`):** C→S `companion {do: whistle | wait | come | home}` (1/s); S→C, only to his friend, `companion_state {own | null}`, `companion_body {body | null}`, `companion_pebble {target}`, `companion_brought {}`, `companion_rejected {do, reason, i18nKey}` (`COMPANION_REJECT_REASONS`). No field of the state.
 - **Content (optional):** `balance.companions` (`CompanionRulesSchema`), `companions` from `content/companions/*.yaml` (`CompanionSchema`: `person`, `dialogue`, `home`, `quest`, `refuses`, `lines`). `wakeCompanions` of content-build puts the four parts at the end of `npcs`, `dialogues`, `zone.npcs` and `quests` only while they are awake;
-  `checkCompanions` runs always. Texts `cs.tonik.yaml` (`tonik-i18n-keys.ts`), lines `companion_line.<name>.<id>` (`companionLineKey`). `COMPANIONS_WITHOUT_ART`, `peopleWithoutArt(npcs)`.
+  `checkCompanions` runs always. Texts `cs.tonik.yaml` (`tonik-i18n-keys.ts`), lines `companion_line.<name>.<id>` (`companionLineKey`). `COMPANIONS_WITHOUT_VOICE`, `peopleWithoutVoice(npcs)`.
 - **Shared:** `activeCompanions(content)`, undefined while asleep.
 - **Sim:** module `companions` (right after `answers`), system `companions.lead` (`pre_update` 14), commands `companions.order {do}`, trusted `companions.away {entity, away}` and `companions.leave {entity}`; events `companions.changed {owner, reason?, lost?}`, `companions.pebble`,
   `companions.brought {owner, loot}`, `companions.rejected`; `companionOf`, `companionsOut`, `prepareCompanions(content, zoneId)`, hook `registerCompany(world, has)`, `hasCompany`: `subscribe` asks `partyOf` whether a second member is in the game (`party` in `dependsOn`). Additive in others: `PlanMoveOptions.grid` (`movement`), `registerHelper`, `dropsToFetch`, `loot.claimed.helper` (`loot`),
   `registerElsewhere` (`npc`), `EffectSpec.untold`, `EffectSpec.halts` and `isStopped` (`effects`: a stop that is no stagger), `marksAround(…, at?)` and `wayOutBeside` (`marks`). Tests: `withCompanionsAwake`, `withTestCompanion` of `@ronnage/sim/testing`; `sim:run -- --companions <n>`.
 - **Server:** feature `companions` (last). **Metrics:** `ronnage_companions`, `ronnage_companion_orders_total{order,result}`, `ronnage_companion_pebbles_total`, `ronnage_companion_brought_total`, `ronnage_companion_lost_total`. **Client:** define `__COMPANION_GUIDE__` (`CompanionGuide | null`, null = asleep), feature `sidekick` between `seen` and `smith` ([client-companions.md](modules/client-companions.md)), `placeFriendFrame` (`ui/friends/friend-column.ts`, on top of `.hud__left`), one column for D1 and D2 with its numbers in `friend-column.css`; `Party.hasCompany()` of the token `PARTY`; `createHush`, `SMALL_TALK` (`features/passing/public.ts`), `followCompanion` (`npc/presence.ts`), `NavHud.setCompanion`, `PersonFigure.carry`, `throwPebble`, `PICK_IDS.companionPlate`. `interface.companionWords` (settings stay v8, account section `view` format 4).
 - **Content, additive by the client lane:** `CompanionSchema.keepsake` (a quest), `visuals.effects.pebble {fly, hit}`, key `ui.companion.stays.<refusal>` for every `refuses[]`.
+
+## H1 contracts: floors over the land, the castle (protocol v11, content v13 optional parts, no migration, settings v8)
+
+Everything else is in [H1.md](milestones/H1.md) §4 and §5, the decision in [ADR 0102](adr/0102-floors-over-the-land.md). Nothing on the wire.
+
+- `ZoneMap.floors?: MapFloor[]` (at most 256, needs `height`): `{ x, z, width, depth, y, ramp?: { axis: 'x' | 'z', to }, room? }`, metres, heights over the sea. Tiled: optional object layer `floors`. `createFloorField(floors)` → `at(x, z)`, `roomAt(x, z)`.
+  The server and the simulation never read it; the client gets it with the scene.
+- A floor carries the whole of every cell whose middle lies on it (`createFloorField`), and 5 cm more for places drawn between two steps of the wire.
+- `ZoneArea.way_in?: { x, z, from }` → `WorldGuideArea.wayIn`: client only, quests lead whoever stands in `from` to this point first (`wayInto`).
+- `QuestObject.in_order?: true` → `QuestHint.inOrder`: `hintToward` answers the first open point, not the nearest. `DialogueCondition.quest_open?`: not finished yet.
+- `KeyOffer.says?`, `Keys.says?()` of the client host: own word and picture of the round button.
+- `WorldScene.heightAt` = land with floors, `WorldScene.landAt` = land alone (camera only).
+- `balance.movement.saved_place_radius_m?` (m): `presence.spawn` wakes a character whose saved place is closed now on the nearest open cell of the land of the spawn point; absent or 0 = at the spawn point.
+- `@ronnage/shared` `castle.ts`: the ground plan both sides build on. `GeneratedMap.bare`, `HeightResult.bare` of map-gen: the land without the castle.
+- `quest.beckons?: true` (side quests only, the four of the castle): `isTrivial` of `@ronnage/shared` is never true for it, so both sides keep its mark. `QUEST_OBJECT_MODELS`: `castle_spoon`, `bastion_fire`, `service_book`, `banner_hook`.
+- **Tools:** E2E `castle` (`tools/e2e/src/castle-scenario.ts`, in `game` and `all` before `maintenance`): a guest of level 1 on foot from Lipovec to the top of the tower; needs only a server with guests.
+- Client only: pick ids `PICK_IDS.castle` (−949 … −960) and `castlePlate` (−961, −962); `QUESTS_IN_TALK.store` offers `catalog` and `openObjects`, too.
+- `TownContext.layers?`: the texture array of the town kit, shared. `BuildingFrame.rim?`: a parapet as a building of its own. Slots of a fade are part of the program (`town-kit:<n>`).
 
 ## Commands
 

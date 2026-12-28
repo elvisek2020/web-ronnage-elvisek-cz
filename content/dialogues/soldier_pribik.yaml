@@ -9,7 +9,16 @@ nodes:
     text_key: npc_text.soldier_pribik.first
     options: &hub
       - { id: north, kind: goto, node: north, text_key: npc_text.soldier_pribik.q_north }
+      # H1: he is the one who knocked („Svítí se tam“).
+      - {
+          id: castle,
+          kind: goto,
+          node: castle,
+          text_key: npc_text.soldier_pribik.q_castle,
+          when: { quest_active: quest.light_in_the_castle },
+        }
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   again: { text_key: npc_text.soldier_pribik.again, options: *hub }
   after: { text_key: npc_text.soldier_pribik.after, options: *hub }
   north: { text_key: npc_text.soldier_pribik.a_north, options: *hub }
+  castle: { text_key: npc_text.soldier_pribik.a_castle, options: *hub }

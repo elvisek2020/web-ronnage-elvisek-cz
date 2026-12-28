@@ -45,3 +45,5 @@ export * from './buckles';
 export * from './party';
 // D2 (ADR 0100): somebody who goes with whoever is alone
 export * from './companions';
+// H1 (ADR 0102): the castle Strážov
+export * from './castle';

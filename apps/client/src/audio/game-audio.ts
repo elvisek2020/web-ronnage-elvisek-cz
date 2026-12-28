@@ -75,6 +75,9 @@ const GESTURE_EVENTS = ['pointerdown', 'pointerup', 'click', 'touchend', 'keydow
 /** The page came back: the sound may be allowed again without a gesture. */
 const PAGE_EVENTS = ['visibilitychange', 'pageshow', 'focus'] as const;
 
+/** H1: what stays of the music and of the birds, the river and the surf for whoever is in a room. */
+export const INDOOR_MUSIC = 0.45;
+export const INDOOR_AMBIENT = 0.15;
 /** Tries without a gesture run at most this often. */
 export const AUTO_RESUME_INTERVAL_MS = 1_000;
 /** A gesture must lead to a running context within this time, else the context counts as dead. */
@@ -150,6 +153,8 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
   let listener: Point2 | null = null;
   /** P1: level of the surf, null = no tide where the character stands. */
   let surf: number | null = null;
+  /** H1: the character is in a room. */
+  let indoors = false;
   let cancelLinger: (() => void) | null = null;
   let cancelLoopRetry: (() => void) | null = null;
   /** R2.1: the `late` sounds: not asked for, waiting for their time, or wanted. */
@@ -282,7 +287,8 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
     const place = surf !== null && decision.ambient !== null ? 'port' : decision.ambient;
     const ambient = place === 'port' && !manifest.ambient.port ? 'town' : place;
     const level = place === 'port' ? (surf ?? 1) : 1;
-    engine.setLoopLevel('ambient', level);
+    engine.setLoopLevel('ambient', level * (indoors ? INDOOR_AMBIENT : 1));
+    engine.setLoopLevel('music', indoors ? INDOOR_MUSIC : 1);
     engine.playLoop('music', music, (music && manifest.music[music]) || null, fade);
     engine.playLoop('ambient', ambient, (ambient && manifest.ambient[ambient]) || null, fade);
     cancelLinger?.();
@@ -336,7 +342,10 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
     },
     setScreen(screen) {
       director.setScreen(screen);
-      if (screen !== 'world') listener = surf = null;
+      if (screen !== 'world') {
+        listener = surf = null;
+        indoors = false;
+      }
       refresh();
     },
     ui(sound) {
@@ -380,6 +389,11 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
     soundAt,
     setSurf(level) {
       surf = level;
+      refresh();
+    },
+    setIndoors(now) {
+      if (now === indoors) return;
+      indoors = now;
       refresh();
     },
     seaTone(tone, at) {

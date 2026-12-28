@@ -55,7 +55,7 @@ kamarádovi, a devět, která zůstanou. Nikdo tu neumírá: poražený krab se 
 ## Co je vidět u předmětu úkolu
 
 - Hned po použití bodu řekne klient jednou větou (oznámení a Deník), co tam postava viděla, četla nebo slyšela: `quest_seen.<předmět>.<kolikátý bod>` v `cs.shoals-ui.yaml`. Kámen řekne „Zpátky“, tyčky mají text,
-  který pak opakuje Ambrož. Předmět bez slov mlčí jako dřív, první čtení deníku po `self` není novinka. Slova a úplnost hlídá `sea-story.test.ts`.
+  který pak opakuje Ambrož. Kde má každé místo vlastní slova (lžíce na hradě, H1), platí `quest_seen.<předmět>.at_<číslo bodu v obsahu>` a má přednost. Předmět bez slov mlčí jako dřív, první čtení deníku po `self` není novinka. Slova a úplnost hlídá `sea-story.test.ts`.
 - **Světlo, které chodí** (`wantedWalk`): dokud ho úkol hledá (`brodec_lookout`), chodí po písku jižně od Brodce v každé fázi moře i ve dne, a každý ze tří kůlů na něj otočí pohled (`each` v `QUEST_MOMENTS`). Je to
   jen obraz. Pan domácí sám chodí jen za přílivu, bez toho by hráč třikrát „viděl“ prázdný písek. Kdo dojde blíž než 80 m, neuvidí nic.
 

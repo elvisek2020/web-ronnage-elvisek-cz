@@ -1,0 +1,45 @@
+# H1 (docs/world/greenhollow-world.md §18): every node carries the same rows (`*hub`). `road` = met between two stops. Until „Nedořečená věta“ is over
+# nothing here says why he walks. What was done together goes before `first_visit`: he does not introduce himself again after a restart.
+id: dialogue.night_watch_lampert
+start:
+  - { when: { quest_done: quest.fell_asleep }, node: after }
+  - { when: { first_visit: true, quest_open: quest.the_round }, node: first }
+  - { when: { at_stop: road }, node: road }
+  - { node: again }
+nodes:
+  first:
+    text_key: npc_text.night_watch_lampert.first
+    options: &hub
+      - { id: orders, kind: goto, node: orders, text_key: npc_text.night_watch_lampert.q_orders }
+      - { id: night, kind: goto, node: night, text_key: npc_text.night_watch_lampert.q_night }
+      - { id: built, kind: goto, node: built, text_key: npc_text.night_watch_lampert.q_built }
+      - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  road: { text_key: npc_text.night_watch_lampert.road, options: *hub }
+  again: { text_key: npc_text.night_watch_lampert.again, options: *hub }
+  orders: { text_key: npc_text.night_watch_lampert.a_orders, options: *hub }
+  night: { text_key: npc_text.night_watch_lampert.a_night, options: *hub }
+  built: { text_key: npc_text.night_watch_lampert.a_built, options: *hub }
+  # Once „Nedořečená věta“ is over: the same questions and what Ignác sends them (`relief` of dialogue.hermit_ignac).
+  after:
+    text_key: npc_text.night_watch_lampert.after
+    options: &over
+      - {
+          id: orders,
+          kind: goto,
+          node: orders_over,
+          text_key: npc_text.night_watch_lampert.q_orders,
+        }
+      - { id: night, kind: goto, node: night_over, text_key: npc_text.night_watch_lampert.q_night }
+      - { id: built, kind: goto, node: built_over, text_key: npc_text.night_watch_lampert.q_built }
+      - {
+          id: ignac,
+          kind: goto,
+          node: ignac,
+          text_key: npc_text.night_watch_lampert.q_ignac,
+          when: { quest_done: quest.last_ember },
+        }
+      - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  orders_over: { text_key: npc_text.night_watch_lampert.a_orders, options: *over }
+  night_over: { text_key: npc_text.night_watch_lampert.a_night, options: *over }
+  built_over: { text_key: npc_text.night_watch_lampert.a_built, options: *over }
+  ignac: { text_key: npc_text.night_watch_lampert.a_ignac, options: *over }

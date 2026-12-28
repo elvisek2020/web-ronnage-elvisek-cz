@@ -25,6 +25,7 @@ import {
   shopWorldOf,
 } from '@ronnage/loadtest/kit';
 import { areaAt, isPlacedFor } from '@ronnage/shared';
+import { castlesOf, isInCastle } from '../castles';
 import { contentForBots, creaturePeopleOf } from '../rare';
 
 /** Half extents, like a rectangle; a round spawn has both equal to its radius. */
@@ -186,16 +187,20 @@ export class LifeWorld {
         .filter((prop) => prop.model === 'signpost')
         .map((prop) => [`${prop.x}:${prop.z}`, place(prop)]),
     );
+    // H1: a castle belongs to the players.
+    const castles = castlesOf(content, zone);
+    const sights = zone.areas.filter((area) => area.kind === 'landmark' && !castles.includes(area));
     this.places = [
       ...signs.values(),
       ...(zone.waystones ?? []).map(place),
-      ...zone.areas.filter((area) => area.kind === 'landmark').map((area) => place(middle(area))),
+      ...sights.map((area) => place(middle(area))),
     ].filter((at) => this.near(at, 6, () => 0.5) !== null);
     this.towns = this.townAreas.map((area) => place(middle(area)));
     // Nobody visits people who walk (M6.5): a bot would hold them, and the road belongs to players. Their stops stay free.
     this.people = zone.npcs
       // P4: where a person stands before any story; a bot finishes none of those.
       .filter((npc) => !npc.route && isPlacedFor(npc, () => false))
+      .filter((npc) => !isInCastle(castles, npc))
       .map((npc) => ({
         ...place(npc),
         npcId: npc.npc,

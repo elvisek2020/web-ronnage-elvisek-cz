@@ -40,6 +40,7 @@ import type {
   WorldVisuals,
   ZoneScene,
 } from '@ronnage/content-schema';
+import { CASTLE_LAND, inCastleRect } from '@ronnage/shared';
 import {
   BoxGeometry,
   Color,
@@ -810,6 +811,8 @@ async function fittedLook(
           grey(1),
         );
       }
+      // H1: the well of a castle stands alone, benches and market lamps belong to a plaza.
+      if (inCastleRect(CASTLE_LAND, prop.x, prop.z)) continue;
       // Round 4 plaza dressing: benches, lamp posts with lanterns, produce (decor[1..4]).
       for (const spot of wellDressing(index, fitted.size.width, fitted.size.depth)) {
         const decorId = decor[1 + WELL_DRESSING_SLOTS.indexOf(spot.slot)];

@@ -665,7 +665,7 @@ export const WORLD_MOB_AREAS: readonly { name: string; area: Rect }[] = [
   { name: 'alder_wood_2', area: rect(160, 900, 262, 984) },
   { name: 'alder_wood_3', area: rect(270, 800, 334, 900) },
   { name: 'highland_1', area: rect(712, 482, 760, 550) },
-  { name: 'highland_2', area: rect(840, 478, 896, 534) },
+  { name: 'highland_2', area: rect(840, 478, 892, 534) },
   { name: 'highland_3', area: rect(816, 306, 876, 352) },
   { name: 'highland_boss', area: rect(926, 386, 962, 410) },
   { name: 'barrow_vale_1', area: rect(360, 660, 430, 740) },

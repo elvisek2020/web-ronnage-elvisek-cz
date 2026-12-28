@@ -310,6 +310,56 @@ describe('presence.spawn on a zone with a map (M2)', () => {
   });
 });
 
+describe('presence.spawn where a wall was built (H1)', () => {
+  // The character logged out at (1.75, 0.75): a tower now. North of it an island one reaches only through a portal.
+  const MAP = createTestMap('map.test_wall', [
+    '..#.....',
+    '#######.',
+    '..####..',
+    '..####..',
+    '........',
+    '........',
+  ]);
+  const zone = createTestZone({ id: 'zone.test_wall', spawn: { x: 3.75, z: 2.75 }, map: MAP });
+  const wakes = (position: { x: number; z: number; heading: number }, radius?: number) => {
+    const content = createTestContent({
+      zones: { [zone.id]: zone },
+      maps: { [MAP.id]: MAP },
+      classes: { [CLASS.id]: CLASS },
+    });
+    const movement = {
+      ...content.balance.movement,
+      ...(radius !== undefined && { saved_place_radius_m: radius }),
+    };
+    const sim = createTestSimulation({
+      ...{ modules: MODULES, seed: 42 },
+      content: { ...content, balance: { ...content.balance, movement } },
+    });
+    sim.enqueue(spawn(spawnPayload({ zoneId: zone.id, position })));
+    sim.step();
+    return sim.world.get(1, Position);
+  };
+
+  it('wakes the character on the nearest open ground, facing as before', () => {
+    expect(wakes({ x: 1.2, z: 1.2, heading: 2 }, 40)).toEqual({ x: 0.75, z: 1.25, heading: 2 });
+    // Equally near on both sides: always the first one from the north-west.
+    expect(wakes({ x: 2, z: 1.75, heading: 2 }, 40)).toEqual({ x: 1.75, z: 2.25, heading: 2 });
+    expect(wakes({ x: 1.2, z: 1.2, heading: Number.NaN }, 40)?.heading).toBe(0);
+  });
+
+  it('never on ground nobody walks to from the spawn point', () => {
+    // (0.75, 0.25) is nearer, but an island.
+    expect(wakes({ x: 0.75, z: 0.6, heading: 1 }, 40)).toEqual({ x: 0.75, z: 1.25, heading: 1 });
+  });
+
+  it('at the spawn point when nothing is near enough, or without the rule', () => {
+    const home = { x: 3.75, z: 2.75, heading: 0 };
+    expect(wakes({ x: 1.2, z: 1.2, heading: 2 }, 0.3)).toEqual(home);
+    expect(wakes({ x: 1.2, z: 1.2, heading: 2 })).toEqual(home);
+    expect(wakes({ x: -5, z: 1.2, heading: 2 }, 40)).toEqual(home);
+  });
+});
+
 describe('presence.spawn InZone (M2)', () => {
   it('given seed 42, adds InZone with the spawn zone next to Player and Position', () => {
     const sim = newSim();

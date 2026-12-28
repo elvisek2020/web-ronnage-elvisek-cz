@@ -56,7 +56,7 @@ export interface NpcCheckInput {
   /** Ids of files that failed to load: references to them are not reported again. */
   invalidIds: ReadonlySet<string>;
   /**
-   * M6.1: ids of all quests, for `quest_done` and `quest_active`. Undefined without quest content or when
+   * M6.1: ids of all quests, for `quest_done`, `quest_open` and `quest_active`. Undefined without quest content or when
    * a quest file is broken: the references are not checked (such a condition never holds).
    */
   quests?: ReadonlySet<string> | undefined;
@@ -181,7 +181,7 @@ function checkCondition(
   if (classId !== undefined && !input.classes.has(classId) && !input.invalidIds.has(classId)) {
     report(['class'], `unknown classes reference "${classId}"`);
   }
-  for (const field of ['quest_done', 'quest_active'] as const) {
+  for (const field of ['quest_done', 'quest_open', 'quest_active'] as const) {
     const quest = when[field];
     if (quest !== undefined && input.quests && !input.quests.has(quest)) {
       report([field], `unknown quest reference "${quest}"`);

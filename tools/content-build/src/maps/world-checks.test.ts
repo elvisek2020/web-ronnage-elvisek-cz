@@ -87,6 +87,7 @@ interface WorldMapOptions {
   blocked?: (col: number, row: number) => boolean;
   props?: object[];
   areas?: object[];
+  floors?: object[];
 }
 
 /** A 16 x 16 m grass map with a biome layer (west half glades, east half lake). */
@@ -151,6 +152,7 @@ function worldMap(options: WorldMapOptions = {}): Record<string, unknown> {
           { id: 9, name: '', type: 'waystone', x: 384, y: 256, point: true },
         ],
       },
+      ...(options.floors ? [{ type: 'objectgroup', name: 'floors', objects: options.floors }] : []),
     ],
   };
 }
@@ -412,6 +414,82 @@ describe('checkWorldRules (M6.2 §3.10)', () => {
         'mob area "lake_1" is closer than 20 m to a road centreline (dirt at',
       ),
     ]);
+  });
+});
+
+describe('floors over the land (H1, ADR 0102)', () => {
+  type Value = string | number;
+  /** A floor in metres: x, z, width, depth, then its properties. */
+  const floor = (
+    id: number,
+    [x, z, width, depth]: readonly [number, number, number, number],
+    properties: Record<string, Value>,
+  ) => ({
+    ...{ id, name: '', type: 'floor', x: x * 32, y: z * 32, width: width * 32, height: depth * 32 },
+    properties: Object.entries(properties).map(([name, value]) => ({ name, value })),
+  });
+  /** The land rises from 0 to 1.6 m over the 16 m of the map. */
+  const STAIRS = floor(20, [4, 1, 4, 2], { y_m: 0.5, ramp_axis: 'x', ramp_to_m: 2.5 });
+  const TOP = floor(21, [8, 1, 1, 2], { y_m: 2.5, room: 'loft' });
+  /** Closed all round the stairs and the top but at the foot of the stairs. */
+  const walls = (c: number, r: number) =>
+    c >= 8 && c < 19 && r >= 1 && r < 7 && !(c < 18 && r >= 2 && r < 6);
+  const castle = (floors: object[], blocked = walls) => worldMap({ floors, blocked });
+
+  it('reads rectangles, ramps and rooms, and leaves a map without the layer as it was', () => {
+    expect(compile(worldMap()).floors).toBeUndefined();
+    expect(compile(castle([STAIRS, TOP])).floors).toEqual([
+      { x: 4, z: 1, width: 4, depth: 2, y: 0.5, ramp: { axis: 'x', to: 2.5 } },
+      { x: 8, z: 1, width: 1, depth: 2, y: 2.5, room: 'loft' },
+    ]);
+    const wrong = (object: object) => {
+      const result = importTiledMap(castle([object]), 'maps/test.tmj', 'map.test');
+      return result.ok ? [] : result.issues.map(({ message }) => message);
+    };
+    expect(wrong(floor(20, [4, 1, 4, 2], { y_m: 1, ramp_axis: 'x' }))[0]).toContain('needs both');
+    expect(wrong(floor(20, [4, 1, 4, 2], {}))[0]).toContain('floor y');
+    expect(wrong({ ...STAIRS, type: 'roof' })[0]).toContain('unknown class');
+    expect(wrong(STAIRS)[0]).toContain('height field');
+    expect(wrong(floor(20, [14, 4, 4, 2], { y_m: 1 })).join()).toContain('outside the map');
+  });
+
+  it('are fine with walls beside them, and say where one would step through the air', () => {
+    expect(worldIssues(zone(), compile(castle([STAIRS, TOP])))).toEqual([]);
+    const issues = worldIssues(zone(), compile(castle([STAIRS, TOP], () => false)));
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatch(/lie more than 0.75 m over or under the next one, first \(/);
+  });
+
+  it('must not lie under the land nor in a wall', () => {
+    const cellar = floor(22, [1, 12, 2, 2], { y_m: -0.6 });
+    expect(worldIssues(zone(), compile(castle([cellar]))).join()).toContain(
+      'the land stands out of the floors at 16 cell(s), first (1.25, 12.25)',
+    );
+    const walled = floor(22, [1, 12, 2, 2], { y_m: 0.3, room: 'cell' });
+    const shut = (c: number, r: number) => c >= 2 && c < 6 && r >= 24 && r < 28;
+    expect(worldIssues(zone(), compile(castle([walled], shut))).join()).toContain(
+      'floors.0 ("cell") has no walkable cell',
+    );
+  });
+
+  it('carry whoever walks over steep ground: a bridge is no slope', () => {
+    const steep = (floors?: object[]) =>
+      worldIssues(
+        zone(),
+        compile(
+          worldMap({
+            ...(floors && { floors }),
+            blocked: (c, r) => c >= 24 && !(r >= 26 && r < 30),
+            props: [{ id: 9, name: '', type: 'waystone', x: 288, y: 256, point: true }],
+          }),
+          true,
+        ),
+      ).filter((issue) => issue.includes('steeper'));
+    expect(steep()).toHaveLength(1);
+    const deck = { y_m: 1.2, ramp_axis: 'x', ramp_to_m: 7.6 };
+    expect(steep([floor(23, [12, 13, 4, 2], deck)])).toEqual([]);
+    // Half a bridge leaves the other half on the slope.
+    expect(steep([floor(23, [12, 13, 4, 1], deck)])).toHaveLength(1);
   });
 });
 

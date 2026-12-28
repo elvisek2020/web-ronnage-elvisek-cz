@@ -9,6 +9,23 @@ nodes:
     text_key: npc_text.captain_rostislav.first
     options: &hub
       - { id: chest, kind: chest, text_key: ui.npc.option.chest }
+      # H1: what one has seen in the castle he reports as empty.
+      - {
+          id: castle,
+          kind: goto,
+          node: castle,
+          text_key: npc_text.captain_rostislav.q_castle,
+          when: { quest_done: quest.light_in_the_castle },
+        }
+      - {
+          id: spyglass,
+          kind: goto,
+          node: spyglass,
+          text_key: npc_text.captain_rostislav.q_spyglass,
+          when: { quest_done: quest.eight_spoons },
+        }
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   again: { text_key: npc_text.captain_rostislav.again, options: *hub }
   after: { text_key: npc_text.captain_rostislav.after, options: *hub }
+  castle: { text_key: npc_text.captain_rostislav.a_castle, options: *hub }
+  spyglass: { text_key: npc_text.captain_rostislav.a_spyglass, options: *hub }

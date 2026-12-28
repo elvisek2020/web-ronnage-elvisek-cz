@@ -141,6 +141,7 @@ cestování, přesun správcem, smrt. Cesta ke kořisti a k NPC se navzájem nah
 - **Po kapitole 7 (R2.4):** `quest_done: quest.last_ember` dá sedmi lidem nový pozdrav (Ignác a Blanka `after`, Drahomíra, Hynek, Alžběta, Běla a Oldřich `ember`). Událost v okolí
   má před ním přednost jako dřív. Ignác má od přijetí úkolu vlastní sadu řádků (`open`): oblouk už nespí a uhlíky po dokončení k něčemu jsou. Dva řádky se stejnou otázkou
   a opačnou podmínkou (`quest_active` a `quest_done`) nahrazují „jinak“, které podmínky neumějí.
+- **`quest_open` (H1):** postava úkol ještě nemá hotový (smí běžet), totéž slovo jako v `zone.npcs[].when`. Dokud není známý deník, neplatí. Kunhuta podle něj pošle toho, kdo přišel sám, za Rostislavem, a komu chybí Prapor od brány, za Drahomírou.
 - **Po odpovědi (R3):** podmínka `answer: stay | go` platí tomu, kdo tak sám odpověděl ([branches.md](branches.md)); půjčená odpověď se nepočítá. Hynek, Vesna, Drahomíra a Ignác mají pro
   každou odpověď vlastní uzel (`stays`, `goes`), který má přednost před pozdravem po kapitolách 6 a 7, ne před tím, co zrovna hoří. Květa má jednu větu pro každého, kdo úkol dokončil (`shadows`).
   Nic z toho není namluvené a žádný nahraný pozdrav se nezměnil.
@@ -171,5 +172,5 @@ Testy `quests/placement.test.ts`, v klientovi `render/npcs.test.ts` a `npc/map-w
 
 ## Lidé bez portrétu a bez hlasu (P1)
 
-Čeněk, Háta a Kašpar nemají malovaný portrét ani nahraný pozdrav: v rozhovoru stojí znak role a je ticho. Smí to jen ti, kdo jsou jmenovitě v `PEOPLE_WITHOUT_ART` (`tools/content-build/src/people-without-art.ts`). Seznam čtou testy
+Čeněk, Háta, Kašpar, Kunhuta a Lampert nemají nahraný pozdrav, v rozhovoru je ticho (portréty mají od 20261228.2100). Smí to jen ti, kdo jsou jmenovitě v `PEOPLE_WITHOUT_VOICE` (`tools/content-build/src/people-without-art.ts`). Seznam čtou testy
 `m65.test.ts` (hlasy) a `m6.test.ts` v `asset-pipeline` (portréty) a chtějí **přesně** ty tři: kdo dostane obojí, ze seznamu odejde, a nový člověk bez obrazu testem neprojde.

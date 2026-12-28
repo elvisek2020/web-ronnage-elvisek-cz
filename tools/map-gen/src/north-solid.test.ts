@@ -8,6 +8,7 @@ import { resolve } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { BIOMES, GROUND_TYPES, MAX_WALKABLE_SLOPE, type Biome } from '@ronnage/content-schema';
 import {
+  castlePlaceAt,
   CRATER,
   fromSteerUnits,
   SCATTER_THIN,
@@ -44,6 +45,7 @@ import {
   type GeneratedMap,
   type Point,
 } from './index';
+import { addCastleMasonry, beforeCastle } from './castle-testing';
 import { massifAdd } from './heights';
 import { mulberry32 } from './random';
 import { ROCK_SLOPE, slopeAt } from './slope-rule';
@@ -54,7 +56,7 @@ let stands: Uint8Array;
 let reached: Uint8Array;
 beforeAll(() => {
   generated = generateGreenhollow();
-  const { canvas, world, south, totems, ashCamps, campStore, watchTop } = generated;
+  const { canvas, world, south, totems, ashCamps, campStore, watchTop, castle } = generated;
   stands = standingCells(canvas, world.scatter, [
     ...world.props,
     ...south.props,
@@ -62,7 +64,9 @@ beforeAll(() => {
     ...ashCamps,
     ...campStore,
     ...watchTop,
+    ...castle,
   ]);
+  addCastleMasonry(canvas, stands);
   reached = floodFrom(canvas, canvas.indexAt(60, 140));
 });
 
@@ -163,7 +167,7 @@ describe('walkability audit: the old land', () => {
       readFileSync(resolve(import.meta.dirname, 'fixtures/north-before-m417.json'), 'utf8'),
     ) as { blocked: string };
     const before = inflateSync(Buffer.from(fixture.blocked, 'base64'));
-    const { canvas } = generated;
+    const { canvas } = beforeCastle(generated); // H1 closed ground on purpose: ./castle.test.ts
     const decks = [...generated.valleyProps, ...generated.world.props].filter(isTurnedDeck);
     const closed: string[] = [];
     let opened = 0;
@@ -325,6 +329,8 @@ describe('massifs and the mesa (ADR 0060)', () => {
       const mesa = Math.hypot(x - BLACK_WATCH.x, z - BLACK_WATCH.z) < BLACK_WATCH.topRadius - 2;
       if (mesa && reached[index]) onMesa++;
       if (mesa && above[index]) openMesa++;
+      // H1: one crag of the eastern massif gave way to the castle.
+      if (castlePlaceAt(x, z) !== null) return;
       if (massifAdd(x, z, DEFAULT_SEED) < 12) return;
       core++;
       if (!reached[index]) return;
@@ -335,7 +341,7 @@ describe('massifs and the mesa (ADR 0060)', () => {
       if (bowl > 1 && MASSIF_TRAILS.every((trail) => distanceTo(trail, x, z) > 12))
         inside.push(`${x},${z}`);
     });
-    expect(core).toBeGreaterThan(20_000);
+    expect(core).toBeGreaterThan(15_000); // 20 000 before the castle
     expect(onMesa).toBe(0);
     expect(openMesa).toBeGreaterThan(2200);
     expect(inside.length, inside.slice(0, 12).join(' | ')).toBe(0);

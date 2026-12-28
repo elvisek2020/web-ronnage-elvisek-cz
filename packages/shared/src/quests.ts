@@ -358,11 +358,12 @@ export function npcMark(
   return trivial ? { kind: 'side', trivial: true } : null;
 }
 
-/** An easy side quest: more than `trivial_levels` under the character. Main quests never are. */
+/** An easy side quest: more than `trivial_levels` under the character. Main quests never are, nor one that `beckons`. */
 export function isTrivial(
-  quest: Pick<Quest, 'category' | 'min_level'>,
+  quest: Pick<Quest, 'beckons' | 'category' | 'min_level'>,
   who: Pick<QuestWho, 'level'>,
   rules: Pick<QuestRules, 'trivial_levels'>,
 ): boolean {
-  return quest.category === 'side' && who.level - quest.min_level > rules.trivial_levels;
+  const { beckons = false, category, min_level } = quest;
+  return category === 'side' && !beckons && who.level - min_level > rules.trivial_levels;
 }

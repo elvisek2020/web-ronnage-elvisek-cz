@@ -4,6 +4,7 @@
  * dot also has a shape, so colour is never the only cue.
  */
 import type { ConBand, GroundType, PropModel } from '@ronnage/content-schema';
+import type { CastlePaint } from '../atlas/castle-paint';
 
 export const GROUND_COLORS: Readonly<Record<GroundType, string>> = {
   grass: '#5d7a3f',
@@ -42,6 +43,24 @@ export const STRUCTURE_COLORS: Readonly<Partial<Record<PropModel, string>>> = {
   stall: '#7a5c3c',
   ruin_tower: '#56524b',
   well: '#4c5a66',
+};
+
+/** H1: the castle Strážov, dark walls round pale floors. */
+export const CASTLE_COLORS: Readonly<Record<CastlePaint, string>> = {
+  moat: '#4d4433',
+  garden: '#6b8a45',
+  court: '#8f8a80',
+  ward_wall: '#56524b',
+  house: '#6b4a35',
+  wall: '#3f3a33',
+  walk: '#a49d8e',
+  room: '#a88f66',
+  bridge: '#a49d8e',
+  stairs: '#8c8472',
+  furniture: '#6b4a35',
+  tower: '#b9b1a0',
+  well: '#4c5a66',
+  tree: '#2f4a22',
 };
 
 /** Trees and large rocks drawn as small dots. */

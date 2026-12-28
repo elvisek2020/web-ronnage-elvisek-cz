@@ -10,7 +10,7 @@
  * A changed file is reviewed line by line (`vitest -u` writes it, `CI=true` never does).
  */
 import { readFileSync } from 'node:fs';
-import { openCollisionGrid } from '@ronnage/shared';
+import { CASTLE, CASTLE_FLOORS, openCollisionGrid } from '@ronnage/shared';
 import type {
   AccountView,
   CharacterSummary,
@@ -653,6 +653,29 @@ const TENANTS: Partial<RenderCatalog> = {
   } as unknown as NonNullable<RenderCatalog['tenants']>,
 };
 
+/** H1: the castle Strážov where it always stands, far outside of the small world; two stones its embrasures look at. */
+const CASTLE_SCENE: ZoneScene = { ...SCENE, floors: [...CASTLE_FLOORS] };
+const CASTLE_GUIDE = {
+  ...GUIDE,
+  zones: {
+    [ZONE]: {
+      ...GUIDE.zones[ZONE]!,
+      areas: [
+        ...GUIDE.zones[ZONE]!.areas,
+        {
+          ...{ id: 'strazov', nameKey: 'area.trace.strazov', kind: 'landmark' as const },
+          ...{ levelRange: null, rect: { x: 896, z: 494, width: 100, depth: 110 } },
+        },
+      ],
+      waystones: [
+        ...GUIDE.zones[ZONE]!.waystones!,
+        { id: 'sedlo', nameKey: 'waystone.sedlo', x: 800, z: 440, knownByDefault: false },
+        { id: 'blata', nameKey: 'waystone.blata', x: 150, z: 600, knownByDefault: false },
+      ],
+    },
+  },
+};
+
 /** Who comes into the world. */
 interface Visit {
   readonly role?: 'player' | 'gm';
@@ -706,6 +729,8 @@ interface Visit {
   readonly party?: boolean;
   /** D2: somebody goes with whoever is alone; he sits at home beside the smith. */
   readonly companion?: boolean;
+  /** H1: the castle stands in the zone. */
+  readonly castle?: boolean;
   /** Other records of the browser. */
   readonly records?: Readonly<Record<string, string>>;
 }
@@ -728,6 +753,7 @@ class Play {
     {
       branches,
       buckles,
+      castle,
       chain,
       companion,
       dream,
@@ -779,7 +805,7 @@ class Play {
       ...(buckles && one.id === 'npc.smith' && { buckles: true as const }),
       ...((trial || ranks) && one.id === 'npc.smith' && { answers: true as const }),
     }));
-    this.world = createWorldDouble(trace, people, shoals ? SHOALS : SCENE);
+    this.world = createWorldDouble(trace, people, shoals ? SHOALS : castle ? CASTLE_SCENE : SCENE);
     this.api = new ApiDouble(trace, {
       'GET /api/meta': META,
       'POST /api/auth/refresh': SESSION,
@@ -833,7 +859,9 @@ class Play {
       ...(trial ? { __BRANCH_GUIDE__: TRIAL_BRANCHES, __ENCOUNTER_GUIDE__: TRIAL_ENCOUNTERS } : {}),
       __WORLD_GUIDE__: summit
         ? { ...GUIDE, zones: { [ZONE]: { ...GUIDE.zones[ZONE]!, portals: TEST_PORTALS } } }
-        : GUIDE,
+        : castle
+          ? CASTLE_GUIDE
+          : GUIDE,
       __SKILL_CATALOG__: skills,
       __ITEM_CATALOG__: sets ? SET_ITEMS : ITEMS,
       __NPC_GUIDE__: { ...NPCS, zones: { [ZONE]: people } },
@@ -7210,6 +7238,49 @@ describe('client trace (M4.20)', () => {
     await play.say('finds', { found: [], place: 0 });
     await play.wait(1500);
     await play.act('the connection is over', () => play.room.close());
+  });
+
+  /** H1 (docs/modules/client-castle-life.md): suits that ask, the bell that is answered differently each time, the orders, Nikdo, the seventh step. */
+  file('castle', async (trace) => {
+    const play = await world(trace, 'the bell at the outer gate', { castle: true, diary: true });
+    const at = (x: number, z: number) => ({ x: CASTLE.x + x, z: CASTLE.z + z });
+    await play.stand('before the ward', at(-50, 62));
+    await play.wait(1100);
+    await play.click('the bell', { x: 896.8, z: 586.7 });
+    await play.stand('at the bell', { x: 898, z: 588.5 });
+    await play.wait(200);
+    await play.wait(1600, 'somebody answers');
+    await play.press('KeyF', 'once more');
+    await play.wait(1600);
+
+    trace.scene('the orders at the gate');
+    await play.stand('on the bridge', at(1, 33));
+    await play.press('KeyF', 'he reads them');
+    await play.click('the ground instead', at(0, 40));
+
+    trace.scene('the suits in the court');
+    await play.stand('in the middle of it', at(0, 4));
+    await play.wait(300);
+    await play.stand('before one of them', at(-0.6, -6));
+    await play.wait(300);
+    await play.wait(2400, 'it has thought about it');
+    await play.stand('before the next one', at(6.7, -6));
+    await play.wait(300);
+
+    trace.scene('the hall');
+    await play.stand('beside the table', at(7.2, -20.6));
+    await play.wait(300);
+    await play.press('KeyF', 'he speaks to Nikdo');
+    await play.wait(1200);
+    await play.press('KeyF', 'and again');
+
+    trace.scene('the seventh step');
+    await play.stand('under the grand stairs', at(-1, -18));
+    await play.wait(100);
+    for (const x of [-2.9, -3.3, -3.7, -4.2]) await play.stand(`at ${x}`, at(x, -18));
+    await play.wait(1600);
+    for (const x of [-3.7, -3.3]) await play.stand(`back at ${x}`, at(x, -18));
+    await play.leftovers();
   });
 
   /** P1 (docs/modules/tide.md, client-tide.md): the clock of the sea under the minimap, the surf, the four seconds and three ends of a ride. */

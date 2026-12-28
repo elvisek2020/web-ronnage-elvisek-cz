@@ -8,6 +8,7 @@ import { resolve } from 'node:path';
 import { checkContent } from '@ronnage/content-build';
 import { GROUND_TYPES, type ContentBundle, type Zone } from '@ronnage/content-schema';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeCastle } from './castle-testing';
 import { quantise } from './heights';
 import {
   COLS,
@@ -62,7 +63,8 @@ const withoutLamp = (cells: Uint8Array): Uint8Array => {
 describe('what changed', () => {
   it('lies in the listed rectangles: every other cell and height of the whole zone is the one of the release before', () => {
     // P1 let the sea fall dry in the south: ./solid-testing puts it back (./coast-frozen.test.ts holds what changed).
-    const { samples, ...land } = beforeTide(generated);
+    // H1 built the castle later still (./castle.test.ts): its cells, trees and heights are taken back.
+    const { samples, ...land } = beforeTide({ ...generated, ...beforeCastle(generated) });
     const cut = (cells: Uint8Array) => {
       const out = Uint8Array.from(cells);
       for (let index = 0; index < out.length; index++) {
@@ -91,7 +93,8 @@ describe('what changed', () => {
   });
 
   it('closes no open ground but under a few new trunks, two metres from open ground', () => {
-    const { canvas, world } = generated;
+    const { world } = generated;
+    const { canvas } = beforeCastle(generated);
     const blocked = withoutLamp(canvas.blocked);
     let opened = 0;
     const closed: string[] = [];

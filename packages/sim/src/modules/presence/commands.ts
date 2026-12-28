@@ -1,16 +1,10 @@
 import { EquipSlotSchema } from '@ronnage/content-schema';
 import { z } from 'zod';
 import type { CommandHandler } from '../../core';
-import {
-  InZone,
-  isInsideZone,
-  isWalkable,
-  navGridFor,
-  Position,
-  zoneSpawnPosition,
-} from '../spatial';
+import { InZone, Position, zoneSpawnPosition } from '../spatial';
 import { Player } from './components';
 import { findPlayerEntity } from './queries';
+import { savedPlace } from './saved-place';
 import {
   PRESENCE_COMMANDS,
   PRESENCE_ERRORS,
@@ -103,17 +97,12 @@ export const spawnCommand: CommandHandler<SpawnPayload> = {
       return { ok: false, reason: PRESENCE_ERRORS.already_present };
     }
 
-    // M2: the saved spot must also be walkable on the zone's navigation grid (a map edit may
-    // have put a house where the character logged out); otherwise back to the spawn point.
+    // M2, H1: a map edit may have put a house where the character logged out (`savedPlace`).
     // M3: a character saved dead (hp <= 0) respawns on rejoin: spawn point, full HP/MP.
     const savedDead = vitals != null && vitals.hp <= 0;
     const position: Position =
-      !savedDead &&
-      saved !== null &&
-      isInsideZone(zone, saved.x, saved.z) &&
-      isWalkable(navGridFor(content, zoneId), saved.x, saved.z)
-        ? { x: saved.x, z: saved.z, heading: Number.isFinite(saved.heading) ? saved.heading : 0 }
-        : zoneSpawnPosition(zone);
+      (savedDead || saved === null ? null : savedPlace(content, zone, saved)) ??
+      zoneSpawnPosition(zone);
 
     const entity = world.createEntity();
     world.add(entity, Player, { characterId, name, classId, ...(bot === true ? { bot } : {}) });

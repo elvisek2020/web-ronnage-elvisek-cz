@@ -39,10 +39,12 @@ import {
   WOOD,
   WOOD_DARK,
   type Part,
+  type QuestAnchor,
   type QuestModelLook,
 } from './quest-model-parts';
 
 export type { QuestModelLook };
+import { CASTLE_LOOKS, castleParts, isCastleShape, SPOON_PLACES } from './quest-models-castle';
 import { isShoalShape, SHOAL_LOOKS, shoalParts } from './quest-models-shoals';
 import { templateParts } from './world/model-instances';
 
@@ -78,14 +80,6 @@ const OWN_SHAPES: Readonly<Record<string, QuestShape>> = {
   stag_statue: 'rune_statue',
 };
 
-/** Where an object is drawn when that is not the point the character stands on. */
-export interface QuestAnchor {
-  /** From the point of the content (m). */
-  readonly dx: number;
-  readonly dz: number;
-  /** Above the ground there (m). */
-  readonly up: number;
-}
 /** The words send the player to a thing of the scene, so the sign shines on that thing. */
 const ANCHORS: Readonly<Record<string, QuestAnchor>> = {
   // The wall of the ruined tower that the usual camera (looking north-west) sees.
@@ -93,8 +87,10 @@ const ANCHORS: Readonly<Record<string, QuestAnchor>> = {
   // The pedestal of the stag, on the side of the ford.
   stag_statue: { dx: -5.95, dz: 4.6, up: 0.5 },
 };
-export const questAnchorOf = (objectId: string): QuestAnchor | null =>
-  (Object.hasOwn(ANCHORS, objectId) ? ANCHORS[objectId] : undefined) ?? null;
+export const questAnchorOf = (objectId: string, index = 0): QuestAnchor | null =>
+  objectId === 'castle_spoon'
+    ? (SPOON_PLACES[index] ?? null)
+    : ((Object.hasOwn(ANCHORS, objectId) ? ANCHORS[objectId] : undefined) ?? null);
 
 export const questShapeOf = (objectId: string, model: QuestObjectModel): QuestShape =>
   (Object.hasOwn(OWN_SHAPES, objectId) ? OWN_SHAPES[objectId] : undefined) ?? model;
@@ -189,6 +185,11 @@ export const QUEST_SHAPE_LOOKS: Readonly<Record<QuestShape, QuestModelLook>> = {
   patrol_boat: look(SHOAL_LOOKS.patrol_boat),
   oil_jar: look(SHOAL_LOOKS.oil_jar),
   tide_lamp: look(SHOAL_LOOKS.tide_lamp),
+  // H1: the castle Strážov.
+  castle_spoon: look(CASTLE_LOOKS.castle_spoon),
+  bastion_fire: look(CASTLE_LOOKS.bastion_fire),
+  service_book: look(CASTLE_LOOKS.service_book),
+  banner_hook: look(CASTLE_LOOKS.banner_hook),
   // R2.3: a fire of a step of an event (`event-fires/`), not of a quest.
   foreign_fire: look({
     light: '#ff8a3a',
@@ -1274,6 +1275,7 @@ const keepersBowl = (): Part[] => {
 
 function partsOf(shape: QuestShape, variant: number, used: boolean): Part[] {
   if (isShoalShape(shape)) return shoalParts(shape, used);
+  if (isCastleShape(shape)) return castleParts(shape, variant);
   switch (shape) {
     case 'herb':
       return herb();

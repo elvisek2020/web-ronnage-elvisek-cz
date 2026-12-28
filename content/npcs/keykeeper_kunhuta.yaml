@@ -1,0 +1,19 @@
+# H1 (docs/milestones/H1.md, docs/world/greenhollow-world.md §18): stands in the kitchen of the castle, placed by zones/greenhollow.yaml.
+id: npc.keykeeper_kunhuta
+name_key: npc.keykeeper_kunhuta.name
+role: keeper
+role_key: npc.keykeeper_kunhuta.role
+look:
+  outfit: peasant
+  color: '#6b3d4a'
+  legs: '#43383a'
+  wear:
+    - { piece: skirt, color: '#4d3a44' }
+    - { piece: apron, color: '#d8cfbb' }
+    - { piece: shawl, color: '#7c4a3a' }
+    - { piece: bun }
+  appearance:
+    { body: slender, skin: fair, hair: short, hair_color: white, beard: none, outfit_color: wine }
+idle: fold_arms
+kit: none
+dialogue: dialogue.keykeeper_kunhuta

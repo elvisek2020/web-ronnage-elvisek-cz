@@ -72,6 +72,8 @@ movement:
   max_detour_path_length_m: 200
   # A click on a blocked spot (house, water) walks to the nearest free spot within this radius.
   snap_radius_m: 2
+  # Whoever logged out where a wall stands now wakes on the nearest open ground within this radius (m), else at the spawn point (H1).
+  saved_place_radius_m: 40
   # Hard cap of one path search (A* node expansions). A search only looks inside the area a path of
   # max_detour_path_length_m can cover (~153 400 cells of 0.5 m for 200 m); content:check requires
   # the cap to cover that area, so the cap never refuses a target that is within the length limit.

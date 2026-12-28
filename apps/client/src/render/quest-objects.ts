@@ -409,15 +409,11 @@ export class QuestObjects {
       heightAt(x, z - r) - heightAt(x, z + r),
     ).normalize();
     const anchor =
-      questAnchorOf(wanted.ref.objectId) ??
+      questAnchorOf(wanted.ref.objectId, wanted.ref.index) ??
       (wanted.shape === 'fire_bowl' ? bowlBeside(wanted.ref) : null);
-    const at = anchor
-      ? {
-          x: x + anchor.dx,
-          y: heightAt(x + anchor.dx, z + anchor.dz) + anchor.up,
-          z: z + anchor.dz,
-        }
-      : { x, y, z };
+    const under =
+      anchor && !('level' in anchor && anchor.level) ? heightAt(x + anchor.dx, z + anchor.dz) : y;
+    const at = anchor ? { x: x + anchor.dx, y: under + anchor.up, z: z + anchor.dz } : { x, y, z };
     const root = new Group();
     root.name = `quest-object:${wanted.key}`;
     root.position.set(at.x, at.y, at.z);
@@ -452,9 +448,9 @@ export class QuestObjects {
 
   /** The shipped model where there is one; the procedural look for `low` and for a failed file. */
   private build(point: Shown): void {
-    const { shape, ref } = point;
+    const { shape } = point;
     const { asset } = QUEST_SHAPE_LOOKS[shape];
-    const own = () => this.setGeometry(point, questModelGeometry(shape, ref.index + signOf(ref)));
+    const own = () => this.setGeometry(point, questModelGeometry(shape, variantOf(point)));
     if (!asset || !this.models) {
       own();
       return;
@@ -567,6 +563,9 @@ const TURN = new Quaternion();
 
 /** A steady own turn per point, so three stones do not stand like soldiers. */
 const turnOf = ({ ref }: Wanted): number => ((ref.x * 0.73 + ref.z * 1.31) % 1) * 1.2 - 0.6;
+/** A spoon looks like the place it lies in (`SPOON_PLACES`), everything else has a sign of its own. */
+const variantOf = ({ ref, shape }: Wanted): number =>
+  shape === 'castle_spoon' ? ref.index : ref.index + signOf(ref);
 /** Stones of different places carry different signs. */
 const signOf = ({ objectId }: QuestObjectRef): number =>
   [...objectId].reduce((sum, letter) => sum + letter.charCodeAt(0), 0);

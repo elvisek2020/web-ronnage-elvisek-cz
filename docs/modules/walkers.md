@@ -20,18 +20,23 @@ restartu je každý tam, kde má podle jízdního řádu být.
 
 Jízdní řád je v hodinách herního dne (1 hodina = 120 s), žádná délka pobytu pod 30 s. `content/zones/greenhollow.yaml`, konec `npcs`.
 
-| Kdo                                             | Zastávky (metry)                                                     | m/s | Odchází (hodin)                    | Na cestě |
-| ----------------------------------------------- | -------------------------------------------------------------------- | --- | ---------------------------------- | -------- |
-| formanka Květa, oslice Fíka (`shop.kveta_bags`) | Lipovec 84, 123 – Smolná huť 476, 130,5 (397)                        | 1,5 | 6 · 8:30 · 11 · 13:30 · 16 · 18:30 | 55 % dne |
-| posel Bohouš (`quest.letter_without_address`)   | Lipovec 66, 141 – Návrší 197, 321 (279) – Rákosná 395,5, 406,5 (231) | 1,7 | 5 · 7 · 9 · 11 · 13 · 15 · 17 · 19 | 42 %     |
-| nosič Vilém                                     | Kotvín 500, 1308 – Solničky 181, 1249 (327)                          | 1,5 | 7 · 10 · 13 · 16                   | 30 %     |
-| sběračka Tonka                                  | Zářečí 667, 1309 – Podmajáčí 788, 1354 (145)                         | 1,6 | 6 · 8 · 10 · 12 · 14 · 16          | 19 %     |
-| voják Slávek, za ním Tomeš                      | Sedlo 791, 405 – Tábor u Hlásky 819, 742 (358)                       | 1,6 | každé tři hodiny, i v noci         | 62 %     |
+| Kdo                                             | Zastávky (metry)                                                                                  | m/s | Odchází (hodin)                                | Na cestě |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------- | --- | ---------------------------------------------- | -------- |
+| formanka Květa, oslice Fíka (`shop.kveta_bags`) | Lipovec 84, 123 – Smolná huť 476, 130,5 (397)                                                     | 1,5 | 6 · 8:30 · 11 · 13:30 · 16 · 18:30             | 55 % dne |
+| posel Bohouš (`quest.letter_without_address`)   | Lipovec 66, 141 – Návrší 197, 321 (279) – Rákosná 395,5, 406,5 (231)                              | 1,7 | 5 · 7 · 9 · 11 · 13 · 15 · 17 · 19             | 42 %     |
+| nosič Vilém                                     | Kotvín 500, 1308 – Solničky 181, 1249 (327)                                                       | 1,5 | 7 · 10 · 13 · 16                               | 30 %     |
+| sběračka Tonka                                  | Zářečí 667, 1309 – Podmajáčí 788, 1354 (145)                                                      | 1,6 | 6 · 8 · 10 · 12 · 14 · 16                      | 19 %     |
+| voják Slávek, za ním Tomeš                      | Sedlo 791, 405 – Tábor u Hlásky 819, 742 (358)                                                    | 1,6 | každé tři hodiny, i v noci                     | 62 %     |
+| hlídač Lampert (`quest.the_round`, H1)          | nádvoří Strážova 946, 540 – SV bašta 986,5, 500 (182) – JV bašta 986,5, 557,5 (58) – nádvoří (73) | 1,4 | 0 · 3 · 6 · 11 · 16 · 20:30, pokaždé celé kolo | 47 %     |
 
-Od sedmi do sedmi jsou na cestě vždy aspoň dva, v noci chodí jen hlídka. Květa a Bohouš spí v Lipovci. Lampářka Apolena (krok P6) zatím není.
+Od sedmi do sedmi jsou na cestě vždy aspoň dva, v noci chodí jen hlídka a Lampert. Květa a Bohouš spí v Lipovci. Lampářka Apolena (krok P6) zatím není.
 
 Pozdrav má každý čtyři: `first`, `road` (na cestě, i po konci příběhu), `after` a `again`. Všechny čtyři jsou namluvené
 (`VOICE_GREETINGS`, [client-voice.md](client-voice.md)), `road` podle stejných pravidel jako ostatní. Tomeš, který jen doprovází, mlčí.
+
+**Lampert (H1)** jde po hradbách hradu: schody a ochoz mu vede `via`. Schody široké metr a půl leží mezi body metrové sítě, ve které se cesta hledá, proto mezi dvěma napsanými body, mezi kterými nic
+nestojí v cestě, `findWalk` povede rovnou čáru, když po síti nic nenajde. Na věž nechodí: poslední schod je průchod široký metr a chodec potřebuje 1,2 m. Neprochází žádnou místností
+a na západních baštách se nezastavuje, vidí na ně útoční tvorové (hlídá `castle.test.ts`). Hlas zatím nemá.
 
 ### Jak přidat člověka, který chodí
 

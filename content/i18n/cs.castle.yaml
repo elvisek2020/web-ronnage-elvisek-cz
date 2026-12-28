@@ -1,0 +1,143 @@
+# H1 (docs/milestones/H1.md, docs/world/greenhollow-world.md §18): the castle Strážov, its two people, the quests 1 to 4 and what others say about it.
+# Informal, gender-neutral, nobody dies in a text. The armour at the head of the table is „Nikdo“, always with a capital letter; the watchers are
+# „hlídači“, „strážce“ is the class of the player; whoever kept the light is „ten na Hlásce“ until chapter 7. Nothing here speaks of a cellar.
+area.greenhollow.strazov: Hrad Strážov
+area.greenhollow.strazov_bastion: Severovýchodní bašta
+npc:
+  keykeeper_kunhuta: { name: Klíčnice Kunhuta, role: Prostírá pro devět }
+  night_watch_lampert: { name: Hlídač Lampert, role: Obchází hradby }
+# „Hlídač Lampert, na hradě Strážov“ in the quest windows, „na cestě do: Nádvoří“ in the atlas.
+route.lampert: na hradě Strážov
+route_stop:
+  castle_court: Nádvoří
+  castle_south_bastion: Jihovýchodní bašta
+npc_text:
+  keykeeper_kunhuta:
+    first: Utři si boty. Devět pokolení se tu utíralo a výjimky nedělám. Kunhuta, klíčnice. Prostírám pro devět a jím sama. Tedy, skoro. Sedí tu se mnou Nikdo.
+    # Whoever comes to the castle before Rostislav sent them („Svítí se tam“, from level 14), the first time and again.
+    sent: Utři si boty. Kunhuta, klíčnice. Prostírám pro devět a jím sama. Tedy, skoro. Sedí tu se mnou Nikdo. Hejtman ze Sedla kouká na můj kouř z okna, ale přijít se bojí. Zajdi za ním, ať to má z krku.
+    sent_again: Boty? Výborně. Už víš, co viděl hejtman na Sedle? Kouká sem třicet let a přijít se bojí. Zajdi za ním, Rostislav se jmenuje.
+    again: Boty? Výborně. Polévka je na plotně a Nikdo v čele stolu. Dneska je mlčenlivý.
+    lampert: Pozor, je prostřeno! Devět talířů, devět lžic a v krbu hoří. A až potkáš na hradbách Lamperta, zeptej se ho, co potřebuje. Sám si neřekne.
+    hook: Nad krbem zůstal prázdný hák. Patří na něj prapor od dolní brány a ten prý hledá Drahomíra v Táboře u Hlásky. Zeptej se jí. Já zatím utřu prach.
+    laid: Pozor, je prostřeno! Devět talířů, devět lžic a v krbu hoří. Nikdo na to kouká a ani necekne. U něj je to pochvala.
+    after: Boty. Děkuju. Víš, že se směju pokaždé, když jdu kolem toho praporu? Naštěstí to vidí jen Nikdo.
+    q_nobody: Kdo je Nikdo?
+    a_nobody: Zbroj v čele stolu. Posadili ho tam, aby ta židle nezela. Děti se ptaly, kdo to je. Nikdo, řekli jsme. A on si to zapamatoval.
+    q_nine: Pro kterých devět prostíráš?
+    a_nine: Pro devět rodů hlídačů. Každý měl na starosti jeden kámen a každý tu má svou židli. Za devět pokolení se u toho stolu nesešli nikdy všichni. Jednou chyběl jen jeden. Šel pro sůl.
+    q_armours: K čemu máte tolik zbrojí?
+    a_armours: Na hrad pro šedesát nás bylo šest. Na prázdná místa jsme postavili zbroje. Zdálky to vypadalo jako posádka. Teď už i zblízka.
+    q_watch: Znali jste toho, kdo hlídal Hlásku?
+    a_watch: Devětkrát jsme mu nabídli střídání. Devětkrát poslal zpátky prázdný hrnec a ani slovo. Aspoň mu chutnalo.
+    q_banners: Čí jsou ty prapory v síni?
+    a_banners: Tvoje. Když se hlídačům něco povedlo, pověsili si doma prapor. Třicet let nebylo co věšet. Tak jsem zase začala a místa mám pro devět.
+  night_watch_lampert:
+    first: Stůj! Kdo tam? Správně se odpovídá Nikdo, ale beru i tebe. Lampert, hlídač. Chodím kolem dokola a hlásím, že je klid. Zatím to vždycky sedělo.
+    road: Mluv, já budu zatím přešlapovat. Když moc dlouho stojím, klíží se mi oči.
+    again: Na hradbách klid, na nádvoří klid, v kuchyni polévka. To je celé hlášení.
+    # 11 402 is the note under his pillow (`quest_seen.castle_spoon.at_1`).
+    after: Zkusil jsem si lehnout. U ovečky číslo 11 403 mě napadlo zkontrolovat hradby. Stály. Zítra to zkusím znova.
+    q_orders: Co se tu odpovídá na „Kdo tam“?
+    a_orders: Podle rozkazu NIKDO. Protože Nikdo smí projít i v noci. Vymyslel jsem to v šestnácti. Schválili mi to, ať už je klid.
+    q_night: Co se tu v noci děje?
+    a_night: Odbije půlnoc, u Hlásky ticho, v kuchyni kape. To všechno musím obejít a zavolat nahlas. Kdybych nevolal, Kunhuta by si myslela, že se něco stalo.
+    q_built: Kdo ten hrad postavil?
+    a_built: Hlídači, svépomocí. Stavitelé by ty schody udělali rovné. Na sedmém schodu do patra zakopne každý. Já ho ze slušnosti zdravím.
+    q_ignac: Ignác vzkazuje, ať jdete spát.
+    a_ignac: To se snadno řekne. Dneska to zkusím. Hned po obchůzce.
+  # What the castle changes for others; each row only for whoever has been there (`when` in the dialogues).
+  captain_rostislav:
+    q_castle: Na hradě bydlí lidé. A vaří.
+    a_castle: Třicet let píšu do jednoho řádku „hrad prázdný“ a do druhého „kouř z komína“. Pod sebe! A nikoho to netrklo. Mě taky ne.
+    q_spyglass: Krkavec má na věži tvůj dalekohled.
+    a_spyglass: S vyrytým R? Tak on mě celou tu dobu pozoruje mým vlastním dalekohledem! Nech mu ho. Když už hlídá, ať vidí.
+  soldier_pribik:
+    q_castle: Na tom hradě bylo otevřeno?
+    a_castle: Zaklepal jsem a bylo otevřeno. Na zamčeno jsem byl připravený, na otevřeno ne. Slušně jsem se těm dveřím omluvil a šel domů. Rychle.
+  warden_drahomira:
+    q_banner: Nechybí ti ten prapor?
+    a_banner: Každou noc mě budil. Teď visí doma a já spím jako ta první hlídka. Jen to neříkej v táboře.
+  hermit_ignac:
+    q_relief: Z hradu mu prý nabízeli střídání.
+    a_relief: Na střídání? Ten by žádné neposlechl. Vyřiď jim, ať jdou spát.
+
+quest.light_in_the_castle:
+  name: 'Svítí se tam'
+  summary: 'Hrad nad Pobořenou branou hlásí Sedlo třicet let jako prázdný. Včera se v něm svítilo.'
+  offer: 'Vidíš ten hrad nad Pobořenou branou? Třicet let ho hlásíme jako prázdný. Kouř z komína hlásíme zvlášť. Včera se tam svítilo, Přibík šel zaklepat a bylo otevřeno. To ho vyděsilo tak, že se vrátil. Zajdi tam, prosím. A kdyby měli dalekohled, ten náš ukradl krkavec.'
+  progress: 'Jdi ze Sedla po cestě k Táboru u Hlásky. U Pobořené brány odboč na východ a pak pořád nahoru, přes most a na nádvoří. Kuchyně je za velkou síní.'
+  complete: 'Tak to klepal voják ze Sedla! Slyším klepání, jdu se podívat a ve dveřích nikdo. A Nikdo přitom seděl u stolu. Lucernu ode dneška nechám u brány, ať příště trefí i potmě. A dovnitř.'
+  obj:
+    a: 'Dojdi na hrad Strážov'
+
+quest.eight_spoons:
+  name: 'Osm lžic'
+  summary: 'Kunhuta prostírá pro devět a má jednu lžíci. Ostatní roznesl po hradě krkavec.'
+  offer: 'Prostírám pro devět a mám jednu lžíci. Ostatní roznesl krkavec, lesknou se mu. Jsou v seně, u vody i nahoře na věži. Najdi je. Aspoň uvidíš, jak to tu máme hezké.'
+  progress: 'Stáje a pramen jsou v předhradí, zahrada v příkopu, noclehárna na nádvoří. Dvě lžíce jsou na baštách, jedna v knihovně, jedna na věži. Nahoru se jde schody u brány nebo palácem.'
+  complete: 'Jdu prostřít a v síni zatopím, ať to není jen na oko. A zastav se za Lampertem na hradbách, něco potřebuje a sám si neřekne. Osm a jedna je devět. Tak vidíš, teď už chybí jen ti, kdo s nimi budou jíst.'
+  obj:
+    a: 'Seber lžíci'
+
+quest.the_round:
+  name: 'Obchůzka'
+  summary: 'Lampert obchází hradby každou noc. Ohně na baštách ale už třicet let nehoří.'
+  offer: 'Vezmeš dneska obchůzku za mě? Čtyři bašty, čtyři ohně, jednou kolem dokola. Chodím to každou noc a na konci volám, že je vše v klidu. Odpoví mi jen ozvěna, a ta to přehání.'
+  progress: 'Na hradby vedou schody po obou stranách brány a dveře z knihovny. Ochoz jde kolem dokola od jedné strany brány ke druhé, dřevo leží na každé baště.'
+  complete: 'Viděl jsem všechny čtyři! Naposledy tak hořely, když mi bylo šestnáct. Ode dneška je budu zapalovat každou noc. A ozvěna ať si klidně přehání.'
+  obj:
+    a: 'Zapal oheň na baště'
+
+quest.fell_asleep:
+  name: 'Nedořečená věta'
+  summary: 'Každý ví, že první hlídka padla u Pobořené brány. Na hradě vědí, že ta věta má ještě konec.'
+  offer: 'V táboře se říká, že první hlídka padla u Pobořené brány. To je pravda, jenže tu větu nikdo nedořekne. V knihovně leží kniha služby, přečti si poslední stránku. A pak se zeptej Lamperta. Já o tom mluvit nemůžu, mně cukají koutky.'
+  progress: 'Knihovna je v patře paláce, hned u dveří na hradby. Lampert je na obchůzce, Drahomíra velí Táboru u Hlásky. Prapor patří nad krb ve velké síni.'
+  complete: 'Visí rovně. Já tehdy zůstala hlídat polévku. Kdybych běžela s nimi, vzbudila bych je a nikdo by se nemusel stydět. Takhle se rozešli, každý jinam, a kraj o nich třicet let vypráví jako o hrdinech. A oni jsou. Jen pořádně vyspalí.'
+  obj:
+    a: 'Přečti poslední stránku knihy služby'
+    b: 'Zeptej se Lamperta, jak to bylo'
+    c: 'Řekni to Drahomíře v Táboře u Hlásky'
+    d: 'Pověs prapor nad krb v síni'
+  say:
+    b: 'Bylo mi šestnáct. Že jen na chvilku zavřu oči, a už to bylo. Ráno bylo pozdě a všem nám bylo hanba. Ten prapor jsem tam nechal ležet já. Od té doby radši chodím. Vsedě usínám.'
+    c: 'Usnuli? Já se kvůli nim budím a oni zaspali! Vezmi ten prapor a pověs jim ho domů. Nic lepšího mi o té bráně ještě nikdo neřekl.'
+
+# What the client says in the castle beside the quests (castle-i18n-keys.ts): the orders on the wall of the gate and the three small finds. No find is
+# counted anywhere and none promises a reward.
+ui.castle:
+  orders: 'Stálý rozkaz: Na otázku KDO TAM se odpovídá NIKDO. Protože Nikdo smí projít i v noci. Vymyslel Lampert, 16 let. Schváleno, ať už je klid.'
+  # The bell at the outer gate, another answer every time.
+  bell:
+    a1: 'Z kuchyně se ozvalo: „Je otevřeno! Třicet let je otevřeno!“'
+    a2: 'Ze stájí odpověděla slepice.'
+    a3: 'Ozvěna zazvonila zpátky. O něco hlasitěji.'
+    a4: 'Z hradeb se ozvalo: „Kdo tam?“ A pak: „To nic, to jsem byl já.“'
+    a5: 'Z kuchyně se ozvalo: „A boty!“'
+  # The seventh of the grand stairs (`TRIP_STEP`).
+  step: 'Sedmý schod. Zakopne na něm každý, i ten, kdo o něm ví.'
+  # `name` = waystone.<id>.name of the stone the embrasure looks at.
+  embrasure: 'Střílna, kterou je vidět jediným směrem. Pod ní je vyryto: {name}.'
+
+# What one sees where it was used (docs/modules/client-shoals.md „Co je vidět u předmětu úkolu“): `at_<n>` belongs to the n-th point of the object in
+# content/quests/castle.yaml, whatever the order; a plain number says how many were used.
+quest_seen:
+  castle_spoon:
+    at_1: 'Pět postelí ustlaných, šestá rozválená. Pod polštářem lžíce a lístek: ovečka číslo 11 402.'
+    at_2: 'Lžíce leží v seně. A pod ní ještě teplé vejce.'
+    at_3: 'Lžíce svítí na dně pramene jako rybka. Voda je tak studená, že z ní brní prsty.'
+    at_4: 'Lžíce trčí z kraje záhonu. Vypadá to, že už zapustila kořeny.'
+    at_5: 'Lžíce leží na zídce a zrcadlí se v ní Hláska. Vzhůru nohama.'
+    at_6: 'Lžíce je založená v kuchařce. U polévky, kde jinde.'
+    at_7: 'Odsud je slyšet vodopád. Lžíce tiše zvoní, jak do ní fouká.'
+    at_8: 'Hnízdo. Lžíce, knoflík a dalekohled s vyrytým R. Ten krkavec má vkus.'
+  bastion_fire:
+    '1': 'První oheň hoří. V kuchyni na chvíli přestaly cinkat talíře.'
+    '2': 'Druhý oheň hoří. Ten první na něj přes hradby mává.'
+    '3': 'Třetí oheň hoří. Zbývá jeden a nohy už tu cestu znají.'
+    '4': 'Čtvrtý oheň hoří. Voláš, že je vše v klidu. Ozvěna tvrdí, že v úplném.'
+  service_book:
+    '1': 'Poslední stránka: „Devátý hrnec se vrátil prázdný. Světlo na Hlásce zhaslo. Jdeme tam. První hlídka padla u dolní brány.“ A pod tím jinou rukou: „Únavou.“'
+  banner_hook:
+    '1': 'Prapor visí nad krbem. Přesně tam, kde ho Drahomíra mít nechtěla.'

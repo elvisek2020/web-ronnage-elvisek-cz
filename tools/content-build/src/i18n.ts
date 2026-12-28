@@ -97,6 +97,8 @@ import { BUCKLES_I18N_KEYS } from './buckles-i18n-keys'; // V3
 import { GUEST_I18N_KEYS } from './guest-i18n-keys'; // G1
 import { PARTY_I18N_KEYS } from './party-i18n-keys'; // D1
 import { TONIK_I18N_KEYS } from './tonik-i18n-keys'; // D2
+import { CASTLE_I18N_KEYS } from './castle-i18n-keys'; // H1
+import { CASTLE_LIFE_I18N_KEYS } from './castle-life-i18n-keys'; // H1
 
 /**
  * Keys used directly by client UI code, not referenced from content. Keep in sync with
@@ -303,6 +305,9 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     // D2 (tonik-i18n-keys.ts).
     ...TONIK_I18N_KEYS,
     ...Object.values(COMPANION_REJECT_REASONS).map((reason) => reason.i18nKey),
+    // H1 (castle-i18n-keys.ts).
+    ...CASTLE_I18N_KEYS,
+    ...CASTLE_LIFE_I18N_KEYS,
     ...SERVER_I18N_KEYS,
     ...Object.values(ERROR_CODES).map((error) => error.i18nKey),
     ...Object.values(HTTP_ERRORS).map((error) => error.i18nKey),

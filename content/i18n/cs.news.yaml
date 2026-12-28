@@ -8,6 +8,15 @@ ui.news:
   close: Zavřít
   version: verze {version}
 news:
+  v20261228_2100:
+    title: Hrad Strážov
+    l1: Na skále nad Pobořenou branou stojí hrad a dá se projít celý. Most, nádvoří, síň, kuchyně, knihovna, ložnice i zahrada v příkopu.
+    l2: Hradby se dají obejít dokola a po schodech vystoupáš až na vrchol věže. Rozhled odtud stojí za to.
+    l3: Nikdo na hradě neútočí a nic tam není zamčené. Dojde tam i úplně nová postava, nejlepší cesta vede od Sedla přes Pobořenou bránu.
+    l4: Od 14. úrovně tě tam pošle hejtman Rostislav ze Sedla. Čekají tam čtyři úkoly, klíčnice Kunhuta a hlídač Lampert, který obchází hradby.
+    l5: V síni je prostřeno pro devět a v čele sedí někdo, kdo se jmenuje Nikdo. Pozdrav ho.
+    l6: Noví lidé mají malované portréty. Háta, Čeněk, Kašpar, Kunhuta, Lampert i Toník. Jeho rámeček teď navíc vypadá stejně jako úkoly nad ním.
+    l7: Kdo se odhlásí na místě, kde po změně světa stojí zeď, probudí se kousek vedle a ne uvnitř kamene.
   v20261228_1900:
     title: Toník pod úkoly
     l1: Rámeček, kterým zavoláš Toníka, stojí nově vpravo pod sledovanými úkoly. Na nízké obrazovce malého tabletu zůstává vlevo.

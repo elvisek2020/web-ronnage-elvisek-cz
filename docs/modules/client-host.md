@@ -26,10 +26,11 @@ vyřídí. **Žádnou funkci nezná jménem.**
 | `ui/escape.ts`       | celé pořadí `Esc` jako čistá funkce, okna do ní vstupují jen jako kroky (`parts`)                             |
 
 Funkce ve složkách (`features/<id>/`): `answers` (odpověď zkoušky a co je které tlačítko, [branches.md](branches.md)), `chest` (truhly, [client-chest.md](client-chest.md)), `combat` (zvuky ran, další útočník po smrti cíle, proč útok skončil sám),
-`calm` (méně snímků, když se nic neděje, [client-shell.md](client-shell.md#klid)),
+`calm` (méně snímků, když se nic neděje, [client-shell.md](client-shell.md#klid)), `castle` (život hradu Strážova, [client-castle-life.md](client-castle-life.md)),
 `effects` (co 3D světu řekne o ranách, účincích a úkolech, [client-effects.md](client-effects.md)), `events`, `event-chains` (ohně, značky a vzduch řetězu událostí,
 [client-events.md](client-events.md#řetěz-událostí-r23)), `fame`,
 `creatures` (hlasy tvorů, [client-creatures.md](client-creatures.md)), `fights` (útoky ohlášené na zemi, štít, kdo co sesílá, [R2 §6](../milestones/R2.md)), `hazards`,
+`indoors` (v místnosti neprší a hudba ustoupí, [client-indoors.md](client-indoors.md)),
 `look` (skrytá přilba, [client-armour.md](client-armour.md)), `npc` (rozhovor a obchod), `touch` (prsty, [client-touch.md](client-touch.md)), `skills` (lišta, sesílání, účinky a kniha, [client-skills.md](client-skills.md)),
 `party` (družina: rámečky, karta, okno, mapy, [client-party.md](client-party.md)), `passing` (hlášky lidí, když jdeš kolem, [client-voice.md](client-voice.md#hlášky-lidí-když-jdeš-kolem)), `strikes` (jak vypadá rána: rozmach, zásah, číslo), `travel`, `voices` (pozdravy, [client-voice.md](client-voice.md)),
 `sidekick` (společník, [client-companions.md](client-companions.md)) a `walkers` (lidé na cestách, [walkers.md](walkers.md)). `App.enterWorld` zatím sám skládá části
@@ -74,7 +75,7 @@ Funkce ve složkách (`features/<id>/`): `answers` (odpověď zkoušky a co je k
 3. Projdi si otázky: co zmizí při `self`, v nové místnosti, po smrti a při odchodu? Který vlastní záměr hráče to ukončí? Patří tomu `F`?
 4. Napiš scénu do záznamu klienta ([M4.20](../milestones/M4.20.md#the-trace-of-the-client)) a uprav pořadí v `features/index.test.ts`.
 
-**Pořadí** určuje `after`, při shodě id, a platí pro všechny háčky: answers → buckles → calm → character → combat → events → npc → chest → skills → effects → quests → encounters → event-chains → fame → fights → finds → hazards → lamp → lamps → lessons → lights → look → map → passing → people →
+**Pořadí** určuje `after`, při shodě id, a platí pro všechny háčky: answers → buckles → calm → castle → character → combat → events → npc → chest → skills → effects → quests → encounters → event-chains → fame → fights → finds → hazards → indoors → lamp → lamps → lessons → lights → look → map → passing → people →
 portals → seen → sidekick (společník z D2, [client-companions.md](client-companions.md)) → smith → strikes → tide → touch → travel → voices → walkers. `strikes` je za vším, co poslouchá `combat_events`: rány se kreslí, až o nich všichni vědí. (`npc` má v `after` `combat` a `events` jen proto, aby je nová funkce za `npc` s brzkým id neprohodila.)
 `dispose` jde pozpátku. Kdo se nepodaří vytvořit, toho klient ohlásí a svět běží bez něj (v testu je to chyba); jeho tokeny pak nikdo nedodá, proto
 se na ně jádro ptá přes `find`. Co taková funkce stihla vložit do HUD nebo do 3D světa, už nikdo neuklidí: vrstvu a prvky přidávej až za tím, co může selhat.
@@ -113,6 +114,7 @@ se na ně jádro ptá přes `find`. Co taková funkce stihla vložit do HUD nebo
 | `FIGHTS`                                                                | fights        | plochy na zemi, kdo co sesílá, štít, stojí-li postava v ohrožení ([R2 §6](../milestones/R2.md))                                                                                                                                           |
 | `EVENT_WORK`                                                            | event-chains  | jméno práce u ohně pro pruh sesílání (R2.3); jen skills                                                                                                                                                                                   |
 | `STEERING`, `QUEST_CASTING`                                             | jádro         | klávesy pohybu a páčka; práce na předmětu místo pruhu sesílání (skills); kdo posílá `quest_use` pro vlastní věc (nálezy, P1), dá jí jméno (`name`) a zeptá se, na čem se pracuje (`objectAt`), zprávu `quest_use_state` čte jediná funkce |
+| `INDOORS`                                                               | indoors       | ve které místnosti vlastní postava je a kdy prošla dveřmi ([client-indoors.md](client-indoors.md))                                                                                                                                        |
 | `LINE`                                                                  | jádro         | cesta k serveru a zpět (ping protokolu); jen fights                                                                                                                                                                                       |
 
 ## Zprávy serveru

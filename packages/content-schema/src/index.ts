@@ -8,6 +8,7 @@ export * from './lamps'; // P3
 export * from './mob-people';
 export * from './skill-catalog';
 export * from './maps';
+export * from './floors'; // H1
 export * from './world';
 export * from './tide'; // P1
 export * from './tide-guide';

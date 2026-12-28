@@ -1,23 +1,24 @@
 /**
- * The people who may still come without a painted portrait and without a recorded greeting: the sign of their role stands in the picture and they are
- * silent. P1 (docs/milestones/T1.md §7.3): the owner looks at Čeněk, Háta and Kašpar first and then decides about portraits and voices, which
- * costs his credits. Everybody else must have both. A name leaves the list together with its art, the tests say when.
+ * The people who may still come without a recorded greeting: they are silent. All of them got their painted portraits on 28 December 2026 (the owner's order);
+ * their voices wait for his recording session. Everybody else must have both. A name leaves the list together with its voice, the tests say when.
  */
-export const PEOPLE_WITHOUT_ART: readonly string[] = [
+export const PEOPLE_WITHOUT_VOICE: readonly string[] = [
   'ferrywoman_hata',
+  'keykeeper_kunhuta',
+  'night_watch_lampert',
   'sleepless_kaspar',
   'tide_keeper_cenek',
 ];
 
 /**
  * D2 (docs/milestones/D2.md §8): the same for companions. They are people of the bundle only while `balance.companions.enabled`, so they have a list of
- * their own. Decided: no portrait and no voice; the sign of his role and the words over his head do.
+ * their own. Decided: no voice, the words over his head do; his portrait came with the others.
  */
-export const COMPANIONS_WITHOUT_ART: readonly string[] = ['runaway_tonik'];
+export const COMPANIONS_WITHOUT_VOICE: readonly string[] = ['runaway_tonik'];
 
 /** Everybody of both lists who is in this content (`bundle.npcs`), sorted. */
-export const peopleWithoutArt = (npcs: Readonly<Record<string, unknown>>): string[] =>
-  [...PEOPLE_WITHOUT_ART, ...COMPANIONS_WITHOUT_ART]
+export const peopleWithoutVoice = (npcs: Readonly<Record<string, unknown>>): string[] =>
+  [...PEOPLE_WITHOUT_VOICE, ...COMPANIONS_WITHOUT_VOICE]
     .filter((name) => Object.hasOwn(npcs, `npc.${name}`))
     .sort();
 

@@ -1,0 +1,47 @@
+# H1 (docs/world/greenhollow-world.md §18): every node carries the same rows (`*hub`), quest rows are drawn by the client. What one has done in the
+# castle goes before `first_visit`, or she would introduce herself again after a restart.
+id: dialogue.keykeeper_kunhuta
+start:
+  - { when: { quest_done: quest.fell_asleep }, node: after }
+  # Without „Prapor od brány“ her last quest does not open: she says whom to ask.
+  - { when: { quest_done: quest.the_round, quest_open: quest.broken_gate }, node: hook }
+  - { when: { quest_done: quest.the_round }, node: laid }
+  - { when: { quest_done: quest.eight_spoons }, node: lampert }
+  # Whoever came without asking at Sedlo is sent where the story begins.
+  - { when: { quest_active: quest.light_in_the_castle }, node: first }
+  - {
+      when: { level_min: 14, quest_open: quest.light_in_the_castle, first_visit: true },
+      node: sent,
+    }
+  - { when: { level_min: 14, quest_open: quest.light_in_the_castle }, node: sent_again }
+  - { when: { first_visit: true, quest_open: quest.light_in_the_castle }, node: first }
+  - { node: again }
+nodes:
+  first:
+    text_key: npc_text.keykeeper_kunhuta.first
+    options: &hub
+      - { id: nobody, kind: goto, node: nobody, text_key: npc_text.keykeeper_kunhuta.q_nobody }
+      - { id: nine, kind: goto, node: nine, text_key: npc_text.keykeeper_kunhuta.q_nine }
+      - { id: armours, kind: goto, node: armours, text_key: npc_text.keykeeper_kunhuta.q_armours }
+      - { id: watch, kind: goto, node: watch, text_key: npc_text.keykeeper_kunhuta.q_watch }
+      # One banner for every finished chapter (docs/modules/client-castle-life.md); this is the last quest of the first.
+      - {
+          id: banners,
+          kind: goto,
+          node: banners,
+          text_key: npc_text.keykeeper_kunhuta.q_banners,
+          when: { quest_done: quest.light_on_tower },
+        }
+      - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  again: { text_key: npc_text.keykeeper_kunhuta.again, options: *hub }
+  sent: { text_key: npc_text.keykeeper_kunhuta.sent, options: *hub }
+  sent_again: { text_key: npc_text.keykeeper_kunhuta.sent_again, options: *hub }
+  lampert: { text_key: npc_text.keykeeper_kunhuta.lampert, options: *hub }
+  hook: { text_key: npc_text.keykeeper_kunhuta.hook, options: *hub }
+  laid: { text_key: npc_text.keykeeper_kunhuta.laid, options: *hub }
+  after: { text_key: npc_text.keykeeper_kunhuta.after, options: *hub }
+  nobody: { text_key: npc_text.keykeeper_kunhuta.a_nobody, options: *hub }
+  nine: { text_key: npc_text.keykeeper_kunhuta.a_nine, options: *hub }
+  armours: { text_key: npc_text.keykeeper_kunhuta.a_armours, options: *hub }
+  watch: { text_key: npc_text.keykeeper_kunhuta.a_watch, options: *hub }
+  banners: { text_key: npc_text.keykeeper_kunhuta.a_banners, options: *hub }

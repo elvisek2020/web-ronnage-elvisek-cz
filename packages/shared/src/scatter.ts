@@ -258,6 +258,9 @@ export const SCATTER_CLEARINGS: readonly ScatterClearing[] = [
   { x0: 645, z0: 968, x1: 675, z1: 998 },
   { x0: 933, z0: 989, x1: 963, z1: 1019 },
   { x0: 697, z0: 594, x1: 713, z1: 608 },
+  // H1: the castle over Pobořená brána with its moat and ward (`CASTLE_LAND` and the wander of the edges), and the way up to its outer gate.
+  { x0: 886, z0: 480, x1: 1010, z1: 612 },
+  { x0: 848, z0: 578, x1: 886, z1: 600 },
   // M6.4: Slaniska and Vraní útesy keep their own lists.
   ...WEST_CLEARINGS,
   ...EAST_CLEARINGS,
@@ -295,7 +298,7 @@ export const SCATTER_THIN: readonly ScatterClearing[] = [
   { x0: 160, z0: 900, x1: 262, z1: 984 }, // alder_wood_2
   { x0: 270, z0: 800, x1: 334, z1: 900 }, // alder_wood_3
   { x0: 712, z0: 482, x1: 760, z1: 550 }, // highland_1
-  { x0: 840, z0: 478, x1: 896, z1: 534 }, // highland_2
+  { x0: 840, z0: 478, x1: 892, z1: 534 }, // highland_2
   { x0: 816, z0: 306, x1: 876, z1: 352 }, // highland_3
   { x0: 926, z0: 386, x1: 962, z1: 410 }, // highland_boss
   { x0: 360, z0: 660, x1: 430, z1: 740 }, // barrow_vale_1
@@ -362,11 +365,11 @@ export const SCATTER_THIN_CIRCLES: readonly ScatterCircle[] = [
   { x: 320, z: 968, radius: 12 }, // mist_fox, root_weaver
   { x: 830, z: 620, radius: 12 }, // crag_aurochs
   { x: 734, z: 302, radius: 12 }, // crag_aurochs
-  { x: 962, z: 584, radius: 12 }, // crag_aurochs, granite_shell
+  { x: 982, z: 628, radius: 12 }, // crag_aurochs, granite_shell
   { x: 746, z: 398, radius: 12 }, // crag_aurochs
   { x: 860, z: 416, radius: 12 }, // crag_aurochs, ridge_wolf
   { x: 806, z: 566, radius: 12 }, // crag_aurochs
-  { x: 878, z: 590, radius: 12 }, // crag_aurochs
+  { x: 870, z: 568, radius: 12 }, // crag_aurochs
   { x: 764, z: 350, radius: 12 }, // crag_aurochs
   { x: 596, z: 980, radius: 12 }, // barrow_vole, barrow_viper
   { x: 494, z: 794, radius: 12 }, // barrow_vole
@@ -406,9 +409,9 @@ export const SCATTER_THIN_CIRCLES: readonly ScatterCircle[] = [
   { x: 470, z: 623, radius: 12 }, // shore_doe
   { x: 353, z: 290, radius: 12 }, // shore_doe, water_snake
   { x: 671, z: 317, radius: 12 }, // shore_shellback, reed_toad
-  { x: 968, z: 485, radius: 12 }, // crag_aurochs
+  { x: 892, z: 454, radius: 10 }, // crag_aurochs
   { x: 800, z: 479, radius: 12 }, // crag_aurochs
-  { x: 923, z: 620, radius: 12 }, // granite_shell, crag_aurochs
+  { x: 918, z: 630, radius: 12 }, // granite_shell, crag_aurochs
   { x: 926, z: 452, radius: 12 }, // ridge_wolf, crag_aurochs
   { x: 794, z: 629, radius: 12 }, // granite_shell, crag_aurochs
   { x: 152, z: 458, radius: 12 }, // mist_croaker

@@ -82,15 +82,15 @@ describe('quest content', () => {
     expect(QUEST_LIMITS.maxDone).toBeGreaterThanOrEqual(QUEST_CONTENT_LIMITS.maxQuests);
   });
 
-  it('holds the story, side quests, boards and objects of M6.1 and of the coast (M6.3, M6.4), chapter 7 (R2.2, R2.4), the board of Ignác (R2.3), the exchange of embers (R2.4), the left hand of the ninth voice, the trial (R3), the shoals (P2 to P5) and Toník (D2)', async () => {
+  it('holds the story, side quests, boards and objects of M6.1 and of the coast (M6.3, M6.4), chapter 7 (R2.2, R2.4), the board of Ignác (R2.3), the exchange of embers (R2.4), the left hand of the ninth voice, the trial (R3), the shoals (P2 to P5), Toník (D2) and the castle (H1)', async () => {
     const { quests: content } = await bundleWith({});
     const main = content!.quests.filter((quest) => quest.category === 'main');
     expect(main).toHaveLength(24 + 5 + 1 + 7);
-    expect(content!.quests).toHaveLength(65 + 6 + 4 + 5 + 4 + 1 + 1 + 7 + 16 + 1);
+    expect(content!.quests).toHaveLength(65 + 6 + 4 + 5 + 4 + 1 + 1 + 7 + 16 + 1 + 4);
     expect(content!.chapters.map(({ order }) => order)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
     expect(content!.boards).toHaveLength(5 + 1 + 1 + 2);
     expect(content!.boards.flatMap((board) => board.contracts)).toHaveLength(25 + 5 + 4 + 2 + 9);
-    expect(content!.objects).toHaveLength(22 + 2 + 2 + 5 + 4 + 5 + 7);
+    expect(content!.objects).toHaveLength(22 + 2 + 2 + 5 + 4 + 5 + 7 + 4);
   });
 
   it('takes a new region as one more file, with its texts in one more catalog file', async () => {
@@ -563,10 +563,13 @@ describe('hints of the quest catalog', () => {
         objectives.flatMap((goal) => (goal.kind === 'talk' ? [{ id, goal }] : [])),
       ),
     );
-    const { id, goal } = talks[0]!;
+    const { npcs } = bundle.zones['zone.greenhollow']!;
+    const stands = ({ goal }: (typeof talks)[number]) =>
+      npcs.some(({ npc, route }) => npc === goal.npc && !route);
+    const { id, goal } = talks.find(stands)!;
     const hint = () => questCatalogOf(bundle)!.hints[id]![goal.id]![0];
     expect(hint()).not.toHaveProperty('npc');
-    const person = bundle.zones['zone.greenhollow']!.npcs.find(({ npc }) => npc === goal.npc)!;
+    const person = npcs.find(({ npc }) => npc === goal.npc)!;
     // Only that there is a route counts.
     person.route = {} as NonNullable<typeof person.route>;
     const { x, z } = person;

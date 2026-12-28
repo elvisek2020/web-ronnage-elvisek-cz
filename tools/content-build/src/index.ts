@@ -131,10 +131,10 @@ export {
 } from './i18n';
 export * from './maps';
 export {
-  COMPANIONS_WITHOUT_ART,
+  COMPANIONS_WITHOUT_VOICE,
   ITEMS_WITHOUT_ART,
-  PEOPLE_WITHOUT_ART,
-  peopleWithoutArt,
+  PEOPLE_WITHOUT_VOICE,
+  peopleWithoutVoice,
 } from './people-without-art';
 export { LOOK_I18N_KEYS } from './look-i18n-keys';
 export { NAV_I18N_KEYS } from './nav-i18n-keys';

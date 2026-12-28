@@ -25,6 +25,7 @@ import type { AssetRegistry } from './assets/asset-registry';
 import { sharedAssetRegistry } from './assets/asset-registry';
 import { renderCatalog, type RenderCatalog } from './assets/catalog';
 import { registerCarriedLight, registerNightLight } from './atmosphere';
+import { roomAt } from './atmosphere/indoors';
 import { nightLightLevel, nightLightSources, type CarriedLight } from './atmosphere/night-lights';
 import { DEFAULT_CAMERA_RIG } from './camera-rig';
 import { FadeIns } from './fade-in';
@@ -162,8 +163,9 @@ const leftToCamera = ({ heading }: Pick<NpcGuideEntry, 'heading'>): boolean =>
 /** Nothing to put out. */
 const dark: { darken: () => void } = { darken: () => {} };
 
-/** A street lamp, a forge or a lit front near the person (`registerNightLight`); lanterns of people are weaker. */
+/** A street lamp, a forge or a lit front near the person (`registerNightLight`); lanterns of people are weaker. A room has lamps of its own (H1). */
 export function litByLamp({ x, z }: GroundPoint): boolean {
+  if (roomAt(x, z) !== null) return true;
   for (const source of nightLightSources()) {
     if (
       source.intensity >= LAMP_INTENSITY &&

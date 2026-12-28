@@ -74,6 +74,7 @@ npx --yes pnpm@12.30.1 content:build         # zkompilovaná mapa v content/dist
 | `areas`     | objektová  | obdélníky třídy `mob_area`, jméno unikátní v `snake_case`, bez rotace, celé uvnitř mapy    |
 | `props`     | objektová  | dekorace: body (nebo osově zarovnané obdélníky) třídy = id modelu, viz níže                |
 | `biome`     | dlaždicová | (M6.2, nepovinná) region každé buňky z tilesetu `biome` (vlastnost dlaždice `biome`)       |
+| `floors`    | objektová  | (H1, nepovinná) podlahy nad zemí: obdélníky třídy `floor`, viz „Podlahy nad zemí“          |
 
 Jiné vrstvy (skupiny, obrázkové vrstvy, pomocné vrstvy s jiným jménem) import ignoruje.
 
@@ -88,6 +89,13 @@ rozhoduje **buňka**, volná země je průchozí až do sklonu 0,4 a strmější
 (`tools/map-gen/src/slope-rule.ts`). Pata hory je naopak otevřená, dokud je její skála plošší než 0,3. Content-build
 hlídá společnou horní mez `MAX_WALKABLE_SLOPE` 0,5 na čtverec 4 × 4 m. Úžlabina má výšku přesně 0 (kosmetické zvlnění
 přidává klient).
+
+### Podlahy nad zemí (H1, ADR 0102)
+
+Nepovinná vrstva `floors`: hradby, schody a místnosti hradu. Obdélník třídy `floor` má výšku `y_m` (nad mořem); rampa navíc `ramp_axis` (`x` nebo `z`) a `ramp_to_m` (výška na protějším konci), místnost pod střechou `room`.
+Kde se podlahy překrývají, platí nejvyšší. **Čte je jen klient** (`map.floors`), průchodnost dál říká jen `collision` a server o výškách neví. Co z toho plyne pro obsah, je v [ADR 0102](adr/0102-floors-over-the-land.md).
+
+`content:check` odmítne podlahu bez průchozí buňky, zemi, která z podlahy trčí, a schod vyšší než 0,75 m mezi sousedními buňkami. Buňka s podlahou se nepočítá do pravidla sklonu (most nad příkopem).
 
 ### Biomy (M6.2)
 
@@ -568,6 +576,19 @@ klesá k nízkým ramenům u Kotelní průrvy, ven padá v žebrech a kolem paty
   a do 48 m od středu není vnitřní stěna vyšší než dřív, aby kamera na dně měla svoje místo.
 - **Větší už být nemůže** bez zavírání země: tvorové žijí od paty jen pár metrů (skupina u (926, 971) už od 64 m). Kdo by chtěl patu posunout, musí je nejdřív přestěhovat.
 - Výklenek lávového srdce (`VOLCANO.heart`) a jeho jezírko (`VOLCANO_LOOK.heart` v `@ronnage/shared`) patří k sobě.
+
+## Hrad Strážov (H1)
+
+`tools/map-gen/src/castle-rock.ts` (výšky) a `castle.ts` (buňky), **poslední krok generátoru**, až po sopce. Půdorys je v `packages/shared/src/castle.ts` a čte ho i klient ([client-castle.md](modules/client-castle.md)): kde jsou podlahy, zdi,
+příkop, předhradí a cesta. Milník: [H1.md](milestones/H1.md).
+
+- Zasněžený štít nad Pobořenou bránou (až 145 m) je srovnaný na skálu 32 m nad mořem, před ní příkop se zahradou o 5 m níž. Východní hory za hradem zůstaly.
+- **Všechno kromě hradu je do poslední buňky stejné.** `HeightResult.bare` a `GeneratedMap.bare` drží zemi před hradem; `castle.test.ts` hrad i jeho stromy odebere a dostane otisky vydání 20261228.1200. Starší testy se ptají `beforeCastle`.
+- Mění se jen `CASTLE_LAND` (x 894–1002, z 488–604) a povrch pod cestou od brány. Kdo zavře nebo otevře buňku, dělá to řádkem v půdorysu, nikdy ručně.
+- **Pravidla** (`castle.test.ts` nad skutečným obsahem): jediná brána, cesta po hradbách 200 až 240 m; nikdo, ani klidný, nežije do 18,5 m od zvýšené podlahy; nic se nedá použít ani oslovit z podlahy o víc než 2,5 m výš nebo níž; do 5 m od cimbuří není volná zem.
+- **Lidé a věci úkolů** (Kunhuta v kuchyni, Lampertovo kolo, osm lžic, čtyři ohně, kniha, prapor) jsou jen v obsahu (`content/zones`, `content/quests/castle.yaml`), generátor o nich neví. Leží na místech zkoušených v [H1.md](milestones/H1.md) §4 a kousek od
+  nich; kdo je posune, spustí `castle.test.ts` v map-gen (dosah a výšky) i v content-build (slova patří místu). Poslední schod na věž je průchod široký jen metr: projde hráč, ne chodec s trasou (1,2 m).
+- Kvůli tomu se přestěhovala čtyři stáda a `highland_2` končí o 4 m dřív. Do hustoty se hrad počítá jako osada (`density.test.ts`).
 
 ## Odlivové mělčiny P1
 

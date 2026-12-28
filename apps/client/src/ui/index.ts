@@ -16,10 +16,10 @@ export { createVerifyScreen, type VerifyScreenOptions } from './screens/verify-s
 export {
   createWorldHud,
   LONG_NOTICE_MS,
-  MOVE_NOTICE_MS,
   type EndedActions,
   type WorldHud,
 } from './screens/world-hud';
+export { MOVE_NOTICE_MS } from './notice-time';
 export { escapeAction, type EscapeAction, type EscapeState } from './escape';
 export {
   openGameMenu,

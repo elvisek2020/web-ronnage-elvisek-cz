@@ -1,0 +1,9 @@
+# Required keys of the castle (castle-i18n-keys.ts).
+ui.castle.orders: 'x'
+ui.castle.bell.a1: 'x'
+ui.castle.bell.a2: 'x'
+ui.castle.bell.a3: 'x'
+ui.castle.bell.a4: 'x'
+ui.castle.bell.a5: 'x'
+ui.castle.step: 'x'
+ui.castle.embrasure: 'x {name}'

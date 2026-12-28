@@ -220,7 +220,10 @@ describe('„Velká voda“ in the words of Brodec', () => {
 
 describe('what one sees at an object of a quest', () => {
   it('has words for every point of it, in the order they are used, and no others', () => {
-    const keys = Object.keys(bundle.i18n.cs ?? {}).filter((key) => key.startsWith('quest_seen.'));
+    // `at_<n>`: words of the very place, castle.test.ts.
+    const keys = Object.keys(bundle.i18n.cs ?? {}).filter(
+      (key) => key.startsWith('quest_seen.') && !key.includes('.at_'),
+    );
     const seen = new Map<string, number[]>();
     for (const key of keys) {
       const [, object = '', point] = key.split('.');

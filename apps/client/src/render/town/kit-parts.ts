@@ -53,7 +53,27 @@ export interface KitContext {
   readonly waterDrop: number;
   /** Rise along local x, as `GroundLine.slope`. */
   readonly slope?: number;
+  /** H1: whose gate it is; absent = the arms, colours and lanterns of Kotvín. */
+  readonly arms?: GateArms;
 }
+
+/** What a gate wears (`townGate` in ./fortification). */
+export interface GateArms {
+  readonly sign: DrawSign;
+  readonly shield: number;
+  /** Western and eastern drum. */
+  readonly banners: readonly [number, number];
+  readonly flags: readonly [number, number];
+  readonly roof: RoofLook;
+  /** Lanterns on both sides of the passage and light in the windows over it. */
+  readonly lamps: boolean;
+}
+
+/** Draws a sign flat in the plane z, facing +z, `size` metres large. */
+export type DrawSign = (
+  w: KitWriter,
+  ...at: readonly [x: number, y: number, z: number, size: number, p: Paint]
+) => void;
 
 export interface GroundLine {
   /** World height of the building's local y = 0. */
@@ -1237,7 +1257,7 @@ export function gallery(
   }
 }
 
-/** Cloth banner on a wall, waving (moving writer). The emblem is an anchor. */
+/** Cloth banner on a wall, waving (moving writer). The emblem is an anchor unless somebody has his own. */
 export function wallBanner(
   moving: KitWriter,
   x: number,
@@ -1246,6 +1266,7 @@ export function wallBanner(
   length: number,
   cloth: number,
   phase: number,
+  sign: DrawSign = anchor,
 ): void {
   const p = paint('plaster', cloth, 'cloth', 0);
   const top = y;
@@ -1282,7 +1303,7 @@ export function wallBanner(
           moving.panel(x - hw, x + hw, y0, y1, 0.14, p);
         }
       }
-      anchor(moving, x, top - length * 0.42, 0.17, width * 0.62, paint('plaster', GOLD));
+      sign(moving, x, top - length * 0.42, 0.17, width * 0.62, paint('plaster', GOLD));
     },
   );
   moving.box(

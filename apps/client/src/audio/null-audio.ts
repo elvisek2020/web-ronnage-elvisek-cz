@@ -16,6 +16,7 @@ export function createNullGameAudio(): GameAudio {
     skillSound: noop,
     soundAt: noop,
     setSurf: noop,
+    setIndoors: noop,
     seaTone: noop,
     loadFiles: () => false,
     fileAt: () => null,

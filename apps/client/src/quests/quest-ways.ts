@@ -13,8 +13,9 @@ import type { GroundPoint } from '../npc/contracts';
 
 type Ways = Pick<WorldGuideZone, 'areas' | 'portals'>;
 
-const holds = ({ rect }: WorldGuideArea, { x, z }: GroundPoint): boolean =>
+const inRect = (rect: WorldGuideArea['rect'], { x, z }: GroundPoint): boolean =>
   x >= rect.x && x < rect.x + rect.width && z >= rect.z && z < rect.z + rect.depth;
+const holds = ({ rect }: WorldGuideArea, at: GroundPoint): boolean => inRect(rect, at);
 
 /** The ground behind an arch this point lies in, null = feet get there. */
 export function behindArch({ areas, portals = [] }: Ways, at: GroundPoint): WorldGuideArea | null {
@@ -45,6 +46,23 @@ export function archToward(
   goal: GroundPoint,
 ): WorldGuidePortal | null {
   return portalBetween(ways, from, goal) ?? portalBetween(onFoot(ways), from, goal);
+}
+
+/**
+ * H1: the point where the way up to a goal on a rock begins (`ZoneArea.way_in`), null = one walks straight there. Whoever has passed it
+ * or comes from the open side is led to the goal itself.
+ */
+export function wayInto(
+  { areas }: Pick<Ways, 'areas'>,
+  from: GroundPoint,
+  goal: GroundPoint,
+): GroundPoint | null {
+  for (const area of areas) {
+    const { wayIn } = area;
+    if (!wayIn || !holds(area, goal) || holds(area, from)) continue;
+    return inRect(wayIn.from, from) ? { x: wayIn.x, z: wayIn.z } : null;
+  }
+  return null;
 }
 
 /**

@@ -21,6 +21,7 @@ import {
   type Point,
 } from './index';
 import { GROUND_INDEX } from './canvas';
+import { beforeCastle } from './castle-testing';
 import { blockedBeforeRimHills, forChangedCells, lampCells } from './solid-testing';
 import { solidCells } from './south-solid';
 
@@ -174,7 +175,8 @@ describe('the old lamp (R3)', () => {
   });
 
   it('closes its own four cells and nothing else, beside the bench that has always been there', () => {
-    const { canvas, north, watchTop } = generated;
+    const { canvas, watchTop } = generated;
+    const { north } = beforeCastle(generated); // H1
     const cells = lampCells(canvas, watchTop);
     expect(cells).toHaveLength(4);
     for (const index of cells) expect(canvas.blocked[index]).toBe(1);
@@ -199,7 +201,8 @@ describe('the old land around it', () => {
   const TRUNK = { x: 794.5, z: 605.5 };
 
   it('is cell by cell the one of R2.3: with the top closed again and one trunk felled the hashes are the old ones', () => {
-    const { north, world } = generated;
+    const { world } = generated;
+    const { north } = beforeCastle(generated); // H1
     const trunks = world.scatter.filter((tree) => metres(tree, TRUNK) < 2);
     expect(trunks).toHaveLength(1);
     const blocked = north.blocked.slice();

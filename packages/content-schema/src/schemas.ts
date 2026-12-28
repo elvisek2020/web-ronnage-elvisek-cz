@@ -493,6 +493,17 @@ export const ZoneAreaSchema = z
     discover: AreaDiscoverSchema.optional(),
     /** M6.2: viewpoint camera move on the first entry (client), see world.ts. */
     vista: AreaVistaSchema.optional(),
+    /**
+     * H1: a place on a rock. Whoever stands in `from` (and not yet in `rect`) is led to this point first, where the way up begins, not straight into the cliff.
+     * Client only: tracker, compass and maps of a quest.
+     */
+    way_in: z
+      .strictObject({
+        x: z.number(),
+        z: z.number(),
+        from: z.strictObject({ x: z.number(), z: z.number(), width: Positive, depth: Positive }),
+      })
+      .optional(),
   })
   .superRefine((area, ctx) => {
     if (area.kind === 'town' && area.level_range) {
@@ -756,6 +767,11 @@ export const MovementRulesSchema = z.strictObject({
   max_detour_path_length_m: Positive,
   /** A blocked target snaps to the nearest walkable cell within this radius (m); 0 = no snapping. */
   snap_radius_m: NonNegative,
+  /**
+   * H1 (module `presence`): a character saved where the land is closed now (a new wall) wakes on the nearest open cell within this
+   * radius that one reaches on foot from the spawn point; absent or 0 = at the spawn point.
+   */
+  saved_place_radius_m: NonNegative.optional(),
   /**
    * Hard cap of A* node expansions for one search (safety net). content:check requires it to cover
    * the whole area a search bounded by max(`max_path_length_m`, `max_detour_path_length_m`) can

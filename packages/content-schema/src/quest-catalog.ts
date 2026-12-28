@@ -22,9 +22,9 @@ export type QuestHint =
   /**
    * A stone, a person or (kind `use`, in the order of `QuestObject.points`) one object point. `npc` (M6.5) = somebody who
    * walks, or stands in one place before a quest and in another after it (P4, `zone.npcs[].when`): `x` and `z` are the first of
-   * them, the client puts the place of the moment there.
+   * them, the client puts the place of the moment there. `inOrder` (H1, `QuestObject.in_order`): the first open one is shown, not the nearest.
    */
-  | { shape: 'point'; zone: string; x: number; z: number; npc?: string };
+  | { shape: 'point'; zone: string; x: number; z: number; npc?: string; inOrder?: true };
 
 export interface QuestCatalog extends QuestsContent {
   /**
@@ -91,7 +91,7 @@ export function questCatalogOf(bundle: QuestCatalogSource): QuestCatalog | null 
 
 /**
  * The one hint of an objective that tracker, minimap, compass and window point at. Points (for `use`
- * pass only the open ones): the nearest. Grounds: the one the character stands in, else the first, which
+ * pass only the open ones): the nearest, or the first where the content wrote a way round. Grounds: the one the character stands in, else the first, which
  * is the one the quest means. Never the nearest ground: right behind the gate there is often a small one
  * that the text says nothing about.
  */
@@ -106,6 +106,7 @@ export function hintToward(
       : edgeDistance({ radius: 0, ...hint }, at);
   const [first] = hints;
   if (!first) return null;
+  if (first.shape === 'point' && first.inOrder) return first;
   if (first.shape !== 'point') return hints.find((hint) => metres(hint) === 0) ?? first;
   return hints.reduce((best, hint) => (metres(hint) < metres(best) ? hint : best));
 }
@@ -193,11 +194,15 @@ function hintsOf(
           .map(({ x, z }): QuestHint => ({ shape: 'point', zone: id, x, z })),
       );
     case 'use': {
-      const points = content.objects.find((object) => object.id === objective.object)?.points;
+      const object = content.objects.find(({ id }) => id === objective.object);
       // Quest objects have no zone of their own: all of them lie in the only zone there is.
       const zone = zones[0]?.id;
       if (zone === undefined) return [];
-      return (points ?? []).map(({ x, z }): QuestHint => ({ shape: 'point', zone, x, z }));
+      const inOrder = object?.in_order && { inOrder: true as const };
+      return (object?.points ?? []).map(({ x, z }): QuestHint => ({
+        ...{ shape: 'point', zone, x, z },
+        ...inOrder,
+      }));
     }
     case 'event': {
       // The place of the step it asks for, else the one where a chain begins (the client points at the step that runs).

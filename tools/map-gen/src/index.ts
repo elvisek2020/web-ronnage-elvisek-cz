@@ -18,6 +18,9 @@ import {
   TILED_BIOME_LAYER,
   TILED_BIOME_PROPERTY,
   TILED_CELL_SIZE_PROPERTY,
+  TILED_FLOOR_CLASS,
+  TILED_FLOOR_LAYER,
+  TILED_FLOOR_PROPERTIES,
   TILED_GROUND_PROPERTY,
   TILED_LAYERS,
   TILED_PROP_PROPERTIES,
@@ -33,8 +36,10 @@ import {
   type GroundType,
   type PropModel,
 } from '@ronnage/content-schema';
+import { CASTLE_FLOORS } from '@ronnage/shared';
 import { ashCampProps } from './ash-camps';
 import { placeCampStore } from './camp-store';
+import { placeCastle } from './castle';
 import { watchTopProps } from './watch-top';
 import { Canvas, COLS, distanceToSegment, expand, GROUND_INDEX, inRect } from './canvas';
 import { deckPart } from './decks';
@@ -110,6 +115,7 @@ export * from './east-layout';
 export { FAME_TOTEMS } from './totems';
 export { ASH_CAMPS, ASH_PAIR_RADIUS_M, SLEEPING_ARCH } from './ash-camps';
 export { CAMP_STORE } from './camp-store';
+export { castleProps } from './castle';
 export { WATCH_ARRIVALS, WATCH_TOP, watchTopProps } from './watch-top';
 export { CHANGED_LAND, RIM_HILLS } from './rim-hills';
 export * from './tide-layout';
@@ -172,6 +178,10 @@ export interface GeneratedMap {
   campStore: PropSpec[];
   /** R2.4: bowl, arch and columns on the top of Černá Hláska, (./watch-top). */
   watchTop: PropSpec[];
+  /** H1: ward, garden, well and lime tree of the castle (./castle); its walls are drawn by the client. */
+  castle: PropSpec[];
+  /** The whole land as it was finished before the castle (heights: `heights.bare`): the tests hold it to the older releases. */
+  bare: { ground: Uint8Array; blocked: Uint8Array };
 }
 
 export const DEFAULT_SEED = 20261221;
@@ -333,6 +343,10 @@ export function generateGreenhollow(
   props.push(...watchTop);
   // P1: the shoals were painted with the coast, their props stand behind everything older.
   props.push(...south.tideProps, ...totems.slice(older.length));
+  // H1: the last step of all, over the finished land.
+  const bare = { ground: south.canvas.ground.slice(), blocked: south.canvas.blocked.slice() };
+  const castle = placeCastle([south.canvas, north], heights.grid, PLAYER_SPAWN);
+  props.push(...castle);
 
   const map = buildTiledMap(south.canvas, props, seed);
   // One space per level: the props are most of the text (docs/maps.md, size of the file).
@@ -350,6 +364,8 @@ export function generateGreenhollow(
     ashCamps,
     campStore,
     watchTop,
+    castle,
+    bare,
     files: [
       { path: MAP_FILE, contents: new TextEncoder().encode(json) },
       { path: TERRAIN_IMAGE, contents: terrainTilesetImage() },
@@ -1009,6 +1025,23 @@ function buildTiledMap(canvas: Canvas, props: PropSpec[], seed: number): TiledMa
       visible: true,
     }),
   );
+  const floorObjects: TiledObject[] = CASTLE_FLOORS.map((floor) => {
+    const name = TILED_FLOOR_PROPERTIES;
+    return {
+      ...{ id: 0, name: '', type: TILED_FLOOR_CLASS, rotation: 0, visible: true },
+      ...{ x: px(floor.x), y: px(floor.z), width: px(floor.width), height: px(floor.depth) },
+      properties: [
+        ...(floor.ramp
+          ? [
+              { name: name.axis, type: 'string' as const, value: floor.ramp.axis },
+              floatProperty(name.to, round2(floor.ramp.to)),
+            ]
+          : []),
+        ...(floor.room ? [{ name: name.room, type: 'string' as const, value: floor.room }] : []),
+        floatProperty(name.y, round2(floor.y)),
+      ],
+    };
+  });
   const propObjects: TiledObject[] = props.map((prop) => {
     const properties: TiledProperty[] = [];
     if (prop.labelKey !== undefined) {
@@ -1065,6 +1098,9 @@ function buildTiledMap(canvas: Canvas, props: PropSpec[], seed: number): TiledMa
     };
   });
 
+  // H1: numbered after the props, so the ids of these did not move.
+  for (const floor of floorObjects) floor.id = nextObjectId++;
+
   const tileLayer = (id: number, name: string, gids: Uint32Array, extra: object) => ({
     id,
     name,
@@ -1104,7 +1140,7 @@ function buildTiledMap(canvas: Canvas, props: PropSpec[], seed: number): TiledMa
     height: rows,
     tilewidth: TILE_PX,
     tileheight: TILE_PX,
-    nextlayerid: 7,
+    nextlayerid: 8,
     nextobjectid: nextObjectId,
     properties: [
       { name: TILED_CELL_SIZE_PROPERTY, type: 'float', value: MAP_CELL_SIZE_M },
@@ -1171,6 +1207,7 @@ function buildTiledMap(canvas: Canvas, props: PropSpec[], seed: number): TiledMa
       objectLayer(3, TILED_LAYERS.spawns, spawnObjects),
       objectLayer(4, TILED_LAYERS.areas, areaObjects),
       objectLayer(5, TILED_LAYERS.props, propObjects),
+      objectLayer(7, TILED_FLOOR_LAYER, floorObjects),
     ],
   };
 }

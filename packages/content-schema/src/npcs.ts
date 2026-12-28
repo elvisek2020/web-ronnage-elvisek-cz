@@ -152,6 +152,8 @@ export const DialogueConditionSchema = z
     class: ClassId.optional(),
     /** M6.1: the character finished this quest. */
     quest_done: QuestId.optional(),
+    /** H1: the character has not finished this quest (it may run); the same word as `zone.npcs[].when`. Never holds while the log is not known. */
+    quest_open: QuestId.optional(),
     /** M6.1: the character has this quest in its log (running or ready to hand in). */
     quest_active: QuestId.optional(),
     /** R3: the character gave this answer (its own one, never a lent one). */

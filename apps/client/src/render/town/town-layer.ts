@@ -74,7 +74,7 @@ export const createTownLayer: CreateTownPart = (context) => {
   const group = new Group();
   group.name = 'town:kit';
   group.visible = false;
-  const uniforms = createTownUniforms(context.fade);
+  const uniforms = createTownUniforms(context.fade, context.layers);
   const material = createTownMaterial({ uniforms, atmosphere: context.uniforms });
   const movingMaterial = registerTownAnimation(
     createTownMaterial({ uniforms, atmosphere: context.uniforms }),

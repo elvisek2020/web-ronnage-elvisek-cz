@@ -148,15 +148,17 @@ export const actionGrid: TouchPart = (ctx) => {
   });
   for (const over of ['pointerup', 'pointercancel', 'pointerleave'] as const)
     take.button.addEventListener(over, letGo);
-  let grab: GrabKind | null = null;
+  let grab: string | null = null;
   const showGrab = (kind: GrabKind | null) => {
-    if (kind === grab) return;
-    grab = kind;
+    const own = kind === 'read' ? (ctx.keys.says?.() ?? null) : null;
+    const word = own?.key ?? (kind && `ui.touch.${kind}`);
+    if (word === grab) return;
+    grab = word;
     show(take, kind !== null);
     // While it fades out it keeps its last word.
-    if (kind === null) return;
-    take.face.replaceChildren(touchIcon(kind, 'round__icon'));
-    take.word.textContent = t(`ui.touch.${kind}`);
+    if (kind === null || word === null) return;
+    take.face.replaceChildren(touchIcon(own?.picture ?? kind, 'round__icon'));
+    take.word.textContent = t(word);
   };
   show(take, false);
 

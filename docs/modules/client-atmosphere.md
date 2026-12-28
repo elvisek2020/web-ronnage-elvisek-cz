@@ -176,6 +176,8 @@ cestovní kámen je chladný zdroj (runy osvětlí v noci náměstí, `landmarks
 mají modrý měsíc `#7088c8`, silnější výplň polokoule a `night_exposure_floor` 1,0, takže stinné
 strany drží ~15 % albeda.
 
+H1: lampa pod střechou je `registerRoomLight`: platí jen pro toho, kdo je v místnosti, hoří i ve dne a záři nemá; venkovní lampy mezitím odpočívají ([client-indoors.md](client-indoors.md)).
+
 M6.3: záře spritu končí na okraji nulou (kolem blízké lampy byl vidět kroužek). Lampy Kotvína, odlesky na
 vodě a maják popisuje [client-town-life.md](client-town-life.md).
 

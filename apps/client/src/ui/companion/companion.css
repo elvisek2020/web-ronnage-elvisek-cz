@@ -55,9 +55,29 @@
   color: #f3dcae;
 }
 
-.companion-frame__sign > .icon {
+.companion-frame__face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+.companion-frame__face > .icon {
   width: 20px;
   height: 20px;
+}
+
+/* The head of a painted portrait (480 x 640): it stands in the upper third. */
+.companion-frame__face > img {
+  position: absolute;
+  top: -1.5px;
+  left: -36.5px;
+  width: 90px;
+  height: 120px;
+  max-width: none;
 }
 
 /* The pebble he has in his hand; while he has to look for another one, only its place. */
@@ -282,5 +302,50 @@ html:not(.is-touch) .companion-menu__item:hover {
 
   to {
     box-shadow: 0 0 18px rgb(241 214 142 / 90%);
+  }
+}
+
+/* --- under the tracked quests ------------------------------------------------------------------------
+ * The dress of their list (quests/quest-hud.css; the owner, 28 Dec 2026): the bronze line at the edge of the page, a plate that fades towards the middle, their letters. */
+.hud__right > .companion-frame > .friend-frame {
+  border: 0;
+  border-right: 2px solid var(--rl-bronze);
+  border-radius: 0;
+  background: linear-gradient(270deg, rgb(9 10 11 / 84%), rgb(9 10 11 / 62%) 75%, transparent);
+}
+
+.hud__right > .companion-frame .companion-frame__body {
+  padding-left: 14px;
+}
+
+.hud__right > .companion-frame .companion-frame__name {
+  color: #fbf1dc;
+  font: 700 15px / 1.12 var(--rl-text);
+}
+
+.hud__right > .companion-frame .companion-frame__words {
+  color: var(--rl-fg);
+  font: 400 14px / 1.2 var(--rl-text);
+}
+
+.hud__right > .companion-frame .companion-frame__call {
+  border-color: var(--rl-bronze);
+  background: rgb(217 180 90 / 14%);
+  color: var(--rl-gold);
+}
+
+.hud__right > .companion-frame.is-new > .friend-frame {
+  box-shadow: none;
+  animation: none;
+}
+
+.hud__right > .companion-frame.is-new .companion-frame__call {
+  border-color: #f1d68e;
+  box-shadow: 0 0 12px rgb(241 214 142 / 65%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hud__right > .companion-frame.is-new .companion-frame__call {
+    animation: companion-new 1.4s ease-in-out 12 alternate;
   }
 }

@@ -8,6 +8,8 @@ import {
   AUTO_RESUME_INTERVAL_MS,
   CLOCK_STALL_MS,
   createGameAudio,
+  INDOOR_AMBIENT,
+  INDOOR_MUSIC,
   RESTART_INTERVAL_MS,
   UNLOCK_TIMEOUT_MS,
   type GameAudioOptions,
@@ -789,6 +791,27 @@ describe('the sea (P1)', () => {
     audio.setSurf(null);
     await flush();
     expect(surf!.stoppedAt).not.toBeNull();
+  });
+
+  it('under a roof the music steps back and the birds stay outside; both come back at the door (H1)', async () => {
+    const manifest = testManifest();
+    const { audio, context } = await unlocked({ manifest });
+    audio.setScreen('world');
+    audio.setZone({ spawnX: 0, spawnZ: 0 }, null);
+    audio.setSelfPosition(500, 500);
+    await flush();
+    context.currentTime = 60;
+    const { music, ambient } = manifest;
+    const levels = () =>
+      [music.field, ambient.field].map(({ file, volume }) => {
+        const said = gainOf(context.playing(file).at(-1)!).gain.last('setTargetAtTime');
+        return said ? (said[0] as number) / volume : null;
+      });
+    expect(levels()).toEqual([null, null]);
+    audio.setIndoors(true);
+    expect(levels()).toEqual([expect.closeTo(INDOOR_MUSIC), expect.closeTo(INDOOR_AMBIENT)]);
+    audio.setIndoors(false);
+    expect(levels()).toEqual([expect.closeTo(1), expect.closeTo(1)]);
   });
 
   it('a tone of code is as loud as it is near, and strokes of the bell ring into each other', async () => {

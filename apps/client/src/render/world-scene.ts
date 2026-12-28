@@ -1,9 +1,10 @@
-import type {
-  EnvironmentVisuals,
-  WorldGuide,
-  WorldGuideArea,
-  WorldVisuals,
-  ZoneScene,
+import {
+  createFloorField,
+  type EnvironmentVisuals,
+  type WorldGuide,
+  type WorldGuideArea,
+  type WorldVisuals,
+  type ZoneScene,
 } from '@ronnage/content-schema';
 import {
   BoxGeometry,
@@ -62,6 +63,7 @@ import type { SeePoint } from './world/see-through';
 import { createTownLayer } from './town/town-layer';
 import { createTownLife } from './town/town-life';
 import { createFameTotems } from './fame-totems';
+import { createCastle } from './town/castle-layer';
 import { createTownFade } from './town/town-material';
 import { isTownProp } from './town/town-models';
 import { planTownSectors } from './town/town-plan';
@@ -202,6 +204,8 @@ export interface WorldScene {
    * cosmetic noise, never below water; `terrain.ts` `heightAt`), 0 on the placeholder.
    */
   heightAt(x: number, z: number): number;
+  /** H1 (ADR 0102): the land without the floors of `map.floors`: for the camera, to which a battlement is no hill. */
+  landAt(x: number, z: number): number;
   /** M4.14: solid buildings on a horizontal ray (`CameraRig.setWalls`); none on the placeholder. */
   wallsOnRay: WallsOnRay;
   /**
@@ -450,6 +454,8 @@ export function createWorldScene(
   let map: {
     id: string;
     heights: TerrainHeights;
+    /** Where feet, light and marks are: the floors of `map.floors` over the land (H1). */
+    heightAt: (x: number, z: number) => number;
     terrain: WorldTerrain;
     water: WaterLayer;
     ring: Mesh;
@@ -477,7 +483,7 @@ export function createWorldScene(
   let beaconLit = false; // M6.1
   const focus = (x: number, z: number) => {
     // M6.2: the sun's shadow frustum sits on the terrain under the focus.
-    atmosphere.focus(x, z, map ? terrainHeightAt(map.heights, x, z) : 0);
+    atmosphere.focus(x, z, map ? map.heightAt(x, z) : 0);
     outerGround.position.x = x;
     outerGround.position.z = z;
     placeOuterTexture();
@@ -552,7 +558,9 @@ export function createWorldScene(
           collision: reliefGrid,
           seaLevelM: lowWaterOf(zoneScene),
         });
-        const heightAt = (x: number, z: number) => terrainHeightAt(heights, x, z);
+        const floors = createFloorField(zoneScene.floors);
+        const heightAt = (x: number, z: number) =>
+          floors.at(x, z) ?? terrainHeightAt(heights, x, z);
         const uniforms = atmosphere.uniforms;
         const terrain = createWorldTerrain(heights, {
           assets,
@@ -631,6 +639,7 @@ export function createWorldScene(
           uniforms,
           assets,
           fade: createTownFade(),
+          layers: { value: null },
           ...townPeople(assets?.visuals.townsfolk),
         };
         const townParts =
@@ -643,6 +652,8 @@ export function createWorldScene(
             : [];
         const town = [
           ...townParts,
+          // Far north of the town, so not in `townParts` either (H1).
+          createCastle(townContext, heights.fieldAt),
           createCropRows(heights.ground, heightAt, uniforms),
           // Not in `townParts`: they stand all over the zone, not behind the border ridge.
           createFameTotems(zoneScene.props, { heightAt, uniforms }),
@@ -735,6 +746,7 @@ export function createWorldScene(
         map = {
           id: zoneScene.id,
           heights,
+          heightAt,
           terrain,
           water,
           ring,
@@ -769,6 +781,9 @@ export function createWorldScene(
       showPlaceholder(map === null);
     },
     heightAt(x, z) {
+      return map ? map.heightAt(x, z) : 0;
+    },
+    landAt(x, z) {
       return map ? terrainHeightAt(map.heights, x, z) : 0;
     },
     wallsOnRay(x, z, dirX, dirZ, reach, visit) {

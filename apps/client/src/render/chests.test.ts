@@ -294,7 +294,7 @@ describe.skipIf(!existsSync(BUNDLE_URL))('chests on the real map', () => {
   it('out of the way of who walks (M6.5): no road over it, no stop and no seller at it, no plate at the next one', () => {
     const { townsfolk } = bundle.visuals.world;
     const plans = Object.entries(bundle.walks);
-    expect([plans.length, townsfolk.length > 0]).toEqual([5, true]);
+    expect([plans.length, townsfolk.length > 0]).toEqual([6, true]);
     for (const keeper of keepers) {
       const at = chestPlace(keeper);
       const gap = (other: { x: number; z: number }) => Math.hypot(other.x - at.x, other.z - at.z);

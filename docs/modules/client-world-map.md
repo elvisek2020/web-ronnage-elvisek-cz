@@ -76,6 +76,8 @@ s hřebenem). Kameny, popisky, mlha a značky jsou živé vrstvy.
 linka s kulatými věžemi a branami, maják a mlýn jako značky. Operace jsou čisté (`atlasTownOps`, test), na plátno se kreslí
 jednou po dokončení obrazu. Mapa bez `town_wall` nic z toho nemá.
 
+**Hrad Strážov (H1, `castle-paint.ts`):** půdorys se zdmi, místnostmi a schody, až po objevení, popis v [client-castle-life.md](client-castle-life.md#mapy).
+
 **Jména míst, která ukazuje sama malba (M6.3, 2. etapa):** `atlasDrawings(scene, areas)` najde hradby města s moly, větrný
 mlýn, maják a předměstí (oblast `landmark` s aspoň čtyřmi domy, dnes `zareci`). Jejich jména jsou vidět v každém přiblížení, bez ikony
 a nikdy neleží na vlastní kresbě: `atlas-label-layout.ts` (čisté, test) zkouší strany po řadě (město nad hradbami, jinak v zálivu;

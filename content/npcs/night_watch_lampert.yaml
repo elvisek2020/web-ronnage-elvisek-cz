@@ -1,0 +1,17 @@
+# H1 (docs/milestones/H1.md, docs/world/greenhollow-world.md §18): walks round the walls of the castle by a timetable (zones/greenhollow.yaml
+# `npcs`, `route`), so no skirt, apron, kit, staff or spear.
+id: npc.night_watch_lampert
+name_key: npc.night_watch_lampert.name
+role: guard
+role_key: npc.night_watch_lampert.role
+look:
+  outfit: ranger
+  color: '#4f5d6b'
+  legs: '#3a3c42'
+  wear:
+    - { piece: cloak, color: '#3b4654' }
+  appearance:
+    { body: sturdy, skin: pale, hair: parted, hair_color: ash, beard: none, outfit_color: slate }
+idle: stand
+kit: none
+dialogue: dialogue.night_watch_lampert

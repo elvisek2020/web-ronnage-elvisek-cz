@@ -78,9 +78,11 @@ export const OPEN_SHOP = serviceToken<OpenShop>('npc.open_shop');
 export interface QuestsInTalk {
   readonly extension: DialogueExtension;
   readonly needed: NeededItems;
-  /** The own quest log for features without a talk: R2.3 tells its goals where an event runs, R2.4 asks what runs and is done, P3 tells it what the sea covers. */
+  /** The own quest log for features without a talk: R2.3 tells its goals where an event runs, R2.4 asks what runs and is done, P3 tells it what the sea covers, H1 asks what is still open. */
   readonly store: Pick<
     QuestLogStore,
+    | 'catalog'
+    | 'openObjects'
     | 'setEventPlace'
     | 'subscribe'
     | 'who'

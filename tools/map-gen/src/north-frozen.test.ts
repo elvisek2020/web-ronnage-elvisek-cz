@@ -38,12 +38,18 @@ import { COLS, generateGreenhollow, HEIGHT_SAMPLES, ROWS, type GeneratedMap } fr
  * After 20261226.1700 (./volcano.ts, docs/maps.md „Sopka“): the owner wanted a volcano around Popelný kotel. `heights` only, within 112 m of
  * (900, 900): the round wall became a breached cone with an apron of ash. Ground, biomes and collision are the old ones to the last
  * cell, because both rules ask the land before it (`HeightResult.walked`); ./volcano.test.ts says what the shape owes to them.
+ * H1 (./castle.ts, docs/milestones/H1.md §5): the castle Strážov where a snowy crag stood over Pobořená brána, and the owner let the crag go.
+ * `heights`, `ground` and `blocked` change inside `CASTLE_LAND` (x 894–1002, z 488–604), the ground also under the way up to its outer gate;
+ * 76 trees and rocks went with the clearing around it and with four herds that moved. Biomes unchanged. Everything else cell by cell as before: ./castle.test.ts
+ * takes the castle back and gets the hashes of release 20261228.1200.
+ * The same castle, furnished (`CASTLE_FURNITURE`): `blocked` only, inside its rooms and under eight suits of armour before the palace: table, beds, hearths and shelves stop people
+ * as everywhere else.
  */
 const NORTH_SHA256 = {
-  ground: 'fb9362c78d83773d76f98a09d22fd8b533134e2cc340614d61dc6e14e362c03f',
+  ground: '88de92d0452813af404607e56d96a136c551b7fe0fa21567ac4070040f0081c6',
   biome: '7d2cd75df76e2718df20e5755d5032f68e687eb1f17c766ef8339057ae1be1ad',
-  blocked: '970bb8ccc567ed2195a304d3f806a2dc0b45a4feff86bd64dd937b61420c22be',
-  heights: '8d193d114f2d51c9b3e5c5c6d2523f18b63cc8cf54e365e2524a59cc4ee1599b',
+  blocked: '8a73b7b208394932c491ef843b3f6e8717686fa344f475725d4ce4b1f89d11d2',
+  heights: '126d80497092da9b847fd015d1644f2f5721bf9c3b52883e8b51716ba5e34f0b',
 } as const;
 
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');

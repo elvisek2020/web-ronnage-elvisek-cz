@@ -1,0 +1,77 @@
+# H1 (docs/milestones/H1.md §5): the quests of the castle Strážov, one after the other. No creature, no other player, no hour. XP 8.2 to 8.5 % of
+# the level, skill points a twelfth, no gear (tools/sim-runner castle-economy.test.ts). What the castle looks like after each of them is a picture of the
+# client (docs/modules/client-castle-life.md) and reads these ids.
+quests:
+  # All four keep their marks for whoever has outgrown them (`beckons`): without that a character of 20 would walk past the whole castle.
+  - id: quest.light_in_the_castle
+    category: side
+    beckons: true
+    min_level: 14
+    giver: npc.captain_rostislav
+    turn_in: npc.keykeeper_kunhuta
+    stages:
+      - objectives:
+          - { id: a, kind: visit, area: strazov }
+    rewards: { xp: 4800, sp: 400, currency: 70 }
+
+  - id: quest.eight_spoons
+    category: side
+    beckons: true
+    min_level: 15
+    giver: npc.keykeeper_kunhuta
+    requires: { quests: [quest.light_in_the_castle] }
+    stages:
+      - objectives:
+          - { id: a, kind: use, object: castle_spoon, count: 8 }
+    rewards: { xp: 5500, sp: 458, currency: 90 }
+
+  - id: quest.the_round
+    category: side
+    beckons: true
+    min_level: 16
+    giver: npc.night_watch_lampert
+    requires: { quests: [quest.eight_spoons] }
+    stages:
+      - objectives:
+          - { id: a, kind: use, object: bastion_fire, count: 4 }
+    rewards: { xp: 6400, sp: 533, currency: 110 }
+
+  # Without „Prapor od brány“ there is nothing to hang up, so no level opens it.
+  - id: quest.fell_asleep
+    category: side
+    beckons: true
+    min_level: 17
+    giver: npc.keykeeper_kunhuta
+    requires: { quests: [quest.the_round, quest.broken_gate] }
+    stages:
+      - objectives:
+          - { id: a, kind: use, object: service_book, count: 1 }
+      - objectives:
+          - { id: b, kind: talk, npc: npc.night_watch_lampert }
+      - objectives:
+          - { id: c, kind: talk, npc: npc.warden_drahomira }
+      - objectives:
+          - { id: d, kind: use, object: banner_hook, count: 1 }
+    rewards: { xp: 7400, sp: 617, currency: 110 }
+# Nothing here is within reach of a floor of another height (castle.test.ts of tools/map-gen). The order of the spoons is that of
+# `quest_seen.castle_spoon.at_<n>` (cs.castle.yaml): a new one goes to the end.
+objects:
+  # Led round the castle in this order: down through the court to the ward, then up beside the gate and over the walls to the tower.
+  - id: castle_spoon
+    model: castle_spoon
+    in_order: true
+    points:
+      - { x: 930.2, z: 533.7 } # bunk room, by the bed nobody made
+      - { x: 931.3, z: 581.8 } # stables, the stall full of hay
+      - { x: 930.5, z: 590.5 } # spring
+      - { x: 938, z: 567.6 } # garden in the moat, beside the bed of herbs
+      - { x: 918, z: 557 } # south-western bastion
+      - { x: 931, z: 507 } # library
+      - { x: 990, z: 502 } # north-eastern bastion
+      - { x: 982, z: 531.5 } # top of the tower, before the nest
+  - id: bastion_fire
+    model: bastion_fire
+    # In the corner under the iron basket (`fire_<sw|nw|ne|se>` of castle-hooks.ts).
+    points: [{ x: 918, z: 559 }, { x: 918, z: 499 }, { x: 990, z: 499 }, { x: 990, z: 559 }]
+  - { id: service_book, model: service_book, points: [{ x: 931, z: 512 }] }
+  - { id: banner_hook, model: banner_hook, points: [{ x: 960, z: 506 }] }

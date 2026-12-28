@@ -9,6 +9,7 @@ it('in this order the features hear everything (M4.20): a changed line is a chan
     'answers', // R3: asks nobody, before `skills`, which will ask it
     'buckles', // V3: asks nobody, only keeps what the server says
     'calm', // only sets the pace of the pictures
+    'castle', // H1: asks for the log of quests once there is a `self`; nobody asks it
     'character',
     'combat',
     'events',
@@ -24,6 +25,7 @@ it('in this order the features hear everything (M4.20): a changed line is a chan
     'fights', // R2.1
     'finds', // P1: only for a content with finds of the ebb
     'hazards',
+    'indoors', // H1: rooms of the map; asks nobody
     'lamp', // R3: behind `encounters`, whose fights it begins
     'lamps', // P3: nobody asks it but its own layer
     'lessons', // R3, addendum: only a tab of a talk and a sign over a head; nobody asks it

@@ -111,6 +111,7 @@ import {
 } from './atlas-label-layout';
 import { boatWays, drawBoatWay, drawGullyArrows, gullyArrows } from './atlas-tide';
 import { atlasDrawings, atlasTownOps, drawAtlasTown } from './atlas-town';
+import { CASTLE_SIGN, castleBoxes, drawCastle } from './castle-paint';
 import {
   NO_MAP_RIGHTS,
   type AtlasDot,
@@ -613,6 +614,9 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
         z < rect.z + rect.depth + HIDDEN_PROPS_M;
       return { id, near, drawn: false };
     });
+  // H1: its walls are no props of the map; they, too, wait until somebody has been there.
+  const castle = castleBoxes(scene);
+  const castleSecret = secrets.find(({ near }) => near(CASTLE_SIGN.x, CASTLE_SIGN.z));
   const propsWhere = (wanted: (x: number, z: number) => boolean) =>
     atlasPropOps({ ...scene, props: scene.props.filter(({ x, z }) => wanted(x, z)) }, pxPerM);
   let baseVersion = 0;
@@ -645,6 +649,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       if (secret.drawn || !landmarksKnown.has(secret.id)) continue;
       secret.drawn = true;
       for (const op of propsWhere(secret.near)) drawProp(baseCtx, op);
+      if (secret === castleSecret) drawCastle(baseCtx, castle, pxPerM);
       baseVersion++;
     }
   };
@@ -659,6 +664,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
         drawProp(baseCtx, op);
       drawSecrets();
       drawAtlasTown(baseCtx, atlasTownOps(scene), pxPerM);
+      if (!castleSecret) drawCastle(baseCtx, castle, pxPerM);
     }
     baseVersion++;
     resolveReady();

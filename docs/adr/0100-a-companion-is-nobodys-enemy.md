@@ -27,7 +27,7 @@ vzácné tvory, nechodí k Popelářům) a byl by to cizí člověk se jménem h
 - Hrací kamarád vedle tebe Toníka neuvidí. Vrátit to jde: vlastní mapa ve Schema a řádek v projekci místnosti.
 - Na jeho cestu se hledá ze stejného rozpočtu zóny jako na cesty hráčů, proto hledá zřídka a krátce a naráz jich smí být na cestě nejvýš osm.
 - **Druhý způsob pomoci (léčení, štít, provokace) je nový návrh, ne nový řádek v YAML.**
-- Bez portrétu a nahraného hlasu: znak a slova nad hlavou. Seznam `COMPANIONS_WITHOUT_ART` stojí vedle `PEOPLE_WITHOUT_ART`.
+- Bez nahraného hlasu: stačí slova nad hlavou. Portrét dostal 28. 12. 2026 na přání majitele. Seznam `COMPANIONS_WITHOUT_VOICE` stojí vedle `PEOPLE_WITHOUT_VOICE`.
 
 ## Zamítnuto
 

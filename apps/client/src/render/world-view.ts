@@ -211,8 +211,8 @@ export class WorldView {
     private quality: RenderQuality = DEFAULT_RENDER_QUALITY,
   ) {
     this.world = createWorldScene((key) => t(key));
-    // M6.2 (W4): the camera looks at the terrain and never dips below it.
-    this.rig.setGround((x, z) => this.world.heightAt(x, z));
+    // M6.2 (W4): the camera looks at the terrain and never dips below it (H1: floors over it are no hill).
+    this.rig.setGround((x, z) => this.world.landAt(x, z));
     this.rig.setWalls(this.world.wallsOnRay); // M4.14: a low view does not end behind a house
     setSharedTextureMaxPx(this.quality.textureMaxPx);
     this.world.setQuality(this.quality);

@@ -1,0 +1,16 @@
+# H1 (docs/modules/client-castle-life.md): words of the client in the castle Strážov: what stands over the things one can lay a hand on, and what the suits of armour
+# say. The orders, the answers of the bell and the embrasures are in cs.castle.yaml. „Nikdo“ always has a capital letter; whoever plays is never given a gender.
+ui.castle_life:
+  # Over the thing, `name` = the stone an embrasure looks at.
+  bell: 'Zazvoň'
+  orders: 'Přečti stálý rozkaz'
+  nobody: 'Nikdo'
+  sight: 'Střílna: {name}'
+  # A suit in the court, and once it has thought about the answer. The orders at the gate say why.
+  who: 'Kdo tam?'
+  pass: 'Nikdo? Tak projdi.'
+  # Whoever speaks to the armour at the head of the table.
+  silence:
+    '1': 'Nikdo neodpověděl.'
+    '2': 'Nikdo se ani nehnul.'
+    '3': 'Nikdo na tebe pořád kouká.'

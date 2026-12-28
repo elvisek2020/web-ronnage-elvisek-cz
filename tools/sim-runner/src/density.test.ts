@@ -61,6 +61,7 @@ const MAX_EMPTY_CELLS = 40;
 const COAST_Z = 1024;
 const COAST_AREA = 'harbor_vale';
 const PORT_AREA = 'kotvin';
+const CASTLE_AREA = 'strazov';
 const COAST_MOBS = 150 + 24; // M4.18 and the herds of M6.4 on Hraniční vrchy
 /** Empty cells of the coast outside the port (pass, roads, lighthouse rock). */
 const COAST_MAX_EMPTY_CELLS = 14;
@@ -260,7 +261,9 @@ describe('mob density of the open world (M4.13)', () => {
   it('leaves hardly any ground outside the towns without company (M4.18)', () => {
     const list = homes[0] as Home[];
     expect(list.length).toBeGreaterThanOrEqual(MIN_MOBS);
-    const towns = zone.areas.filter(({ kind }) => kind === 'town');
+    expect(zone.areas.some(({ id }) => id === CASTLE_AREA)).toBe(true);
+    // H1: the castle is lived in, not wild: nobody attacks there, and its people and armours are the company.
+    const towns = zone.areas.filter(({ id, kind }) => kind === 'town' || id === CASTLE_AREA);
     const reached = reachableFrom(grid, zone.spawn_point.x, zone.spawn_point.z);
     /** Share of the open ground farther than `COMPANY_M` from every one of these creatures. */
     const lonely = (company: readonly Home[], from: number, to: number): number => {

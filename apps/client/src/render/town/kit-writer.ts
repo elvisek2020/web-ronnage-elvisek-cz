@@ -76,6 +76,9 @@ export type BoxFaces = string;
 /** Added to the surface code (16 × kind + layer, layers < 8) of parts that fade with their feet. */
 export const FADES_WHOLE = 8;
 
+/** So far under the way on a wall its parapet begins (m). */
+const RIM_FOOT_M = 0.25;
+
 const LAYER_INDEX = new Map(TOWN_LAYERS.map((name, i) => [name, i] as const));
 const KIND_INDEX = new Map(TOWN_SURFACES.map((name, i) => [name, i] as const));
 
@@ -107,6 +110,11 @@ export interface BuildingFrame {
   readonly leanZ?: number;
   /** Rise along local x (m per m): walls on a slope. */
   readonly slope?: number;
+  /**
+   * H1: a wall one walks on: faces that stand over the way at this height belong to a building of their own, so its parapet can
+   * dissolve while the way stays.
+   */
+  readonly rim?: { readonly id: number; readonly from: number };
 }
 
 export interface KitMotion {
@@ -150,6 +158,7 @@ export class KitWriter {
   private frame: Affine = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]);
   private id = 0;
   private baseY = 0;
+  private rim: BuildingFrame['rim'];
   private move: ResolvedMotion | null = null;
 
   /** `moving` writers carry the attributes of `town-animation.ts` on every vertex. */
@@ -210,6 +219,7 @@ export class KitWriter {
     ]);
     this.id = b.id;
     this.baseY = b.y;
+    this.rim = b.rim;
   }
 
   /** Runs `draw` in a frame at (x, y, z) turned by `yaw` about +y (yaw π/2: local z → parent x). */
@@ -334,6 +344,8 @@ export class KitWriter {
     const by = local[2] * tx - local[0] * tz;
     const bz = -local[1] * tx;
     const first = this.position.length / 3;
+    const own = this.id;
+    if (this.rim && this.standsOver(world, this.rim.from)) this.id = this.rim.id;
     points.forEach((p, i) => {
       const uv = uvs?.[i];
       this.vertex(
@@ -346,7 +358,15 @@ export class KitWriter {
         typeof ao === 'number' ? ao : (ao[i] ?? 1),
       );
     });
+    this.id = own;
     for (let i = 2; i < points.length; i++) this.index.push(first, first + i - 1, first + i);
+  }
+
+  /** The foot of a parapet reaches a little under the way (`BuildingFrame.rim`). */
+  private standsOver(points: readonly V3[], from: number): boolean {
+    let [low, high] = [Infinity, -Infinity];
+    for (const [, y] of points) [low, high] = [Math.min(low, y), Math.max(high, y)];
+    return low > this.baseY + from - RIM_FOOT_M && high > this.baseY + from + 0.05;
   }
 
   quad(

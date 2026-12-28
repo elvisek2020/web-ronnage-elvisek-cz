@@ -28,6 +28,7 @@ import {
 } from '@ronnage/content-schema';
 import type { ContentIssue } from '../issues';
 import { issueAt, type Loaded } from '../loaded';
+import { checkFloors, floorsOf } from './floor-checks';
 import { cellIndexAt, decodeNav, floodFill, type DecodedNav } from './zone-checks';
 
 // --- height PNG -----------------------------------------------------------------------------------
@@ -366,6 +367,8 @@ export function checkWorldRules(input: WorldCheckInput): ContentIssue[] {
     // 1. Slope rule (M6.2 §3.3 step 6): no walkable cell inside a quad steeper than allowed.
     // A big map without a height file is valid (flat); docs/maps.md documents the expectation.
     if (map.height) checkSlopes(map, nav, (message) => at(['map'], message));
+    // 2. H1: floors over the land and the grid belong together.
+    checkFloors(map, nav, (message) => at(['map'], message));
 
     // 3. Waystones.
     waystones.forEach((stone, i) => {
@@ -706,6 +709,10 @@ export function checkSlopes(map: ZoneMap, nav: DecodedNav, report: (message: str
   const { cols, rows, spacing, heights } = field;
   const h = (i: number, j: number) => heights[j * cols + i] as number;
   const cellsPerQuad = Math.round(spacing / nav.cellSize);
+  // H1: whoever walks on a floor does not walk on the slope under it (a bridge over a moat).
+  const floors = floorsOf(map);
+  const floored = (col: number, row: number) =>
+    floors.at((col + 0.5) * nav.cellSize, (row + 0.5) * nav.cellSize) !== null;
   let count = 0;
   let first = '';
   for (let j = 0; j + 1 < rows; j++) {
@@ -723,7 +730,7 @@ export function checkSlopes(map: ZoneMap, nav: DecodedNav, report: (message: str
       let open = false;
       for (let r = r0; r < r0 + cellsPerQuad && r < nav.rows && !open; r++) {
         for (let c = c0; c < c0 + cellsPerQuad && c < nav.cols; c++) {
-          if (nav.blocked[r * nav.cols + c] === 0) {
+          if (nav.blocked[r * nav.cols + c] === 0 && !floored(c, r)) {
             open = true;
             break;
           }

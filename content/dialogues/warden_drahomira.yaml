@@ -32,6 +32,14 @@ nodes:
     options: &hub
       - { id: watch, kind: goto, node: watch, text_key: npc_text.warden_drahomira.q_watch }
       - { id: cauldron, kind: goto, node: cauldron, text_key: npc_text.warden_drahomira.q_cauldron }
+      # H1: the banner of the first watch hangs at home.
+      - {
+          id: banner,
+          kind: goto,
+          node: banner,
+          text_key: npc_text.warden_drahomira.q_banner,
+          when: { quest_done: quest.fell_asleep },
+        }
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   again: { text_key: npc_text.warden_drahomira.again, options: *hub }
   store: { text_key: npc_text.warden_drahomira.store, options: *hub }
@@ -47,6 +55,13 @@ nodes:
           node: cauldron_after,
           text_key: npc_text.warden_drahomira.q_cauldron,
         }
+      - {
+          id: banner,
+          kind: goto,
+          node: banner_after,
+          text_key: npc_text.warden_drahomira.q_banner,
+          when: { quest_done: quest.fell_asleep },
+        }
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   ember: { text_key: npc_text.warden_drahomira.ember, options: *after }
   stays: { text_key: npc_text.warden_drahomira.stays, options: *after }
@@ -57,3 +72,5 @@ nodes:
   cauldron_after: { text_key: npc_text.warden_drahomira.a_cauldron_after, options: *after }
   watch: { text_key: npc_text.warden_drahomira.a_watch, options: *hub }
   cauldron: { text_key: npc_text.warden_drahomira.a_cauldron, options: *hub }
+  banner: { text_key: npc_text.warden_drahomira.a_banner, options: *hub }
+  banner_after: { text_key: npc_text.warden_drahomira.a_banner, options: *after }

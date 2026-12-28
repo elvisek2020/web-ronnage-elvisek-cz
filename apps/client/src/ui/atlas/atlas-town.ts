@@ -10,6 +10,7 @@ import { propSize } from '../../render/props';
 import { planTownBuildings, planTownSectors } from '../../render/town/town-plan';
 import { COPPER } from '../../render/town/town-palette';
 import type { AtlasDrawing } from './atlas-model';
+import { CASTLE_SIGN, castleBoxes } from './castle-paint';
 
 export type AtlasTownOp =
   | {
@@ -102,6 +103,9 @@ export function atlasTownOps(scene: ZoneScene): AtlasTownOp[] {
   return [...houses, ...ops, ...later];
 }
 
+const inside = ({ rect }: WorldGuideArea, p: { readonly x: number; readonly z: number }) =>
+  p.x >= rect.x && p.x < rect.x + rect.width && p.z >= rect.z && p.z < rect.z + rect.depth;
+
 /** The signs of the plan and the box they take on the map (m, `drawAtlasTown`). */
 const SIGN_BOXES: Readonly<
   Partial<Record<MapProp['model'], { dz: number; halfX: number; halfZ: number }>>
@@ -114,22 +118,22 @@ const SUBURB_HOUSES = 4;
 
 /**
  * M6.3: the areas the plan itself shows, by id: the walled town (its ring of walls), a landmark with a
- * windmill or a lighthouse and a suburb (the box of its houses). Their names stand beside the drawing at
- * every zoom (`atlasLabels`). Empty without a walled town. Pure.
+ * windmill or a lighthouse and a suburb (the box of its houses), and the castle (H1). Their names stand beside the
+ * drawing at every zoom (`atlasLabels`). Empty without a walled town and a castle. Pure.
  */
 export function atlasDrawings(
-  scene: Pick<ZoneScene, 'props'>,
+  scene: Pick<ZoneScene, 'floors' | 'props'>,
   areas: readonly WorldGuideArea[],
 ): Map<string, AtlasDrawing> {
   const drawings = new Map<string, AtlasDrawing>();
+  const strazov = castleBoxes(scene).length > 0 && areas.find((area) => inside(area, CASTLE_SIGN));
+  if (strazov) drawings.set(strazov.id, CASTLE_SIGN);
   if (!scene.props.some((prop) => prop.model === 'town_wall')) return drawings;
   const walls = scene.props.filter(
     (prop) => prop.model === 'town_wall' || prop.model === 'round_tower',
   );
   const ring = boxOf(walls);
   if (!ring) return drawings;
-  const inside = ({ rect }: WorldGuideArea, p: { x: number; z: number }) =>
-    p.x >= rect.x && p.x < rect.x + rect.width && p.z >= rect.z && p.z < rect.z + rect.depth;
   for (const area of areas) {
     if (area.kind === 'town' && inside(area, ring)) {
       // With the piers: a name on the south side stands in the open water.

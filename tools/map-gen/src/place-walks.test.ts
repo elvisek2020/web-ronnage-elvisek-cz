@@ -6,7 +6,7 @@
 import { resolve } from 'node:path';
 import { checkContent } from '@ronnage/content-build';
 import type { ContentBundle, ZoneArea, ZoneMap } from '@ronnage/content-schema';
-import { CRATER_CLEAR } from '@ronnage/shared';
+import { CASTLE_LAND, CRATER_CLEAR, inCastleRect } from '@ronnage/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { pointAt, polylineLength } from './canvas';
 import { RIVERS, type Point } from './index';
@@ -32,6 +32,9 @@ beforeAll(async () => {
 
 const inside = ({ rect }: ZoneArea, { x, z }: Point): boolean =>
   x >= rect.x && x < rect.x + rect.width && z >= rect.z && z < rect.z + rect.depth;
+
+/** H1: rooms and walls of the castle: nobody walks straight at what lies there from 40 m away, one goes from door to door (own test below). */
+const inCastle = ({ x, z }: Point): boolean => inCastleRect(CASTLE_LAND, x, z);
 
 /** Places a quest or a discovery sends people to: the point they aim at and when they are there. */
 function places(): { id: string; at: Point; arrived: (p: Point) => boolean }[] {
@@ -60,7 +63,7 @@ function places(): { id: string; at: Point; arrived: (p: Point) => boolean }[] {
     }));
   // The valley keeps its map; houses and fences of a town are what they are.
   const towns = areas.filter(({ kind }) => kind === 'town');
-  return [...found, ...objects].filter(
+  return [...found, ...objects.filter(({ at }) => !inCastle(at))].filter(
     ({ at }) => !(at.x < 256 && at.z < 256) && !towns.some((town) => inside(town, at)),
   );
 }
@@ -74,6 +77,11 @@ const KNOWN: Record<string, { why: string; most: number }> = {
   eagle_ledge: { why: 'a ledge round a corner of the massif', most: 1 },
   // M6.4
   vista_ridge: { why: 'the walls of Sedlo stand between', most: 5 },
+  // H1
+  strazov_bastion: {
+    why: 'one looks for the stairs to the walls, they begin beside the gate',
+    most: 13,
+  },
   'salt_marks 1': { why: 'on the dykes between the salt pans', most: 3 },
   'salt_marks 3': { why: 'on the dykes between the salt pans', most: 3 },
   'salt_marks 4': { why: 'on the dykes between the salt pans', most: 1 },
@@ -109,6 +117,7 @@ describe('people are found on foot (M6.5)', () => {
   it('one walks up to everybody with the keys from most sides that are open', () => {
     const hard: string[] = [];
     for (const { npc, x, z } of content.zones[ZONE_ID]!.npcs) {
+      if (inCastle({ x, z })) continue;
       const arrived = (p: Point) =>
         Math.hypot(p.x - x, p.z - z) <= content.balance.npc.talk_range_m;
       let sides = 0;
@@ -124,6 +133,48 @@ describe('people are found on foot (M6.5)', () => {
       if (reached < 3 || reached < sides * 0.6) hard.push(`${npc}: ${reached} of ${sides} sides`);
     }
     expect(hard).toEqual([]);
+  });
+});
+
+describe('the castle from door to door (H1)', () => {
+  /** Where one comes from: the door of the room, the last step of the stairs, the wall before the bastion, the gap in the moat. */
+  const FROM: Record<string, Point> = {
+    'castle_spoon 1': { x: 931.8, z: 530.5 }, // bunk room
+    'castle_spoon 2': { x: 920, z: 588 }, // the way through the ward
+    'castle_spoon 3': { x: 920, z: 588 },
+    'castle_spoon 4': { x: 918, z: 568 }, // garden, once one is in
+    'castle_spoon 5': { x: 928, z: 557 },
+    'castle_spoon 6': { x: 936.6, z: 511 }, // library
+    'castle_spoon 7': { x: 980, z: 501 },
+    'castle_spoon 8': { x: 974.5, z: 530 }, // top of the tower
+    'bastion_fire 1': { x: 928, z: 557 },
+    'bastion_fire 2': { x: 920, z: 509 },
+    'bastion_fire 3': { x: 980, z: 501 },
+    'bastion_fire 4': { x: 988, z: 549 },
+    'service_book 1': { x: 936.6, z: 511 },
+    'banner_hook 1': { x: 964, z: 519 }, // hall
+    'npc.keykeeper_kunhuta': { x: 972, z: 515.6 }, // kitchen
+    'npc.night_watch_lampert': { x: 954, z: 557 }, // through the gate
+  };
+
+  it('whoever stands in the door walks straight to what is in the room', () => {
+    const { npc: people } = content.balance;
+    const goals = [
+      ...content.quests!.objects.flatMap(({ id, points }) =>
+        points.map((at, k) => ({ id: `${id} ${k + 1}`, at, reach: 3 })),
+      ),
+      ...content.zones[ZONE_ID]!.npcs.map(({ npc, x, z }) => ({
+        ...{ id: npc, at: { x, z } },
+        reach: people.talk_range_m,
+      })),
+    ].filter(({ at }) => inCastle(at));
+    expect(goals.map(({ id }) => id).sort()).toEqual(Object.keys(FROM).sort());
+    const hard = goals.filter(
+      ({ id, at, reach }) =>
+        closed(FROM[id]!.x, FROM[id]!.z) ||
+        keyWalk(FROM[id]!, (p) => Math.hypot(p.x - at.x, p.z - at.z) <= reach, at) === null,
+    );
+    expect(hard.map(({ id }) => id)).toEqual([]);
   });
 });
 

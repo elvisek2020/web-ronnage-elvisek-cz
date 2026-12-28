@@ -210,6 +210,7 @@ export const sidekickFeature = defineClientFeature({
     const frame = createCompanionFrame({
       t,
       name,
+      npc: him.npc,
       whistle: () => order('whistle'),
       menu: openMenu,
     });

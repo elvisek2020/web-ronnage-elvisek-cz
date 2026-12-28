@@ -20,6 +20,8 @@ export interface WorldGuideArea {
   discover?: { xp: number } | null;
   /** M6.2: viewpoint camera move on the first entry, null when the area is no vista. */
   vista?: { yawDeg: number; tiltDeg: number; distanceM: number } | null;
+  /** H1: whoever stands in `from` is led to this point first (`ZoneArea.way_in`); absent = straight there. */
+  wayIn?: { x: number; z: number; from: WorldGuideArea['rect'] };
 }
 
 /** M6.2: a waystone for the atlas, the minimap and the travel panel. */
@@ -127,6 +129,7 @@ function guideArea(area: ZoneArea): WorldGuideArea {
           distanceM: area.vista.distance_m,
         }
       : null,
+    ...(area.way_in && { wayIn: area.way_in }),
   };
 }
 

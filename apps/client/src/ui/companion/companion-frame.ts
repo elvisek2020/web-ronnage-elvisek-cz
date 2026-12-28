@@ -6,6 +6,7 @@
 import type { CompanionMood } from '@ronnage/protocol';
 import type { Translate } from '../../i18n/translator';
 import { icon } from '../icons';
+import { npcPortraitUrl } from '../../npc/portraits';
 import { h, setKids, setText } from '../ledger';
 import { roleIcon } from '../nav/role-icons';
 import { bindOwnHold } from '../party/own-hold';
@@ -24,6 +25,8 @@ export interface CompanionFrameView {
 export interface CompanionFrameOptions {
   readonly t: Translate;
   readonly name: string;
+  /** The person of `content/npcs` he is: his painted face, or the sign of a traveller. */
+  readonly npc: string;
   readonly whistle: () => void;
   readonly menu: (viaPointer: boolean) => void;
 }
@@ -44,6 +47,17 @@ export interface CompanionFrame {
 /** A tap calls him: he is somewhere else and would come. */
 export const whistles = (mood: CompanionMood): boolean => mood === 'home' || mood === 'waits';
 
+function face(npcId: string): HTMLElement {
+  const url = npcPortraitUrl(npcId);
+  const element = h('span', 'companion-frame__face', {}, roleIcon('traveller', 'icon'));
+  if (url === null) return element;
+  const image = h('img', '', { alt: '', draggable: 'false' });
+  // The sign stays until the picture is here, and when it never comes.
+  image.addEventListener('load', () => element.replaceChildren(image));
+  image.src = url;
+  return element;
+}
+
 export function createCompanionFrame(options: CompanionFrameOptions): CompanionFrame {
   const { name, t } = options;
   const pebble = h('span', 'companion-frame__pebble');
@@ -53,7 +67,7 @@ export function createCompanionFrame(options: CompanionFrameOptions): CompanionF
     'button',
     'companion-frame__body',
     { type: 'button', 'data-testid': 'companion-frame' },
-    h('span', 'companion-frame__sign', {}, roleIcon('traveller', 'icon'), pebble),
+    h('span', 'companion-frame__sign', {}, face(options.npc), pebble),
     h('b', 'companion-frame__name', {}, name),
     words,
     call,

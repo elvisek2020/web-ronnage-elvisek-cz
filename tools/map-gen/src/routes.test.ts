@@ -11,9 +11,17 @@
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { decodeNav, importTiledMap, type DecodedNav } from '@ronnage/content-build';
+import { decodeNav, importTiledMap, readHeightPng, type DecodedNav } from '@ronnage/content-build';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { BRIDGE, FORD, HONEY_MEADOW_CENTRE, MAP_FILE, PLAYER_SPAWN, type Point } from './index';
+import {
+  BRIDGE,
+  FORD,
+  HEIGHT_IMAGE,
+  HONEY_MEADOW_CENTRE,
+  MAP_FILE,
+  PLAYER_SPAWN,
+  type Point,
+} from './index';
 
 const STRAIGHT = 1000;
 const DIAGONAL = 1414;
@@ -274,11 +282,16 @@ describe('M4.2 routes on the generated map', () => {
   let nav: DecodedNav;
   beforeAll(() => {
     // M6.2: the committed map (index.test.ts asserts it equals a fresh generation).
-    const tmj = readFileSync(
-      resolve(import.meta.dirname, '../../../content/maps', MAP_FILE),
-      'utf8',
+    const committed = (file: string) =>
+      readFileSync(resolve(import.meta.dirname, '../../../content/maps', file));
+    // H1: the floors of the castle need the height field under them.
+    const height = readHeightPng(committed(HEIGHT_IMAGE), HEIGHT_IMAGE, []);
+    const result = importTiledMap(
+      JSON.parse(committed(MAP_FILE).toString('utf8')),
+      `maps/${MAP_FILE}`,
+      'map.greenhollow',
+      height ? { height } : {},
     );
-    const result = importTiledMap(JSON.parse(tmj), `maps/${MAP_FILE}`, 'map.greenhollow');
     if (!result.ok) throw new Error(JSON.stringify(result.issues));
     nav = decodeNav(result.map);
   });

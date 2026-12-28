@@ -247,11 +247,11 @@ spawns:
   # highland
   - { mob: mob.crag_aurochs, count: 3, center: { x: 830, z: 620 }, radius: 12 }
   - { mob: mob.crag_aurochs, count: 3, center: { x: 734, z: 302 }, radius: 12 }
-  - { mob: mob.crag_aurochs, count: 2, center: { x: 962, z: 584 }, radius: 12 }
+  - { mob: mob.crag_aurochs, count: 2, center: { x: 982, z: 628 }, radius: 12 }
   - { mob: mob.crag_aurochs, count: 3, center: { x: 746, z: 398 }, radius: 12 }
   - { mob: mob.crag_aurochs, count: 2, center: { x: 860, z: 416 }, radius: 12 }
   - { mob: mob.crag_aurochs, count: 3, center: { x: 806, z: 566 }, radius: 12 }
-  - { mob: mob.crag_aurochs, count: 3, center: { x: 878, z: 590 }, radius: 12 }
+  - { mob: mob.crag_aurochs, count: 3, center: { x: 870, z: 568 }, radius: 12 }
   - { mob: mob.crag_aurochs, count: 3, center: { x: 764, z: 350 }, radius: 12 }
   # barrow_vale
   - { mob: mob.barrow_vole, count: 2, center: { x: 596, z: 980 }, radius: 12 }
@@ -382,23 +382,23 @@ spawns:
   - { mob: mob.shore_doe, count: 2, center: { x: 698, z: 428 }, radius: 12 }
   - { mob: mob.crag_aurochs, count: 2, center: { x: 830, z: 620 }, radius: 12 }
   - { mob: mob.crag_aurochs, count: 2, center: { x: 734, z: 302 }, radius: 12 }
-  - { mob: mob.granite_shell, count: 3, center: { x: 962, z: 584 }, radius: 12 }
-  - { mob: mob.crag_aurochs, count: 1, center: { x: 962, z: 584 }, radius: 12 }
+  - { mob: mob.granite_shell, count: 3, center: { x: 982, z: 628 }, radius: 12 }
+  - { mob: mob.crag_aurochs, count: 1, center: { x: 982, z: 628 }, radius: 12 }
   - { mob: mob.crag_aurochs, count: 2, center: { x: 746, z: 398 }, radius: 12 }
   - { mob: mob.ridge_wolf, count: 3, center: { x: 860, z: 416 }, radius: 12 }
   - { mob: mob.crag_aurochs, count: 1, center: { x: 860, z: 416 }, radius: 12 }
   - { mob: mob.crag_aurochs, count: 2, center: { x: 806, z: 566 }, radius: 12 }
-  - { mob: mob.crag_aurochs, count: 2, center: { x: 878, z: 590 }, radius: 12 }
+  - { mob: mob.crag_aurochs, count: 2, center: { x: 870, z: 568 }, radius: 12 }
   - { mob: mob.crag_aurochs, count: 2, center: { x: 764, z: 350 }, radius: 12 }
   - { mob: mob.crag_aurochs, count: 2, area: highland_1 }
   - { mob: mob.crag_aurochs, count: 2, area: highland_2 }
   # over Bílá stužka
-  - { mob: mob.crag_aurochs, count: 6, center: { x: 968, z: 485 }, radius: 12 }
+  - { mob: mob.crag_aurochs, count: 6, center: { x: 892, z: 454 }, radius: 10 }
   # south of Sedlo
   - { mob: mob.crag_aurochs, count: 6, center: { x: 800, z: 479 }, radius: 12 }
   # the south-eastern scree
-  - { mob: mob.granite_shell, count: 3, center: { x: 923, z: 620 }, radius: 12 }
-  - { mob: mob.crag_aurochs, count: 4, center: { x: 923, z: 620 }, radius: 12 }
+  - { mob: mob.granite_shell, count: 3, center: { x: 918, z: 630 }, radius: 12 }
+  - { mob: mob.crag_aurochs, count: 4, center: { x: 918, z: 630 }, radius: 12 }
   # the upper Bystřina: wolves round a herd
   - { mob: mob.ridge_wolf, count: 4, center: { x: 926, z: 452 }, radius: 12 }
   - { mob: mob.crag_aurochs, count: 3, center: { x: 926, z: 452 }, radius: 12 }
@@ -995,6 +995,64 @@ npcs:
               outfit_color: sand,
             }
           weapon: asset.weapon_sword
+  # H1: the castle Strážov (docs/milestones/H1.md §4, places tried there). Lampert walks up beside the gate, round on the walls past the western
+  # bastions and down on its other side; more often by night. He stops where people may stand: in the court and on the eastern bastions.
+  - { npc: npc.keykeeper_kunhuta, x: 976, z: 512, face: { x: 971, z: 515.6 } }
+  - npc: npc.night_watch_lampert
+    x: 946
+    z: 540
+    face: { x: 951, z: 546 }
+    route:
+      speed_mps: 1.4
+      name_key: route.lampert
+      stops:
+        - { id: court, x: 946, z: 540, face: { x: 951, z: 546 }, name_key: route_stop.castle_court }
+        - {
+            id: north_bastion,
+            x: 986.5,
+            z: 500,
+            face: { x: 980, z: 492 },
+            name_key: area.greenhollow.strazov_bastion,
+          }
+        - {
+            id: south_bastion,
+            x: 986.5,
+            z: 557.5,
+            face: { x: 994, z: 565 },
+            name_key: route_stop.castle_south_bastion,
+          }
+      # Up beside the gate and once round; down on its other side.
+      trips:
+        - to: north_bastion
+          departs: 0
+          via: &round
+            - { x: 926, z: 553.5 }
+            - { x: 938.5, z: 553.5 }
+            - { x: 938.5, z: 557 }
+            - { x: 920, z: 557 }
+            - { x: 920, z: 501 }
+        - { to: south_bastion, departs: 1.5 }
+        - to: court
+          departs: 2.1
+          via: &down
+            - { x: 969.5, z: 557 }
+            - { x: 969.5, z: 553.5 }
+            - { x: 982, z: 553.5 }
+        - { to: north_bastion, departs: 3, via: *round }
+        - { to: south_bastion, departs: 4.5 }
+        - { to: court, departs: 5.1, via: *down }
+        - { to: north_bastion, departs: 6, via: *round }
+        - { to: south_bastion, departs: 7.5 }
+        - { to: court, departs: 8.1, via: *down }
+        - { to: north_bastion, departs: 11, via: *round }
+        - { to: south_bastion, departs: 12.5 }
+        - { to: court, departs: 13.1, via: *down }
+        - { to: north_bastion, departs: 16, via: *round }
+        - { to: south_bastion, departs: 17.5 }
+        - { to: court, departs: 18.1, via: *down }
+        - { to: north_bastion, departs: 20.5, via: *round }
+        - { to: south_bastion, departs: 22 }
+        - { to: court, departs: 22.6, via: *down }
   # P1: Brodec and the last stone. Points = `TIDE_NPC_POINTS` of tools/map-gen.
   - { npc: npc.tide_keeper_cenek, x: 441, z: 1673, face: { x: 446, z: 1678 } }
   - { npc: npc.ferrywoman_hata, x: 478, z: 1660.5, face: { x: 482, z: 1665 } }
@@ -1164,6 +1222,20 @@ areas:
     name_key: area.greenhollow.broken_gate
     kind: landmark
     rect: { x: 840, z: 590, width: 20, depth: 20 }
+  # H1: the castle over Pobořená brána; its north-eastern bastion looks at Bílá stužka. Open from level 1, hence the XP of Kamenný stůl.
+  - id: strazov_bastion
+    name_key: area.greenhollow.strazov_bastion
+    kind: landmark
+    rect: { x: 983, z: 496, width: 10, depth: 10 }
+    vista: { yaw_deg: 222, tilt_deg: 20, distance_m: 70 }
+  - id: strazov
+    name_key: area.greenhollow.strazov
+    kind: landmark
+    # From behind the outer gate on: the meadow under the north-western cliff is not the castle (castle.test.ts of tools/map-gen).
+    rect: { x: 909, z: 496, width: 82.5, depth: 108 }
+    discover: { xp: 600 }
+    # Everybody north of the way up would be sent into the rock.
+    way_in: { x: 850, z: 591, from: { x: 0, z: 0, width: 996, depth: 583 } }
   - id: ash_cauldron
     name_key: area.greenhollow.ash_cauldron
     kind: landmark

@@ -45,7 +45,8 @@ function eachCell(reach: number, fn: (x: number, z: number, isOpen: boolean) => 
 
 describe('the volcano moves nobody', () => {
   it('raises only its own ground: nothing beyond it, not the floor, not the way in, no road', () => {
-    const { grid, walked } = map.heights;
+    // The castle was built later and far away (./castle.test.ts).
+    const { bare: grid, walked } = map.heights;
     const ways = [...ROADS, ...TRAILS];
     let raised = 0;
     grid.forAll((i, j, x, z) => {

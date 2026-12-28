@@ -91,6 +91,11 @@ export const QUEST_OBJECT_MODELS = [
   'sunk_coach',
   'patrol_boat',
   'oil_jar',
+  // H1: a spoon the raven carried off, kindling for the fire of a bastion, the book of service, the banner to hang up.
+  'castle_spoon',
+  'bastion_fire',
+  'service_book',
+  'banner_hook',
 ] as const;
 export type QuestObjectModel = (typeof QUEST_OBJECT_MODELS)[number];
 
@@ -197,6 +202,8 @@ export const QuestSchema = z
     /** Words above the title only: made for more players / asks for a rare mob. */
     group: z.literal(true).optional(),
     rare_hunt: z.literal(true).optional(),
+    /** H1: a side quest that keeps its mark in the world however far the character has outgrown it (`isTrivial` of @ronnage/shared). */
+    beckons: z.literal(true).optional(),
     min_level: PositiveInt,
     classes: z.array(ClassId).min(1).optional(),
     giver: NpcId,
@@ -225,6 +232,13 @@ export const QuestSchema = z
         code: 'custom',
         path: ['chapter'],
         message: 'is required for a main quest and only allowed there',
+      });
+    }
+    if (quest.beckons && quest.category !== 'side') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['beckons'],
+        message: 'is only for a side quest: the mark of a main quest never goes',
       });
     }
     const seen = new Set<string>();
@@ -291,6 +305,11 @@ export const QuestObjectSchema = z.strictObject({
    * by both sides). Never for the main story (content-build): that waits for no phase.
    */
   under_water: z.literal(true).optional(),
+  /**
+   * H1: tracker, compass and maps lead to the points in the order they are written, not to the nearest one. For things on floors of another height: what is
+   * nearest as the crow flies lies behind a wall and five metres up. They may still be used in any order.
+   */
+  in_order: z.literal(true).optional(),
 });
 export type QuestObject = z.output<typeof QuestObjectSchema>;
 

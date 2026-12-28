@@ -45,6 +45,7 @@ describe('the buttons of the right thumb (M6.7)', () => {
   let grid: TouchHooks;
   let destination: Ground | null;
   let offer: number | null;
+  let says: { key: string; picture: 'talk' } | null;
   let now: number;
   let page: EventTarget;
 
@@ -67,6 +68,7 @@ describe('the buttons of the right thumb (M6.7)', () => {
     root = new FakeElement('section');
     destination = null;
     offer = null;
+    says = null;
     now = 0;
     const services = new Map<unknown, unknown>([
       [
@@ -85,7 +87,10 @@ describe('the buttons of the right thumb (M6.7)', () => {
       t: (key: string) => key,
       me: { dead: false, pose: () => ({ x: 0, z: 0, heading: 0 }) },
       items: { loot: { nearestRadiusM: 12 } },
-      keys: { taken: (order: number) => offer !== null && offer < order },
+      keys: {
+        taken: (order: number) => offer !== null && offer < order,
+        says: () => says,
+      },
       world: { setAllDropLabels: (on: boolean) => said.push(`labels ${on}`) },
       notice: (key: string) => said.push(key),
       use: (token: unknown) => services.get(token),
@@ -190,6 +195,16 @@ describe('the buttons of the right thumb (M6.7)', () => {
     button('take').dispatch('pointerup', { timeStamp: 4060 });
     button('take').click();
     expect(said.at(-1)).toBe('take');
+  });
+
+  it('a thing in the world may have a word of its own (H1)', () => {
+    const word = () => find(button('take'), byClass('round__word')).textContent;
+    offer = KEY_ORDER.place;
+    look();
+    expect(word()).toBe('ui.touch.read');
+    says = { key: 'ui.touch.speak_to', picture: 'talk' };
+    look();
+    expect(word()).toBe('ui.touch.speak_to');
   });
 
   it('take held long beside a resting thumb takes nothing: that click comes before the finger is up', () => {

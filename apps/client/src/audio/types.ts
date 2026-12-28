@@ -101,6 +101,8 @@ export interface GameAudio {
    * place of the birds.
    */
   setSurf(level: number | null): void;
+  /** H1: under a roof the music steps back and the birds stay outside. */
+  setIndoors(indoors: boolean): void;
   /** P1: a bell, a link of the chain, a boat: tones made in code, attenuated by their own distances. */
   seaTone(tone: SeaTone, at: Point2): void;
   /**

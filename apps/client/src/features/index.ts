@@ -3,6 +3,7 @@ import type { ClientFeature } from '../host/context';
 import { answersFeature } from './answers/feature';
 import { bucklesFeature } from './buckles/feature';
 import { calmFeature } from './calm/feature';
+import { castleFeature } from './castle/feature';
 import { chestFeature } from './chest/feature';
 import { combatFeature } from './combat/feature';
 import { creaturesFeature } from './creatures/feature';
@@ -14,6 +15,7 @@ import { fameFeature } from './fame/feature';
 import { fightsFeature } from './fights/feature';
 import { findsFeature } from './finds/feature';
 import { hazardsFeature } from './hazards/feature';
+import { indoorsFeature } from './indoors/feature';
 import { lampFeature } from './lamp/feature';
 import { lampsFeature } from './lamps/feature';
 import { lessonsFeature } from './lessons/feature';
@@ -39,6 +41,7 @@ export const CLIENT_FEATURES: readonly ClientFeature[] = [
   answersFeature,
   bucklesFeature,
   calmFeature,
+  castleFeature,
   chestFeature,
   combatFeature,
   creaturesFeature,
@@ -50,6 +53,7 @@ export const CLIENT_FEATURES: readonly ClientFeature[] = [
   fightsFeature,
   findsFeature,
   hazardsFeature,
+  indoorsFeature,
   lampFeature,
   lampsFeature,
   lessonsFeature,
