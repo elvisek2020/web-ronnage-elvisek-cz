@@ -94,6 +94,8 @@ const LANDS: Readonly<Record<string, ChainLand>> = {
     beforeHunt: { x: 706, z: 628 },
     // The way that Hanuš tells: along the cliff, not through the hounds of `ash_watch`.
     via: { x: 768, z: 633 },
+    // The far one of the two they may know: the camp U Hlásky is next door. Measured like this since the chain exists.
+    stones: ['kotvin'],
   },
   // P5: from the edge of Brodec, where nobody counts for a step.
   [HIGH_WATER]: {

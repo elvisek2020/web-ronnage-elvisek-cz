@@ -56,7 +56,7 @@ a dojdou si k cíli; odmítnutá dojití v jeho statistice jsou mobové za hradb
 
 Od M4.15 (ADR 0048) hlídá každý scénář i `route_state_valid`: dlouhá cesta patří jen vlastnímu
 `move_to`, její cíl je průchozí, index dalšího uzlu a odhad zbytku dávají smysl a žádná cesta nemá víc
-bodů než `max_waypoints`. Volba `--far` pošle chodce scénáře `walkers` na cíle po celé zóně, `--super-factor
+bodů než `max_waypoints`. Volba `--companions <n>` (D2) dá prvním `n` chodcům společníka, i když v obsahu spí. Volba `--far` pošle chodce scénáře `walkers` na cíle po celé zóně, `--super-factor
 <1–4>` zapne chodcům scénáře `steer` super režim (`gm.super`) s danou rychlostí.
 
 Scénář `loot` navíc kontroluje invarianty inventáře (M5, ADR 0027 a 0028):

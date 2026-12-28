@@ -4014,6 +4014,289 @@
           "legendFormat": "removed {{kind}}"
         }
       ]
+    },
+    {
+      "id": 130,
+      "type": "row",
+      "title": "Družina (D1)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 327,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 131,
+      "type": "timeseries",
+      "title": "Bonds by size, and players in the game",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 328
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (size) (ronnage_parties)",
+          "legendFormat": "of {{size}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(ronnage_ccu)",
+          "legendFormat": "players"
+        }
+      ]
+    },
+    {
+      "id": 132,
+      "type": "timeseries",
+      "title": "Invitations by sender and result, calls (per hour)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 328
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (from, result) (increase(ronnage_party_invites_total[1h]))",
+          "legendFormat": "{{from}} {{result}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(increase(ronnage_party_calls_total[1h]))",
+          "legendFormat": "calls"
+        }
+      ]
+    },
+    {
+      "id": 133,
+      "type": "timeseries",
+      "title": "Kills in a bond by hands, ended steps, meetings (per hour)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 328
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (hands) (increase(ronnage_party_kills_total[1h]))",
+          "legendFormat": "hands {{hands}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (end) (increase(ronnage_party_steps_total[1h]))",
+          "legendFormat": "step over: {{end}}"
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (result) (increase(ronnage_party_meets_total[1h]))",
+          "legendFormat": "meet {{result}}"
+        }
+      ]
+    },
+    {
+      "id": 134,
+      "type": "row",
+      "title": "Společník (D2)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 336,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 135,
+      "type": "timeseries",
+      "title": "Companions on the way",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 337
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(ronnage_companions)",
+          "legendFormat": "on the way"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(ronnage_ccu)",
+          "legendFormat": "players"
+        }
+      ]
+    },
+    {
+      "id": 136,
+      "type": "timeseries",
+      "title": "Orders by result (per hour)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 337
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (order, result) (increase(ronnage_companion_orders_total[1h]))",
+          "legendFormat": "{{order}} {{result}}"
+        }
+      ]
+    },
+    {
+      "id": 137,
+      "type": "timeseries",
+      "title": "Pebbles, drops brought, lost without a journey (per hour)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 337
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(ronnage_companion_pebbles_total[1h]))",
+          "legendFormat": "pebbles"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(increase(ronnage_companion_brought_total[1h]))",
+          "legendFormat": "brought"
+        },
+        {
+          "refId": "C",
+          "expr": "sum(increase(ronnage_companion_lost_total[1h]))",
+          "legendFormat": "lost"
+        }
+      ]
     }
   ]
 }

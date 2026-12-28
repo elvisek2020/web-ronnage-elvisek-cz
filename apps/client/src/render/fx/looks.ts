@@ -56,6 +56,12 @@ export class Looks {
     return Object.hasOwn(skills, skillId) && skills[skillId]?.gain !== undefined;
   }
 
+  /** What the skill says itself, nothing of its family. */
+  own(skillId: string, part: SkillPart): ReadyLook | null {
+    const skills: Readonly<Record<string, FxSkill>> = this.visuals.skills;
+    return this.get(Object.hasOwn(skills, skillId) ? skills[skillId]?.[part] : undefined);
+  }
+
   /** What a skill plays: its own look, else that of its family (an unknown family counts as a plain blow). */
   skill(skillId: string, vfx: string, part: SkillPart): ReadyLook | null {
     const { families } = this.visuals;

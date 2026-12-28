@@ -4,8 +4,12 @@
  * stream), positions on a golden-angle spiral snapped to walkable cells, and the zone cap.
  */
 import type { DropTable } from '@ronnage/content-schema';
-import { createRng, type EntityId, type Rng, type SimContext } from '../../core';
+import { activeParty, isBetterPiece } from '@ronnage/shared';
+import { createRng, type EntityId, type Rng, type SimContext, type World } from '../../core';
+import { equippedItemOf } from '../inventory';
+import { crewOf, takeTurn, withAHand } from '../party';
 import { findPlayerEntity, Player } from '../presence';
+import { Level } from '../progression';
 import { InZone, navGridFor, nearestWalkable, Position } from '../spatial';
 import { DamageTally, Loot } from './components';
 
@@ -66,6 +70,129 @@ export interface LootOwner {
   entity: EntityId | null;
 }
 
+interface Claim {
+  characterId: string;
+  damage: number;
+  reachedTick: number;
+  entity: EntityId;
+}
+
+/** The claims that count: those of real players, or of bots when nobody else has any. */
+function claimsOf(world: World, mob: EntityId): Claim[] {
+  const claims = Object.entries(world.get(mob, DamageTally)?.byCharacter ?? {});
+  const players = claims.filter(([, claim]) => claim.bot !== true);
+  return (players.length > 0 ? players : claims).map(([characterId, claim]) => ({
+    characterId,
+    ...claim,
+  }));
+}
+
+/** The largest claim (ties: smaller `reachedTick`, then smaller entity id). */
+function topOf<C extends Claim>(claims: readonly C[]): C | null {
+  let best: C | null = null;
+  for (const claim of claims) {
+    if (
+      best === null ||
+      claim.damage > best.damage ||
+      (claim.damage === best.damage &&
+        (claim.reachedTick < best.reachedTick ||
+          (claim.reachedTick === best.reachedTick && claim.entity < best.entity)))
+    ) {
+      best = claim;
+    }
+  }
+  return best;
+}
+
+/**
+ * D1 (docs/milestones/D1.md §4.5): the claims of a crew count together against everybody else. When it has the largest one, these are its members with a hand, who
+ * share the drops; null = the rules of today, also when none of them is here any more.
+ */
+function winningCrew(ctx: SimContext, mob: EntityId): readonly EntityId[] | null {
+  const together: (Claim & { crew: readonly string[] | null })[] = [];
+  for (const claim of claimsOf(ctx.world, mob)) {
+    const crew = crewOf(ctx, mob, claim.characterId);
+    const known = crew && together.find((one) => one.crew === crew);
+    if (!known) {
+      together.push({ ...claim, crew });
+      continue;
+    }
+    known.damage += claim.damage;
+    known.reachedTick = Math.max(known.reachedTick, claim.reachedTick);
+    known.entity = Math.min(known.entity, claim.entity);
+  }
+  const best = topOf(together);
+  if (!best?.crew) return null;
+  const hands = withAHand(ctx, mob, best.characterId);
+  return hands.length > 0 ? hands : null;
+}
+
+const ownerAt = (world: World, entity: EntityId): LootOwner | null => {
+  const player = world.get(entity, Player);
+  return player ? { characterId: player.characterId, entity } : null;
+};
+
+interface DropOwner {
+  owner: LootOwner | null;
+  /** A thing the others of the bond hear of. */
+  shared: boolean;
+}
+
+/** For whom a wearable piece is: 0 = it is better than what he wears, 1 = he may wear it (soon), 2 = it does not suit him. Everything else is the same for everybody. */
+function rankFor(ctx: SimContext, itemId: string): (entity: EntityId) => number {
+  const { world, content } = ctx;
+  const item = Object.hasOwn(content.items, itemId) ? content.items[itemId] : undefined;
+  const { slot } = item ?? {};
+  if (!item || !slot) return () => 0;
+  const above = activeParty(content.balance)?.loot.wear_above_level ?? 0;
+  return (entity) => {
+    const classId = world.get(entity, Player)?.classId;
+    const level = world.get(entity, Level)?.level ?? 1;
+    if (item.classes && !item.classes.some((one) => one === classId)) return 2;
+    if (item.req_level - level > above) return 2;
+    const worn = equippedItemOf(world, entity, slot)?.itemId;
+    const isBetter = isBetterPiece(
+      item.stats,
+      worn === undefined ? undefined : content.items[worn]?.stats,
+    );
+    return isBetter ? 0 : 1;
+  };
+}
+
+/**
+ * Who gets each drop of the kill, in their order: today one owner everything, in a crew by turns. What suits only some is given first, and the rest in an order the roll of
+ * the kill draws (after its last roll, so what falls is the same for everybody): the same two things would always go to the same two people else.
+ */
+function ownersOf(
+  ctx: SimContext,
+  mob: EntityId,
+  killer: EntityId | null,
+  drops: readonly RolledDrop[],
+  rng: Rng,
+): DropOwner[] {
+  const { world, content } = ctx;
+  const crew = winningCrew(ctx, mob);
+  if (!crew || crew.length < 2) {
+    const [only] = crew ?? [];
+    const owner = only === undefined ? lootOwnerOf(ctx, mob, killer) : ownerAt(world, only);
+    return drops.map(() => ({ owner, shared: false }));
+  }
+  const given = drops.map(({ itemId }, i) => {
+    const rank = rankFor(ctx, itemId);
+    const ranks = crew.map(rank);
+    const isPicky = ranks.some((one) => one !== ranks[0]);
+    return { i, itemId, rank, isPicky, order: drops.length > 1 ? rng.next() : 0 };
+  });
+  given.sort((a, b) => Number(b.isPicky) - Number(a.isPicky) || a.order - b.order);
+  const owners: DropOwner[] = [];
+  for (const { i, itemId, rank } of given) {
+    const isMoney = itemId === content.balance.currency.id;
+    const next = takeTurn(ctx, isMoney ? 'money' : 'thing', crew, rng, rank);
+    owners[i] = { owner: next === null ? null : ownerAt(world, next), shared: !isMoney };
+  }
+  return owners;
+}
+
 /**
  * The top damage dealer of the tally (ties: smaller `reachedTick`, then smaller entity id); without
  * a tally a player killer owns the drops; else nobody (null). M4.19: a real player who took part comes
@@ -77,24 +204,7 @@ export function lootOwnerOf(
   killer: EntityId | null,
 ): LootOwner | null {
   const { world } = ctx;
-  const tally = world.get(mob, DamageTally);
-  let best: { characterId: string; damage: number; reachedTick: number; entity: EntityId } | null =
-    null;
-  if (tally) {
-    const claims = Object.entries(tally.byCharacter);
-    const players = claims.filter(([, claim]) => claim.bot !== true);
-    for (const [characterId, entry] of players.length > 0 ? players : claims) {
-      if (
-        best === null ||
-        entry.damage > best.damage ||
-        (entry.damage === best.damage &&
-          (entry.reachedTick < best.reachedTick ||
-            (entry.reachedTick === best.reachedTick && entry.entity < best.entity)))
-      ) {
-        best = { characterId, ...entry };
-      }
-    }
-  }
+  const best = topOf(claimsOf(world, mob));
   if (best) {
     // The character's current entity (it may have relogged since its last hit).
     return {
@@ -133,11 +243,14 @@ export function dropLoot(
   const zone = content.zones[zoneId];
   if (!zone) return;
 
-  const owner = lootOwnerOf(ctx, mob, killer);
   const rng = createRng(lootRollSeed(ctx, clock.tick, mob));
   const drops = rollDropTable(table, content.balance.currency.id, rng);
+  if (drops.length === 0) {
+    world.remove(mob, DamageTally);
+    return;
+  }
+  const owners = ownersOf(ctx, mob, killer, drops, rng);
   world.remove(mob, DamageTally);
-  if (drops.length === 0) return;
 
   const rules = content.balance.loot;
   const grid = navGridFor(content, zoneId);
@@ -146,6 +259,7 @@ export function dropLoot(
   const clampX = (v: number): number => Math.min(Math.max(v, 0), zone.size.width);
   const clampZ = (v: number): number => Math.min(Math.max(v, 0), zone.size.depth);
   drops.forEach((drop, i) => {
+    const { owner = null, shared = false } = owners[i] ?? {};
     const r = rules.scatter_radius_m * Math.sqrt((i + 0.5) / drops.length);
     const a = i * GOLDEN_ANGLE_RAD;
     const snapped = nearestWalkable(grid, x + r * Math.cos(a), z + r * Math.sin(a), snapRadius);
@@ -166,6 +280,7 @@ export function dropLoot(
       claimMutationId: null,
       claimAuto: false,
       expiryWarned: false,
+      ...(shared ? { shared } : {}),
       droppedTick: clock.tick,
     });
     bus.emit('loot.dropped', {

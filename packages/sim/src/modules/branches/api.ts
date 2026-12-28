@@ -1,6 +1,19 @@
 /** R3 (docs/modules/branches.md): what others may ask of the answers, and the one place that writes them. */
-import type { BranchAnswer, ContentBundle } from '@ronnage/content-schema';
-import { type AnswerNow, changedPlaces, formOf, placeOf } from '@ronnage/shared';
+import type {
+  BranchAnswer,
+  BranchRule,
+  BranchRuleKind,
+  BranchRuleOf,
+  ContentBundle,
+} from '@ronnage/content-schema';
+import {
+  type AnswerNow,
+  changedPlaces,
+  formOf,
+  placeOf,
+  playedRank,
+  ruleIn,
+} from '@ronnage/shared';
 import type { EntityId, SimContext, World } from '../../core';
 import { isBot, Player } from '../presence';
 import { Branch } from './components';
@@ -61,6 +74,34 @@ export const skillFormOf = ({ world, content }: Asking, entity: EntityId, place:
 export const skillPlaceOf = ({ world, content }: Asking, entity: EntityId, form: string): string =>
   placeOf(content.branches, classOf(world, entity), answerNowOf(world, entity), form);
 
+/**
+ * P6 (docs/milestones/P6.md): the rule the button `form` has for the character **now**; null for a creature, a bot, everybody without rank 4, and an own
+ * rank that is not open. Asked at the moment it matters and never remembered: whoever gives a lent answer back has no rule from the next step on.
+ */
+export function ruleOf(
+  { world, content }: Asking,
+  entity: EntityId,
+  form: string,
+): BranchRule | null {
+  const branch = stored(world, entity);
+  const now = countingOf(branch);
+  if (now === null) return null;
+  const isOwn = branch.trial === null && branch.staff === null;
+  const rank = isOwn ? playedRank(content.branches, now.rank) : now.rank;
+  return ruleIn(content.branches, classOf(world, entity), { ...now, rank }, form);
+}
+
+/** `ruleOf` for whoever knows one word: the rule when it is of this kind, else null. */
+export function ruleOfKind<K extends BranchRuleKind>(
+  ctx: Asking,
+  entity: EntityId,
+  form: string,
+  kind: K,
+): BranchRuleOf<K> | null {
+  const rule = ruleOf(ctx, entity, form);
+  return rule?.kind === kind ? (rule as BranchRuleOf<K>) : null;
+}
+
 /** The skills that are only the form of some button: of any class, any answer. */
 const forms = new WeakMap<NonNullable<ContentBundle['branches']>, ReadonlySet<string>>();
 
@@ -91,12 +132,16 @@ export function placesBetween(
   );
 }
 
-/** Ranks of the branches of this character's class (the same for all), 0 = it can have no answer: no class with branches, a bot. */
+/**
+ * Ranks of the branches of this character's class (the same for all), buttons and rules, also the closed ones (`open_ranks`). 0 = it can have no
+ * answer: no class with branches, a bot.
+ */
 export function ranksOf({ world, content }: Asking, entity: EntityId): number {
   const classId = classOf(world, entity);
   const { classes } = content.branches ?? {};
   if (!classes || isBot(world, entity)) return 0;
-  return Object.entries(classes).find(([id]) => id === classId)?.[1].stay.ranks.length ?? 0;
+  const branch = Object.entries(classes).find(([id]) => id === classId)?.[1].stay;
+  return branch ? branch.ranks.length + (branch.deeper?.length ?? 0) : 0;
 }
 
 const isSame = (a: AnswerNow | null, b: AnswerNow | null): boolean =>
@@ -140,7 +185,7 @@ export function giveAnswer(ctx: SimContext, entity: EntityId, answer: BranchAnsw
   return writeBranch(ctx, entity, 'choose', { answer, rank });
 }
 
-/** The module `answers`: one more button, already paid. */
+/** The module `answers`: one more rank, already paid. */
 export const learnRank = (ctx: SimContext, entity: EntityId, rank: number): boolean =>
   writeBranch(ctx, entity, 'learn', { rank });
 

@@ -16,8 +16,8 @@ import { keybindModel } from './settings/settings-model';
  * must not import the content tools, so the file is read as text.
  */
 function catalogKeys(): Set<string> {
-  // M6.1: the quests have a catalog of their own, M6.7: the fingers, R2.1: the pages of the bar, too.
-  const source = ['cs.yaml', 'cs.quests.yaml', 'cs.touch.yaml', 'cs.skillbar.yaml']
+  // M6.1: the quests have a catalog of their own, M6.7: the fingers, R2.1: the pages of the bar, D1: the bond, too.
+  const source = ['cs.yaml', 'cs.quests.yaml', 'cs.touch.yaml', 'cs.skillbar.yaml', 'cs.party.yaml']
     .map((file) =>
       readFileSync(new URL(`../../../../content/i18n/${file}`, import.meta.url), 'utf8'),
     )

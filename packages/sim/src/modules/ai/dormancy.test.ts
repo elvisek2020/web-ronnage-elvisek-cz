@@ -20,6 +20,7 @@ import { branchesModule } from '../branches';
 import { autoAttackTargetOf, combatModule } from '../combat';
 import { effectsModule } from '../effects';
 import { isMoving, movementModule } from '../movement';
+import { partyModule } from '../party';
 import { findPlayerEntity, PRESENCE_COMMANDS, presenceModule } from '../presence';
 import { progressionModule } from '../progression';
 import { gmModule } from '../gm';
@@ -41,6 +42,7 @@ const MODULES = [
   spawnModule,
   effectsModule,
   progressionModule,
+  partyModule, // D1: progression asks it
   branchesModule,
   skillsModule,
   gmModule,

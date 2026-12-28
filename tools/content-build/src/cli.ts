@@ -53,7 +53,8 @@ if (unpainted.length > 0) {
   );
 }
 // M6.1: allowed, so a release can leave a quest file out; also what a mistyped key looks like.
-const unused = unusedQuestTexts(result.bundle.quests, result.bundle.i18n.cs);
+const { companions, i18n, quests } = result.bundle;
+const unused = unusedQuestTexts(quests, i18n.cs, companions);
 if (unused.length > 0) {
   console.warn(`Warning: ${unused.length} quest texts without an owner: ${unused.join(', ')}`);
 }

@@ -131,6 +131,31 @@ describe('points of the runes', () => {
     expect(runes.of('skill.bolt', 9, 7500, 300)).toBe(2);
   });
 
+  it('P6: one rune is all of them while the own buff lasts until the blow, none stays none', () => {
+    const slow = { ...catalog.skills['skill.bolt']!, castTimeS: 1 };
+    const runes = new RuneCount({ ...catalog, skills: { ...catalog.skills, 'skill.bolt': slow } });
+    const rules = { oneRuneUntilMs: 5000, swiftUntilMs: 0 };
+    const of = (nowMs: number, now = rules, landsInMs?: number) =>
+      runes.of('skill.bolt', 9, nowMs, landsInMs, now);
+    expect(of(0)).toBe(0);
+    runes.hit(blow('skill.spark'), 0);
+    expect(of(100)).toBe(3);
+    // Begun now it would land after the buff; in the middle of the cast it still comes in time.
+    expect(of(4500)).toBe(1);
+    expect(of(4500, rules, 300)).toBe(3);
+    // A cast that lands at once does, too.
+    expect(of(4500, { ...rules, swiftUntilMs: 9000 })).toBe(3);
+  });
+
+  it('P6: a rune still counts for a blow that lands at once', () => {
+    const slow = { ...catalog.skills['skill.bolt']!, castTimeS: 1 };
+    const runes = new RuneCount({ ...catalog, skills: { ...catalog.skills, 'skill.bolt': slow } });
+    runes.hit(blow('skill.spark'), 0);
+    const of = (swiftUntilMs: number) =>
+      runes.of('skill.bolt', 9, 7500, undefined, { oneRuneUntilMs: 0, swiftUntilMs });
+    expect([of(0), of(8000), of(7000)]).toEqual([0, 1, 0]);
+  });
+
   it('other buttons count none', () => {
     expect(new RuneCount(catalog).of('skill.spark', 9, 0)).toBeNull();
   });

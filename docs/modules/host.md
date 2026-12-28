@@ -24,7 +24,7 @@ pořadí.
 | `features/<id>/public.ts`  | jediné, co smí z funkce vidět jiná funkce (dnes žádná nepotřebuje, sdílené tokeny jsou v `host/tokens.ts`)                          |
 
 Dnešní funkce: `inventory` → `bar` (lišta akcí, [bar.md](bar.md)) → `events` → `world` → `npc` → `quests` → `hazards` → `chest` (truhly, [chest.md](chest.md)) → `fights` (plochy na zemi, [marks.md](marks.md)) → `walkers` (lidé na cestách, [walkers.md](walkers.md)) → `worn`
-(co je na postavě vidět, [client-armour.md](client-armour.md)). R2.4 přidala `encounters` ([encounters.md](encounters.md)), R3 za ně `answers` (odpověď zkoušky, [branches.md](branches.md)), P1 úplně na konec `tide` (příliv, [tide.md](tide.md), jen v zóně, která ho má), V3 za `answers` funkci `buckles` (přezky, [buckles.md](buckles.md), mlčí, dokud v obsahu spí). Pravidla a zprávy každé z nich drží dál její
+(co je na postavě vidět, [client-armour.md](client-armour.md)). R2.4 přidala `encounters` ([encounters.md](encounters.md)), R3 za ně `answers` (odpověď zkoušky, [branches.md](branches.md)), P1 úplně na konec `tide` (příliv, [tide.md](tide.md), jen v zóně, která ho má), V3 za `answers` funkci `buckles` (přezky, [buckles.md](buckles.md), mlčí, dokud v obsahu spí), D2 a D1 úplně na konec `companions` (společník, [companions.md](companions.md)) a `party` (družina, [party.md](party.md)); obě mlčí, když v obsahu spí. Pravidla a zprávy každé z nich drží dál její
 adaptér `rooms/zone-<id>.ts`, u `bar` a čtyř posledních rovnou v její složce (`features/bar/zone-bar.ts`, `features/chest/zone-chest.ts`, `features/fights/zone-marks.ts`, `features/walkers/zone-walkers.ts`, `features/worn/zone-worn.ts`).
 
 **V místnosti záměrně zůstává** vstup a jeho kontroly, přítomnost, převzetí, bojové setrvání, `RecentLeave`, ukládání postavy a
@@ -78,24 +78,24 @@ a funkcí do jedné tabulky. Dva vlastníci by zařadili příkaz dvakrát, zpr�
 
 Všechny jsou nepovinné. Funkce si vezme jen ty, které potřebuje.
 
-| Háček                                 | Kdy                                                                                                                                                       | Kdo ho má dnes                                                           |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `messages`                            | Zpráva klienta, na kterou funkce odpovídá sama. Prošla limitem a Zodem a její postava stojí ve světě.                                                     | bar, world, worn                                                         |
-| `subscribe()`                         | Jednou při vzniku místnosti, po jejích vlastních odběrech: záznam hráče i moba ve Schema už existuje.                                                     | všichni                                                                  |
-| `idle(postava)`                       | Při vstupu, před `load` téže funkce: skončí, až nic pro tu postavu nezapisuje. Místnost ještě nemusí existovat, pak se nečeká.                            | bar                                                                      |
-| `stageJoin(postava, data, přečteno)`  | Před zařazením spawnu, vždy až po odchodu předchozí entity postavy. `data` = co se načetlo při vstupu, `null` = načtení selhalo (nic nepadá).             | world, quests                                                            |
-| `spawned(postava, entita, returning)` | Entita vznikla, `self` ještě neodešlo. `returning` = před chvílí z místnosti odešla (`RecentLeave`).                                                      | world, quests                                                            |
-| `joinState(člen, příčina)`            | Hned po každém `self`: `spawn`, `takeover`, `reconnect`.                                                                                                  | inventory, bar, events, world, quests, hazards, fights, buckles, walkers |
-| `release {on, order?, run}`           | Má skončit, co pro postavu běží (cesta kamenem, rozhovor). Jen pro příčiny v `on`, viz níže.                                                              | world, npc, quests, hazards                                              |
-| `left(postava, entita)`               | `presence.player_left`: entita ještě existuje, poslední snímek postavy ještě nevznikl.                                                                    | quests, worn                                                             |
-| `report(report)`                      | Po `sim.step()`, před projekcí a stavem vlastníka. Tady se odpovídá na odmítnuté příkazy.                                                                 | inventory, events, world, npc, quests, chest, buckles, walkers           |
-| `ownerState(člen)`                    | Po projekci každého kroku pro každou postavu, u které někdo sedí, mezi zprávami vlastníka (za `sit_state`, před `skills`): pošli, co dlužíš, obvykle nic. | bar                                                                      |
-| `afterStep()`                         | Konec kroku, po projekci.                                                                                                                                 | inventory, events, world, quests, fights, answers                        |
-| `autosave()`                          | Pravidelné ukládání, před ukládáním postav. Místo na opakování toho, co selhalo.                                                                          | inventory, bar, world, quests                                            |
-| `closing(důvod)`                      | Zóna se zavírá (`maintenance`, `shutdown`), postavy v ní ještě jsou.                                                                                      | events                                                                   |
-| `settleBeforeSaves()`                 | Zápisy, které musí skončit dřív, než se počká na poslední uložení postav.                                                                                 | quests                                                                   |
-| `settle()`                            | Ostatní zápisy, na které zavření čeká. Volá se až po kroku, ve kterém postavy odešly.                                                                     | inventory, events, world                                                 |
-| `dispose()`                           | Úplný konec: časovače, ukazatele zóny.                                                                                                                    | inventory, events, world, quests, walkers                                |
+| Háček                                 | Kdy                                                                                                                                                       | Kdo ho má dnes                                                                  |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `messages`                            | Zpráva klienta, na kterou funkce odpovídá sama. Prošla limitem a Zodem a její postava stojí ve světě.                                                     | bar, world, worn, party                                                         |
+| `subscribe()`                         | Jednou při vzniku místnosti, po jejích vlastních odběrech: záznam hráče i moba ve Schema už existuje.                                                     | všichni                                                                         |
+| `idle(postava)`                       | Při vstupu, před `load` téže funkce: skončí, až nic pro tu postavu nezapisuje. Místnost ještě nemusí existovat, pak se nečeká.                            | bar                                                                             |
+| `stageJoin(postava, data, přečteno)`  | Před zařazením spawnu, vždy až po odchodu předchozí entity postavy. `data` = co se načetlo při vstupu, `null` = načtení selhalo (nic nepadá).             | world, quests                                                                   |
+| `spawned(postava, entita, returning)` | Entita vznikla, `self` ještě neodešlo. `returning` = před chvílí z místnosti odešla (`RecentLeave`).                                                      | world, quests                                                                   |
+| `joinState(člen, příčina)`            | Hned po každém `self`: `spawn`, `takeover`, `reconnect`.                                                                                                  | inventory, bar, events, world, quests, hazards, fights, buckles, walkers, party |
+| `release {on, order?, run}`           | Má skončit, co pro postavu běží (cesta kamenem, rozhovor). Jen pro příčiny v `on`, viz níže.                                                              | world, npc, quests, hazards, party                                              |
+| `left(postava, entita)`               | `presence.player_left`: entita ještě existuje, poslední snímek postavy ještě nevznikl.                                                                    | quests, worn, party                                                             |
+| `report(report)`                      | Po `sim.step()`, před projekcí a stavem vlastníka. Tady se odpovídá na odmítnuté příkazy.                                                                 | inventory, events, world, npc, quests, chest, buckles, walkers, party           |
+| `ownerState(člen)`                    | Po projekci každého kroku pro každou postavu, u které někdo sedí, mezi zprávami vlastníka (za `sit_state`, před `skills`): pošli, co dlužíš, obvykle nic. | bar                                                                             |
+| `afterStep()`                         | Konec kroku, po projekci.                                                                                                                                 | inventory, events, world, quests, fights, answers, party                        |
+| `autosave()`                          | Pravidelné ukládání, před ukládáním postav. Místo na opakování toho, co selhalo.                                                                          | inventory, bar, world, quests                                                   |
+| `closing(důvod)`                      | Zóna se zavírá (`maintenance`, `shutdown`), postavy v ní ještě jsou.                                                                                      | events                                                                          |
+| `settleBeforeSaves()`                 | Zápisy, které musí skončit dřív, než se počká na poslední uložení postav.                                                                                 | quests                                                                          |
+| `settle()`                            | Ostatní zápisy, na které zavření čeká. Volá se až po kroku, ve kterém postavy odešly.                                                                     | inventory, events, world                                                        |
+| `dispose()`                           | Úplný konec: časovače, ukazatele zóny.                                                                                                                    | inventory, events, world, quests, walkers, party                                |
 
 **Údržba i vypnutí čekají na jeden seznam zápisů** (`ZoneRoom.writesSettled`): `settleBeforeSaves` a po nich uložení postav, `settle`
 všech funkcí a audit super režimu, společně nejvýš `MAINTENANCE_DRAIN_TIMEOUT_S`. Vypnutí navíc vyprázdní inventář ještě
@@ -111,6 +111,8 @@ všech funkcí a audit super režimu, společně nejvýš `MAINTENANCE_DRAIN_TIM
 | `linger`    | hráč odešel v boji, postava ve světě zůstává            | ano     | ano   | ano | ano    | ano        |
 | `drain`     | údržba zavírá zónu                                      | –       | ano   | ano | ano    | ano        |
 
+`party` poslouchá všech pět příčin, ale nic neruší: jen si podle nich pamatuje, co má kamarádům ukázat (vypadlé spojení, útěk z boje).
+
 **Vždy vyjmenuj příčiny.** „Na všechno kromě“ by při dvouvteřinovém výpadku sítě zrušilo cestování. Při převzetí a návratu běží
 `release` před `joinState`. Kdo ještě nemá entitu, nemá co rušit: hostitel volání vynechá. Obyčejný odchod `release` nevolá,
 entita zmizí a zbytek patří do `left`.
@@ -122,19 +124,21 @@ entita zmizí a zbytek patří do `left`.
 - `sendToEntity(entita, typ, zpráva)` → `false`, když teď nikdo neposlouchá (i při čekání na obnovení spojení). Důležitou zprávu si
   pak nech na další `joinState`.
 - `broadcast` všem v místnosti, `pushCombatEvent` do `combat_events` tohoto kroku.
+- Člen (`Member`) nese `social {blocks, mute}`: koho účet zablokoval a jestli smí psát. Ptej se pokaždé znovu (`played()`), blokace i umlčení přijdou kdykoli.
 - `characterIdOf(entita)` i pro postavu v bojovém setrvání, `played()` jen postavy, u kterých někdo sedí, `isBotCharacter`.
 - `ownerOf(entita)` **jen pro inventář**: vrátí i klienta, který vypadl. Ostatní používají `sendToEntity`.
 - `setInterval` na hodinách místnosti, `isClosed()` = zóna nepřijímá nebo končí.
 - `provide(token, služba)` a `use(token)`, obojí při vzniku funkce. Kdo službu používá, má jejího vlastníka v `after`.
 
-| Token             | Poskytuje | K čemu                                                                                                                                                                         |
-| ----------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GUEST_DOOR`      | místnost  | v `STORES`: hraje účet jako host? (`isGuest`, [guests.md](guests.md)); dnes se ptá `inventory`                                                                                 |
-| `INVENTORY`       | inventory | řada transakcí postavy (`runExclusive`, `isBusy`, `idle`, `drain`), předměty z `/gm give`                                                                                      |
-| `EVENTS_RUNNER`   | events    | invaze, řetězy událostí a násobek XP z chatu a panelu správy                                                                                                                   |
-| `PROGRESS_SAVES`  | místnost  | značky XP a uložení postavy po odevzdání (ADR 0051); jiná cesta zaplatí XP podruhé. R3: značka je i odpověď s hodností (`setAnswer`), jde do téhož zápisu jako body dovedností |
-| `STORES`          | místnost  | úložiště: `get(QUEST_STORE)` atd. (chybějící = chyba), `find(…)` vrátí `null`; patří do `stores`                                                                               |
-| `EVENTS_SETTINGS` | místnost  | `EVENTS_POLL_INTERVAL_S`, `EVENTS_SCHEDULE_ENABLED`                                                                                                                            |
+| Token                 | Poskytuje | K čemu                                                                                                                                                                         |
+| --------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GUEST_DOOR`          | místnost  | v `STORES`: hraje účet jako host? (`isGuest`, [guests.md](guests.md)); ptá se `inventory` a `party`                                                                            |
+| `INVENTORY`           | inventory | řada transakcí postavy (`runExclusive`, `isBusy`, `idle`, `drain`), předměty z `/gm give`                                                                                      |
+| `EVENTS_RUNNER`       | events    | invaze, řetězy událostí a násobek XP z chatu a panelu správy                                                                                                                   |
+| `PROGRESS_SAVES`      | místnost  | značky XP a uložení postavy po odevzdání (ADR 0051); jiná cesta zaplatí XP podruhé. R3: značka je i odpověď s hodností (`setAnswer`), jde do téhož zápisu jako body dovedností |
+| `STORES`              | místnost  | úložiště: `get(QUEST_STORE)` atd. (chybějící = chyba), `find(…)` vrátí `null`; patří do `stores`                                                                               |
+| `CONNECTION_SETTINGS` | místnost  | `RECONNECT_WINDOW_S` v milisekundách: jak dlouho se vypadlé spojení smí vrátit (`party`)                                                                                       |
+| `EVENTS_SETTINGS`     | místnost  | `EVENTS_POLL_INTERVAL_S`, `EVENTS_SCHEDULE_ENABLED`                                                                                                                            |
 
 ## Chyby
 

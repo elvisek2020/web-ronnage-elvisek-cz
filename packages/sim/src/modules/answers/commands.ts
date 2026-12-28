@@ -92,8 +92,8 @@ export const chooseCommand: CommandHandler<AnswerChoosePayload> = {
 };
 
 /**
- * `branch_learn {rank}` in an open talk with whoever teaches it (`npc.answers`): the next button of the own answer, whose price the player has seen. Points
- * and rank change in one step.
+ * `branch_learn {rank}` in an open talk with whoever teaches it (`npc.answers`): the next button of the own answer, behind the buttons the next rule (P6, only
+ * as far as `open_ranks`, and from its level on), whose price the player has seen. Points and rank change in one step.
  */
 export const learnCommand: CommandHandler<AnswerLearnPayload> = {
   type: ANSWERS_COMMANDS.learn,
@@ -109,6 +109,9 @@ export const learnCommand: CommandHandler<AnswerLearnPayload> = {
     const { classId } = world.require(actor, Player);
     const next = nextRankOf(content.branches, classId, { answer, rank });
     if (next?.rank !== parsed.data.rank) return reject(ANSWERS_ERRORS.not_next);
+    if ((world.get(actor, Level)?.level ?? 1) < (next.level ?? 0)) {
+      return reject(ANSWERS_ERRORS.level);
+    }
     if ((progressOf(world, content, actor)?.sp ?? 0) < next.sp) {
       return reject(ANSWERS_ERRORS.no_sp);
     }

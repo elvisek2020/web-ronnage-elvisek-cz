@@ -126,6 +126,7 @@ describe('the story from the first to the last quest', () => {
       ).toEqual([]);
       expect(wanted.length).toBeGreaterThanOrEqual(62);
     },
-    300_000,
+    // Two to four minutes alone, seven and more on a server that runs four such checks at once; `MAX_TICKS` ends a walk that goes nowhere.
+    1_200_000,
   );
 });

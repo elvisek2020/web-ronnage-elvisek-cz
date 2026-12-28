@@ -302,6 +302,19 @@ export const BOT_SERVER_MESSAGES = {
   finds: 'ignored',
   find_found: 'ignored',
   lamps: 'ignored', // P3: no lamp for them
+  // D1: no bot goes with anybody
+  party_state: 'ignored',
+  party_invited: 'ignored',
+  party_list: 'ignored',
+  party_called: 'ignored',
+  party_loot: 'ignored',
+  party_rejected: 'ignored',
+  // D2: nobody goes with a bot
+  companion_state: 'ignored',
+  companion_body: 'ignored',
+  companion_brought: 'ignored',
+  companion_pebble: 'ignored',
+  companion_rejected: 'ignored',
 } as const satisfies Record<ServerMessageType, 'handled' | 'ignored'>;
 
 /** Server messages a bot does not use; registered as no-ops so the SDK does not warn. */

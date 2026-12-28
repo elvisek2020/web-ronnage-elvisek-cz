@@ -57,6 +57,17 @@ function hasWoundedFoe({ world, clock, content }: FightContext, entity: EntityId
   });
 }
 
+/** P6: did the player exchange blows with `foe` within `balance.regen.out_of_combat_s`? Also of one that has just fallen. */
+export const hasFought = (
+  { world, clock, content }: FightContext,
+  player: EntityId,
+  foe: EntityId,
+): boolean =>
+  (world.get(player, Foes)?.list ?? []).some(
+    ({ entity, atMs }) =>
+      entity === foe && clock.nowMs - atMs < content.balance.regen.out_of_combat_s * 1000,
+  );
+
 /** True while something attacks the entity or it attacks something, by blows, casts or poison (any side, any distance). */
 export function isFoughtOver(world: World, entity: EntityId): boolean {
   return (sources.get(world) ?? []).some((goesOn) => goesOn(world, entity));

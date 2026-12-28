@@ -26,6 +26,7 @@
  */
 import type { AccountSettings } from '../../account-settings/contracts';
 import type { GameAudio } from '../../audio/types';
+import { hasCompanion } from '../../companions/companion-guide';
 import type { Translate } from '../../i18n/translator';
 import type { AudioChannel, ClientSettings, QualityPreset } from '../../settings/settings-schema';
 import type { SettingsStore } from '../../settings/settings-store';
@@ -219,6 +220,18 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
   passing.input.addEventListener('change', () =>
     update((s) => withInterfaceToggle(s, 'passingWords', passing.input.checked)),
   );
+  // D2: only once somebody has him; whoever has never met him would not know who that is.
+  const companion = createSwitchRow(t('ui.settings.companion'));
+  const companionHint = el('p', {
+    className: 'settings__hint settings__hint--toggle',
+    text: t('ui.settings.companion_hint'),
+    attrs: { id: `${id}-companion-hint` },
+  });
+  companion.input.setAttribute('aria-describedby', companionHint.id);
+  companion.input.addEventListener('change', () =>
+    update((s) => withInterfaceToggle(s, 'companionWords', companion.input.checked)),
+  );
+  const companionRow = hasCompanion() ? [companion.element, companionHint] : [];
   const audioSection = el(
     'fieldset',
     { className: 'settings__section' },
@@ -229,7 +242,12 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
       settingsCard(t('ui.settings_panel.sound_state'), [
         el('div', { className: 'settings__sound' }, sound.element, soundText),
       ]),
-      settingsCard(t('ui.settings_panel.mixer'), [...mixer, passing.element, passingHint]),
+      settingsCard(t('ui.settings_panel.mixer'), [
+        ...mixer,
+        passing.element,
+        passingHint,
+        ...companionRow,
+      ]),
     ),
   );
 
@@ -592,6 +610,7 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
       view.row.classList.toggle('settings__row--dimmed', row.dimmed);
     }
     passing.input.checked = settings.interface.passingWords;
+    companion.input.checked = settings.interface.companionWords;
     for (const option of model.quality) {
       const radio = radios.get(option.preset);
       if (radio) radio.checked = option.checked;

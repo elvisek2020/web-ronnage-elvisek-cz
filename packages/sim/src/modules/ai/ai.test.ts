@@ -24,6 +24,7 @@ import { branchesModule } from '../branches';
 import { AutoAttack as AutoAttackOf, COMBAT_COMMANDS, combatModule } from '../combat';
 import { LOCOMOTION_COMMANDS, locomotionModule, runStateOf } from '../locomotion';
 import { Immobile, MovePath, MOVEMENT_COMMANDS, movementModule } from '../movement';
+import { partyModule } from '../party';
 import { findPlayerEntity, PRESENCE_COMMANDS, presenceModule } from '../presence';
 import { Position, spatialModule } from '../spatial';
 import { applyEffect, effectsModule, effectsOf } from '../effects';
@@ -48,6 +49,7 @@ const MODULES = [
   // M7: ai depends on effects and skills (skills needs progression).
   effectsModule,
   progressionModule,
+  partyModule, // D1: progression asks it
   branchesModule,
   skillsModule,
   gmModule,

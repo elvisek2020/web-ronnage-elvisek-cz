@@ -75,6 +75,7 @@ durationMs`, u dot/hot `nextTickMs = now + intervalMs` a `ticksLeft = ticks`; v 
 | --------------------- | -------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------- |
 | `effects.applied`     | `{entity, source, skillId, key, kind, expiresAtMs, refreshed}` | `applyEffect` (před přepočtem)        | `ai` (oslabení zapojí tvora), `rest` (vstání), server |
 | `effects.removed`     | `{entity, skillId, key, kind, reason}`                         | vypršení, smrt, strop, `remove/clear` | server (`effects`)                                    |
+| `effects.bearer_fell` | `{entity, source, skillId, index}`                             | smrt nositele účinku s `passes` (P6)  | `skills`                                              |
 | `effects.ticked`      | `{entity, source, skillId, key, kind, amount, killed}`         | `effects.update`                      | server (`combat_events` s `periodic`)                 |
 
 Dot: `effects.ticked` **před** `applyDamage` (zdroj = sesilatel, pokud ještě existuje, jinak
@@ -113,6 +114,14 @@ tick).
 s `on_end`) = `effects.bearer_down {entity, source, skillId, index, how died|staggered}`, když nositel padne nebo ho někdo ochromí, jednou za každé nasazení a před `effects.removed`.
 Co se pak stane, ví [`skills`](skills.md).
 
+**D2:** `EffectSpec.untold` = o tomhle účinku nemluví žádná zpráva `effects` (`skill-messages.ts`); kdo ho dal, řekne to sám tomu, koho se týká. Má ho jen kamínek [společníka](companions.md): na tvora se smí dívat i jiný hráč a ten se o společníkovi nesmí dozvědět.
+`EffectSpec.halts` = zastavení, které **není ochromení**: tvor stojí, nebije a nezačne dovednost, ale `isStaggered` je `false` (neotevře `only_if.or_staggered`), `tells` mlčí a `StaggerGuard` se nezapíše, takže skutečné ochromení může přijít hned. Kdo se ptá, jestli někdo
+vůbec může jednat (`ai`, `useSkill`, kamínek), ptá se `isStopped`; kdo se ptá, jestli ochromení něco otevírá, `isStaggered`.
+
 **R2.2:** posílení i hojení s `area` nasadí `skills` každému zvlášť (`applyEffect` na postavu); klíč `dovednost#pořadí` zůstává, takže dva stejné sliby od dvou lidí se obnoví, nesčítají.
 
-Testy: `skills/fights.test.ts`, `skills/late-skills.test.ts`.
+**P6** (nasazuje je jen `skills/deeper.ts` tomu, kdo má pravidlo): `EffectSpec.passes` = `effects.bearer_fell {entity, source, skillId, index}`, když nositel **zemře**; na rozdíl od `tells` ho ochromení nespotřebuje. `swallows {by, untilMs}` = posílení, které vezme první zásah auto-útokem: kdo to slíbil a do kdy. Totéž posílení od někoho, kdo nic neslibuje, slib nechá, jaký byl;
+`spendSwallow(world, entity, key)` tu vlastnost sundá a zbytek posílení nechá. `swift` = další sesílání dopadne hned. `renewEffect(ctx, entity, key, untilMs)` prodlouží běžící posílení nebo oslabení (nikdy nezkrátí): `appliedAtMs` zůstane, takže se dá počítat od stisku,
+a přijde `effects.applied {refreshed: true}`.
+
+Testy: `skills/fights.test.ts`, `skills/late-skills.test.ts`, `skills/deeper.test.ts`.

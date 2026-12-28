@@ -63,6 +63,8 @@ palettes:
   # R3: the own second shadow: dark, and turquoise like the stones that ask, only along its outline.
   second_shadow: { light: '#b8fff4', deep: '#25c9b8', matter: '#0b1418' }
   claw: { light: '#ffe9da', deep: '#f0573a', matter: '#6e4a3c' }
+  # P6: a wound that goes on from the fallen one.
+  wound: { light: '#ffc4bb', deep: '#d0101c', matter: '#5c2b28' }
   beacon: { light: '#fff6cf', deep: '#ffba38', matter: '#8f7a50' }
   ash: { light: '#ffd09a', deep: '#e2451a', matter: '#3b3431' }
   soul: { light: '#eafcff', deep: '#6fb4c4', matter: '#6b645a' }
@@ -592,6 +594,44 @@ looks:
       - { as: motes, draw: glint, count: 2, size_m: [2, 0.7], life_s: [0.16, 0.24], solid: 0.3 }
       - { as: motes, draw: spark, tint: deep, count: 26, spread_m: [0, 0.2], speed_mps: [2.6, 6.6], up_mps: [0.8, 4.6], gravity: 8, drag: 1.8, size_m: [0.08, 0.02], life_s: [0.3, 0.7], strength: 2, solid: 0.6 }
       - { as: light, intensity: 14, height_m: 2, life_s: 0.35 }
+  # --- the rules behind the buttons of the branches (P6) ---------------------------------------------------
+  # Krvavá stopa: from the fallen one to the next, low and quick.
+  wound_streak:
+    palette: wound
+    layers:
+      - { as: ribbon, draw: bolt, tint: deep, width_m: 0.55, height_m: 0.35, out_s: 0.6, strength: 1.1, solid: 0.9 }
+      - { as: ribbon, draw: bolt, tint: light, width_m: 0.08, height_m: 0.35, out_s: 0.3, strength: 0.9, solid: 0.5 }
+  # Cestou zpátky: a plate of light on the way, twice.
+  shield_hop:
+    palette: guard
+    layers:
+      - { as: ribbon, draw: bolt, width_m: 0.5, height_m: 0.25, out_s: 0.2, strength: 0.9, solid: 0.45 }
+      - { as: motes, draw: glint, count: 1, from: body, size_m: [0.9, 0.4], life_s: [0.16, 0.2], solid: 0.3 }
+  # Rovnou sem: heels through the dust, towards her.
+  dragged:
+    palette: earth
+    layers:
+      - { as: motes, draw: smoke, tint: matter, count: 16, from: ground, way: along, spread_m: [0.2, 5], aside_m: 0.35, along_mps: 14, up_mps: [0.2, 0.7], drag: 2, size_m: [0.45, 1.4], life_s: [0.6, 1], strength: 0.95, solid: 0.75 }
+      - { as: motes, draw: chip, tint: matter, count: 7, from: ground, way: along, spread_m: [0.2, 5], aside_m: 0.4, along_mps: 14, up_mps: [1.2, 2.6], gravity: 12, size_m: [0.08, 0.06], life_s: [0.4, 0.7], solid: 1, rich: true }
+  # Světlo na cestu: whoever is lit carries a small ring under his feet, and the shell closes with every strike.
+  lit_ring:
+    palette: lantern
+    layers:
+      - { as: mark, draw: runes, tint: deep, radius_m: 0.95, hold: true, write_s: 0.3, out_s: 0.5, spin_dps: 14, strength: 0.75, solid: 0.45 }
+      - { as: mark, draw: flash, radius_m: 1.15, hold: true, write_s: 0, out_s: 0.5, strength: 0.28, solid: 0.12 }
+      - { as: motes, draw: shell, tint: deep, count: 1, size_m: [1.05, 1.2], life_s: [0.8, 0.8], every_s: 2, strength: 0.6, solid: 0.18, follow: true }
+  # Oslnění: the light breaks, one white flash in the eyes of whoever broke it.
+  light_breaks:
+    palette: lantern
+    layers:
+      - { as: motes, draw: glint, count: 1, size_m: [2.6, 0.9], life_s: [0.2, 0.22], strength: 1.5, solid: 0.35 }
+      - { as: motes, draw: shell, count: 1, size_m: [1.15, 1.7], life_s: [0.26, 0.26], strength: 1.4, solid: 0.35 }
+      - { as: light, tint: light, intensity: 10, height_m: 1.3, life_s: 0.3 }
+  # Jedním tahem: one rune waits at the hand until the next cast takes it.
+  swift_sign:
+    palette: volt
+    layers:
+      - { as: motes, draw: rune, tint: deep, count: 1, from: head, spread_m: [0.4, 0.45], up_mps: [0, 0.05], swirl_dps: 200, size_m: [0.17, 0.15], life_s: [1, 1.1], every_s: 0.45, strength: 1.2, solid: 0.6, follow: true }
   # The own second shadow (R3): dark smoke and turquoise threads, no fire anywhere.
   shade_gather:
     palette: second_shadow
@@ -734,6 +774,17 @@ looks:
     layers:
       - { as: motes, draw: glint, count: 1, size_m: [1.1, 0.5], life_s: [0.16, 0.2], solid: 0.25 }
       - { as: motes, draw: spark, tint: deep, count: 12, spread_m: [0, 0.2], speed_mps: [1.4, 3], up_mps: [1, 3], gravity: 6, size_m: [0.07, 0.02], life_s: [0.35, 0.6], strength: 1.7, solid: 0.6 }
+
+  # D2: the pebble of the companion: no light, a small stone in a low arc and a pinch of dust.
+  pebble_fly:
+    palette: stone
+    layers:
+      - { as: ribbon, draw: bolt, tint: matter, width_m: 0.14, height_m: 0.9, out_s: 0.1, strength: 1, solid: 1 }
+  pebble_hit:
+    palette: stone
+    layers:
+      - { as: motes, draw: chip, tint: matter, count: 3, spread_m: [0, 0.1], speed_mps: [0.8, 1.8], up_mps: [1.4, 2.6], gravity: 12, size_m: [0.1, 0.07], life_s: [0.4, 0.6], solid: 1 }
+      - { as: motes, draw: smoke, tint: matter, count: 2, spread_m: [0, 0.15], up_mps: [0.2, 0.5], size_m: [0.14, 0.4], life_s: [0.3, 0.5], strength: 0.8, solid: 0.6 }
 
   # --- the last skills of both classes (R2.2) ----------------------------------------------------------
   # He runs 18 metres a second: dust behind the heels, a streak before him, then the whole weight.
@@ -1300,18 +1351,26 @@ skills:
   skill.shadow_arm: { cast: shade_gather, land: shade_arm, hit: struck_shade }
   skill.shadow_night: { cast: shade_inhale, land: shade_night, hit: struck_shade }
   skill.shadow_call: { cast: shade_drinks, heal: shade_fed }
+  # P6: `hop`, `tick`, `land` of these and `aura` of Druhý zápis belong to the rules behind the buttons and play only with them (`answers/rule-signs.ts`).
   # R3: the forms of the branches; those without a look of their own keep the one of the button they took.
   skill.brace: { gain: brace_gain, aura: brace_aura }
-  skill.come_here: { gain: battle_cry }
+  skill.come_here: { gain: battle_cry, land: dragged }
   skill.give_back: { release: sweep_swing, hit: sweep_hit }
-  skill.open_wound: { release: low_swing, hit: hamstring_hit }
-  skill.thrown_shield: { release: slam_swing, hit: slam_hit, aura: dazed }
+  skill.open_wound: { release: low_swing, hit: hamstring_hit, hop: wound_streak }
+  skill.thrown_shield: { release: slam_swing, hit: slam_hit, hop: shield_hop, aura: dazed }
   skill.all_in: { gain: all_in_gain, aura: all_in_aura }
-  skill.light_circle: { cast: lamp_cast, heal: lamp_touch }
+  skill.light_circle: { cast: lamp_cast, heal: lamp_touch, tick: lit_ring }
   skill.ward_all: { gain: ward, aura: ward_aura }
-  skill.lend_light: { gain: lamp_lent, aura: lamp_lent_aura }
-  skill.lightning: { cast: lightning_cast, fly: lightning_call, hit: lightning_hit }
-  skill.write_again: { gain: ward }
+  skill.lend_light: { gain: lamp_lent, aura: lamp_lent_aura, land: light_breaks }
+  skill.lightning:
+    {
+      cast: lightning_cast,
+      fly: lightning_call,
+      hit: lightning_hit,
+      hop: chain_hop,
+      tick: chain_hit,
+    }
+  skill.write_again: { gain: ward, aura: swift_sign }
 
 moments:
   strike: strike
@@ -1351,3 +1410,5 @@ moments:
   flame_rise: flame_rise
   flame_phase: flame_phase
   flame_out: flame_out
+# D2: what the companion throws.
+pebble: { fly: pebble_fly, hit: pebble_hit }

@@ -21,7 +21,7 @@
  *   every autosave until stored;
  * - P1: a find of the ebb goes the same way, but its owner hears of it (`find_found`) only once it is stored, however late; `finds` (what he
  *   has, where today's lies) follows every `discoveries`, every find and the change of the day;
- * - forwards `travel.started` / `travel.ended` as `travel_state`, counts respawn points, and queues
+ * - forwards `travel.started` / `travel.ended` as `travel_state` (D1b: also of „Sejít se“, `meet`), counts respawn points, and queues
  *   `travel.cancel` for takeover, combat-logout linger and maintenance drain;
  * - after each step updates the dormant mob gauge and the A* window histogram.
  *
@@ -485,7 +485,7 @@ export class ZoneWorld {
   /** `ended` = the channel that is just over. */
   private travelState(
     entity: EntityId,
-    ended?: { reason: TravelEndReason; portal?: true },
+    ended?: { reason: TravelEndReason; portal?: true; meet?: true },
   ): TravelStateMessage {
     const state = travelStateOf(this.deps.sim.world, entity, this.deps.sim.clock.nowMs);
     const message: TravelStateMessage = {
@@ -495,6 +495,7 @@ export class ZoneWorld {
       cooldownMs: state.cooldownMs,
     };
     if (state.portal ?? ended?.portal) message.portal = true;
+    if (state.meet ?? ended?.meet) message.meet = true; // D1b
     if (ended) message.reason = ended.reason;
     return message;
   }
@@ -586,11 +587,12 @@ export class ZoneWorld {
   }
 
   private onTravelEnded(event: SimEvents['travel.ended']): void {
-    const { entity, to, portal } = event;
+    const { entity, meet, to, portal } = event;
     const { world, encounters } = this.deps.metrics;
     const result = event.reason === 'arrived' ? 'arrived' : 'interrupted';
     if (portal) encounters.portals.inc({ portal: to, result });
-    else world.waystoneTravels.inc({ result });
+    // D1b: „Sejít se“ is counted by the feature `party`.
+    else if (!meet) world.waystoneTravels.inc({ result });
     this.host.sendToEntity(entity, 'travel_state', this.travelState(entity, event));
   }
 

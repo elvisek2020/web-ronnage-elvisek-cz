@@ -250,6 +250,22 @@ describe('R3: a button that an answer changed', () => {
     expect(bar('skill.iron_skin')).not.toHaveProperty('formId');
   });
 
+  it('P6: the rule behind the button is two lines of the tooltip, over the hints, and only of a changed button', () => {
+    const rule = {
+      ...{ name_key: 'rule.name', desc_key: 'rule.desc' },
+      rule: { kind: 'stays_lit', within_m: 30 } as const,
+    };
+    const model = bar('skill.brace', {
+      deeperOf: (form) => (form === 'skill.brace' ? rule : null),
+    });
+    const lines = slotTooltipText(model, catalog, (key) => key).split('\n');
+    const at = lines.indexOf('rule.name: rule.desc');
+    expect(lines[at + 1]).toBe('ui.answers.rule_stays_lit');
+    expect(lines.indexOf('ui.branch.instead_of')).toBeGreaterThan(at + 1);
+    expect(bar('skill.iron_skin', { deeperOf: () => rule })).not.toHaveProperty('rule');
+    expect(bar('skill.brace', { deeperOf: () => null })).not.toHaveProperty('rule');
+  });
+
   it('asks the form for its enemy and its mana, and the place whether it is known', () => {
     expect(bar('skill.wound', { attackable: false }).disabled).toBe(true);
     expect(bar('skill.wound', { mp: 20 }).noMana).toBe(true);

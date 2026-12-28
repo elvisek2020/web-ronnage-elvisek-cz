@@ -2,7 +2,7 @@
  * M4.20 (docs/modules/client-host.md): the numbers below zero. Entities of the server are positive; whatever the client
  * draws itself and a click, a hover or the layout of the plates has to name takes its id from a range of its own here.
  * An id has one owner (`golden-pick-ids.test.ts`) and never goes to the server.
- * Free: -923 … -926 (four fights of R2.4 and R3, too few since P3) and -947 … -995.
+ * Free: -923 … -926 (four fights of R2.4 and R3, too few since P3) and -949 … -995.
  */
 export interface PickIds {
   /** Id of the thing at `index` (from 0). */
@@ -48,6 +48,8 @@ export const PICK_IDS = {
   lamp: range(-937, 8),
   /** P3: the plates over them; only laid out. */
   lampPlate: range(-945, 2),
+  /** D2: the plate over the own companion; only laid out: he takes no click (one of two so far). */
+  companionPlate: range(-947, 2),
   /** P1: what the ebb left for the own character (0) and the shelf in Brodec (1). */
   find: range(-996, 2),
   /** P1: the plates over them; only laid out. */

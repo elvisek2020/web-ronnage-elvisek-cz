@@ -210,6 +210,11 @@ export const QuestSchema = z
         or_level: PositiveInt.optional(),
       })
       .optional(),
+    /**
+     * Who takes the quest knows this waystone from then on, as if he had stood at it: the giver shows the way (the port of Kotvín). It stays known
+     * when the quest is abandoned.
+     */
+    teaches: PartId.optional(),
     /** In this order; the objectives of one stage in any order. */
     stages: z.array(QuestStageSchema).min(1).max(QUEST_CONTENT_LIMITS.maxStages),
     rewards: QuestRewardsSchema,

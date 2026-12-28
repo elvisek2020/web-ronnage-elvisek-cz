@@ -8,7 +8,7 @@ import { contractsOfDay, isReady, requirementsMet, rewardChoice } from '@ronnage
 import { z } from 'zod';
 import type { CommandHandler, CommandResult, EntityId, SimContext } from '../../core';
 import { stopAutoAttack } from '../combat';
-import { areFindsKnown } from '../discovery';
+import { areFindsKnown, learnWaystone } from '../discovery';
 import { eventObjectFor, isEventObject } from '../events';
 import { bagCountOf } from '../inventory';
 import { isLamp } from '../lamps';
@@ -126,6 +126,7 @@ export const acceptCommand: CommandHandler<QuestAcceptPayload> = {
     const period = isContract ? who.day : '';
     writeProgress(world, entity, questId, { stage: 0, counts: {}, points: {}, period });
     bus.emit('quests.accepted', { entity, questId, period });
+    if (quest?.teaches !== undefined) learnWaystone(ctx, entity, quest.teaches);
     settle(ctx, entity, questId);
     return OK;
   },

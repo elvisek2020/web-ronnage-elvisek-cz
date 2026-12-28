@@ -18,6 +18,7 @@ import type { EntityId, Simulation, TickReport } from '@ronnage/sim';
 import type { CharacterRecord } from '../../characters/types';
 import { type Logger, loggableError } from '../../logger';
 import type { ServerMetrics } from '../../metrics';
+import type { ActiveMute } from '../../moderation/types';
 import type { ZoneState } from '../zone-state';
 import type { ServiceToken, StoreMap, TokenMap } from './tokens';
 
@@ -34,6 +35,14 @@ export interface FeatureClient {
   send<K extends keyof ServerMessages>(type: K, message: ServerMessages[K]): void;
 }
 
+/** Whom the account does not want to hear of, and whether it may speak (`SocialState` of zone-social.ts). */
+export interface MemberTies {
+  /** Blocked ACCOUNT ids. */
+  readonly blocks: ReadonlySet<string>;
+  /** `muteActive` of the chat says whether it still counts. */
+  readonly mute: ActiveMute | null;
+}
+
 /** A spawned character as a feature sees it. */
 export interface Member {
   readonly accountId: string;
@@ -42,6 +51,8 @@ export interface Member {
   /** A bot of the server (ADR 0064). */
   readonly bot: boolean;
   readonly client: FeatureClient;
+  /** D1: what the chat knows about the account now. Ask it each time, never keep it: a block or a mute may come at any moment. */
+  readonly social: MemberTies;
 }
 
 /** What the room gives to every feature: free functions, an adapter may take them as they are. */

@@ -109,6 +109,9 @@
  * field `answer` of the player state: additive.
  * V3 adds C->S `buckle_temper`, S->C `buckles` and `buckle_rejected` (buckles.ts), the reason `temper` of `inventory_delta` and the last field
  * `buckles` of the player state: additive, nothing of it is said while the content keeps buckles asleep.
+ * D1 adds C->S and S->C `party_*` (party.ts) and `travel_state.meet?`: additive, nothing of it is said while the content keeps the bond asleep.
+ * D2 adds C->S `companion` and S->C `companion_state`, `companion_body`, `companion_pebble`, `companion_brought`, `companion_rejected` (companions.ts): additive, nothing of it is
+ * said while the content keeps companions asleep.
  */
 export const PROTOCOL_VERSION = 11;
 

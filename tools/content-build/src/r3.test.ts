@@ -225,6 +225,8 @@ describe('rules of the branches', () => {
     ).toEqual([
       `${at}stay.ranks.1.place: "skill.charge" is none of the first 8 skills of class.warden`,
       `${at}stay.ranks.2.form: "skill.watch_oath" belongs to a class or a creature already`,
+      `${at}stay.deeper.0.rule: makes "skill.give_back" ready, which nobody of this branch has`,
+      `${at}stay.deeper.2.form: the button of this number is "skill.watch_oath", not "skill.give_back"`,
       `${BRANCHES} classes.class.rune_mage.go.ranks: all branches have the same ranks at the same prices`,
       'skills/give_back.yaml id: skill "skill.give_back" is used by no class and no mob',
     ]);
@@ -242,7 +244,51 @@ describe('rules of the branches', () => {
       `${BRANCHES} classes.class.warden.stay.ranks.0.form: makes "skill.hush_rune" ready, which nobody of this branch has`,
       `${BRANCHES} classes.class.warden.stay.ranks.0.form: makes "skill.lightning" ready, which nobody of this branch has`,
       `${BRANCHES} classes.class.warden.stay.ranks.1.form: makes "skill.brace" ready, which nobody of this branch has`,
+      `${BRANCHES} classes.class.warden.stay.deeper.0.form: the button of this number is "skill.write_again", not "skill.brace"`,
       'skills/brace.yaml id: skill "skill.brace" is used by no class and no mob',
+    ]);
+  });
+
+  it('P6: one rule behind each of the three buttons, at the same rising levels and prices', async () => {
+    const stay = `${BRANCHES} classes.class.warden.stay.deeper`;
+    // The first branch says the terms, the three others have others then.
+    const others = ['class.warden.go', 'class.rune_mage.stay', 'class.rune_mage.go'].map(
+      (branch) => `${BRANCHES} classes.${branch}.deeper`,
+    );
+    const terms = 'all branches have the same levels and prices';
+    expect(await issuesOf([BRANCHES, 'level: 22', 'level: 21'])).toEqual([
+      `${stay}.1.level: must be above the level of the rank before it`,
+      ...others.map((at) => `${at}.1: ${terms}`),
+    ]);
+    expect(await issuesOf([BRANCHES, 'level: 23', 'level: 24'])).toEqual([
+      `${stay}.2.level: 24 exceeds balance xp_curve.max_level`,
+      ...others.map((at) => `${at}.2: ${terms}`),
+    ]);
+    // Behind two buttons rank 4 would be the third one, and `open_ranks: 3` would not close it.
+    const third = '        - { place: skill.sweep, form: skill.give_back, sp: 50000 }\n';
+    expect(await issuesOf([BRANCHES, third, ''])).toContain(
+      `${stay}: needs 3 buttons and one rule for each`,
+    );
+  });
+
+  it('P6: a rule has something to work on, and readies only what somebody of the branch has', async () => {
+    const at = `${BRANCHES} classes.class.`;
+    expect(
+      await issuesOf(
+        [BRANCHES, 'skills: [skill.give_back]', 'skills: [skill.give_back, skill.lightning]'],
+        [
+          BRANCHES,
+          '{ kind: turned_pulled, stop_m: 1.5, speed_mps: 14 }',
+          '{ kind: swallows_first }',
+        ],
+        [BRANCHES, 'from: 40,', 'from: 400,'],
+        [BRANCHES, '{ kind: one_rune_is_enough }', '{ kind: stays_lit, within_m: 30 }'],
+      ),
+    ).toEqual([
+      `${at}warden.stay.deeper.0.rule: makes "skill.lightning" ready, which nobody of this branch has`,
+      `${at}warden.stay.deeper.1.rule: "swallows_first" on "skill.come_here" needs a buff with an area`,
+      `${at}warden.stay.deeper.2.rule: "returned_staggers" on "skill.give_back" never gives back 400: \`per_absorbed.cap\` is 160`,
+      `${at}rune_mage.go.deeper.2.rule: "stays_lit" on "skill.all_in" needs a ground with \`friends\``,
     ]);
   });
 

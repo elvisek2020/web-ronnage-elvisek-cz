@@ -32,3 +32,5 @@ export * from './modules/tide'; // P1
 export * from './modules/lamps'; // P3
 export * from './modules/answers';
 export * from './modules/buckles'; // V3
+export * from './modules/party'; // D1
+export * from './modules/companions'; // D2

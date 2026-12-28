@@ -736,8 +736,8 @@ describe('settings that follow the player', () => {
       expect(server.saves.flat()).toEqual([
         expect.objectContaining({
           section: 'view',
-          format: 3,
-          data: { ...data, hideHead: true, passingWords: true },
+          format: 4,
+          data: { ...data, hideHead: true, passingWords: true, companionWords: true },
         }),
       ]);
     });
@@ -756,7 +756,8 @@ describe('settings that follow the player', () => {
       expect(server.saves.flat()).toEqual([
         expect.objectContaining({
           section: 'controls',
-          format: 3,
+          // D1: 4 since the key of „Družina“.
+          format: 4,
           data: { ...data, nextAttacker: false },
         }),
       ]);

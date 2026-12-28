@@ -26,6 +26,7 @@ import { AutoAttack, COMBAT_COMMANDS, combatModule } from '../combat';
 import { effectsModule, effectsOf } from '../effects';
 import { LOCOMOTION_COMMANDS, locomotionModule, runStateOf } from '../locomotion';
 import { MovePath, MOVEMENT_COMMANDS, movementModule } from '../movement';
+import { partyModule } from '../party';
 import { findPlayerEntity, PRESENCE_COMMANDS, presenceModule } from '../presence';
 import { grantXp, progressionModule } from '../progression';
 import { REST_COMMANDS, restModule } from '../rest';
@@ -56,6 +57,7 @@ const MODULES = [
   effectsModule,
   spawnModule,
   progressionModule,
+  partyModule, // D1: progression asks it
   branchesModule,
   skillsModule,
   gmModule,

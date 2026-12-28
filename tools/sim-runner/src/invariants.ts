@@ -1007,7 +1007,13 @@ function staggerBounded(content: ContentBundle): Invariant {
       const held = new Set<EntityId>();
       for (const id of last.keys()) if (!world.exists(id)) last.delete(id);
       for (const entity of world.query(ActiveEffects)) {
-        const stagger = effectsOf(world, entity).find((effect) => effect.stagger === true);
+        const effects = effectsOf(world, entity);
+        const stagger = effects.find((effect) => effect.stagger === true);
+        // D2: a pebble stops like a stagger, but it has no rest and begins none.
+        const stop = stagger ?? effects.find((effect) => effect.halts === true);
+        if (!stop) continue;
+        if (world.has(entity, MovePath)) offenders.push(`#${entity} walks`);
+        if (world.has(entity, Casting)) offenders.push(`#${entity} casts`);
         if (!stagger) continue;
         held.add(entity);
         const before = last.get(entity);
@@ -1016,8 +1022,6 @@ function staggerBounded(content: ContentBundle): Invariant {
           if (restedMs < restMs) offenders.push(`#${entity} again after ${restedMs} ms`);
         }
         last.set(entity, { fromMs: stagger.appliedAtMs, untilMs: stagger.expiresAtMs });
-        if (world.has(entity, MovePath)) offenders.push(`#${entity} walks`);
-        if (world.has(entity, Casting)) offenders.push(`#${entity} casts`);
       }
       for (const event of report.events) {
         if (event.type !== 'combat.attack_resolved' || !held.has(event.payload.src)) continue;

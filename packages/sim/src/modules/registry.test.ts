@@ -16,6 +16,7 @@ describe('GAME_MODULES', () => {
       createModuleRegistry(modules)
         .resolve()
         .map((m) => m.id);
+    // D2 (ADR 0100): companions needs quests (right after answers by id) and party, nobody needs companions.
     for (const order of [GAME_MODULES, [...GAME_MODULES].reverse()]) {
       const resolved = ids(order);
       expect(resolved).toContain('spatial');
@@ -43,6 +44,7 @@ describe('GAME_MODULES', () => {
     // M6.1 (ADR 0051): quests needs npc (right before shop by id).
     // M6.5 (ADR 0083): chest needs npc and inventory (right after npc by id).
     // V3 (ADR 0097): buckles needs npc and inventory (before chest by id).
+    // D1 (ADR 0099): party needs only spatial, presence and vitals (right before spawn by id).
     // R2.1 (ADR 0088): marks needs hazards (right after it by id), skills needs marks.
     // R2.4 (ADR 0090): encounters needs travel (right after it by id), quests needs encounters.
     // R3 (ADR 0093): branches needs only presence (right after aoi by id), skills needs branches.
@@ -65,6 +67,7 @@ describe('GAME_MODULES', () => {
         'gm',
         'hazards',
         'marks',
+        'party',
         'spawn',
         'lamps',
         'progression',
@@ -83,6 +86,7 @@ describe('GAME_MODULES', () => {
         'chest',
         'quests',
         'answers',
+        'companions',
         'shop',
         'tide',
       ]);
@@ -102,11 +106,15 @@ describe('GAME_MODULES', () => {
     );
     expect(byPhaseAndOrder).toEqual([
       ['spawn.respawn', 'pre_update', 0],
+      // D1 (ADR 0099): who is in a bond or in step is settled before anybody fights.
+      ['party.watch', 'pre_update', 5],
       // P3: a lamp that burned out quiets nobody in this tick.
       ['lamps.burn', 'pre_update', 9],
       ['ai.think', 'pre_update', 10],
       // R2.4 (ADR 0090): the creatures of private fights, which have no brain.
       ['encounters.lead', 'pre_update', 12],
+      // D2: he sees the fights of this tick and walks in the same one.
+      ['companions.lead', 'pre_update', 14],
       ['events.run', 'pre_update', 15],
       // P1 (ADR 0095): the water changes the reasons of running before they are applied.
       ['tide.water', 'pre_update', 19],

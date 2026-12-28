@@ -36,6 +36,7 @@ import {
   PATH_SEARCH_SECTION,
   speedFactorOf,
 } from '../movement';
+import { partyModule } from '../party';
 import { findPlayerEntity, PRESENCE_COMMANDS, presenceModule } from '../presence';
 import { InZone, Position, spatialModule } from '../spatial';
 import { effectsModule } from '../effects';
@@ -66,6 +67,7 @@ const MODULES = [
   // M7: ai and locomotion depend on skills (effects, progression).
   effectsModule,
   progressionModule,
+  partyModule, // D1: progression asks it
   branchesModule,
   skillsModule,
   gmModule,

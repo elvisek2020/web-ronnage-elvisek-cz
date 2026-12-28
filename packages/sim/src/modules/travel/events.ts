@@ -12,6 +12,8 @@ declare module '../../core/events' {
       endsAtMs: number;
       /** R2.4: through the portal `to`. */
       portal?: true;
+      /** D1b: to a friend, to the stone `to`; it sets no cooldown of stones. */
+      meet?: true;
     };
     /**
      * M6.2: a channel ended. With `arrived` the jump happened in the same tick (after
@@ -25,6 +27,8 @@ declare module '../../core/events' {
       cooldownUntilMs: number;
       /** R2.4: through the portal `to`; the jump has the reason `jump`, no cooldown is set. */
       portal?: true;
+      /** D1b: to a friend, to the stone `to`; it sets no cooldown of stones. */
+      meet?: true;
     };
     /**
      * M6.2: after `vitals.respawned` the character was moved to a respawn point (nearest to its

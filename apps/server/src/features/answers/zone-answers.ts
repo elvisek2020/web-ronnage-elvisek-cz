@@ -16,6 +16,8 @@ import {
   branchStateOf,
   type EntityId,
   findPlayerEntity,
+  inventoryOf,
+  ownAnswerOf,
   seenAnswerOf,
   type TickReport,
 } from '@ronnage/sim';
@@ -37,6 +39,11 @@ export class ZoneAnswers {
   private readonly staged = new Map<string, StoredAnswer | null>();
   /** Whose candle was taken after they left: a join that read the row before that has the old answer. */
   private readonly paidLate = new Map<string, BranchAnswer>();
+  /**
+   * Whose candle the database said nothing of, with the revision the bag has if it was taken after all. The simulation keeps the same on the body
+   * (`UnheardCandle`), which is gone when they leave.
+   */
+  private readonly unheard = new Map<string, { answer: BranchAnswer; revision: number }>();
   /** Whose buttons changed in this step: told once, before `skills`. True = it happened now, false = only restored. */
   private readonly due = new Map<EntityId, boolean>();
   /** Who answered or learned in this step: saved at its end. */
@@ -56,8 +63,22 @@ export class ZoneAnswers {
       if (cause === 'choose' || cause === 'learn') this.keep(entity);
     });
     sim.bus.on('inventory.committed', ({ mutation: { answer, characterId } }) => {
+      // As in the simulation: whatever goes through after it says that the candle was not taken.
+      this.unheard.delete(characterId);
       if (answer === undefined || findPlayerEntity(sim.world, characterId) !== undefined) return;
       this.paidLate.set(characterId, answer);
+    });
+    sim.bus.on('inventory.mutation_failed', ({ mutation, reason }) => {
+      const { answer, characterId, entity, expectedRevision } = mutation;
+      if (answer === undefined || reason !== 'db_error') return;
+      this.unheard.set(characterId, { answer, revision: expectedRevision + 1 });
+      const now = findPlayerEntity(sim.world, characterId);
+      // Gone and back before the database fell silent.
+      if (now !== undefined && now !== entity) this.settleUnheard(characterId, now, false);
+    });
+    sim.bus.on('inventory.reloaded', ({ entity }) => {
+      const characterId = inventoryOf(sim.world, entity)?.characterId;
+      if (characterId !== undefined) this.settleUnheard(characterId, entity, true);
     });
     // The command was accepted, the candle could not be taken.
     sim.bus.on('answers.failed', ({ entity }) => this.refuse(entity, 'choose', 'db_error'));
@@ -74,6 +95,35 @@ export class ZoneAnswers {
     if (!marks) throw new Error(`answer of entity ${entity} without a binding`);
     marks.setAnswer({ answer, rank });
     this.toSave.add(entity);
+  }
+
+  /** The answer the bag of `entity` says was paid for, though nobody heard of it; it is told once. */
+  private takeUnheard(characterId: string, entity: EntityId): BranchAnswer | undefined {
+    const unheard = this.unheard.get(characterId);
+    if (!unheard) return undefined;
+    if (inventoryOf(this.room.sim.world, entity)?.revision !== unheard.revision) return undefined;
+    this.unheard.delete(characterId);
+    return unheard.answer;
+  }
+
+  /**
+   * Somebody is here whose candle nobody heard of. Whose body never left has the answer already, from the simulation. `isFresh` = the bag was read
+   * just now, after every transaction: whatever it says is the last word. The bag of a join may have been read before.
+   */
+  private settleUnheard(characterId: string, entity: EntityId, isFresh: boolean): void {
+    const { world } = this.room.sim;
+    const answer = this.takeUnheard(characterId, entity);
+    if (isFresh) this.unheard.delete(characterId);
+    if (answer === undefined || ownAnswerOf(world, entity) === answer) return;
+    const { rank = 0 } = branchStateOf(world, entity) ?? {};
+    this.restore(entity, { answer, rank: Math.max(1, rank) });
+  }
+
+  /** What was paid for counts, whatever the character came back with. */
+  private restore(entity: EntityId, now: StoredAnswer): void {
+    this.saves.xpMarksOf(entity)?.setAnswer(now);
+    const payload: BranchRestorePayload = { entity, ...now };
+    this.room.sim.enqueue({ type: BRANCHES_COMMANDS.restore, actor: null, payload });
   }
 
   /** End of the step: never inside an event, others may still have something to add to the same snapshot. */
@@ -98,14 +148,15 @@ export class ZoneAnswers {
   spawned(characterId: string, entity: EntityId): void {
     const staged = this.staged.get(characterId) ?? null;
     this.staged.delete(characterId);
-    const marks = this.saves.xpMarksOf(entity);
-    const stored = marks?.answer ?? staged;
-    const paid = this.paidLate.get(characterId);
+    const stored = this.saves.xpMarksOf(entity)?.answer ?? staged;
+    const paid = this.paidLate.get(characterId) ?? this.takeUnheard(characterId, entity);
     this.paidLate.delete(characterId);
     if (stored === null) return;
-    const now: StoredAnswer = paid === undefined ? stored : { ...stored, answer: paid };
-    if (paid !== undefined) marks?.setAnswer(now);
-    const payload: BranchRestorePayload = { entity, ...now };
+    if (paid !== undefined) {
+      this.restore(entity, { ...stored, answer: paid });
+      return;
+    }
+    const payload: BranchRestorePayload = { entity, ...stored };
     this.room.sim.enqueue({ type: BRANCHES_COMMANDS.restore, actor: null, payload });
   }
 

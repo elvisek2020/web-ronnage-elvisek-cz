@@ -1,6 +1,7 @@
 /**
  * R3 (docs/milestones/R3.md §4, ADR 0093): `content/branches.yaml`. The schema holds one branch; here: every class has both answers with as many
  * ranks at the same prices (fewer only for a class of fewer skills), only buttons of the first page change, and a form is a skill nobody else has. `skills.ts` takes the forms for used.
+ * P6: the ranks behind the buttons, one rule for each button, at the same levels and prices everywhere, and with something to work on (branch-rules.ts).
  */
 import {
   BRANCH_ANSWERS,
@@ -17,6 +18,7 @@ import {
   type QuestsContent,
   type Skill,
 } from '@ronnage/content-schema';
+import { readiedByRule, ruleMisfit } from './branch-rules';
 import type { ContentIssue } from './issues';
 import { issueAt, type Loaded } from './loaded';
 
@@ -119,12 +121,48 @@ export function checkBranches(input: BranchCheckInput): ContentIssue[] {
     .flatMap((answers) => BRANCH_ANSWERS.map((answer) => answers[answer].ranks))
     .sort((a, b) => b.length - a.length);
   const prices = (longest ?? []).map(({ sp }) => sp);
+  // P6: the first branch with deeper ranks says their levels and prices.
+  const deeperTerms = Object.values(classes)
+    .flatMap((answers) => BRANCH_ANSWERS.map((answer) => answers[answer].deeper))
+    .find((deeper) => deeper !== undefined)
+    ?.map((rank) => ({ level: rank.level, sp: rank.sp }));
   for (const [classId, answers] of Object.entries(classes)) {
     const cls = input.classes.get(classId)?.value;
     if (!cls && !invalidIds.has(classId))
       at(['classes', classId], `unknown classes reference "${classId}"`);
     for (const answer of BRANCH_ANSWERS)
       checkBranch({ classId, answer, branch: answers[answer], cls });
+  }
+
+  /** P6: rank n + 3 belongs to the button of rank n. Only behind all three, or `open_ranks: 3` would not close it. */
+  function checkDeeper(
+    { deeper, ranks }: Branch,
+    has: ReadonlySet<string> | undefined,
+    here: (path: PropertyKey[], message: string) => void,
+  ): void {
+    if (!deeper) return;
+    if (ranks.length !== BRANCH_LIMITS.maxButtons || deeper.length !== ranks.length) {
+      here(['deeper'], `needs ${BRANCH_LIMITS.maxButtons} buttons and one rule for each`);
+      return;
+    }
+    const forms = ranks.flatMap((rank) => input.skills.get(rank.form)?.value ?? []);
+    deeper.forEach(({ form, level: from, sp, rule }, i) => {
+      const button = ranks[i]!.form;
+      if (form !== button)
+        here(['deeper', i, 'form'], `the button of this number is "${button}", not "${form}"`);
+      if (from <= (deeper[i - 1]?.level ?? level))
+        here(['deeper', i, 'level'], 'must be above the level of the rank before it');
+      if (input.balance && from > input.balance.xp_curve.max_level)
+        here(['deeper', i, 'level'], `${from} exceeds balance xp_curve.max_level`);
+      if (from !== deeperTerms?.[i]?.level || sp !== deeperTerms[i]?.sp)
+        here(['deeper', i], 'all branches have the same levels and prices');
+      const skill = form === button ? input.skills.get(form)?.value : undefined;
+      const misfit = skill && ruleMisfit(rule, { button: skill, forms });
+      if (misfit) here(['deeper', i, 'rule'], `"${rule.kind}" on "${form}" ${misfit}`);
+      for (const id of readiedByRule(rule))
+        if (has && !has.has(id))
+          here(['deeper', i, 'rule'], `makes "${id}" ready, which nobody of this branch has`);
+    });
   }
 
   function checkBranch(one: {
@@ -145,6 +183,7 @@ export function checkBranches(input: BranchCheckInput): ContentIssue[] {
     if (own.length !== wanted.length || own.some((sp, i) => sp !== wanted[i]))
       here(['ranks'], 'all branches have the same ranks at the same prices');
     const has = new Set<string>([...(cls?.skills ?? []), ...branch.ranks.map(({ form }) => form)]);
+    checkDeeper(branch, cls && has, here);
     branch.ranks.forEach(({ place, form }, i) => {
       if (cls && !firstPage.includes(place))
         here(

@@ -15,6 +15,7 @@ import type { InventorySnapshot } from '@ronnage/shared';
 import type { Command, CommandResult, EmittedEvent, EntityId, Simulation } from '../core';
 import { bucklesModule } from '../modules/buckles';
 import { chestModule } from '../modules/chest';
+import { companionsModule } from '../modules/companions';
 import { inventoryModule } from '../modules/inventory';
 import { Loot, lootModule } from '../modules/loot';
 import { NPC_COMMANDS, npcModule } from '../modules/npc';
@@ -81,6 +82,8 @@ export interface TradeWorldOptions extends TestPeopleOptions {
   accountOf?: (characterId: string) => string;
   /** M6.1: adds the module `quests`. */
   quests?: true;
+  /** D2: adds the module `companions` (with `quests`). */
+  companions?: true;
   /** Last change of the content (M6.1: `withTestQuests`). */
   tweak?: (content: ContentBundle) => ContentBundle;
 }
@@ -167,6 +170,7 @@ export function tradeWorld(options: TradeWorldOptions = {}): TradeWorld {
       ...(options.buckles ? [bucklesModule] : []),
       // R2.3: `quests` stands on `events`.
       ...(options.quests ? [encountersModule, eventsModule, questsModule, answersModule] : []),
+      ...(options.companions ? [companionsModule] : []),
     ],
     seed: options.seed ?? 42,
     content: tradeContent(options),

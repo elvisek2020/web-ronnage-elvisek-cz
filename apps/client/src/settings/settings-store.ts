@@ -370,6 +370,7 @@ const ADDITIVE_ACTIONS: readonly KeyActionId[] = [
   'pickup',
   'inventory',
   'quest_journal', // M6.1: J
+  'party', // D1: P
 ];
 
 /** The M4.6 movement actions that did not exist before settings v3. */
@@ -631,6 +632,8 @@ function salvageInterface(value: unknown, showFps: unknown): InterfaceSettings {
     hideHead: salvageBoolean(source.hideHead, fallback.hideHead),
     // Added inside v8; missing = default (they speak).
     passingWords: salvageBoolean(source.passingWords, fallback.passingWords),
+    // D2: added inside v8; missing = default (he speaks).
+    companionWords: salvageBoolean(source.companionWords, fallback.companionWords),
   };
 }
 

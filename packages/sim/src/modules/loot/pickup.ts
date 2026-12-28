@@ -72,7 +72,7 @@ export function claimDrop(
   lootId: EntityId,
   loot: Loot,
   ops: PickupOps,
-  options: { auto: boolean } = { auto: false },
+  options: { auto: boolean; helper?: EntityId } = { auto: false },
 ): CommandResult {
   const { world, bus } = ctx;
   const requested = requestMutation(ctx, picker.entity, {
@@ -95,6 +95,7 @@ export function claimDrop(
       by: picker.entity,
       mutationId: requested.mutationId,
       auto: true,
+      ...(options.helper === undefined ? {} : { helper: options.helper }),
     });
     return { ok: true };
   }

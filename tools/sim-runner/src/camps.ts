@@ -6,8 +6,11 @@
  * Dlouhá kosa, named by their band: vigil.test.ts.
  */
 import type { ClassId, ContentBundle, Zone } from '@ronnage/content-schema';
+import type { AnswerNow } from '@ronnage/shared';
 import {
   autoAttackTargetOf,
+  BRANCHES_COMMANDS,
+  type BranchLendPayload,
   COMBAT_COMMANDS,
   Dead,
   findPlayerEntity,
@@ -28,8 +31,9 @@ import {
   type Simulation,
 } from '@ronnage/sim';
 import { autoCommitInventory, createTestSimulation } from '@ronnage/sim/testing';
+import { holdsMark } from './answers-hands';
 import { Dodger } from './dodge';
-import { buttonsOf, HANDS, nextButton } from './duel';
+import { buttonsOf, HANDS, nextButton, pressedOf } from './duel';
 import { GEAR_TIERS, tierSet, type GearTier } from './economy';
 
 export const ASH_BAND = 'ash_people';
@@ -94,6 +98,8 @@ export interface CampFight {
   seed: number;
   draughts?: number;
   dodge?: number;
+  /** P6: a lent answer, absent = the class as it is. */
+  answer?: AnswerNow;
   /** Whose camps, absent = the Popeláři. */
   band?: string;
 }
@@ -189,7 +195,11 @@ export function campFight(options: CampFight): CampResult {
   // They stroll for a while, so that no fight begins on the same two spots.
   for (let i = 0; i < 40 + ((seed * 13) % 50); i++) sim.step();
   const foes = peopleAt(sim, pair);
-  const buttons = buttonsOf(content, classId, level);
+  const buttons = buttonsOf(content, classId, level, undefined, options.answer);
+  if (options.answer) {
+    const payload: BranchLendPayload = { entity: player, ...options.answer };
+    sim.enqueue({ type: BRANCHES_COMMANDS.lend, actor: null, payload });
+  }
   const hand = HANDS[classId]!;
   const dodger = new Dodger(sim, player, dodge, seed);
   const startMs = sim.clock.nowMs;
@@ -228,7 +238,7 @@ export function campFight(options: CampFight): CampResult {
       const payload = { instanceId: 'draught' };
       sim.enqueue({ type: INVENTORY_COMMANDS.use, actor: player, payload });
     }
-    if (!dodger.act()) {
+    if (!holdsMark(sim, player, buttons, dodger) && !dodger.act()) {
       const own = world.require(player, Position);
       const button = nextButton({
         sim,
@@ -240,7 +250,10 @@ export function campFight(options: CampFight): CampResult {
         reads: true,
       });
       if (button) {
-        const payload = { skillId: button.skill, targetId: button.on === 'self' ? player : next };
+        const payload = {
+          skillId: pressedOf(button),
+          targetId: button.on === 'self' ? player : next,
+        };
         sim.enqueue({ type: SKILLS_COMMANDS.use, actor: player, payload });
       } else if (classId === 'class.warden' && target !== next) {
         target = next;

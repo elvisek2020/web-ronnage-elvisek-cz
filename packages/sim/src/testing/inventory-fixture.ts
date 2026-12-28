@@ -24,6 +24,7 @@ import { combatModule } from '../modules/combat';
 import { inventoryModule } from '../modules/inventory';
 import { AutoLoot, lootModule } from '../modules/loot';
 import { movementModule } from '../modules/movement';
+import { partyModule } from '../modules/party';
 import {
   findPlayerEntity,
   PRESENCE_COMMANDS,
@@ -52,6 +53,7 @@ export const M5_MODULES: readonly GameModule[] = [
   combatModule,
   spawnModule,
   progressionModule,
+  partyModule, // D1: progression asks it
   inventoryModule,
   lootModule,
 ];

@@ -1,0 +1,20 @@
+# P6: the required keys of cs.ranks.yaml.
+ui.answers.rule_held_readies: x
+ui.answers.rule_turned_pulled: x
+ui.answers.rule_returned_staggers: x
+ui.answers.rule_fallen_passes: x
+ui.answers.rule_comes_back: x
+ui.answers.rule_fallen_renews: x
+ui.answers.rule_stays_lit: x
+ui.answers.rule_swallows_first: x
+ui.answers.rule_broken_staggers: x
+ui.answers.rule_full_jumps: x
+ui.answers.rule_next_cast_at_once: x
+ui.answers.rule_one_rune_is_enough: x
+ui.branch.learn.from_level: x
+ui.branch.learn.level_missing: x
+ui.branch.learn.all: x
+ui.branch.learn.enough_deeper: x
+ui.branch.learn.where_deeper: x
+npc_text.keeper_alzbeta.answer_deeper: x
+npc_text.keeper_alzbeta.answer_deeper_all: x

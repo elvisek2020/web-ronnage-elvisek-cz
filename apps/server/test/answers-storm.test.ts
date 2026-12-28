@@ -1,9 +1,17 @@
 /**
  * R3 (docs/milestones/R3.md §7.1): any order of answering, learning, changing, leaving, a second window, a lost connection and a database that says no.
  * "Skill points spent = the price of the buttons, and one candle for every change": in the room after every step and in the database at the end.
+ * P6 (docs/milestones/P6.md): the same with the ranks IV to VI open, where a rank also asks for a level.
  */
-import { branchStateOf, createRng, findPlayerEntity, progressOf } from '@ronnage/sim';
-import { TEST_BRANCH_PRICES, TEST_ENCOUNTER_QUEST_ID } from '@ronnage/sim/testing';
+import type { ContentBundle } from '@ronnage/content-schema';
+import { branchStateOf, createRng, findPlayerEntity, progressOf, type Rng } from '@ronnage/sim';
+import {
+  TEST_BRANCH_PRICES,
+  TEST_DEEPER_LEVELS,
+  TEST_DEEPER_PRICES,
+  TEST_ENCOUNTER_QUEST_ID,
+  withTestDeeper,
+} from '@ronnage/sim/testing';
 import { describe, expect, it } from 'vitest';
 import { type Link, Trace } from './support-trace';
 import { CANDLE, FIRE, TEACHER, TRACE_CONTENT, withLampQuestion } from './support-trace-world';
@@ -12,16 +20,45 @@ const POINTS = 350;
 const CANDLES = 4;
 const OPERATIONS = 40;
 const AT_LAMP = { x: FIRE.x + 1, z: FIRE.z };
-/** What so many buttons cost. */
+const PRICES = [...TEST_BRANCH_PRICES, ...TEST_DEEPER_PRICES];
+/** What so many ranks cost. */
 const spentFor = (rank: number): number =>
-  TEST_BRANCH_PRICES.slice(0, Math.max(0, rank - 1)).reduce((sum, sp) => sum + sp, 0);
+  PRICES.slice(0, Math.max(0, rank - 1)).reduce((sum, sp) => sum + sp, 0);
+/** Only a rule asks for a level of its own. */
+const levelFor = (rank: number): number => TEST_DEEPER_LEVELS[rank - 4] ?? 0;
 
-async function storm(seed: number): Promise<{ changes: number; learned: number; left: number }> {
-  const t = new Trace({ deps: { content: withLampQuestion(TRACE_CONTENT) } });
+interface Weather {
+  readonly content: ContentBundle;
+  readonly points: number;
+  readonly level: number;
+  /** Which rank is asked for; the one after `rank` is the right one. */
+  readonly asksFor: (rng: Rng, rank: number) => number;
+}
+/** As it was before P6, number by number. */
+const BUTTONS: Weather = {
+  ...{ content: withLampQuestion(TRACE_CONTENT), points: POINTS, level: 5 },
+  asksFor: (rng) => rng.int(2, 3),
+};
+const DEEPER: Weather = {
+  content: withTestDeeper(BUTTONS.content),
+  points: spentFor(6) + 50,
+  level: TEST_DEEPER_LEVELS[2],
+  asksFor: (rng, rank) => (rng.next() < 0.8 ? Math.min(6, Math.max(2, rank + 1)) : rng.int(2, 6)),
+};
+
+async function storm(
+  seed: number,
+  { content, points, level, asksFor }: Weather,
+): Promise<{ changes: number; learned: number; left: number }> {
+  const t = new Trace({ deps: { content } });
   const rng = createRng(seed);
+  /** A dice of its own, so the rest of the storm is the one it always was: the candle is taken, but the room hears `db_error`. */
+  const silence = createRng(seed + 1000);
+  const silent = () =>
+    silence.next() < 0.4 ? { value: { ok: false, reason: 'db_error' } } : undefined;
   try {
     await t.open();
-    const alfa = t.character('Alfa', { ...AT_LAMP, level: 5, sp: POINTS });
+    const alfa = t.character('Alfa', { ...AT_LAMP, level, sp: points });
     t.did(alfa, TEST_ENCOUNTER_QUEST_ID);
     await t.owns(alfa, [{ op: 'create', itemId: CANDLE, qty: CANDLES, slot: 'bag:5' }]);
     let link: Link = await t.join(alfa);
@@ -36,7 +73,7 @@ async function storm(seed: number): Promise<{ changes: number; learned: number; 
         .items.filter(({ itemId }) => itemId === CANDLE)
         .reduce((sum, { qty }) => sum + qty, 0);
     const expectSame = (after: string) => {
-      const { world, content } = t.sim;
+      const { world } = t.sim;
       const entity = findPlayerEntity(world, alfa.id)!;
       const own = branchStateOf(world, entity) ?? { answer: null, rank: 0 };
       const where = `seed ${seed} after ${after}`;
@@ -44,11 +81,11 @@ async function storm(seed: number): Promise<{ changes: number; learned: number; 
         answer: model.answer,
         rank: model.rank,
       });
-      expect(progressOf(world, content, entity)?.sp, where).toBe(POINTS - spentFor(model.rank));
+      expect(progressOf(world, content, entity)?.sp, where).toBe(points - spentFor(model.rank));
       expect(candlesOf(), where).toBe(model.candles);
       // A crash at this moment: whatever the row has, its points and its buttons belong together.
       const row = t.characters.records.get(alfa.id)!;
-      expect(row.sp, `the row, ${where}`).toBe(POINTS - spentFor(row.answerRank));
+      expect(row.sp, `the row, ${where}`).toBe(points - spentFor(row.answerRank));
     };
     for (let i = 0; i < OPERATIONS; i++) {
       const [what, fails] = [rng.int(0, 8), rng.next() < 0.3];
@@ -57,6 +94,10 @@ async function storm(seed: number): Promise<{ changes: number; learned: number; 
         const costs = model.answer !== null && model.answer !== answer;
         const isTaken = !costs || model.candles > 0;
         if (costs && isTaken && fails) t.spoil('inventory.apply', { error: 'down' });
+        else if (costs && isTaken) {
+          const instead = silent();
+          if (instead) t.spoil('inventory.apply', instead, { done: true });
+        }
         t.say(link, 'branch_choose', { answer });
         await t.step(4);
         if (isTaken && !(costs && fails) && model.answer !== answer) {
@@ -65,8 +106,8 @@ async function storm(seed: number): Promise<{ changes: number; learned: number; 
         }
         expectSame(`${i}: choose ${answer}${costs && fails ? ', refused' : ''}`);
       } else if (what <= 4) {
-        const rank = rng.int(2, 3);
-        const isNext = model.answer !== null && model.rank + 1 === rank;
+        const rank = asksFor(rng, model.rank);
+        const isNext = model.answer !== null && model.rank + 1 === rank && level >= levelFor(rank);
         // The points and the button are gone from the room all the same, and wait for the next save.
         const hears = rng.next() < 0.8;
         t.say(link, hears ? 'npc_interact' : 'npc_close', hears ? { npcId: TEACHER } : {});
@@ -101,7 +142,8 @@ async function storm(seed: number): Promise<{ changes: number; learned: number; 
         const isPaid = model.answer !== null && model.candles > 0;
         // The save on the way out may fail, or the one before it did: the row must not get the old answer back.
         if (rng.next() < 0.4) t.spoil('characters.saveState', { error: 'down' });
-        const taken = t.hold('inventory.apply', fails ? 'answer' : 'call', 1);
+        const instead = isPaid ? silent() : undefined;
+        const taken = t.hold('inventory.apply', instead || fails ? 'answer' : 'call', 1, instead);
         const read = t.hold('characters.findOwned', 'answer', 1);
         t.say(link, 'branch_choose', { answer });
         await t.step(1);
@@ -136,7 +178,7 @@ async function storm(seed: number): Promise<{ changes: number; learned: number; 
     await t.step(3);
     const { sp, answer, answerRank } = t.characters.records.get(alfa.id)!;
     expect({ sp, answer, answerRank }, `seed ${seed} at the end`).toEqual({
-      sp: POINTS - spentFor(model.rank),
+      sp: points - spentFor(model.rank),
       answer: model.answer,
       answerRank: model.rank,
     });
@@ -149,11 +191,23 @@ async function storm(seed: number): Promise<{ changes: number; learned: number; 
 describe('answers in a storm', () => {
   it('no point, no button and no candle is ever lost or found', async () => {
     const all = [];
-    for (let seed = 1; seed <= 12; seed++) all.push(await storm(seed));
+    for (let seed = 1; seed <= 12; seed++) all.push(await storm(seed, BUTTONS));
     // The storm did something: every price was paid somewhere, and somebody changed more than once.
     expect(Math.max(...all.map(({ learned }) => learned))).toBe(3);
     expect(Math.max(...all.map(({ changes }) => changes))).toBeGreaterThan(1);
     expect(Math.max(...all.map(({ left }) => left))).toBeGreaterThan(1);
+  });
+
+  it('P6: nor a rule, whose level counts as well', async () => {
+    const all = [];
+    for (let seed = 1; seed <= 12; seed++) all.push(await storm(seed, DEEPER));
+    expect(Math.max(...all.map(({ learned }) => learned))).toBe(6);
+    expect(Math.max(...all.map(({ changes }) => changes))).toBeGreaterThan(1);
+    // Too young for the last one: whatever happens, it is neither learned nor paid.
+    const young = { ...DEEPER, level: TEST_DEEPER_LEVELS[1] };
+    const learned = [];
+    for (let seed = 1; seed <= 6; seed++) learned.push((await storm(seed, young)).learned);
+    expect(Math.max(...learned)).toBe(5);
   });
 
   it.each(['call', 'answer'] as const)(

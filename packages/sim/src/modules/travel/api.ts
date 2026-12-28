@@ -9,6 +9,7 @@ export function travelStateOf(world: World, entity: EntityId, nowMs: number): Tr
   return {
     to: channel?.to ?? null,
     ...(channel?.portal ? { portal: true } : {}),
+    ...(channel?.meet ? { meet: true } : {}),
     castMs: channel ? channel.endsMs - channel.startedMs : 0,
     remainingMs: channel ? Math.max(0, channel.endsMs - nowMs) : 0,
     cooldownMs: cooldown ? Math.max(0, cooldown.untilMs - nowMs) : 0,

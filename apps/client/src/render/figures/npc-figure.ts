@@ -344,6 +344,7 @@ export class PersonFigure {
   private models: boolean;
   private castShadow = true;
   private talking = false;
+  private carried: { readonly thing: Object3D; readonly bone: string } | null = null;
   /** M6.5: cycles of the step so far, the ground speed (m/s) and how much of the standing pose there is. */
   private stride = 0;
   private speedMps = 0;
@@ -406,6 +407,12 @@ export class PersonFigure {
     if (cast === this.castShadow) return;
     this.castShadow = cast;
     this.applyShadow();
+  }
+
+  /** D2: something the caller owns hangs from a bone of the model, whenever there is one; the procedural figure carries nothing. */
+  carry(thing: Object3D, bone: string): void {
+    this.carried = { thing, bone };
+    this.hangCarried();
   }
 
   setTalking(on: boolean): void {
@@ -492,6 +499,11 @@ export class PersonFigure {
     run.weight = share;
   }
 
+  private hangCarried(): void {
+    const { carried, model } = this;
+    if (carried) model?.object.getObjectByName(carried.bone)?.add(carried.thing);
+  }
+
   private showLantern(): void {
     const { model } = this;
     for (const { part } of model?.hanging ?? []) part.visible = this.lantern;
@@ -556,6 +568,7 @@ export class PersonFigure {
     this.model = model;
     this.root.add(model.object);
     this.procedural.root.visible = false;
+    this.hangCarried();
     this.applyShadow();
     this.showLantern();
     this.play(this.loop);

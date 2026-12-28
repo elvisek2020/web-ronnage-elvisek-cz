@@ -110,14 +110,15 @@ describe('waystones of the real map (M6.4)', () => {
 });
 
 describe('respawn on the real map (M6.3 §11)', () => {
-  it('a newcomer who dies at (600, 800) wakes in Kotvín, near Rákosná only when it knows it', () => {
-    expect(wakeUp({ x: 600, z: 800 })).toBe('kotvin');
+  it('a newcomer who dies at (600, 800) wakes in Lipovec, in Kotvín or near Rákosná only when it knows them', () => {
+    expect(wakeUp({ x: 600, z: 800 })).toBe('lipovec');
+    expect(wakeUp({ x: 600, z: 800 }, ['kotvin'])).toBe('kotvin');
     expect(wakeUp({ x: 600, z: 800 }, ['rakosna'])).toBe('rakosna');
     expect(wakeUp({ x: 600, z: 800 }, ['rakosna', 'hlaska'])).toBe('hlaska');
   });
 
-  it('everybody who dies in the meadows of Kotvín wakes there, whatever else they know', () => {
-    const all = ['rakosna', 'sedlo', 'hlaska'];
+  it('everybody who dies in the meadows of Kotvín and knows its stone wakes there, whatever else they know', () => {
+    const all = ['kotvin', 'rakosna', 'sedlo', 'hlaska'];
     for (const at of [
       { x: 516, z: 1438 },
       { x: 706, z: 1412 },
@@ -131,18 +132,18 @@ describe('respawn on the real map (M6.3 §11)', () => {
   it('Slaniska and Vraní útesy wake in their village once its stone is known, else in Kotvín (M6.4)', () => {
     const west = { x: 100, z: 1400 };
     const east = { x: 960, z: 1440 };
-    expect(wakeUp(west)).toBe('kotvin');
-    expect(wakeUp(west, ['solnicky'])).toBe('solnicky');
-    expect(wakeUp(east)).toBe('kotvin');
-    expect(wakeUp(east, ['podmajaci'])).toBe('podmajaci');
+    expect(wakeUp(west, ['kotvin'])).toBe('kotvin');
+    expect(wakeUp(west, ['kotvin', 'solnicky'])).toBe('solnicky');
+    expect(wakeUp(east, ['kotvin'])).toBe('kotvin');
+    expect(wakeUp(east, ['kotvin', 'podmajaci'])).toBe('podmajaci');
     // The stone of the cliffs and the one of Zvěd Vít are for travelling only.
-    expect(wakeUp({ x: 905, z: 1252 }, ['utesy'])).toBe('kotvin');
+    expect(wakeUp({ x: 905, z: 1252 }, ['kotvin', 'utesy'])).toBe('kotvin');
     expect(wakeUp({ x: 466, z: 594 }, ['rakosna_south'])).not.toBe('rakosna_south');
   });
 
   it('the alder wood wakes in its camp once its stone is known, else far away', () => {
-    expect(wakeUp({ x: 200, z: 940 }, ['rakosna', 'olsiny'])).toBe('olsiny');
-    expect(wakeUp({ x: 200, z: 940 }, ['rakosna'])).toBe('kotvin');
+    expect(wakeUp({ x: 200, z: 940 }, ['kotvin', 'rakosna', 'olsiny'])).toBe('olsiny');
+    expect(wakeUp({ x: 200, z: 940 }, ['kotvin', 'rakosna'])).toBe('kotvin');
     expect(wakeUp({ x: 45, z: 895 }, ['olsiny'])).toBe('olsiny');
   });
 

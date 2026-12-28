@@ -22,6 +22,7 @@ import {
   type RoomSurface,
 } from '../src/rooms/host/room-host';
 import {
+  CONNECTION_SETTINGS,
   DISCOVERY_STORE,
   EVENTS_SETTINGS,
   HOTBAR_STORE,
@@ -32,8 +33,10 @@ import {
   TokenMap,
   WORLD_CLOCK_SETTINGS,
 } from '../src/rooms/host/tokens';
+import { ZoneCompanions } from '../src/features/companions/zone-companions';
 import { ZoneBuckles } from '../src/features/buckles/zone-buckles';
 import { ZoneChest } from '../src/features/chest/zone-chest';
+import { ZoneParty } from '../src/features/party/zone-party';
 import { ZoneEvents } from '../src/rooms/zone-events';
 import { ZoneHazards } from '../src/rooms/zone-hazards';
 import { ZoneInventory } from '../src/rooms/zone-inventory';
@@ -41,6 +44,7 @@ import { ZoneNpc } from '../src/rooms/zone-npc';
 import { ZoneQuests } from '../src/rooms/zone-quests';
 import { ZoneWorld } from '../src/rooms/zone-world';
 import { testDeps } from './fixtures';
+import { withTestParty } from './support-party';
 
 /**
  * Golden list of M4.20 (docs/milestones/M4.20.md §3): in which order the areas of the room run, at every hook. The
@@ -67,6 +71,8 @@ const AREAS = {
   answers: ZoneAnswers, // R3
   tide: ZoneTide, // P1: only in a zone with a tide
   buckles: ZoneBuckles, // V3: silent while the content keeps them asleep
+  party: ZoneParty, // D1: only while the content has it awake
+  companions: ZoneCompanions, // D2: asleep it only passes refusals on
   bar: ZoneBar, // R2.1: out of the room, at its old place
 };
 
@@ -95,7 +101,7 @@ function realHost(): RoomHost {
   const zones = { [zoneId]: { ...content.zones[zoneId]!, tide: TEST_TIDE } };
   const room = {
     ...deps,
-    content: { ...content, zones, walks: { 'npc.test_carter': TEST_WALK_PLAN } },
+    content: { ...withTestParty(content), zones, walks: { 'npc.test_carter': TEST_WALK_PLAN } },
     sim: { bus: {} } as Simulation,
     log: deps.logger,
     now: () => 0,
@@ -112,6 +118,7 @@ function realHost(): RoomHost {
     )
     .set(EVENTS_SETTINGS, { pollIntervalS: 0, scheduleEnabled: false })
     .set(WORLD_CLOCK_SETTINGS, { offsetMs: 0 }) // P1
+    .set(CONNECTION_SETTINGS, { reconnectWindowMs: 0 }) // D1
     .set(PROGRESS_SAVES, none);
   return new RoomHost(resolveFeatures(SERVER_FEATURES), room, services);
 }

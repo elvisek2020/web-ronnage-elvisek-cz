@@ -27,6 +27,7 @@ import { primaryKeyText } from '../../input/keymap';
 import { totemsOf, type FameTotem } from '../../fame/totems';
 import { bakedNpcGuide, npcsOfZone, placed } from '../../npc/npc-guide';
 import type { WalkerSource } from '../../npc/walkers';
+import { conLevel } from '../../party/own-body';
 import type { ClientSettings, InterfaceSettings, SettingsStore } from '../../settings';
 import { MINIMAP_ZOOM_RADII_M } from '../../settings/settings-schema';
 import { bakedTideGuide } from '../../tide/tide-now';
@@ -55,7 +56,7 @@ import {
   compassModel,
   type CompassMarkerInput,
 } from './compass-model';
-import { createCompassView } from './compass-view';
+import { createCompassView, friendMarker } from './compass-view';
 import { clampToZone, distance } from './geometry';
 import {
   circleMarks,
@@ -66,6 +67,7 @@ import {
 } from './marks';
 import { leadsToEvent, metresToEvent, type EventPlace } from './event-places';
 import type { FindPlace } from './find-draw';
+import type { FriendPlace } from './friend-draw';
 import type { PortalPlace } from './portal-draw';
 import { createMinimapView, type TideLine } from './minimap-view';
 import { NavModel } from './nav-model';
@@ -211,6 +213,10 @@ export interface NavHud extends Screen {
   setTide(line: TideLine | null): void;
   /** P1: where today's find of the ebb lies (feature `finds`), null = nowhere. */
   setFind(place: FindPlace | null): void;
+  /** D1: the own bond (feature `party`), asked at every redraw; null = none. Without it nothing on the maps is different. */
+  setFriends(source: (() => readonly FriendPlace[]) | null): void;
+  /** D2: where the own companion is (feature `sidekick`), asked with every redraw; null = he is at home or nobody has one. */
+  setCompanion(placeOf: (() => { readonly x: number; readonly z: number } | null) | null): void;
   /** M6.2: the world atlas of the current zone (null before its scene is loaded). */
   readonly atlas: WorldAtlas | null;
   /**
@@ -307,6 +313,9 @@ export function createNavHud(options: NavHudOptions): NavHud {
   let tideLine: TideLine | null = null;
   let tideLandAt = Number.NEGATIVE_INFINITY;
   let find: FindPlace | null = null;
+  let friendsNow: (() => readonly FriendPlace[]) | null = null;
+  let friends: readonly FriendPlace[] = [];
+  let companionAt: Parameters<NavHud['setCompanion']>[0] = null;
   let atlasPeopleAt = Number.NEGATIVE_INFINITY;
   /** ADR 0065: the totems of the hall of fame of the zone (its map says where). */
   let totems: readonly FameTotem[] = [];
@@ -445,6 +454,11 @@ export function createNavHud(options: NavHudOptions): NavHud {
         markers.push({ id: 'event', x: event.x, z: event.z, metres: shownMetres(metres) });
     }
     if (find?.near) markers.push({ id: 'find', x: find.x, z: find.z });
+    // D1: nearer than that he is in sight, like the end of a walk.
+    for (const friend of friends) {
+      if (pose && distance(pose.x, pose.z, friend.x, friend.z) > COMPASS_ROUTE_MIN_M)
+        markers.push({ ...friend, id: friendMarker(friend) });
+    }
     const targetId = source.targetId();
     const target = targetId === null ? null : findEntity(targetId);
     if (target && !target.dead) markers.push({ id: 'target', x: target.x, z: target.z });
@@ -473,7 +487,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
       events,
       marks: (radiusPx) =>
         circleMarks({ ...view, radiusPx }, source.entities(), {
-          selfLevel: source.selfLevel(),
+          selfLevel: conLevel(source.selfLevel()),
           conBands: model.conBands,
           targetId: source.targetId(),
           town: model.zoneGuide.town,
@@ -485,6 +499,8 @@ export function createNavHud(options: NavHudOptions): NavHud {
           rares: quests ? rareSightings(quests) : [],
           events,
           find,
+          friends,
+          companion: companionAt?.() ?? null,
           waystones: (model.zoneGuide.waystones ?? []).map((stone) => ({
             id: stone.id,
             x: stone.x,
@@ -508,15 +524,17 @@ export function createNavHud(options: NavHudOptions): NavHud {
     if (!atlas || !atlas.isOpen()) return;
     if (pose) atlas.setSelf(pose.x, pose.z, pose.heading);
     if (pose && sideOf(model.zoneGuide, pose) !== atlasSide) showQuestsInAtlas();
-    const selfLevel = source.selfLevel();
+    const selfLevel = conLevel(source.selfLevel());
     const targetId = source.targetId();
     const dots: AtlasDot[] = [];
     const staff = mapRights.characters
       ? options.staffMap?.characters(source.entities(), { showBots: ui.showMapBots, targetId })
       : undefined;
     atlas.setCharacters(staff?.characters ?? []);
+    const friendIds = new Set(friends.map(({ entity }) => entity));
+    atlas.setFriends(friends, targetId);
     for (const entity of source.entities()) {
-      if (staff?.taken.has(entity.id)) continue;
+      if (staff?.taken.has(entity.id) || friendIds.has(entity.id)) continue;
       dots.push({
         x: entity.x,
         z: entity.z,
@@ -542,7 +560,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
   const drawMap = (pose: { x: number; z: number; heading: number } | null) => {
     drawAtlas(pose);
     if (!map) return;
-    const selfLevel = source.selfLevel();
+    const selfLevel = conLevel(source.selfLevel());
     const targetId = source.targetId();
     const dots: ZoneMapDot[] = [];
     for (const entity of source.entities()) {
@@ -590,6 +608,10 @@ export function createNavHud(options: NavHudOptions): NavHud {
     lastTick = time;
     const pose = source.selfPose();
     const bearing = source.cameraBearing();
+    if (friendsNow) {
+      friends = friendsNow();
+      compass.setFriends(friends);
+    }
     const update = model.tick(pose, time);
     const { entered } = update;
     if (update.regionFound) regionFound = true;
@@ -890,6 +912,16 @@ export function createNavHud(options: NavHudOptions): NavHud {
       atlas?.setFind(place);
       lastTick = Number.NEGATIVE_INFINITY;
       schedule();
+    },
+    setFriends(source) {
+      friendsNow = source;
+      friends = source?.() ?? [];
+      compass.setFriends(friends);
+      lastTick = Number.NEGATIVE_INFINITY;
+      schedule();
+    },
+    setCompanion(placeOf) {
+      companionAt = placeOf;
     },
     setMapRights(rights) {
       mapRights = rights;

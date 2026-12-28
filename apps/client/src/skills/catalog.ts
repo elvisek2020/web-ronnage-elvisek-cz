@@ -14,6 +14,7 @@ import {
 } from '@ronnage/content-schema';
 import type { HotbarEntry } from '@ronnage/protocol';
 import { defaultBar } from '@ronnage/shared';
+import type { RuleWords } from './rule-text';
 
 /** The baked catalog, null when the build has none (older bundle) or outside a Vite build. */
 export function bakedSkillCatalog(): SkillCatalog | null {
@@ -51,6 +52,8 @@ export function skillOf(
 
 /** R3: what the button of a skill is now (`AnswersView.formOf`); the skill itself without an answer. */
 export type FormOf = (place: string) => string;
+/** P6: the rule behind the button with this form (`AnswersView.deeperOf`), null = none. */
+export type DeeperOf = (form: string) => RuleWords | null;
 
 /**
  * R3 (docs/milestones/R3.md §4.3): the skill on the button of `place` now: everything of its form, but known and learned at the level of the

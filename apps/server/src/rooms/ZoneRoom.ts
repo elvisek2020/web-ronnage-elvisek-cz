@@ -62,6 +62,7 @@ import {
   Position,
   prepareNavigation, // M4.15
   PRESENCE_COMMANDS,
+  ownVitalsOf,
   progressOf,
   REST_COMMANDS, // M4.8
   restStateOf, // M4.8
@@ -1073,8 +1074,9 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   }
 
   /** The binding as the features see it; null until its entity spawned. */
-  private memberOf({ accountId, record, entity, bot, client }: Binding): Member | null {
-    return entity === null ? null : { accountId, characterId: record.id, entity, bot, client };
+  private memberOf({ accountId, record, entity, bot, client, social }: Binding): Member | null {
+    const characterId = record.id;
+    return entity === null ? null : { accountId, characterId, entity, bot, client, social };
   }
 
   /** What a load of the feature waits for (`RoomFeature.idle`). Never rejects. */
@@ -2293,13 +2295,9 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
 
   /** HP/MP to persist: the live sim values (hp 0 when dead), the record's as a fallback. */
   private savedVitalsOf(entity: EntityId, record: CharacterRecord): { hp: number; mp: number } {
-    const { world } = this.sim;
-    const health = world.get(entity, Health);
-    const mana = world.get(entity, Mana);
-    return {
-      hp: health ? Math.max(0, Math.round(health.hp)) : record.hp,
-      mp: mana ? Math.max(0, Math.round(mana.mp)) : record.mp,
-    };
+    // D1: with the own strength, also while the body is in step with a weaker friend.
+    const { hp = record.hp, mp = record.mp } = ownVitalsOf(this.sim, entity);
+    return { hp: Math.max(0, Math.round(hp)), mp: Math.max(0, Math.round(mp)) };
   }
 
   /** Level/XP/SP to persist: the sim's `progressOf`, the record's as a fallback (M4.md §6). */

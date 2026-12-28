@@ -7,6 +7,8 @@ quests:
     min_level: 4
     giver: npc.reeve_matej
     turn_in: npc.mayor_ctirad
+    # Matěj shows how the stone of Lipovec calls the one of the port; nobody else knows it before he has stood there.
+    teaches: kotvin
     stages:
       - objectives:
           - { id: a, kind: visit, area: kotvin }

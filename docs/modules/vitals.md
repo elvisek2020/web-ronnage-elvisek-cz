@@ -27,31 +27,32 @@ simulace).
 
 ## Veřejné rozhraní (`index.ts`)
 
-| Export                                                                              | Popis                                                                                    |
-| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `vitalsModule`                                                                      | Definice modulu pro `modules/registry.ts`.                                               |
-| `Health`, `Mana`, `Dead`, `CombatStats`, `Faction`, `CombatClock`, `FactionId`      | Komponenty (viz níže); `spawn` je zapisuje mobům při vytvoření entity.                   |
-| `applyDamage(ctx, target, amount, source)`                                          | Sníží HP, vrací `{ hp, died }`. Viz níže.                                                |
-| `healFull(ctx, entity)`                                                             | Živé entitě nastaví HP (a MP) na maximum, bez události (AI při leashi silných mobů).     |
-| `markInCombat(ctx, entity, foe?)`                                                   | `CombatClock.lastMs = now` (jen entity s `Health`), hráč si pamatuje i soupeře `foe`.    |
-| `isAlive(world, entity)`                                                            | Existuje, má `Health` a nemá `Dead`.                                                     |
-| `isInCombat({world, clock, content}, entity)`                                       | Zásah před méně než `regen.out_of_combat_s` a boj neskončil dřív (viz „Konec boje“).     |
-| `isFightOver({world, clock, content}, entity)`                                      | Boj hráče skončil dřív (`regen.fight_over_s`). Zámek běhu v `locomotion`.                |
-| `registerFightSource(world, source)`, `FightSource`                                 | Důvod, proč boj trvá, od vyššího modulu (`combat`, `skills`, `effects`).                 |
-| `hpPercent(hp, maxHp)`                                                              | Procenta HP pro stav: `ceil(hp / maxHp · 100)`, živý 1..100, mrtvý 0 (server, `hpPct`).  |
-| `applyStats(ctx, entity, stats, refill)`, `StatsUpdate`                             | M4: zapíše nová max. HP/MP a `CombatStats` (volá `progression` při level-upu). Viz níže. |
-| `GearBonus`, `GearBonusComponent`                                                   | M5: součet bonusů nasazené výstroje (komponenta `vitals.gear_bonus`).                    |
-| `gearBonusOfEntity(world, entity)`                                                  | M5: bonus výstroje entity (nulový, když komponentu nemá).                                |
-| `setGearBonus(world, entity, bonus)`                                                | M5: uloží bonus entitě s `Health` (`inventory` po změně výstroje); staty nepřepočítá.    |
-| `restoreVitals(ctx, entity, {hp?, mp?})`, `RestoreResult`                           | M5: doplní HP/MP živé entitě (spotřební předměty). Viz níže.                             |
-| `VITALS_COMMANDS`, `VITALS_ERRORS`, `RespawnPayload`, `VitalsError`                 | Příkaz `vitals.respawn` a jeho kódy chyb.                                                |
-| `RegenFactor`, `setRegenFactor(ctx, entity, factor, source?)`, `REGEN_FACTOR_RANGE` | M4.8 / M7: násobič regenerace (komponenta, jediný zapisovač, zdroje, 1–10). Viz níže.    |
-| `regenFactorOf(world, entity)`                                                      | M4.8: násobič regenerace entity (1, nemá-li `RegenFactor` nebo neexistuje).              |
-| `StatModifiers`, `setStatModifiers(ctx, entity, factors \| null)`                   | M7: násobky bojových vlastností z buffů a oslabení (zapisuje jen `effects`). Viz níže.   |
-| `effectiveCombatStats(ctx, entity)`                                                 | M7: `CombatStats` s použitými `StatModifiers` (čte `combat` a `skills`). Viz níže.       |
-| `withStatModifiers(ctx, entity, stats)`                                             | M7: jediné pravidlo skládání: `stats` s použitými `StatModifiers` (bez nich beze změny). |
-| `applyHeal(ctx, target, amount, source)`                                            | M7: léčení živé entity, událost `vitals.healed`, vrací obnovené HP. Viz níže.            |
-| `spendMana(ctx, entity, amount)`                                                    | M7: zaplatí manu (dovednosti), `false` bez dostatku. Viz níže.                           |
+| Export                                                                              | Popis                                                                                                                                                                                                 |
+| ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vitalsModule`                                                                      | Definice modulu pro `modules/registry.ts`.                                                                                                                                                            |
+| `Health`, `Mana`, `Dead`, `CombatStats`, `Faction`, `CombatClock`, `FactionId`      | Komponenty (viz níže); `spawn` je zapisuje mobům při vytvoření entity.                                                                                                                                |
+| `applyDamage(ctx, target, amount, source)`                                          | Sníží HP, vrací `{ hp, died }`. Viz níže.                                                                                                                                                             |
+| `healFull(ctx, entity)`                                                             | Živé entitě nastaví HP (a MP) na maximum, bez události (AI při leashi silných mobů).                                                                                                                  |
+| `markInCombat(ctx, entity, foe?)`                                                   | `CombatClock.lastMs = now` (jen entity s `Health`), hráč si pamatuje i soupeře `foe`.                                                                                                                 |
+| `isAlive(world, entity)`                                                            | Existuje, má `Health` a nemá `Dead`.                                                                                                                                                                  |
+| `isInCombat({world, clock, content}, entity)`                                       | Zásah před méně než `regen.out_of_combat_s` a boj neskončil dřív (viz „Konec boje“).                                                                                                                  |
+| `isFightOver({world, clock, content}, entity)`                                      | Boj hráče skončil dřív (`regen.fight_over_s`). Zámek běhu v `locomotion`.                                                                                                                             |
+| `registerFightSource(world, source)`, `FightSource`                                 | Důvod, proč boj trvá, od vyššího modulu (`combat`, `skills`, `effects`).                                                                                                                              |
+| `hpPercent(hp, maxHp)`                                                              | Procenta HP pro stav: `ceil(hp / maxHp · 100)`, živý 1..100, mrtvý 0 (server, `hpPct`).                                                                                                               |
+| `applyStats(ctx, entity, stats, refill)`, `StatsUpdate`                             | M4: zapíše nová max. HP/MP a `CombatStats` (volá `progression` při level-upu). Viz níže.                                                                                                              |
+| `applyStatsInShare(ctx, entity, stats)`, `sameShare(value, from, to, least?)`       | D1: totéž, ale zdraví a mana drží podíl v obou směrech („Srovnat krok“, volá `progression`). Dolů se zaokrouhluje dolů, nahoru nahoru, takže cesta tam a zpět nikdy nepřidá a podruhé už nic neubere. |
+| `GearBonus`, `GearBonusComponent`                                                   | M5: součet bonusů nasazené výstroje (komponenta `vitals.gear_bonus`).                                                                                                                                 |
+| `gearBonusOfEntity(world, entity)`                                                  | M5: bonus výstroje entity (nulový, když komponentu nemá).                                                                                                                                             |
+| `setGearBonus(world, entity, bonus)`                                                | M5: uloží bonus entitě s `Health` (`inventory` po změně výstroje); staty nepřepočítá.                                                                                                                 |
+| `restoreVitals(ctx, entity, {hp?, mp?})`, `RestoreResult`                           | M5: doplní HP/MP živé entitě (spotřební předměty). Viz níže.                                                                                                                                          |
+| `VITALS_COMMANDS`, `VITALS_ERRORS`, `RespawnPayload`, `VitalsError`                 | Příkaz `vitals.respawn` a jeho kódy chyb.                                                                                                                                                             |
+| `RegenFactor`, `setRegenFactor(ctx, entity, factor, source?)`, `REGEN_FACTOR_RANGE` | M4.8 / M7: násobič regenerace (komponenta, jediný zapisovač, zdroje, 1–10). Viz níže.                                                                                                                 |
+| `regenFactorOf(world, entity)`                                                      | M4.8: násobič regenerace entity (1, nemá-li `RegenFactor` nebo neexistuje).                                                                                                                           |
+| `StatModifiers`, `setStatModifiers(ctx, entity, factors \| null)`                   | M7: násobky bojových vlastností z buffů a oslabení (zapisuje jen `effects`). Viz níže.                                                                                                                |
+| `effectiveCombatStats(ctx, entity)`                                                 | M7: `CombatStats` s použitými `StatModifiers` (čte `combat` a `skills`). Viz níže.                                                                                                                    |
+| `withStatModifiers(ctx, entity, stats)`                                             | M7: jediné pravidlo skládání: `stats` s použitými `StatModifiers` (bez nich beze změny).                                                                                                              |
+| `applyHeal(ctx, target, amount, source)`                                            | M7: léčení živé entity, událost `vitals.healed`, vrací obnovené HP. Viz níže.                                                                                                                         |
+| `spendMana(ctx, entity, amount)`                                                    | M7: zaplatí manu (dovednosti), `false` bez dostatku. Viz níže.                                                                                                                                        |
 
 ## Komponenty
 
@@ -313,3 +314,14 @@ Testy: `skills/fights.test.ts`.
   lidí. Paměť je komponenta `progression.fighters` na tvorovi a zmizí s ním. První rána nového spolubojovníka se ještě nepočítá.
 
 Test `progression/fighters.test.ts`.
+
+## Rána, kterou nikdo neucítí, a štít, který ví, čí je (P6)
+
+- **`registerBlowSwallower(world, (target) => boolean)`** (`swallow.ts`): modul nad `vitals` řekne, že zásah auto-útokem do tohoto cíle spolkne, a tím se spotřebuje. Ptá se jen `combat` a jen u rány, která zasáhla, **dřív než štítu** (`isBlowSwallowed`). Minutí, dovednosti, plochy, jed ani zem se neptají.
+- **`swallowDamage(ctx, target, amount, source)`** ji pak ohlásí místo `applyDamage`: je to rána jako každá jiná (oba v boji, `vitals.damaged` s `amount` 0, `absorbed` celá rána, `swallowed: true`), jen se nedotkne zdraví ani štítu.
+- **`Shield.from`** `{source, skillId}`: kdo štít dal a čím. `skills` ho řekne jen za toho, kdo má pravidlo, které se o štít stará; jen pak nese `vitals.damaged` pole `shield` a přijde
+  **`vitals.shield_broken`** `{entity, from, by}`, když rána vezme poslední bod před vypršením (`by` null = zem), po `vitals.damaged` a před `vitals.died`. Vypršení, náhrada ani odchod to nejsou.
+- **`hasFought(ctx, player, foe)`**: vyměnil si s ním hráč v posledních `regen.out_of_combat_s` ránu? I s tím, kdo právě padl.
+- Pátý parametr `setShield` jsou teď značky štítu `{holds?, from?}`.
+
+Test `skills/deeper.test.ts`.

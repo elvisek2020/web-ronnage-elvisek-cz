@@ -121,6 +121,21 @@ export function withoutTide(content: ContentBundle): ContentBundle {
   };
 }
 
+/**
+ * D2 (ADR 0100): somebody who goes along is for whoever is alone, and no bot is ever given one. Without the quests his person gives (while he sleeps there are none).
+ */
+export function withoutCompanions(content: ContentBundle): ContentBundle {
+  const { companions = {}, quests } = content;
+  const people = new Set<string>(Object.values(companions).map(({ person }) => person.id));
+  if (!quests || people.size === 0) return content;
+  return {
+    ...content,
+    quests: { ...quests, quests: quests.quests.filter(({ giver }) => !people.has(giver)) },
+  };
+}
+
 /** What a bot of the server knows of the content: everything that belongs to players is not in it. */
 export const contentForBots = (bundle: ContentBundle): ContentBundle =>
-  withoutTide(withoutEvents(withoutWalkers(withoutCreaturePeople(withoutRareHunts(bundle)))));
+  withoutCompanions(
+    withoutTide(withoutEvents(withoutWalkers(withoutCreaturePeople(withoutRareHunts(bundle))))),
+  );

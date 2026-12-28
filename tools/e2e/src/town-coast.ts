@@ -114,7 +114,11 @@ export async function runCoastRegions({ baseUrl: url, log }: E2eOptions): Promis
       await travel(r, 'kotvin', log);
     };
 
-    log('8a. R: by waystone to Kotvín; two quests and the contracts of the day');
+    log(
+      '8a. R: the letter of Matěj, by waystone to Kotvín; two quests and the contracts of the day',
+    );
+    await talk(r, TOWN_CONTENT.matej);
+    await accept(zone, TOWN_CONTENT.matej, TOWN_CONTENT.letter.id);
     await walkTo(r, standPoint(WORLD_CONTENT.waystones.lipovec), 'the stone of Lipovec');
     await travel(r, 'kotvin', log);
     await talk(r, ctirad);

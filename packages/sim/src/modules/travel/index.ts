@@ -10,6 +10,7 @@ import type { GameModule } from '../../core';
 import './events';
 import { cancelCommand, jumpCommand, portalCommand, startCommand } from './commands';
 import { LastDeath, TravelChannel, TravelCooldown } from './components';
+import { meetCommand } from './meet';
 import { subscribeTravel } from './subscriptions';
 import { channelSystem } from './systems';
 
@@ -25,6 +26,7 @@ export {
   type TravelCancelPayload,
   type TravelError,
   type TravelJumpPayload,
+  type TravelMeetPayload,
   type TravelPortalPayload,
   type TravelStartPayload,
   type TravelState,
@@ -32,13 +34,23 @@ export {
 
 export const travelModule: GameModule = {
   id: 'travel',
-  dependsOn: ['spatial', 'presence', 'movement', 'vitals', 'combat', 'rest', 'skills', 'discovery'],
+  dependsOn: [
+    'spatial',
+    'presence',
+    'movement',
+    'vitals',
+    'combat',
+    'rest',
+    'skills',
+    'discovery',
+    'party',
+  ],
   contentSchemas: {
     zones: z.record(z.string(), ZoneSchema),
     balance: z.looseObject({ world: BalanceSchema.shape.world, regen: BalanceSchema.shape.regen }),
   },
   components: [TravelChannel, TravelCooldown, LastDeath],
-  commands: [startCommand, portalCommand, cancelCommand, jumpCommand],
+  commands: [startCommand, portalCommand, cancelCommand, jumpCommand, meetCommand],
   systems: [channelSystem],
   subscribe: subscribeTravel,
 };

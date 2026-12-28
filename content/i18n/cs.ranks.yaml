@@ -1,0 +1,71 @@
+# P6 (docs/milestones/P6.md): the ranks IV to VI of the answers: names, sentences, tooltip lines, and what the tab says when they are open. The loader
+# merges this file with cs.yaml. Informal, gender-neutral. No line names a key, a mouse or a click, so none needs a `touch.` twin.
+# Keys only code asks for: tools/content-build/src/ranks-i18n-keys.ts. Players read none of it as long as `open_ranks` in content/branches.yaml is 3.
+
+branch.wall:
+  rank_4:
+    name: Nabitá Opora
+    desc: Když Opora hodně zadrží, máš hned zase Odvetu.
+  rank_5:
+    name: Rovnou sem
+    desc: Obyčejné nepřátele k tobě rovnou přitáhne.
+  rank_6:
+    name: Zúčtování
+    desc: Když vrátí, co štít zadržel, obyčejní nepřátelé kolem se zapotácejí.
+branch.edge:
+  rank_4:
+    name: Krvavá stopa
+    desc: Když raněný padne, začnou krvácet dva nejbližší.
+  rank_5:
+    name: Cestou zpátky
+    desc: Cestou zpátky trefí ještě jednoho a přeruší i jeho.
+  rank_6:
+    name: Ještě jeden
+    desc: Když při něm někdo padne, Naplno začne znovu.
+branch.lantern:
+  rank_4:
+    name: Světlo na cestu
+    desc: Koho Kruh světla osvítí, tomu svítí dál, i když z něj odejde.
+  rank_5:
+    name: První nebolí
+    desc: Každému pohltí první obyčejnou ránu.
+  rank_6:
+    name: Oslnění
+    desc: Obyčejný nepřítel, který rozbije tvoje světlo, se zapotácí.
+branch.lightning:
+  rank_4:
+    name: Rozvětvený blesk
+    desc: Po třech runách přeskočí ještě na dva nepřátele.
+  rank_5:
+    name: Jedním tahem
+    desc: Další sesílání po něm je hned hotové.
+  rank_6:
+    name: Jedna stačí
+    desc: Dokud trvá, stačí Úderu blesku jediná runa místo tří.
+
+# Tooltip lines, one for each word of `branch-rules.ts` (`rule_<kind>`).
+ui.answers:
+  rule_held_readies: 'Jakmile jedna Opora zadrží aspoň {points, number} zranění, je hned zase připraveno: {skills}'
+  rule_turned_pulled: Přitáhne je až k tobě a přeruší jim zlatý pruh. Silné tvory ne.
+  rule_returned_staggers: 'Když vrátí aspoň {points, number}, obyčejní nepřátelé se {seconds, number} s potácejí'
+  rule_fallen_passes: 'Jen na ty, kdo už bojují, nejvýš {meters, number} m daleko'
+  rule_comes_back: 'Druhého trefí za {percent, number} %, nejvýš {meters, number} m od prvního'
+  rule_fallen_renews: 'Dohromady nejdéle {most, number} s'
+  rule_stays_lit: 'Nejdál {meters, number} m od tebe, dokud kruh nezhasne'
+  rule_swallows_first: Velké rány z ploch na zemi a dovednosti nepohltí
+  rule_broken_staggers: 'Platí pro Půjčené světlo i Kruh světla. Potácí se {seconds, number} s, silní tvorové ne.'
+  rule_full_jumps: 'Každého zasáhne za {percent, number} %, nejvýš {meters, number} m daleko'
+  rule_next_cast_at_once: 'Do {seconds, number} s'
+  rule_one_rune_is_enough: Bez jediné runy udeří obyčejně
+
+# The tab „Odpověď“, the book and the notice, once more than the buttons is open.
+ui.branch.learn:
+  from_level: 'Od úrovně {level, number}'
+  level_missing: 'Až na úrovni {level, number}'
+  all: Tohle je všechno
+  enough_deeper: U svých tlačítek se můžeš naučit něco navíc. Zajdi za Alžbětou v Lipovci.
+  where_deeper: Něco navíc tě naučí Alžběta v Lipovci.
+npc_text.keeper_alzbeta:
+  # Said above the buttons, not nodes of the conversation. No recording.
+  answer_deeper: Tlačítka už znáš. Jenže kámen mručí i mezi slovy a já mám uši. Ke každému ti povím ještě jednu věc.
+  answer_deeper_all: Tak, a teď víš všechno, co já. Kdyby kámen zabručel něco nového, křiknu na tebe přes prádlo.

@@ -62,6 +62,8 @@ export interface TravelChannel {
   name: string;
   /** R2.4: through an arch. */
   portal: boolean;
+  /** D1: „Sejít se“, to the stone nearest to this friend ('' = to whom is not known here). */
+  meet?: string;
   /** Local time (ms) the channel ends and its full length. */
   endsAt: number;
   totalMs: number;
@@ -107,6 +109,8 @@ export class TravelModel {
     useRadiusM: number,
     /** R2.4: key of the name of a portal of the zone, null = none (`features/portals`). */
     private readonly portalNameKey: (id: string) => string | null = () => null,
+    /** D1: name of the friend a channel of „Sejít se“ leads to. */
+    private readonly meeting: () => string | null = () => null,
   ) {
     this.zone = zone;
     this.translate = translate;
@@ -258,6 +262,7 @@ export class TravelModel {
         portal,
         endsAt: nowMs + message.remainingMs,
         totalMs: message.castMs,
+        ...(message.meet && { meet: this.meeting() ?? '' }),
       };
       this.lastTarget = message.to;
       if (wasChannel?.to === message.to) return { kind: 'none' };

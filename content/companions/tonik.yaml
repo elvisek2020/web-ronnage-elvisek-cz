@@ -1,0 +1,317 @@
+# D2 (docs/milestones/D2.md, ADR 0100): Toník, who goes with whoever is alone and strikes nobody. While `balance.companions.enabled`, content-build puts the
+# person, the talk, the home and the quest among the others. Texts: content/i18n/cs.tonik.yaml.
+id: companion.tonik
+person:
+  id: npc.runaway_tonik
+  name_key: npc.runaway_tonik.name
+  role: traveller
+  role_key: npc.runaway_tonik.role
+  look:
+    outfit: peasant
+    color: '#cdbd93'
+    legs: '#4a4a3c'
+    wear:
+      - { piece: shawl, color: '#8a4a32' }
+    appearance:
+      {
+        body: slender,
+        skin: fair,
+        hair: short,
+        hair_color: chestnut,
+        beard: none,
+        outfit_color: sand,
+      }
+  dialogue: dialogue.runaway_tonik
+dialogue:
+  id: dialogue.runaway_tonik
+  start:
+    - { when: { quest_done: quest.somebody_along }, node: after }
+    - { when: { first_visit: true }, node: first }
+    - { node: again }
+  nodes:
+    first:
+      text_key: npc_text.runaway_tonik.first
+      options: &hub
+        - { id: fire, kind: goto, node: fire, text_key: npc_text.runaway_tonik.q_fire }
+        - { id: fight, kind: goto, node: fight, text_key: npc_text.runaway_tonik.q_fight }
+        # His own toy, for whoever took it from the pile (chapter 7).
+        - {
+            id: horse,
+            kind: goto,
+            node: horse,
+            text_key: npc_text.runaway_tonik.q_horse,
+            when: { quest_done: quest.what_they_burn },
+          }
+        - { id: bye, kind: end, text_key: ui.npc.option.bye }
+    again: { text_key: npc_text.runaway_tonik.again, options: *hub }
+    after: { text_key: npc_text.runaway_tonik.after, options: *hub }
+    fire: { text_key: npc_text.runaway_tonik.a_fire, options: *hub }
+    fight: { text_key: npc_text.runaway_tonik.a_fight, options: *hub }
+    horse: { text_key: npc_text.runaway_tonik.a_horse, options: *hub }
+# Before Hedvika's inn, eight metres from everybody who stands there.
+home: { zone: zone.greenhollow, x: 59, z: 125, face: { x: 63, z: 121 } }
+quest:
+  id: quest.somebody_along
+  category: side
+  min_level: 2
+  giver: npc.runaway_tonik
+  stages:
+    - objectives:
+        - { id: a, kind: talk, npc: npc.innkeeper_hedvika }
+        - { id: b, kind: visit, area: honey_meadow }
+  rewards:
+    xp: 120
+    sp: 10
+    currency: 5
+    items: [{ item: item.healing_draught, qty: 1 }]
+# His wooden horse, saved from the pile (chapter 7), looks out of his bag from then on.
+keepsake: quest.what_they_burn
+# Ground he does not enter. He waits `waits_off_m` before it and comes back by himself.
+refuses:
+  - { id: camp, bands: [ash_people] }
+  - { id: top, areas: [hlaska_top] }
+  - { id: crater, areas: [ash_cauldron] }
+# What he says on the way, chosen by the client (docs/modules/client-companions.md). At least a hundred, sixty of them for any place, or content:check does not let
+# him wake up. He walks BEHIND his friend and may be read at any level: no line promises a fight or help, speaks of anybody who is no more, or of the friend as a
+# man or a woman.
+lines:
+  # Anywhere, any time, any weather. He walks behind, is hungry, and finds back what he lost in one winter at the fire.
+  - { id: soup, on: any }
+  - { id: two_fingers, on: any }
+  - { id: shortcut, on: any }
+  - { id: lost_together, on: any }
+  - { id: boots, on: any }
+  - { id: running, on: any }
+  - { id: three_pebbles, on: any }
+  - { id: hundred, on: any }
+  - { id: silence, on: any }
+  - { id: singing, on: any }
+  - { id: carrying, on: any }
+  - { id: bread, on: any }
+  - { id: best_of_walking, on: any }
+  - { id: cake, on: any }
+  - { id: good_morning, on: any }
+  - { id: not_afraid, on: any }
+  - { id: second, on: any }
+  - { id: echo, on: any }
+  - { id: baker, on: any }
+  - { id: used_roads, on: any }
+  - { id: good_company, on: any }
+  - { id: shoes_off, on: any }
+  - { id: stick, on: any }
+  - { id: hungry, on: any }
+  - { id: dumpling, on: any }
+  - { id: quiet_day, on: any }
+  - { id: three_things, on: any }
+  - { id: slower, on: any }
+  - { id: socks, on: any }
+  - { id: was_there, on: any }
+  - { id: idea, on: any }
+  - { id: stones_call, on: any }
+  - { id: pocket, on: any }
+  - { id: walks_fast, on: any }
+  - { id: pocket_soup, on: any }
+  - { id: dishes, on: any }
+  - { id: diary, on: any }
+  - { id: anvil, on: any }
+  - { id: serious, on: any }
+  - { id: useful, on: any }
+  - { id: backs, on: any }
+  - { id: looking_for, on: any }
+  - { id: fish, on: any }
+  - { id: donkey, on: any }
+  - { id: answers, on: any }
+  - { id: sewing, on: any }
+  - { id: chance, on: any }
+  - { id: ahead, on: any }
+  - { id: forgot, on: any }
+  - { id: hop, on: any }
+  - { id: looking_back, on: any }
+  - { id: nose, on: any }
+  - { id: two_spoons, on: any }
+  - { id: not_running, on: any }
+  - { id: words, on: any }
+  - { id: nobody_angry, on: any }
+  - { id: door, on: any }
+  - { id: alone, on: any }
+  - { id: mud, on: any }
+  - { id: where_to, on: any }
+  - { id: toy_horse, on: any }
+  - { id: no_map, on: any }
+  - { id: knot, on: any }
+  - { id: left_right, on: any }
+  - { id: whisper, on: any }
+  - { id: button, on: any }
+  - { id: steps, on: any }
+  - { id: heroes, on: any }
+  - { id: courage, on: any }
+  - { id: smoke_smell, on: any }
+  - { id: rumble, on: any }
+  - { id: asleep, on: any }
+  - { id: advice, on: any }
+  - { id: rich, on: any }
+  - { id: thanks, on: any }
+  - { id: boot_names, on: any }
+  - { id: nobody_laughed, on: any }
+  - { id: clover, on: any }
+  # For some only. Before chapter 7 he never says who sat at the fire, before the end of chapter 9 nothing about the sea.
+  - { id: beginner, on: any, when: { max_level: 6 } }
+  - { id: gate_moves, on: any, when: { min_level: 18 } }
+  - { id: beacon, on: any, when: { quest_done: quest.ninth_voice } }
+  - { id: burning, on: any, when: { quest_done: quest.what_they_burn } }
+  - { id: saved_horse, on: any, when: { quest_done: quest.what_they_burn } }
+  - { id: sea_stands, on: any, when: { quest_done: quest.last_row } }
+  # Places.
+  - { id: lipovec, on: area, areas: [town] }
+  - { id: honey_meadow, on: area, areas: [honey_meadow] }
+  - { id: pasture, on: area, areas: [west_pasture] }
+  - { id: old_tower, on: area, areas: [old_tower] }
+  - { id: linden_gate, on: area, areas: [linden_gate] }
+  - { id: smolna_hut, on: area, areas: [smolna_hut] }
+  - { id: heath, on: area, areas: [heath] }
+  - { id: lake, on: area, areas: [lake] }
+  - { id: chapel, on: area, areas: [drowned_chapel] }
+  - { id: marsh, on: area, areas: [marsh] }
+  - { id: giant_fir, on: area, areas: [giant_fir] }
+  - { id: dusk_forest, on: area, areas: [dusk_forest] }
+  - { id: alder_wood, on: area, areas: [alder_wood] }
+  - { id: highland, on: area, areas: [highland] }
+  - { id: stone_circle, on: area, areas: [stone_circle] }
+  - { id: ash_waste, on: area, areas: [ash_waste] }
+  - { id: blanka, on: area, areas: [hlaska_camp], when: { quest_done: quest.what_they_burn } }
+  - { id: views, on: area, areas: [vista_valley, vista_ridge, vista_harbor, eagle_ledge] }
+  - { id: harbor_vale, on: area, areas: [harbor_vale] }
+  - { id: windmill, on: area, areas: [windmill] }
+  - { id: kotvin, on: area, areas: [kotvin] }
+  - { id: salt_flats, on: area, areas: [salt_flats] }
+  - { id: crow_cliffs, on: area, areas: [crow_cliffs] }
+  - { id: tide_flats, on: area, areas: [tide_flats] }
+  - { id: brodec, on: area, areas: [brodec] }
+  # Creatures nobody fights with now.
+  - { id: foxes, on: creature, mobs: [mob.hedge_fox, mob.russet_fox, mob.mist_fox, mob.barrow_fox] }
+  - { id: longear, on: creature, mobs: [mob.field_longear] }
+  - {
+      id: wolves,
+      on: creature,
+      mobs: [mob.grey_wolf, mob.dusk_wolf, mob.alder_wolf, mob.ridge_wolf, mob.gale_wolf],
+    }
+  - {
+      id: boars,
+      on: creature,
+      mobs:
+        [
+          mob.thornback_boar,
+          mob.glade_boar,
+          mob.mud_boar,
+          mob.vale_boar,
+          mob.brine_boar,
+          mob.slag_boar,
+        ],
+    }
+  - {
+      id: beetles,
+      on: creature,
+      mobs:
+        [
+          mob.rock_beetle,
+          mob.ancient_stoneshell,
+          mob.shore_shellback,
+          mob.granite_shell,
+          mob.basalt_shell,
+        ],
+    }
+  - {
+      id: spiders,
+      on: creature,
+      mobs:
+        [mob.forest_weaver, mob.reed_spider, mob.grove_weaver, mob.root_weaver, mob.wreck_weaver],
+    }
+  - { id: deer, on: creature, mobs: [mob.glade_doe, mob.shore_doe, mob.dusk_doe, mob.vale_doe] }
+  - {
+      id: frogs,
+      on: creature,
+      mobs:
+        [
+          mob.brook_frog,
+          mob.reed_toad,
+          mob.bog_toad,
+          mob.mist_croaker,
+          mob.brine_frog,
+          mob.mud_toad,
+        ],
+    }
+  - { id: bulls, on: creature, mobs: [mob.stray_bull, mob.dune_bull] }
+  - {
+      id: hornets,
+      on: creature,
+      mobs: [mob.heath_hornet, mob.grey_hornet, mob.orchard_wasp, mob.tide_hornet],
+    }
+  - { id: hound, on: creature, mobs: [mob.ember_hound] }
+  - { id: ibex, on: creature, mobs: [mob.cliff_ibex] }
+  - { id: crabs, on: creature, mobs: [mob.bucket_crab, mob.tenant_crab] }
+  - { id: rat, on: creature, mobs: [mob.bilge_rat] }
+  # Weather and hours.
+  - { id: rain, on: weather, weather: [rain] }
+  - { id: rain_boots, on: weather, weather: [rain] }
+  - { id: fog, on: weather, weather: [fog] }
+  - { id: ashstorm, on: weather, weather: [ashstorm] }
+  - { id: night, on: hours, from: 21, to: 4 }
+  - { id: stars, on: hours, from: 22, to: 4 }
+  - { id: morning, on: hours, from: 5, to: 8 }
+  - { id: noon, on: hours, from: 11, to: 13 }
+  - { id: dusk, on: hours, from: 18, to: 20 }
+  # Something happened to his friend. Said when its turn comes, or not at all.
+  - { id: sits, on: sits }
+  - { id: sits_thinking, on: sits }
+  - { id: sits_place, on: sits }
+  - { id: narrow, on: narrow }
+  - { id: narrow_whisker, on: narrow }
+  - { id: narrow_breath, on: narrow }
+  - { id: narrow_excuse, on: narrow }
+  - { id: level, on: level }
+  - { id: level_slower, on: level }
+  - { id: level_me, on: level }
+  - { id: got_up, on: got_up }
+  - { id: got_up_feet, on: got_up }
+  - { id: got_up_secret, on: got_up }
+  - { id: brings, on: brings }
+  - { id: brings_dropped, on: brings }
+  - { id: brings_backwards, on: brings }
+  # Answers, said at once. One of each kind goes without a condition, or nobody would know why he does what he does.
+  - { id: pebble, on: pebble }
+  - { id: pebble_slipped, on: pebble }
+  - { id: pebble_missed, on: pebble }
+  - { id: pebble_small, on: pebble }
+  - { id: pebble_two, on: pebble }
+  - { id: whistled, on: whistled }
+  - { id: whistled_boot, on: whistled }
+  - { id: whistled_plate, on: whistled }
+  - { id: whistled_nice, on: whistled }
+  - { id: waits, on: waits }
+  - { id: waits_stone, on: waits }
+  - { id: waits_roots, on: waits }
+  - { id: follows, on: follows }
+  - { id: follows_stone, on: follows }
+  - { id: follows_behind, on: follows }
+  - { id: goes_home, on: goes_home }
+  - { id: goes_home_word, on: goes_home }
+  - { id: goes_home_soup, on: goes_home }
+  - { id: on_foot, on: on_foot }
+  - { id: on_foot_cow, on: on_foot }
+  - { id: on_foot_shortcut, on: on_foot }
+  - { id: on_foot_legs, on: on_foot }
+  - { id: on_foot_say, on: on_foot }
+  - { id: on_foot_hop, on: on_foot }
+  - { id: back, on: back }
+  - { id: back_hundred, on: back }
+  - { id: back_good, on: back }
+  - { id: company, on: company }
+  - { id: company_soup, on: company }
+  - { id: camp, on: refuses, refusal: camp }
+  - { id: camp_known, on: refuses, refusal: camp }
+  - { id: camp_ask, on: refuses, refusal: camp }
+  - { id: camp_greet, on: refuses, refusal: camp, when: { quest_done: quest.what_they_burn } }
+  - { id: top, on: refuses, refusal: top }
+  - { id: top_arch, on: refuses, refusal: top }
+  - { id: crater, on: refuses, refusal: crater }
+  - { id: crater_snores, on: refuses, refusal: crater }

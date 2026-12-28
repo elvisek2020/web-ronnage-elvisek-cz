@@ -33,7 +33,7 @@ export const WORLD_CONTENT = {
     utesy: { x: 912, z: 1242 },
   },
   /** Stones known without discovering them (`known_by_default`). */
-  knownByDefault: ['lipovec', 'kotvin'] as readonly string[],
+  knownByDefault: ['lipovec'] as readonly string[],
   /** The level 12–16 region the walk ends in (`zone.areas` id `highland`). */
   highland: { x: 700, z: 300, width: 324, depth: 340, min: 12, max: 16 },
   /** balance.world */

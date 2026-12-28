@@ -49,6 +49,7 @@ export const encountersModule: GameModule = {
     'rest',
     'travel',
     'branches', // R3: a fight lends an answer
+    'party', // D1: nobody is in step in a fight of his own
   ],
   // `content.encounters` is optional like `content.quests`: read it from the context, never require it.
   contentSchemas: {

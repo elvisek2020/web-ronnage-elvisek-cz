@@ -41,3 +41,7 @@ export * from './tide-moments';
 export * from './tenants';
 // V3 (ADR 0097): the seven buckles
 export * from './buckles';
+// D1 (ADR 0099): the bond of three
+export * from './party';
+// D2 (ADR 0100): somebody who goes with whoever is alone
+export * from './companions';

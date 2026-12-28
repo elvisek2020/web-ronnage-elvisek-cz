@@ -1,6 +1,8 @@
 /**
  * R3 (docs/milestones/R3.md §7.3): when a button of a branch has its moment. Pure, the time is passed in. The client only advises: what a shield
  * took and which runes counted is decided by the server.
+ *
+ * P6 (docs/milestones/P6.md): of the rules behind the buttons it mirrors two, `one_rune_is_enough` and a blow that lands at once (`OwnRules`).
  */
 import type { SkillCatalog, SkillCatalogEntry } from '@ronnage/content-schema';
 import type { CombatEventMessage, StatsMessage } from '@ronnage/protocol';
@@ -19,6 +21,15 @@ const isMagicBlow = (entry: SkillCatalogEntry | undefined): boolean =>
 
 const perRuneOf = (entry: SkillCatalogEntry | undefined) =>
   entry?.effects.flatMap((effect) => (effect.kind === 'damage' && effect.perRune) || [])[0] ?? null;
+
+/** P6: effects of the own character that change what counts, as the server told them last. `performance.now()`, 0 = not there. */
+export interface OwnRules {
+  /** `one_rune_is_enough`: until then one rune counts as all of them. */
+  readonly oneRuneUntilMs: number;
+  /** `next_cast_at_once`: until then a cast that begins now lands now. */
+  readonly swiftUntilMs: number;
+}
+export const NO_RULES: OwnRules = { oneRuneUntilMs: 0, swiftUntilMs: 0 };
 
 /**
  * The runes that hit an enemy a moment ago (`damage.per_rune`), counted from `combat_events` by the rule of the server: a blow at somebody else
@@ -55,21 +66,24 @@ export class RuneCount {
 
   /**
    * Points of the skill `form` against `target`, null = it counts none. The server counts when the blow lands: `landsInMs` from now, without it as if
-   * the cast began now. So a rune that would be over by then is dark already.
+   * the cast began now. So a rune that would be over by then is dark already. P6: so is the time in which one rune is enough.
    */
   of(
     form: string,
     target: number | null,
     nowMs: number,
-    landsInMs = (skillOf(this.catalog, form)?.castTimeS ?? 0) * 1000,
+    landsInMs?: number,
+    { oneRuneUntilMs, swiftUntilMs }: OwnRules = NO_RULES,
   ): number | null {
     const rule = perRuneOf(skillOf(this.catalog, form));
     if (!rule) return null;
     if (target === null || target !== this.target) return 0;
-    const landsAtMs = nowMs + landsInMs;
+    const castMs = swiftUntilMs > nowMs ? 0 : (skillOf(this.catalog, form)?.castTimeS ?? 0) * 1000;
+    const landsAtMs = nowMs + (landsInMs ?? castMs);
     const recent = [...this.hitAtMs.values()].filter(
       (at) => landsAtMs - at <= rule.within_s * 1000,
     );
+    if (recent.length > 0 && oneRuneUntilMs > landsAtMs) return rule.max;
     return Math.min(recent.length, rule.max);
   }
 

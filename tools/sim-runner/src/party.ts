@@ -11,7 +11,10 @@ import type {
   Mob as MobTemplate,
   Zone,
 } from '@ronnage/content-schema';
+import type { AnswerNow } from '@ronnage/shared';
 import {
+  BRANCHES_COMMANDS,
+  type BranchLendPayload,
   castingOf,
   COMBAT_COMMANDS,
   createRng,
@@ -36,6 +39,7 @@ import {
   type Point2,
 } from '@ronnage/sim';
 import { autoCommitInventory, createTestSimulation } from '@ronnage/sim/testing';
+import { holdsMark } from './answers-hands';
 import { Dodger, hostileMarks } from './dodge';
 import { buttonsOf, HANDS, nextButton, pressedOf } from './duel';
 import { GEAR_TIERS, tierSet, type GearTier } from './economy';
@@ -69,8 +73,8 @@ export interface PartyFight {
   draughts?: number;
   /** R2.1: the share of marks everybody leaves (`Dodger`); absent = they stand still. */
   dodge?: number;
-  /** T2: level and worn pieces of each member instead of `level` and `gear`. */
-  members?: readonly { level: number; wear: readonly Item[] }[];
+  /** T2: level and worn pieces of each member instead of `level` and `gear`; P6: and a lent answer. */
+  members?: readonly { level: number; wear: readonly Item[]; answer?: AnswerNow | undefined }[];
   /** T2: whoever fights from afar walks away when the mob comes near, as often as he leaves a mark; a mace goes back to work after a walk. */
   stepsBack?: boolean;
   /** T2: they press the dear buttons (`Button.dear`) against a named creature too: right where the fight is shorter than the mana. */
@@ -202,6 +206,16 @@ export function partyFight(options: PartyFight): PartyResult {
     if (!result.ok) throw new Error(`${command.type}: ${result.reason}`);
   }
   const target = world.query(Mob)[0]!;
+  party.forEach((_, i) => {
+    const answer = options.members?.[i]!.answer;
+    if (!answer) return;
+    const payload: BranchLendPayload = {
+      entity: findPlayerEntity(world, `hero-${i}`)!,
+      ...answer,
+    };
+    // Counts from the first step of the fight.
+    sim.enqueue({ type: BRANCHES_COMMANDS.lend, actor: null, payload });
+  });
   const members = party.map((classId, i) => ({
     classId,
     entity: findPlayerEntity(world, `hero-${i}`)!,
@@ -209,7 +223,7 @@ export function partyFight(options: PartyFight): PartyResult {
       dodge === undefined
         ? null
         : new Dodger(sim, findPlayerEntity(world, `hero-${i}`)!, dodge, 10 * seed + i),
-    buttons: buttonsOf(content, classId, levelOf(i)),
+    buttons: buttonsOf(content, classId, levelOf(i), undefined, options.members?.[i]!.answer),
     draught: `draught-${i}`,
     left: draughts,
     drinkAgainMs: 0,
@@ -300,6 +314,8 @@ export function partyFight(options: PartyFight): PartyResult {
         const payload = { instanceId: member.draught };
         sim.enqueue({ type: INVENTORY_COMMANDS.use, actor: entity, payload });
       }
+      // P6: without it a shield that holds marks would stay unused in these fights.
+      if (holdsMark(sim, entity, member.buttons, member.dodger)) continue;
       if (member.dodger?.act()) {
         if (stepsBack) member.swinging = false;
         continue;

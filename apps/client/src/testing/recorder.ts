@@ -637,6 +637,8 @@ const WINDOWS = [
   // M6.5: in the frame of the shop, so both are named.
   ['chest', 'chest-window'],
   ['fame', 'fame-window'],
+  // D1
+  ['party', 'party-window'],
   ['map', 'overlay--fullscreen'],
   ['menu', 'overlay--menu'],
   ['panel', 'overlay--center'],
@@ -682,6 +684,16 @@ export const barWords = (slots: readonly FakeElement[]): string =>
     .join(' | ');
 
 /** Pieces of the HUD whose change is a line: the area and what it says. Countdowns are left out. */
+/** D1: a text or a button; in brackets = it cannot be used now. */
+const buttonWords = (node: FakeElement): string =>
+  node.getAttribute('aria-disabled') === 'true' ? `(${words(node)})` : words(node);
+/** D1: what a frame says: to a reader, on the page, and by its look. */
+const frameWords = (node: FakeElement): string => {
+  const looks = ['is-low', 'is-gone', 'is-in-step'].filter((name) => classesOf(node).has(name));
+  const said = node.querySelector<FakeElement>('.party-frame__body')?.getAttribute('aria-label');
+  return [`${said}:`, words(node), ...looks].join(' ');
+};
+
 const PIECES: Readonly<
   Record<string, (shown: Shown, all: (name: string) => FakeElement[]) => string>
 > = {
@@ -701,6 +713,11 @@ const PIECES: Readonly<
     return shown('world-loading__area') ? 'veil' : '';
   },
   death: (shown) => words(shown('death__text')),
+  // D2: his frame, and what he says while nobody sees him.
+  companion: (shown) =>
+    [words(shown('companion-frame__words')), words(shown('companion-said'))]
+      .filter(Boolean)
+      .join(' | '),
   target: (shown) => words(shown('hud__target')),
   maintenance: (shown) =>
     [
@@ -714,6 +731,26 @@ const PIECES: Readonly<
       .map((name) => words(shown(name)))
       .filter(Boolean)
       .join(' | '),
+  // D1: the frames of the friends, the line beside them, the open menu, the card, the way in.
+  party: (_, all) => all('party-frame').map(frameWords).join(' | '),
+  'party line': (shown) => words(shown('party-note')),
+  'party menu': (shown) => {
+    const buttons: string[] = [];
+    const walk = (node: FakeElement) => {
+      if (node.children.length > 0) node.children.forEach(walk);
+      else if (words(node)) buttons.push(buttonWords(node));
+    };
+    const menu = shown('party-menu');
+    if (menu) walk(menu);
+    return buttons.join(' · ');
+  },
+  'party card': (shown) => words(shown('party-card')),
+  'party entry': (_, all) =>
+    all('party-entry')
+      .map((node) => node.dataset.state)
+      .filter((state) => state !== 'alone')
+      .join(''),
+  'party window': (shown) => words(shown('party-window__body')),
   // R2.3: the step of a chain beside a raid, what to do, and the flame on the compass.
   'event beside it': (_, all) => all('event-banner__title').slice(1).map(words).join(' | '),
   'event asks': (_, all) =>

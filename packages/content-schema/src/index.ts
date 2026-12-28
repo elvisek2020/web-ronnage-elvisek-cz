@@ -23,9 +23,13 @@ export * from './encounters';
 export * from './encounter-guide';
 export * from './gear-sets';
 export * from './branches'; // R3
+export * from './branch-rules'; // P6
 export * from './branch-guide';
 export * from './bots';
 export * from './guests'; // G1
+export * from './party'; // D1
+export * from './companions'; // D2
+export * from './companion-guide';
 // M6.5 (docs/milestones/M6.5.md §3).
 export * from './chest';
 export * from './voices';

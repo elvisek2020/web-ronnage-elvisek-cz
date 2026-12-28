@@ -25,6 +25,8 @@ export interface GroundMark {
   limit?: MarkLimit;
   /** R3: a light for friends, for at most so many beside its owner. */
   friends?: number;
+  /** P6 (`stays_lit`): whom a strike of this light has reached so far. Not on the wire. */
+  lit?: readonly EntityId[];
   /** Burning ground it leaves behind when it lands. */
   leaves?: SkillGround['leaves'];
   /** V1: the crust it leaves when it lands, and where. */

@@ -56,6 +56,7 @@ beforeEach(() => {
       },
       find: () => null,
       me: Object.assign(me, { pose: () => ({ x, z: 0, heading: 0 }) }),
+      provide: () => undefined,
       ready: () => true,
       settings: {
         get: () => ({

@@ -408,7 +408,7 @@ Pořadí po 25. 12. 2026, každý krok dostane vlastní specifikaci, než začne
 2. **Příliv I a Příliv II:** nové kraje na jihu, ve druhém díle vylepšování výbavy (z M8). Zóna má 1 716 tvorů z nejvýš 1 720. Tik je po zrychlení o 26 až 54 % kratší (p99),
    takže místo je: další krok asi 500 tvorů (strop kolem 2 200), asi tisíc by jich snědlo celou úsporu ([ADR 0101](adr/0101-the-same-object-means-no-change.md)). Strop zvedne až ten, kdo tvory přidá a tick změří.
    Příliv I má šest vydání, první **P1 „Moře se vrací“** (země, příliv, Brodec a nálezy, bez nepřátel, [spec](milestones/T1.md), [ADR 0095](adr/0095-the-sea-has-a-clock.md)) a P2 až P5 podle
-   [T2](milestones/T2.md) vyšly najednou 20261227.1430. Zbývá P6 (další hodnosti odpovědi).
+   [T2](milestones/T2.md) vyšly najednou 20261227.1430. P6 (hodnosti IV až VI odpovědi, [spec](milestones/P6.md)) je hotové a spí: otevře ho jedno číslo a nové vydání, až si je majitel zahraje s půjčenou odpovědí. Co má rozhodnout, je v §6 specifikace.
 3. **Dřímající Výheň** a návrat do starých krajů se srovnanou úrovní (M8.1). První díl **V1 „První sen“** vyšel 20261227.1930 a spí, stejně jako **V3 „Sedm přezek“** ([spec](milestones/V3.md)) ([spec](milestones/V1.md), [ADR 0096](adr/0096-the-blow-makes-the-ground-safe.md)): jeden souboj jen pro správu, o pravidle rozhodne
    pět soubojů majitele.
 4. **Podvěží:** první oddělené místo (M10), po něm družina (M8) a další kraje (M11).
@@ -603,6 +603,8 @@ nové se vloží v tomto pořadí.
 | M6.7 ★ | ovládání prsty na iPadu: tlačítka u palců, podržení, velká místa v oknech, klávesnice, texty bez kláves | celá hra na iPadu bez klávesnice, na počítači beze změny (záznamy a obrázky) | hotovo, vydáno ve verzi 20261225.2030, [spec](milestones/M6.7.md) |
 | V1 | Dřímající Výheň, první sen: rána nechá bezpečnou kůru, pak stoupne žár; zatím jen pro správu | pět soubojů majitele na iPadu | hotovo, spí, vydáno ve verzi 20261227.1930, [spec](milestones/V1.md) |
 | G1 | hrát bez přihlášení jako host, registrace později a s toutéž postavou | host po registraci pokračuje se vším, co má (E2E `guest`) | hotovo, vydáno ve verzi 20261228.0800, [spec](milestones/G1.md) |
+| D1 | družina: dva nebo tři spolu bez vůdce, „Srovnat krok“, „Sejít se“ a pokřiky | postavy na úrovni 20, 14 a 4 hrají spolu tentýž souboj (E2E `party`) | hotovo, vydáno ve verzi 20261228.1800, [spec](milestones/D1.md); další: zvednout kamaráda a psaní v družině (D3), společný souboj (D4) |
+| D2 | Toník, společník pro toho, kdo hraje sám: nebije, mluví, varuje, hodí kamínek, přinese kořist | nejvýš + 15 % k hodině lovu (`companion-gate.test.ts`) | hotovo (E2E `companion`), vydáno ve verzi 20261228.1800, [spec](milestones/D2.md) |
 | M8 | party, přátelé, enchant (F2) | testy šancí se seedem | plán |
 | M8.1 | světový boss, podíl na boji, sezónní akce | scénář `boss` v `sim:run`, kořist podle podílu | plán |
 | M9 | trade, craft, klany (F3), žebříčky, kosmetika | trade bez duplikace (test souběhu) | plán |

@@ -365,7 +365,7 @@ export class TraceElement extends FakeElement {
     this.remove();
   }
 
-  insertBefore(node: FakeElement, before: FakeElement | null): FakeElement {
+  override insertBefore(node: FakeElement, before: FakeElement | null): FakeElement {
     if (before instanceof TraceElement) before.before(node);
     else this.append(node);
     return node;

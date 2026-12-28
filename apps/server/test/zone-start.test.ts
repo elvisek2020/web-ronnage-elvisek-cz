@@ -178,6 +178,16 @@ describe('messages', () => {
       // R2.4
       'portal_use',
       'encounter_start',
+      // D1
+      'party_invite',
+      'party_answer',
+      'party_leave',
+      'party_remove',
+      'party_step',
+      'party_meet',
+      'party_call',
+      'party_people',
+      'party_again',
     ];
     expect(answered).toEqual([
       'chat',
@@ -191,6 +201,16 @@ describe('messages', () => {
       // R2.4
       'portal_use',
       'encounter_start',
+      // D1
+      'party_invite',
+      'party_answer',
+      'party_leave',
+      'party_remove',
+      'party_step',
+      'party_meet',
+      'party_call',
+      'party_people',
+      'party_again',
     ]);
     const all = [...answered, ...Object.keys(MESSAGE_COMMANDS)];
     expect(all.sort()).toEqual([...CLIENT_MESSAGE_TYPES].sort());

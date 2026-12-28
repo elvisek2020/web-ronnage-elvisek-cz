@@ -31,6 +31,7 @@ import type { OverlayHost } from '../overlay';
 import { createChatPanel } from './chat-panel';
 import { openChatSettings } from './chat-settings-panel';
 import { openChatContextMenu } from './context-menu';
+import { setWhisper } from './player-menu-rows';
 import { openReportDialog } from './report-dialog';
 
 export interface ChatUiOptions {
@@ -128,6 +129,7 @@ export function createChatUi(options: ChatUiOptions): ChatUi {
     },
   });
   const unsubscribeReport = controller.onReportRequest(report);
+  if (!silent) setWhisper((name) => panel.open(controller.whisperDraft(name), true));
 
   let boundFor: KeyBindings | null = null;
   let bound: ReadonlyMap<string, unknown> = new Map();
@@ -167,6 +169,7 @@ export function createChatUi(options: ChatUiOptions): ChatUi {
     setCovered: (covered) => panel.setCovered(covered),
     openPlayerMenu: (name) => void openMenu(name, true),
     destroy() {
+      setWhisper(null);
       unbindKeys();
       keyTarget.removeEventListener('keydown', onToggleKey);
       unsubscribeReport();

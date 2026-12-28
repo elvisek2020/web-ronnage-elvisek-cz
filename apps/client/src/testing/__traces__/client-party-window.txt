@@ -1,0 +1,186 @@
+=== alone: the way in and the list
+> key KeyP (the window opens and asks)
+  send party_people {}
+  audio.ui("menu_open")
+  the key is taken
+  hud party window: ui.party.nobody ui.party.list ui.party.list_refresh
+  = windows: party; target: -
+> server party_list {"people":[{"name":"Miki","classId":"class.warden","level":20},{"name":"Cyril","classId":"class.rune_mage","level":7,"taken":true}]}
+  hud party window: ui.party.nobody ui.party.list ui.party.list_refresh Miki ui.party.list_row(class.warden.name,20) ui.party.list_invite Cyril ui.party.list_row(class.rune_mage.name,7) ui.party.list_taken
+  = windows: party; target: -
+> a row that has a bond
+  audio.ui("click")
+  notice ui.party.nobody_free
+  hud toast: ui.party.nobody_free
+  = windows: party; target: -
+> a row: he is invited
+  audio.ui("click")
+  send party_invite {"name":"Miki"}
+  hud party window: ui.party.nobody ui.party.list ui.party.list_refresh Miki ui.party.list_row(class.warden.name,20) ui.party.list_asked Cyril ui.party.list_row(class.rune_mage.name,7) ui.party.list_taken
+  = windows: party; target: -
+> once more
+  audio.ui("click")
+  = windows: party; target: -
+> server system_msg {"i18nKey":"notice.party.declined","params":{"name":"Miki"}}
+  notice notice.party.declined
+  hud toast: notice.party.declined(Miki)
+  hud party window: ui.party.nobody ui.party.list ui.party.list_refresh Miki ui.party.list_row(class.warden.name,20) ui.party.list_invite Cyril ui.party.list_row(class.rune_mage.name,7) ui.party.list_taken
+  chat: ui.chat.prefix_system notice.party.declined(Miki)
+  = windows: party; target: -
+> again
+  audio.ui("click")
+  send party_invite {"name":"Miki"}
+  hud party window: ui.party.nobody ui.party.list ui.party.list_refresh Miki ui.party.list_row(class.warden.name,20) ui.party.list_asked Cyril ui.party.list_row(class.rune_mage.name,7) ui.party.list_taken
+  = windows: party; target: -
+> server party_rejected {"request":"invite","reason":"too_many","i18nKey":"error.party.too_many","params":{"seconds":30}}
+  notice error.party.too_many
+  hud toast: error.party.too_many(30)
+  hud party window: ui.party.nobody ui.party.list ui.party.list_refresh Miki ui.party.list_row(class.warden.name,20) ui.party.list_invite Cyril ui.party.list_row(class.rune_mage.name,7) ui.party.list_taken
+  = windows: party; target: -
+> key KeyF (the key still belongs to the world)
+  send loot_pickup_nearest {"seq":1}
+  world.expectPath(1)
+  the key is taken
+  = windows: party; target: -
+> key KeyC (another window takes its place)
+  audio.ui("menu_close")
+  audio.ui("menu_open")
+  world.setViewShift({x:100,y:0}, false)
+  hud party window: -
+  hud room left of a window: 720px
+  hud buttons: character
+  = windows: character; target: -
+> button [data-testid="party-entry"]
+  audio.ui("click")
+  send party_people {}
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  audio.ui("menu_open")
+  hud party window: ui.party.nobody ui.party.list ui.party.list_refresh Miki ui.party.list_row(class.warden.name,20) ui.party.list_invite Cyril ui.party.list_row(class.rune_mage.name,7) ui.party.list_taken
+  hud buttons: -
+  = windows: party; target: -
+> key Escape (it closes)
+  audio.ui("menu_close")
+  the key is taken
+  hud party window: -
+  = windows: -; target: -
+> key Escape (and only then the menu comes)
+  audio.ui("menu_open")
+  the key is taken
+  = windows: menu; target: -
+> key Escape
+  audio.ui("menu_close")
+  the key is taken
+  = windows: -; target: -
+
+=== a card
+> server party_invited {"invite":{"id":5,"name":"Miki","classId":"class.warden","level":20,"leftMs":60000}}
+  audio.ui("menu_open")
+  hud party card: ui.party.card(Miki) ui.party.list_row(class.warden.name,20) ui.party.accept ui.party.decline
+  = windows: -; target: -
+> a press in its first moment
+  audio.ui("click")
+  = windows: -; target: -
+> key Enter (a key answers nothing: the chat opens)
+  the key is taken
+  = windows: -; target: -
+> key Escape (and closes)
+  the key is taken
+  = windows: -; target: -
+> key Escape (the menu, the card stays)
+  audio.ui("menu_open")
+  the key is taken
+  = windows: menu; target: -
+> key Escape
+  audio.ui("menu_close")
+  the key is taken
+  = windows: -; target: -
+> 500 ms pass
+  = windows: -; target: -
+> button [data-testid="party-yes"]
+  audio.ui("click")
+  send party_answer {"id":5,"yes":true}
+  hud party card: -
+  = windows: -; target: -
+> server party_invited {"invite":null}
+  = windows: -; target: -
+> server party_state {"own":{"member":1,"seat":0},"members":[{"member":2,"seat":1,"name":"Miki","classId":"class.warden","level":20,"hpPct":80,"mpPct":40,"at":{"x":100,"z":60}}]}
+  notice ui.party.begun
+  hud toast: ui.party.begun
+  hud party: ui.party.frame(Miki,class.warden.name,20,80): Miki 20 ui.party.metres(73)
+  hud party line: ui.party.carried
+  hud party entry: together
+  = windows: -; target: -
+> key KeyP
+  send party_people {}
+  audio.ui("menu_open")
+  the key is taken
+  hud party window: Miki ui.party.list_row(class.warden.name,20) ui.party.leave ui.party.list ui.party.list_refresh Cyril ui.party.list_row(class.rune_mage.name,7) ui.party.list_taken
+  = windows: party; target: -
+> to leave is asked
+  audio.ui("click")
+  hud party window: Miki ui.party.list_row(class.warden.name,20) ui.party.leave_question ui.party.leave_confirm ui.party.leave_cancel ui.party.list ui.party.list_refresh Cyril ui.party.list_row(class.rune_mage.name,7) ui.party.list_taken
+  = windows: party; target: -
+> no
+  audio.ui("click")
+  hud party window: Miki ui.party.list_row(class.warden.name,20) ui.party.leave ui.party.list ui.party.list_refresh Cyril ui.party.list_row(class.rune_mage.name,7) ui.party.list_taken
+  = windows: party; target: -
+> to leave is asked
+  audio.ui("click")
+  hud party window: Miki ui.party.list_row(class.warden.name,20) ui.party.leave_question ui.party.leave_confirm ui.party.leave_cancel ui.party.list ui.party.list_refresh Cyril ui.party.list_row(class.rune_mage.name,7) ui.party.list_taken
+  = windows: party; target: -
+> yes
+  audio.ui("click")
+  send party_leave {}
+  = windows: party; target: -
+> server party_state {"own":null,"members":[]}
+  hud party: -
+  hud party line: -
+  hud party entry: -
+  hud party window: ui.party.nobody ui.party.list ui.party.list_refresh Miki ui.party.list_row(class.warden.name,20) ui.party.list_invite Cyril ui.party.list_row(class.rune_mage.name,7) ui.party.list_taken
+  = windows: party; target: -
+> key KeyP
+  audio.ui("menu_close")
+  the key is taken
+  hud party window: -
+  = windows: -; target: -
+
+=== a card in a fight, and one that runs out
+> server run_state {"run":true,"locked":true}
+  key in the world: no totem names (fight)
+  hud run: ui.run.locked
+  = windows: -; target: -
+> server party_invited {"invite":{"id":6,"name":"Miki","classId":"class.warden","level":20,"leftMs":60000}}
+  audio.ui("menu_open")
+  hud party entry: waits
+  = windows: -; target: -
+> button [data-testid="party-entry"]
+  audio.ui("click")
+  hud party card: ui.party.card(Miki) ui.party.list_row(class.warden.name,20) ui.party.accept ui.party.decline
+  hud party entry: -
+  = windows: -; target: -
+> 500 ms pass
+  http PUT /api/settings tracking, fog
+  = windows: -; target: -
+> button [data-testid="party-no"]
+  audio.ui("click")
+  send party_answer {"id":6,"yes":false}
+  hud party card: -
+  = windows: -; target: -
+> server party_invited {"invite":{"id":7,"name":"Miki","classId":"class.warden","level":20,"leftMs":3000}}
+  audio.ui("menu_open")
+  hud party entry: waits
+  = windows: -; target: -
+> server run_state {"run":true,"locked":false}
+  key in the world: -
+  hud run: ui.run.running
+  = windows: -; target: -
+> 200 ms pass (the last blow was a moment ago)
+  hud party card: ui.party.card(Miki) ui.party.list_row(class.warden.name,20) ui.party.accept ui.party.decline
+  hud party entry: -
+  = windows: -; target: -
+> 3000 ms pass
+  hud toast: -
+  hud party card: -
+  hud area: -
+  = windows: -; target: -

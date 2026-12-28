@@ -32,6 +32,8 @@ export interface Loot {
   claimAuto: boolean;
   /** M4.10: `loot.expiring` was emitted (once, `balance.loot.expiry_warning_s` before despawn). */
   expiryWarned: boolean;
+  /** D1: a thing given by turns in a bond; the others hear who has it (`loot.picked_up.shared`). Never money. */
+  shared?: true;
   /** `clock.tick` of the drop (eviction order: oldest first, then entity id). */
   droppedTick: number;
 }

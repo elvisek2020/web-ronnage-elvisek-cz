@@ -27,6 +27,7 @@ const named = (() => {
       ...looks,
       ...own([...Object.keys(moments), 'arc_hit', 'arc_fly', 'arc_cast', 'arc_heal', 'arc_tick']),
       ...own(['chain_fly', 'chain_hop', 'smother_gain']),
+      ...own(['wound_hop', 'throw_hop', 'light_tick', 'bolt_hop', 'bolt_small', 'dazed', 'breaks']),
       ...own(['ward_gain', 'ward_aura', 'phys_release', 'phys_hit', 'stomp_land', 'stomp_hit']),
     },
     moments: Object.fromEntries(Object.keys(moments).map((name) => [name, name])),
@@ -46,6 +47,11 @@ const named = (() => {
       'skill.stomp': { land: 'stomp_land', hit: 'stomp_hit' },
       'skill.chain': { fly: 'chain_fly', hop: 'chain_hop' },
       'skill.smother': { gain: 'smother_gain' },
+      'skill.wound': { hop: 'wound_hop' },
+      'skill.blow': { hop: 'throw_hop' },
+      'skill.light': { tick: 'light_tick', gain: 'smother_gain' },
+      'skill.lend': { land: 'breaks', gain: 'ward_gain', aura: 'ward_aura' },
+      'skill.lightning': { hop: 'bolt_hop', tick: 'bolt_small' },
     },
   });
 })();
@@ -131,6 +137,77 @@ function told(...events: CombatEventMessage[]): string[] {
   }
   return log.splice(0);
 }
+
+describe('the rules behind the buttons (P6)', () => {
+  it('a wound that goes on runs from the place of the fallen one, beside its tick', () => {
+    const first = blow({ dst: FAR_WOLF, skill: 'skill.wound', periodic: true });
+    expect(told({ ...first, passedFrom: { x: 2, z: 0 } } as CombatEventMessage)).toEqual([
+      'fly wound_hop',
+      'play arc_tick',
+    ]);
+    expect(told(first)).toEqual(['play arc_tick']);
+  });
+
+  it('what is thrown by hand goes on to the second one and comes back, a spell does not', () => {
+    const lines = told(blow({ skill: 'skill.blow' }), blow({ dst: FAR_WOLF, skill: 'skill.blow' }));
+    expect(lines.filter((line) => line.startsWith('fly'))).toEqual([
+      'fly throw_hop',
+      'fly throw_hop',
+    ]);
+    expect(told(blow({ skill: 'skill.blow' })).some((line) => line.startsWith('fly'))).toBe(false);
+  });
+
+  it('the jumps of a bolt are smaller than the bolt', () => {
+    const lines = told(
+      blow({ skill: 'skill.lightning' }),
+      blow({ dst: FAR_WOLF, skill: 'skill.lightning' }),
+    );
+    expect(lines.map((line) => line.replace(/ \+.*/u, ''))).toEqual([
+      ...['fly arc_fly', 'play arc_hit', 'fly bolt_hop', 'play bolt_small'],
+    ]);
+  });
+
+  it('a ring of light goes along under whoever is lit, as long as the list says so or until the next strike', () => {
+    const lit = { skillId: 'skill.light', kind: 'buff', lit: true, totalMs: 12_000 } as const;
+    effects.effects({ entity: ME, list: [{ ...lit, remainingMs: 12_000 }] });
+    // Told again with every strike: it does not begin again, and it is no new effect.
+    nowMs += 2000;
+    effects.effects({ entity: ME, list: [{ ...lit, remainingMs: 12_000 }] });
+    expect(log.splice(0)).toEqual(['begin lit:1 light_tick']);
+    effects.effects({ entity: ME, list: [] });
+    expect(log.splice(0)).toEqual(['end lit:1']);
+
+    const heal = { ...blow({ dst: FRIEND, skill: 'skill.light', heal: true }), litMs: 2200 };
+    told(heal);
+    nowMs += 2000;
+    expect(told(heal)).not.toContain('begin lit:2 light_tick');
+    effects.update((nowMs += 2100), false);
+    expect(log.splice(0)).toEqual([]);
+    effects.update((nowMs += 200), false);
+    expect(log.splice(0)).toEqual(['end lit:2']);
+    told(heal);
+    effects.forget(FRIEND);
+    expect(effects.stage.counts.lasting).toBe(0);
+  });
+
+  it('a light that breaks flashes round whoever wore it, and who broke it is dazed, not shielded', () => {
+    const broken = { ...blow({ src: WOLF, dst: ME, absorbed: 3 }), breaks: 'skill.lend' };
+    expect(told(broken)).toContain('play breaks +100');
+    const stagger = { skillId: 'skill.lend', kind: 'debuff', stagger: true } as const;
+    const list = [{ ...stagger, dazed: true as const, remainingMs: 1500, totalMs: 1500 }];
+    effects.effects({ entity: WOLF, list });
+    expect(log.splice(0)).toEqual(['begin aura:100:skill.lend dazed']);
+  });
+
+  it('a buff that begins again while it lasts shines up again (Ještě jeden)', () => {
+    const ward = { skillId: 'skill.ward', kind: 'buff' as const, totalMs: 8000 };
+    effects.effects({ entity: ME, list: [{ ...ward, remainingMs: 8000 }] });
+    log.length = 0;
+    nowMs += 4000;
+    effects.effects({ entity: ME, list: [{ ...ward, remainingMs: 8000 }] });
+    expect(log).toEqual(['play ward_gain']);
+  });
+});
 
 describe('ActionEffects', () => {
   it('a weapon swings, claws tear, a mage lets a bolt fly; a miss leaves no mark', () => {

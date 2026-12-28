@@ -6,6 +6,7 @@
 import type { MarkStyle } from './marks';
 import { drawDarkLampMark, drawEventMark, drawFireMark } from './event-draw';
 import { drawFindMark } from './find-draw';
+import { drawFriendMark, FRIEND_SIZE } from './friend-draw';
 import { drawPortalMark } from './portal-draw';
 import { drawQuestMark } from './quest-draw';
 import { drawRoleMark } from './role-icons';
@@ -14,6 +15,9 @@ import { DEAD_ALPHA, OUTLINE_COLOR, SELF_COLOR, TARGET_RING_COLOR } from './pale
 
 /** M6.1: width of a quest mark in sizes of a dot (18 px on the minimap). */
 const QUEST_MARK_SIZE = 4.6;
+
+/** D1: a friend who fell is still to be found. */
+const FRIEND_FADED_ALPHA = 0.6;
 
 /** Highest device pixel ratio the map canvases render at. */
 export const MAX_DPR = 2;
@@ -87,6 +91,15 @@ export function drawMark(
     drawFindMark(ctx, x, y, size * 1.9, style.color);
     return;
   }
+  if (style.shape === 'friend') {
+    ctx.save();
+    if (style.faded) ctx.globalAlpha = FRIEND_FADED_ALPHA;
+    const { color, sign = '', toward } = style;
+    drawFriendMark(ctx, x, y, size * FRIEND_SIZE, { color, sign, toward });
+    ctx.restore();
+    if (style.ring) drawRing(ctx, x, y, size * FRIEND_SIZE + 3);
+    return;
+  }
   if (style.shape === 'portal') {
     drawPortalMark(ctx, x, y, size * 1.9, style.color);
     return;
@@ -148,14 +161,18 @@ export function drawMark(
   }
   ctx.fill();
   ctx.stroke();
-  if (style.ring) {
-    ctx.globalAlpha = 1;
-    ctx.strokeStyle = TARGET_RING_COLOR;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(x, y, size + 4, 0, Math.PI * 2);
-    ctx.stroke();
-  }
+  ctx.restore();
+  if (style.ring) drawRing(ctx, x, y, size + 4);
+}
+
+/** The selected target. */
+function drawRing(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number): void {
+  ctx.save();
+  ctx.strokeStyle = TARGET_RING_COLOR;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.stroke();
   ctx.restore();
 }
 

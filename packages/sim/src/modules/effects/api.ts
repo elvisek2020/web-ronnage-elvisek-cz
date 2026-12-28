@@ -38,6 +38,9 @@ function byAge(a: ActiveEffect, b: ActiveEffect): number {
 
 const isPeriodic = (kind: ActiveEffect['kind']): boolean => kind === 'dot' || kind === 'hot';
 
+/** It takes the whole creature: a stagger, or the stop of a pebble (D2). */
+const isStop = ({ stagger, halts }: ActiveEffect): boolean => stagger === true || halts === true;
+
 /** @internal Writes the list (removes the component when empty). */
 export function storeEffects(world: World, entity: EntityId, list: ActiveEffect[]): void {
   if (list.length === 0) world.remove(entity, ActiveEffects);
@@ -64,7 +67,7 @@ export function reapplyEffects(ctx: SimContext, entity: EntityId): void {
     mdef: factors.mdef,
     atkSpeed: factors.atkSpeed,
   });
-  const rooted = list.some((effect) => effect.root || effect.stagger === true);
+  const rooted = list.some((effect) => effect.root || isStop(effect));
   const immobile = world.get(entity, Immobile);
   if (rooted && !immobile) {
     // M4.15: a web deals no damage, so nothing else would tell the player why a long walk ended.
@@ -139,6 +142,7 @@ export function applyEffect(ctx: SimContext, entity: EntityId, asked: EffectSpec
   }
   const key = effectKey(spec.skillId, spec.index);
   const periodic = isPeriodic(spec.kind);
+  const swallows = spec.swallows ?? effectsOf(world, entity).find((e) => e.key === key)?.swallows;
   const effect: ActiveEffect = {
     skillId: spec.skillId,
     index: spec.index,
@@ -148,8 +152,13 @@ export function applyEffect(ctx: SimContext, entity: EntityId, asked: EffectSpec
     modifiers: spec.modifiers.map((m) => ({ stat: m.stat, factor: m.factor })),
     root: spec.root,
     ...(spec.stagger ? { stagger: spec.stagger } : {}),
+    ...(spec.halts ? { halts: spec.halts } : {}),
     ...(spec.sure ? { sure: spec.sure } : {}),
     ...(spec.tells ? { tells: spec.tells } : {}),
+    ...(spec.untold ? { untold: spec.untold } : {}),
+    ...(spec.passes ? { passes: spec.passes } : {}),
+    ...(swallows ? { swallows } : {}),
+    ...(spec.swift ? { swift: spec.swift } : {}),
     ...(spec.immune ? { immune: spec.immune } : {}),
     perTick: periodic ? spec.perTick : 0,
     ticks: periodic ? spec.ticks : 0,
@@ -209,6 +218,55 @@ export function tellDown(ctx: SimContext, entity: EntityId, how: 'died' | 'stagg
   for (const { source, skillId, index } of asking) {
     bus.emit('effects.bearer_down', { entity, source, skillId, index, how });
   }
+}
+
+/** @internal P6: tells of every effect with `passes` that its bearer died. */
+export function tellFallen(ctx: SimContext, entity: EntityId): void {
+  const passing = effectsOf(ctx.world, entity).filter(({ passes }) => passes === true);
+  for (const { source, skillId, index } of passing) {
+    ctx.bus.emit('effects.bearer_fell', { entity, source, skillId, index });
+  }
+}
+
+/** P6: takes `swallows` off an effect that has done it; the rest of the effect stays as it is. False when it is not there. */
+export function spendSwallow(world: World, entity: EntityId, key: string): boolean {
+  const list = effectsOf(world, entity);
+  if (!list.some((effect) => effect.key === key && effect.swallows)) return false;
+  storeEffects(
+    world,
+    entity,
+    list.map((effect) => {
+      if (effect.key !== key) return effect;
+      const { swallows: _, ...rest } = effect;
+      return rest;
+    }),
+  );
+  return true;
+}
+
+/**
+ * P6: a buff or debuff lasts until `untilMs` instead; never shorter than it would anyway (false, nothing changes). When it was put on stays as it is,
+ * so whoever renews it again can still count from there.
+ */
+export function renewEffect(
+  { world, bus, clock }: SimContext,
+  entity: EntityId,
+  key: string,
+  untilMs: number,
+): boolean {
+  const list = effectsOf(world, entity);
+  const effect = list.find((one) => one.key === key);
+  if (!effect || isPeriodic(effect.kind)) return false;
+  if (effect.expiresAtMs <= clock.nowMs || untilMs <= effect.expiresAtMs) return false;
+  storeEffects(
+    world,
+    entity,
+    list.map((one) => (one === effect ? { ...one, expiresAtMs: untilMs } : one)),
+  );
+  const { source, skillId, kind } = effect;
+  const told = { entity, source, skillId, key, kind, expiresAtMs: untilMs, refreshed: true };
+  bus.emit('effects.applied', told);
+  return true;
 }
 
 /** Removes one effect by key (emits `effects.removed`, re-applies modifiers). */
@@ -296,9 +354,14 @@ export function cleanse(ctx: SimContext, entity: EntityId, what: readonly Hold[]
   return true;
 }
 
-/** R2.1: true while the entity is staggered. `combat` waits by its swing timer, `ai` and `skills` ask here. */
+/** R2.1: true while the entity is staggered: what opens a finisher asks this. Whether it can act at all says `isStopped`. */
 export function isStaggered(world: World, entity: EntityId): boolean {
   return effectsOf(world, entity).some((effect) => effect.stagger === true);
+}
+
+/** D2: true while the entity can do nothing, staggered or only stopped. `combat` waits by its swing timer, `ai` and `skills` ask here. */
+export function isStopped(world: World, entity: EntityId): boolean {
+  return effectsOf(world, entity).some(isStop);
 }
 
 /** True while an active debuff roots the entity. */

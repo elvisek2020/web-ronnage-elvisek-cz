@@ -30,6 +30,8 @@ import { MobPersonSchema } from './mob-person';
 import { MobFightersSchema, MobTenantShape } from './mob-tenant';
 import { LAMP_LIMITS, ZoneLampsSchema } from './lamps';
 import { ChestRulesSchema } from './chest';
+import { PartyRulesSchema } from './party'; // D1
+import { CompanionRulesSchema } from './companions'; // D2
 import { PORTAL_LIMITS, PortalSchema } from './portals';
 import { NpcPlacementSchema, NpcRulesSchema, ShopRulesSchema } from './npcs';
 import { SpawnPhaseSchema, TideRulesSchema, ZoneTideSchema } from './tide';
@@ -1190,6 +1192,10 @@ export const BalanceSchema = z.strictObject({
   buckles: BuckleRulesSchema.optional(),
   /** P1 (ADR 0095, optional): what the water of `zone.tide` does; content-build asks for both or none. */
   tide: TideRulesSchema.optional(),
+  /** D1 (ADR 0099, optional): „Družina“; absent or `enabled: false` = nobody goes with anybody. */
+  party: PartyRulesSchema.optional(),
+  /** D2 (ADR 0100, optional): somebody who goes with whoever is alone; absent or `enabled: false` = nobody does. */
+  companions: CompanionRulesSchema.optional(),
 });
 
 /**

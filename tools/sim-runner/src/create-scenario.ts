@@ -1,6 +1,7 @@
 /** Scenario factory of the CLI (separate file: combat-scenario.ts builds on scenario.ts). */
 import { createChestScenario } from './chest-scenario';
 import { createCombatScenario } from './combat-scenario';
+import { createCompanionScenario } from './companion-scenario';
 import { createInvasionScenario } from './invasion-scenario';
 import { createLootScenario } from './loot-scenario';
 import { createQuestScenario } from './quest-scenario';
@@ -30,5 +31,8 @@ export function createScenario(name: ScenarioName, options: WalkersOptions): Sce
   if (name === 'chest') return createChestScenario(options);
   // R2.3: many simulations, not one (chain-scenario.ts).
   if (name === 'chain') throw new ScenarioError('is played by chainPlays, not as one run');
+  if (options.companions !== undefined) {
+    return createCompanionScenario(options, options.companions);
+  }
   return createWalkersScenario(options);
 }

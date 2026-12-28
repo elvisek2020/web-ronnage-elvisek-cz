@@ -220,7 +220,7 @@ postavy popisuje [telemetry](telemetry.md).
 
 ## Půjčená odpověď (R3)
 
-`gm_command answer {answer: stay | go | null, rank 1–3}` (gm i admin, jen vlastní postava): správce si půjčí odpověď zkoušky i s jejími tlačítky, `null` ji vrátí. Funguje na každé
+`gm_command answer {answer: stay | go | null, rank 1–6}` (gm i admin, jen vlastní postava): správce si půjčí odpověď zkoušky i s jejími tlačítky, `null` ji vrátí. Hodnosti 4 až 6 jsou pravidla ([P6](../milestones/P6.md)) a půjčit si je jde, i když jsou hráčům zavřená. Funguje na každé
 úrovni, počítá se úroveň starého tlačítka. Adaptér `rooms/zone-lent-answer.ts` patří `ZoneSuper` a drží se stejných pravidel jako super režim: role z DB, **audit napřed**
 (řádek `answer`), pak `branches.lend`, `branch_state` a `gm_result`. Postava mimo zónu nebo třída bez odpovědí = `answer_unavailable`. Neukládá se, sama se vrátí
 (s auditem `by: left | role_lost`) ve stejných chvílích jako super režim. Co odpověď dělá, je v [branches.md](branches.md).

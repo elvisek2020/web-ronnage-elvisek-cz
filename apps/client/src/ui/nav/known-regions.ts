@@ -19,7 +19,10 @@ export interface ZoneRegions {
     readonly id: string;
     /** Where everybody begins: the first stone known by default. Its region is on the map from the start. */
     readonly known: boolean;
-    /** Another stone known by default (Kotvín): one can travel to it, but its region is painted once the character was there. */
+    /**
+     * A stone one may know without having been there: another one known by default, or one a quest teaches (Kotvín). One can travel to it, but
+     * its region is painted once the character was there.
+     */
     readonly given: boolean;
     readonly region: number;
     readonly x: number;
@@ -64,7 +67,7 @@ export function zoneRegionsOf(
     stones: stones.map((stone) => ({
       id: stone.id,
       known: stone === home,
-      given: stone.knownByDefault && stone !== home,
+      given: (stone.knownByDefault && stone !== home) || stone.taught === true,
       region: regionAt(stone.x, stone.z),
       x: stone.x,
       z: stone.z,

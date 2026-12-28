@@ -95,13 +95,13 @@ describe('people, dialogues and shops (M6)', () => {
     ]);
   });
 
-  it('has the people of M6 (20), M6.1 (4), the coast (13 and 4 of M6.4), the camp in the alder wood (1) M6.5 (nine of the watch, five who walk), R2.2 (Ignác and Blanka) and P1 (three on the shoals), thirty with a shop', async () => {
+  it('has the people of M6 (20), M6.1 (4), the coast (13 and 4 of M6.4), the camp in the alder wood (1) M6.5 (nine of the watch, five who walk), R2.2 (Ignác and Blanka) and P1 (three on the shoals) and D2 (Toník), thirty with a shop', async () => {
     const result = await checkContent(REAL_CONTENT);
     if (!result.ok) throw new Error(formatIssues(result.issues));
     const { bundle } = result;
-    expect(Object.keys(bundle.npcs)).toHaveLength(61);
+    expect(Object.keys(bundle.npcs)).toHaveLength(62);
     // P4: Kašpar stands at the stone before his story and beside his brother after it.
-    expect(bundle.zones['zone.greenhollow']?.npcs).toHaveLength(61 + 1);
+    expect(bundle.zones['zone.greenhollow']?.npcs).toHaveLength(62 + 1);
     const shops = Object.values(bundle.npcs).flatMap((npc) => npc.shop ?? []);
     expect([...new Set(shops)].sort()).toEqual(Object.keys(bundle.shops).sort());
     // M4.17: Kramářka Salomena sells the same as Zvěd Vít (`shop.ferry_trader`), P1: Háta the same as Blažena (`shop.salt_trader`).

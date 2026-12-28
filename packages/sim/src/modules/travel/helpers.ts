@@ -65,9 +65,14 @@ export function interruptChannel(
 }
 
 /** @internal What an event says about the way a channel leads. */
-export const tripOf = ({ to, portal }: TravelChannel): { to: string; portal?: true } => ({
+export const tripOf = ({
+  to,
+  portal,
+  meet,
+}: TravelChannel): Pick<TravelChannel, 'to' | 'portal' | 'meet'> => ({
   to,
   ...(portal ? { portal } : {}),
+  ...(meet ? { meet } : {}),
 });
 
 /** Angles per ring of the landing scan. */

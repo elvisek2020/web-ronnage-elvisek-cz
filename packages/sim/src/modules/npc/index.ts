@@ -40,10 +40,12 @@ export {
   npcAt,
   placeFor,
   placeOf,
+  registerElsewhere,
   registerQuestsDone,
   walkerPoseOf,
   walkersOf,
   worldMsOf,
+  type IsElsewhere,
   type QuestsDone,
   type WalkerView,
 } from './walkers';

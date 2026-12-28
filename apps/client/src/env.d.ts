@@ -25,6 +25,10 @@ type RonnageShoalGuide = import('./shoals/shoal-guide-build').ShoalGuide;
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
 type RonnageBuckleRules = import('@ronnage/content-schema').BuckleRules;
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
+type RonnagePartyRules = import('@ronnage/content-schema').PartyRules;
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
+type RonnageCompanionGuide = import('@ronnage/content-schema').CompanionGuide;
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
 type RonnageGearSet = import('@ronnage/content-schema').GearSet;
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
 type RonnageBranchGuide = import('@ronnage/content-schema').BranchGuide;
@@ -135,6 +139,12 @@ declare const __GEAR_SETS__: RonnageGearSet[];
 
 /** V3: prices and numbers of the buckles, null while they are asleep. Read it through `buckles/buckle-rules.ts` (`bakedBuckleRules`). */
 declare const __BUCKLE_RULES__: RonnageBuckleRules | null;
+
+/** D1: the numbers of „Družina“, null while it is asleep. Read it through `party/party-rules.ts` (`bakedPartyRules`). */
+declare const __PARTY_RULES__: RonnagePartyRules | null;
+
+/** D2: who may go along and what he says (`companionGuideOf`, vite.config.ts), null while companions sleep. Read it through `companions/companion-guide.ts`. */
+declare const __COMPANION_GUIDE__: RonnageCompanionGuide | null;
 
 /**
  * R3: the two answers of every class and the buttons they change (`branchGuideOf`, vite.config.ts); null without content/branches.yaml. Read it

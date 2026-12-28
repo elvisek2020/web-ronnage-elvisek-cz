@@ -339,7 +339,7 @@ describe('sit_consistent (M4.8, M4.9 hold)', () => {
     const content = testContent(true);
     const sim = createTestSimulation({
       // M6.2: `travel` depends on `rest`, M6: `npc` (with `shop`, `quests`, `chest`) on `travel`, R2.4: `encounters`,
-      // R3: `answers`, P1: `tide`, V3: `buckles` too.
+      // R3: `answers`, P1: `tide`, V3: `buckles`, D2: `companions` too.
       modules: GAME_MODULES.filter(
         (m) =>
           ![
@@ -351,6 +351,7 @@ describe('sit_consistent (M4.8, M4.9 hold)', () => {
               'shop',
               'quests',
               'answers',
+              'companions',
               'chest',
               'tide',
               'buckles',

@@ -8,6 +8,7 @@ import type { EntityId, SimContext, SimEvents } from '../../core';
 import { ownAnswerOf } from '../branches';
 import { hasDiscoveredWaystone } from '../discovery';
 import { npcSessionOf } from '../npc';
+import { crewOf, withAHand } from '../party';
 import { findPlayerEntity, Player } from '../presence';
 import { InZone, Position } from '../spatial';
 import { isAlive } from '../vitals';
@@ -261,10 +262,33 @@ export function creditEncounter(ctx: SimContext, entity: EntityId, encounterId: 
   }
 }
 
+/** D1 (docs/milestones/D1.md §4.5): the members with a hand of every crew that dealt enough together or gave the last blow. */
+function withFriends(
+  ctx: SimContext,
+  { mob, shares }: SimEvents['loot.kill_shares'],
+  killerId: string | undefined,
+  minShare: number,
+): string[] {
+  const crews = new Map<readonly string[], { one: string; share: number; isLast: boolean }>();
+  const ids = shares.map(({ characterId }) => characterId);
+  for (const id of new Set(killerId === undefined ? ids : [...ids, killerId])) {
+    const crew = crewOf(ctx, mob, id);
+    if (!crew) continue;
+    const known = crews.get(crew) ?? { one: id, share: 0, isLast: false };
+    known.share += shares.find(({ characterId }) => characterId === id)?.share ?? 0;
+    known.isLast ||= id === killerId;
+    crews.set(crew, known);
+  }
+  return [...crews.values()]
+    .filter(({ share, isLast }) => isLast || share >= minShare - SHARE_EPSILON)
+    .flatMap(({ one }) => withAHand(ctx, mob, one))
+    .flatMap((entity) => ctx.world.get(entity, Player)?.characterId ?? []);
+}
+
 /**
  * `loot.kill_shares`: everybody with at least `credit_min_share` of the damage, and the killer,
  * whose CURRENT entity is within `credit_radius_m` of the corpse, dead or alive; ascending by
- * character id. Returns the credited entities (M4.18: `countHunts` goes on with them).
+ * character id. D1: when a bond as a whole has that much or the last blow, everybody of it with a hand in the kill, however small. Returns the credited entities (M4.18: `countHunts` goes on with them).
  */
 export function creditKill(ctx: SimContext, kill: SimEvents['loot.kill_shares']): EntityId[] {
   const { world, content } = ctx;
@@ -279,6 +303,8 @@ export function creditKill(ctx: SimContext, kill: SimEvents['loot.kill_shares'])
   const killer =
     kill.killer !== null && world.exists(kill.killer) ? world.get(kill.killer, Player) : undefined;
   if (killer) credited.add(killer.characterId);
+  for (const id of withFriends(ctx, kill, killer?.characterId, rules.credit_min_share))
+    credited.add(id);
   const zoneId = world.exists(kill.mob) ? world.get(kill.mob, InZone)?.zoneId : undefined;
   for (const characterId of [...credited].sort()) {
     const entity = findPlayerEntity(world, characterId);

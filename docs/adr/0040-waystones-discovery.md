@@ -45,3 +45,5 @@ ref_id))`, jen `INSERT … ON CONFLICT DO NOTHING`. Načtení v `onAuth` (selhá
 - Klient bere kameny a body oživení z `__WORLD_GUIDE__`; atlas a cestovní panel posílají jen záměr.
 - Zamítnuto: teleport přes `gm.teleport` (konflikt s M4.10), placené cesty už teď (bez obchodů
   M6 nemají smysl), svitek návratu (odloženo), mlha mapy na serveru (odloženo do M6.3).
+- **Dodatek 28. 12. 2026:** od začátku zná každý jen kámen v Lipovci. Kotvín (od M6.3 `known_by_default`) postava najde, nebo ji ho naučí přijetí úkolu „Dopis do Kotvína“
+  (`teaches: kotvin`, od 4. úrovně). Postavám založeným dřív ho zapsala migrace `0026_kotvin_known`. Kdo padne daleko na jihu a Kotvín nezná, probudí se v Lipovci.

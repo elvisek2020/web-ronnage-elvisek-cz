@@ -22,6 +22,8 @@ export {
   ownAnswerOf,
   placesBetween,
   ranksOf,
+  ruleOf,
+  ruleOfKind,
   seenAnswerOf,
   skillFormOf,
   skillPlaceOf,

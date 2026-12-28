@@ -1,0 +1,267 @@
+=== two friends, one in sight
+> server party_state {"own":{"member":1,"seat":0},"members":[{"member":2,"seat":1,"name":"Miki","classId":"class.warden","level":20,"hpPct":80,"mpPct":40,"at":{"x":100,"z":60},"entity":8},{"member":3,"seat":2,"name":"Anežka","classId":"class.rune_mage","level":4,"mine":true,"hpPct":100,"mpPct":100,"at":{"x":30,"z":60}}]}
+  world.setFriends({})
+  hud party: ui.party.frame(Miki,class.warden.name,20,100): Miki 20 | ui.party.frame(Anežka,class.rune_mage.name,4,100): Anežka 4 ui.party.metres(20)
+  hud party line: ui.party.carried
+  hud party entry: together
+  = windows: -; target: -
+> button .party-frame__body
+  audio.ui("click")
+  send target {"entityId":8}
+  world.setTarget(8)
+  hud target: Player8 ui.combat.nameplate_level(5) ui.combat.bar_value(100,100) ui.target.of_target(mob.wolf.name)
+  = windows: -; target: 8
+> key Escape (the target goes)
+  send target {"entityId":null}
+  world.setTarget(null)
+  the key is taken
+  hud target: -
+  = windows: -; target: -
+> ⋯ of the one in sight, who is after somebody
+  audio.ui("click")
+  hud party menu: Miki · ui.party.help · ui.party.call_menu · ui.party.call.here · ui.party.call.wait · ui.party.call.watch_out · ui.party.call.go · ui.party.call.thanks · ui.party.call.hungry · ui.party.whisper · ui.party.leave
+  = windows: -; target: -
+> „Pomoct v boji“
+  audio.ui("click")
+  send target {"entityId":21}
+  world.setTarget(21)
+  send attack {"entityId":21,"seq":1}
+  world.expectPath(1)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  hud party menu: -
+  = windows: -; target: 21
+> key Escape (the target goes again)
+  send target {"entityId":null}
+  world.setTarget(null)
+  the key is taken
+  hud target: -
+  = windows: -; target: -
+> server: he falls and stands up
+  world.upsert player 8 {hpPct:0,dead:true}
+  = windows: -; target: -
+> 200 ms pass
+  hud party: ui.party.frame(Miki,class.warden.name,20,0), ui.party.sign.fell: Miki 20 ui.party.sign.fell | ui.party.frame(Anežka,class.rune_mage.name,4,100): Anežka 4 ui.party.metres(20)
+  = windows: -; target: -
+> server: he stands
+  world.upsert player 8 {hpPct:20,dead:false}
+  = windows: -; target: -
+> 200 ms pass
+  hud party: ui.party.frame(Miki,class.warden.name,20,20): Miki 20 is-low | ui.party.frame(Anežka,class.rune_mage.name,4,100): Anežka 4 ui.party.metres(20)
+  = windows: -; target: -
+> server: he walks out of sight
+  world.remove player 8
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(0)
+  = windows: -; target: -
+> server party_state {"own":{"member":1,"seat":0},"members":[{"member":2,"seat":1,"name":"Miki","classId":"class.warden","level":20,"hpPct":80,"mpPct":40,"at":{"x":100,"z":60},"sign":"fights"},{"member":3,"seat":2,"name":"Anežka","classId":"class.rune_mage","level":4,"mine":true,"hpPct":100,"mpPct":100,"at":{"x":30,"z":60}}]}
+  world.setFriends({})
+  hud party: ui.party.frame(Miki,class.warden.name,20,80), ui.party.sign.fights: Miki 20 ui.party.metres(73) | ui.party.frame(Anežka,class.rune_mage.name,4,100): Anežka 4 ui.party.metres(20)
+  = windows: -; target: -
+> button .party-frame__body
+  audio.ui("click")
+  hud party menu: Miki · ui.party.meet · ui.party.call_menu · ui.party.call.here · ui.party.call.wait · ui.party.call.watch_out · ui.party.call.go · ui.party.call.thanks · ui.party.call.hungry · ui.party.whisper · ui.party.leave
+  = windows: -; target: -
+> key Escape (the menu goes first)
+  the key is taken
+  hud party menu: -
+  = windows: -; target: -
+
+=== the menu, the step, the meeting, the calls
+> ⋯ of the weaker one
+  audio.ui("click")
+  hud party menu: Anežka · ui.party.step · ui.party.step_note(4) · ui.party.call_menu · ui.party.call.here · ui.party.call.wait · ui.party.call.watch_out · ui.party.call.go · ui.party.call.thanks · ui.party.call.hungry · ui.party.whisper · ui.party.remove · ui.party.leave
+  = windows: -; target: -
+> the step
+  audio.ui("click")
+  send party_step {"member":3}
+  hud party menu: -
+  = windows: -; target: -
+> server party_state {"own":{"member":1,"seat":0,"step":{"member":3,"body":4}},"members":[{"member":2,"seat":1,"name":"Miki","classId":"class.warden","level":20,"hpPct":80,"mpPct":40,"at":{"x":100,"z":60},"sign":"sits"},{"member":3,"seat":2,"name":"Anežka","classId":"class.rune_mage","level":4,"mine":true,"hpPct":100,"mpPct":100,"at":{"x":130,"z":60}}]}
+  hud party: ui.party.frame(Miki,class.warden.name,20,80), ui.party.sign.sits: Miki 20 ui.party.metres(73) | ui.party.frame(Anežka,class.rune_mage.name,4,100): Anežka 4 ui.party.metres(102) is-in-step
+  hud party line: -
+  hud status: ui.connected Trace ui.status_box.level(5) → 4 zone.trace.name ui.players_online(3) ui.world.players_nearby(0)
+  = windows: -; target: -
+> ⋯
+  audio.ui("click")
+  hud party menu: Anežka · ui.party.step_end · ui.party.meet · ui.party.call_menu · ui.party.call.here · ui.party.call.wait · ui.party.call.watch_out · ui.party.call.go · ui.party.call.thanks · ui.party.call.hungry · ui.party.whisper · ui.party.remove · ui.party.leave
+  = windows: -; target: -
+> Sejít se
+  audio.ui("click")
+  send party_meet {"member":3}
+  hud party menu: -
+  = windows: -; target: -
+> server travel_state {"to":"far","castMs":8000,"remainingMs":8000,"cooldownMs":0,"meet":true}
+  world.setTravelling(8000)
+  hud travel: channel
+  = windows: -; target: -
+> look at the bar
+  reads: ui.party.meeting(Anežka) ui.travel.channel_hint
+  = windows: -; target: -
+> server travel_state {"to":null,"castMs":0,"remainingMs":0,"cooldownMs":0,"reason":"arrived","meet":true}
+  world.setTravelling(null)
+  hud travel: -
+  = windows: -; target: -
+> server party_state {"own":{"member":1,"seat":0,"step":{"member":3,"body":4},"meetMs":600000},"members":[{"member":2,"seat":1,"name":"Miki","classId":"class.warden","level":20,"hpPct":80,"mpPct":40,"at":{"x":100,"z":60},"sign":"sits"},{"member":3,"seat":2,"name":"Anežka","classId":"class.rune_mage","level":4,"mine":true,"hpPct":100,"mpPct":100,"at":{"x":130,"z":60}}]}
+  = windows: -; target: -
+> ⋯
+  audio.ui("click")
+  hud party menu: Anežka · ui.party.step_end · ui.party.meet_wait(600) · ui.party.call_menu · ui.party.call.here · ui.party.call.wait · ui.party.call.watch_out · ui.party.call.go · ui.party.call.thanks · ui.party.call.hungry · ui.party.whisper · ui.party.remove · ui.party.leave
+  = windows: -; target: -
+> it waits
+  audio.ui("click")
+  = windows: -; target: -
+> a call
+  audio.ui("click")
+  send party_call {"call":"go"}
+  hud party menu: -
+  = windows: -; target: -
+> server party_called {"member":1,"call":"go"}
+  world.showChatBubble(7, "ui.party.call.go")
+  = windows: -; target: -
+> server party_called {"member":3,"call":"here","at":{"x":30,"z":60}}
+  hud party: ui.party.frame(Miki,class.warden.name,20,80), ui.party.sign.sits: Miki 20 ui.party.metres(73) | ui.party.frame(Anežka,class.rune_mage.name,4,100): Anežka 4 ui.party.call.here ui.party.metres(102) is-in-step
+  = windows: -; target: -
+> 4000 ms pass (the call is over)
+  http PUT /api/settings tracking
+  notice ui.travel.arrived
+  hud party: ui.party.frame(Miki,class.warden.name,20,80), ui.party.sign.sits: Miki 20 ui.party.metres(73) | ui.party.frame(Anežka,class.rune_mage.name,4,100): Anežka 4 ui.party.metres(102) is-in-step
+  hud area: -
+  = windows: -; target: -
+> server party_loot {"member":3,"itemId":"item.herb","qty":2}
+  = windows: -; target: -
+> ⋯
+  audio.ui("click")
+  hud party menu: Anežka · ui.party.step_end · ui.party.meet_wait(596) · ui.party.call_menu · ui.party.call.here · ui.party.call.wait · ui.party.call.watch_out · ui.party.call.go · ui.party.call.thanks · ui.party.call.hungry · ui.party.whisper · ui.party.remove · ui.party.leave
+  = windows: -; target: -
+> the own strength
+  audio.ui("click")
+  send party_step {"member":null}
+  hud party menu: -
+  = windows: -; target: -
+> server party_state {"own":{"member":1,"seat":0},"members":[{"member":2,"seat":1,"name":"Miki","classId":"class.warden","level":20,"hpPct":80,"mpPct":40,"at":{"x":100,"z":60}},{"member":3,"seat":2,"name":"Anežka","classId":"class.rune_mage","level":4,"mine":true,"hpPct":100,"mpPct":100,"at":{"x":30,"z":60}}]}
+  hud party: ui.party.frame(Miki,class.warden.name,20,80): Miki 20 ui.party.metres(73) | ui.party.frame(Anežka,class.rune_mage.name,4,100): Anežka 4 ui.party.metres(20)
+  hud party line: ui.party.carried
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(0)
+  = windows: -; target: -
+
+=== somebody goes, and the server starts again
+> server party_state {"own":{"member":1,"seat":0},"members":[{"member":2,"seat":1,"name":"Miki","classId":"class.warden","level":20,"hpPct":80,"mpPct":40,"at":{"x":100,"z":60},"sign":"lost","leftMs":15000},{"member":3,"seat":2,"name":"Anežka","classId":"class.rune_mage","level":4,"mine":true,"hpPct":100,"mpPct":100,"at":{"x":30,"z":60}}]}
+  hud party: ui.party.frame(Miki,class.warden.name,20,80), ui.party.sign.lost: Miki 20 ui.party.sign.lost ui.party.seconds(15) | ui.party.frame(Anežka,class.rune_mage.name,4,100): Anežka 4 ui.party.metres(20)
+  = windows: -; target: -
+> server party_state {"own":{"member":1,"seat":0},"members":[{"member":2,"seat":1,"name":"Miki","classId":"class.warden","level":20,"sign":"away","leftMs":600000},{"member":3,"seat":2,"name":"Anežka","classId":"class.rune_mage","level":4,"mine":true,"hpPct":100,"mpPct":100,"at":{"x":30,"z":60}}]}
+  hud party: ui.party.frame(Miki,class.warden.name,20,0), ui.party.sign.away: Miki 20 ui.party.sign.away is-gone | ui.party.frame(Anežka,class.rune_mage.name,4,100): Anežka 4 ui.party.metres(20)
+  hud party line: -
+  = windows: -; target: -
+> ⋯ of the other one
+  audio.ui("click")
+  hud party menu: Anežka · ui.party.step · ui.party.step_note(4) · ui.party.call_menu · ui.party.call.here · ui.party.call.wait · ui.party.call.watch_out · ui.party.call.go · ui.party.call.thanks · ui.party.call.hungry · ui.party.whisper · ui.party.remove · ui.party.leave
+  = windows: -; target: -
+> out with him
+  audio.ui("click")
+  send party_remove {"member":3}
+  hud party menu: -
+  = windows: -; target: -
+> server: the connection is there again, the bond as well
+  world.setUsing(false)
+  objects.setActive(null, null)
+  send set_look {"hideHead":false}
+  world.setSelf(7)
+  audio.setSelfPosition(30, 40)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  hud party: ui.party.frame(Miki,class.warden.name,20,80): Miki 20 ui.party.metres(73)
+  hud party line: ui.party.carried
+  = windows: -; target: -
+> 2500 ms pass
+  = windows: -; target: -
+> server self {"entityId":7}
+  world.setUsing(false)
+  objects.setActive(null, null)
+  send set_look {"hideHead":false}
+  world.setSelf(7)
+  audio.setSelfPosition(30, 40)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  = windows: -; target: -
+> 2500 ms pass (the server knows no bond any more)
+  send party_again {"names":["Miki"]}
+  hud party: -
+  hud party line: -
+  hud party entry: -
+  = windows: -; target: -
+> 1000 ms pass (and has not refused it)
+  notice ui.party.again
+  hud toast: ui.party.again(Miki)
+  = windows: -; target: -
+> key KeyP
+  send party_people {}
+  audio.ui("menu_open")
+  the key is taken
+  hud party window: ui.party.again(Miki) ui.party.list ui.party.list_refresh
+  = windows: party; target: -
+> server party_state {"own":{"member":1,"seat":0},"members":[{"member":2,"seat":1,"name":"Miki","classId":"class.warden","level":20,"hpPct":80,"mpPct":40,"at":{"x":100,"z":60}}]}
+  hud party: ui.party.frame(Miki,class.warden.name,20,80): Miki 20 ui.party.metres(73)
+  hud party line: ui.party.carried
+  hud party entry: together
+  hud party window: Miki ui.party.list_row(class.warden.name,20) ui.party.leave ui.party.list ui.party.list_refresh
+  = windows: party; target: -
+> key KeyP
+  audio.ui("menu_close")
+  the key is taken
+  hud party window: -
+  = windows: -; target: -
+> key Escape (the menu)
+  audio.ui("menu_open")
+  the key is taken
+  = windows: menu; target: -
+> „Opustit svět“
+  audio.ui("click")
+  world.leave()
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  people.setMarker("npc.reeve", "none")
+  people.setMarker("npc.smith", "none")
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  world.setFriends({})
+  totems.setRules(null)
+  chests.setRules(null)
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  world.setLootClick(null)
+  world.clearLoot()
+  world.clearPlayers()
+  world.clearPlayers()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  room1 leave consented=true
+  audio.ui("menu_close")
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  http PUT /api/settings fog
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(Trace)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  http PUT /api/settings tracking, fog
+  hud screen: screen screen--lobby
+  hud toast: -
+  hud party: -
+  hud party line: -
+  hud party entry: -
+  hud tracker: -
+  hud status: -
+  hud run: -
+  = windows: -; target: -
+> listeners and timers of the page
+  window: blur contextmenu error focusin focusin* keydown keydown keydown keydown keydown* keydown* keyup mousedown online pagehide pageshow pointerdown pointerdown* resize storage unhandledrejection wheel
+  document: fullscreenchange fullscreenchange visibilitychange visibilitychange
+  timers: 5, frames: 0
+  listeners of the sound: 0
+  = windows: -; target: -

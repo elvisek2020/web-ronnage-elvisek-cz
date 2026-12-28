@@ -32,11 +32,14 @@ node tools/touch-check/check.mjs --strict                     # skončí chybou,
 - `LAB_SMTP_PORT=<port>` = laboratoř posílá e-maily do `tools/mail-sink` na 127.0.0.1 a ověření vyžaduje. Tak jde proti ní pustit i E2E
   (`pnpm e2e -- guest --base-url http://127.0.0.1:5870`, `RONNAGE_E2E_MAIL_SINK_URL`).
 - **Okna** `hud`, `bag` (`-thing`, `-worn`, `-destroy`), `skills`, `quests`, `map`, `menu`, `settings` (`-audio`, `-interface`, `-controls`, `-camera`), `feedback`,
-  `answer` (R3: půjčená odpověď na liště i pod palcem), `staff` (karta správce) a `lesson` (záložka „Odpověď“ u Alžběty; postava pak má nejvyšší úroveň), obě jen jmenovitě přes `--scenes`, `talk`, `offer`, `shop` (`-sale`), `chest` (`-thing`, `-gold`), `stone`, `fame`, `finds` (police v Brodci), `map-stone`, `quests-task`. Nové okno = řádek v tabulce `WORLD` (`check.mjs`); kam nejde dojít, tam postavu
+  `answer` (R3: půjčená odpověď na liště i pod palcem), `staff` (karta správce) a `lesson` (záložka „Odpověď“ u Alžběty; postava pak má nejvyšší úroveň) a `companion` (rámeček a nabídka Toníka), všechny jen jmenovitě přes `--scenes`, `answer-deep` (půjčená šestka), `skills-answer` (karta odpovědi v knize), `lesson-open` a `lesson-all` (P6, s `--open-ranks 6`), `talk`, `offer`, `shop` (`-sale`), `chest` (`-thing`, `-gold`), `stone`, `fame`, `finds` (police v Brodci), `map-stone`, `quests-task`. Družina (D1) má `party`, `party-steps`, `party-signs`, `party-menu`, `party-target`, `party-sheet`, `party-card`, `party-window`, `party-alone`, `party-offer` a `party-map`, jen jmenovitě
+  a jen nad obsahem, kde je vzhůru (`balance.party.enabled: true`, jako v repu): kamarády řekne klientovi laboratoř sama (`lab.tell(zpráva, obsah)`), druhý hráč není potřeba. Nové okno = řádek v tabulce `WORLD` (`check.mjs`); kam nejde dojít, tam postavu
   přenese `goTo` (`lab.move`).
 - Boti: server laboratoře má i jejich plán (`lab.bots`), služba `apps/bots` se k němu připojí, když dostane `LAB_BOTS_TOKEN` (vnitřní rozhraní na portu + 3).
   `lab.staff(id, 'admin')` = admin místo GM.
 - Moře (P1): `WORLD_CLOCK_OFFSET_S` v prostředí nástroje posune čas světa, takže se na vodu nečeká (jeden příliv má 1 488 s).
+- `--class class.rune_mage` = jiné povolání postavy.
+- `--open-ranks 6` = obsah stromu s otevřenými hodnostmi odpovědi, i když v něm spí (P6). Rozměry `full-13`, `full-11`, `full-mini` (1373 × 922, 1194 × 834, 1133 × 744) jen jmenovitě přes `--sizes`.
 - `RONNAGE_CONTENT_BUNDLE=<soubor>` = jiný obsah pro server i klienta laboratoře, třeba s něčím, co v repu ještě spí.
 - U každého vypíše ovládací prvky, které prstu nedají 44 × 44 px (měří se skutečné místo, ne kresba), prvky mimo stránku, zakryté prvky
   a texty, které mluví o klávese nebo myši. Co už o rozměru řekl, neopakuje, jen spočítá.

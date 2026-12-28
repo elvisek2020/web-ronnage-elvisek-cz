@@ -218,7 +218,7 @@ export const character = pgTable(
     skillsOffered: smallint('skills_offered').notNull().default(5),
     /**
      * R3 (ADR 0093, migration 0021_r3_answers): the answer to „Až se setmí, co uděláš?“ (`stay` | `go`, null = none yet) and how many of its
-     * buttons are learned. Written only by `saveState`, together with the skill points a button cost.
+     * ranks are learned: three buttons, then three rules (P6, migration 0025_p6_ranks). Written only by `saveState`, together with the skill points a button cost.
      */
     answer: text('answer').$type<CharacterAnswer>(),
     answerRank: smallint('answer_rank').notNull().default(0),
@@ -241,7 +241,7 @@ export const character = pgTable(
     check('character_answer_ck', sql`${table.answer} in ('stay', 'go')`),
     check(
       'character_answer_rank_ck',
-      sql`${table.answerRank} between 0 and 3 and (${table.answer} is null) = (${table.answerRank} = 0)`,
+      sql`${table.answerRank} between 0 and 6 and (${table.answer} is null) = (${table.answerRank} = 0)`,
     ),
   ],
 );

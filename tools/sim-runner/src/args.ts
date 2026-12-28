@@ -25,6 +25,8 @@ export interface CliOptions {
   superFactor?: number;
   /** P1: scenario `steer` on the shoals, from the beginning of this part of the tide on. */
   tide?: TidePhase;
+  /** D2: scenario `walkers` with so many companions, on the content with them awake. */
+  companions?: number;
   help: boolean;
 }
 
@@ -89,6 +91,8 @@ export const USAGE = `Usage: pnpm sim:run [-- options]
                    factor (1-4; content moderation.gm.super_speed_factor is 3)
   --tide <part>    scenario steer (P1): everybody walks about on the shoals, the run begins with this part
                    of the tide: ${TIDE_PHASES.join(' | ')}
+  --companions <n> scenario walkers (D2): so many of them have a companion with them (0-50), whether the content lets
+                   companions sleep or not
   --max-tick-p99-ms <ms>
                    fail when the tick time p99 (wall clock of sim.step) is above ms (default: report
                    only; the M6.2 target is < 30 ms)
@@ -175,6 +179,7 @@ export function parseCliArgs(argv: readonly string[], defaultBundle: string): Cl
         far: { type: 'boolean', default: false },
         'super-factor': { type: 'string' },
         tide: { type: 'string' },
+        companions: { type: 'string' },
         help: { type: 'boolean', default: false },
       },
     }));
@@ -201,6 +206,9 @@ export function parseCliArgs(argv: readonly string[], defaultBundle: string): Cl
       ? {}
       : { superFactor: superFactor(values['super-factor']) }),
     ...(values.tide === undefined ? {} : { tide: tidePhase(values.tide) }),
+    ...(values.companions === undefined
+      ? {}
+      : { companions: integer('companions', values.companions, 0, 50) }),
     help: values.help,
   };
 }

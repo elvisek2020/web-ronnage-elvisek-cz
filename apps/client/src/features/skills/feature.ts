@@ -46,6 +46,7 @@ export const skillsFeature = defineClientFeature({
     const steering = ctx.use(STEERING);
     const answers = ctx.use(ANSWERS);
     const formOf = (place: string) => answers.formOf(place);
+    const deeperOf = (form: string) => answers.deeperOf(form); // P6
     const state = new SkillClientState(ctx.skillCatalog, character.classId);
     /** Entities with a ring of a root. */
     const rooted = new Set<number>();
@@ -103,6 +104,7 @@ export const skillsFeature = defineClientFeature({
         level: me.level,
         hotbar: state.hotbar,
         formOf,
+        deeperOf,
         keys: { attack: keyText('attack'), sit: keyText('sit') },
         items: { items: bag.model.entries(), catalog: items },
       });
@@ -141,7 +143,7 @@ export const skillsFeature = defineClientFeature({
     };
     const noAnswers = answers.onChange(({ places, isNews }) => {
       if (places.length === 0) return;
-      hud.combat.setSkillContext({ formOf });
+      hud.combat.setSkillContext({ formOf, deeperOf });
       refreshBook();
       if (isNews) flash(places);
     });
@@ -198,6 +200,7 @@ export const skillsFeature = defineClientFeature({
       bar,
       use: press,
       toggleBook,
+      cooldown: (skillId) => state.cooldownOf(skillId, performance.now()),
       get moveFactor() {
         return state.moveFactor;
       },

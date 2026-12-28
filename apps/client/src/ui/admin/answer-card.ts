@@ -1,6 +1,6 @@
 /**
  * R3 (docs/milestones/R3.md §7.3): staff lends its own character an answer, to play a branch before anybody is asked: both branches of its class,
- * each with its first, first two and all three buttons, and „Vrátit“. One tap = one `gm_command answer`; what is lit is what the server said last.
+ * each with its first, first two and all three buttons, P6: then with the rules behind them, also while players cannot learn them; and „Vrátit“. One tap = one `gm_command answer`; what is lit is what the server said last.
  */
 import { BRANCH_ANSWERS, type BranchAnswer } from '@ronnage/content-schema';
 import type { AnswersView } from '../../answers/branch-store';
@@ -20,7 +20,7 @@ export interface AnswerCard {
   render(): void;
 }
 
-const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
 
 /** Null = the class has no branches. */
 export function createAnswerCard(options: AnswerCardOptions): AnswerCard | null {
@@ -41,15 +41,24 @@ export function createAnswerCard(options: AnswerCardOptions): AnswerCard | null 
   const rows = BRANCH_ANSWERS.map((answer) => {
     const branch = branches[answer];
     const name = t(branch.name_key);
-    const buttons = branch.ranks.map((_, i) => {
+    const { deeper = [], ranks: forms } = branch;
+    const names = [
+      ...forms.map(({ form }) => `${form}.name`),
+      ...deeper.map((one) => one.name_key),
+    ];
+    const buttons = names.map((_, i) => {
       const rank = i + 1;
       const button = adminButton(ROMAN[i] ?? String(rank), () =>
         command({ cmd: 'answer', answer, rank }),
       );
-      const forms = branch.ranks.slice(0, rank).map(({ form }) => t(`${form}.name`));
-      button.title = forms.join(', ');
+      button.title = names
+        .slice(0, rank)
+        .map((key) => t(key))
+        .join(', ');
       button.setAttribute('aria-label', t('ui.branch.staff.lend', { name, list: button.title }));
       button.setAttribute('data-testid', `admin-answer-${answer}-${rank}`);
+      // A thin line between the buttons and the rules.
+      if (i === forms.length) button.classList.add('admin-answer__first-rule');
       ranks.push({ answer, rank, button });
       return button;
     });

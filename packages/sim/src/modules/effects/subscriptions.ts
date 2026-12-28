@@ -1,7 +1,7 @@
 import type { EntityId, EventBus, SimContext } from '../../core';
 import { Player } from '../presence';
 import { registerFightSource } from '../vitals';
-import { clearEffects, effectsOf, removeEffect, tellDown } from './api';
+import { clearEffects, effectsOf, removeEffect, tellDown, tellFallen } from './api';
 import { ActiveEffects } from './components';
 
 /**
@@ -27,6 +27,7 @@ export function subscribeEffects(bus: EventBus, ctx: SimContext): void {
   };
   bus.on('vitals.died', ({ entity }) => {
     tellDown(ctx, entity, 'died');
+    tellFallen(ctx, entity);
     clearEffects(ctx, entity, 'died');
     if (ctx.world.has(entity, Player)) endWoundsOf(entity);
   });

@@ -3,7 +3,7 @@ import type { EntityId, SimContext, World } from '../../core';
 import { InZone } from '../spatial';
 import { Discoveries, Finds } from './components';
 import type { DiscoveryState } from './types';
-import { insertSorted } from './zone';
+import { insertSorted, zoneOfEntity } from './zone';
 
 /**
  * What the character knows: stored discoveries plus the zone's `known_by_default` stones, ids
@@ -35,6 +35,24 @@ export function hasDiscoveredWaystone(
   id: string,
 ): boolean {
   return discoveriesOf(world, content, entity).waystones.includes(id);
+}
+
+/**
+ * Somebody showed the character the waystone `id` of its zone (`quest.teaches`): remembered and told like one it found itself
+ * (`discovery.found`, xp 0), so the server stores it. False = unknown stone, or known already.
+ */
+export function learnWaystone(
+  { bus, content, world }: Pick<SimContext, 'bus' | 'content' | 'world'>,
+  entity: EntityId,
+  id: string,
+): boolean {
+  const zone = zoneOfEntity(world, content, entity);
+  if (!zone?.waystones?.some((stone) => stone.id === id)) return false;
+  if (hasDiscoveredWaystone(world, content, entity, id)) return false;
+  const known = world.get(entity, Discoveries) ?? { waystones: [], landmarks: [] };
+  world.add(entity, Discoveries, { ...known, waystones: insertSorted(known.waystones, id) });
+  bus.emit('discovery.found', { entity, kind: 'waystone', id, xp: 0 });
+  return true;
 }
 
 const NO_FINDS: Readonly<Finds> = { ids: [], lastDay: '' };

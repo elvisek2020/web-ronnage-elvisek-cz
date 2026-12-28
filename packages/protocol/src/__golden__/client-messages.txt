@@ -8,6 +8,7 @@ chest_move 4/s
 chest_put 3/s
 chest_sort 1/s
 chest_take 3/s
+companion 1/s
 encounter_start 1/s
 gm_command 2/s
 hotbar_set 4/s
@@ -22,6 +23,15 @@ move_to 10/s
 npc_choose 4/s
 npc_close 2/s
 npc_interact 3/s
+party_again 1/s
+party_answer 2/s
+party_call 1/s
+party_invite 1/s
+party_leave 1/s
+party_meet 1/s
+party_people 1/s
+party_remove 1/s
+party_step 1/s
 portal_use 1/s
 quest_abandon 2/s
 quest_accept 3/s

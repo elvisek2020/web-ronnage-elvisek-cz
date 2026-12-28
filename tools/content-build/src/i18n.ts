@@ -12,10 +12,12 @@ import {
   CHAT_REJECT_REASONS,
   CHEST_REJECT_REASONS,
   COMBAT_REJECT_REASONS,
+  COMPANION_REJECT_REASONS,
   ENCOUNTER_REJECT_REASONS,
   INVENTORY_REJECT_REASONS,
   LOOT_REJECT_REASONS,
   NPC_REJECT_REASONS,
+  PARTY_REJECT_REASONS,
   QUEST_REJECT_REASONS,
   SHOP_REJECT_REASONS,
   ERROR_CODES,
@@ -88,10 +90,13 @@ import { TIDE_UI_I18N_KEYS } from './tide-ui-i18n-keys'; // P1
 import { FINDS_I18N_KEYS } from './finds-i18n-keys'; // P1
 import { ANSWERS_I18N_KEYS } from './answers-i18n-keys'; // R3
 import { ANSWERS_UI_I18N_KEYS } from './answers-ui-i18n-keys'; // R3
+import { RANKS_I18N_KEYS } from './ranks-i18n-keys'; // P6
 import { DREAMS_I18N_KEYS } from './dreams-i18n-keys'; // V1
 import { DREAMS_UI_I18N_KEYS } from './dreams-ui-i18n-keys'; // V1
 import { BUCKLES_I18N_KEYS } from './buckles-i18n-keys'; // V3
 import { GUEST_I18N_KEYS } from './guest-i18n-keys'; // G1
+import { PARTY_I18N_KEYS } from './party-i18n-keys'; // D1
+import { TONIK_I18N_KEYS } from './tonik-i18n-keys'; // D2
 
 /**
  * Keys used directly by client UI code, not referenced from content. Keep in sync with
@@ -280,6 +285,8 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     // R3 (answers-i18n-keys.ts).
     ...ANSWERS_I18N_KEYS,
     ...ANSWERS_UI_I18N_KEYS,
+    // P6 (ranks-i18n-keys.ts).
+    ...RANKS_I18N_KEYS,
     // V1 (dreams-i18n-keys.ts).
     ...DREAMS_I18N_KEYS,
     // V1 (dreams-ui-i18n-keys.ts).
@@ -290,6 +297,12 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     ...Object.values(BUCKLE_REJECT_REASONS).map((reason) => reason.i18nKey),
     // G1 (guest-i18n-keys.ts).
     ...GUEST_I18N_KEYS,
+    // D1 (party-i18n-keys.ts).
+    ...PARTY_I18N_KEYS,
+    ...Object.values(PARTY_REJECT_REASONS).map((reason) => reason.i18nKey),
+    // D2 (tonik-i18n-keys.ts).
+    ...TONIK_I18N_KEYS,
+    ...Object.values(COMPANION_REJECT_REASONS).map((reason) => reason.i18nKey),
     ...SERVER_I18N_KEYS,
     ...Object.values(ERROR_CODES).map((error) => error.i18nKey),
     ...Object.values(HTTP_ERRORS).map((error) => error.i18nKey),

@@ -315,3 +315,8 @@ strany (`vitals.joinFaction(…, null)`) je `not_attackable`.
 
 Než vlastní souboj začne (`prelude_s`), nese tvor navíc `vitals.Rising` a útok i dovednost na nepřítele vrátí `not_risen`. Na drátě to nic nového není: `combat_rejected not_attackable`
 a `skill_rejected invalid_target`, jen s klíčem `error.target_not_risen` (`NOT_RISEN_I18N_KEY`, „Ještě chvilku, souboj teprve začíná.“). Klient takový klíč přijme jen u těchto dvou důvodů.
+
+## P6 (spolknutá rána)
+
+Úder, který zasáhl, se před štítem zeptá `vitals.isBlowSwallowed`. Spolknutý má v `combat.attack_resolved` `dmg` 0, `absorbed` celou ránu a nikdy `killed`; místo `applyDamage` přijde `swallowDamage`. Tři losy zůstávají. Časovač dalšího úderu nastavuje
+`delaySwing` až po ráně: rána sama mohla útočníka ochromit (rozbité světlo Lucerny) a dřív, než se vzpamatuje, neudeří.

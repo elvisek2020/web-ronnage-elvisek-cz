@@ -26,6 +26,7 @@ export {
   marksAround,
   sprungTraps,
   strikeAgain,
+  wayOutBeside,
 } from './api';
 export { GroundMark } from './components';
 export {

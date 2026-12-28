@@ -7,6 +7,7 @@ import {
   objectiveTextKey,
   questSayKey,
   questTextKey,
+  type Companion,
   type QuestObjective,
   type QuestsContent,
 } from '@ronnage/content-schema';
@@ -88,12 +89,15 @@ const OWNED = /^(?:quest|contract|quest_chapter)\./;
 export function unusedQuestTexts(
   content: QuestsContent | undefined,
   catalog: Readonly<Record<string, string>>,
+  /** D2: the quests of companions, which are no part of `content` while those sleep. */
+  companions: Readonly<Record<string, Pick<Companion, 'quest'>>> = {},
 ): string[] {
   const used = new Set(
     content
       ? [
           ...content.chapters.flatMap(textsOfChapter),
           ...content.quests.flatMap(textsOfQuest),
+          ...Object.values(companions).flatMap(({ quest }) => textsOfQuest(quest)),
           ...content.boards.flatMap((board) => board.contracts.flatMap(textsOfContract)),
         ].map(({ key }) => key)
       : [],

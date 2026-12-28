@@ -236,7 +236,7 @@ přesně uprostřed stránky (`left` u `.combat-hud`), tlačítka oken dvě a dv
 
 - `createWorldHud` dává tlačítko „Herní nabídka“ a stavový panel do jednoho sloupce
   `.hud__topleft` (vlevo nahoře 12/12 px, mezera 6 px): nahoře řádek `.hud__toprow` (M4.15, 34 px;
-  vedle nabídky do něj přes `WorldHud.mountTopRow` patří tlačítko zvuku a u správců tři přepínače super režimu)
+  vedle nabídky do něj přes `WorldHud.mountTopRow` patří tlačítko zvuku, vchod do Družiny ([client-party.md](client-party.md), jen když není v obsahu uspaná) a u správců tři přepínače super režimu)
   a v něm `.hud__menu` (34 px vysoké, při
   zobrazeném popisku stejně široké jako panel, 180 px), pod ním `.hud__info`. Minimapa je
   v pravém horním rohu (`styles/nav.css`, `top: 8px; right: 8px`, bronzový kruh), pod ní
@@ -255,6 +255,8 @@ přesně uprostřed stránky (`left` u `.combat-hud`), tlačítka oken dvě a dv
   panel nenechá díru nad kartou (okno postavy je od M4.14 vpravo dole, kartě nepřekáží). Od něj
   začíná levý sloupec `.hud__left` (průvodce a chat, `hud.css`), náhradní umístění průvodce
   (`tutorial.css`) a výška chatu (M4.13: volná výška sloupce, viz Velikost chatu).
+- **Rámečky toho, kdo jde s hráčem** (`ui/friends/friend-column.ts`, `.hud__friends`, D1 a D2) stojí úplně nahoře v levém sloupci, 236 × 52 px, nad kartou průvodce a chatem; ty ustoupí samy. Bez společníka a družiny sloupec
+  neexistuje a nic se neposune. Na nízké stránce tabletu je kvůli nim stavový panel jeden řádek (`--friends-fold`, `friend-column.css`): s družinou pod 780 px, se samotným společníkem pod 660 px. Rozměry a obrázky: [client-companions.md](client-companions.md#rámeček), [client-party.md](client-party.md#rámečky).
 - Úzká okna: pod místní šířkou 640 px (`--hud-width` = `100vw / --ui-scale`; media query by
   viděla skutečnou šířku okna, ne zvětšenou) se popisek nabídky schová na nulovou šířku a zbude
   ikona (stejný schod `clamp(0px, (šířka − 640px) × 1000, 1px)` jako u spodního celku; do

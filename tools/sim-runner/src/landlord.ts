@@ -3,6 +3,7 @@
  * four marks of five left. Bands: landlord.test.ts.
  */
 import type { ClassId, ContentBundle } from '@ronnage/content-schema';
+import type { AnswerNow } from '@ronnage/shared';
 import { MAGE, partyFight, WARDEN } from './party';
 import { wearOf, type Wear } from './wear';
 
@@ -13,6 +14,8 @@ export interface Fighter {
   classId: string;
   level: number;
   wear: Wear;
+  /** P6: a lent answer. */
+  answer?: AnswerNow;
 }
 export const warden = (level: number, wear: Wear): Fighter => ({ classId: WARDEN, level, wear });
 export const mage = (level: number, wear: Wear): Fighter => ({ classId: MAGE, level, wear });
@@ -38,8 +41,8 @@ export function landlordFights(
       ...{ level: 20, gear: 'beacon', draughts: 5 },
       ...{ stepsBack: true, pressesAll: true, limitS: FIGHT_LIMIT_S },
       party: party.map(({ classId }) => classId),
-      members: party.map(({ classId, level, wear }) => ({
-        level,
+      members: party.map(({ classId, level, wear, answer }) => ({
+        ...{ level, answer },
         wear: wearOf(content, classId as ClassId, wear),
       })),
     }),

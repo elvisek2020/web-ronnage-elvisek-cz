@@ -1,5 +1,6 @@
-import type { EntityId, EventBus, SimContext } from '../../core';
+import type { EntityId, EventBus, SimContext, World } from '../../core';
 import { MovePath } from '../movement';
+import { partyOf } from '../party';
 import { Player } from '../presence';
 import { Mob } from '../spawn';
 import { lootOf } from './api';
@@ -8,6 +9,15 @@ import { dropLoot, removeLoot } from './drops';
 import { lootStateOf } from './state';
 import { forgetHealed, killSharesOf } from './tally';
 import { LOOT_ERRORS, LOOT_MODULE_ID } from './types';
+
+/** D1: was it given by turns, and is whoever has it now the owner or in a bond with him? A stranger may take it once the protection is over. */
+function isSharedWith(world: World, { shared, ownerCharacterId }: Loot, by: string): boolean {
+  if (!shared || ownerCharacterId === null) return false;
+  return (
+    by === ownerCharacterId ||
+    partyOf(world, by).some(({ characterId }) => characterId === ownerCharacterId)
+  );
+}
 
 /**
  * M5.md §4.3: `vitals.damaged` (mob hit by a player) → DamageTally; `spawn.mob_killed` → `loot.kill_shares` (M6), then roll the
@@ -86,6 +96,7 @@ export function subscribeLoot(bus: EventBus, ctx: SimContext): void {
       itemId: loot.itemId,
       qty: loot.qty,
       ...(loot.claimAuto ? { auto: true } : {}),
+      ...(isSharedWith(world, loot, mutation.characterId) ? { shared: true as const } : {}),
     });
     removeLoot(ctx, lootId, 'picked_up');
   });

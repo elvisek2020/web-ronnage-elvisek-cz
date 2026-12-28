@@ -1,9 +1,9 @@
 /**
  * R3 (docs/modules/client-answers.md „Záložka Odpověď“, ADR 0093, addendum): the next button of the own answer is learned from whoever teaches it, today
  * Alžběta: the tab in the talk with her, the button that is asked for there, the sign over her head while the points are enough, and one notice in the moment
- * they become so. Without such a person in the build (nobody is asked) there is none of it.
+ * they become so (P6: for a rule behind a button points and level). Without such a person in the build (nobody is asked) there is none of it.
  */
-import { becameEnough, isAffordable, type Lesson } from '../../answers/learn';
+import { becameEnough, isAffordable, type Lesson, nextRuleOf } from '../../answers/learn';
 import { LessonNet, type LessonOutcome } from '../../answers/lesson-net';
 import { defineClientFeature } from '../../host/context';
 import { BAG, PEOPLE } from '../../host/tokens';
@@ -45,7 +45,11 @@ export const lessonsFeature = defineClientFeature({
       net.told(answers.state());
       tab?.refresh();
       for (const npcId of teachers) people.layer.setTeaches(npcId, isAffordable(lesson));
-      if (becameEnough(seen, lesson)) hud.showNotice('ui.branch.learn.enough', {}, ENOUGH_MS);
+      if (lesson && becameEnough(seen, lesson)) {
+        // P6: a rule is no button.
+        const what = nextRuleOf(lesson) ? 'enough_deeper' : 'enough';
+        hud.showNotice(`ui.branch.learn.${what}`, {}, ENOUGH_MS);
+      }
       seen = lesson;
     });
 

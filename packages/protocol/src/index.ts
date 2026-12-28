@@ -52,4 +52,6 @@ export * from './lamps'; // P3 (docs/milestones/T2.md)
 export * from './buckles'; // V3 (docs/milestones/V3.md)
 export * from './guest'; // G1 (docs/milestones/G1.md)
 export * from './gm-guests';
+export * from './party'; // D1 (docs/milestones/D1.md)
+export * from './companions'; // D2 (docs/milestones/D2.md)
 export * from './fights'; // R2.1 (docs/milestones/R2.md): marks on the ground, shield

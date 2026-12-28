@@ -112,10 +112,26 @@ import {
   type BranchRejectedMessage,
   type BranchStateMessage,
   type GroundMarkMessage,
+  // D2 (companions.ts).
+  type CompanionBodyMessage,
+  type CompanionOrder,
+  type CompanionPebbleMessage,
+  type CompanionRejectedMessage,
+  type CompanionStateMessage,
+  // D1 (party.ts).
+  type PartyCallId,
+  type PartyCalledMessage,
+  type PartyInvitedMessage,
+  type PartyListMessage,
+  type PartyLootMessage,
+  type PartyRejectedMessage,
+  type PartyStateMessage,
 } from '@ronnage/protocol';
 import { E2eError, describeError, waitFor, withTimeout } from './assert';
 import { TIMEOUTS } from './config';
 import { applyInventoryDelta, type InventoryView } from './inventory';
+import { freshCompanionLog, type CompanionLog } from './companion';
+import { freshPartyLog, type PartyLog } from './party';
 import { applyQuestCompleted, applyQuestUpdate, questViewOf, type QuestView } from './quest-view';
 
 /** Join options as sent on the wire; `unknown` fields let the scenario send invalid ones on purpose. */
@@ -338,6 +354,10 @@ export class ZoneClient {
     rejections: EncounterRejectedMessage[];
     fighters: EncounterFightersMessage[];
   } = { states: [], rejections: [], fighters: [] };
+  /** D1: every message about the own bond. */
+  readonly party: PartyLog = freshPartyLog();
+  /** D2: every message about the own companion. */
+  readonly companion: CompanionLog = freshCompanionLog();
   /** M4.18: `hazard_state` (own character on ground that hurts) and `rare_sighting` in arrival order. */
   readonly hazardStates: HazardStateMessage[] = [];
   readonly rareSightings: RareSightingMessage[] = [];
@@ -631,6 +651,37 @@ export class ZoneClient {
     room.onMessage('encounter_fighters', (message: EncounterFightersMessage) => {
       this.encounter.fighters.push(message);
     });
+    const { party } = this;
+    room.onMessage('party_state', (message: PartyStateMessage) => void party.states.push(message));
+    room.onMessage(
+      'party_invited',
+      (message: PartyInvitedMessage) => void party.cards.push(message),
+    );
+    room.onMessage('party_list', (message: PartyListMessage) => void party.lists.push(message));
+    room.onMessage('party_called', (message: PartyCalledMessage) => void party.calls.push(message));
+    room.onMessage('party_loot', (message: PartyLootMessage) => void party.loot.push(message));
+    room.onMessage(
+      'party_rejected',
+      (message: PartyRejectedMessage) => void party.refusals.push(message),
+    );
+    const { companion } = this;
+    room.onMessage(
+      'companion_state',
+      (message: CompanionStateMessage) => void companion.states.push(message),
+    );
+    room.onMessage(
+      'companion_body',
+      (message: CompanionBodyMessage) => void companion.bodies.push(message),
+    );
+    room.onMessage(
+      'companion_pebble',
+      (message: CompanionPebbleMessage) => void companion.pebbles.push(message),
+    );
+    room.onMessage('companion_brought', () => void (companion.brought += 1));
+    room.onMessage(
+      'companion_rejected',
+      (message: CompanionRejectedMessage) => void companion.refusals.push(message),
+    );
     room.onMessage('hazard_state', (message: HazardStateMessage) => {
       this.hazardStates.push(message);
     });
@@ -884,8 +935,50 @@ export class ZoneClient {
     this.room.send('branch_choose', { answer });
   }
 
-  branchLearn(rank: 2 | 3): void {
+  branchLearn(rank: number): void {
     this.room.send('branch_learn', { rank });
+  }
+
+  /** D1: the nine requests about a bond, each at most once a second (`party_answer` twice). */
+  partyPeople(): void {
+    this.room.send('party_people', {});
+  }
+
+  partyInvite(name: string): void {
+    this.room.send('party_invite', { name });
+  }
+
+  partyAnswer(id: number, yes: boolean): void {
+    this.room.send('party_answer', { id, yes });
+  }
+
+  partyLeave(): void {
+    this.room.send('party_leave', {});
+  }
+
+  partyRemove(member: number): void {
+    this.room.send('party_remove', { member });
+  }
+
+  partyStep(member: number | null): void {
+    this.room.send('party_step', { member });
+  }
+
+  partyMeet(member: number): void {
+    this.room.send('party_meet', { member });
+  }
+
+  partyCall(call: PartyCallId): void {
+    this.room.send('party_call', { call });
+  }
+
+  partyAgain(names: string[]): void {
+    this.room.send('party_again', { names });
+  }
+
+  /** D2: at most once a second. */
+  companionOrder(what: CompanionOrder): void {
+    this.room.send('companion', { do: what });
   }
 
   /** M6: `npc_interact` with a fresh `seq` from the movement counter; returns it. */

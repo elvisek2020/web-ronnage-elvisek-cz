@@ -1,0 +1,65 @@
+=== a held figure, a held frame
+> server: a friend in sight
+  world.upsert player 8 {name:"Vlasta"}
+  world.setFriends({})
+  hud party: ui.party.frame(Vlasta,class.warden.name,20,100): Vlasta 20
+  hud party line: ui.party.carried
+  hud party entry: together
+  = windows: -; target: -
+> a finger rests on the frame
+  = windows: -; target: -
+> 450 ms pass
+  hud party line: -
+  hud party menu: Vlasta · ui.party.help · ui.party.call_menu · ui.party.call.here · ui.party.call.wait · ui.party.call.watch_out · ui.party.call.go · ui.party.call.thanks · ui.party.call.hungry · ui.party.whisper · ui.party.leave
+  = windows: -; target: -
+> it is lifted: no tap
+  = windows: -; target: -
+> a press on the world
+  hud party menu: -
+  = windows: -; target: -
+> a tap on the frame
+  audio.ui("click")
+  send target {"entityId":8}
+  world.setTarget(8)
+  hud target: Vlasta ui.combat.nameplate_level(5) ui.combat.bar_value(100,100) ui.target.of_target(mob.wolf.name)
+  = windows: -; target: 8
+> button .target-button--menu
+  audio.ui("click")
+  = windows: menu; target: 8
+> look at the menu of a member
+  reads: Vlasta ui.party.help ui.chat.context_whisper ui.chat.context_block ui.chat.context_report
+  = windows: menu; target: 8
+> „Blokovat“ asks first
+  audio.ui("click")
+  = windows: menu; target: 8
+> look at the question
+  reads: Vlasta ui.party.block_question ui.party.block_cancel ui.party.block_confirm
+  = windows: menu; target: 8
+> „Zpět“
+  audio.ui("click")
+  = windows: -; target: 8
+> button .target-button--menu
+  audio.ui("click")
+  = windows: menu; target: 8
+> „Blokovat“ again
+  audio.ui("click")
+  = windows: menu; target: 8
+> „Zablokovat“
+  audio.ui("click")
+  send block {"name":"Vlasta"}
+  = windows: -; target: 8
+> server party_state {"own":null,"members":[]}
+  world.setFriends({})
+  hud party: -
+  hud party entry: -
+  = windows: -; target: 8
+> button .target-button--menu
+  audio.ui("click")
+  = windows: menu; target: 8
+> look at the menu of a stranger
+  reads: Vlasta ui.party.invite ui.chat.context_whisper ui.chat.context_block ui.chat.context_report
+  = windows: menu; target: 8
+> he is invited
+  audio.ui("click")
+  send party_invite {"name":"Vlasta"}
+  = windows: -; target: 8

@@ -76,6 +76,7 @@ Podržení je všude stejné: `HOLD_MS` (0,4 s) bez pohybu o `HOLD_TRAVEL_PX` (1
 | prvek HUD s `title`   | jeho kliknutí                | bublina s tímtéž textem, puštění nic neudělá         |
 | prvek HUD bez `title` | jeho kliknutí                | nic; puštění platí jako ťuknutí                      |
 
+- **Rámeček společníka** (D2) má podržení vlastní: po 0,4 s otevře nabídku a puštění není ťuknutí (`bindOwnHold`, `ui/party/own-hold.ts`, tentýž soubor jako v D1). Nemá proto `title`.
 - **Pravidlo podržení ve světě** je `holdRule` (`input/touch-gestures.ts`), jména říká `WorldView.nameOf`. Vrstva 3D světa k tomu má
   nepovinné `picks.nameOf` (`render/world-layer.ts`, dnes truhly a totemy); bez něj se u její věci bublina neukáže.
 - **Co prst trefí** (`WorldView.pick` s `reachPx` 22, čistě `touchHit` v `util/targeting.ts`): nejdřív přesný paprsek se všemi pravidly myši.

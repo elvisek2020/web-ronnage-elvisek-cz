@@ -3,7 +3,7 @@
  * list order. Shared by `useSkill` (instant skills) and the `skills.cast` system (completed casts).
  */
 import type { Skill, SkillEffect } from '@ronnage/content-schema';
-import { periodicAmount, resolveSkillDamage, shieldAmount, skillHealAmount } from '@ronnage/shared';
+import { resolveSkillDamage, shieldAmount, skillHealAmount } from '@ronnage/shared';
 import type { EntityId, SimContext } from '../../core';
 import { mayMeet } from '../aoi';
 import { isBranchSkill } from '../branches';
@@ -16,7 +16,6 @@ import { isStrongMob, mobTemplateOf } from '../spawn';
 import {
   applyDamage,
   applyHeal,
-  effectiveCombatStats,
   Faction,
   Health,
   isAlive,
@@ -32,22 +31,23 @@ import {
 import { enemiesInArea, friendsInArea, jumpChain } from './area';
 import { blink } from './blink';
 import { breakCast, startCooldown } from './casts';
+import {
+  beginHold,
+  boltGoesOn,
+  comesBackTo,
+  doesSwallow,
+  isPassedOn,
+  promiseSwift,
+  pullTurned,
+  shareOfBlow,
+  shieldFromOf,
+  staggerReturned,
+} from './deeper';
 import { readySkills } from './kit';
 import { distanceXZ, msOf } from './math';
 import { rememberRune, runesOn, takeAbsorbed } from './memory';
+import { applyPeriodic, fighterOf, timed } from './periodic';
 import { SKILLS_MODULE_ID } from './types';
-
-/** Attacker / defender numbers of the skill formulas from the effective combat stats. */
-function fighterOf(ctx: SimContext, entity: EntityId) {
-  const stats = effectiveCombatStats(ctx, entity);
-  return {
-    patk: stats?.patk ?? 0,
-    pdef: stats?.pdef ?? 0,
-    matk: stats?.matk ?? 0,
-    mdef: stats?.mdef ?? 0,
-    ...(stats?.critChance === undefined ? {} : { critChance: stats.critChance }),
-  };
-}
 
 /** What one use of a skill knows of its own effects. */
 interface Use {
@@ -57,22 +57,24 @@ interface Use {
   seq: number;
   /** R3: how many the taunt of this use turned. */
   turned: number;
+  /** P6: whom its blows hit, in their order. */
+  struck: EntityId[];
   /** R3: whom the mark hit: the shield that took all of it, null = something got through. */
   held: Map<EntityId, ShieldHold | null>;
 }
 
-/** Taunt: hostile living entities around the caster, nearest first (ties: lower id). Returns how many. */
+/** Taunt: hostile living entities around the caster, nearest first (ties: lower id). Returns whom it turned. */
 function taunt(
   ctx: SimContext,
   caster: EntityId,
   skillId: string,
   effect: Extract<SkillEffect, { kind: 'taunt' }>,
-): number {
+): EntityId[] {
   const { world, bus } = ctx;
   const position = world.get(caster, Position);
   const zoneId = world.get(caster, InZone)?.zoneId;
   const own = world.get(caster, Faction)?.id;
-  if (!position || zoneId === undefined || own === undefined) return 0;
+  if (!position || zoneId === undefined || own === undefined) return [];
   const found: { entity: EntityId; d: number }[] = [];
   for (const entity of world.query(Faction, Position, InZone)) {
     if (entity === caster || world.get(entity, Faction)?.id === own) continue;
@@ -82,33 +84,13 @@ function taunt(
     if (d <= effect.radius_m) found.push({ entity, d });
   }
   found.sort((a, b) => a.d - b.d || a.entity - b.entity);
-  const turned = found.slice(0, effect.max_targets);
-  for (const { entity } of turned) {
+  const turned = found.slice(0, effect.max_targets).map(({ entity }) => entity);
+  for (const entity of turned) {
     bus.emit('skills.taunted', { src: caster, mob: entity, skillId });
   }
   markInCombat(ctx, caster);
-  return turned.length;
+  return turned;
 }
-
-/** A timed effect that changes no number and does not tick. */
-const timed = (
-  { skillId }: { skillId: string },
-  index: number,
-  kind: 'buff' | 'debuff',
-  source: EntityId | null,
-  durationMs: number,
-): EffectSpec => ({
-  skillId,
-  index,
-  kind,
-  source,
-  durationMs,
-  modifiers: [],
-  root: false,
-  perTick: 0,
-  ticks: 0,
-  intervalMs: 0,
-});
 
 /** R2.1: the run of a skill: along its own line on the ground, else towards the target; it ends `stop_m` before the end. */
 function run(
@@ -172,7 +154,10 @@ function applySkillEffect(
   const { world, rng, bus, content } = ctx;
   const { isMark, seq } = use;
   if (effect.kind === 'taunt') {
-    if (isAlive(world, caster)) use.turned = taunt(ctx, caster, skill.id, effect);
+    if (!isAlive(world, caster)) return;
+    const turned = taunt(ctx, caster, skill.id, effect);
+    use.turned = turned.length;
+    pullTurned(ctx, caster, skill.id, turned);
     return;
   }
   if (effect.kind === 'ready') {
@@ -235,6 +220,7 @@ function applySkillEffect(
         markInCombat(ctx, caster, recipient);
         markInCombat(ctx, recipient, caster);
       } else {
+        use.struck.push(recipient);
         if (effect.school === 'magic') {
           rememberRune(ctx, caster, recipient, skill, !isMark && recipient === use.aimed);
         }
@@ -274,6 +260,9 @@ function applySkillEffect(
         ...(effect.kind === 'debuff'
           ? debuffOn(ctx, recipient, effect)
           : { root: false, modifiers: effect.modifiers }),
+        ...(doesSwallow(ctx, caster, skill.id, effect)
+          ? { swallows: { by: caster, untilMs: ctx.clock.nowMs + msOf(effect.duration_s) } }
+          : {}),
         perTick: 0,
         ticks: 0,
         intervalMs: 0,
@@ -286,31 +275,8 @@ function applySkillEffect(
     }
     case 'dot':
     case 'hot': {
-      const perTick = periodicAmount(
-        effect.kind,
-        fighterOf(ctx, caster),
-        fighterOf(ctx, recipient),
-        effect,
-        { combat: rules.combat },
-      );
-      const intervalMs = msOf(effect.interval_s);
-      applyEffect(ctx, recipient, {
-        skillId: skill.id,
-        index,
-        kind: effect.kind,
-        source: caster,
-        durationMs: effect.ticks * intervalMs,
-        modifiers: [],
-        root: false,
-        perTick,
-        ticks: effect.ticks,
-        intervalMs,
-        ...(effect.kind === 'dot' && effect.on_end ? { tells: true as const } : {}),
-      });
-      if (effect.kind === 'dot') {
-        markInCombat(ctx, caster, recipient);
-        markInCombat(ctx, recipient, caster);
-      }
+      const passes = effect.kind === 'dot' && isPassedOn(ctx, caster, skill.id);
+      applyPeriodic(ctx, caster, skill.id, effect, index, recipient, passes);
       return;
     }
     case 'interrupt': {
@@ -327,13 +293,15 @@ function applySkillEffect(
     }
     case 'shield': {
       const points = shieldAmount(fighterOf(ctx, caster), effect);
-      const hold = effect.holds && {
+      const holds = effect.holds && {
         source: caster,
         skillId: skill.id,
         index,
         staggerMs: msOf(effect.holds.stagger_s),
       };
-      setShield(ctx, recipient, points, msOf(effect.duration_s), hold);
+      const marks = { holds, from: shieldFromOf(ctx, caster, skill.id) };
+      const isOn = setShield(ctx, recipient, points, msOf(effect.duration_s), marks);
+      if (isOn && recipient === caster) beginHold(ctx, caster, skill.id);
       return;
     }
     case 'mana': {
@@ -406,21 +374,24 @@ export function applySkill(
   seq = 0,
 ): void {
   const use: Use = {
-    ...{ isMark: inMark !== undefined, aimed: target, seq, turned: 0 },
+    ...{ isMark: inMark !== undefined, aimed: target, seq, turned: 0, struck: [] },
     held: new Map(),
   };
   const helped = new Set<EntityId>(skill.ground?.friends ? inMark : []);
+  const second = comesBackTo(ctx, caster, skill.id, target);
+  let returned = 0;
   skill.effects.forEach((written, index) => {
     // R3: what the own shield took goes into the power, once for everybody the blow hits.
-    const effect =
-      written.kind === 'damage' && written.per_absorbed
-        ? { ...written, power: written.power + takeAbsorbed(ctx, caster, written.per_absorbed) }
-        : written;
+    let effect = written;
+    if (written.kind === 'damage' && written.per_absorbed) {
+      returned = takeAbsorbed(ctx, caster, written.per_absorbed);
+      effect = { ...written, power: written.power + returned };
+    }
     const on = (one: EntityId, what: SkillEffect = effect) =>
       applySkillEffect(ctx, caster, skill, what, index, one, use);
     if (effect.kind === 'damage' && effect.jump) {
       for (const { entity, share } of jumpChain(ctx, caster, target, effect.jump)) {
-        on(entity, { ...effect, power: effect.power * share, scaling: effect.scaling * share });
+        on(entity, shareOfBlow(effect, share));
       }
       return;
     }
@@ -438,8 +409,16 @@ export function applySkill(
     const area = effect.kind === 'damage' ? effect.area : undefined;
     const isAimed = effect.kind !== 'taunt' && effect.kind !== 'dash' && effect.on === 'target';
     const many = area ? enemiesInArea(ctx, caster, area) : isAimed ? inMark : undefined;
+    // P6: whom the blow finds behind its target, looked up before the first roll.
+    const onward =
+      effect.kind === 'damage' ? boltGoesOn(ctx, caster, skill.id, target, effect) : [];
     for (const one of many ?? [target]) on(one);
+    for (const { entity, blow } of onward) on(entity, blow);
+    if (second && effect.kind === 'damage') on(second.entity, shareOfBlow(effect, second.share));
+    if (second && effect.kind === 'interrupt') on(second.entity);
   });
+  if (returned > 0) staggerReturned(ctx, caster, skill.id, returned, use.struck);
+  promiseSwift(ctx, caster, skill);
   if (use.held.size > 0) staggerMarker(ctx, caster, use.held);
   if (helped.size === 0 || !isBranchSkill(ctx.content, skill.id)) return;
   for (const dst of helped) {

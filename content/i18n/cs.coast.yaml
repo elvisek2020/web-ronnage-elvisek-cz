@@ -163,13 +163,13 @@ npc_text:
     a_light: Černá Hláska, hodně daleko za horami. Můj děd tvrdil, že si ta dvě světla kdysi odpovídala. Všichni se mu smáli. Já taky.
     a_light_after: Černá Hláska. Krátce, dlouze, krátce, každý večer. Děd si to zapisoval do sešitu. Teď do něj píšu dál a poprvé v životě mu rozumím.
   keeper_alzbeta:
-    q_port: Proč už znám kámen v Kotvíně?
-    a_port: Protože ten nikdy neusnul. Přístav na jihu hlídá maják a jeho světlo drží kámen vzhůru. Kdo zná ten náš, slyší i ten jejich. Až budeš chtít vidět moře, vyber si Kotvín.
+    q_port: Který kámen je z Lipovce slyšet nejdál?
+    a_port: Ten v Kotvíně, protože nikdy neusnul. Přístav na jihu hlídá maják a jeho světlo drží kámen vzhůru. Jak ho odtud zavolat, ukáže rychtář Matěj tomu, komu svěří dopis. Nebo tam dojdi po svých.
 quest:
   letter_to_port:
     name: Dopis do Kotvína
-    summary: Rychtář Matěj posílá dopis starostovi Kotvína. Cestovní kámen na tržišti tě tam přenese.
-    offer: Mám tu dopis pro starostu Kotvína. Je to přístav daleko na jihu, ale náš kámen ho zná odjakživa. Postav se ke kameni na tržišti a vyber Kotvín. Ctirada najdeš u radnice. A pozdravuj moře, já se k němu nikdy nedostal.
+    summary: Rychtář Matěj posílá dopis starostovi Kotvína. Cestovní kámen na tržišti od teď zavolá i ten přístavní.
+    offer: Mám tu dopis pro starostu Kotvína. Je to přístav daleko na jihu, ale náš kámen ho slyší. Koukej, takhle se volá. Postav se k němu na tržišti a vyber Kotvín. Ctirada najdeš u radnice. A pozdravuj moře, já se k němu nikdy nedostal.
     progress: Postav se ke kameni na tržišti a zvol cestu do Kotvína. Starosta Ctirad stojí u radnice, hned vedle tamního kamene.
     complete: Od Matěje? Píše, že se u vás nad věží v noci svítí. U nás taky, ale my tomu říkáme maják. Rozhlédni se po městě, koupíš tu skoro všechno.
     obj:

@@ -9,6 +9,7 @@ import { shownMetres } from '../../quests/quest-target';
 import { MINIMAP_ZOOM_RADII_M } from '../../settings/settings-schema';
 import { leadsToEvent, metresToEvent, type EventPlace } from './event-places';
 import { FIND_COLOR, type FindPlace } from './find-draw';
+import type { FriendPlace } from './friend-draw';
 import { clampToRadius, distance, projectToCircle, type CircleView } from './geometry';
 import {
   BOT_COLOR,
@@ -46,7 +47,7 @@ export interface MarkEntity {
  * M6.1 `quest` (a quest mark: on a person instead of the role, or the goal of the tracked quest), M4.18
  * `rare` (the rare creature of an own hunt), ADR 0065 `totem` (a totem of the hall of fame), R2.3 `event` (the step of an
  * event that runs now) and `fire` (one of its fires that still burns), R2.4 `portal` (an open arch, only on the atlas),
- * P1 `find` (what the ebb left for the character today).
+ * P1 `find` (what the ebb left for the character today), D1 `friend` (somebody of the own bond, or where he called).
  */
 export type MarkShape =
   | 'diamond'
@@ -63,7 +64,8 @@ export type MarkShape =
   | 'fire'
   | 'dark_lamp' // P5
   | 'portal'
-  | 'find';
+  | 'find'
+  | 'friend';
 
 export interface MarkStyle {
   shape: MarkShape;
@@ -78,6 +80,9 @@ export interface MarkStyle {
   role?: NpcRole;
   /** M6.1, shape `quest`: which drawing (`paintQuestMark`). */
   quest?: QuestMarkKind;
+  /** D1, shape `friend`: the letter in it, and on the rim the angle on the screen towards him (rad). */
+  sign?: string;
+  toward?: number;
 }
 
 /** Shape and colour of an entity dot: players blue diamonds, mobs by difficulty, aggressive = ▲. */
@@ -137,6 +142,10 @@ export interface CircleMarkOptions {
   events?: readonly EventPlace[];
   /** P1: today's find, on the rim or where it lies. */
   find?: FindPlace | null;
+  /** D1: the own bond, over people and creatures; on the rim with a point towards him. */
+  friends?: readonly FriendPlace[];
+  /** D2: the own companion on the way; a small dot inside the circle, he waits somewhere now and then. */
+  companion?: { x: number; z: number } | null;
   /** M4.15: where the character is walking to (gold flag, on the rim with its distance). */
   destination?: { x: number; z: number } | null;
 }
@@ -209,6 +218,18 @@ const GOAL_INSET_PX = 12;
 
 /** R2.3: two distances on the rim nearer than this lie over each other. */
 const DISTANCES_APART_PX = 36;
+
+/** D1: rim inset of a friend: the disc and its point. */
+const FRIEND_INSET_PX = 13;
+
+/** D1: how a friend is drawn. */
+export const friendStyle = (friend: FriendPlace, ring: boolean): MarkStyle => ({
+  shape: 'friend',
+  color: friend.color,
+  sign: friend.sign,
+  faded: friend.faded,
+  ring,
+});
 
 /** M4.15: rim inset of the destination flag (its cloth stands above the point). */
 const FLAG_INSET_PX = 14;
@@ -310,7 +331,14 @@ export function circleMarks(
   // M6.1: creatures lie over the people, but never over what a quest marks.
   const quests = marks.filter(({ shape }) => shape === 'quest');
   let target: CircleMark | null = null;
+  /** D1: friends the state has in sight: where they stand now is newer than what the bond says. */
+  const seen = new Map<number, MarkEntity>();
+  const friends = options.friends ?? [];
   for (const entity of entities) {
+    if (friends.some((friend) => friend.entity === entity.id)) {
+      seen.set(entity.id, entity);
+      continue;
+    }
     const { sx, sy } = projectToCircle(view, entity.x, entity.z);
     if (sx * sx + sy * sy > r2) continue;
     const style = entityMarkStyle(entity, options.selfLevel, options.conBands, options.targetId);
@@ -326,6 +354,17 @@ export function circleMarks(
   }
   const under = marks.filter(({ shape }) => shape !== 'quest');
   marks.splice(0, marks.length, ...under, ...quests);
+  for (const friend of friends) {
+    const at = (friend.entity === null ? undefined : seen.get(friend.entity)) ?? friend;
+    const offset = projectToCircle(view, at.x, at.z);
+    const place = clampToRadius(offset.sx, offset.sy, Math.max(0, view.radiusPx - FRIEND_INSET_PX));
+    marks.push({
+      key: friend.key,
+      ...friendStyle(friend, friend.entity !== null && friend.entity === options.targetId),
+      ...place,
+      ...(place.clamped && { toward: Math.atan2(offset.sy, offset.sx) }),
+    });
+  }
   if (target) marks.push(target);
   for (const { mobId, at } of options.rares ?? []) {
     if (!at) continue;
@@ -367,6 +406,14 @@ export function circleMarks(
       ...at,
       ...(fire || crowded || options.destination ? {} : { distanceM: shownMetres(metres) }),
     });
+  }
+  if (options.companion) {
+    const { sx, sy } = projectToCircle(view, options.companion.x, options.companion.z);
+    if (sx * sx + sy * sy <= r2)
+      marks.push({
+        ...{ key: 'companion', shape: 'circle', color: PERSON_COLOR, faded: false, ring: false },
+        ...{ sx, sy, clamped: false, small: true },
+      });
   }
   if (options.find?.near) {
     const { x, z } = options.find;

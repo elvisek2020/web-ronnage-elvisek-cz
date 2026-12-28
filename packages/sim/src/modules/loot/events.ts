@@ -43,7 +43,14 @@ declare module '../../core/events' {
      * A pickup claimed the drop and requested the inventory mutation. M4.10: `auto` true when the
      * automatic pickup (`loot.auto_pickup`) claimed it.
      */
-    'loot.claimed': { entity: EntityId; by: EntityId; mutationId: number; auto?: boolean };
+    'loot.claimed': {
+      entity: EntityId;
+      by: EntityId;
+      mutationId: number;
+      auto?: boolean;
+      /** D2: a helper of `by` stands beside the drop (`registerHelper`), out of the reach of `by`. */
+      helper?: EntityId;
+    };
     /**
      * The DB committed the pickup. Emitted right BEFORE `loot.removed` (reason `picked_up`) of the
      * same drop. `by` may no longer exist.
@@ -56,6 +63,8 @@ declare module '../../core/events' {
       qty: number;
       /** M4.10: the claim came from the automatic pickup (metric `mode`). */
       auto?: boolean;
+      /** D1: a thing given by turns, picked up by its owner or by another one of his bond. */
+      shared?: true;
     };
     /**
      * M4.10 (ADR 0035 §4): the drop entered its last `balance.loot.expiry_warning_s` seconds

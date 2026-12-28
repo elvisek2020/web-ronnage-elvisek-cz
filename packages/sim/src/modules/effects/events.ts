@@ -29,6 +29,13 @@ declare module '../../core/events' {
       index: number;
       how: 'died' | 'staggered';
     };
+    /** P6: the bearer of an effect with `passes` died. After `effects.bearer_down`, before the effect is removed. */
+    'effects.bearer_fell': {
+      entity: EntityId;
+      source: EntityId | null;
+      skillId: string;
+      index: number;
+    };
     /**
      * One dot/hot tick. Dot: emitted BEFORE `applyDamage` (like `combat.attack_resolved`), `amount`
      * = damage, `killed` = it takes the bearer to 0. Hot: emitted after `applyHeal`, `amount` = HP

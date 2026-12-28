@@ -200,6 +200,8 @@ export const InterfaceSettingsSchema = z.strictObject({
    * like `showStatus`; follows the account in the section `view`.
    */
   passingWords: z.boolean(),
+  /** D2: the companion says something on the way (`features/sidekick`); „Uhni!“ comes always. Added inside v8, follows the account in `view`. */
+  companionWords: z.boolean(),
 });
 export type InterfaceSettings = z.output<typeof InterfaceSettingsSchema>;
 
@@ -247,5 +249,6 @@ export const DEFAULT_SETTINGS: ClientSettings = {
     showStatus: true,
     hideHead: false,
     passingWords: true,
+    companionWords: true,
   },
 };

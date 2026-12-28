@@ -34,6 +34,19 @@ Druhé a třetí tlačítko se kupovalo v knize dovedností. Majitel (poznámka 
 - **Najít ji je snadné, připomínat se nebude:** znamení nad hlavou, jen když na další tlačítko body stačí, a jedno oznámení ve chvíli, kdy začnou stačit.
 - Zamítnuto: učit u lampy (je za obloukem na vrcholu Hlásky, pro nákup zbytečně daleko a karta je plná) a nechat obojí (dvě místa pro jednu věc).
 
+## Dodatek 28. 12. 2026: hodnosti IV až VI jsou pravidla
+
+Na úrovních 21 až 23 přibývají body dovedností a není za co je dát. Další tři hodnosti nesmí porušit nic z toho, co platí výš ([P6](../milestones/P6.md)).
+
+- **Hodnost n + 3 přidá jedno pravidlo tlačítku hodnosti n.** Žádné nové tlačítko a žádná jiná podoba: id, obrázek, mana, čekání i čísla dovednosti zůstávají. Bod 1 rozhodnutí tak platí dál.
+- **Pravidlo nemá slovo pro procento.** Je jich dvanáct (`branch-rules.ts`), každé říká, co se kdy stane, a žádné neumí „o tolik silnější“. Kdo chce nové, přidá slovo a jeho kód, ne číslo.
+- **Pravidlo patří větvi, ne dovednosti** (`deeper` v `content/branches.yaml`): Naplno mají Břit i Blesk a každý k němu dostane jiné. Dovednost sama zůstává ta, která byla změřená na úrovni 20.
+- **Ptá se až ve chvíli, kdy na tom záleží** (`ruleOf`), nikdy si odpověď nepamatuje: půjčená odpověď může být v dalším kroku pryč.
+- **Otevírá je jedno číslo** (`open_ranks`). Dokud je 3, hráč se o nich nedozví a hra je do posledního čísla stejná; správa si půjčí všech šest i tak, aby je šlo hrát dřív, než se otevřou.
+- **Zaplacená hodnost se nikdy nezmenší.** Zavřená nebo neznámá čeká uložená celá a jen neplatí, ani svíčka ani uložení ji nepřepíše. Zavřít zpátky proto jde kdykoli, vrátit se za migraci `0025` po otevření ne.
+- **Slovo musí mít na čem pracovat:** `content:check` odmítne pravidlo na tlačítku, které jeho chvíli nikdy nevyvolá (`RULE_FITS`), i číslo, kterého nejde dosáhnout. Jinak by si ho někdo koupil a nikdy neviděl.
+- Zamítnuto: čtvrté tlačítko (plná lišta), vyšší čísla starých tlačítek (pasivní procento pod jiným jménem) a pravidlo zapsané v dovednosti (Naplno by musely být dvě).
+
 ## Důsledky
 
 - Protokol 11 a formát obsahu 13 zůstávají, migrace `0021` přidá dva sloupce.

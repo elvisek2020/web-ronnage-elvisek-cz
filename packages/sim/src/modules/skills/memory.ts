@@ -1,15 +1,18 @@
 /** @internal R3 (docs/milestones/R3.md §4.1): what happened a moment ago and makes a blow of a branch harder. */
 import type { Skill } from '@ronnage/content-schema';
 import type { EntityId, SimContext, World } from '../../core';
+import { ruleOfKind } from '../branches';
+import { effectsOf } from '../effects';
 import { SkillMemory } from './components';
 import { damageWith } from './kit';
 import { msOf } from './math';
 
-const memoryOf = (world: World, entity: EntityId): SkillMemory =>
+export const memoryOf = (world: World, entity: EntityId): SkillMemory =>
   world.get(entity, SkillMemory) ?? { absorbed: [], runes: null };
 
-function store(world: World, entity: EntityId, memory: SkillMemory): void {
-  if (memory.absorbed.length === 0 && memory.runes === null) world.remove(entity, SkillMemory);
+export function store(world: World, entity: EntityId, memory: SkillMemory): void {
+  const isEmpty = memory.absorbed.length === 0 && memory.runes === null && !memory.held;
+  if (isEmpty) world.remove(entity, SkillMemory);
   else world.add(entity, SkillMemory, memory);
 }
 
@@ -39,16 +42,31 @@ export function takeAbsorbed(
   );
 }
 
+/** P6 (`one_rune_is_enough`): one rune counts as all of them while the own buff of that button lasts. */
+const isOneEnough = (
+  ctx: Pick<SimContext, 'world' | 'clock' | 'content'>,
+  caster: EntityId,
+): boolean =>
+  effectsOf(ctx.world, caster).some(
+    ({ kind, source, skillId, expiresAtMs }) =>
+      kind === 'buff' &&
+      source === caster &&
+      expiresAtMs > ctx.clock.nowMs &&
+      ruleOfKind(ctx, caster, skillId, 'one_rune_is_enough') !== null,
+  );
+
 /** How many other skills of the caster hit `target` by magic lately, at most `max`. */
 export function runesOn(
-  { world, clock }: Pick<SimContext, 'world' | 'clock'>,
+  ctx: Pick<SimContext, 'world' | 'clock' | 'content'>,
   caster: EntityId,
   target: EntityId,
   { within_s, max }: { within_s: number; max: number },
 ): number {
+  const { world, clock } = ctx;
   const { runes } = memoryOf(world, caster);
   if (runes?.target !== target) return 0;
   const recent = Object.values(runes.atMs).filter((atMs) => clock.nowMs - atMs <= msOf(within_s));
+  if (recent.length > 0 && isOneEnough(ctx, caster)) return max;
   return Math.min(max, recent.length);
 }
 
@@ -57,7 +75,8 @@ const countsRunes = ({ effects }: Skill): boolean =>
 
 /**
  * `skill` hit `target` by magic. The one that counts the runes uses them up. A blow at somebody else begins to count anew (`isAimed`); a mark
- * does not, it hits whoever stands there, nor do the jumps of a chain to the enemies behind the one it was thrown at.
+ * does not, it hits whoever stands there, nor do the jumps of a chain to the enemies behind the one it was thrown at. The jumps of the one that
+ * counts them (P6) leave them alone.
  */
 export function rememberRune(
   ctx: SimContext,
@@ -70,7 +89,7 @@ export function rememberRune(
   if (!damageWith(ctx, caster, 'per_rune')) return;
   const memory = memoryOf(world, caster);
   if (countsRunes(skill)) {
-    store(world, caster, { ...memory, runes: null });
+    if (isAimed) store(world, caster, { ...memory, runes: null });
     return;
   }
   const isSame = memory.runes?.target === target;

@@ -21,7 +21,15 @@ describe('--gather', () => {
     expect(plan).toEqual({ stone: 'port', at: { x: 508, z: 1299 }, from: [{ x: 70, z: 130.5 }] });
     expect(() => gatherPlanOf(content, 'zone.t', 'nowhere')).toThrow(GatherError);
     expect(() => gatherPlanOf(content, 'zone.t', 'nowhere')).toThrow(/home, port, hill/);
-    expect(() => gatherPlanOf(content, 'zone.t', 'hill')).toThrow(/do not know/);
+  });
+
+  it('walks all the way to a stone nobody knows from the start', () => {
+    const hill = gatherPlanOf(content, 'zone.t', 'hill');
+    expect(hill.from).toEqual([]);
+    const bot = new GatherController(hill);
+    expect(bot.next({ x: 60, z: 140 })).toEqual({ x: hill.at.x, z: hill.at.z + 2.5 });
+    expect(bot.tick(0, standing(60, 140))).toBeNull();
+    expect(bot.next(hill.at)).toBeNull();
   });
 
   it('walks to the stone, travels standing still, then wanders', () => {

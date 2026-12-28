@@ -1,3 +1,5 @@
+import type { NavGrid } from '../spatial';
+
 /** Command types of the movement module (client intents: `actor` = the player's entity). */
 export const MOVEMENT_COMMANDS = {
   moveTo: 'movement.move_to',
@@ -150,6 +152,11 @@ export interface PlanMoveOptions {
    * (`MovePath.route`). `allowPartial` then has no effect. Default false (combat, AI, loot).
    */
   allowRoute?: boolean;
+  /**
+   * D2 (ADR 0100): the ground this walker goes on instead of `navGridFor`: the same cells with more of them closed. What is closed there is a wall for this
+   * search, not a price. Whether a goal lies on another piece of ground is still asked of the zone. Not together with `allowRoute`.
+   */
+  grid?: NavGrid;
 }
 
 /** M4.15: destination of a long walk as events carry it. */

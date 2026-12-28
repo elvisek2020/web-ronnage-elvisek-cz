@@ -48,12 +48,14 @@ export {
   StatModifiers,
   type FactionId,
   type GearBonusComponent,
+  type ShieldFrom,
   type ShieldHold,
 } from './components';
 export {
   applyDamage,
   applyHeal,
   applyStats,
+  applyStatsInShare,
   effectiveCombatStats,
   exposedDamage,
   gearBonusOfEntity,
@@ -68,6 +70,7 @@ export {
   REGEN_FACTOR_RANGE,
   regenFactorOf,
   restoreVitals,
+  sameShare,
   setEndless,
   setExposed,
   setGearBonus,
@@ -75,6 +78,7 @@ export {
   setRegenFactor,
   setStatModifiers,
   spendMana,
+  swallowDamage,
   takenDamage,
   withStatModifiers,
   type DamageResult,
@@ -83,6 +87,7 @@ export {
   type StatsUpdate,
 } from './api';
 export {
+  hasFought,
   isFightOver,
   isFoughtOver,
   isInCombat,
@@ -91,7 +96,8 @@ export {
   type FightSource,
 } from './fight';
 export { registerDamageFactor, type DamageFactor } from './factor'; // P3
-export { setShield, shieldHoldOf, shieldOf, soakOf } from './shield';
+export { isBlowSwallowed, registerBlowSwallower, type BlowSwallower } from './swallow'; // P6
+export { setShield, shieldHoldOf, shieldOf, soakOf, type ShieldMarks } from './shield';
 export { VITALS_COMMANDS, VITALS_ERRORS, type RespawnPayload, type VitalsError } from './types';
 
 export const vitalsModule: GameModule = {

@@ -8,6 +8,16 @@ ui.news:
   close: Zavřít
   version: verze {version}
 news:
+  v20261228_1800:
+    title: Družina a Toník
+    l1: Ve dvou nebo ve třech se jde líp, i jako host. Družinu otevřeš tlačítkem vedle zvuku a zveš ťuknutím na jméno, nic se nepíše.
+    l2: Zkušenosti, úkoly i kořist má každý, kdo na tvora taky zaútočí. Kamarády vidíš na obrazovce i na mapě a z jejich rámečku jim pomůžeš v boji.
+    l3: Srovnat krok zařídí, že se silnější postava bije stejnou silou jako ta slabší. Jeden souboj si tak užijí i úrovně 20 a 4.
+    l4: Sejít se tě přenese k nejbližšímu známému kameni u kamaráda. A když není čas psát, je tu šest pokřiků, třeba Sem! nebo Mám hlad.
+    l5: Kdo hraje sám, může s sebou vzít Toníka. Najdeš ho v Lipovci před hospodou, od 2. úrovně má pro tebe krátký úkol a pak na něj stačí písknout.
+    l6: Toník nebije. Povídá, volá Uhni!, v nouzi hodí po tvorovi kamínek, a když stojíš, přinese ti kořist, která leží opodál.
+    l7: Někam se mu nechce, třeba k táborům u ohně počká opodál. Jakmile se přidá kamarád, jde domů a zavoláš ho, až budeš zase bez družiny.
+    l8: Nová postava zná jen kámen v Lipovci. Kámen v Kotvíně najde, až tam dojde, nebo jí ho od 4. úrovně ukáže rychtář Matěj.
   v20261228_1200:
     title: Velký úklid chyb
     l1: Silný tvor už se nevyléčí, když mu odejdeš z dosahu kouzla nebo když ze skupiny padnou dva naráz. Bojuje dál s tím, kdo zůstal.

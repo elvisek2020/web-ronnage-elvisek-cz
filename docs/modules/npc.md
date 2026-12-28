@@ -152,6 +152,7 @@ cestování, přesun správcem, smrt. Cesta ke kořisti a k NPC se navzájem nah
 
 - **`placeFor(ctx, entity, npcId)`** je `placeOf` pro jednu postavu. **Kdo postavu zná, ptá se jím**: rozhovor, cesta k němu, obchod, truhla i vodítko. `undefined` = pro tuhle postavu tam nikdo není, `npc_interact` odpoví `not_found`. `placeOf` zůstává těm, kdo o nikom nevědí (první řádek).
 - Hotové úkoly říká `quests` přes `registerQuestsDone(world, (entity, questId) => boolean)`. Nepřečtený nebo zavřený deník nemá hotové nic, platí tedy řádek s `quest_open`; klient dělá totéž.
+- **Kdo je právě s postavou na cestě** (D2), nesedí pro ni doma: `registerElsewhere(world, (entity, npcId) => boolean)`, `placeFor` pak vrátí `undefined`. Volá ho jen [`companions`](companions.md), a kdo ho zavolá, zavře nejdřív rozhovor s ním (`endTalkWithNobody`).
 - Když odevzdání osobu odnese, `quests` nejdřív zavře rozhovor (`endTalkWithNobody`, důvod `left`), teprve pak ohlásí `quests.completed`.
 - **V klientovi** (`npc/presence.ts`) se všichni ptají `isHere(řádek)`: postavy, jmenovky, klik, klávesa, mapy, klik do mapy, cíle úkolů. Id výběru je pořadí řádku, nikdy id osoby. Kdo v klientovi bere lidi z průvodce, bere je přes `peopleNow` nebo `placed`,
   `npcsOfZone` vrací i ty, kdo tam teď nejsou.

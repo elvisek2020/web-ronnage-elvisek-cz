@@ -591,6 +591,8 @@ export interface WalkersOptions {
   superFactor?: number;
   /** P1, scenario `steer`: everybody walks about on the shoals, and the run begins with this part of the tide. */
   tide?: TidePhase;
+  /** D2, scenario `walkers`: so many of them have a companion with them (companion-scenario.ts). */
+  companions?: number;
 }
 
 /** Hooks of the combat and loot scenarios into the walkers scenario (internal). */

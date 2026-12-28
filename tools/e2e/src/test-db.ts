@@ -43,6 +43,15 @@ export const setQuestsDone = (characterId: string, questIds: readonly string[]):
     questIds.length,
   );
 
+/** A waystone a fresh offline character has stood at. */
+export const teachWaystone = (characterId: string, id: string): Promise<void> =>
+  changeRows(
+    `INSERT INTO character_discovery (character_id, zone_id, kind, ref_id)
+     VALUES ($1, 'zone.greenhollow', 'waystone', $2)`,
+    [characterId, id],
+    1,
+  );
+
 const updateCharacter = (
   characterId: string,
   set: string,

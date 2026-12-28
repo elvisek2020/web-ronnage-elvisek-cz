@@ -1,11 +1,13 @@
 import type { EntityId, EventBus, SimContext, World } from '../../core';
 import { placesBetween } from '../branches';
 import { MovePath } from '../movement';
-import { Faction, isAlive, registerFightSource } from '../vitals';
+import { GroundMark } from '../marks';
+import { Faction, isAlive, registerBlowSwallower, registerFightSource } from '../vitals';
 import { knownSkillsOf } from './api';
 import { endApproach } from './approach';
 import { attackAfterCast, cancelCast, loseCastTarget, startCooldown } from './casts';
 import { Casting, SkillApproach, SkillCooldowns, SkillMemory } from './components';
+import { countHeld, passWound, putOut, renewOnFall, staggerBreaker, swallowBlow } from './deeper';
 import { readySkills, skillAt } from './kit';
 import { msOf } from './math';
 import { rememberAbsorbed } from './memory';
@@ -138,6 +140,23 @@ export function subscribeSkills(bus: EventBus, ctx: SimContext): void {
     if (source === null || wound?.kind !== 'dot' || !wound.on_end) return;
     readySkills(ctx, source, wound.on_end.ready);
   });
+
+  // P6 (deeper.ts): what the ranks IV to VI listen to. Silent for everybody else.
+  registerBlowSwallower(world, (target) => swallowBlow(ctx, target));
+  bus.on('vitals.damaged', ({ entity, absorbed, shield }) => {
+    if (shield && absorbed !== undefined) countHeld(ctx, entity, shield, absorbed);
+  });
+  bus.on('vitals.shield_broken', ({ from, by }) => {
+    if (by !== null) staggerBreaker(ctx, from, by);
+  });
+  bus.on('effects.bearer_fell', ({ entity, source, skillId, index }) => {
+    if (source !== null) passWound(ctx, entity, source, skillId, index);
+  });
+  bus.on('vitals.died', ({ entity }) => renewOnFall(ctx, entity));
+  bus.on('marks.ended', ({ mark, result }) => {
+    if (result === 'cancelled' && world.has(mark, GroundMark)) putOut(ctx, mark);
+  });
+
   bus.on('branches.changed', ({ entity, cause, before, now }) => {
     const places = placesBetween(ctx, entity, before, now);
     // The walk was for the skill that lay there.

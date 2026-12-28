@@ -20,6 +20,8 @@ export interface StatsView {
   render(stats: StatsMessage | null, progress: ProgressMessage | null): void;
   /** V3: what all buckles add together; '' = there is none, then there is no line either. */
   setBuckles(words: string): void;
+  /** D1: why the numbers are those of a lower level; '' = the own strength. */
+  setStep(words: string): void;
   /** Shows or clears (null) the changes an item would bring. */
   preview(deltas: StatDeltas | null): void;
 }
@@ -59,6 +61,7 @@ export function createStatsView(t: Translate): StatsView {
     el('dl', {}, row(t('ui.stats.sp'), spValue)),
   );
   let buckles: HTMLElement | null = null;
+  let step: HTMLElement | null = null;
   const element = el(
     'section',
     {
@@ -140,6 +143,16 @@ export function createStatsView(t: Translate): StatsView {
       }
       if (!buckles) growth.after((buckles = el('p', { className: 'cw-stats__buckles' })));
       if (buckles.textContent !== words) buckles.textContent = words;
+    },
+    setStep(words) {
+      element.classList.toggle('is-in-step', words !== '');
+      if (words === '') {
+        step?.remove();
+        step = null;
+        return;
+      }
+      if (!step) growth.before((step = el('p', { className: 'cw-stats__step' })));
+      if (step.textContent !== words) step.textContent = words;
     },
     preview(next) {
       if (next === null && shown === null) return;

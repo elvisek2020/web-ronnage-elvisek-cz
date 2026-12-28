@@ -40,6 +40,7 @@ import {
   setImmobile,
   steerStateOf,
 } from '../movement';
+import { partyModule } from '../party';
 import { findPlayerEntity, PRESENCE_COMMANDS, presenceModule } from '../presence';
 import { progressionModule } from '../progression';
 import { REST_COMMANDS, restModule } from '../rest';
@@ -66,6 +67,7 @@ const MODULES = [
   effectsModule,
   spawnModule,
   progressionModule,
+  partyModule, // D1: progression asks it
   branchesModule,
   skillsModule,
   hazardsModule,

@@ -1,0 +1,27 @@
+# D2: the required keys of cs.tonik.yaml.
+ui.companion.whistle: x
+ui.companion.wait: x
+ui.companion.come: x
+ui.companion.home: x
+ui.companion.quiet: x
+ui.companion.talk: x
+ui.companion.menu: x
+ui.companion.frame: x
+ui.companion.warn: x
+ui.companion.mood.home: x
+ui.companion.mood.comes: x
+ui.companion.mood.with: x
+ui.companion.mood.waits: x
+ui.companion.mood.stays_out: x
+ui.companion.stays.camp: x
+ui.companion.stays.top: x
+ui.companion.stays.crater: x
+ui.companion.muted: x
+ui.settings.companion: x
+ui.settings.companion_hint: x
+error.companion.unavailable: x
+error.companion.unknown: x
+error.companion.in_combat: x
+error.companion.company: x
+error.companion.full: x
+error.companion.not_here: x

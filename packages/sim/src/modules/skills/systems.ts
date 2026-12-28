@@ -9,6 +9,7 @@ import { useSkill } from './api';
 import { endApproach, isApproachable, refuseApproach } from './approach';
 import { cancelCast, loseCastTarget, strikeOn } from './casts';
 import { Casting, SkillApproach, SkillCooldowns } from './components';
+import { strikeOf } from './deeper';
 import { applySkill, executeSkill } from './execute';
 import { skillAt } from './kit';
 import { distanceXZ } from './math';
@@ -125,7 +126,7 @@ function completeCast(ctx: SimContext, entity: EntityId): void {
   bus.emit('skills.cast_ended', { entity, skillId: casting.skillId, result: 'completed' });
   const { place, seq } = casting;
   if (mark === undefined) executeSkill(ctx, entity, skill, place, target, seq);
-  else executeSkill(ctx, entity, skill, place, target, seq, landMark(ctx, mark));
+  else executeSkill(ctx, entity, skill, place, target, seq, strikeOf(ctx, mark, landMark));
   if (world.exists(entity) && !world.has(entity, Casting)) strikeOn(ctx, entity, casting);
 }
 
@@ -172,7 +173,7 @@ export const trapsSystem: SystemDef = {
       // A strike before it may have killed its owner.
       const laid = world.get(mark, GroundMark);
       const skill = laid && content.skills[laid.skillId];
-      const hit = strikeAgain(ctx, mark);
+      const hit = strikeOf(ctx, mark, strikeAgain);
       if (laid && skill) applySkill(ctx, laid.source, skill, laid.source, hit);
     }
   },

@@ -1,0 +1,260 @@
+/* D2 (docs/modules/client-companions.md): the frame of the companion, its menu and his words beside it. Size and place: friends/friend-column.css. */
+.companion-frame {
+  --seat: #c9a15c;
+  position: relative;
+}
+
+.companion-frame__body {
+  display: grid;
+  flex: 1 1 0;
+  grid-template: auto auto / auto minmax(0, 1fr) auto;
+  gap: 1px 8px;
+  align-content: center;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 0 6px;
+  border: 0;
+  background: none;
+  color: var(--hud-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  appearance: none;
+  touch-action: manipulation;
+}
+
+.companion-frame__body > * {
+  pointer-events: none;
+}
+
+.companion-frame__sign {
+  position: relative;
+  display: grid;
+  grid-row: 1 / 3;
+  place-items: center;
+  box-sizing: border-box;
+  width: 34px;
+  height: 34px;
+  border: 1.5px solid var(--seat);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 32%, #4d3b24 0%, #1d150c 85%);
+  color: #f3dcae;
+}
+
+.companion-frame__sign > .icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* The pebble he has in his hand; while he has to look for another one, only its place. */
+.companion-frame__pebble {
+  position: absolute;
+  right: -5px;
+  bottom: -3px;
+  box-sizing: border-box;
+  width: 15px;
+  height: 13px;
+  border: 1px solid rgb(240 233 217 / 45%);
+  border-radius: 58% 42% 50% 50% / 60% 56% 44% 40%;
+  background: #14110d;
+}
+
+.companion-frame.has-pebble .companion-frame__pebble {
+  border-color: #0c0e10;
+  background: radial-gradient(circle at 35% 28%, #d9d3c6 0%, #8f887b 70%);
+}
+
+.companion-frame__name {
+  min-width: 0;
+  overflow: hidden;
+  color: #ecd3a2;
+  font-size: 14px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 80%);
+  white-space: nowrap;
+}
+
+.companion-frame__words {
+  grid-column: 2;
+  min-width: 0;
+  overflow: hidden;
+  color: #e4dcc9;
+  font-size: 12px;
+  line-height: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A tap whistles. */
+.companion-frame__call {
+  display: grid;
+  grid-row: 1 / 3;
+  grid-column: 3;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid #f1d68e;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #a27a31, #6d4f1c);
+  color: #fff8e4;
+}
+
+.companion-frame__call[hidden] {
+  display: none;
+}
+
+.companion-frame__call > .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.companion-frame__menu {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--hud-muted);
+  cursor: pointer;
+  appearance: none;
+  touch-action: manipulation;
+}
+
+.companion-frame__menu > .icon {
+  width: 20px;
+  height: 20px;
+  stroke-width: 3;
+  pointer-events: none;
+}
+
+html:not(.is-touch) .companion-frame__body:hover,
+html:not(.is-touch) .companion-frame__menu:hover,
+.companion-frame__menu[aria-expanded='true'] {
+  background: rgb(217 180 90 / 16%);
+  color: var(--hud-fg);
+}
+
+.companion-frame__body.is-down,
+.companion-frame__menu:active {
+  background: rgb(217 180 90 / 40%);
+}
+
+.companion-frame button:focus-visible {
+  outline: 2px solid var(--hud-accent);
+  outline-offset: -3px;
+}
+
+/* He is not here yet, or stays behind. */
+.companion-frame:is([data-mood='comes'], [data-mood='stays_out']) .companion-frame__sign {
+  opacity: 0.6;
+}
+
+/* --- what he says while nobody can see him ------------------------------------------------------- */
+.companion-said {
+  position: absolute;
+  top: 3px;
+  left: calc(100% + 10px);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 230px;
+  margin: 0;
+  padding: 7px 12px;
+  border: 1px solid rgb(217 180 90 / 45%);
+  border-radius: 10px;
+  background: rgb(16 20 24 / 92%);
+  color: #f7ebcb;
+  font-size: 14px;
+  line-height: 1.3;
+  text-wrap: balance;
+  pointer-events: none;
+}
+
+.companion-said[hidden] {
+  display: none;
+}
+
+.companion-said.is-loud {
+  border-color: #ffd9a0;
+  background: #7a1f12;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+/* --- the menu --------------------------------------------------------------------------------------- */
+.companion-menu {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: calc(100% + 8px);
+  display: grid;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 200px;
+  padding: 10px;
+  border: 1px solid rgb(217 180 90 / 45%);
+  border-radius: 8px;
+  background: rgb(16 20 24 / 96%);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 60%);
+  pointer-events: auto;
+}
+
+.companion-menu[hidden] {
+  display: none;
+}
+
+.companion-menu__item {
+  box-sizing: border-box;
+  min-height: max(34px, var(--tap, 0px));
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid rgb(217 180 90 / 40%);
+  border-radius: 6px;
+  background: #23262b;
+  color: var(--hud-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  appearance: none;
+  touch-action: manipulation;
+}
+
+html:not(.is-touch) .companion-menu__item:hover {
+  border-color: #ffe9ad;
+}
+
+.companion-menu__item.is-down {
+  border-color: #ffe9ad;
+  filter: brightness(1.35);
+}
+
+.companion-menu__item:focus-visible {
+  outline: 2px solid var(--hud-accent);
+  outline-offset: 1px;
+}
+
+/* He has just come into the life of the character: the frame shows itself until somebody whistles. */
+.companion-frame.is-new > .friend-frame {
+  border-color: #f1d68e;
+  box-shadow: 0 0 12px rgb(241 214 142 / 65%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .companion-frame.is-new > .friend-frame {
+    animation: companion-new 1.4s ease-in-out 12 alternate;
+  }
+}
+
+@keyframes companion-new {
+  from {
+    box-shadow: 0 0 2px rgb(241 214 142 / 20%);
+  }
+
+  to {
+    box-shadow: 0 0 18px rgb(241 214 142 / 90%);
+  }
+}

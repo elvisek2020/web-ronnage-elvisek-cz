@@ -24,6 +24,10 @@ counter ronnage_chest_opens_total
 counter ronnage_chest_rejected_total reason
 counter ronnage_combat_events_total kind
 counter ronnage_combat_rejected_total reason
+counter ronnage_companion_brought_total
+counter ronnage_companion_lost_total
+counter ronnage_companion_orders_total order result
+counter ronnage_companion_pebbles_total
 counter ronnage_connections_cut_total reason
 counter ronnage_currency_flow_total direction reason
 counter ronnage_deaths_total kind
@@ -67,6 +71,11 @@ counter ronnage_msgs_invalid_total
 counter ronnage_msgs_rate_limited_total
 counter ronnage_newcomer_funnel_total step
 counter ronnage_npc_dialogues_total npc
+counter ronnage_party_calls_total call
+counter ronnage_party_invites_total from result
+counter ronnage_party_kills_total hands
+counter ronnage_party_meets_total result
+counter ronnage_party_steps_total end
 counter ronnage_path_retimes_total
 counter ronnage_path_searches_total result
 counter ronnage_player_deaths_total cause
@@ -111,6 +120,7 @@ gauge ronnage_bots_mode mode
 gauge ronnage_bots_online
 gauge ronnage_bots_wanted
 gauge ronnage_ccu
+gauge ronnage_companions
 gauge ronnage_entities_per_zone zone
 gauge ronnage_event_aftermath aftermath chain
 gauge ronnage_event_mobs_alive zone
@@ -141,6 +151,7 @@ gauge ronnage_nodejs_heap_space_size_available_bytes space
 gauge ronnage_nodejs_heap_space_size_total_bytes space
 gauge ronnage_nodejs_heap_space_size_used_bytes space
 gauge ronnage_nodejs_version_info major minor patch version
+gauge ronnage_parties size
 gauge ronnage_players_by_area area zone
 gauge ronnage_process_resident_memory_bytes
 gauge ronnage_process_start_time_seconds

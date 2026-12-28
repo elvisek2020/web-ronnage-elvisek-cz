@@ -291,7 +291,8 @@ export function planMove(
       : Math.min(rules.max_path_length_m, maxPathLengthM);
   const searchLimit =
     allowPartial === true ? Math.max(walkLimit, rules.max_detour_path_length_m) : walkLimit;
-  const { position, grid, start } = mover;
+  const { position, start } = mover;
+  const grid = options.grid ?? mover.grid;
   // 3. zone rectangle
   if (!isInsideZone(mover.zone, x, z)) return reject(MOVEMENT_ERRORS.out_of_bounds);
   // 4. straight-line distance
@@ -315,7 +316,7 @@ export function planMove(
   // 8. connectivity: a goal in another walkable region is refused in O(1), without a search.
   //    (A start on a blocked cell has no region; A* decides then.)
   if (goalCell.col !== start.col || goalCell.row !== start.row) {
-    const regions = navRegions(grid);
+    const regions = navRegions(mover.grid);
     const startRegion = regions[start.row * grid.cols + start.col] as number;
     const goalRegion = regions[goalCell.row * grid.cols + goalCell.col] as number;
     if (startRegion !== 0 && startRegion !== goalRegion) {

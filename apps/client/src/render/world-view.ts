@@ -811,7 +811,9 @@ export class WorldView {
     const at = new Vector3();
     const inView = (x: number, y: number, z: number) =>
       inPicture(at.set(x, y, z).project(camera), clientWidth, clientHeight, covers);
-    const candidates = [...this.mobs.tabCandidates(this.selfId, inView)];
+    const candidates = [
+      ...this.mobs.tabCandidates(this.selfId, inView, this.players.huntedByFriends()),
+    ];
     camera.getWorldDirection(at).setY(0);
     // Straight down (90°): the top of the picture is „forward“.
     if (at.lengthSq() < 1e-6) at.set(0, 1, 0).transformDirection(camera.matrixWorld).setY(0);
@@ -976,6 +978,11 @@ export class WorldView {
     if (this.selfId === null || !this.self.known) return null;
     const { x, z, heading } = this.self.pose;
     return { x, z, heading };
+  }
+
+  /** D1: the friends of the bond in sight: entity -> colour of their frame. */
+  setFriends(friends: ReadonlyMap<number, string>): void {
+    this.players.setFriends(friends);
   }
 
   /** M4.5: own level and difficulty bands for the mob nameplate colours. */

@@ -94,6 +94,8 @@ export interface WorldHud extends Screen {
    * the minimap (right) stay clear.
    */
   mountTutorial(element: HTMLElement): void;
+  /** D1: behind the own name and level in the status box. */
+  mountIdentity(element: HTMLElement): void;
   /** M4.6 dev-only: badge of the simulated latency (`?lag=<ms>`); null hides it. */
   setLagBadge(ms: number | null): void;
   /**
@@ -174,16 +176,17 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
   const playersOnline = el('span', { className: 'hud__players' });
   const playersNearby = el('span', { className: 'hud__players hud__players--nearby' });
   const progress = createProgressHud(t);
+  const identity = el(
+    'div',
+    { className: 'hud__identity' },
+    el('strong', { className: 'hud__character', text: options.characterName }),
+    progress.level,
+  );
   const info = el(
     'div',
     { className: 'hud__panel hud__info' },
     status,
-    el(
-      'div',
-      { className: 'hud__identity' },
-      el('strong', { className: 'hud__character', text: options.characterName }),
-      progress.level,
-    ),
+    identity,
     zoneName,
     playersOnline,
     playersNearby,
@@ -446,6 +449,9 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
     },
     mountTutorial(tutorialElement) {
       tutorialSlot.replaceChildren(tutorialElement);
+    },
+    mountIdentity(words) {
+      identity.append(words);
     },
     setLagBadge(ms) {
       lagBadge.hidden = ms === null;

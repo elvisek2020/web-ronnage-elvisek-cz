@@ -23,6 +23,8 @@ export interface Button {
   dear?: true;
   /** R3: only in such a moment. */
   when?: (moment: Moment) => boolean;
+  /** P6: lit beside a friend, for whom he walks there first (`answers-fight.ts`). */
+  besideFriend?: true;
 }
 
 /** The id the server gets. */
@@ -45,4 +47,12 @@ export interface Moment {
   runes: number;
   /** Since he struck with the lightning (ms). */
   sinceBoltMs: number;
+  /** P6: the farthest of those who attack him (m), 0 without any. */
+  farthestM: number;
+  /** P6: his own wound is on the target. */
+  bleeds: boolean;
+  /** P6: mana points he has. */
+  mp: number;
+  /** P6: how many people beside him he looks after. */
+  friends: number;
 }

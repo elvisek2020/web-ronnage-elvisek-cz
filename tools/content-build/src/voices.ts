@@ -115,7 +115,7 @@ export function unrecordedGreetings({
     people.push(id.replace(/^npc\./, ''));
     greetings += missing.length;
   }
-  return { people, greetings };
+  return { people: people.sort(), greetings };
 }
 
 /** Text keys of the lines nobody can hear, because their clip is missing. Only a warning of the CLI: the person is silent. */

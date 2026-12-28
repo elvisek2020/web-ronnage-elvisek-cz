@@ -234,6 +234,15 @@ export class FakeElement {
     this.children.unshift(node);
   }
 
+  /** D2: what the column of the friends uses. */
+  insertBefore(node: FakeElement, before: FakeElement | null): FakeElement {
+    node.remove();
+    const at = before ? this.children.indexOf(before) : -1;
+    this.children.splice(at < 0 ? this.children.length : at, 0, node);
+    node.parent = this;
+    return node;
+  }
+
   replaceChildren(...nodes: FakeElement[]): void {
     for (const child of this.children) child.parent = null;
     this.children = [];

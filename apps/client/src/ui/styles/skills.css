@@ -725,6 +725,20 @@
   line-clamp: 2;
 }
 
+/* P6: what the button can do on top. A row of its own only where there is one: an empty one would still cost its gap. */
+.skill-book__card:has(> .skill-book__rule) {
+  grid-template-areas: 'icon name' 'icon meta' 'desc desc' 'rule rule' 'foot foot';
+}
+
+.skill-book__rule {
+  grid-area: rule;
+  margin: 1px 0 0;
+  color: var(--hud-accent);
+  font-size: 12px;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+
 .skill-book__foot {
   display: flex;
   grid-area: foot;

@@ -1,0 +1,8 @@
+/* D2: „Uhni!“ of the companion has to be read out of the corner of an eye. */
+.npc-plate .companion-plate__warn {
+  border-color: #ffd9a0;
+  background: #7a1f12;
+  color: #fff4e0;
+  font-size: 19px;
+  font-weight: 800;
+}

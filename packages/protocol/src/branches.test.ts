@@ -23,7 +23,8 @@ describe('R3: answers on the wire', () => {
       [1, false], // the first button comes with the answer
       [2, true],
       [3, true],
-      [4, false],
+      [6, true], // the last rule (P6); whether it is open says the content
+      [7, false],
       [2.5, false],
     ] as const)
       expect(BranchLearnSchema.safeParse({ rank }).success, `${rank}`).toBe(fits);
@@ -36,6 +37,7 @@ describe('R3: answers on the wire', () => {
     for (const state of [
       none,
       own,
+      { answer: 'go', rank: 6 },
       { ...none, lent },
       { ...own, lent: { ...lent, by: 'staff' } },
       { ...own, again: true },
@@ -44,7 +46,7 @@ describe('R3: answers on the wire', () => {
     for (const bad of [
       { answer: null, rank: 1 },
       { answer: 'stay', rank: 0 },
-      { answer: 'stay', rank: 4 },
+      { answer: 'stay', rank: 7 },
       { ...own, lent: { ...lent, rank: 0 } },
       { ...own, lent: { ...lent, by: 'friend' } },
       { ...own, more: 1 },
@@ -62,7 +64,12 @@ describe('R3: answers on the wire', () => {
     });
     expect(parse({ answer: null }).data).toEqual({ cmd: 'answer', answer: null, rank: 1 });
     // Only its own character: there is no target to name.
-    for (const bad of [{}, { answer: 'stay', rank: 0 }, { answer: 'stay', target: 'Alfa' }])
+    for (const bad of [
+      {},
+      { answer: 'stay', rank: 0 },
+      { answer: 'stay', rank: 7 },
+      { answer: 'stay', target: 'Alfa' },
+    ])
       expect(parse(bad).success, JSON.stringify(bad)).toBe(false);
   });
 

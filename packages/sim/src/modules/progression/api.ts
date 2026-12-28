@@ -1,8 +1,26 @@
-import { addXp, clampXpFactor, derivePlayerStats, xpRequired } from '@ronnage/shared';
+import type { CharacterClass } from '@ronnage/content-schema';
+import {
+  addXp,
+  cappedGear,
+  clampXpFactor,
+  derivePlayerStats,
+  shopGearOf,
+  xpRequired,
+  type DerivedStats,
+  type GearBonus,
+} from '@ronnage/shared';
 import type { EntityId, SimContext, World } from '../../core';
 import { Player } from '../presence';
-import { applyStats, gearBonusOfEntity, withStatModifiers } from '../vitals';
-import { Experience, Level, StatSheet } from './components';
+import {
+  applyStats,
+  applyStatsInShare,
+  gearBonusOfEntity,
+  Health,
+  Mana,
+  sameShare,
+  withStatModifiers,
+} from '../vitals';
+import { Body, Experience, Level, StatSheet } from './components';
 
 /** Non-negative integer amount; non-finite → 0. */
 function amountOf(value: number): number {
@@ -70,12 +88,8 @@ export function grantXp(
     world.add(entity, Level, { level: advance.level });
     const cls = classOf(world, content, entity);
     if (cls) {
-      const stats = derivePlayerStats(
-        cls,
-        advance.level,
-        balance,
-        gearBonusOfEntity(world, entity),
-      );
+      // D1: in step it is the body that is refreshed, with the numbers of the friend's level.
+      const stats = derivedOf(ctx, entity, cls);
       world.add(entity, StatSheet, { attributes: { ...cls.attributes }, stats });
       applyStats(ctx, entity, stats, true);
     }
@@ -143,12 +157,7 @@ export function refreshStats(ctx: SimContext, entity: EntityId): void {
   const level = world.get(entity, Level);
   const cls = classOf(world, content, entity);
   if (!level || !cls) return;
-  const stats = derivePlayerStats(
-    cls,
-    level.level,
-    content.balance,
-    gearBonusOfEntity(world, entity),
-  );
+  const stats = derivedOf(ctx, entity, cls);
   const before = world.get(entity, StatSheet)?.stats;
   world.add(entity, StatSheet, { attributes: { ...cls.attributes }, stats });
   applyStats(ctx, entity, stats, false);
@@ -194,4 +203,78 @@ export function setXpFactor(ctx: SimContext, factor: number): number {
 /** M5.1: the XP boost factor in effect (1 = none). */
 export function xpFactorOf(world: World): number {
   return xpFactors.get(world) ?? 1;
+}
+
+// --- D1 (docs/milestones/D1.md §4.5, ADR 0099): the level of the body -------------------------------------
+
+/**
+ * The level whose numbers the body has: the own one, or the one of the friend it is in step with („Srovnat krok“). Only for what a fight asks: the numbers of the body, how
+ * tough it makes a creature, whom a creature gives up. Everything else (skills, quests, shops, the sea, saves) asks `Level`.
+ */
+export function bodyLevelOf(world: World, entity: EntityId): number {
+  const own = world.get(entity, Level)?.level ?? 1;
+  return Math.min(own, world.get(entity, Body)?.level ?? own);
+}
+
+/** What the best pieces of the shops add, by class and level: computed once for a content, because it is the same for everybody. */
+const caps = new WeakMap<SimContext['content']['shops'], Map<string, GearBonus>>();
+
+function gearCapOf(content: SimContext['content'], classId: string, level: number): GearBonus {
+  let known = caps.get(content.shops);
+  if (!known) caps.set(content.shops, (known = new Map<string, GearBonus>()));
+  const key = `${classId}:${level}`;
+  let cap = known.get(key);
+  if (!cap) known.set(key, (cap = shopGearOf(content, classId, level)));
+  return cap;
+}
+
+/** @internal The numbers of a class at the level of the body, in step in no better gear than the shops of that level sell. `own` = as without a step. */
+export function derivedOf(
+  { world, content }: Pick<SimContext, 'world' | 'content'>,
+  entity: EntityId,
+  cls: CharacterClass,
+  { own = false }: { own?: boolean } = {},
+): DerivedStats {
+  const level = world.get(entity, Level)?.level ?? 1;
+  const body = own ? level : bodyLevelOf(world, entity);
+  const gear = gearBonusOfEntity(world, entity);
+  return derivePlayerStats(
+    cls,
+    body,
+    content.balance,
+    body < level ? cappedGear(gear, gearCapOf(content, cls.id, body)) : gear,
+  );
+}
+
+/**
+ * Health and mana as the character has them with its own strength: what is stored. In step the body has less of both, and its share counts. Undefined without the
+ * component.
+ */
+export function ownVitalsOf(
+  ctx: Pick<SimContext, 'world' | 'content'>,
+  entity: EntityId,
+): { hp: number | undefined; mp: number | undefined } {
+  const { world, content } = ctx;
+  const [health, mana] = [world.get(entity, Health), world.get(entity, Mana)];
+  const cls = world.has(entity, Body) ? classOf(world, content, entity) : undefined;
+  if (!cls) return { hp: health?.hp, mp: mana?.mp };
+  const own = derivedOf(ctx, entity, cls, { own: true });
+  return {
+    hp: health && sameShare(health.hp, health.maxHp, own.maxHp, 1),
+    mp: mana && sameShare(mana.mp, mana.maxMp, own.maxMp),
+  };
+}
+
+/** @internal In step with a friend of this level (null = with nobody): the body takes the numbers, health and mana keep their share. */
+export function setBody(ctx: SimContext, entity: EntityId, body: Body | null): void {
+  const { world, bus, content } = ctx;
+  if (!world.exists(entity)) return;
+  if (body) world.add(entity, Body, body);
+  else world.remove(entity, Body);
+  const cls = classOf(world, content, entity);
+  if (!cls || !world.has(entity, Level)) return;
+  const stats = derivedOf(ctx, entity, cls);
+  world.add(entity, StatSheet, { attributes: { ...cls.attributes }, stats });
+  applyStatsInShare(ctx, entity, stats);
+  bus.emit('progression.stats_changed', { entity });
 }

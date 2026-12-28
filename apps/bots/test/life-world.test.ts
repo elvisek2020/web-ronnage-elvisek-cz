@@ -15,6 +15,7 @@ import { describe, expect, it } from 'vitest';
 import { questSteps, wantedItems, withEntry } from '../src/life/errand';
 import { betterPiece, draught } from '../src/life/gear';
 import { chainPlaceKey, distance, LifeWorld } from '../src/life/world';
+import { contentForBots } from '../src/rare';
 import { loadDestination, peopleInReach } from '../src/load/load-bot';
 
 const BUNDLE = fileURLToPath(new URL('../../../content/dist/content.bundle.json', import.meta.url));
@@ -163,6 +164,10 @@ describe.skipIf(!existsSync(BUNDLE))('real content', () => {
       ...['quest.letter_without_address', 'quest.coach_in_sand', 'quest.two_shadows'],
       ...chapter,
       ...sea,
+      // D2: nor the one that brings a companion, once it is among them (awake).
+      ...Object.values(content.companions ?? {})
+        .map(({ quest }) => quest.id)
+        .filter((id) => content.quests!.quests.some((quest) => quest.id === id)),
     ];
     for (const quests of [world.quests!.quests, world.questWorld!.quests.quests]) {
       expect(quests).toHaveLength(content.quests!.quests.length - left.length);
@@ -263,6 +268,16 @@ describe.skipIf(!existsSync(BUNDLE))('real content', () => {
     expect(seen.map(({ x, z }) => ({ x, z }))).toEqual(
       rows.filter(({ when }) => when?.quest_open).map(({ x, z }) => ({ x, z })),
     );
+  });
+
+  it('D2: never asks for the quest that brings a companion, awake or asleep', () => {
+    const own = Object.values(content.companions ?? {}).map(({ quest }) => quest);
+    expect(own.length).toBeGreaterThan(0);
+    const others = content.quests!.quests.filter(({ id }) => !own.some((quest) => quest.id === id));
+    const awake = { ...content, quests: { ...content.quests!, quests: [...others, ...own] } };
+    const known = contentForBots(awake).quests!.quests;
+    expect(known.filter(({ id }) => own.some((quest) => quest.id === id))).toEqual([]);
+    expect(known).toEqual(contentForBots(content).quests!.quests);
   });
 
   it('knows what stands in the way of players: people, stones, things of quests', () => {

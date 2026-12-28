@@ -1,5 +1,5 @@
 /** R3: a guide with the ids of the game (docs/milestones/R3.md §5), for unit tests and the trace of the client. Prices are not kept in step. */
-import type { Branch, BranchGuide } from '@ronnage/content-schema';
+import type { Branch, BranchGuide, BranchRule } from '@ronnage/content-schema';
 
 type Swap = readonly [place: `skill.${string}`, form: `skill.${string}`];
 const PRICES = [undefined, 25_000, 50_000];
@@ -53,3 +53,33 @@ export const TEST_BRANCH_GUIDE: BranchGuide = {
     },
   },
 };
+
+const DEEPER = [
+  { level: 21, sp: 30_000 },
+  { level: 22, sp: 45_000 },
+  { level: 23, sp: 60_000 },
+] as const;
+
+/** P6: `guide` with the ranks IV to VI of every branch, open up to `open` (3 = they sleep, as shipped). `rules[0]` = the one of the first button. */
+export function withDeeper(
+  guide: BranchGuide,
+  open: number,
+  rules: readonly [BranchRule, BranchRule, BranchRule] = [
+    { kind: 'swallows_first' },
+    { kind: 'one_rune_is_enough' },
+    { kind: 'next_cast_at_once', within_s: 8 },
+  ],
+): BranchGuide {
+  const deeper = (branch: Branch): Branch => ({
+    ...branch,
+    deeper: branch.ranks.map(({ form }, i) => ({
+      ...{ form, ...DEEPER[i]!, rule: rules[i]! },
+      name_key: `${branch.id}.rank_${i + 4}.name`,
+      desc_key: `${branch.id}.rank_${i + 4}.desc`,
+    })),
+  });
+  const classes: BranchGuide['classes'] = {};
+  for (const [id, { stay, go }] of Object.entries(guide.classes))
+    classes[id] = { stay: deeper(stay), go: deeper(go) };
+  return { ...guide, open_ranks: open, classes };
+}

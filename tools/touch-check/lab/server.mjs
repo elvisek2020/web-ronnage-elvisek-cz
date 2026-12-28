@@ -247,9 +247,23 @@ const lab = {
     const entity = [...room.byEntity.keys()].at(-1);
     room.sim.enqueue({ type: 'gm.teleport', actor: null, payload: { entity, x, z } });
   },
+  /** D1: says something to the character that came last, as if the room did (for pictures of what needs more people). */
+  async tell(type, payload) {
+    const room = await lab.room();
+    [...room.clients].at(-1).send(type, payload);
+  },
   /** Makes the account of a character one of the staff (before it comes into the game). */
   staff(id, role = 'gm') {
     moderation.setRole(owners.get(id), role);
+  },
+  /** D2: the character has finished the quest of its companion (before it comes into the game); throws while he sleeps. */
+  companion(id) {
+    const [companion] = Object.values(
+      content.balance.companions?.enabled ? content.companions : {},
+    );
+    const questId = companion.quest.id;
+    const row = { questId, period: '', xpApplied: true, xp: 0, sp: 0 };
+    quests.done.set(id, new Map([[`${questId}|`, row]]));
   },
   /** The plan of the bots of the server (`BotsDirector`). */
   bots,

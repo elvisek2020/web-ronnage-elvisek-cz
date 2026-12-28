@@ -1,0 +1,123 @@
+# D1 „Družina“ (docs/milestones/D1.md, ADR 0099). The loader merges this file with cs.yaml. Required keys: tools/content-build/src/party-i18n-keys.ts; the
+# refusals `error.party.*` come from the protocol. Informal, gender-neutral, names always in the first case. No text names a key, a mouse or a click, so none
+# needs a `touch.*` twin.
+
+ui.keybind.action.party: Družina
+
+ui.party:
+  title: Družina
+  # First row of the menu of a player (held figure, name in the chat).
+  invite: Pozvat do družiny
+  # The card of the invited one.
+  card: '{name} zve do družiny. Uvidíte se navzájem na mapě.'
+  accept: Přidat se
+  decline: Teď ne
+  # The small envelope while the card waits for the end of a fight.
+  card_waits: 'Pozvání do družiny: {name}'
+  # The window.
+  list: Kdo právě hraje
+  list_row: '{class}, úroveň {level, number}'
+  list_taken: Už má družinu
+  list_empty: Teď tu nikdo další nehraje.
+  list_refresh: Obnovit
+  list_invite: Pozvat
+  # On a row after a press, until he answers.
+  list_asked: Pozvání odešlo
+  nobody: 'Ve dvou nebo ve třech máte ze společného lovu všichni něco: zkušenosti, úkoly i kořist. Podíl má každý, kdo na tvora taky zaútočí. Vyber si, kdo půjde s tebou.'
+  # Instead of it when everybody in the list has a bond already; also after a press on such a row.
+  nobody_free: Kdo už družinu má, může pozvat tebe.
+  # To whoever has just said yes.
+  begun: Jdete spolu. Podíl z lovu má každý, kdo na tvora taky zaútočí.
+  # A frame: „20 → 4“ in step, metres when out of sight; `frame` is what a reader hears.
+  frame: '{name}, {class}, úroveň {level, number}, zdraví {hp, number} %'
+  in_step: '{level, number} → {body, number}'
+  metres: '{metres, number} m'
+  seconds: '{seconds, number} s'
+  sign:
+    away: Mimo hru
+    lost: Vypadlo spojení
+    fell: Leží na zemi
+    travels: Cestuje
+    fights: Bojuje
+    sits: Sedí
+  # Under the frame of a much stronger friend.
+  carried: Vedle tak silné postavy získáš míň zkušeností. Když s tebou srovná krok, bude v boji stejně silná jako ty.
+  # Attacks what the friend attacks. First row while he has a target in sight.
+  help: Pomoct v boji
+  step: Srovnat krok
+  step_end: Vzít si zpátky svou sílu
+  step_note: Budeš mít sílu úrovně {level, number}. Dovednosti ti zůstanou a po boji to jde kdykoli vypnout.
+  # A line of the window Postava.
+  step_sheet: 'Srovnaný krok, úroveň {level, number}: výbava se počítá nejvýš jako ta nejlepší z obchodu pro tuhle úroveň.'
+  meet: Sejít se
+  meet_wait: Sejít se půjde za {seconds, number} s
+  # In the cast bar.
+  meeting: 'Sejít se: {name}'
+  call_menu: Zavolat
+  whisper: Šeptat
+  remove: Vyřadit z družiny
+  leave: Odejít z družiny
+  # Before a friend of the own bond is blocked; his name stands above it.
+  block_question: Opravdu zablokovat? Tím odejdeš z družiny.
+  block_confirm: Zablokovat
+  block_cancel: Zpět
+  leave_question: Odejít z družiny?
+  leave_confirm: Odejít
+  leave_cancel: Zůstat
+  call:
+    here: Sem!
+    wait: Počkej!
+    watch_out: Pozor!
+    go: Jdeme!
+    thanks: Dík!
+    hungry: Mám hlad.
+  call_line: '{name}: {call}'
+  # Deník, quiet.
+  loot: '{name} má: {item}{qty, plural, one {} few { (#×)} other { (#×)}}'
+  # After a restart of the server, until the others are back.
+  again: 'Čekáme, až se vrátí: {names}'
+
+# `system_msg` of the server.
+notice.party:
+  invited: 'Pozvání do družiny odešlo: {name}'
+  declined: '{name} teď do družiny nechce.'
+  no_answer: '{name} neodpovídá na pozvání.'
+  joined: '{name} jde do družiny.'
+  left: '{name} odchází z družiny.'
+  # To whoever blocked somebody of his bond.
+  left_blocked: Odcházíš z družiny. Zablokovaná postava s tebou jít nemůže.
+  removed: Už nejsi v družině.
+  away: '{minutes, plural, one {{name} odchází ze hry. Místo v družině počká # minutu.} few {{name} odchází ze hry. Místo v družině počká # minuty.} other {{name} odchází ze hry. Místo v družině počká # minut.}}'
+  back: '{name} je zpátky.'
+  gone: '{name} se nevrací. Místo v družině je volné.'
+  over: Družina skončila.
+  again: 'Zase jste spolu: {name}'
+  step_begun: 'Srovnaný krok: {name}, úroveň {level, number}'
+  step_waits: Po boji budeš mít zase svou sílu.
+  step_over: Máš zase svou sílu.
+  step_over_far: '{name} je daleko. Máš zase svou sílu.'
+
+error.party:
+  unavailable: Družina teď nejde založit.
+  muted: Dokud máš zakázáno psát, nemůžeš zvát ani volat. Pozvání přijmout jde.
+  too_many: '{seconds, plural, one {Pozvání už stačilo. Další půjde za # sekundu.} few {Pozvání už stačilo. Další půjde za # sekundy.} other {Pozvání už stačilo. Další půjde za # sekund.}}'
+  not_found: Nikdo takový teď nehraje.
+  self: Se sebou už jdeš.
+  bot: Pocestní chodí po svých.
+  together: Už jdete spolu.
+  taken: Tahle postava už družinu má.
+  full: Družina je plná.
+  asked: Tahle postava už se rozhoduje o jiném pozvání.
+  expired: Tohle pozvání už neplatí.
+  no_member: Tahle postava v družině není.
+  not_yours: Vyřadit jde jen toho, komu přišlo pozvání od tebe.
+  in_combat: V boji to nejde. Zkus to, až bude klid.
+  away: Tahle postava teď není ve hře.
+  too_far: Na srovnání kroku jste od sebe moc daleko.
+  not_weaker: Krok jde srovnat jen s někým na nižší úrovni.
+  private_fight: V tomhle souboji bojuje každý za sebe.
+  super_mode: Ve zkušebním režimu správy krok srovnat nejde.
+  busy: Právě cestuješ.
+  cooldown: '{seconds, plural, one {Znovu to půjde za # sekundu.} few {Znovu to půjde za # sekundy.} other {Znovu to půjde za # sekund.}}'
+  near: Jste u sebe. Stačí pár kroků.
+  no_closer: Blíž žádný kámen neznáš. Dojdi tam pěšky.

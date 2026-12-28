@@ -479,6 +479,12 @@ v `content/dialogues` a `cs.yaml` (`npc_text.*`). Rozhodnutí popisuje ADR 0049.
     sucho a stud. Má spálené prsty a vtipkuje o nich. Kdo ještě nerozsvítil Hlásku, toho si drží od těla (`stranger`),
   - **uprchlice Blanka** (tábor U Hlásky, u jihovýchodního stanu): byla u Popelářů tři zimy. Mluví rychle, jako by ji někdo mohl zastavit, a počítá dny. Drahomíře to
     přizná, až když hlídka najde otisky bot (`man_at_the_stone`): do té doby velitelka o lidech pod Hláskou neví, i když Blanka stojí v jejím táboře.
+- **D2 přidalo Toníka** (`npc.runaway_tonik`, před Hedvičinou hospodou, bez obchodu): kluk, kterému patří dřevěný koník s uraženým uchem z kapitoly 7. Jednu zimu byl u ohně, dal mu i toho koníka a téže noci utekl, špatným
+  směrem, do Lipovce. Je protějšek Blanky, která „omylem vybrala správný směr“. Jde s tím, kdo je sám ([client-companions.md](../modules/client-companions.md)).
+  - **Hlas:** vlídný a suchý. Bojí se a přizná to, má hlad, mluví o polévce, botách a o tom, co se mu po kouscích vrací (slova, vůně, koláč od babičky). Nosí dvě lžíce, jedna není jeho. Nikdy si nestěžuje na lidi od ohně.
+  - **Nebije** („Už jsem toho rozbil a spálil dost.“), nic neslibuje a do táborů, na Hlásku a do Kotle nejde. Před kapitolou 7 říká jen, že byl „u ohně“; slovo Popeláři a jméno Blanka mu do té doby nepatří. Proč moře odchází, neví nikdy.
+  - **Říká jen to, co je vidět:** cestou nesedí a chleba mu kouká z brašny. Koníka po kapitole 7 našel na lavici, když nesl nádobí; kdo ho tam dal, nechce vědět. První pozdrav neslibuje, že jde hned: nejdřív je úkol.
+  - S Tonkou nestojí v jedné větě, jména se pletou. Strýc měl osla, který rozuměl lidem; Fíka to není.
 - **Kde kdo stojí (M6.5):** u svého domu nebo věci, ne všichni na tržišti. V Lipovci má kovář Radim dům na jihozápadě, Božena, Vesna
   a Hedvika řadu domů na severu, Matěj je u studny a Alžběta u kamene. Stánky obsluhují dva lidé beze jména. V Rákosné vaří Dorota u ohniště,
   v táboře má Oldřich jižní stan.
@@ -788,15 +794,16 @@ a `docs/milestones/M6.1.md`. Tady je to, co musí platit i pro každý další t
 Kapitola 7 má pět úkolů: Stopy v popelu, Muž u kamene, Co se tam pálí (R2.2), Tři věci po Eliášovi a Poslední uhlík (R2.4). Dává zlaťáky, lektvary a velký kus výstroje,
 **žádné XP** (je pro poslední úroveň a úkoly už jsou na hranici svého podílu). Po ní zůstávají čtyři malé výměny uhlíků u Ignáce.
 
-| Kdo       | Co říká po kapitole 7                                                              |
-| --------- | ---------------------------------------------------------------------------------- |
-| Ignác     | Slyším, jak to nahoře zhaslo. Potichu.                                             |
-| Blanka    | Dneska mi došlo, jak se jmenovala naše kočka. (Osmdesátý den, jmenovala se Vrána.) |
-| Drahomíra | Ta deska se jmény zase visí. Četla jsem ji nahlas.                                 |
-| Hynek     | Prý nebyli zlí, jen smutní. To je skoro horší.                                     |
-| Alžběta   | Devátý kámen přestal kašlat.                                                       |
-| Běla      | V noci je tma. Normální, obyčejná tma. Paráda.                                     |
-| Oldřich   | Dneska nic nehoří. Nevím, co si počít.                                             |
+| Kdo       | Co říká po kapitole 7                                                                                  |
+| --------- | ------------------------------------------------------------------------------------------------------ |
+| Ignác     | Slyším, jak to nahoře zhaslo. Potichu.                                                                 |
+| Blanka    | Dneska mi došlo, jak se jmenovala naše kočka. (Osmdesátý den, jmenovala se Vrána.)                     |
+| Drahomíra | Ta deska se jmény zase visí. Četla jsem ji nahlas.                                                     |
+| Hynek     | Prý nebyli zlí, jen smutní. To je skoro horší.                                                         |
+| Alžběta   | Devátý kámen přestal kašlat.                                                                           |
+| Toník     | Co shoří, to nebolí? Zkoušel jsem to. Bolí to dál, jen nevíš co. (Z brašny mu od té doby kouká koník.) |
+| Běla      | V noci je tma. Normální, obyčejná tma. Paráda.                                                         |
+| Oldřich   | Dneska nic nehoří. Nevím, co si počít.                                                                 |
 
 Jejich tábory zůstávají: víra neskončí jedním večerem.
 
@@ -1285,8 +1292,8 @@ výchozí kamery. Kdo přidá řádek textu, ať ho nejdřív přečte nahlas t�
 | Nosič Vilém               | Kotvín – Solničky, chodí  | nosí sůl                             | naříká s potěšením, rovina je nejhorší, protože není na co nadávat         |
 | Sběračka Tonka            | Zářečí – Podmajáčí, chodí | sbírá, co moře vyhodí                | mladě a nadšeně, nálezům dává jména (kbelík je Hubert)                     |
 
-Vojta, Prokop, Ambrož a Zora zdraví po svém úkolu jinak (uzel `after`). Alžběta v Lipovci má čtvrtou otázku: proč každý zná
-kámen v Kotvíně.
+Vojta, Prokop, Ambrož a Zora zdraví po svém úkolu jinak (uzel `after`). Alžběta v Lipovci má čtvrtou otázku: který kámen je
+slyšet nejdál. Do 28. 12. 2026 znal kámen v Kotvíně každý od začátku, teď ho postava najde, nebo ji ho naučí Matějův dopis.
 
 **Obchody:** Kryštof, Markéta a Nela mají dohromady celé cechovní, jezerní a horské sady o desetinu dráž než
 Rákosná a Sedlo. Hláseckou sadu dál prodává jen Jitka a Kryštof to sám řekne. Stela má všech šest lektvarů a Matouš

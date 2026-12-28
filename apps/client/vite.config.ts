@@ -29,6 +29,7 @@ import type {
 // R2.3: same reason (pure, type-only imports): the chains of events.
 import { eventGuideOf } from '../../packages/content-schema/src/event-guide.ts';
 // R2.4: same reason (pure, type-only imports): fights of one character alone.
+import { companionGuideOf } from '../../packages/content-schema/src/companion-guide.ts';
 import { encounterGuideOf } from '../../packages/content-schema/src/encounter-guide.ts';
 // P1: same reason (pure, type-only imports): the tide.
 import { tideGuideOf } from '../../packages/content-schema/src/tide-guide.ts';
@@ -98,6 +99,7 @@ interface ClientBundleView {
     inventory?: unknown;
     skills?: unknown;
     buckles?: { enabled?: boolean };
+    party?: { enabled?: boolean };
   };
   /** M5: item templates (item catalog). */
   items?: Record<string, unknown>;
@@ -444,6 +446,12 @@ export default defineConfig(({ mode }) => {
       // V3: prices and numbers of the buckles, null while they are asleep (`activeBuckles` of @ronnage/shared cannot be loaded here).
       __BUCKLE_RULES__: JSON.stringify(
         bundle.balance?.buckles?.enabled ? bundle.balance.buckles : null,
+      ),
+      // D1: the numbers of „Družina“, null while it is asleep (`activeParty` of @ronnage/shared cannot be loaded here).
+      __PARTY_RULES__: JSON.stringify(bundle.balance?.party?.enabled ? bundle.balance.party : null),
+      // D2: who may go along and what he says, null while companions sleep.
+      __COMPANION_GUIDE__: JSON.stringify(
+        companionGuideOf(bundle as unknown as Parameters<typeof companionGuideOf>[0]),
       ),
       __GEAR_SETS__: JSON.stringify(bundle.sets ?? []),
       // R3: the answers of every class and the buttons they change (null without any).

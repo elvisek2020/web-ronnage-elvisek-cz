@@ -181,6 +181,12 @@ export interface Shield {
   untilMs: number;
   /** R3: whoever strikes a whole mark into it staggers (`skills`). */
   holds?: ShieldHold;
+  /** P6: who gave it and with what. Only a giver whose rule looks after his shields says so; then the events of the shield tell it on. */
+  from?: ShieldFrom;
+}
+export interface ShieldFrom {
+  readonly source: EntityId;
+  readonly skillId: string;
 }
 /** R3 (`shield.holds` of a skill): who gave such a shield, with what, and for how long the marker staggers. */
 export interface ShieldHold {

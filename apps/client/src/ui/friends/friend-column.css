@@ -1,0 +1,67 @@
+/*
+ * D1 and D2 (docs/milestones/D2.md §4.7): the column of whoever goes along and the size of one frame. It stands on top of the left column, over the card of the
+ * first steps and the chat: those give way by themselves (hud.css `.hud__left`).
+ */
+.hud__friends {
+  position: relative;
+  /* Over the card and the chat, whose places begin right under it. */
+  z-index: 1;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+}
+
+/* Only the frames hold the top of the column when no card of the first steps stands under them. */
+.hud__left:not(:has(> .hud__tutorial:not(:empty))) > .hud__friends {
+  margin-bottom: auto;
+}
+
+/* The banners of events begin above the frames, the card of the first steps is always lower than them. */
+.screen--world:is([data-event-banner], [data-event-reward])
+  .hud__left:has(> .hud__friends)
+  > .hud__tutorial {
+  margin-top: 0;
+}
+
+.friend-frame {
+  display: flex;
+  box-sizing: border-box;
+  width: 236px;
+  height: 52px;
+  overflow: hidden;
+  border: 1px solid rgb(0 0 0 / 60%);
+  border-left: 4px solid var(--seat, var(--hud-accent));
+  border-radius: var(--hud-radius);
+  background: var(--panel-bg);
+  pointer-events: auto;
+}
+
+/* --- a low page of a tablet ------------------------------------------------------------------------
+ * The frames, the card of the first steps and the stick do not fit under the whole status box: with friends on an iPad 11", with the companion alone only on a mini.
+ * The box is one line then, name and level. A connection that is not up keeps its line. */
+html.is-touch .screen--world:not([data-status-box='off']):has(.hud__friends) {
+  --fold-under: 660px;
+  --friends-low: clamp(0px, calc((var(--fold-under) - var(--hud-height)) * 1000), 1px);
+  --friends-fold: calc(var(--friends-low) * 82);
+}
+
+html.is-touch .screen--world:not([data-status-box='off']):has(.hud__friends > .party-frames) {
+  --fold-under: 780px;
+}
+
+html.is-touch .screen--world:has(.hud__friends) .hud__left {
+  top: calc(var(--topleft-bottom) - var(--friends-fold, 0px));
+}
+
+html.is-touch .screen--world:not([data-status-box='off']):has(.hud__friends) .hud__info {
+  gap: calc((1px - var(--friends-low)) * 2);
+}
+
+html.is-touch
+  .screen--world:not([data-status-box='off']):has(.hud__friends)
+  :is(.hud__status[data-state='connected'], .hud__zone, .hud__players) {
+  max-height: calc((1px - var(--friends-low)) * 40);
+  overflow: hidden;
+}

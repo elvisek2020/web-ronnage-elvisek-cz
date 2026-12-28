@@ -6,8 +6,11 @@
 //   node tools/touch-check/check.mjs --mouse --still --tree <folder> --out <folder>   pictures to compare
 //   node tools/touch-check/check.mjs --fingers               taps, two fingers, a skill under a resting finger
 //
+//   node tools/touch-check/check.mjs --open-ranks 6 --scenes lesson-open,lesson-all,skills-answer
+//
 // `--strict` ends with 1 when something is too small, outside, covered or names a key.
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { withChrome } from './chrome.mjs';
@@ -23,6 +26,8 @@ const TOUCH_SIZES = {
   mini: [1133, 612],
   portrait: [834, 1078],
 };
+/** The game without any bar of Safari, only by name: what the tab „Odpověď“ has to fit into (docs/milestones/P6.md §5.3). */
+const FULL_SIZES = { 'full-13': [1373, 922], 'full-11': [1194, 834], 'full-mini': [1133, 744] };
 const MOUSE_SIZES = { 1920: [1920, 1080], 1440: [1440, 900], 1280: [1280, 720], 1024: [1024, 768] };
 
 const { values: options } = parseArgs({
@@ -35,13 +40,28 @@ const { values: options } = parseArgs({
     'ui-scale': { type: 'string', default: '1' },
     quality: { type: 'string', default: 'low' },
     safe: { type: 'string', default: '20' },
+    'open-ranks': { type: 'string' },
+    class: { type: 'string', default: 'class.warden' },
     mouse: { type: 'boolean', default: false },
     still: { type: 'boolean', default: false },
     fingers: { type: 'boolean', default: false },
     strict: { type: 'boolean', default: false },
   },
 });
-const SIZES = options.mouse ? MOUSE_SIZES : TOUCH_SIZES;
+/** P6: the content of the tree with so many ranks open (`content/branches.yaml` has 3), for the client and the server of the laboratory. */
+if (options['open-ranks'] !== undefined) {
+  const from = process.env.RONNAGE_CONTENT_BUNDLE;
+  const bundle = JSON.parse(
+    readFileSync(from ?? join(options.tree, 'content/dist/content.bundle.json'), 'utf8'),
+  );
+  bundle.branches.open_ranks = Number(options['open-ranks']);
+  const dir = mkdtempSync(join(tmpdir(), 'ronnage-ranks-'));
+  process.once('exit', () => rmSync(dir, { recursive: true, force: true }));
+  process.env.RONNAGE_CONTENT_BUNDLE = join(dir, 'bundle.json');
+  writeFileSync(process.env.RONNAGE_CONTENT_BUNDLE, JSON.stringify(bundle));
+}
+
+const SIZES = options.mouse ? MOUSE_SIZES : { ...TOUCH_SIZES, ...FULL_SIZES };
 
 /** Beside the keeper of the chests in Lipovec, with things for the bag, the shop and the chest. */
 const PLACE = {
@@ -59,7 +79,7 @@ const PLACE = {
 };
 
 const WINDOW =
-  '.npc-dialogue, .shop-window, .chest-window, .quest-window, .fame-window, .find-shelf, .character-window:not([hidden])';
+  '.npc-dialogue, .shop-window, .chest-window, .quest-window, .fame-window, .find-shelf, .party-window, .character-window:not([hidden])';
 const closeWindow = async (page) => {
   for (let n = 0; n < 4; n++) {
     const close = await page.at('.rl-close, [data-testid="character-window-close"]');
@@ -203,6 +223,31 @@ const settingsTab = (tab) => ({
   },
   close: (page) => WORLD.settings.close(page),
 });
+/** An answer lent by staff, for as long as the scene lasts. */
+const lentAnswer = (answer, rank) => ({
+  open: async () => {
+    await lab.control(`await lab.lend('${answer}', ${rank})`);
+    await sleep(1500);
+  },
+  close: () => lab.control(`await lab.lend(null)`),
+});
+/** The tab „Odpověď“ of whoever has learned so much and has so many points. */
+const lessonAt = (answer, rank, points) => ({
+  open: async (page) => {
+    await lab.control(`await lab.answer('${answer}', ${rank}, ${points})`);
+    await goTo(75, 129);
+    // The wreath of the new levels goes by first.
+    await sleep(6000);
+    await plate(page, 'Alžběta', '.npc-dialogue');
+    await sleep(900);
+    await page.pressOn('[data-tab="answer"]');
+  },
+  close: async (page) => {
+    await closeWindow(page);
+    await goBack();
+  },
+});
+
 const WORLD = {
   // The name of the place has gone by then.
   hud: { open: () => sleep(5000) },
@@ -336,28 +381,37 @@ const WORLD = {
       await goBack();
     },
   },
-  // R3: the buttons of an answer, on the bar and under the thumb; the light of the change is over.
-  answer: {
-    open: async () => {
-      await lab.control(`await lab.lend('stay')`);
-      await sleep(1500);
-    },
-    close: () => lab.control(`await lab.lend(null)`),
-  },
+  // R3: the buttons of an answer, on the bar and under the thumb; the light of the change is over. P6: with every rule behind them.
+  answer: lentAnswer('stay', 3),
+  'answer-deep': lentAnswer('stay', 6),
   // R3: the buttons of the own answer at Alžběta. The character is of the highest level from here on.
-  lesson: {
+  lesson: lessonAt('go', 1, 60_000),
+  // P6: the same with the rules, one learned, the next one to be learned; and everything learned. Say `--open-ranks 6`.
+  'lesson-open': lessonAt('go', 4, 200_000),
+  'lesson-all': lessonAt('stay', 6, 0),
+  // The book with the card of the own answer.
+  'skills-answer': {
     open: async (page) => {
-      await lab.control(`await lab.answer('go', 1, 60000)`);
-      await goTo(75, 129);
-      // The wreath of the new levels goes by first.
+      await lab.control(`await lab.answer('stay', 4, 60000)`);
       await sleep(6000);
-      await plate(page, 'Alžběta', '.npc-dialogue');
-      await sleep(900);
-      await page.pressOn('[data-tab="answer"]');
+      await menuButton('skills')(page);
+    },
+    close: menuButton('skills'),
+  },
+  // D2: his frame and what can be asked of him; only with a content where companions are awake (`RONNAGE_CONTENT_BUNDLE`).
+  companion: {
+    open: async (page) => {
+      await page.pressOn('[data-testid="companion-frame"]');
+      await page.until(
+        `document.querySelector('.companion-frame')?.dataset.mood === 'with'`,
+        'him',
+      );
+      await sleep(4000);
+      await page.pressOn('[data-testid="companion-menu-button"]');
     },
     close: async (page) => {
-      await closeWindow(page);
-      await goBack();
+      await page.pressOn('[data-wish="home"]');
+      await sleep(6000);
     },
   },
   // R3: „Správa hry“, the answer staff lends itself.
@@ -416,6 +470,192 @@ const WORLD = {
   },
 };
 
+/**
+ * D1 „Družina“: what the server would say to somebody with two friends. Only by name, and only over a content where the bond is awake
+ * (`RONNAGE_CONTENT_BUNDLE`, docs/touch-tools.md).
+ */
+const tell = (type, payload) =>
+  lab.control(`await lab.tell(${JSON.stringify(type)}, ${JSON.stringify(payload)})`);
+const FRIENDS = {
+  own: { member: 1, seat: 0 },
+  members: [
+    {
+      ...{ member: 2, seat: 1, name: 'Miki', classId: 'class.rune_mage', level: 20, mine: true },
+      ...{ sign: 'fights', hpPct: 82, mpPct: 40, at: { x: 90, z: 60 } },
+    },
+    {
+      ...{ member: 3, seat: 2, name: 'HostMedovýJasan', classId: 'class.warden', level: 4 },
+      ...{ mine: true, hpPct: 22, mpPct: 90, at: { x: 410, z: 160 } },
+    },
+  ],
+};
+const PEOPLE = ['Anežka', 'Bořek', 'Cyril', 'Dobromila', 'Eliška', 'HostTichýHavran', 'Matouš'];
+const alone = () => tell('party_state', { own: null, members: [] });
+/** D2: he goes along and stands beside the character. */
+const withHim = async (page) => {
+  await page.pressOn('[data-testid="companion-frame"]');
+  await page.until(`document.querySelector('.companion-frame')?.dataset.mood === 'with'`, 'him');
+  await sleep(4000);
+};
+const homeAgain = async (page) => {
+  await page.pressOn('[data-testid="companion-menu-button"]');
+  await page.pressOn('[data-wish="home"]');
+  await sleep(6000);
+};
+/** Friends who have left the game: he may go along, so all frames stand there. */
+const AWAY = {
+  own: FRIENDS.own,
+  members: FRIENDS.members.map(({ at: _at, hpPct: _hp, mpPct: _mp, ...member }) => ({
+    ...{ ...member, sign: 'away', leftMs: 500_000 },
+  })),
+};
+const PARTY = {
+  party: { open: () => tell('party_state', FRIENDS), close: alone },
+  'party-steps': {
+    open: async (page) => {
+      await tell('party_state', FRIENDS);
+      await WORLD['first-steps'].open(page);
+    },
+    close: async (page) => {
+      await WORLD['first-steps'].close(page);
+      await alone();
+    },
+  },
+  // D2: him alone over the card of the first steps, beside one and two friends who are away, and gone while one is here.
+  'companion-steps': {
+    open: async (page) => {
+      await withHim(page);
+      await WORLD['first-steps'].open(page);
+    },
+    close: async (page) => {
+      await WORLD['first-steps'].close(page);
+      await homeAgain(page);
+    },
+  },
+  'companion-away': {
+    open: async (page) => {
+      await withHim(page);
+      await tell('party_state', { ...AWAY, members: AWAY.members.slice(0, 1) });
+    },
+    close: async (page) => {
+      await alone();
+      await homeAgain(page);
+    },
+  },
+  'companion-away-steps': {
+    open: async (page) => {
+      await tell('party_state', AWAY);
+      await WORLD['first-steps'].open(page);
+    },
+    close: async (page) => {
+      await WORLD['first-steps'].close(page);
+      await alone();
+    },
+  },
+  'companion-bond': { open: () => tell('party_state', FRIENDS), close: alone },
+  'party-signs': {
+    open: async () => {
+      const [first, second] = FRIENDS.members;
+      await tell('party_state', {
+        own: { ...FRIENDS.own, step: { member: 3, body: 4 } },
+        members: [
+          { ...first, body: 4, sign: 'lost', leftMs: 14_000 },
+          { ...second, sign: 'fell', hpPct: 0 },
+        ],
+      });
+    },
+    close: alone,
+  },
+  'party-menu': {
+    open: async (page) => {
+      await tell('party_state', FRIENDS);
+      await sleep(400);
+      await page.pressOn('.party-frame__menu', 'HostMedovýJasan');
+    },
+    close: async (page) => {
+      await page.key('Escape');
+      await alone();
+    },
+  },
+  'party-sheet': {
+    open: async (page) => {
+      const own = { ...FRIENDS.own, step: { member: 3, body: 4 } };
+      await tell('party_state', { ...FRIENDS, own });
+      await menuButton('character')(page);
+    },
+    close: async (page) => {
+      await closeWindow(page);
+      await alone();
+    },
+  },
+  'party-target': {
+    open: async (page) => {
+      await tell('party_state', FRIENDS);
+      if (options.mouse) await page.key('Tab');
+      else await page.pressOn('[data-testid="touch-next"]');
+    },
+    close: async (page) => {
+      await page.key('Escape');
+      await alone();
+    },
+  },
+  'party-card': {
+    open: async () => {
+      const card = { id: 1, name: 'HostMedovýJasan', classId: 'class.warden', level: 4 };
+      await tell('party_invited', { invite: { ...card, leftMs: 45_000 } });
+    },
+    close: () => tell('party_invited', { invite: null }),
+  },
+  'party-window': {
+    open: async (page) => {
+      await tell('party_state', FRIENDS);
+      await page.pressOn('[data-testid="party-entry"]');
+      await sleep(300);
+      const people = PEOPLE.map((name, n) => ({
+        ...{ name, classId: n % 2 ? 'class.warden' : 'class.rune_mage', level: 3 * n + 1 },
+        ...(n === 2 && { taken: true }),
+      }));
+      await tell('party_list', { people });
+    },
+    close: async (page) => {
+      await closeWindow(page);
+      await alone();
+    },
+  },
+  'party-alone': {
+    open: async (page) => {
+      await page.pressOn('[data-testid="party-entry"]');
+      await sleep(300);
+      const people = PEOPLE.map((name, n) => ({ name, classId: 'class.warden', level: n + 1 }));
+      await tell('party_list', { people });
+    },
+    close: closeWindow,
+  },
+  // The character is of the highest level from here on.
+  'party-offer': {
+    open: async () => {
+      await lab.control(`await lab.answer('go', 1, 0)`);
+      await sleep(6000);
+      const [first, second] = FRIENDS.members;
+      await tell('party_state', {
+        ...FRIENDS,
+        members: [first, { ...second, at: { x: 80, z: 60 } }],
+      });
+    },
+    close: alone,
+  },
+  'party-map': {
+    open: async (page) => {
+      await tell('party_state', FRIENDS);
+      await menuButton('map')(page);
+    },
+    close: async (page) => {
+      await overlayGone(page);
+      await alone();
+    },
+  },
+};
+
 const chosen = (all, names) => {
   if (names === undefined) return Object.keys(all);
   const picked = names.split(',');
@@ -425,13 +665,14 @@ const chosen = (all, names) => {
   return picked;
 };
 
-async function enterWorld(page, base, name, isStaff = false) {
-  const player = newPlayer(name === undefined ? {} : { name });
+async function enterWorld(page, base, name, isStaff = false, hasCompanion = false) {
+  const player = newPlayer({ classId: options.class, ...(name === undefined ? {} : { name }) });
   await page.goto(`${base}/version.json`);
   await sleep(300);
   const id = await page.js(player.script);
   await lab.control(`return lab.prepare(${JSON.stringify(id)}, ${JSON.stringify(PLACE)})`);
   if (isStaff) await lab.control(`lab.staff(${JSON.stringify(id)})`);
+  if (hasCompanion) await lab.control(`lab.companion(${JSON.stringify(id)})`);
   const settings = {
     version: 7,
     graphics: { quality: options.quality },
@@ -505,7 +746,10 @@ async function visit(page, size, scenes) {
       if (scenes.includes(scene)) await look(page, size, scene);
     }
   }
-  await enterWorld(page, lab.base, `Dotekov${letter}`, scenes.includes('staff'));
+  const [isStaff, hasCompanion] = ['staff', 'companion'].map((kind) =>
+    scenes.some((scene) => scene.startsWith(kind)),
+  );
+  await enterWorld(page, lab.base, `Dotekov${letter}`, isStaff, hasCompanion);
   await page.goto(`${lab.base}/?debug=render`);
   for (const [scene, { open, close }] of Object.entries(EARLY)) {
     const wanted = scenes.includes(scene);
@@ -521,7 +765,7 @@ async function visit(page, size, scenes) {
   await page.pressOn('button', 'Vstoupit do světa');
   await inWorld(page);
   await sleep(1500);
-  for (const [scene, { open, close }] of Object.entries(WORLD)) {
+  for (const [scene, { open, close }] of Object.entries({ ...WORLD, ...PARTY })) {
     if (!scenes.includes(scene)) continue;
     try {
       await open(page);
@@ -583,12 +827,17 @@ async function fingers(page, [width, height]) {
 }
 
 if (options.out) mkdirSync(options.out, { recursive: true });
-const sizes = chosen(SIZES, options.sizes);
-const all = { ...SIGNED_OUT, ...GUEST, ...EARLY, ...WORLD };
+const sizes = chosen(SIZES, options.sizes).filter(
+  (size) => options.sizes !== undefined || !(size in FULL_SIZES),
+);
+const all = { ...SIGNED_OUT, ...GUEST, ...EARLY, ...WORLD, ...PARTY };
 // Another player for the rest: only by name.
 if (options.scenes === undefined) {
   delete all.staff;
-  delete all.lesson;
+  delete all.companion;
+  for (const name of ['lesson', 'lesson-open', 'lesson-all', 'skills-answer', 'answer-deep'])
+    delete all[name];
+  for (const scene of Object.keys(PARTY)) delete all[scene];
 }
 const scenes = chosen(all, options.scenes);
 const lab = await startLab({ tree: options.tree, port: Number(options.port) });

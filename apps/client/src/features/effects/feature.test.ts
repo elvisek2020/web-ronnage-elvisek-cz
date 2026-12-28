@@ -1,10 +1,15 @@
 import type { EffectsMessage } from '@ronnage/protocol';
 import { Scene } from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
+import { TEST_BRANCH_GUIDE, withDeeper } from '../../answers/answers-fixture';
+import { BranchStore } from '../../answers/branch-store';
 import type { ShieldView } from '../../fights/shield';
 import type { WorldContext } from '../../host/context';
 import { ActionEffects } from '../../render/fx/action-effects';
 import { looksFixture, person } from '../../render/fx/fx-fixture';
+import { TEST_SKILL_CATALOG } from '../../skills/catalog';
+import { ANSWERS } from '../answers/public';
+import { FIGHTS } from '../fights/public';
 import { effectsFeature } from './feature';
 
 const say = ({ skillId, remainingMs }: EffectsMessage['list'][number]) =>
@@ -22,7 +27,7 @@ function setup() {
   const told: string[] = [];
   shield = null;
   const part = effectsFeature.create({
-    find: () => shield && { shield: () => shield },
+    find: (token: unknown) => (token === FIGHTS && shield ? { shield: () => shield } : null),
     me: { id: ME },
     world: {
       showStrikes: (events: readonly unknown[]) => told.push(`strikes ${events.length}`),
@@ -54,6 +59,50 @@ it('a quest that goes on is seen, one that is given up is not', () => {
 it('a page without WebGL plays on', () => {
   const part = effectsFeature.create({ world: null, me: { id: ME } } as unknown as WorldContext);
   expect(() => part.hears!.combat_events!({ tick: 1, events: [] })).not.toThrow();
+});
+
+it('P6: what a rule did goes to the world with the blow and the effect, and a creature that is pulled leaves dust', () => {
+  let now = 1000;
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
+  const seen: unknown[] = [];
+  const guide = withDeeper(TEST_BRANCH_GUIDE, 3, [
+    { kind: 'swallows_first' },
+    { kind: 'turned_pulled', stop_m: 1.5, speed_mps: 14 },
+    { kind: 'returned_staggers', from: 40, stagger_s: 1.5 },
+  ]);
+  const answers = new BranchStore(guide, 'class.warden');
+  answers.tell({ answer: null, rank: 0, lent: { answer: 'stay', rank: 6, by: 'staff' } });
+  const like = TEST_SKILL_CATALOG.skills['skill.heavy_blow']!;
+  const part = effectsFeature.create({
+    around: { mob: () => null, player: () => null, targetId: null },
+    find: (token: unknown) => (token === ANSWERS ? answers : null),
+    me: { id: ME, pose: () => ({ x: 0, z: 0 }) },
+    skillCatalog: { ...TEST_SKILL_CATALOG, skills: { 'skill.give_back': like } },
+    world: {
+      showStrikes: () => undefined,
+      showEffects: ({ list }: EffectsMessage) => seen.push(...list),
+      showMomentAt: (...what: unknown[]) => seen.push(what.slice(0, 3)),
+    },
+  } as unknown as WorldContext);
+  const stagger = { skillId: 'skill.give_back', kind: 'debuff', stagger: true } as const;
+  // The server tells of the chosen target only.
+  part.targetChanged!(7);
+  part.hears!.effects!({ entity: 7, list: [{ ...stagger, remainingMs: 1500, totalMs: 1500 }] });
+  expect(seen.splice(0)).toMatchObject([{ dazed: true }]);
+  const pressed = {
+    skillId: 'skill.come_here',
+    kind: 'buff',
+    remainingMs: 8000,
+    totalMs: 8000,
+  } as const;
+  part.hears!.effects!({ entity: ME, list: [pressed] });
+  seen.length = 0;
+  const wolf = (x: number) =>
+    part.bodyChanged!({ id: 7, templateId: 'mob.wolf', x, z: 0 } as never);
+  wolf(8);
+  now += 100;
+  wolf(6.6);
+  expect(seen).toEqual([['skill.come_here', 8, 0]]);
 });
 
 afterEach(() => vi.restoreAllMocks());

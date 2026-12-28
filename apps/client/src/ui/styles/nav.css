@@ -79,6 +79,7 @@
 }
 
 .nav-compass__markers {
+  isolation: isolate;
   position: absolute;
   inset: 0;
 }
@@ -165,6 +166,31 @@
 
 .nav-compass__marker--find .nav-compass__distance {
   color: #ffe6c2;
+}
+
+/* D1: somebody of the own bond: the disc of the maps. */
+.nav-compass__marker--friend .nav-compass__glyph {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-top: -2px;
+  border: 1px solid #0c0e10;
+  border-radius: 50%;
+  background: var(--seat);
+  color: #14110c;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.nav-compass__marker--friend .nav-compass__distance {
+  color: var(--seat);
+}
+
+/* His metres give way to somebody nearer or to a goal, and so does he. */
+.nav-compass__marker--friend.is-under {
+  z-index: -1;
 }
 
 /* M4.15: where the character is walking to. */

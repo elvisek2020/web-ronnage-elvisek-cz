@@ -19,7 +19,7 @@ Nový souboj téhož druhu = další `content/encounters/<jméno>.yaml` bez kód
 
 ## Závislosti
 
-- `dependsOn`: `spatial`, `movement`, `presence`, `vitals`, `combat`, `effects`, `spawn`, `hazards`, `marks`, `skills`, `ai`, `rest`, `travel`. Na něm stojí `quests`.
+- `dependsOn`: `spatial`, `movement`, `presence`, `vitals`, `combat`, `effects`, `spawn`, `hazards`, `marks`, `skills`, `ai`, `rest`, `travel`, `party` (D1: začátek souboje hned ukončí „Srovnat krok“ a po jeho dobu ho nejde začít). Na něm stojí `quests`.
 - Obsah: nepovinná část `encounters` (schéma `packages/content-schema/src/encounters.ts`, křížové kontroly `tools/content-build/src/encounters.ts`). Bez ní
   modul nic nedělá.
 

@@ -7,10 +7,13 @@ import type { ContentBundle, Mob as MobTemplate, Zone } from '@ronnage/content-s
 import {
   applyDamage,
   autoAttackTargetOf,
+  BRANCHES_COMMANDS,
+  type BranchLendPayload,
   burningOn,
   castingOf,
   COMBAT_COMMANDS,
   Dead,
+  effectsOf,
   findPlayerEntity,
   GAME_MODULES,
   hasLineOfSight,
@@ -41,7 +44,7 @@ import {
 } from '@ronnage/sim';
 import { FIRST_SKILLS, type AnswerNow, type BuckleSteps } from '@ronnage/shared';
 import { autoCommitInventory, contextOf, createTestSimulation } from '@ronnage/sim/testing';
-import { withAnswer } from './answers-hands';
+import { holdsMark, withAnswer } from './answers-hands';
 import { type Button, type Moment, pressedOf } from './buttons';
 import { ANSWER_MS, Dodger, hostileMarks } from './dodge';
 import { GEAR_TIERS, tierSet, type GearTier } from './economy';
@@ -136,6 +139,12 @@ function momentOf({ sim, player, target, foes, mob, buttons, reads, people }: Ha
     absorbed: Math.min(absorbed?.cap ?? 0, taken),
     runes: runes ? runesOn(sim, player, target, runes) : 0,
     sinceBoltMs: cooldown ? clock.nowMs - (cooldown.readyAtMs - cooldown.totalMs) : Infinity,
+    farthestM: Math.max(0, ...foes),
+    bleeds: effectsOf(world, target).some(
+      ({ kind, source }) => kind === 'dot' && source === player,
+    ),
+    mp: world.get(player, Mana)?.mp ?? 0,
+    friends: (people ?? [player]).length - 1,
   };
 }
 
@@ -235,6 +244,8 @@ export interface DuelOptions {
    * = stands still and reads nothing.
    */
   dodge?: number;
+  /** P6: a lent answer, absent = the class as it is. */
+  answer?: AnswerNow;
   /** V3: steps of his buckles (they count only while `balance.buckles` of `content` is on). */
   buckles?: BuckleSteps;
   /** M4.18: the player starts on the nearest ground that hurts, within 6 m of its usual place. */
@@ -349,7 +360,7 @@ export function duel(options: DuelOptions): Duel {
   });
   autoCommitInventory(sim);
   const { world } = sim;
-  const buttons = buttonsOf(content, classId, level, options.kit);
+  const buttons = buttonsOf(content, classId, level, options.kit, options.answer);
   const tier = GEAR_TIERS.find(({ name }) => name === options.gear)!;
   const items = [
     ...tierSet(content, tier, classId as 'class.warden').map((item) => ({
@@ -382,6 +393,11 @@ export function duel(options: DuelOptions): Duel {
   const player = findPlayerEntity(world, 'hero')!;
   // He walked there: no shelter of an arrival, neither from the ground nor from marks.
   world.remove(player, HazardShelter);
+  if (options.answer) {
+    const payload: BranchLendPayload = { entity: player, ...options.answer };
+    // Counts from the first step of the fight.
+    sim.enqueue({ type: BRANCHES_COMMANDS.lend, actor: null, payload });
+  }
   const mobs = world.query(Mob);
   const standing = () => mobs.filter((mob) => world.exists(mob) && !world.has(mob, Dead));
   const attackers = () => standing().filter((mob) => autoAttackTargetOf(world, mob) === player);
@@ -433,7 +449,7 @@ export function duel(options: DuelOptions): Duel {
       const payload = { instanceId: 'draught' };
       sim.enqueue({ type: INVENTORY_COMMANDS.use, actor: player, payload });
     }
-    if (dodger?.act()) {
+    if (holdsMark(sim, player, buttons, dodger) || dodger?.act()) {
       sim.step();
       continue;
     }

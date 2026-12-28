@@ -6,12 +6,13 @@
  * 1. P may neither answer nor lend itself anything, and hears nothing about answers.
  * 2. S lends itself „Vyjdu do tmy.“ with all buttons: `branch_state` before `gm_result`, P sees the answer; bar and `known` stay the same.
  * 3. The place of Podseknutí is Naplno now: pressed without an enemy it lands on S, its cooldown runs under the id of the place.
+ *    Rank 6 can be lent, too (P6), open or not.
  * 4. Given back, the old button has the rest of that cooldown. Lent again and gone: whoever comes back has no answer.
  * Part two, when content/branches.yaml has a `question` (R3.2): V, level 20, everything of chapter 7 behind it.
  * 5. Alžběta asks, Libuše and Ignác tell, up through the arch.
  * 6. The lamp wants nothing from P. V may not answer before both fights; each of them lends its answer, and nobody else is told so.
  * 7. The first answer is free. The same one again, another one without a candle and a button at the lamp are refused; Alžběta teaches the second button for
- *    its points, not the third one before it.
+ *    its points, neither the third nor the fourth rank before it.
  * 8. A candle from Oldřich, another answer: one candle less, the buttons learned stay.
  * 9. All of it is still there after a new join. Alžběta pays gold and a candle, no XP; Hynek has heard of it. P never did.
  *
@@ -169,7 +170,7 @@ const seen = (joined: Joined, other: Joined, answer: Answer | '') =>
   );
 
 /** Staff lends itself an answer or gives it back: the state comes before the result. */
-async function lend(zone: ZoneClient, answer: Answer | null, rank: 1 | 2 | 3): Promise<void> {
+async function lend(zone: ZoneClient, answer: Answer | null, rank: number): Promise<void> {
   const before = zone.branch.states.length;
   const result = await gmOk(zone, { cmd: 'answer', answer, rank });
   check(
@@ -213,6 +214,10 @@ async function playLent(log: E2eOptions['log'], s: Joined, p: Joined): Promise<v
     hasCooldown(zone.cooldowns, third.place) ? true : undefined,
   );
   check(!hasCooldown(zone.cooldowns, third.form), `S: a cooldown of ${third.form}`);
+
+  // P6: also the ranks nobody can learn yet, and the button stays the one it is.
+  await lend(zone, 'go', 6);
+  check(!hasCooldown(zone.cooldowns, third.form), `S: rank 6 gave ${third.form} a new cooldown`);
 
   log('4. given back: the old button, and no second press; gone with the character');
   await lend(zone, null, 1);
@@ -306,7 +311,7 @@ async function playTrial(
   await refused(zone, 'no_teacher', () => zone.branchLearn(2));
   await toStone(alzbeta.stone);
   await talk(v, alzbeta);
-  await refused(zone, 'not_next', () => zone.branchLearn(3));
+  for (const rank of [3, 4]) await refused(zone, 'not_next', () => zone.branchLearn(rank));
   await accepted(zone, { answer: 'stay', rank: 2 }, () => zone.branchLearn(2));
   await waitFor('V: the points went', TIMEOUTS.message, () =>
     zone.progress?.sp === POINTS - prices[0] ? true : undefined,

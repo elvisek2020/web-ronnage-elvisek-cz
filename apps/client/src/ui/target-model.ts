@@ -5,6 +5,7 @@
  */
 import type { ConBand, ConBandRules } from '@ronnage/content-schema';
 import { conBand } from '@ronnage/shared';
+import { conLevel } from '../party/own-body';
 
 /** Who the selected mob attacks. */
 export type TargetOf = { kind: 'self' } | { kind: 'named'; name: string } | { kind: 'unknown' };
@@ -42,7 +43,7 @@ export function mobConBand(
   mobLevel: number,
   bands: ConBandRules | null | undefined,
 ): ConBand {
-  return bands ? conBand(viewerLevel, mobLevel, bands) : 'even';
+  return bands ? conBand(conLevel(viewerLevel), mobLevel, bands) : 'even';
 }
 
 /** The line under the target frame's HP bar (i18n key + params), null when hidden. */

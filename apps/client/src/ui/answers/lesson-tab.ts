@@ -3,16 +3,26 @@
  * Her words on the leaf, under them the three buttons with what each does, what it was before and what it costs, and one gold button for the next one that
  * says why it cannot be pressed. Everything is what the server said last (`Lesson`); while a button is asked for nothing changes.
  *
- * A button has a list of steps with one entry today: ranks that add a rule to a button one has already (P6) become its second entry.
+ * P6 (docs/milestones/P6.md): once ranks behind the buttons are open every button has a second line, the rule it can be taught. „Bez téhle odpovědi“ goes
+ * to the tooltip then: it is the line that makes the room, so that nothing scrolls on a tablet.
  */
 import '../quests/quest-page.css';
 import './lesson-tab.css';
 import type { SkillCatalog } from '@ronnage/content-schema';
-import type { Lesson, LessonButton } from '../../answers/learn';
+import {
+  isAffordable,
+  knowsAll,
+  type Lesson,
+  type LessonButton,
+  type LessonRule,
+  nextRuleOf,
+  wordsOf,
+} from '../../answers/learn';
 import type { LessonNet, LessonOutcome } from '../../answers/lesson-net';
 import type { Translate } from '../../i18n/translator';
 import type { TalkTabContent, TalkTabHost } from '../../npc/contracts';
 import { skillOf } from '../../skills/catalog';
+import { ruleLines } from '../../skills/rule-text';
 import { skillTooltipLines } from '../../skills/skill-text';
 import { skillArt } from '../art-icon';
 import {
@@ -54,10 +64,17 @@ export function createLessonTab(options: LessonTabOptions): LessonTab {
   let lesson: Lesson | null = null;
   /** In place of „Co už umíš, ti zůstane“, until something is asked again. */
   let note: { readonly text: string; readonly bad: boolean } | null = null;
-  let fresh: string | null = null;
+  /** The rank that was learned just now. */
+  let fresh: number | null = null;
   let drawn = '';
 
   const nameOf = (skillId: string) => t(skillOf(catalog, skillId)?.nameKey ?? `${skillId}.name`);
+  /** What a rank is called: the button, or the rule behind it. */
+  const rankName = ({ buttons, deeper }: Lesson, rank: number): string => {
+    const button = buttons[rank - 1];
+    const rule = deeper.find((one) => one.rank === rank);
+    return button ? nameOf(button.form) : rule ? t(rule.nameKey) : '';
+  };
   const pointsText = (sp: number) => t('ui.lamp.points', { sp });
 
   const leaf = h('div', 'an-leaf');
@@ -85,44 +102,80 @@ export function createLessonTab(options: LessonTabOptions): LessonTab {
       h('b', '', {}, t(`ui.branch.learn.${state}`)),
       state !== 'learned' && sp !== null && h('span', '', {}, pointsText(sp)),
     );
-  const row = (one: LessonButton): HTMLElement => {
+  /** P6: „Nabitá Opora  Když Opora hodně zadrží…  Od úrovně 21 · 30 000 bodů“. */
+  const ruleLine = (one: LessonRule): HTMLElement => {
+    const { fromLevel, rank, sp, state } = one;
+    const when =
+      fromLevel === null
+        ? t(`ui.branch.learn.${state}`)
+        : t('ui.branch.learn.from_level', { level: fromLevel });
+    return h(
+      'div',
+      `an-rule is-${state}${rank === fresh ? ' is-fresh' : ''}`,
+      { title: ruleLines(wordsOf(one), t).join('\n'), 'data-rank': rank },
+      h('span', 'an-rule__spark', { 'aria-hidden': true }),
+      h('p', 'an-rule__text', {}, h('b', '', {}, t(one.nameKey)), ' ', bindShort(t(one.descKey))),
+      h(
+        'p',
+        `an-step is-${state}`,
+        {},
+        h('b', '', {}, when),
+        state !== 'learned' && h('span', '', {}, pointsText(sp)),
+      ),
+    );
+  };
+  const row = (one: LessonButton, _: number, all: readonly LessonButton[]): HTMLElement => {
+    const deeper = lesson?.deeper ?? [];
+    const rule = deeper.find(({ rank }) => rank === one.rank + all.length);
+    const before = t('ui.branch.instead_of', { name: nameOf(one.place) });
     const entry = skillOf(catalog, one.form);
     const picture = h('span', 'an-button__art', { 'aria-hidden': true });
     if (entry) picture.append(skillArt(one.form, entry.icon, '', one.place));
     return h(
       'li',
-      `an-button is-${one.state}${one.form === fresh ? ' is-fresh' : ''}`,
-      { title: entry && skillTooltipLines(entry, t).join('\n'), 'data-form': one.form },
+      `an-button is-${one.state}${one.rank === fresh ? ' is-fresh' : ''}${rule ? ' has-rule' : ''}`,
+      {
+        title:
+          entry &&
+          [...skillTooltipLines(entry, t), ...(deeper.length > 0 ? [before] : [])].join('\n'),
+        'data-form': one.form,
+      },
       picture,
       h(
         'div',
         'an-button__text',
         {},
         h('b', '', {}, nameOf(one.form)),
-        h('small', '', {}, t('ui.branch.instead_of', { name: nameOf(one.place) })),
+        rule && ' ',
+        deeper.length === 0 && h('small', '', {}, before),
         entry && h('p', '', {}, bindShort(t(entry.descKey))),
       ),
       h('ul', 'an-button__steps', {}, step(one)),
+      rule && ruleLine(rule),
     );
   };
 
   function press(): void {
     const next = lesson?.next;
-    if (net.busy || !next || next.missing > 0) return;
+    if (net.busy || !next || !isAffordable(lesson)) return;
     fresh = null;
     note = net.start(next.rank) ? null : { text: t('error.branch_busy'), bad: true };
     draw();
     host.focus(gold.element);
   }
 
-  function drawButton({ next }: Lesson): void {
+  function drawButton(now: Lesson): void {
+    const { next } = now;
     if (net.busy) gold.set({ text: t('ui.branch.learn.working'), busy: true });
-    else if (!next) gold.set({ text: t('ui.branch.learn.no_more'), off: true });
+    else if (!next)
+      gold.set({ text: t(`ui.branch.learn.${knowsAll(now) ? 'all' : 'no_more'}`), off: true });
+    else if (next.fromLevel !== null)
+      gold.set({ text: t('ui.branch.learn.level_missing', { level: next.fromLevel }), off: true });
     else if (next.missing > 0)
       gold.set({ text: t('ui.branch.learn.missing', { sp: next.missing }), off: true });
     else
       gold.set({
-        text: t('ui.branch.learn.learn', { name: nameOf(next.form) }),
+        text: t('ui.branch.learn.learn', { name: rankName(now, next.rank) }),
         more: h('span', '', {}, pointsText(next.sp)),
       });
   }
@@ -130,9 +183,9 @@ export function createLessonTab(options: LessonTabOptions): LessonTab {
   function draw(): void {
     lesson = options.lesson() ?? lesson;
     if (!lesson) return;
-    const { answer, buttons, nameKey, next, points } = lesson;
+    const { answer, buttons, deeper, nameKey, next, points } = lesson;
     // Built again only when something is another: a picture that is built again would flash.
-    const now = JSON.stringify([answer, buttons, fresh]);
+    const now = JSON.stringify([answer, buttons, deeper, fresh]);
     if (now !== drawn) {
       drawn = now;
       element.dataset.answer = answer;
@@ -140,7 +193,14 @@ export function createLessonTab(options: LessonTabOptions): LessonTab {
         title,
         t('ui.branch.learn.title', { name: t(nameKey), say: t(`ui.branch.${answer}`) }),
       );
-      const words = t(`npc_text.${person}.${next ? 'answer' : 'answer_all'}`);
+      const says = nextRuleOf(lesson)
+        ? 'answer_deeper'
+        : knowsAll(lesson)
+          ? 'answer_deeper_all'
+          : next
+            ? 'answer'
+            : 'answer_all';
+      const words = t(`npc_text.${person}.${says}`);
       setKids(leaf, paper('dlg-paper dlg-paper--say', spoken(bindShort(words))));
       setKids(list, buttons.map(row));
     }
@@ -162,8 +222,10 @@ export function createLessonTab(options: LessonTabOptions): LessonTab {
       // The next button lies under the finger now.
       host.changed();
       if (outcome.kind === 'done') {
-        fresh = options.lesson()?.buttons[outcome.rank - 1]?.form ?? null;
-        const text = fresh === null ? '' : t('ui.branch.learn.done', { name: nameOf(fresh) });
+        const now = options.lesson();
+        const name = now ? rankName(now, outcome.rank) : '';
+        fresh = name === '' ? null : outcome.rank;
+        const text = name === '' ? '' : t('ui.branch.learn.done', { name });
         note = { text, bad: false };
         options.learned();
       } else note = { text: t(outcome.i18nKey), bad: true };

@@ -1,0 +1,73 @@
+=== a friend joins while he goes along
+> server: he goes along
+  hud companion: ui.companion.mood.with
+  = windows: -; target: -
+> button [data-testid="companion-menu-button"]
+  audio.ui("click")
+  = windows: -; target: -
+> server: both have said yes
+  hud companion: ui.companion.mood.home | companion_line.friend.company
+  hud party: ui.party.frame(Miki,class.warden.name,20,80): Miki 20 ui.party.metres(73)
+  hud party line: ui.party.carried
+  hud party entry: together
+  = windows: -; target: -
+> look at his goodbye stands beside his frame
+  reads: Miki 20 ui.party.metres(73) ui.party.carried npc.friend.name ui.companion.mood.home companion_line.friend.company
+  = windows: -; target: -
+> 5500 ms pass (it is read)
+  http PUT /api/settings tracking
+  hud companion: -
+  hud area: -
+  = windows: -; target: -
+> look at only the friend
+  reads: Miki 20 ui.party.metres(73) ui.party.carried
+  = windows: -; target: -
+> key Escape (no menu of his takes the key)
+  audio.ui("menu_open")
+  the key is taken
+  = windows: menu; target: -
+> key Escape
+  audio.ui("menu_close")
+  the key is taken
+  = windows: -; target: -
+
+=== the friend leaves the game and comes back
+> server party_state {"own":{"member":1,"seat":0},"members":[{"member":2,"seat":1,"name":"Miki","classId":"class.warden","level":20,"sign":"away","leftMs":600000}]}
+  hud companion: ui.companion.mood.home
+  hud party: ui.party.frame(Miki,class.warden.name,20,0), ui.party.sign.away: Miki 20 ui.party.sign.away is-gone
+  hud party line: -
+  = windows: -; target: -
+> 300 ms pass
+  = windows: -; target: -
+> look at the place that waits, and him
+  reads: Miki 20 ui.party.sign.away npc.friend.name ui.companion.mood.home
+  = windows: -; target: -
+> button [data-testid="companion-frame"]
+  audio.ui("click")
+  send companion {"do":"whistle"}
+  = windows: -; target: -
+> server companion_state {"own":{"id":"companion.friend","mood":"comes","reason":"order","leftMs":12000}}
+  hud companion: ui.companion.mood.comes | companion_line.friend.whistled
+  = windows: -; target: -
+> server: he is there again
+  hud companion: ui.companion.mood.home | companion_line.friend.whistled
+  hud party: ui.party.frame(Miki,class.warden.name,20,80): Miki 20 ui.party.metres(73)
+  hud party line: ui.party.carried
+  = windows: -; target: -
+> 5500 ms pass
+  hud companion: -
+  = windows: -; target: -
+> look at only the friend
+  reads: Miki 20 ui.party.metres(73) ui.party.carried
+  = windows: -; target: -
+> server party_state {"own":null,"members":[]}
+  hud companion: ui.companion.mood.home
+  hud party: -
+  hud party line: -
+  hud party entry: -
+  = windows: -; target: -
+> 300 ms pass
+  = windows: -; target: -
+> look at only him
+  reads: npc.friend.name ui.companion.mood.home
+  = windows: -; target: -

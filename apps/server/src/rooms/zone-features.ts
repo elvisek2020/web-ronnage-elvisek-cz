@@ -22,6 +22,7 @@ import { createMemoryQuestRepository } from '../persistence/memory-quests';
 import { type JoinLoads, loadJoin } from './host/join-loads';
 import { rehearse, requireStores } from './host/rehearsal';
 import {
+  CONNECTION_SETTINGS,
   DISCOVERY_STORE,
   EVENT_STORE,
   EVENTS_SETTINGS,
@@ -71,6 +72,8 @@ export interface ZoneFeatureDeps {
   readonly eventsScheduleEnabled?: boolean;
   /** P1: config WORLD_CLOCK_OFFSET_S (sea, day and walkers together; tests only). Default 0. */
   readonly worldClockOffsetS?: number;
+  /** D1: config RECONNECT_WINDOW_S, the one the room waits. Default 0. */
+  readonly reconnectWindowS?: number;
   /** M6.2 (ADR 0040): stored discoveries (table `character_discovery`), written on every `discovery.found`. */
   readonly discoveries?: DiscoveryRepository;
   /** M6.1 (ADR 0051): stored quest logs (tables `character_quest`, `character_quest_done`). */
@@ -103,7 +106,7 @@ export function storesOf(deps: ZoneFeatureDeps): TokenMap {
 export function servicesOf(
   deps: Pick<
     ZoneFeatureDeps,
-    'eventsPollIntervalS' | 'eventsScheduleEnabled' | 'worldClockOffsetS'
+    'eventsPollIntervalS' | 'eventsScheduleEnabled' | 'worldClockOffsetS' | 'reconnectWindowS'
   >,
   stores: StoreMap,
   progress: ProgressSaves,
@@ -115,6 +118,7 @@ export function servicesOf(
       scheduleEnabled: deps.eventsScheduleEnabled ?? true,
     })
     .set(WORLD_CLOCK_SETTINGS, { offsetMs: (deps.worldClockOffsetS ?? 0) * 1000 })
+    .set(CONNECTION_SETTINGS, { reconnectWindowMs: (deps.reconnectWindowS ?? 0) * 1000 })
     .set(PROGRESS_SAVES, progress);
 }
 

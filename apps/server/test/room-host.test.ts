@@ -61,7 +61,9 @@ describe('order of the features', () => {
     // R2.4: `encounters` behind the marks of its fight.
     // R3: `answers` behind the fights that lend one.
     // P3: `lamps` behind the sea it stands in.
+    // D1: `party` last of all, nobody asks it.
     // V3: `buckles` asks nobody new, after `answers` by id.
+    // D2: `companions` last of all, nobody asks it.
     const behind = [
       'chest',
       'fights',
@@ -72,6 +74,8 @@ describe('order of the features', () => {
       'worn',
       'tide',
       'lamps',
+      'companions',
+      'party',
     ];
     const all = ['inventory', 'bar', ...chain.slice(1), ...behind];
     expect(ids(SERVER_FEATURES)).toEqual(all);

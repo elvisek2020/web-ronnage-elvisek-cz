@@ -50,6 +50,7 @@ import {
   RespawnTracker,
   type JournalEntry,
 } from './journal';
+import { tellSystemLine } from './system-lines';
 import { parseChatInput, type ChatIntent, type StickyChannel } from './slash-commands';
 
 /** The part of the Colyseus room the controller reads (fakes in tests). */
@@ -327,6 +328,7 @@ export class ChatController {
         ...(params ? { params } : {}),
       });
       this.journal(journalOfEventSystem(message.i18nKey, params));
+      tellSystemLine({ i18nKey: message.i18nKey, params });
     });
     // M4.12 (docs/milestones/M4.12.md §7.8): the read-only panel commands
     // (`ADMIN_QUIET_GM_COMMANDS`: who, player_lookup, bug_reports_list, bug_report_show, round 2

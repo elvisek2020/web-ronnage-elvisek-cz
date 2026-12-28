@@ -12,6 +12,7 @@ import {
 } from '../../net/world-messages';
 import { createWorldTravel } from '../../ui/travel';
 import { AREA_FADE_MS } from '../../ui/world-loading';
+import { PARTY } from '../party/public';
 import { PORTALS } from '../portals/public';
 import { TRAVEL } from './public';
 
@@ -43,6 +44,7 @@ export const travelFeature = defineClientFeature({
       announceDiscovery: (name) => quests.announceDiscovery(name),
       questGoal: (from) => quests.goalFrom(from),
       portalNameKey: (id) => ctx.find(PORTALS)?.nameKeyOf(id) ?? null,
+      meeting: () => ctx.find(PARTY)?.meeting() ?? null,
       selfPose: () => me.pose(),
       mapKey: () => ctx.keyText('map') ?? t('ui.keybind.unbound'),
       effects: {

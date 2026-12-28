@@ -20,10 +20,12 @@ import { lessonsFeature } from './lessons/feature';
 import { lightsFeature } from './lights/feature';
 import { lookFeature } from './look/feature';
 import { npcFeature } from './npc/feature';
+import { partyFeature } from './party/feature';
 import { passingFeature } from './passing/feature';
 import { peopleFeature } from './people/feature';
 import { portalsFeature } from './portals/feature';
 import { seenFeature } from './seen/feature';
+import { sidekickFeature } from './sidekick/feature';
 import { skillsFeature } from './skills/feature';
 import { smithFeature } from './smith/feature';
 import { strikesFeature } from './strikes/feature';
@@ -54,10 +56,12 @@ export const CLIENT_FEATURES: readonly ClientFeature[] = [
   lightsFeature,
   lookFeature,
   npcFeature,
+  partyFeature,
   passingFeature,
   peopleFeature,
   portalsFeature,
   seenFeature,
+  sidekickFeature,
   skillsFeature,
   smithFeature,
   strikesFeature,

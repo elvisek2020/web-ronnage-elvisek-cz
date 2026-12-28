@@ -3,7 +3,7 @@
  * also burns and marks; whoever reports a blow before `applyDamage` splits it with `soakOf`.
  */
 import type { EntityId, SimContext, SystemDef } from '../../core';
-import { Dead, Shield, type ShieldHold } from './components';
+import { Dead, Shield, type ShieldFrom, type ShieldHold } from './components';
 
 type ShieldContext = Pick<SimContext, 'world' | 'clock'>;
 
@@ -26,15 +26,25 @@ export function soakOf(ctx: ShieldContext, entity: EntityId, amount: number): nu
 export const shieldHoldOf = (ctx: ShieldContext, entity: EntityId): ShieldHold | undefined =>
   shieldOf(ctx, entity).shield > 0 ? ctx.world.get(entity, Shield)?.holds : undefined;
 
+/** What a shield may say beside its points. */
+export interface ShieldMarks {
+  holds?: ShieldHold | undefined;
+  from?: ShieldFrom | undefined;
+}
+
 function store(
   ctx: SimContext,
   entity: EntityId,
   points: number,
   untilMs: number,
-  holds?: ShieldHold,
+  { holds, from }: ShieldMarks = {},
 ): void {
   if (points > 0)
-    ctx.world.add(entity, Shield, { points, untilMs, ...(holds === undefined ? {} : { holds }) });
+    ctx.world.add(entity, Shield, {
+      ...{ points, untilMs },
+      ...(holds === undefined ? {} : { holds }),
+      ...(from === undefined ? {} : { from }),
+    });
   else ctx.world.remove(entity, Shield);
   ctx.bus.emit('vitals.shield_changed', { entity });
 }
@@ -45,23 +55,26 @@ export function setShield(
   entity: EntityId,
   points: number,
   durationMs: number,
-  holds?: ShieldHold,
+  marks?: ShieldMarks,
 ): boolean {
   const { world, clock } = ctx;
   if (!world.exists(entity) || world.has(entity, Dead)) return false;
   if (!(points > 0 && durationMs > 0) || points < shieldOf(ctx, entity).shield) return false;
-  store(ctx, entity, points, clock.nowMs + durationMs, holds);
+  store(ctx, entity, points, clock.nowMs + durationMs, marks);
   return true;
 }
 
-/** @internal Takes a blow of `amount` from the shield; returns what it took. */
-export function spendShield(ctx: SimContext, entity: EntityId, amount: number): number {
+/** @internal Takes a blow of `amount` from the shield: what it took, from whose shield (when it says so) and whether that was the last of it. */
+export function spendShield(
+  ctx: SimContext,
+  entity: EntityId,
+  amount: number,
+): { absorbed: number; from?: ShieldFrom | undefined; isBroken: boolean } {
   const absorbed = soakOf(ctx, entity, amount);
-  if (absorbed > 0) {
-    const { points, untilMs, holds } = ctx.world.require(entity, Shield);
-    store(ctx, entity, points - absorbed, untilMs, holds);
-  }
-  return absorbed;
+  if (absorbed <= 0) return { absorbed, isBroken: false };
+  const { points, untilMs, ...marks } = ctx.world.require(entity, Shield);
+  store(ctx, entity, points - absorbed, untilMs, marks);
+  return { absorbed, from: marks.from, isBroken: absorbed === points };
 }
 
 /** `vitals.shield` (post_update, order -11): shields whose time is over are gone. */

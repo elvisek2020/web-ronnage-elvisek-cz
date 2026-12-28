@@ -1,0 +1,230 @@
+=== nobody has finished his quest
+> server companion_state {"own":null}
+  = windows: -; target: -
+> is he at home?
+  at home
+  = windows: -; target: -
+
+=== whistled for, he comes, waits and goes home
+> server companion_state {"own":{"id":"companion.friend","mood":"home"}}
+  hud companion: ui.companion.mood.home
+  = windows: -; target: -
+> look at his frame
+  reads: npc.friend.name ui.companion.mood.home
+  = windows: -; target: -
+> button [data-testid="companion-frame"]
+  audio.ui("click")
+  send companion {"do":"whistle"}
+  = windows: -; target: -
+> server companion_state {"own":{"id":"companion.friend","mood":"comes","reason":"order","leftMs":12000}}
+  hud companion: ui.companion.mood.comes | companion_line.friend.whistled
+  = windows: -; target: -
+> is he at home?
+  not at home
+  = windows: -; target: -
+> 5300 ms pass (his words are read)
+  http PUT /api/settings tracking
+  hud companion: ui.companion.mood.comes
+  hud area: -
+  = windows: -; target: -
+> server: he is here
+  hud companion: ui.companion.mood.with
+  = windows: -; target: -
+> button [data-testid="companion-menu-button"]
+  audio.ui("click")
+  = windows: -; target: -
+> look at what can be asked of him
+  reads: ui.companion.wait ui.companion.home ui.companion.quiet
+  = windows: -; target: -
+> key Escape
+  the key is taken
+  = windows: -; target: -
+> button [data-testid="companion-menu-button"]
+  audio.ui("click")
+  = windows: -; target: -
+> button [data-wish="wait"]
+  audio.ui("click")
+  send companion {"do":"wait"}
+  = windows: -; target: -
+> server companion_state {"own":{"id":"companion.friend","mood":"waits","reason":"order"}}
+  hud companion: ui.companion.mood.waits | companion_line.friend.waits
+  = windows: -; target: -
+> button [data-testid="companion-frame"]
+  audio.ui("click")
+  = windows: -; target: -
+> 1300 ms pass (once a second)
+  send companion {"do":"whistle"}
+  = windows: -; target: -
+> server companion_state {"own":{"id":"companion.friend","mood":"with","reason":"order"}}
+  hud companion: ui.companion.mood.with | companion_line.friend.follows
+  = windows: -; target: -
+> button [data-testid="companion-menu-button"]
+  audio.ui("click")
+  = windows: -; target: -
+> button [data-wish="home"]
+  audio.ui("click")
+  = windows: -; target: -
+> server: he goes
+  hud companion: ui.companion.mood.home | companion_line.friend.goes_home
+  = windows: -; target: -
+> is he at home?
+  at home
+  = windows: -; target: -
+
+=== whistled for beside his bench: he gets up at once
+> server companion_state {"own":{"id":"companion.friend","mood":"home"}}
+  hud companion: ui.companion.mood.home
+  = windows: -; target: -
+> button [data-testid="companion-frame"]
+  audio.ui("click")
+  send companion {"do":"whistle"}
+  = windows: -; target: -
+> server: he comes from there
+  hud companion: ui.companion.mood.with
+  = windows: -; target: -
+> is he at home?
+  not at home
+  = windows: -; target: -
+> 1300 ms pass (nobody can read it over his head here)
+  http PUT /api/settings tracking
+  hud companion: ui.companion.mood.with | companion_line.friend.whistled
+  = windows: -; target: -
+> server companion_brought {}
+  = windows: -; target: -
+
+=== ground he refuses, a pebble, a stone, a friend
+> server: he goes along
+  hud companion: ui.companion.mood.with
+  = windows: -; target: -
+> server companion_state {"own":{"id":"companion.friend","mood":"stays_out","reason":"refuses","refusal":"camp"}}
+  hud companion: ui.companion.stays.camp | companion_line.friend.camp
+  = windows: -; target: -
+> server companion_state {"own":{"id":"companion.friend","mood":"with","reason":"back"}}
+  hud companion: ui.companion.mood.with | companion_line.friend.back
+  = windows: -; target: -
+> server companion_pebble {"target":21}
+  hud companion: ui.companion.mood.with | companion_line.friend.pebble
+  = windows: -; target: -
+> look at no pebble in his hand
+  reads: npc.friend.name ui.companion.mood.with companion_line.friend.pebble
+  = windows: -; target: -
+> server: the character left by a stone
+  hud companion: ui.companion.mood.comes | companion_line.friend.pebble
+  = windows: -; target: -
+> 5300 ms pass
+  http PUT /api/settings tracking
+  hud companion: ui.companion.mood.comes
+  hud area: -
+  = windows: -; target: -
+> server: he is here, out of breath
+  hud companion: ui.companion.mood.with
+  = windows: -; target: -
+> 8500 ms pass
+  hud companion: ui.companion.mood.with | companion_line.friend.on_foot
+  = windows: -; target: -
+> server companion_state {"own":{"id":"companion.friend","mood":"home","reason":"company"}}
+  hud companion: ui.companion.mood.home | companion_line.friend.company
+  = windows: -; target: -
+> button [data-testid="companion-frame"]
+  audio.ui("click")
+  send companion {"do":"whistle"}
+  = windows: -; target: -
+> server companion_rejected {"do":"whistle","reason":"company","i18nKey":"error.companion.company"}
+  notice error.companion.company
+  hud toast: error.companion.company
+  = windows: -; target: -
+
+=== told to be silent he still warns
+> server: he goes along
+  hud companion: ui.companion.mood.with
+  = windows: -; target: -
+> button [data-testid="companion-menu-button"]
+  audio.ui("click")
+  = windows: -; target: -
+> button [data-wish="quiet"]
+  audio.ui("click")
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
+  world.applyQuality(<quality full>)
+  = windows: -; target: -
+> server companion_state {"own":{"id":"companion.friend","mood":"waits","reason":"order"}}
+  hud companion: ui.companion.mood.waits
+  = windows: -; target: -
+> server companion_state {"own":{"id":"companion.friend","mood":"with","reason":"order"}}
+  hud companion: ui.companion.mood.with
+  = windows: -; target: -
+> server ground_mark {"id":501,"source":21,"skillId":"skill.stomp","side":"mob","heading":0,"shape":{"kind":"circle","r":5},"x":30,"z":40,"remainingMs":2000,"totalMs":2000}
+  audio.skillSound("skill.stomp", "lay", {x:30,z:40})
+  on the ground: 501
+  = windows: -; target: -
+> 900 ms pass
+  on the ground: 501 0 %
+  on the ground: 501 25 %
+  hud companion: ui.companion.mood.with | ui.companion.warn
+  = windows: -; target: -
+> server ground_mark_end {"id":501,"result":"landed"}
+  world.showMomentAt("skill.stomp", 30, 40, 0)
+  audio.skillSound("skill.stomp", "land", {x:30,z:40})
+  world.showSwing(21, 21, true)
+  on the ground: -
+  = windows: -; target: -
+> 2000 ms pass (it is read)
+  http PUT /api/settings view, tracking
+  hud companion: ui.companion.mood.with
+  hud area: -
+  = windows: -; target: -
+> server ground_mark {"id":502,"source":21,"skillId":"skill.stomp","side":"mob","heading":0,"shape":{"kind":"circle","r":5},"x":30,"z":40,"remainingMs":2000,"totalMs":2000}
+  audio.skillSound("skill.stomp", "lay", {x:30,z:40})
+  on the ground: 502
+  = windows: -; target: -
+> 400 ms pass
+  on the ground: 502 0 %
+  = windows: -; target: -
+> the character stands two steps on
+  world.upsert player 7 {x:31}
+  audio.setSelfPosition(31, 40)
+  = windows: -; target: -
+> 500 ms pass (on the way out nobody has to be told)
+  on the ground: 502 25 %
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(70) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: -
+> server ground_mark_end {"id":502,"result":"landed"}
+  world.showMomentAt("skill.stomp", 30, 40, 0)
+  audio.skillSound("skill.stomp", "land", {x:30,z:40})
+  world.showSwing(21, 21, true)
+  on the ground: -
+  = windows: -; target: -
+> button [data-testid="companion-menu-button"]
+  audio.ui("click")
+  = windows: -; target: -
+> button [data-wish="talk"]
+  audio.ui("click")
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
+  world.applyQuality(<quality full>)
+  = windows: -; target: -
+
+=== the same room after a lost connection, then none of him in another
+> server: told again
+  world.setUsing(false)
+  objects.setActive(null, null)
+  send set_look {"hideHead":false}
+  world.setSelf(7)
+  audio.setSelfPosition(31, 40)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  hud companion: ui.companion.mood.waits
+  = windows: -; target: -
+> server: another character would have nobody
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.setSelf(7)
+  audio.setSelfPosition(31, 40)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  hud companion: -
+  = windows: -; target: -
+> listeners and timers of the page
+  window: blur blur* contextmenu error focusin focusin* keydown keydown keydown keydown keydown keydown* keydown* keydown* keydown* keydown* keydown* keydown* keyup keyup* mousedown online pagehide pageshow pointercancel* pointerdown pointerdown* pointerdown* pointerdown* pointerdown* pointerdown* pointermove* pointerup* resize storage unhandledrejection wheel wheel* wheel*
+  document: fullscreenchange fullscreenchange visibilitychange visibilitychange
+  timers: 5, frames: 2
+  listeners of the sound: 1
+  = windows: -; target: -

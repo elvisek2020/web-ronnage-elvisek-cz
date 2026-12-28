@@ -13,8 +13,8 @@ export const ANSWERS = ['stay', 'go'] as const;
 export type Answer = (typeof ANSWERS)[number];
 const AnswerSchema = z.enum(ANSWERS);
 
-/** Wire limits (`BRANCH_LIMITS` of @ronnage/content-schema, the same test). */
-export const BRANCH_WIRE_LIMITS = { maxRanks: 3 } as const;
+/** Wire limits (`BRANCH_LIMITS` of @ronnage/content-schema, the same test). Three buttons, then three rules (P6): what is open says the content. */
+export const BRANCH_WIRE_LIMITS = { maxRanks: 6 } as const;
 const Rank = z.number().int().min(1).max(BRANCH_WIRE_LIMITS.maxRanks);
 
 /**
@@ -24,7 +24,7 @@ const Rank = z.number().int().min(1).max(BRANCH_WIRE_LIMITS.maxRanks);
 export const BranchChooseSchema = z.strictObject({ answer: AnswerSchema });
 export type BranchChooseMessage = z.output<typeof BranchChooseSchema>;
 
-/** C->S `branch_learn {rank}`: the next button for its price in skill points; `rank` = the one the player saw the price of. Only in an open talk with whoever teaches it (`npc.answers`). */
+/** C->S `branch_learn {rank}`: the next button (from rank 4 on the next rule, P6) for its price in skill points; `rank` = the one the player saw the price of. Only in an open talk with whoever teaches it (`npc.answers`). */
 export const BranchLearnSchema = z.strictObject({ rank: Rank.min(2) });
 export type BranchLearnMessage = z.output<typeof BranchLearnSchema>;
 
@@ -48,7 +48,7 @@ export const BRANCH_REJECT_REASONS = {
   invalid: { i18nKey: 'error.invalid_message' },
   /** The content has no trial (`branches.question`), or the character of this kind has no answers. */
   unavailable: { i18nKey: 'error.branch_unavailable' },
-  /** Below `branches.level`. */
+  /** Below `branches.level`; `learn` also after `not_next`: below the level of the rank (P6). */
   level: { i18nKey: 'error.branch_level' },
   dead: { i18nKey: 'error.branch_dead' },
   in_combat: { i18nKey: 'error.branch_in_combat' },
@@ -93,7 +93,7 @@ export type AnswerLender = (typeof ANSWER_LENDERS)[number];
 export const BranchStateSchema = z.strictObject({
   /** The own answer, null = none yet. */
   answer: AnswerSchema.nullable(),
-  /** Buttons that are learned, 0 without an answer. It stays when the answer changes. */
+  /** Ranks that are learned, 0 without an answer; also those the content has closed again (`open_ranks`). It stays when the answer changes. */
   rank: z.number().int().min(0).max(BRANCH_WIRE_LIMITS.maxRanks),
   /** Counts **instead** of the own answer as long as it is there. */
   lent: z.strictObject({ answer: AnswerSchema, rank: Rank, by: z.enum(ANSWER_LENDERS) }).optional(),
@@ -120,7 +120,7 @@ export interface BranchServerMessages {
 
 /**
  * `answer {answer | null, rank?}` (gm and admin, own character only, the pattern of `super_mode`): lends the own character this answer with so
- * many buttons (absent = one), `null` gives it back and `rank` means nothing. Audited first, never stored, gone when the character leaves the zone or the account loses its role.
+ * many ranks (absent = one, also the closed ones), `null` gives it back and `rank` means nothing. Audited first, never stored, gone when the character leaves the zone or the account loses its role.
  * → `branch_state`, then `gm_result ok`.
  */
 export const ANSWER_GM_COMMAND_SCHEMAS = [

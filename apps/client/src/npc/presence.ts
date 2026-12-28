@@ -8,7 +8,7 @@
 import type { NpcGuideEntry } from '@ronnage/content-schema';
 import { isPlacedFor } from '@ronnage/shared';
 
-type Row = Pick<NpcGuideEntry, 'when'>;
+type Row = Pick<NpcGuideEntry, 'id' | 'when'>;
 
 /** `QuestLogStore`; a log that is not open has finished nothing. */
 export interface StoryLog {
@@ -22,6 +22,8 @@ interface Stories {
 }
 
 let stories: Stories | null = null;
+/** D2: a person of the zone who may be on the way with the own character. */
+let away: { readonly npcId: string; readonly isAway: () => boolean } | null = null;
 /** What was done when somebody asked last, and how often that has changed. */
 let known = '';
 let version = 0;
@@ -29,7 +31,8 @@ let version = 0;
 const isDone = (questId: string): boolean => stories?.log.isDone(questId) === true;
 
 /** Whether this row of the guide is there for the own character now. */
-export function isHere({ when }: Row): boolean {
+export function isHere({ id, when }: Row): boolean {
+  if (away?.npcId === id && away.isAway()) return false;
   // The guide writes the ids of the quests as plain strings.
   return when === undefined || isPlacedFor({ when } as Parameters<typeof isPlacedFor>[0], isDone);
 }
@@ -39,7 +42,8 @@ export function isHere({ when }: Row): boolean {
  * hear of a finished quest does not matter.
  */
 export function presenceVersion(): number {
-  const now = stories?.quests.map((questId) => (isDone(questId) ? '1' : '0')).join('') ?? '';
+  const done = stories?.quests.map((questId) => (isDone(questId) ? '1' : '0')).join('') ?? '';
+  const now = away?.isAway() ? `${done}+` : done;
   if (now !== known) {
     known = now;
     version += 1;
@@ -54,5 +58,14 @@ export function followStories(rows: Iterable<Row>, log: StoryLog): () => void {
   stories = own;
   return () => {
     if (stories === own) stories = null;
+  };
+}
+
+/** D2 (docs/modules/client-companions.md): while this person goes along it is not at home, until the returned function is called. */
+export function followCompanion(npcId: string, isAway: () => boolean): () => void {
+  const own = { npcId, isAway };
+  away = own;
+  return () => {
+    if (away === own) away = null;
   };
 }

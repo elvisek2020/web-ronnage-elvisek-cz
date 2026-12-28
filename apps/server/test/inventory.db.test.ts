@@ -160,6 +160,25 @@ describe.skipIf(!url)('inventory on PostgreSQL', () => {
     }),
   );
 
+  it('a candle leaves a rank that is paid for as it is, also one of P6 that is closed (migration 0025)', async () => {
+    const id = await newCharacter();
+    const bag = (await repo.load(id, CASE_KIT))!;
+    const row = eq(schema.character.id, id);
+    await database.db.update(schema.character).set({ answer: 'stay', answerRank: 5 }).where(row);
+    const herb = bag.items.find(({ itemId }) => itemId === 'item.test_herb')!;
+    const burned = await repo.apply({
+      ...{ characterId: id, reason: 'use', expectedRevision: bag.revision, answer: 'go' },
+      ops: [{ op: 'remove', instanceId: herb.instanceId, qty: 1 }],
+    });
+    expect(burned).toMatchObject({ ok: true });
+    const { answer, answerRank } = schema.character;
+    expect(
+      await database.db.select({ answer, answerRank }).from(schema.character).where(row),
+    ).toEqual([{ answer: 'go', answerRank: 5 }]);
+    const seventh = database.db.update(schema.character).set({ answerRank: 7 }).where(row);
+    expect(sqlState(await rejection(seventh))).toBe('23514');
+  });
+
   describe('migration 0007 and the schema', () => {
     it('item_ledger is append-only: UPDATE, DELETE and TRUNCATE fail (SQLSTATE 42501)', async () => {
       const id = await newCharacter();

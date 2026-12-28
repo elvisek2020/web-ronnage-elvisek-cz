@@ -1,6 +1,7 @@
 import type { EventBus, SimContext } from '../../core';
 import { delaySwing } from '../combat';
 import { applyEffect } from '../effects';
+import { registerStepGate, setStep } from '../party';
 import { setExposed } from '../vitals';
 import { endRun } from './api';
 import { EncounterRun } from './components';
@@ -17,6 +18,12 @@ export function subscribeEncounters(bus: EventBus, ctx: SimContext): void {
     const mob = mobOf(world, fighter);
     if (mob !== null) endRun(ctx, mob, result);
   };
+
+  // D1: his own fight is measured by his own strength.
+  registerStepGate(world, (_ctx, entity) =>
+    mobOf(world, entity) === null ? null : 'private_fight',
+  );
+  bus.on('encounters.started', ({ entity }) => setStep(ctx, entity, null, 'private_fight'));
 
   bus.on('vitals.died', ({ entity }) => {
     if (world.has(entity, EncounterRun)) endRun(ctx, entity, 'won');

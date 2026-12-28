@@ -121,6 +121,9 @@ Táž plocha, která udeří víckrát, jen se `strikeAgain` i `landMark` ptají
 uvnitř, boti serveru až po hráčích. Nikdo nemusí bojovat, nikoho nezasáhne a tvorové o ní nevědí. `marks.ended.hit` = koho dosáhla. Zůstane, když sesílatel odejde; skončí jen s ním. Na drátě je to
 obyčejná `ground_mark` hráče, klient ji pozná podle `ground.friends` dovednosti v katalogu.
 
+**Kdo byl osvícen, svítí dál (P6, `stays_lit`):** `landMark` i `strikeAgain` mají nepovinné `litWithinM`. S ním si světlo pamatuje, koho už zasáhlo (`GroundMark.lit`, na drátě není), a další pulz dosáhne i na něj, když je do té vzdálenosti od **majitele**. Plocha sama se nehne, `mark_still` nemá výjimku.
+Vybírá se při každém pulzu znovu: majitel, lidé před boty, z nich nejdřív osvícení, pak nejbližší středu, nejvýš `max_targets` vedle majitele. Jestli má majitel pravidlo, se ptá `skills` před každým pulzem; bez něj se nic nepamatuje.
+
 ## Kůry a žár (V1, jen souboj z `content/encounters`)
 
 Rozhodnutí [ADR 0096](../adr/0096-the-blow-makes-the-ground-safe.md), rozhraní a pořadí v ticku [V1](../milestones/V1.md). Čísla ze skutečných soubojů tamtéž v §9.
@@ -150,6 +153,7 @@ Co dělá simulace:
 - **Žár** (`GroundMark.glow`): při ohlášení `holdCrusts` podrží staré kůry do konce žáru a položí hroudy, které vybral ten, kdo tvora vede (`UseSkillOptions.clods`, vybírá `encounters.lead`). Dopad zasáhne podle `strikesAt` a nechá hořící zem tvaru `flood`. Zrušený žár
   hroudy vezme s sebou a kůrám vrátí jejich věk (`releaseCrusts`).
 - **Poctivý** je, když každý, kdo na kůře nestojí, na nějakou dojde (`wayToCrust` místo `wayOut`), jinak se žár vynechá.
+- **D2:** `marksAround(ctx, entity, at?)` umí i jiné místo než to, kde postava stojí, a `wayOutBeside(ctx, entity, at, {walkable, maxM, beyondM})` najde cestu ven tomu, kdo jde s ní a stranu nemá ([společník](companions.md)). Rány se ho netýkají, je to jen pro oko.
 - `marksAround` se ptá `strikesAt`: kdo stojí na kůře, v žáru není. `floodsAround` vrátí i ty, ve kterých stojí na kůře, a hořící žár; `isOnIsland` = stojí na kůře a kolem je žár.
 - **Rána uprostřed žáru** (`hurtingGroundBy`) padne, jen když hráč vidí, kam z ní uhnout: na kůru tak velkou, jak se kreslí (bez milosti na hraně), která bude ležet ještě ve chvíli dopadu. Kůra, která do té doby roztaje, cesta ven není. Jinak tvor ránu vynechá;
   hráč bez kůr se dál posuzuje jako dřív.

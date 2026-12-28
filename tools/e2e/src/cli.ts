@@ -1,5 +1,5 @@
 /**
- * Usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|bots|fame|settings|guest|delete|admin|world|shop|chest|quest|town|wilds|ashfolk|chain|summit|answers|tide|shoals|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url http://127.0.0.1:8080]]
+ * Usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|bots|fame|settings|guest|delete|admin|world|shop|chest|quest|town|wilds|ashfolk|chain|summit|answers|tide|shoals|party|companion|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url http://127.0.0.1:8080]]
  * Scenarios: `m1` (default, gameplay acceptance of M1; M4.9 step 3b: account A fills its three
  * character slots, the fourth is refused with 409 `character_limit_reached`, joins with the second
  * character), `m2` (movement, AOI, persistence),
@@ -61,12 +61,17 @@
  * needs of `town`),
  * `shoals` (P2 to P5: a crab in a bucket, the cabin in the sand and its private fight, the lamps of „Velká voda“ from the CLI, with
  * RONNAGE_E2E_WORLD_CLOCK_CMD Pan domácí with the flood, his two lamps and his contract; about 3 minutes, with it 6, the needs of `summit`),
+ * `party` (D1 „Družina“: two friends and a third who hears nothing: list, card, one creature for both, „Srovnat krok“, „Sejít se“, another
+ * page, together again, with RONNAGE_E2E_RESTART_CMD after a real restart, a block; about 80 seconds, mail sink and test database, skips itself
+ * where the bond sleeps),
+ * `companion` (D2 Toník: his quest as a guest, the first whistle, he follows, waits and goes home, comes on foot after a stone, sits at home while
+ * a friend of the bond is there, stays out of a camp, throws one pebble; about 4 minutes, mail sink and test database, skips itself where he sleeps),
  * `maintenance` (P1.2 announced maintenance through the operator CLI:
  * cancel before the time, close at the time with the per-second reminders, `closing`, 4010 and the
  * close, join refused with 4010, cancel reopens at the saved position, optional server restart;
  * disconnects everyone, so it runs last), `game` (verify + reset + report + m1 + m2 + m3 + m4 +
  * play + look + nav + steer + chat + rest + loot + skills + events + settings + guest + fame + delete + admin + world +
- * shop + chest + quest + town + wilds + ashfolk + chain + summit + answers + tide + shoals + maintenance),
+ * shop + chest + quest + town + wilds + ashfolk + chain + summit + answers + tide + shoals + party + companion + maintenance),
  * `entrypoint` (nginx container: SPA assets, internal 404s, no CORS, body limit, /verify-email and
  * /reset-password; compose stack only), `shell` (M4.4 client shell: bundle wiring, art/audio slots,
  * protocol version; built client), `assets` (M4.3 asset delivery only: CREDITS.md, GLB type and
@@ -111,6 +116,8 @@ import { runM4 } from './m4';
 import { runMaintenance } from './maintenance-scenario';
 import { runManifest } from './manifest';
 import { runNav } from './nav';
+import { runCompanion } from './companion-scenario';
+import { runParty } from './party-scenario';
 import { runPlay } from './play';
 import { runQuest } from './quest-scenario';
 import { runRaid } from './raid-scenario';
@@ -186,6 +193,10 @@ const SCENARIOS = {
   tide: [runTide],
   /** P2 to P5: what lives on the shoals: a tenant, a private fight, Velká voda, with a moved clock Pan domácí and his lamps; before `maintenance`. */
   shoals: [runShoals],
+  /** D1: a bond of two and a third who hears nothing; it may start the server again, before `maintenance`. */
+  party: [runParty],
+  /** D2: Toník goes with whoever is alone, a guest where the door is open; before `maintenance`. */
+  companion: [runCompanion],
   /** P1.2: disconnects everyone at its time, so it is always last in a list. */
   maintenance: [runMaintenance],
   /** Gameplay scenarios of every milestone (works against `pnpm dev` too). */
@@ -223,6 +234,8 @@ const SCENARIOS = {
     runAnswers,
     runTide,
     runShoals,
+    runParty,
+    runCompanion,
     runMaintenance,
   ],
   entrypoint: [runEntrypoint],
@@ -271,13 +284,15 @@ const SCENARIOS = {
     runAnswers,
     runTide,
     runShoals,
+    runParty,
+    runCompanion,
     runMaintenance,
   ],
 } as const;
 type ScenarioName = keyof typeof SCENARIOS;
 
 const USAGE =
-  'usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|bots|fame|settings|guest|delete|admin|world|shop|chest|quest|town|wilds|ashfolk|chain|summit|answers|tide|shoals|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url <url>]]  (default http://127.0.0.1:8080)';
+  'usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|bots|fame|settings|guest|delete|admin|world|shop|chest|quest|town|wilds|ashfolk|chain|summit|answers|tide|shoals|party|companion|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url <url>]]  (default http://127.0.0.1:8080)';
 
 function loadLocalEnv(): void {
   const file = fileURLToPath(new URL('../.env', import.meta.url));

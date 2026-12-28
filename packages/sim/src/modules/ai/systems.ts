@@ -1,7 +1,7 @@
 import type { Mob as MobTemplate } from '@ronnage/content-schema';
 import { profiled, type EntityId, type SimContext, type SystemDef } from '../../core';
 import { autoAttackTargetOf, startAutoAttack, stopAutoAttack } from '../combat';
-import { isStaggered } from '../effects';
+import { isStopped } from '../effects';
 import { isQuieted } from '../lamps';
 import { avoidsGroundAt, isDashing, isMoving, planMove } from '../movement';
 import { InZone, Position } from '../spatial';
@@ -157,7 +157,7 @@ function decide(
         return giveUp();
       }
       // R2.1: a cast has stopped the auto-attack, that is no lost enemy. It goes on by itself afterwards.
-      if (casting || isStaggered(world, mob) || isDashing(world, mob)) return next;
+      if (casting || isStopped(world, mob) || isDashing(world, mob)) return next;
       const enemy = autoAttackTargetOf(world, mob);
       if (enemy === null) {
         // M6.4: one of a group fell, the fight goes on with the others.

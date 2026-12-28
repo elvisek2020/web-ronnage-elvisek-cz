@@ -8,7 +8,11 @@ Server je autoritativní (Colyseus 0.18, Node 26). Herní logika žije v čisté
 `packages/sim` a obsah (moby, předměty, skilly, dropy) v YAML souborech validovaných schématem.
 Klient je Vite + three s HTML overlay UI.
 
-**Stav:** aktuální vydání je **20261228.1200** (28. 12. 2026, protokol v11, obsah formátu 13, nastavení klienta 8, migrace zůstává `0024_guests`). Přináší
+**Stav:** aktuální vydání je **20261228.1800** (28. 12. 2026, protokol v11, obsah formátu 13, nastavení klienta 8, migrace `0025_p6_ranks` a `0026_kotvin_known`). Přináší
+**družinu** pro dva až tři hráče ([D1](docs/milestones/D1.md), [ADR 0099](docs/adr/0099-a-bond-without-a-leader.md)) a **Toníka**, společníka pro toho, kdo hraje sám ([D2](docs/milestones/D2.md),
+[ADR 0100](docs/adr/0100-a-companion-is-nobodys-enemy.md)). Uvnitř spí **hodnosti IV až VI** odpovědí ([P6](docs/milestones/P6.md)).
+
+Vydání **20261228.1200** (28. 12. 2026, bez migrace) přineslo
 **opravy z kontroly celé hry** ([přehled](docs/review-2026-12-27.md)) a **rychlejší server**: krok světa trvá zhruba polovinu dřívějšího času a chová se do puntíku stejně
 ([ADR 0101](docs/adr/0101-the-same-object-means-no-change.md)).
 
@@ -1545,6 +1549,17 @@ nic navíc.
 - Zkouška po vydání: sledovaný úkol „Kdo nespí“ vede ke Kašparovi, obrazovka smrti neslibuje náměstí, `ronnage_tick_duration_ms` v Grafaně klesne.
 - **Návrat na 20261228.0800** nic nepotřebuje.
 
+**Před nasazením 20261228.1800** (družina a Toník; hodnosti IV až VI odpovědi spí; protokol v11, obsah formátu 13, nastavení klienta 8, migrace **`0025_p6_ranks`** a **`0026_kotvin_known`**, žádná nová proměnná):
+
+- Server, klient i boti jen z jednoho commitu (`RONNAGE_TAG`, `check-images.sh`). Soubory `docker-compose*.yml` ani `.env` se nemění.
+- **Migrace** jen vymění kontrolu nad `character.answer_rank` (0 až 3 za 0 až 6), žádný řádek nemění. Čeká na běžící zálohu, proto **nikdy během ní**.
+- **Migrace `0026`** zapíše každé dnešní postavě kámen v Kotvíně (jeden řádek v `character_discovery`), protože ho nová postava už od začátku nezná. Starší server řádek nevadí.
+- **Družina a Toník** jdou uspat obsahem (`balance.party.enabled`, `balance.companions.enabled` na `false`) a novým sestavením. Z družiny se nic neukládá, po restartu si ji hráči obnoví ťuknutím.
+- **Hodnosti pro hráče:** žádná změna, dokud je `open_ranks: 3` v `content/branches.yaml`. Jen odmítnutí kvůli nízké úrovni má nová slova. Opravená chyba, která s hodnostmi nesouvisí: kdo odešel ve chvíli, kdy se ztratila odpověď databáze na zaplacenou svíčku, mohl za tutéž odpověď zaplatit podruhé.
+- Zkouška po vydání: správce si půjčí hodnost 6 a vrátí ji; Alžběta hráči se třemi tlačítky nic dalšího nenabídne.
+- **Otevírá se jedním číslem:** `open_ranks` 4, 5 nebo 6 a nové vydání serveru i klienta. Zavřít zpátky na 3 jde kdykoli, zaplacené hodnosti počkají.
+- **Návrat:** dokud hodnosti spí, je návrat na 20261228.1200 bez práce s databází. **Jakmile se otevřely, nikdy za tohle vydání:** starší server hodnost 4 a vyšší neobnoví, a kdo pak odpoví u lampy, přijde o všechno, co zaplatil.
+
 **Před nasazením 20261228.0800** (G1, hra bez přihlášení; protokol v11, obsah formátu 13, nastavení klienta 8, migrace **`0024_guests`**, nové nepovinné proměnné `GUESTS_MAX` a `GUESTS_PER_DAY`):
 
 - Server, klient i boti jen z jednoho commitu (`RONNAGE_TAG`, `check-images.sh`). Bez nových řádků v `docker-compose.yml` platí výchozí hodnoty (10 hostů naráz, 200 nových denně), řádky jsou potřeba jen
@@ -2411,6 +2426,9 @@ Další pořadí, zdůvodnění a zásobník nápadů jsou v [docs/roadmap.md](d
 | V1     | Dřímající Výheň, první sen: každá rána po sobě nechá bezpečnou kůru, pak stoupne žár; jeden souboj vedle kamene U Hlásky, zatím jen pro správu ([spec](docs/milestones/V1.md), [ADR 0096](docs/adr/0096-the-blow-makes-the-ground-safe.md))                                                                                 | pět soubojů majitele na iPadu: stojí ve čtvrtém na kůře i bez nápovědy?                                            | spí, vydáno 20261227.1930                                                                                                                                  |
 | V3     | Sedm přezek: kovář Radim za zlaťáky a žhavá zrnka překalí přezku pro každé místo výstroje, zůstane i pod jinou zbrojí; zatím vypnuté, zrnka přijdou se sny V2 ([spec](docs/milestones/V3.md), [ADR 0097](docs/adr/0097-a-buckle-belongs-to-the-place.md))                                                                   | zaplatí se právě jednou i po výpadku databáze                                                                      | spí, vydáno 20261227.1930, migrace `0023_v3_buckles`                                                                                                       |
 | G1     | hra bez přihlášení: „Hrát jako host“, postava v databázi, registrace později z nabídky a se vším, co postava má; host nepíše ([spec](docs/milestones/G1.md), [ADR 0098](docs/adr/0098-a-guest-is-an-account-without-a-password.md))                                                                                         | z titulní obrazovky do světa bez e-mailu, po registraci tatáž postava (E2E `guest`)                                | hotovo, vydáno ve verzi 20261228.0800, migrace `0024_guests`                                                                                               |
+| D1     | družina: nejvýš tři postavy bez vůdce, společné zkušenosti, úkoly a kořist, kamarádi na obrazovce a na mapě, „Srovnat krok“ ([spec](docs/milestones/D1.md), [ADR 0099](docs/adr/0099-a-bond-without-a-leader.md))                                                                                                           | postavy na úrovni 20, 14 a 4 hrají spolu tentýž souboj (E2E `party`)                                               | hotovo, vydáno 20261228.1800, čeká na večer se skutečnými lidmi                                                                                            |
+| D2     | Toník: člověk z příběhu, který jde s tím, kdo hraje sám; nebije, mluví, varuje, hodí kamínek a přinese kořist ([spec](docs/milestones/D2.md), [ADR 0100](docs/adr/0100-a-companion-is-nobodys-enemy.md))                                                                                                                    | nejvýš + 15 % k hodině lovu a majitel ho chce s sebou i druhý večer                                                | hotovo (E2E `companion`), vydáno 20261228.1800                                                                                                             |
+| P6     | hodnosti IV až VI odpovědi: na úrovních 21 až 23 naučí Alžběta ke každému tlačítku jedno pravidlo navíc ([spec](docs/milestones/P6.md))                                                                                                                                                                                     | nejlepší hodina lovu nejvýš o desetinu lepší, silné souboje ve starých pásmech                                     | spí (`open_ranks: 3`), vydáno 20261228.1800, migrace `0025_p6_ranks`                                                                                       |
 | M8     | party, přátelé, enchant (F2)                                                                                                                                                                                                                                                                                                | testy šancí se seedem                                                                                              | plán                                                                                                                                                       |
 | M8.1   | světový boss, podíl na boji, sezónní akce                                                                                                                                                                                                                                                                                   | scénář `boss` v `sim:run`, kořist podle podílu                                                                     | plán                                                                                                                                                       |
 | M9     | trade, craft, klany (F3), žebříčky, kosmetika                                                                                                                                                                                                                                                                               | trade bez duplikace (test souběhu)                                                                                 | plán                                                                                                                                                       |
@@ -2461,7 +2479,7 @@ Podrobně v [docs/milestones/M3.md](docs/milestones/M3.md) §13 a v
 
 ## Známá omezení (M4)
 
-- Bez party: zkušenosti dostane jen ten, kdo moba dorazil (jde „ukrást“ zabití).
+- Bez družiny (D1) dostane zkušenosti jen ten, kdo moba dorazil (jde „ukrást“ zabití).
 - Smrt zatím zkušenosti nebere (konstanta `death_xp_penalty_pct` je 0), SP zatím nejdou utratit.
 - Magický útok a obrana se jen zobrazují (magické poškození přijde se skilly).
 - Vlastnosti mobů nerostou s úrovní (čísla jsou v obsahu u každého moba).

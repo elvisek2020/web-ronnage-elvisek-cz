@@ -516,6 +516,15 @@ button.chat__name:focus-visible {
   color: var(--hud-accent);
 }
 
+/* D1: the rows of a friend end here, and „Blokovat“ is never right under „Sejít se“. */
+.chat-menu__item--apart {
+  margin-bottom: 14px;
+}
+
+.chat-menu__question {
+  margin: 0 0 0.4em;
+}
+
 /* --- report dialog and chat settings --------------------------------------------------------- */
 
 .chat-report__categories,

@@ -1037,6 +1037,13 @@
   clip-path: polygon(50% 100%, 0 38%, 14% 14%, 34% 2%, 50% 0, 66% 2%, 86% 14%, 100% 38%);
 }
 
+/* D1: the first of the colours of the bond. */
+.world-atlas__swatch--friend {
+  border: 1px solid #0c0e10;
+  border-radius: 50%;
+  background: #c3a6ff;
+}
+
 .world-atlas__swatch--route {
   background: #ffd75e;
   clip-path: polygon(8% 0, 100% 28%, 30% 56%, 30% 100%, 8% 100%);

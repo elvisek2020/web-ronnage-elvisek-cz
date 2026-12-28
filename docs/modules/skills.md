@@ -222,6 +222,30 @@ Bez odpovědi je to totéž id. Kdo pošle id podoby, dostane `unknown_skill`.
 - `skills.helped {src, dst, skillId}`: dovednost větve pomohla někomu kolem sebe (štít, runa, každý pulz světla). Podle ní dávají `events` body za podporu. Slib hlídky ji nevydá: není z větve a jeho odměna se nemění.
 - `friendsInArea` bere boty serveru až po hráčích (i pro Slib hlídky): když je míst málo, hráč má přednost.
 
+## Hodnosti IV až VI (P6, `deeper.ts`, [P6 §3](../milestones/P6.md))
+
+Hodnost za tlačítky přidá svému tlačítku **jedno pravidlo** (`rule` v `content/branches.yaml`). Každé slovo má v `deeper.ts` jednu funkci, ostatní soubory ji jen volají (`one_rune_is_enough` je řádek v `runesOn`).
+
+- **Pravidlo se ptá, až když na něm záleží** (`ruleOfKind` z [`branches`](branches.md)), a nikdy se nepamatuje: kdo vrátí půjčenou odpověď, od dalšího kroku pravidlo nemá, ani když jeho štít nebo rána ještě leží.
+- **Bez hodnosti IV se nehne nic:** žádný hod navíc, žádná událost, žádné pole. Co účinek nebo štít kvůli pravidlu říká (`passes`, `swallows`, `swift`, `Shield.from`), nasadí jen ten, kdo pravidlo má.
+- Účinky pravidel nesou id tlačítka a index 10 (`RULE_INDEX`). Výjimka je předaná rána (`fallen_passes`): je to rána tlačítka, index 0, jinak by nevrátila tlačítka a dvě by ležely vedle sebe.
+- **Ochromení pravidlem** (`staggerOrdinary`): jen obyčejný tvor. Zlaté sesílání se přeruší i v době odpočinku, šedé běží dál a jeho tvor je ušetřený. Odpočinek 8 s je společný všem ochromením.
+- Žádné pravidlo nehne cizí plochou, neschová ji ani nezkrátí; přitažený tvor se šedým sesíláním zůstane stát.
+
+| Slovo               | Kde se volá                                                                                                                                                                                                       |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `held_readies`      | `beginHold` po vlastním štítu začne počítat (`SkillMemory.held`), `countHeld` na `vitals.damaged.shield`; jednou za stisk                                                                                         |
+| `turned_pulled`     | `pullTurned` hned po provokaci: `movement.dash` tvora, konec `stop_m` před ní nebo před první zavřenou buňkou; kdo je blíž než o metr dál, zůstane                                                                |
+| `returned_staggers` | `staggerReturned` po všech účincích rány                                                                                                                                                                          |
+| `fallen_passes`     | `passWound` na `effects.bearer_fell` (jen smrt); nejbližší, kdo už bojují a takovou ránu ještě nemají, ani od nikoho jiného                                                                                       |
+| `comes_back`        | `comesBackTo` před prvním hodem; poškození (vlastní tři hody) i přerušení                                                                                                                                         |
+| `fallen_renews`     | `renewOnFall` na `vitals.died`: kdo s padlým vyměnil ránu (`hasFought`), tomu `renewEffect` i `setExposed`, nejdéle `most_s` od stisku                                                                            |
+| `stays_lit`         | `strikeOf` kolem `landMark` a `strikeAgain` ([marks](marks.md)); osvícený nosí do posledního pulzu prázdné posílení, zhasnuté světlo ho vezme (`putOut`)                                                          |
+| `swallows_first`    | `doesSwallow` při nasazení, `swallowBlow` přes `registerBlowSwallower` ([vitals](vitals.md)). Spolknutá rána se počítá do Odvety (`per_absorbed`) jako rána do štítu, do Nabité Opory ne                          |
+| `broken_staggers`   | `staggerBreaker` na `vitals.shield_broken`; pravidlo se hledá na kterémkoli jejím tlačítku                                                                                                                        |
+| `full_jumps`        | `boltGoesOn` před prvním hodem; přeskok má podíl z celé rány i s runami a cizí runy nebere                                                                                                                        |
+| `next_cast_at_once` | `promiseSwift` po účincích, `takeSwift` v `useSkill`: sesílání začne jako vždy a `skills.cast` ho dokončí v témže kroku se všemi kontrolami (`skills.cast_started.castMs` 0). Odmítnuté použití slib nespotřebuje |
+
 ## Události
 
 | Událost (`SimEvents`)     | Payload                                               | Kdo ji emituje                                              | Kdo poslouchá (známé moduly)                                                                    |
@@ -287,7 +311,7 @@ vstání ze sedu, zámek běhu, `skills.learned`, mobí `useSkill`. Pomocníci `
 a `testEffect` v `@ronnage/sim/testing`. `approach.test.ts` (M4.16): dojití obou druhů dovedností, stojící,
 jdoucí i řízený cíl, čekání na globální přebíjení, `seq`, auto-útok, každé zrušení a každé odmítnutí. Invarianty scénáře `skills` sim-runneru (`mp_non_negative`,
 `cooldown_respected`, `effects_capped`, `cast_not_moving`, `skill_approach_valid`, `mark_still`, `shield_non_negative`, `stagger_bounded`) jsou v `tools/sim-runner`.
-`branch-skills.test.ts` (R3, všechny moduly): místo a podoba, každé pole větví. `step-aside.test.ts` (R2.1, všechny moduly): uhnutí a obnovený útok. `fights.test.ts` (R2.1, všechny moduly): každý nový druh účinku, pasti, silný tvor, shoda dvou běhů. `late-skills.test.ts` (R2.2, všechny moduly): totéž pro dovednosti od 16. úrovně. `skills-balance.test.ts` v `tools/sim-runner`: souboj na 10.–20. úrovni se starými pěti dovednostmi a se všemi.
+`branch-skills.test.ts` (R3, všechny moduly): místo a podoba, každé pole větví. `deeper.test.ts` (P6, všechny moduly): každé z dvanácti pravidel, kdy se nestane, a že bez hodnosti IV nic nezbude; souboje s nimi hlídají `answers-deeper.test.ts` a `answers-deeper-strong.test.ts` v `tools/sim-runner`. `step-aside.test.ts` (R2.1, všechny moduly): uhnutí a obnovený útok. `fights.test.ts` (R2.1, všechny moduly): každý nový druh účinku, pasti, silný tvor, shoda dvou běhů. `late-skills.test.ts` (R2.2, všechny moduly): totéž pro dovednosti od 16. úrovně. `skills-balance.test.ts` v `tools/sim-runner`: souboj na 10.–20. úrovni se starými pěti dovednostmi a se všemi.
 
 ## R2.4 (souboj z obsahu, [encounters](encounters.md))
 

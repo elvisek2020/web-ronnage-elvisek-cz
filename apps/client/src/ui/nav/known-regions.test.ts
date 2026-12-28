@@ -52,6 +52,16 @@ describe('regions of known waystones (M4.17)', () => {
     expect([...knownRegions(port, told, own)].sort()).toEqual([0, 1]);
   });
 
+  it('a stone taught by a quest opens its land with the first visit, too', () => {
+    const port = { ...stone('kotvin', 140, 20), taught: true as const };
+    const taught = zoneRegionsOf({ biome: BIOME }, [...STONES, port]);
+    if (!taught) throw new Error('no regions');
+    const own = createFog(160, 160);
+    expect([...knownRegions(taught, new Set(['kotvin']), own)]).toEqual([0]);
+    revealAround(own, 137, 22, 40);
+    expect([...knownRegions(taught, new Set(['kotvin']), own)].sort()).toEqual([0, 1]);
+  });
+
   it('there are none without region cells or stones; a stone outside uncovers nothing', () => {
     expect(zoneRegionsOf({}, STONES)).toBeNull();
     expect(zoneRegionsOf(null, STONES)).toBeNull();

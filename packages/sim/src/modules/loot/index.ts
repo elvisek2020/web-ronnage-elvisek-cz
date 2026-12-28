@@ -17,6 +17,7 @@ import { approachSystem, expireSystem } from './systems';
 
 export { AutoLoot, DamageTally, Loot, LootApproach, LootDeferred } from './components';
 export { autoLootEnabled, lootCount, lootOf, mayPickUp } from './api';
+export { dropsToFetch, HELPER_REACH_M, registerHelper, type HelperOf } from './helper'; // D2
 export {
   LOOT_COMMANDS,
   LOOT_ERRORS,
@@ -30,7 +31,17 @@ export {
 
 export const lootModule: GameModule = {
   id: 'loot',
-  dependsOn: ['spatial', 'movement', 'presence', 'vitals', 'combat', 'spawn', 'inventory'],
+  dependsOn: [
+    'spatial',
+    'movement',
+    'presence',
+    'vitals',
+    'combat',
+    'spawn',
+    'progression',
+    'party',
+    'inventory',
+  ],
   contentSchemas: {
     mobs: z.record(z.string(), MobSchema),
     items: z.record(z.string(), ItemSchema),

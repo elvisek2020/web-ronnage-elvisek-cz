@@ -16,16 +16,22 @@ const reject = (reason: BranchesError): CommandResult => ({ ok: false, reason })
 const FORBIDDEN: CommandResult = { ok: false, reason: 'forbidden' };
 
 const EntityIdSchema = z.number().int().min(1);
-const Rank = z.number().int().min(1).max(BRANCH_LIMITS.maxRanks);
+const Rank = z.number().int().min(1);
 
 const RestoreSchema = z.strictObject({
   entity: EntityIdSchema,
   answer: BranchAnswerSchema,
   rank: Rank,
 });
-const LendSchema = RestoreSchema.extend({ answer: BranchAnswerSchema.nullable() });
+const LendSchema = RestoreSchema.extend({
+  answer: BranchAnswerSchema.nullable(),
+  rank: Rank.max(BRANCH_LIMITS.maxRanks),
+});
 
-/** The stored answer of a character that has just entered. A rank the content no longer has counts as its last one. */
+/**
+ * The stored answer of a character that has just entered. Its rank is kept **whole**, also one the content does not have or has closed: it counts for
+ * nothing more (`changedPlaces`, `ruleOf`), and the next save must not write a smaller one over what was paid for.
+ */
 export const restoreCommand: CommandHandler<BranchRestorePayload> = {
   type: BRANCHES_COMMANDS.restore,
   handle({ actor, payload }, ctx) {
@@ -34,15 +40,14 @@ export const restoreCommand: CommandHandler<BranchRestorePayload> = {
     if (!parsed.success || !ctx.world.exists(parsed.data.entity))
       return reject(BRANCHES_ERRORS.invalid);
     const { entity, answer, rank } = parsed.data;
-    const ranks = ranksOf(ctx, entity);
-    if (ranks === 0) return reject(BRANCHES_ERRORS.unavailable);
-    writeBranch(ctx, entity, 'restore', { answer, rank: Math.min(rank, ranks) });
+    if (ranksOf(ctx, entity) === 0) return reject(BRANCHES_ERRORS.unavailable);
+    writeBranch(ctx, entity, 'restore', { answer, rank });
     return OK;
   },
 };
 
 /**
- * Staff lends itself an answer. At any level: the level of the old button counts, so somebody of level 14 has the buttons whose place it
+ * Staff lends itself an answer, all ranks of the content, also the closed ones (`open_ranks`). At any level: the level of the old button counts, so somebody of level 14 has the buttons whose place it
  * knows. Lent again = the newer one counts.
  */
 export const lendCommand: CommandHandler<BranchLendPayload> = {

@@ -45,20 +45,28 @@ function travellerOf(ctx: SimContext, { actor }: Command<unknown>) {
   return zone ? { actor, zone } : null;
 }
 
-/** What keeps a character from any channel now, null = nothing. */
-function notReady(ctx: SimContext, actor: EntityId): CommandResult | null {
+/** @internal What keeps a character from any channel now, null = nothing. */
+export function blockOf(
+  ctx: SimContext,
+  actor: EntityId,
+): 'dead' | 'sitting' | 'busy' | 'in_combat' | null {
   const { world } = ctx;
-  if (world.has(actor, Dead)) return reject(TRAVEL_ERRORS.dead);
-  if (isSitting(world, actor)) return reject(TRAVEL_ERRORS.sitting);
-  if (world.has(actor, TravelChannel)) return reject(TRAVEL_ERRORS.busy);
-  return isInCombat(ctx, actor) ? reject(TRAVEL_ERRORS.in_combat) : null;
+  if (world.has(actor, Dead)) return TRAVEL_ERRORS.dead;
+  if (isSitting(world, actor)) return TRAVEL_ERRORS.sitting;
+  if (world.has(actor, TravelChannel)) return TRAVEL_ERRORS.busy;
+  return isInCombat(ctx, actor) ? TRAVEL_ERRORS.in_combat : null;
 }
 
-/** Ends whatever the character does, then the channel begins (after the stops, so their events do not interrupt it). */
-function startChannel(
+function notReady(ctx: SimContext, actor: EntityId): CommandResult | null {
+  const block = blockOf(ctx, actor);
+  return block && reject(block);
+}
+
+/** @internal Ends whatever the character does, then the channel begins (after the stops, so their events do not interrupt it). */
+export function startChannel(
   ctx: SimContext,
   entity: EntityId,
-  way: Pick<TravelChannel, 'from' | 'to' | 'portal'>,
+  way: Pick<TravelChannel, 'from' | 'to' | 'portal' | 'meet'>,
   seconds: number,
 ): CommandResult {
   const { world, bus, clock } = ctx;

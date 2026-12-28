@@ -184,6 +184,16 @@ export function registerQuestsDone(world: World, isDone: QuestsDone): void {
   questsDone.set(world, isDone);
 }
 
+/** D2: whether a person is on the way with this character now, so that nobody sits at home for it. */
+export type IsElsewhere = (entity: EntityId, npcId: string) => boolean;
+
+const elsewhere = new WeakMap<World, IsElsewhere>();
+
+/** D2 (ADR 0100): `companions` says it from its own `subscribe`, because `npc` stands below it. Without it everybody is where the content puts him. */
+export function registerElsewhere(world: World, isElsewhere: IsElsewhere): void {
+  elsewhere.set(world, isElsewhere);
+}
+
 /**
  * P4 (`NpcPlacement.when`): `placeOf` for one character, in its own zone. A person may stand somewhere else after a story, or nowhere: undefined, and for
  * this character there is nobody then. Whoever knows the character asks this.
@@ -195,6 +205,7 @@ export function placeFor(
 ): NpcPlacement | undefined {
   const zoneId = world.exists(entity) ? world.get(entity, InZone)?.zoneId : undefined;
   if (zoneId === undefined || !Object.hasOwn(content.zones, zoneId)) return undefined;
+  if (elsewhere.get(world)?.(entity, npcId)) return undefined;
   const isDone = (questId: string) => questsDone.get(world)?.(entity, questId) === true;
   const row = content.zones[zoneId]?.npcs.find(
     (one) => one.npc === npcId && isPlacedFor(one, isDone),

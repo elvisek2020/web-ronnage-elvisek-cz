@@ -365,6 +365,21 @@
   }
 }
 
+/* D1: the strength of a friend's level: why the numbers above are lower. In a low room the growth makes room for it. */
+.cw-stats__step {
+  margin: 0;
+  color: var(--hud-accent);
+  font-size: 0.94em;
+  line-height: 1.25;
+  text-wrap: pretty;
+}
+
+@container character-room (height < 520px) {
+  .is-in-step > .cw-stats__growth {
+    display: none;
+  }
+}
+
 /* --- figure and equipment --------------------------------------------------------------------- */
 
 .character-window__figure {

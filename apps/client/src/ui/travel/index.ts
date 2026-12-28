@@ -89,6 +89,8 @@ export interface WorldTravelOptions {
   questGoal?(from: { x: number; z: number }): QuestGoal | null;
   /** R2.4: key of the name of a portal of this zone, null = there is no such one. */
   portalNameKey?(id: string): string | null;
+  /** D1: to whom „Sejít se“ leads now, null = not known. */
+  meeting?(): string | null;
   selfPose(): { x: number; z: number } | null;
   /** Current text of the `map` key. */
   mapKey(): string;
@@ -254,6 +256,7 @@ export function createWorldTravel(options: WorldTravelOptions): WorldTravel {
         t,
         options.guide?.travel?.waystoneUseRadiusM ?? 0,
         (id) => options.portalNameKey?.(id) ?? null,
+        () => options.meeting?.() ?? null,
       );
       ui.showChannel(null);
       pushDiscoveries();
@@ -307,6 +310,7 @@ export function createWorldTravel(options: WorldTravelOptions): WorldTravel {
           ? {
               name: channel.name,
               portal: channel.portal,
+              meet: channel.meet,
               remainingMs: Math.max(0, channel.endsAt - now()),
               totalMs: channel.totalMs,
             }

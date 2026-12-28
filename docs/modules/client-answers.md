@@ -26,6 +26,8 @@ nezmění bod obrazu ani řádek záznamu:** žádný prvek nevznikne, žádný 
 | --------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | `answers/branch-store.ts`, `branch-guide.ts`        | co server řekl naposled, tabulka `__BRANCH_GUIDE__`                                                 |
 | `answers/moments.ts`                                | kdy má tlačítko svou chvíli: `holdsNow`, `RuneCount`; čisté, čas dostává                            |
+| `answers/rule-signs.ts`                             | co pravidla za tlačítky udělala ostatním (P6), vyčtené z obyčejných zpráv                           |
+| `skills/rule-text.ts`                               | věta a čísla pravidla (P6)                                                                          |
 | `answers/mark-blows.ts`, `mark-blows-build.ts`      | jak silně plocha udeří: `__MARK_BLOWS__` (při buildu nejsilnější tvor každé plochy a pravidla boje) |
 | `features/answers/feature.ts`, `public.ts`          | zprávy, token `ANSWERS` (`formOf`, `changed`, `moments`), karta správce; stojí před `skills`        |
 | `ui/styles/answers.css`                             | roh, body run, jedno bliknutí                                                                       |
@@ -45,6 +47,35 @@ Všechno je jen rada, rozhoduje server. Tlačítko pak volá stejně jako přeru
 - **„Uhni!“** se neukáže, dokud tlačítko štítu volá a jde stisknout nebo dokud takový štít drží (`mayStay` v `hud-source.ts`): jinak by hra radila obojí naráz.
 - **Bliknutí** (1 s): tlačítko je právě jiné (`isNews`; po obnoveném spojení ne), nebo je připravené dřív, než mělo být (`SkillClientState.setCooldowns` vrátí dovednosti,
   kterým zbývalo aspoň 0,7 s a už nečekají). Bez odpovědi neblikne nic.
+
+## Pravidla za tlačítky (P6)
+
+Hodnosti IV až VI ([P6](../milestones/P6.md)) přidají každému tlačítku **jedno pravidlo**. Obrázek, jméno, mana ani čísla tlačítka se nemění, na liště nepřibude žádná značka.
+Ptej se `ANSWERS.ruleOf(podoba)` (slovo a čísla), `deeperOf` (i jméno a věta) nebo `formWith(slovo)` (na kterém tlačítku leží). Vlastní hodnost platí jen potud, pokud je otevřená (`open_ranks`), půjčená celá.
+
+**Dokud hodnosti spí, nezmění se nic:** záložka, kniha, oznámení i znamení se ptají `Lesson.deeper`, a to je prázdné; `RuleSigns` vrátí tentýž seznam, který dostal. Jen karta správce má tlačítek šest.
+
+- **Popisek tlačítka** (lišta, kulaté tlačítko, kniha) má navíc dva řádky (`ruleLines`): „Nabitá Opora: …“ a čísla `ui.answers.rule_<slovo>`. Karta v knize má větu i viditelně. Tlačítko, ke kterému pravidlo přišlo, jednou blikne: `AnswerChange.places` porovnává podobu **i pravidlo**.
+- **Chvíle** zrcadlí dvě pravidla serveru, z vlastních účinků (`OwnRules`): dokud při dopadu trvá Naplno s `one_rune_is_enough`, je jediná runa plný počet, a s účinkem `next_cast_at_once` se dopad počítá na teď. Nic víc; „Uhni!“ se nemění.
+- **Ve světě** žádná zpráva pravidlo nejmenuje. `RuleSigns` ho pozná z toho, co server říká stejně, a připíše to k ráně nebo účinku (`SignedBlow`, `SignedEffect`); kreslí `ActionEffects`. O vlastní postavě ví klient jistě, která pravidla má; u ostatních jen to, že je mít mohou, když jsou hodnosti otevřené.
+
+| Pravidlo           | Podle čeho se pozná                                                | Co je vidět (`effects.yaml`)                                                    |
+| ------------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| Nabitá Opora       | nové čekání (`setCooldowns`)                                       | Odveta blikne                                                                   |
+| Rovnou sem         | po stisku se tvor blíží k postavě rychleji než 9 m/s               | klouže, prach `dragged` (`land` Ke mně!)                                        |
+| Zúčtování, Oslnění | `stagger` od dovednosti, která sama omráčit neumí                  | hvězdičky `dazed`, ne vzhled dovednosti                                         |
+| Oslnění            | rána prošla štítem a ten štít byl světlo                           | bílý záblesk `light_breaks` (`land` Půjčeného světla)                           |
+| Krvavá stopa       | první krvácení přesně jeden interval po pádu toho, kdo krvácel     | rudá čára `wound_streak` (`hop`)                                                |
+| Cestou zpátky      | dvě rány jedné dovednosti v jedné zprávě                           | `shield_hop` k druhému a zpátky do ruky (`hop`, rodina `physical`)              |
+| Ještě jeden        | účinek začal znovu                                                 | plný čas v řadě a znovu `gain`                                                  |
+| Světlo na cestu    | účinek Kruhu světla v seznamu (vlastní postava, cíl), jinak léčení | prstenec `lit_ring` pod nohama a skořápka s každým pulzem (`tick` Kruhu světla) |
+| První nebolí       | `absorbed` = celá rána                                             | „pohlceno“ jako u štítu                                                         |
+| Rozvětvený blesk   | víc ran Úderu blesku v jedné zprávě                                | `chain_hop` a menší dopad (`hop`, `tick`)                                       |
+| Jedním tahem       | účinek Druhého zápisu                                              | ikona v řadě účinků, runa u hlavy `swift_sign`                                  |
+| Jedna stačí        | účinek Naplno                                                      | tři svítící body, tlačítko volá                                                 |
+
+**Meze:** rudá čára přijde až s prvním krvácením, tedy 1,5 s po pádu (dřív to server nikomu neřekne). Prstenec pod přítelem, kterého postava nemá vybraného a kterému nic nechybí do plného zdraví, vidět není: léčení o nulu se neposílá.
+Záblesk u přítele je odhad: vlastní světlo se ho právě dotklo, nebo bylo někomu půjčené a na vlastní postavě neleží. Obojí by zpřesnilo jen nové pole zprávy.
 
 ## Světlo pro přátele
 
@@ -87,12 +118,14 @@ Druhé a třetí tlačítko učí člověk (`NpcGuideEntry.answers`), v knize se
 - **Znamení nad hlavou** (plamen s runou, `NpcLayer.setTeaches`) svítí jen tehdy, když body na další tlačítko stačí, a značka úkolu má vždy přednost. Totéž světélko má záložka (`TalkTabPart.calls`). Oznámení `ui.branch.learn.enough` přijde
   jednou, ve chvíli, kdy body začnou stačit; kdo s nimi do světa přišel, ho nedostane.
 - **Slova nad tlačítky** (`npc_text.keeper_alzbeta.answer` a `answer_all`) nejsou uzly rozhovoru a nejsou namluvená.
-- **Místo pro další hodnosti (P6):** řádek má seznam kroků (`.an-button__steps`), dnes vždy jeden. Hodnost, která přidá pravidlo k tlačítku, které už postava má, je jeho druhý krok a jedna věta navíc pod popisem.
-  Vyzkoušeno s vymyšlenými slovy na 1373 × 922: tři řádky se dvěma kroky se vejdou bez posouvání.
+- **Pravidlo za tlačítkem (P6)** je druhý řádek pod ním: zlatá jiskra, jméno, věta a „Umíš“, „Na řadě“, „Později“ nebo „Od úrovně N“ s cenou. „Bez téhle odpovědi“ se tím přestěhuje do popisku, právě ten řádek dělá místo.
+  Tlačítko řekne nejdřív chybějící úroveň, pak body, po poslední hodnosti „Tohle je všechno“. Když je otevřená jen část, zůstává „Další až s vyšší úrovní.“ (`knowsAll`). Oznámení je `enough_deeper` a přijde i tehdy, když jako poslední chyběla úroveň.
+  Bez posouvání na 1373 × 922, 1194 × 834 i 1133 × 744 (`--sizes full-13,full-11,full-mini`).
 
 ## Karta v knize dovedností (R3.2)
 
 `ui/learn-strip.ts` nad týmž `lessonOf`: větev, tři tlačítka, kdo naučí další a za kolik, bez tlačítka ke koupi. Body dovedností bere z `progress`. Bez vlastní odpovědi není, v buildu bez `question` ani nevznikne. Po posledním řekne „Další až s vyšší úrovní.“
+P6: s otevřenými hodnostmi má každý obrázek pod sebou dva malé kosočtverce, tlačítko a jeho pravidlo, zlatý = naučené; větu pravidla má popisek.
 
 ## Stíny (R3.2)
 
@@ -114,9 +147,11 @@ Vlastní vzhled mají Opora, Naplno, Kruh světla, Půjčené světlo a Úder bl
 - `answers/learn.test.ts`, `answers/lesson-net.test.ts`, `ui/answers/lesson-tab.test.ts` (záložka ve skutečném okně rozhovoru nad falešným DOM), `render/npcs.test.ts` (znamení).
 - `answers/lamp.test.ts` (karta u lampy), `render/{second-shadow,lamp-stage}.test.ts`, `person-mob-figure.test.ts` (zrcadlo), `encounter-banner-model.test.ts`, záznam `client-trial` (celá zkouška, svíčka, učení v rozhovoru).
 - Záznam `client-branches`: půjčení a vrácení, kniha, chvíle štítu, body run, chůze k cíli, sesílání, palec, karta správce. Všechny ostatní záznamy se nesmějí změnit.
-- Pohledem: `tools/touch-check` se scénami `answer`, `lesson` a `staff` ([touch-tools.md](../touch-tools.md)).
+- P6: `answers/rule-signs.test.ts`, `skills/rule-text.test.ts` (všech dvanáct vět nad skutečným obsahem), `ui/learn-strip.test.ts`, `ui/admin/answer-card.test.ts`, `render/fx/action-effects.test.ts` („the rules behind the buttons“), záznam `client-ranks`.
+- Pohledem: `tools/touch-check` se scénami `answer`, `lesson` a `staff`, s `--open-ranks 6` také `lesson-open`, `lesson-all` a `skills-answer`, s půjčenou šestkou `answer-deep` ([touch-tools.md](../touch-tools.md)).
 
 ## Omezení
 
 - Posílení tvora (řev, zvon) se do síly plochy nepočítá.
-- Druhý zápis nemá žádný účinek ve světě: server o něm hráči neřekne nic než nová čekání, tlačítka proto jen bliknou.
+- Druhý zápis bez páté hodnosti nemá žádný účinek ve světě: server o něm hráči neřekne nic než nová čekání, tlačítka proto jen bliknou.
+- Tvor omráčený Oporou nese v rámu i kolem sebe vzhled Opory (štít), ne hvězdičky: je to tak od R3 a s P6 se to schválně nezměnilo.

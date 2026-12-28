@@ -8,6 +8,7 @@ import type { ChatController } from '../../chat/chat-controller';
 import type { Translate } from '../../i18n/translator';
 import { el } from '../dom';
 import { bindMenuKeys, type OverlayHandle, type OverlayHost } from '../overlay';
+import { blockQuestionOf, playerMenuRows } from './player-menu-rows';
 
 export interface ChatContextMenuOptions {
   t: Translate;
@@ -90,24 +91,47 @@ export function openChatContextMenu(options: ChatContextMenuOptions): OverlayHan
     muteMinutes !== null,
     options.silent,
   );
-  const items = entries.map((entry) => {
+  const itemOf = (text: string, run: () => void, isGm = false, asks?: () => boolean) => {
     const item = el(
       'button',
       {
-        className: `chat-menu__item${entry.startsWith('gm_') ? ' chat-menu__item--gm' : ''}`,
+        className: `chat-menu__item${isGm ? ' chat-menu__item--gm' : ''}`,
         attrs: { type: 'button' },
       },
-      el('span', {
-        text: t(ENTRY_KEYS[entry], entry === 'gm_mute' ? { minutes: muteMinutes ?? 0 } : undefined),
-      }),
+      el('span', { text }),
     );
     item.addEventListener('click', () => {
+      if (asks?.()) return;
       // Close first (focus goes back), then act (the whisper focuses the chat input).
       handle?.close();
-      perform(entry);
+      run();
     });
     return item;
-  });
+  };
+  const rows = playerMenuRows(name).map(({ label, run }) => itemOf(label, run));
+  // A finger that slips off „Sejít se“ must not land on „Blokovat“.
+  rows.at(-1)?.classList.add('chat-menu__item--apart');
+  /** D1: whoever blocks a friend leaves the bond, so that is said first, in the same place. */
+  const askBlock = (): boolean => {
+    const question = blockQuestionOf(name);
+    if (question === null) return false;
+    const stay = itemOf(t('ui.party.block_cancel'), () => undefined);
+    items = [stay, itemOf(t('ui.party.block_confirm'), () => perform('block'))];
+    list.replaceChildren(el('p', { className: 'chat-menu__question', text: question }), ...items);
+    stay.focus();
+    return true;
+  };
+  let items = [
+    ...rows,
+    ...entries.map((entry) =>
+      itemOf(
+        t(ENTRY_KEYS[entry], entry === 'gm_mute' ? { minutes: muteMinutes ?? 0 } : undefined),
+        () => perform(entry),
+        entry.startsWith('gm_'),
+        entry === 'block' ? askBlock : undefined,
+      ),
+    ),
+  ];
   const list = el('div', { className: 'chat-menu__list' }, ...items);
   const unbindKeys = bindMenuKeys(list, () => items);
   const content = el(

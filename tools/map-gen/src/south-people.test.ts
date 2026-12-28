@@ -69,7 +69,7 @@ describe('people and quest objects of the coast', () => {
 
   it('everybody and everything of the older milestones still stands on open ground', () => {
     const people = content.zones[ZONE_ID]!.npcs.filter(({ z }) => z < COAST_Z);
-    expect(people).toHaveLength(35); // 24, Kramářka Salomena (M4.17), five of the watch and three who walk (M6.5), two of chapter 7 (R2.2)
+    expect(people).toHaveLength(36); // 24, Kramářka Salomena (M4.17), five of the watch and three who walk (M6.5), two of chapter 7 (R2.2), Toník (D2)
     expect(people.filter((person) => !open(person)).map(({ npc }) => npc)).toEqual([]);
     const points = content.quests!.objects.flatMap(({ id, points: list }) =>
       list.filter(({ z }) => z < COAST_Z).map((point) => ({ id, ...point })),

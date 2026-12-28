@@ -14,7 +14,7 @@ mezi zónami (M6.3).
 ## Závislosti
 
 - `dependsOn`: `['spatial', 'presence', 'movement', 'vitals', 'combat', 'rest', 'skills',
-'discovery']` – `Position`, `InZone`, `navGridFor`, `isWalkable`, `isInsideZone` (spatial),
+'discovery', 'party']` – `Position`, `InZone`, `navGridFor`, `isWalkable`, `isInsideZone` (spatial),
   `Player` (presence), `stopMoving`, `stopSteering`, `teleport` (movement), `Dead`, `Health`,
   `isInCombat` (vitals), `stopAutoAttack` (combat), `isSitting` (rest), `cancelCast` (skills),
   `discoveriesOf`, `hasDiscoveredWaystone` (discovery). Poslouchá i události `effects.applied`
@@ -48,6 +48,7 @@ mezi zónami (M6.3).
 | --------------- | ---------------- | ----------------------------------------- | ---------------------------------- |
 | `travel.start`  | `{ to }`         | `waystone_travel {to, seq?}` (1/s, M6.2)  | viz níže                           |
 | `travel.portal` | `{ portalId }`   | `portal_use {portalId, seq?}` (1/s, R2.4) | viz níže                           |
+| `travel.meet`   | `{ member }`     | `party_meet {member}` (1/s, D1b)          | viz níže                           |
 | `travel.cancel` | `{ entity }`     | jen server (actor `null`)                 | `forbidden`, `invalid_payload`     |
 | `travel.jump`   | `{ entity, to }` | jen server (actor `null`), M4.17          | `TRAVEL_JUMP_ERRORS`, viz níže     |
 
@@ -66,6 +67,10 @@ now, endsMs: now + waystone_channel_s × 1000}` (vlastní zastavení tedy sesíl
 `dead` → `sitting` → `busy` → `in_combat` → `not_at_portal` (dál než `use_radius_m`) → `locked` (`isPortalOpen`; bot serveru vždy). Trvá `channel_s`, skončí přesně na `arrive`
 (`teleport` s důvodem `jump`) a žádné nabíjení nezačne ani nečte. `TravelChannel`, `travel.started`, `travel.ended` i `travelStateOf` nesou `portal: true` a v `to` id portálu.
 Funguje i bez `balance.world`.
+
+`travel.meet` (D1b „Sejít se“, `meet.ts`, [D1 §4.5](../milestones/D1.md)): totéž sesílání odkudkoli, trvá `balance.party.meet.channel_s` a skončí na kruhu u **vlastního známého** kamene nejbližšího místu, kde kamarád stojí na začátku. Odmítnutí jdou jen přes
+`party.rejected` v pořadí `invalid` → `unavailable` → `no_member` → `away` → `dead` → `sitting` → `busy` → `in_combat` → `near` (do `meet.near_m`) → `cooldown {seconds}` → `no_closer` (žádný známý kámen, nebo by byl od kamaráda dál než postava sama). Přeruší ho totéž co kámen a pak nestojí nic.
+Má vlastní hodiny `cooldown_s` podle postavy (nový vstup je nezruší); nabíjení kamenů nečte ani nenastavuje. `TravelChannel`, `travel.started`, `travel.ended` i `travelStateOf` nesou `meet: true`, `from` i `to` je ten kámen.
 
 `travel.cancel` (převzetí postavy, začátek combat-logout lingeru, drain údržby): ukončí běžící
 sesílání s důvodem `cancelled`, bez sesílání nic nedělá (ok).

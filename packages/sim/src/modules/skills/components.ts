@@ -74,5 +74,7 @@ export interface SkillMemory {
     readonly target: EntityId;
     readonly atMs: Readonly<Record<string, number>>;
   } | null;
+  /** P6 (`held_readies`): what the shield of the last press of this skill has taken from the own body; gone once it was enough. */
+  readonly held?: { readonly skillId: string; readonly points: number } | undefined;
 }
 export const SkillMemory = defineComponent<SkillMemory>('skills.memory');

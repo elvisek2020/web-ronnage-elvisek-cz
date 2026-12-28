@@ -16,6 +16,7 @@ import type { PersonNow } from '../../npc/npc-guide';
 import type { QuestHuntView, QuestTarget } from '../../quests/contracts';
 import type { EventPlace } from '../nav/event-places';
 import type { FindPlace } from '../nav/find-draw';
+import type { FriendPlace } from '../nav/friend-draw';
 import type { PortalPlace } from '../nav/portal-draw';
 import type { QuestPlace, TrackedQuest } from '../nav/quest-map';
 import type { FogGrid } from '../nav/fog';
@@ -184,6 +185,8 @@ export interface WorldAtlas {
   setPortals(places: readonly PortalPlace[]): void;
   /** P1: today's find of the ebb, null = none. */
   setFind(place: FindPlace | null): void;
+  /** D1: the own bond with names; the legend shows it from then on. */
+  setFriends(friends: readonly FriendPlace[], targetId: number | null): void;
   /** M6.1 „Ukázat na mapě“: the view goes to this place and marks it until the map closes. */
   focusPlace(target: QuestTarget): void;
   /** Centres the view on the own marker (zoomed in). */

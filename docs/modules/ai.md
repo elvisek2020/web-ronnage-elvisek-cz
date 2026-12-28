@@ -230,7 +230,7 @@ Jde-li domů, protože nepřítel **padl** a nikdo další tu není, vyléčený
 a útočníci invaze. Pochod (M5.1) se nemění. Nová elita s `rank: normal` musí `leash_reset` dostat.
 
 **Vyhnutí se slabšímu střelci** (`shouldEvade`, `startEvade`): obyčejný tvor, který je aspoň o
-`chase.evade_level_gap` (3) úrovně výš než jeho nepřítel a `chase.evade_after_s` (4 s) ho sám
+`chase.evade_level_gap` (3) úrovně výš než jeho nepřítel (D1: než jeho tělo, `bodyLevelOf`) a `chase.evade_after_s` (4 s) ho sám
 neudeřil, se při konci boje zachová jako silný: vyléčí se naplno a do návratu domů (`Brain.evading`)
 ignoruje zásahy, provokace i oslabení. Konec boje je tu buď `combat.auto_attack_stopped`
 s `unreachable: true` (k nepříteli nevede cesta do `max_chase_path_m`), nebo vodítko. `Brain.struckAtMs` je

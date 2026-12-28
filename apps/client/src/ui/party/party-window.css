@@ -1,0 +1,181 @@
+/*
+ * D1 (docs/modules/client-party.md): the window „Družina“, left of the minimap column like the character window; the own figure stays in sight beside it.
+ * Parts and tokens: ui/ledger/ledger.css.
+ */
+.rl-frame.party-window {
+  top: 6px;
+  right: 208px;
+  bottom: 6px;
+  left: auto;
+  width: min(100cqw - 216px, 440px);
+  max-height: 600px;
+  margin: auto 0 0;
+  row-gap: 0;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+@container rl-room (max-width: 1000px) {
+  .rl-frame.party-window {
+    right: 6px;
+    bottom: 4px;
+    width: min(100cqw - 12px, 440px);
+  }
+}
+
+.rl-frame.party-window.is-full {
+  max-height: 340px;
+}
+
+.party-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 0 0 0.6em 1.6em;
+}
+
+.party-paper > .rl-paper__body {
+  padding: 1.4em 1em 0.9em 1.3em;
+}
+
+.party-window__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.7em;
+  min-height: 0;
+  color: var(--rl-ink);
+}
+
+.party-window__body > :not(.party-people) {
+  flex: none;
+}
+
+.party-window :is(ol, ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.party-window__words,
+.party-asked p,
+.party-leave p {
+  margin: 0;
+}
+
+.party-asked__answers,
+.party-leave {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6em;
+  align-items: center;
+  margin-top: 0.5em;
+}
+
+.party-leave > p {
+  flex: 1 0 100%;
+}
+
+.party-list-head {
+  display: flex;
+  gap: 1em;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 0.5em;
+  border-top: 2px dotted var(--rl-ink-line);
+}
+
+.party-list-head > h3 {
+  margin: 0;
+  font: 600 1.05em / 1.2 var(--rl-head);
+}
+
+.party-window .party-people {
+  flex: 1 1 0;
+  min-height: 6em;
+  padding-right: 0.4em;
+  overscroll-behavior: contain;
+}
+
+.party-people__empty {
+  padding: 0.8em 0;
+  color: var(--rl-ink-2);
+}
+
+.party-row {
+  display: flex;
+  gap: 0.7em;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 0.2em 0.5em 0.2em 0.2em;
+  border: 0;
+  border-bottom: 1px solid var(--rl-ink-line);
+  background: none;
+  color: var(--rl-ink);
+  font: inherit;
+  text-align: left;
+}
+
+.party-row--friend {
+  padding-left: 0.6em;
+  border-left: 5px solid var(--seat);
+}
+
+.party-row > .class-emblem {
+  width: 34px;
+  height: 34px;
+  border-width: 1.5px;
+}
+
+.party-row .class-emblem__icon {
+  width: 18px;
+  height: 18px;
+}
+
+.party-row__who {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.party-row__who > * {
+  display: block;
+  overflow: hidden;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.party-row small,
+.party-row__words {
+  color: var(--rl-ink-2);
+  font-size: var(--fs-s);
+}
+
+.party-row__invite {
+  padding: 0.35em 0.9em;
+  border: 1.5px solid var(--rl-ink-2);
+  border-radius: 4px;
+  font-weight: 700;
+}
+
+.party-row--person {
+  cursor: pointer;
+  appearance: none;
+  touch-action: pan-y;
+}
+
+.party-row--person[aria-disabled='true'] {
+  cursor: default;
+}
+
+html:not(.is-touch) .party-row--person:not([aria-disabled='true']):hover,
+.party-row--person:not([aria-disabled='true']):active {
+  background: rgb(74 55 28 / 14%);
+}
+
+.party-row--person:focus-visible {
+  outline: 2px solid var(--rl-ink);
+  outline-offset: -2px;
+}

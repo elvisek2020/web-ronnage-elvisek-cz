@@ -1,9 +1,13 @@
 # R3 (docs/milestones/R3.md, ADR 0093): the two answers to „Až se setmí, co uděláš?“ of every class. A branch adds nothing to the bar, it
 # changes old buttons: `place` = the skill of the class, one of its first eight, `form` = what it is with this rank. The first
 # button comes with the answer, the others for skill points (`sp`), the same for all four branches.
+# P6 (docs/milestones/P6.md): `deeper` = the ranks IV, V and VI. Each adds one `rule` to the button of rank I, II and III and changes no number of it.
 level: 20
 # The trial (R3.2): where one answers, and what another answer costs. Without this line nobody is asked and only staff may lend itself a branch.
 question: { quest: quest.two_shadows, candle: item.candle_of_second_thoughts }
+# P6, the switch: how many ranks a player can learn. Nobody hears of the ones above it, only staff may lend them to itself. 3 = the deeper ones sleep,
+# 6 = all are open (4 and 5: one after the other). A changed number needs a new build of both images.
+open_ranks: 3
 classes:
   class.warden:
     stay:
@@ -14,6 +18,26 @@ classes:
         - { place: skill.iron_skin, form: skill.brace }
         - { place: skill.battle_cry, form: skill.come_here, sp: 25000 }
         - { place: skill.sweep, form: skill.give_back, sp: 50000 }
+      deeper:
+        - form: skill.brace
+          level: 21
+          sp: 30000
+          name_key: branch.wall.rank_4.name
+          desc_key: branch.wall.rank_4.desc
+          # 80 and even 110 let her carry one more creature than before: her best hour (four at once) was up to 23 % better. With 120 it is within a tenth.
+          rule: { kind: held_readies, from: 120, skills: [skill.give_back] }
+        - form: skill.come_here
+          level: 22
+          sp: 45000
+          name_key: branch.wall.rank_5.name
+          desc_key: branch.wall.rank_5.desc
+          rule: { kind: turned_pulled, stop_m: 1.5, speed_mps: 14 }
+        - form: skill.give_back
+          level: 23
+          sp: 60000
+          name_key: branch.wall.rank_6.name
+          desc_key: branch.wall.rank_6.desc
+          rule: { kind: returned_staggers, from: 40, stagger_s: 1.5 }
     go:
       id: branch.edge
       name_key: branch.edge.name
@@ -22,6 +46,25 @@ classes:
         - { place: skill.iron_skin, form: skill.open_wound }
         - { place: skill.shield_knock, form: skill.thrown_shield, sp: 25000 }
         - { place: skill.hamstring, form: skill.all_in, sp: 50000 }
+      deeper:
+        - form: skill.open_wound
+          level: 21
+          sp: 30000
+          name_key: branch.edge.rank_4.name
+          desc_key: branch.edge.rank_4.desc
+          rule: { kind: fallen_passes, within_m: 8, most: 2 }
+        - form: skill.thrown_shield
+          level: 22
+          sp: 45000
+          name_key: branch.edge.rank_5.name
+          desc_key: branch.edge.rank_5.desc
+          rule: { kind: comes_back, within_m: 8, share: 0.5 }
+        - form: skill.all_in
+          level: 23
+          sp: 60000
+          name_key: branch.edge.rank_6.name
+          desc_key: branch.edge.rank_6.desc
+          rule: { kind: fallen_renews, most_s: 16 }
   class.rune_mage:
     stay:
       id: branch.lantern
@@ -31,6 +74,25 @@ classes:
         - { place: skill.snare_rune, form: skill.light_circle }
         - { place: skill.ward_rune, form: skill.ward_all, sp: 25000 }
         - { place: skill.rune_shield, form: skill.lend_light, sp: 50000 }
+      deeper:
+        - form: skill.light_circle
+          level: 21
+          sp: 30000
+          name_key: branch.lantern.rank_4.name
+          desc_key: branch.lantern.rank_4.desc
+          rule: { kind: stays_lit, within_m: 30 }
+        - form: skill.ward_all
+          level: 22
+          sp: 45000
+          name_key: branch.lantern.rank_5.name
+          desc_key: branch.lantern.rank_5.desc
+          rule: { kind: swallows_first }
+        - form: skill.lend_light
+          level: 23
+          sp: 60000
+          name_key: branch.lantern.rank_6.name
+          desc_key: branch.lantern.rank_6.desc
+          rule: { kind: broken_staggers, stagger_s: 1.5 }
     go:
       id: branch.lightning
       name_key: branch.lightning.name
@@ -39,3 +101,22 @@ classes:
         - { place: skill.rune_burst, form: skill.lightning }
         - { place: skill.snare_rune, form: skill.write_again, sp: 25000 }
         - { place: skill.ward_rune, form: skill.all_in, sp: 50000 }
+      deeper:
+        - form: skill.lightning
+          level: 21
+          sp: 30000
+          name_key: branch.lightning.rank_4.name
+          desc_key: branch.lightning.rank_4.desc
+          rule: { kind: full_jumps, jump: { range_m: 8, shares: [0.4, 0.4] } }
+        - form: skill.write_again
+          level: 22
+          sp: 45000
+          name_key: branch.lightning.rank_5.name
+          desc_key: branch.lightning.rank_5.desc
+          rule: { kind: next_cast_at_once, within_s: 8 }
+        - form: skill.all_in
+          level: 23
+          sp: 60000
+          name_key: branch.lightning.rank_6.name
+          desc_key: branch.lightning.rank_6.desc
+          rule: { kind: one_rune_is_enough }

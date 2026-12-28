@@ -193,6 +193,9 @@ export function castProjectionOf(cast: CastState | null): { casting: string; cas
 
 // --- effects ----------------------------------------------------------------------------------
 
+/** D2: whoever put an `untold` one on tells of it himself, or everybody who looks at the creature would learn of it. */
+const isTold = ({ untold }: ActiveEffect): boolean => untold !== true;
+
 /**
  * Change detection of an entity's effects: sorted `key:expiresAtMs:appliedAtMs` (a refresh changes
  * the times, an expiry removes the key, a cleanse may take only the root off). Remaining times are not part of it: the
@@ -200,6 +203,7 @@ export function castProjectionOf(cast: CastState | null): { casting: string; cas
  */
 export function effectsDigest(effects: readonly ActiveEffect[]): string {
   return effects
+    .filter(isTold)
     .map(({ key, expiresAtMs, appliedAtMs, root }) =>
       [key, expiresAtMs, appliedAtMs, ...(root ? ['root'] : [])].join(':'),
     )
@@ -232,7 +236,7 @@ export function effectsMessageOf(
 ): EffectsMessage {
   const message: EffectsMessage = {
     entity,
-    list: effects.map((effect) => effectViewOf(effect, nowMs)),
+    list: effects.filter(isTold).map((effect) => effectViewOf(effect, nowMs)),
   };
   if (moveFactor !== undefined) message.moveFactor = moveFactor;
   return message;

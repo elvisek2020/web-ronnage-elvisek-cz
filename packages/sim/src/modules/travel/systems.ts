@@ -2,6 +2,7 @@ import type { Portal } from '@ronnage/content-schema';
 import type { EntityId, SimContext, SystemDef } from '../../core';
 import { teleport } from '../movement';
 import { TravelChannel, TravelCooldown } from './components';
+import { startMeetCooldown } from './meet';
 import { interruptChannel, landingAt, tripOf, zoneOf } from './helpers';
 
 /** R2.4: the end of a channel at a portal: right where it leads, without a cooldown. */
@@ -49,7 +50,22 @@ function complete(ctx: SimContext): void {
     world.remove(entity, TravelChannel);
     const spot = teleport(ctx, entity, landing.x, landing.z, 'travel');
     if (!spot) {
-      bus.emit('travel.ended', { entity, to: channel.to, reason: 'cancelled', cooldownUntilMs: 0 });
+      bus.emit('travel.ended', {
+        entity,
+        ...tripOf(channel),
+        reason: 'cancelled',
+        cooldownUntilMs: 0,
+      });
+      continue;
+    }
+    if (channel.meet) {
+      startMeetCooldown(ctx, entity);
+      bus.emit('travel.ended', {
+        entity,
+        ...tripOf(channel),
+        reason: 'arrived',
+        cooldownUntilMs: 0,
+      });
       continue;
     }
     const cooldownUntilMs = now + Math.round(rules.waystone_cooldown_s * 1000);
@@ -66,7 +82,8 @@ function complete(ctx: SimContext): void {
  * channel, call `movement.teleport(ctx, entity, x, z, 'travel')`, set `TravelCooldown`, emit
  * `travel.ended {reason: 'arrived'}`. When no ring cell is free the stone centre is used
  * (`teleport` snaps); if even that fails, or the stone / `balance.world` vanished, the channel ends
- * `cancelled` without cooldown. R2.4: a channel at a portal ends at its `arrive` (reason `jump`), without a ring and a cooldown.
+ * `cancelled` without cooldown. R2.4: a channel at a portal ends at its `arrive` (reason `jump`), without a ring and a cooldown. D1b: one to a friend
+ * ends like a trip, but starts only the clock of its own.
  */
 export const channelSystem: SystemDef = {
   id: 'travel.channel',

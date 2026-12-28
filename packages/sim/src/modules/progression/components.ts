@@ -19,6 +19,16 @@ export interface Experience {
 export const Experience = defineComponent<Experience>('progression.experience');
 
 /**
+ * D1 („Srovnat krok“): on a player in step only. The body has the numbers of this level instead of the own one; `Level` never changes. Owned by `progression`.
+ */
+export interface Body {
+  /** Character it is in step with; the level is that one's real level, also while he is away. */
+  friend: string;
+  level: number;
+}
+export const Body = defineComponent<Body>('progression.body');
+
+/**
  * Character sheet (M4): class attributes and the derived stats at the current level, recomputed
  * on spawn and level-up. Read by the server for the `stats` message. Owned by `progression`.
  */

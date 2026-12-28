@@ -39,6 +39,7 @@ import { EVENT_CHAIN_KEYS } from '../event-banner-model';
 import { drawEventArea } from '../nav/event-draw';
 import { metresToEvent, type EventPlace } from '../nav/event-places';
 import { FIND_COLOR, type FindPlace } from '../nav/find-draw';
+import type { FriendPlace } from '../nav/friend-draw';
 import { drawBoatMark, PORTAL_COLOR, type PortalPlace } from '../nav/portal-draw';
 import { drawQuestArea } from '../nav/quest-draw';
 import type { QuestPlace, TrackedQuest } from '../nav/quest-map';
@@ -98,6 +99,7 @@ import {
   WAYSTONE_UNKNOWN,
 } from './atlas-palette';
 import { AtlasCharacters } from './atlas-characters';
+import { drawFriends } from './atlas-friends';
 import { atlasPropOps, type AtlasPropOp } from './atlas-props';
 import {
   atlasNameScale,
@@ -812,6 +814,8 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   boatLegend.hidden = true;
   const findLegend = legendItem('find', t('ui.finds.marker')); // P1
   findLegend.hidden = true;
+  const friendLegend = legendItem('friend', t('ui.party.title')); // D1
+  friendLegend.hidden = true;
   const showQuestLegend = (shown: boolean) => {
     for (const item of questItems) item.hidden = !shown;
   };
@@ -859,6 +863,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       portalLegend,
       boatLegend,
       findLegend,
+      friendLegend,
       legendItem('respawn', t('ui.atlas.legend_respawn')),
       legendItem('self', t('ui.atlas.legend_you')),
       routeLegend,
@@ -1007,6 +1012,8 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   let events: readonly EventPlace[] = [];
   let portals: readonly PortalPlace[] = [];
   let find: FindPlace | null = null;
+  let friends: readonly FriendPlace[] = [];
+  let friendTarget: number | null = null;
   /** Places with a number; the other points of a quest are drawn small. */
   let leading: ReadonlySet<QuestPlace> = new Set();
   let questRows: { quest: TrackedQuest; node: HTMLElement; goal: HTMLElement; far: HTMLElement }[] =
@@ -1837,6 +1844,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       taken: own ? [{ x: own.sx, y: own.sy, hw: SELF_NAME_PX, hh: SELF_NAME_PX }] : [],
       avoid: placeBoxes,
     });
+    drawFriends(ctx, friends, (x, z) => worldToScreen(view, vp, x, z), vp, friendTarget);
     for (const { questId, number, sx, sy } of numbers()) {
       const strong = lit() === questId;
       const radius = strong ? NUMBER_PX + 2 : NUMBER_PX;
@@ -2621,6 +2629,13 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     setFind(next) {
       find = next;
       findLegend.hidden = next === null;
+      if (open) requestRender();
+    },
+    setFriends(next, targetId) {
+      if (next.length === 0 && friends.length === 0) return;
+      friends = next;
+      friendTarget = targetId;
+      friendLegend.hidden = next.length === 0;
       if (open) requestRender();
     },
     focusPlace(target) {

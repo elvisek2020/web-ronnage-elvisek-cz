@@ -302,5 +302,7 @@ export const EffectsVisualsSchema = z.strictObject({
   families: z.record(z.enum(SKILL_VFX), FxSkillSchema),
   skills: z.record(SkillId, FxSkillSchema).default({}),
   moments: z.record(z.enum(FX_MOMENTS), Id),
+  /** D2: what the companion throws, on its way and where it lands; absent = it is not seen. */
+  pebble: z.strictObject({ fly: Id, hit: Id }).optional(),
 });
 export type EffectsVisuals = z.output<typeof EffectsVisualsSchema>;

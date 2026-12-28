@@ -35,6 +35,7 @@ import { Group, type Scene } from 'three';
 import type { MobSnapshot } from '../net';
 import type { Translate } from '../i18n/translator';
 import { bakedItemCatalog } from '../inventory/item-catalog';
+import { conLevel } from '../party/own-body';
 import { bakedSkillCatalog, skillOf } from '../skills/catalog';
 import { safeColor } from '../util/color';
 import type { TabCandidate } from '../util/tab-target';
@@ -178,6 +179,8 @@ export class MobFigures {
   /** M4.5: own level and the difficulty bands (null = neutral `even` for everyone). */
   private viewerLevel = 1;
   private conBands: ConBandRules | null = null;
+  /** D1: the level the colours were written for (`conLevel`). */
+  private conShown = 1;
   /** M6.1: templates the tracked quests want. */
   private wanted: ReadonlySet<string> = new Set();
   private wantedInS = 0;
@@ -261,6 +264,7 @@ export class MobFigures {
   setViewerLevel(level: number, bands: ConBandRules | null): void {
     if (level === this.viewerLevel && bands === this.conBands) return;
     this.viewerLevel = level;
+    this.conShown = conLevel(level);
     this.conBands = bands;
     for (const figure of this.figures.values()) this.writeCon(figure);
   }
@@ -410,6 +414,7 @@ export class MobFigures {
   *tabCandidates(
     selfId: number | null,
     inView: (x: number, y: number, z: number) => boolean,
+    hunted: ReadonlySet<number>,
   ): Iterable<TabCandidate> {
     for (const [id, f] of this.figures) {
       yield {
@@ -418,6 +423,7 @@ export class MobFigures {
         z: f.z,
         dead: f.last.dead,
         attacksMe: selfId !== null && f.last.targetId === selfId,
+        hunted: hunted.has(id),
         visible: inView(f.x, f.y + (f.creature.height * f.scale) / 2, f.z),
       };
     }
@@ -473,6 +479,10 @@ export class MobFigures {
     focus: { x: number; z: number } | null,
   ): void {
     const turn = smoothingFactor(dtS, TURN_RATE);
+    if (conLevel(this.viewerLevel) !== this.conShown) {
+      this.conShown = conLevel(this.viewerLevel);
+      for (const figure of this.figures.values()) this.writeCon(figure);
+    }
     this.wantedInS -= dtS;
     if (focus && this.wantedInS <= 0) {
       this.wantedInS = WANTED_INTERVAL_S;
@@ -682,7 +692,7 @@ export class MobFigures {
 
   private writeCon(figure: MobFigure): void {
     const band = this.conBands
-      ? conBand(this.viewerLevel, figure.last.level, this.conBands)
+      ? conBand(conLevel(this.viewerLevel), figure.last.level, this.conBands)
       : 'even';
     for (const id of CON_BANDS) {
       figure.nameplate.classList.toggle(`nameplate--con-${id}`, id === band);

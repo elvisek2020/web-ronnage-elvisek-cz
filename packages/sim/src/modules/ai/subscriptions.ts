@@ -1,6 +1,6 @@
 import type { EntityId, EventBus, SimContext } from '../../core';
 import { mayMeet } from '../aoi';
-import { isStaggered } from '../effects';
+import { isStopped } from '../effects';
 import { InZone, Position } from '../spatial';
 import { attackAfterCast, castingOf } from '../skills';
 import { isSameBand, Mob, mobTemplateOf } from '../spawn';
@@ -104,7 +104,7 @@ export function subscribeAi(bus: EventBus, ctx: SimContext): void {
     const brain = world.require(entity, Brain);
     if (brain.state !== 'idle' && brain.state !== 'engaged') return;
     // R2.1: nobody runs away from his own cast or staggered; the next think after it looks again.
-    if (castingOf(world, entity) || isStaggered(world, entity)) return;
+    if (castingOf(world, entity) || isStopped(world, entity)) return;
     if (!shouldScare(ctx, entity, brain, template)) return;
     writeBrain(ctx, entity, startScare(ctx, entity, brain, template, attacker ?? brain.enemy));
   });

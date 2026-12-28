@@ -3,12 +3,14 @@
  * what the server said; `WorldView` and the feature `effects` tell it. The stage draws, the numbers live in the YAML.
  */
 import type { EffectsVisuals, FxMoment, FxNamedMoment } from '@ronnage/content-schema';
-import type { CombatEventMessage, EffectsMessage } from '@ronnage/protocol';
+import type { EffectsMessage } from '@ronnage/protocol';
+import type { SignedBlow, SignedEffect } from '../../answers/rule-signs';
 import type { Color } from 'three';
 import { type Scene } from 'three';
 import type { RenderQuality } from '../render-quality';
 import { FxStage, type Body, type BodyOf } from './fx-stage';
 import { Looks, type SkillPart } from './looks';
+import { setPebbleThrow } from './pebble';
 
 /** An effect younger than this has just begun: the list comes again whenever anything in it changes (ms). */
 const FRESH_MS = 700;
@@ -28,14 +30,20 @@ const MAX_LEVELS = 8;
 const TOOK_M = 4.5;
 /** It rises into the hand, it is not shot there. */
 const PICKUP_S = 0.3;
+/** D2: a pebble is slow enough to be seen on its way. */
+const PEBBLE_S = 0.3;
 /** An arrival is played this long after it at the latest: the veil goes first (ms). */
 const ARRIVE_WAIT_MS = 6_000;
 
 const keyOfCast = (id: number) => `cast:${id}`;
 const keyOfRoot = (id: number) => `root:${id}`;
 const keyOfAura = (id: number, skillId: string) => `aura:${id}:${skillId}`;
+const keyOfLight = (id: number) => `lit:${id}`;
 const TRAVEL_KEY = 'travel';
 const STONE_KEY = 'travel:stone';
+
+/** The look of whoever staggers (content/visuals/effects.yaml), for a stagger that is not the work of its skill alone (P6). */
+export const DAZED = 'dazed';
 
 /** Whether the effect began just now (and is not only told again). Pure. */
 export function justBegan({ remainingMs, totalMs }: { remainingMs: number; totalMs: number }) {
@@ -72,11 +80,13 @@ const skillOfMoment = (moment: FxMoment): string | null =>
 
 /** A blow of the combat message on its way through `swing` and `impact`. */
 interface Blow {
-  readonly event: CombatEventMessage;
+  readonly event: SignedBlow;
   /** When the picture of it reaches the victim (s after now). */
   arrivesS: number;
   swung: boolean;
   landed: boolean;
+  /** R2.2: it came from the one struck before. */
+  hopped?: true;
 }
 
 export class ActionEffects {
@@ -85,6 +95,8 @@ export class ActionEffects {
   private readonly now: () => number;
   private blows: Blow[] = [];
   private readonly auras = new Map<number, Set<string>>();
+  /** P6: who is lit wherever he goes, until when, and whether the list of his effects says so itself. */
+  private readonly lit = new Map<number, { untilMs: number; readonly told: boolean }>();
   private readonly gained = new Map<string, number>();
   private readonly deaths: { x: number; z: number; atMs: number }[] = [];
   /** Level-ups that wait for the celebration before them, and their time. */
@@ -93,7 +105,7 @@ export class ActionEffects {
   private arrival: { moment: 'arrive' | 'revive'; entityId: number; untilMs: number } | null = null;
 
   constructor(
-    scene: Scene,
+    private readonly scene: Scene,
     visuals: EffectsVisuals,
     private readonly world: ActionWorld,
     { calm = false, now = () => performance.now() }: ActionEffectsOptions = {},
@@ -101,6 +113,7 @@ export class ActionEffects {
     this.looks = new Looks(visuals);
     this.stage = new FxStage(scene, this.looks, world.heightAt, calm);
     this.now = now;
+    setPebbleThrow(scene, (from, entityId) => this.pebble(from, entityId));
   }
 
   setQuality(quality: RenderQuality): void {
@@ -110,9 +123,15 @@ export class ActionEffects {
   // --- blows ------------------------------------------------------------------------------------
 
   /** `combat_events`, before `swing` and `impact` are told of the same blows. */
-  strikes(events: readonly CombatEventMessage[]): void {
+  strikes(events: readonly SignedBlow[]): void {
     this.blows = events.map((event) => ({ event, arrivesS: 0, swung: false, landed: false }));
     for (const event of events) {
+      if (event.skill !== undefined) this.sign(event, event.skill);
+      if (event.breaks !== undefined) {
+        const { contact_s: delayS } = this.looks.visuals.flight;
+        const look = this.looks.own(event.breaks, 'land');
+        this.at(event.dst, (body) => this.stage.play(look, body, this.now(), { delayS }));
+      }
       if (event.periodic === true && event.skill !== undefined) {
         this.at(event.dst, (body) =>
           this.stage.play(this.skill(event.skill!, 'tick'), body, this.now(), {
@@ -132,6 +151,28 @@ export class ActionEffects {
         this.moment('absorbed', event.dst, swung ? contact_s : 0);
       }
     }
+  }
+
+  /** P6: what a rule behind a button did, beside the look of the blow itself. */
+  private sign({ dst, litMs = 0, passedFrom }: SignedBlow, skill: string): void {
+    const nowMs = this.now();
+    // The wound went on from the fallen one.
+    if (passedFrom)
+      this.at(dst, (body) => {
+        const from = this.thing(passedFrom.x, passedFrom.z);
+        this.stage.fly(this.looks.own(skill, 'hop'), from, body, nowMs);
+      });
+    if (litMs > 0 && this.lit.get(dst)?.told !== true) this.light(dst, skill, litMs, false);
+  }
+
+  /** P6: a small ring of light goes along under somebody. */
+  private light(entityId: number, skill: string, forMs: number, told: boolean): void {
+    this.last(keyOfLight(entityId), this.looks.own(skill, 'tick'), entityId);
+    this.lit.set(entityId, { untilMs: this.now() + forMs, told });
+  }
+
+  private unlight(entityId: number): void {
+    if (this.lit.delete(entityId)) this.stage.end(keyOfLight(entityId), this.now());
   }
 
   /**
@@ -210,7 +251,10 @@ export class ActionEffects {
       entityId: dst,
       delayS: blow?.arrivesS ?? 0,
     };
-    this.stage.play(this.skill(skillId, heals ? 'heal' : 'hit', vfx), to, nowMs, options);
+    // P6: behind the first one a smaller look, where the skill has one.
+    const small = blow?.hopped ? this.looks.own(skillId, 'tick') : null;
+    const look = small ?? this.skill(skillId, heals ? 'heal' : 'hit', vfx);
+    this.stage.play(look, to, nowMs, options);
     if (blow?.event.crit && !heals) this.stage.play(this.looks.moment('crit'), to, nowMs, options);
   }
 
@@ -239,7 +283,11 @@ export class ActionEffects {
     const via = before && this.world.bodyOf(before.event.dst);
     if (hop && before && via) {
       const { arrivesS: delayS } = before;
+      blow.hopped = true;
       blow.arrivesS = this.stage.fly(hop, via, to, nowMs, { entityId: src, delayS, leastS });
+      // P6: what was thrown by hand comes back into it.
+      if (swing.at(-1) === blow && this.world.familyOf(skill) === 'physical')
+        this.stage.fly(hop, to, from, nowMs, { entityId: src, delayS: blow.arrivesS, leastS });
       return;
     }
     const fly = this.skill(skill, 'fly');
@@ -301,16 +349,21 @@ export class ActionEffects {
   }
 
   /** `effects` of the own character or the target: what is new shines up, what lasts keeps a quiet sign. */
-  effects({ entity, list }: EffectsMessage): void {
+  effects({ entity, list }: Pick<EffectsMessage, 'entity'> & { list: readonly SignedEffect[] }) {
     const nowMs = this.now();
     const before = this.auras.get(entity);
     const now = new Set<string>();
+    const light = list.find((effect) => effect.lit && effect.remainingMs > 0);
+    if (light) this.light(entity, light.skillId, light.remainingMs, true);
+    else if (this.lit.get(entity)?.told) this.unlight(entity);
     for (const effect of list) {
-      const { skillId, remainingMs } = effect;
+      if (effect.lit) continue;
+      const { dazed, skillId, remainingMs } = effect;
       const key = keyOfAura(entity, skillId);
       // A wound or a chain came with the blow that made it: that was its picture.
       const own =
-        effect.kind === 'buff' || effect.kind === 'hot' || this.looks.beginsAlone(skillId);
+        !dazed &&
+        (effect.kind === 'buff' || effect.kind === 'hot' || this.looks.beginsAlone(skillId));
       if (own && justBegan(effect) && nowMs - (this.gained.get(key) ?? -Infinity) > FRESH_MS) {
         this.gained.set(key, nowMs);
         this.at(entity, (body) =>
@@ -320,7 +373,7 @@ export class ActionEffects {
           }),
         );
       }
-      const aura = this.skill(skillId, 'aura');
+      const aura = dazed ? this.looks.get(DAZED) : this.skill(skillId, 'aura');
       if (!aura || remainingMs <= 0 || now.size >= MAX_AURAS) continue;
       now.add(skillId);
       // The same one again changes nothing; one that nobody could see yet begins now.
@@ -333,6 +386,20 @@ export class ActionEffects {
     else this.auras.delete(entity);
     // Only the last moments matter; the map never grows with the visit.
     for (const [key, atMs] of this.gained) if (nowMs - atMs > FRESH_MS) this.gained.delete(key);
+  }
+
+  /** D2: a pebble of the companion, who is no entity. */
+  private pebble(from: Body, entityId: number): void {
+    const { pebble } = this.looks.visuals;
+    const to = this.world.bodyOf(entityId);
+    if (!pebble || !to) return;
+    const nowMs = this.now();
+    const delayS = this.stage.fly(this.looks.get(pebble.fly), from, to, nowMs, {
+      leastS: PEBBLE_S,
+    });
+    const heading = Math.atan2(to.x - from.x, to.z - from.z);
+    const lands = { heading, struck: true, delayS };
+    this.stage.play(this.looks.get(pebble.hit), to, nowMs, lands);
   }
 
   // --- moments ------------------------------------------------------------------------------------
@@ -437,6 +504,7 @@ export class ActionEffects {
       this.arrival = null;
       if (nowMs < untilMs) this.moment(moment, entityId);
     }
+    for (const [entityId, { untilMs }] of this.lit) if (untilMs <= nowMs) this.unlight(entityId);
     this.stage.update(nowMs, this.world.bodyOf);
   }
 
@@ -445,6 +513,7 @@ export class ActionEffects {
     const nowMs = this.now();
     this.stage.end(keyOfCast(entityId), nowMs);
     this.stage.end(keyOfRoot(entityId), nowMs);
+    this.unlight(entityId);
     for (const skillId of this.auras.get(entityId) ?? []) {
       this.stage.end(keyOfAura(entityId, skillId), nowMs);
     }
@@ -455,6 +524,7 @@ export class ActionEffects {
     this.stage.clear();
     this.blows = [];
     this.auras.clear();
+    this.lit.clear();
     this.gained.clear();
     this.deaths.length = 0;
     this.levels.length = 0;
@@ -463,6 +533,7 @@ export class ActionEffects {
   }
 
   dispose(): void {
+    setPebbleThrow(this.scene, null);
     this.clear();
     this.stage.dispose();
   }

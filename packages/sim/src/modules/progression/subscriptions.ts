@@ -1,19 +1,75 @@
-import { clampLevel, derivePlayerStats, killReward, xpRequired } from '@ronnage/shared';
-import type { EventBus, SimContext } from '../../core';
+import {
+  activeParty,
+  clampLevel,
+  derivePlayerStats,
+  groupReward,
+  killReward,
+  xpRequired,
+} from '@ronnage/shared';
+import type { EntityId, EventBus, SimContext, SimEvents } from '../../core';
+import { stepsWith, withAHand } from '../party';
+import { Player } from '../presence';
 import { gearBonusOfEntity } from '../vitals';
-import { grantXp, xpFactorOf } from './api';
+import { bodyLevelOf, grantXp, xpFactorOf } from './api';
 import { Experience, Level, StatSheet } from './components';
 import { subscribeFighters } from './fighters';
+import { subscribeStep } from './step';
+
+/**
+ * D1 (docs/milestones/D1.md §4.4): what everybody with a hand in the kill of a member gets, null = the rules of today (nobody else had one). Counted for all of them before
+ * anybody gets anything: a new level of one must not change the part of the next.
+ */
+function groupShares(
+  ctx: SimContext,
+  {
+    entity: mob,
+    killer,
+    xp,
+    sp,
+  }: Pick<SimEvents['spawn.mob_killed'], 'entity' | 'xp' | 'sp'> & {
+    killer: EntityId;
+  },
+  mobLevel: number,
+): { entity: EntityId; xp: number; sp: number }[] | null {
+  const { world, content } = ctx;
+  const rules = activeParty(content.balance)?.reward;
+  const characterId = world.get(killer, Player)?.characterId;
+  if (!rules || characterId === undefined) return null;
+  const hands = withAHand(ctx, mob, characterId).map((entity) => ({
+    entity,
+    characterId: world.get(entity, Player)?.characterId,
+    level: world.get(entity, Level)?.level ?? 1,
+    body: bodyLevelOf(world, entity),
+  }));
+  const shares = hands.flatMap(({ entity, level, body }) => {
+    const friend = stepsWith(world, entity);
+    const reward = groupReward({
+      base: { xp, sp },
+      mobLevel,
+      own: {
+        ...{ level, body },
+        stepsWithAHand: friend !== null && hands.some((one) => one.characterId === friend),
+      },
+      bodies: hands.filter((one) => one.entity !== entity).map((one) => one.body),
+      rules,
+      levelDiff: content.balance.progression.level_diff_xp,
+      xpFactor: xpFactorOf(world),
+    });
+    return reward ? [{ entity, ...reward }] : [];
+  });
+  return shares.length > 0 ? shares : null;
+}
 
 /**
  * M4.md §5.3: `presence.player_entered` → Level/Experience/StatSheet from `progress` (clamped);
  * `spawn.mob_killed` → `grantXp` to the killer (player with Level) with `killReward` (M5.1: times
- * the XP boost `xpFactorOf`);
+ * the XP boost `xpFactorOf`), D1: or to everybody of his bond with a hand in it (`groupReward`);
  * `vitals.died` of a player → death XP penalty (`death_xp_penalty_pct`, 0 in M4).
  */
 export function subscribeProgression(bus: EventBus, ctx: SimContext): void {
   const { world, content } = ctx;
   subscribeFighters(bus, ctx); // P3
+  subscribeStep(bus, ctx); // D1
 
   // `vitals` (an earlier module) already derived Health/Mana/CombatStats from the same level.
   bus.on('presence.player_entered', ({ entity, classId, progress }) => {
@@ -42,6 +98,11 @@ export function subscribeProgression(bus: EventBus, ctx: SimContext): void {
     const mobLevel = Object.hasOwn(content.mobs, templateId)
       ? (content.mobs[templateId]?.level ?? 1)
       : 1;
+    const shares = groupShares(ctx, { entity, killer, xp, sp }, mobLevel);
+    if (shares) {
+      for (const one of shares) grantXp(ctx, one.entity, one.xp, one.sp, entity);
+      return;
+    }
     const reward = killReward(
       { xp, sp },
       level.level,

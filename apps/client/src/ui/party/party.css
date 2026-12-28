@@ -1,0 +1,703 @@
+/*
+ * D1 „Družina“ in the HUD of the world (docs/modules/client-party.md): the way to the window, the frames of the friends with their menu and line, the card
+ * of the invited one. Nothing of it is on the page while the bond sleeps; for who is alone there is only `.party-entry`.
+ */
+
+/* --- the way to the window ---------------------------------------------------------------------- */
+.hud__toprow > .party-entry {
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--hud-line);
+  color: var(--hud-fg);
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+/* It never pushes anything: where the row would reach into the compass (under 900 local px) it stands one line lower, beside the status box. With the
+   box off a card may stand there, so the words „Herní nabídka“ make room as they do for staff. */
+.screen--world {
+  --party-under: clamp(0px, calc((900px - var(--hud-width, 100vw)) * 1000), 1px);
+}
+
+.screen--world:not([data-status-box='off'], :has(.super-switches:not([hidden])))
+  .hud__toprow
+  > .party-entry {
+  margin: calc(var(--party-under) * 40) 0 calc(var(--party-under) * -40)
+    calc(var(--party-under) * -40);
+}
+
+.screen--world[data-status-box='off']:has(.party-entry) {
+  --menu-wide: clamp(0px, calc((var(--hud-width, 100vw) - 900px) * 1000), 1px);
+}
+
+/* Staff: the switches stay last and count with the entry (admin/super-switches.css). */
+.hud__toprow:has(> .party-entry) > .super-switches {
+  order: 1;
+}
+
+.screen--world:has(.party-entry):has(.super-switches:not([hidden])) {
+  --row-short: calc(
+    12px + var(--window-buttons, 0px) + 44px + 6px + 2 * (var(--switch) + 6px) + var(--switches-w)
+  );
+}
+
+.party-entry > .icon {
+  width: 20px;
+  height: 20px;
+  pointer-events: none;
+}
+
+.party-entry[data-state='together'] {
+  border-color: rgb(217 180 90 / 60%);
+  color: var(--hud-accent);
+}
+
+.party-entry[aria-pressed='true'],
+.party-entry.is-down {
+  border-color: #ffe9ad;
+  color: #ffe9ad;
+}
+
+.party-entry[data-state='waits'] {
+  border-color: var(--hud-accent);
+  background: #4a3a17;
+  color: #ffe9ad;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .party-entry[data-state='waits'] {
+    animation: party-waits 1.4s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes party-waits {
+  to {
+    box-shadow: 0 0 12px 3px rgb(217 180 90 / 75%);
+  }
+}
+
+html:not(.is-touch) .party-entry:hover {
+  border-color: var(--hud-accent);
+}
+
+.party-entry:focus-visible {
+  outline: 2px solid var(--hud-accent);
+  outline-offset: 2px;
+}
+
+html.is-touch .hud__toprow > .party-entry {
+  width: var(--tap);
+  height: var(--tap);
+}
+
+html.is-touch
+  .screen--world:not([data-status-box='off'], :has(.super-switches:not([hidden])))
+  .hud__toprow
+  > .party-entry {
+  margin: calc(var(--party-under) * 50) 0 calc(var(--party-under) * -50)
+    calc(var(--party-under) * -50);
+}
+
+html.is-touch .party-entry > .icon {
+  width: 24px;
+  height: 24px;
+}
+
+/* --- frames --------------------------------------------------------------------------------------
+ * Size of one, their column and what a low page gives up for them: friends/friend-column.css. */
+.party-frames {
+  position: relative;
+  pointer-events: none;
+}
+
+.party-frames__list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.party-frame__body {
+  display: grid;
+  flex: 1 1 0;
+  grid-template: auto auto / auto minmax(0, 1fr);
+  gap: 1px 8px;
+  align-content: center;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 0 6px;
+  border: 0;
+  background: none;
+  color: var(--hud-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  appearance: none;
+  touch-action: manipulation;
+}
+
+.party-frame__body > * {
+  pointer-events: none;
+}
+
+.party-frame__class {
+  position: relative;
+  grid-row: 1 / 3;
+}
+
+.party-frame .class-emblem {
+  width: 34px;
+  height: 34px;
+  border-width: 1.5px;
+}
+
+.party-frame .class-emblem__icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* One sign on the edge of the emblem; it needs a ground of its own over every class colour. */
+.party-frame__sign:not(:empty) {
+  position: absolute;
+  right: -5px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border: 1px solid #0c0e10;
+  border-radius: 50%;
+  background: #f0e9d9;
+  color: #1c1810;
+}
+
+.party-frame__sign > .icon {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.25;
+}
+
+.party-frame[data-sign='fights'] .party-frame__sign,
+.party-frame[data-sign='fell'] .party-frame__sign,
+.party-frame[data-sign='lost'] .party-frame__sign {
+  background: #b5322c;
+  color: #fff;
+}
+
+.party-frame__head {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.party-frame__name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--seat);
+  font-size: 14px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 80%);
+  white-space: nowrap;
+}
+
+.party-frame__level {
+  flex: none;
+  color: var(--hud-fg);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.party-frame__state {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  height: 17px;
+}
+
+.party-frame__bars {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.party-frame__hp,
+.party-frame__mp {
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #0b0c0f;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 70%);
+}
+
+.party-frame__mp {
+  height: 4px;
+}
+
+.party-frame__hp > i,
+.party-frame__mp > i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(180deg, #d2574c, #9c2c26);
+  transform: scaleX(var(--share, 0));
+  transform-origin: left;
+  transition: transform 0.25s;
+}
+
+.party-frame__mp > i {
+  background: linear-gradient(180deg, #55b0c4, #26728a);
+}
+
+.party-frame__words {
+  display: none;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: #e4dcc9;
+  font-size: 12px;
+  line-height: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.party-frame.has-words .party-frame__words {
+  display: block;
+}
+
+.party-frame.has-words .party-frame__bars {
+  display: none;
+}
+
+.party-frame.is-called .party-frame__words {
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.party-frame__way {
+  display: flex;
+  flex: none;
+  gap: 3px;
+  align-items: center;
+  color: var(--seat);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.party-frame__way[hidden] {
+  display: none;
+}
+
+.party-frame__arrow {
+  width: 10px;
+  height: 13px;
+  background: currentcolor;
+  clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%);
+  transform: rotate(var(--turn, 0deg));
+}
+
+.party-frame__menu {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--hud-muted);
+  cursor: pointer;
+  appearance: none;
+  touch-action: manipulation;
+}
+
+.party-frame__menu > .icon {
+  width: 20px;
+  height: 20px;
+  stroke-width: 3;
+  pointer-events: none;
+}
+
+html:not(.is-touch) .party-frame__body:hover,
+html:not(.is-touch) .party-frame__menu:hover,
+.party-frame__menu[aria-expanded='true'] {
+  background: rgb(217 180 90 / 16%);
+  color: var(--hud-fg);
+}
+
+.party-frame__body.is-down,
+.party-frame__menu:active {
+  background: rgb(217 180 90 / 40%);
+}
+
+.party-frame :is(button):focus-visible {
+  outline: 2px solid var(--hud-accent);
+  outline-offset: -3px;
+}
+
+/* Little health: the red edge of the own gauge. */
+.party-frame.is-low {
+  border-color: #e0443c;
+  border-left-color: var(--seat);
+  box-shadow: inset 0 0 10px rgb(224 68 60 / 65%);
+}
+
+.party-frame.is-gone,
+.party-frame[data-sign='lost'] {
+  background: rgb(30 32 35 / 86%);
+}
+
+.party-frame:is(.is-gone, [data-sign='lost']) :is(.class-emblem, .party-frame__name) {
+  opacity: 0.55;
+}
+
+/* In step with him: his level is the own one now. */
+.party-frame.is-in-step {
+  box-shadow: 0 0 0 2px var(--hud-accent);
+}
+
+/* --- the line beside them ------------------------------------------------------------------------ */
+.party-note {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 8px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--tap, 32px);
+  gap: 0 4px;
+  align-items: center;
+  box-sizing: border-box;
+  width: 290px;
+  padding: 0 0 0 10px;
+  border-left: 3px solid var(--hud-accent);
+  border-radius: var(--hud-radius);
+  background: var(--panel-bg);
+  color: var(--hud-fg);
+  pointer-events: auto;
+}
+
+.party-note[hidden] {
+  display: none;
+}
+
+/* Beside a target nobody reads it, and on a small page it would reach under its frame. */
+.screen--world:has(.hud__target:not([hidden])) .party-note {
+  display: none;
+}
+
+.party-note__text {
+  margin: 0;
+  padding: 6px 0;
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+.party-note__step ~ .party-note__text {
+  grid-column: 1 / 3;
+  padding: 0 10px 8px 0;
+  color: #d8d0be;
+}
+
+.party-note__close {
+  display: grid;
+  place-items: center;
+  align-self: start;
+  width: var(--tap, 32px);
+  height: var(--tap, 32px);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--hud-muted);
+  cursor: pointer;
+}
+
+.party-note__close > .icon {
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+}
+
+/* --- the buttons of the menu, the line and the card ------------------------------------------------ */
+.party-menu button,
+.party-note__step,
+.party-card button {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid rgb(217 180 90 / 40%);
+  border-radius: 6px;
+  background: #23262b;
+  color: var(--hud-fg);
+  font: inherit;
+  cursor: pointer;
+  appearance: none;
+  touch-action: manipulation;
+}
+
+.party-note > .party-note__step {
+  min-height: var(--tap, 32px);
+  margin: 6px 0;
+}
+
+.party-note > .party-note__step,
+.party-card .party-card__yes {
+  border-color: #f1d68e;
+  background: linear-gradient(180deg, #a27a31, #6d4f1c);
+  color: #fff8e4;
+  font-weight: 700;
+}
+
+html:not(.is-touch) :is(.party-menu button, .party-note__step, .party-card button):hover {
+  border-color: #ffe9ad;
+}
+
+:is(.party-menu button, .party-note__step, .party-card button).is-down {
+  border-color: #ffe9ad;
+  filter: brightness(1.35);
+}
+
+:is(.party-menu button, .party-note button, .party-card button):focus-visible {
+  outline: 2px solid var(--hud-accent);
+  outline-offset: 1px;
+}
+
+.party-menu button[aria-disabled='true'] {
+  border-color: var(--hud-line);
+  color: var(--hud-muted);
+  cursor: default;
+}
+
+/* --- menu of a frame ------------------------------------------------------------------------------ */
+.party-menu {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: calc(100% + 8px);
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  align-content: start;
+  box-sizing: border-box;
+  width: 300px;
+  /* From the top of the left column to the lower edge of the page. */
+  max-height: calc(
+    var(--hud-height, 100vh) - var(--topleft-bottom, 194px) + var(--friends-fold, 0px) - 8px
+  );
+  padding: 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid rgb(217 180 90 / 45%);
+  border-radius: 8px;
+  background: rgb(16 20 24 / 96%);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 60%);
+  pointer-events: auto;
+}
+
+.party-menu[hidden] {
+  display: none;
+}
+
+.party-menu > * {
+  grid-column: 1 / 7;
+}
+
+.party-menu__title {
+  margin: 0;
+  color: var(--hud-muted);
+  font-size: 12px;
+}
+
+.party-menu__title--name {
+  overflow: hidden;
+  color: var(--hud-accent);
+  font-size: 15px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.party-menu__item {
+  min-height: max(34px, var(--tap, 0px));
+  text-align: left;
+}
+
+.party-menu__note {
+  margin: -2px 0 2px;
+  color: #d8d0be;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.party-menu__calls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.party-menu__calls > .party-menu__title {
+  grid-column: 1 / 4;
+}
+
+.party-menu .party-menu__call {
+  min-height: max(36px, var(--tap, 0px));
+  padding: 0 2px;
+  font-size: 13px;
+  text-align: center;
+}
+
+.party-menu__item--leave,
+.party-menu__item--remove {
+  color: #f5a095;
+}
+
+/* Both in one row: on an iPad 11" a longer menu would lie over the own health. */
+.party-menu > .party-menu__item--remove,
+.party-menu > .party-menu__item--remove + .party-menu__item--leave {
+  grid-column: span 3;
+  padding: 0 6px;
+  text-align: center;
+}
+
+/* A low page (iPad mini): it ends above the own health there, too. What the step means, the line beside the frames says. */
+@media (max-height: 660px) {
+  .party-menu {
+    grid-auto-flow: dense;
+  }
+
+  .party-menu__note {
+    display: none;
+  }
+
+  .party-menu:has(.party-menu__item--help):has([class*='party-menu__item--step'])
+    > :is(.party-menu__item--help, [class*='party-menu__item--step']),
+  .party-menu:has(.party-menu__item--meet):has(.party-menu__item--whisper)
+    > :is(.party-menu__item--meet, .party-menu__item--whisper) {
+    grid-column: span 3;
+    padding: 0 6px;
+    text-align: center;
+  }
+}
+
+/* --- the card of the invited one ------------------------------------------------------------------ */
+.party-card {
+  position: absolute;
+  z-index: 5;
+  /* Under the compass, the banners and the frame of the target. */
+  top: calc(
+    56px + var(--events-top, 0px) + var(--event-stack-h, 0px) + var(--party-card-under, 0px)
+  );
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  width: min(400px, calc(var(--hud-width, 100vw) - 24px));
+  padding: 12px 12px 14px;
+  overflow: hidden;
+  transform: translateX(-50%);
+  border: 1px solid rgb(217 180 90 / 60%);
+  border-radius: 8px;
+  background: rgb(16 20 24 / 95%);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 60%);
+  color: var(--hud-fg);
+  pointer-events: auto;
+}
+
+.party-card[hidden] {
+  display: none;
+}
+
+.screen--world:has(.hud__target:not([hidden])) {
+  --party-card-under: 132px;
+}
+
+.party-card__who {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.party-card__text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.party-card__text > small {
+  display: block;
+  color: var(--hud-muted);
+  font-size: 13px;
+}
+
+.party-card__answers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.party-card__answers > button {
+  min-height: 48px;
+  font-size: 15px;
+}
+
+.party-card__time {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 4px;
+  background: rgb(0 0 0 / 50%);
+}
+
+.party-card__time > i {
+  display: block;
+  height: 100%;
+  background: var(--hud-accent);
+  transform: scaleX(var(--share, 1));
+  transform-origin: left;
+  animation: party-time var(--left, 60s) linear forwards;
+}
+
+@keyframes party-time {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .party-card {
+    animation: party-card-in 0.2s ease-out;
+  }
+}
+
+@keyframes party-card-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* --- own level in step, behind the level of the status box ------------------------------------------ */
+.party-own-step {
+  flex: none;
+  color: var(--hud-accent);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* --- his name in the world -------------------------------------------------------------------------- */
+.nameplate--friend {
+  border-bottom: 2px solid var(--seat);
+  color: var(--seat);
+}

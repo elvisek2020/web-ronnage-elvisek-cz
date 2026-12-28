@@ -6,6 +6,7 @@ import { branchesModule } from './branches';
 import { bucklesModule } from './buckles';
 import { chestModule } from './chest';
 import { combatModule } from './combat';
+import { companionsModule } from './companions';
 import { discoveryModule } from './discovery';
 import { effectsModule } from './effects';
 import { encountersModule } from './encounters';
@@ -19,6 +20,7 @@ import { lootModule } from './loot';
 import { marksModule } from './marks';
 import { movementModule } from './movement';
 import { npcModule } from './npc';
+import { partyModule } from './party';
 import { presenceModule } from './presence';
 import { progressionModule } from './progression';
 import { questsModule } from './quests';
@@ -86,4 +88,8 @@ export const GAME_MODULES: readonly GameModule[] = [
   answersModule,
   // V3 (ADR 0097): buckles tempered by a smith; resolves right after npc (ties by id).
   bucklesModule,
+  // D1 (ADR 0099): who goes with whom; resolves right before spawn (ties by id), below everybody who will ask it.
+  partyModule,
+  // D2 (ADR 0100): somebody who goes with whoever is alone; needs quests (right after answers by id), nobody needs it.
+  companionsModule,
 ];

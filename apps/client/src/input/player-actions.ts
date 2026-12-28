@@ -11,6 +11,8 @@ export interface PlayerActions {
   /** `Tab`: whoever attacks me first. Selects only. */
   readonly nextTarget: () => void;
   readonly clearTarget: () => void;
+  /** Somebody in sight, like a click on him (D1: the frame of a friend). */
+  readonly select: (id: number) => void;
   /** Stands still: a walk, a long route and the auto-attack end. */
   readonly stop: () => void;
   /** `F`: an own drop, a thing, a person. */
@@ -27,6 +29,7 @@ export interface PlayerActions {
 export interface ActionSource {
   attack(): void;
   tabTarget(): void;
+  selectTarget(id: number): void;
   clearTarget(): void;
   stopMoving(): void;
   pickupOrTalk(): void;
@@ -41,6 +44,7 @@ export const createPlayerActions = (
   attack: () => app.attack(),
   nextTarget: () => app.tabTarget(),
   clearTarget: () => app.clearTarget(),
+  select: (id) => app.selectTarget(id),
   stop: () => app.stopMoving(),
   takeOrTalk: () => app.pickupOrTalk(),
   toggleSit: () => app.toggleSit(),

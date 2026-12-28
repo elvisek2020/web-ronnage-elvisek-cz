@@ -18,7 +18,8 @@ import {
   type HotbarEntry,
 } from '@ronnage/protocol';
 import { keyOfPlace, pageOfPlace } from '../skills/bar-pages';
-import { buttonOf, classSkillIds, type FormOf } from '../skills/catalog';
+import { buttonOf, classSkillIds, type DeeperOf, type FormOf } from '../skills/catalog';
+import { ruleLines, ruleSentence, type RuleWords } from '../skills/rule-text';
 import { skillStatsLines, skillTooltipLines, type SkillTextTranslate } from '../skills/skill-text';
 import type { AttackStyle } from './action-bar';
 import { draughtItemId, type ItemBarContext } from './hotbar-item-slot';
@@ -52,6 +53,8 @@ export interface SkillBookSkillRow {
   nameKey: string;
   icon: SkillIcon;
   levelRequired: number;
+  /** P6: what its button can do on top with the own answer, null = nothing. */
+  rule: RuleWords | null;
   /** Not learned yet: dimmed, "Dostupné od úrovně N". */
   locked: boolean;
   /** 1-based bar slots holding this skill. */
@@ -74,6 +77,8 @@ export interface SkillBookState {
   hotbar: readonly (HotbarEntry | null)[];
   /** R3: what a button is with the own answer. */
   formOf?: FormOf;
+  /** P6: the rule behind a changed button. */
+  deeperOf?: DeeperOf;
   /** M4.18: display texts of the keys of attack and sit, null = unbound. */
   keys?: Readonly<Record<HotbarAction, string | null>>;
   /** M4.18: bag and item catalog for the pictures of the draughts. */
@@ -118,6 +123,7 @@ export function skillBookModel(state: SkillBookState): SkillBookModel {
       nameKey: entry.nameKey,
       icon: entry.icon,
       levelRequired: entry.levelRequired,
+      rule: (entry.id !== skillId && state.deeperOf?.(entry.id)) || null,
       locked: !learned,
       slots: slotsOf(state.hotbar, 'skill', skillId),
     });
@@ -144,6 +150,8 @@ export interface SkillCardText {
   meta: string[];
   /** The description (the card clamps it to two lines). */
   desc: string;
+  /** P6: name and sentence of the rule behind the button, null = none. */
+  rule: string | null;
   /** "Na liště: 3, 7", null when the skill is on no slot. */
   slots: string | null;
   /** Full tooltip: name, level, numbers, description, effect lines, slots (new lines). */
@@ -162,7 +170,8 @@ export function slotsText(slots: readonly number[], t: SkillTextTranslate): stri
 
 export function skillCardText(
   entry: SkillCatalogEntry,
-  row: Pick<SkillBookSkillRow, 'locked' | 'levelRequired' | 'slots'>,
+  row: Pick<SkillBookSkillRow, 'locked' | 'levelRequired' | 'slots'> &
+    Partial<Pick<SkillBookSkillRow, 'rule'>>,
   t: SkillTextTranslate,
 ): SkillCardText {
   const level = row.locked
@@ -170,11 +179,12 @@ export function skillCardText(
     : t('ui.skills.level_required', { level: row.levelRequired });
   const slots = slotsText(row.slots, t);
   const [name = '', , ...details] = skillTooltipLines(entry, t);
-  const tooltip = [name, level, ...details];
+  const tooltip = [name, level, ...details, ...ruleLines(row.rule, t)];
   if (slots) tooltip.push(slots);
   return {
     meta: [level, ...skillStatsLines(entry, t)],
     desc: t(entry.descKey),
+    rule: row.rule ? ruleSentence(row.rule, t) : null,
     slots,
     tooltip: tooltip.join('\n'),
   };

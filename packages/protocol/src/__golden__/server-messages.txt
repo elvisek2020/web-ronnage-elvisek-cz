@@ -15,6 +15,11 @@ chest_open
 chest_rejected
 combat_events
 combat_rejected
+companion_body
+companion_brought
+companion_pebble
+companion_rejected
+companion_state
 cooldowns
 died
 discoveries
@@ -56,6 +61,12 @@ move_rejected
 npc_closed
 npc_dialogue
 npc_rejected
+party_called
+party_invited
+party_list
+party_loot
+party_rejected
+party_state
 path
 progress
 quest_completed

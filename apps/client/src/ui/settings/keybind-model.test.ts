@@ -81,7 +81,7 @@ describe('controls and interface updates (M4.5)', () => {
 
 describe('keybindModel', () => {
   it('lists every action and fixed control once, by section', () => {
-    const model = keybindModel(defaultBindings());
+    const model = keybindModel(defaultBindings(), 'instant', true);
     expect(model.map((section) => section.titleKey)).toEqual([
       'ui.controls.section_movement',
       'ui.controls.section_combat',
@@ -99,6 +99,20 @@ describe('keybindModel', () => {
       'KeyR',
       null,
     ]);
+  });
+});
+
+describe('D1: „Družina“ asleep', () => {
+  it('its action is not listed, and its key is free for another one', () => {
+    const listed = (awake: boolean) =>
+      keybindModel(defaultBindings(), 'instant', awake)
+        .flatMap(({ actions }) => actions)
+        .some(({ action }) => action === 'party');
+    expect([listed(false), listed(true)]).toEqual([false, true]);
+    // Tests have no baked rules: asleep. No question about an action nobody can see.
+    const result = captureKey(startCapture({ action: 'map', slot: 0 }), 'KeyP', defaultBindings());
+    expect(result.state).toEqual(IDLE);
+    expect(result.bindings?.map).toEqual(['KeyP', null]);
   });
 });
 

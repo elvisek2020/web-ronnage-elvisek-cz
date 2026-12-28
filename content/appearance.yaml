@@ -35,9 +35,13 @@ options:
     - id: short
       name_key: appearance.hair.short
       parts_by_body: { sturdy: [asset.hair_short_sturdy], slender: [asset.hair_short_slender] }
-    - { id: parted, name_key: appearance.hair.parted, parts: [asset.hair_parted] }
+    # Made for the head of the man: on the woman the back of the head shows through it.
+    - id: parted
+      name_key: appearance.hair.parted
+      parts: [asset.hair_parted]
+      bodies: [sturdy]
     - { id: long, name_key: appearance.hair.long, parts: [asset.hair_long] }
-    - { id: buns, name_key: appearance.hair.buns, parts: [asset.hair_buns] }
+    - { id: buns, name_key: appearance.hair.buns, parts: [asset.hair_buns], bodies: [slender] }
 
   # Multiplied into the (desaturated) hair texture of hair, beard and eyebrows.
   hair_color:

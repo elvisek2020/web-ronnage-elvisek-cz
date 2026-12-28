@@ -14,6 +14,7 @@ import { effectsModule } from '../modules/effects';
 import { eventsModule } from '../modules/events';
 import { inventoryModule } from '../modules/inventory';
 import { movementModule } from '../modules/movement';
+import { partyModule } from '../modules/party';
 import { presenceModule } from '../modules/presence';
 import { progressionModule } from '../modules/progression';
 import { gmModule } from '../modules/gm';
@@ -37,6 +38,7 @@ export const EVENTS_MODULES: readonly GameModule[] = [
   spawnModule,
   effectsModule,
   progressionModule,
+  partyModule, // D1: progression asks it
   branchesModule,
   skillsModule,
   gmModule,

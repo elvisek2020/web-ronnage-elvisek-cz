@@ -11,6 +11,8 @@ export interface TabCandidate {
   dead: boolean;
   /** Its auto-attack target is the own character (`MobState.targetId`). */
   attacksMe: boolean;
+  /** D1: a friend of the own bond in sight has it for a target: together they strike the same one. */
+  hunted?: boolean;
   /**
    * It is in the picture and no HUD window covers its body (centre of the body inside the canvas, in
    * front of the camera, outside every `OccluderRect`).
@@ -59,13 +61,13 @@ export interface TabView {
 }
 
 /**
- * All candidates in the order Tab takes them: visible attackers, visible others, then (only when nothing
- * is visible) attackers and others out of the picture. Inside a group: distance × (1 + side), ties by id.
+ * All candidates in the order Tab takes them: visible attackers, those a friend is after, visible others, then (only when nothing
+ * is visible) the same three out of the picture. Inside a group: distance × (1 + side), ties by id.
  * Dead ones and those beyond `TAB_RANGE_M` are left out.
  */
 export function tabOrder(candidates: Iterable<TabCandidate>, view: TabView): number[] {
   const near: { id: number; group: number; score: number }[] = [];
-  for (const { id, x, z, dead, attacksMe, visible } of candidates) {
+  for (const { id, x, z, dead, attacksMe, hunted, visible } of candidates) {
     const dx = x - view.self.x;
     const dz = z - view.self.z;
     const distance = Math.hypot(dx, dz);
@@ -73,13 +75,13 @@ export function tabOrder(candidates: Iterable<TabCandidate>, view: TabView): num
     const cos = distance > 0 ? (dx * view.forward.x + dz * view.forward.z) / distance : 1;
     near.push({
       id,
-      group: (visible ? 0 : 2) + (attacksMe ? 0 : 1),
+      group: (visible ? 0 : 3) + (attacksMe ? 0 : hunted ? 1 : 2),
       score: distance * (1 + TAB_SIDE_FACTOR * (1 - cos)),
     });
   }
-  const seen = near.some(({ group }) => group < 2);
+  const seen = near.some(({ group }) => group < 3);
   return near
-    .filter(({ group }) => !seen || group < 2)
+    .filter(({ group }) => !seen || group < 3)
     .sort((a, b) => a.group - b.group || a.score - b.score || a.id - b.id)
     .map(({ id }) => id);
 }

@@ -9,6 +9,10 @@ import { BUCKLE_CLIENT_MESSAGE_RATE_LIMITS, BUCKLE_CLIENT_MESSAGE_SCHEMAS } from
 import { BlockSchema, CHAT_LIMITS, ChatSchema, GmCommandSchema, ReportPlayerSchema } from './chat';
 import { CHEST_CLIENT_MESSAGE_RATE_LIMITS, CHEST_CLIENT_MESSAGE_SCHEMAS } from './chest';
 import {
+  COMPANION_CLIENT_MESSAGE_RATE_LIMITS,
+  COMPANION_CLIENT_MESSAGE_SCHEMAS,
+} from './companions';
+import {
   ENCOUNTER_CLIENT_MESSAGE_RATE_LIMITS,
   ENCOUNTER_CLIENT_MESSAGE_SCHEMAS,
 } from './encounters';
@@ -18,6 +22,7 @@ import {
 } from './inventory';
 import { LOOK_CLIENT_MESSAGE_RATE_LIMITS, LOOK_CLIENT_MESSAGE_SCHEMAS } from './look';
 import { NPC_CLIENT_MESSAGE_RATE_LIMITS, NPC_CLIENT_MESSAGE_SCHEMAS } from './npc';
+import { PARTY_CLIENT_MESSAGE_RATE_LIMITS, PARTY_CLIENT_MESSAGE_SCHEMAS } from './party';
 import { PORTAL_CLIENT_MESSAGE_RATE_LIMITS, PORTAL_CLIENT_MESSAGE_SCHEMAS } from './portals';
 import { QUEST_CLIENT_MESSAGE_RATE_LIMITS, QUEST_CLIENT_MESSAGE_SCHEMAS } from './quests';
 import { SIT_RATE_LIMIT, SitMessageSchema } from './rest';
@@ -163,6 +168,10 @@ export const CLIENT_MESSAGE_SCHEMAS = {
   ...BRANCH_CLIENT_MESSAGE_SCHEMAS,
   // --- V3 the seven buckles (buckles.ts; additive in v11) ---
   ...BUCKLE_CLIENT_MESSAGE_SCHEMAS,
+  // --- D1 the bond of three (party.ts; additive in v11) ---
+  ...PARTY_CLIENT_MESSAGE_SCHEMAS,
+  // --- D2 somebody who goes along (companions.ts; additive in v11) ---
+  ...COMPANION_CLIENT_MESSAGE_SCHEMAS,
 } as const;
 
 export type ClientMessageType = keyof typeof CLIENT_MESSAGE_SCHEMAS;
@@ -224,4 +233,8 @@ export const CLIENT_MESSAGE_RATE_LIMITS = {
   ...BRANCH_CLIENT_MESSAGE_RATE_LIMITS,
   /** V3 (buckles.ts). */
   ...BUCKLE_CLIENT_MESSAGE_RATE_LIMITS,
+  /** D1 (party.ts). */
+  ...PARTY_CLIENT_MESSAGE_RATE_LIMITS,
+  /** D2 (companions.ts). */
+  ...COMPANION_CLIENT_MESSAGE_RATE_LIMITS,
 } as const satisfies Record<ClientMessageType, number>;

@@ -26,7 +26,7 @@ import {
 } from '../hazards';
 import { Immobile } from '../movement';
 import { isBot, Player, Private } from '../presence';
-import { InZone, isWalkable, navGridFor, Position } from '../spatial';
+import { InZone, isWalkable, navGridFor, type Point2, Position } from '../spatial';
 import { Faction, Health, isAlive, isFoughtOver } from '../vitals';
 import { GroundMark } from './components';
 import type { MarkEnd, MarkLimit, MarkSide, MarkSpec } from './types';
@@ -173,9 +173,16 @@ export function isFairMark(
   });
 }
 
-/** R2.1: the marks of the other side that fill up around `entity`, ascending: whoever sees them stands in the drawn shape. */
-export function marksAround({ world }: Pick<SimContext, 'world'>, entity: EntityId): EntityId[] {
-  const { x, z } = world.require(entity, Position);
+/**
+ * R2.1: the marks of the other side that fill up around `entity`, ascending: whoever sees them stands in the drawn shape. D2: or around `at`, where somebody stands
+ * who goes along with it and has no side of his own.
+ */
+export function marksAround(
+  { world }: Pick<SimContext, 'world'>,
+  entity: EntityId,
+  at: Point2 = world.require(entity, Position),
+): EntityId[] {
+  const { x, z } = at;
   const zoneId = world.get(entity, InZone)?.zoneId;
   const side = sideOf(world, entity);
   return world.query(GroundMark, InZone).filter((mark) => {
@@ -185,6 +192,35 @@ export function marksAround({ world }: Pick<SimContext, 'world'>, entity: Entity
     const crusts = crustsUnder(world, laid.source, place);
     return strikesAt(place, crusts, x, z, 0) && mayMeet(world, entity, mark);
   });
+}
+
+/**
+ * D2: the shortest way for somebody at `at`, who goes along with `entity`, out of every mark that is drawn for it; null = none within `maxM`, or he stands in none.
+ * It ends `beyondM` behind the edge when that is as free. No blow hits him: this is only for the look of it.
+ */
+export function wayOutBeside(
+  ctx: Pick<SimContext, 'world'>,
+  entity: EntityId,
+  at: Point2,
+  options: { walkable: (at: Point2) => boolean; maxM: number; beyondM: number },
+): Point2 | null {
+  const { world } = ctx;
+  const { walkable, maxM, beyondM } = options;
+  const [first] = marksAround(ctx, entity, at);
+  // Out of a flood leads no way: it is as wide as the arena of a private fight.
+  if (first === undefined || world.require(first, GroundMark).shape.kind === 'flood') return null;
+  const free = (x: number, z: number) => marksAround(ctx, entity, { x, z }).length === 0;
+  const way = wayOut(placedOf(world, first), at, {
+    walkable: (x, z) => walkable({ x, z }),
+    ...{ maxM, graceM: 0, free },
+  });
+  if (!way) return null;
+  const metres = Math.hypot(way.x - at.x, way.z - at.z);
+  if (metres === 0) return null;
+  const share = (metres + beyondM) / metres;
+  const beyond = { x: at.x + (way.x - at.x) * share, z: at.z + (way.z - at.z) * share };
+  const { x, z } = walkable(beyond) && free(beyond.x, beyond.z) ? beyond : way;
+  return { x, z };
 }
 
 /** V1: the floods `entity` stands in the reach of, on a crust or not: those that are announced and those that glow, ascending. */
@@ -288,13 +324,23 @@ function chosenOf(
     .sort((a, b) => a - b);
 }
 
-/** R3: whom a light reaches, ascending: its owner when he stands in it, and the nearest of his people, bots of the server last. */
+/**
+ * R3: whom a light reaches, ascending: its owner when he stands in it, and the nearest of his people, bots of the server last. P6: with `litWithinM`
+ * also whoever it has reached before and who is no farther than that from its owner now; of people they go first.
+ */
 function friendsIn(
   { world }: SimContext,
-  { source, friends: most = 0 }: GroundMark,
+  { source, friends: most = 0, lit = [] }: GroundMark,
   place: PlacedMark,
   zoneId: string,
+  litWithinM: number | undefined,
 ): EntityId[] {
+  const owner = world.get(source, Position);
+  const isLit = (entity: EntityId): boolean => {
+    if (litWithinM === undefined || !owner || !lit.includes(entity)) return false;
+    const at = world.require(entity, Position);
+    return Math.hypot(at.x - owner.x, at.z - owner.z) <= litWithinM;
+  };
   const distance = (entity: EntityId) => {
     const at = world.require(entity, Position);
     return Math.hypot(at.x - place.x, at.z - place.z);
@@ -302,7 +348,7 @@ function friendsIn(
   const inside = world.query(Player, Position, InZone, Health).filter((entity) => {
     const { x, z } = world.require(entity, Position);
     return (
-      insideMark(place, x, z, 0) &&
+      (insideMark(place, x, z, 0) || isLit(entity)) &&
       isAlive(world, entity) &&
       world.require(entity, InZone).zoneId === zoneId &&
       mayMeet(world, source, entity)
@@ -312,11 +358,22 @@ function friendsIn(
     .filter((entity) => entity !== source)
     .sort(
       (a, b) =>
-        Number(isBot(world, a)) - Number(isBot(world, b)) || distance(a) - distance(b) || a - b,
+        Number(isBot(world, a)) - Number(isBot(world, b)) ||
+        Number(isLit(b)) - Number(isLit(a)) ||
+        distance(a) - distance(b) ||
+        a - b,
     )
     .slice(0, most);
   return [...(inside.includes(source) ? [source] : []), ...others].sort((a, b) => a - b);
 }
+
+/** P6: the list of a light after a strike that reached `hit`; nothing for every other mark and every light without the rule. */
+const litAfter = (
+  { lit = [] }: GroundMark,
+  hit: readonly EntityId[],
+  litWithinM: number | undefined,
+): Pick<GroundMark, 'lit'> =>
+  litWithinM === undefined ? {} : { lit: [...new Set([...lit, ...hit])].sort((a, b) => a - b) };
 
 function remove(ctx: SimContext, mark: EntityId, result: MarkEnd, hit: EntityId[]): void {
   const { source, skillId, glow } = ctx.world.require(mark, GroundMark);
@@ -332,9 +389,10 @@ export function cancelMark(ctx: SimContext, mark: EntityId): void {
 
 /**
  * The warning is over: whom the mark hits, ascending (`skills` deals the blow). Whoever could not act at some moment while it
- * was filling is spared. Lays the patch or the crust the mark leaves behind, and the glow of a flood.
+ * was filling is spared. Lays the patch or the crust the mark leaves behind, and the glow of a flood. `litWithinM` (P6, `stays_lit`): whom the light
+ * reaches now is reached by its later strikes too, so near its owner.
  */
-export function landMark(ctx: SimContext, mark: EntityId): EntityId[] {
+export function landMark(ctx: SimContext, mark: EntityId, litWithinM?: number): EntityId[] {
   const { world } = ctx;
   if (!world.exists(mark)) return [];
   const laid = world.require(mark, GroundMark);
@@ -353,9 +411,11 @@ export function landMark(ctx: SimContext, mark: EntityId): EntityId[] {
             (entity) => !isSpared(entity),
           ),
         )
-      : friendsIn(ctx, laid, place, zoneId);
+      : friendsIn(ctx, laid, place, zoneId, litWithinM);
   remove(ctx, mark, 'landed', hit);
-  if (again) layStrikes(ctx, zoneId, place, laid, again);
+  if (again) {
+    layStrikes(ctx, zoneId, place, { ...laid, ...litAfter(laid, hit, litWithinM) }, again);
+  }
   if (leaves) {
     addPatch(ctx, {
       ...place,
@@ -412,8 +472,10 @@ export function dueStrikes({ world, clock }: SimContext): EntityId[] {
   });
 }
 
-/** R2.2: one more strike: whom it hits, ascending: whoever stands inside now. After the last one the mark is gone. */
-export function strikeAgain(ctx: SimContext, mark: EntityId): EntityId[] {
+/**
+ * R2.2: one more strike: whom it hits, ascending: whoever stands inside now (P6: `litWithinM` as in `landMark`). After the last one the mark is gone.
+ */
+export function strikeAgain(ctx: SimContext, mark: EntityId, litWithinM?: number): EntityId[] {
   const { world } = ctx;
   const laid = world.get(mark, GroundMark);
   if (!laid?.pulses) return [];
@@ -423,12 +485,12 @@ export function strikeAgain(ctx: SimContext, mark: EntityId): EntityId[] {
   const hit =
     friends === undefined
       ? chosenOf(ctx, place, limit, insideOf(ctx, source, place, zoneId, side, graceOf(ctx, side)))
-      : friendsIn(ctx, laid, place, zoneId);
+      : friendsIn(ctx, laid, place, zoneId, litWithinM);
   const { left, everyMs, nextMs } = pulses;
   if (left <= 1) remove(ctx, mark, 'over', hit);
   else {
     const next = { left: left - 1, everyMs, nextMs: nextMs + everyMs };
-    world.add(mark, GroundMark, { ...laid, pulses: next });
+    world.add(mark, GroundMark, { ...laid, ...litAfter(laid, hit, litWithinM), pulses: next });
   }
   return hit;
 }

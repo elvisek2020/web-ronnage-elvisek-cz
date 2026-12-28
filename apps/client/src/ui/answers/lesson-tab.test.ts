@@ -1,6 +1,6 @@
 /** R3: the tab „Odpověď“ in the real window of the talk, over a fake document: its number, what the three buttons say, what is sent, the keys. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TEST_BRANCH_GUIDE } from '../../answers/answers-fixture';
+import { TEST_BRANCH_GUIDE, withDeeper } from '../../answers/answers-fixture';
 import { isAffordable, lessonOf } from '../../answers/learn';
 import type { LessonOutcome } from '../../answers/lesson-net';
 import type { TalkTabPart } from '../../npc/contracts';
@@ -30,10 +30,12 @@ afterEach(() => {
     delete (FakeElement.prototype as unknown as Record<string, unknown>)[name];
 });
 
-function setup({ rank = 1, points = 30_000, offered = true } = {}) {
-  const now = { rank, points, busy: false };
+/** `open` = how many ranks players can learn (P6). */
+function setup({ rank = 1, points = 30_000, offered = true, open = 0, level = 23 } = {}) {
+  const now = { rank, points, level, busy: false };
+  const guide = open === 0 ? GUIDE : withDeeper(GUIDE, open);
   const lesson = () =>
-    lessonOf(GUIDE, 'class.warden', { answer: 'stay', rank: now.rank }, now.points);
+    lessonOf(guide, 'class.warden', { answer: 'stay', rank: now.rank }, now.points, now.level);
   const did: string[] = [];
   let tab: LessonTab | null = null;
   const part: TalkTabPart = {
@@ -89,6 +91,14 @@ function setup({ rank = 1, points = 30_000, offered = true } = {}) {
       key('Digit5');
       nowMs += 300;
     },
+    rules: () =>
+      findAll(root, byClass('an-rule')).map(({ className, textContent }) => [
+        className.replace('an-rule is-', ''),
+        textContent,
+      ]),
+    /** „Bez téhle odpovědi“ under the names. */
+    before: () => findAll(root, (node) => node.tagName === 'SMALL').length,
+    titles: () => findAll(root, byClass('an-button')).map((node) => node.getAttribute('title')),
     states: () =>
       findAll(root, byClass('an-step')).map(({ className, textContent }) => [
         className.replace('an-step is-', ''),
@@ -180,5 +190,68 @@ describe('the tab of whoever teaches the buttons (R3)', () => {
     expect(it_.note()).toBe('why');
     // `Esc` closes nothing inside: the talk is over.
     expect(it_.window.escape()).toBe(false);
+  });
+});
+
+describe('P6: the rules behind the buttons', () => {
+  it('asleep the tab says today’s words, whatever somebody bought before', () => {
+    for (const rank of [1, 3, 5]) {
+      const [now, before] = [setup({ rank, open: 3 }), setup({ rank })];
+      for (const one of [now, before]) one.open();
+      expect(now.root.textContent).toBe(before.root.textContent);
+      expect([now.rules(), now.before()]).toEqual([[], 3]);
+    }
+  });
+
+  it('open every button has a second line, and what it was before is in the tooltip', () => {
+    const it_ = setup({ open: 6 });
+    it_.open();
+    expect(it_.before()).toBe(0);
+    expect(it_.titles()).toHaveLength(3);
+    expect(it_.rules().map(([state]) => state)).toEqual(['later', 'later', 'later']);
+    expect(it_.rules()[0]![1]).toContain('branch.wall.rank_4.name');
+    expect(it_.rules()[0]![1]).toContain('30000');
+    expect(it_.words()).toContain('npc_text.x.answer');
+    // Only one is open.
+    const one = setup({ open: 4 });
+    one.open();
+    expect(one.rules()).toHaveLength(1);
+  });
+
+  it('teaches the rule by its name, the buttons of it stay learned', () => {
+    const it_ = setup({ open: 6, rank: 3, points: 90_000 });
+    it_.open();
+    expect(it_.words()).toContain('npc_text.x.answer_deeper');
+    expect(it_.label()).toContain('branch.wall.rank_4.name');
+    it_.key('KeyF');
+    expect(it_.did()).toEqual(['learn 4']);
+    it_.answer({ kind: 'done', rank: 4 }, { rank: 4, points: 60_000 });
+    expect(it_.note()).toContain('branch.wall.rank_4.name');
+    expect(it_.rules().map(([state]) => state)).toEqual(['learned is-fresh', 'next', 'later']);
+    expect(it_.label()).toContain('branch.wall.rank_5.name');
+  });
+
+  it('a level that is missing is said on the line and on the button, and nothing is sent', () => {
+    const it_ = setup({ open: 6, rank: 4, points: 90_000, level: 21 });
+    it_.open();
+    expect(it_.rules()[1]![1]).toContain('ui.branch.learn.from_level(22)');
+    expect(it_.label()).toBe('ui.branch.learn.level_missing(22)');
+    it_.key('KeyF');
+    expect(it_.did()).toEqual([]);
+    it_.now.level = 22;
+    it_.refresh();
+    it_.key('KeyF');
+    expect(it_.did()).toEqual(['learn 5']);
+  });
+
+  it('after the last one that is all; with a part of them open there is more to come', () => {
+    const all = setup({ open: 6, rank: 6 });
+    all.open();
+    expect(all.label()).toBe('ui.branch.learn.all');
+    expect(all.words()).toContain('npc_text.x.answer_deeper_all');
+    const part = setup({ open: 4, rank: 4 });
+    part.open();
+    expect(part.label()).toBe('ui.branch.learn.no_more');
+    expect(part.words()).toContain('npc_text.x.answer_all');
   });
 });

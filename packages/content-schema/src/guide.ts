@@ -30,6 +30,8 @@ export interface WorldGuideWaystone {
   z: number;
   /** Known without discovering it (Lipovec). */
   knownByDefault: boolean;
+  /** A quest teaches it: who knows it has perhaps never been there (the map, `ui/nav/known-regions.ts`). */
+  taught?: true;
 }
 
 /** M6.2: a respawn point (atlas marker); unlocked by its waystone. */
@@ -93,6 +95,7 @@ export interface WorldGuide {
 
 /** The parts of a content bundle `worldGuideOf` reads. */
 export interface WorldGuideSource {
+  quests?: { quests: readonly { teaches?: string | undefined }[] } | undefined;
   zones: Record<
     string,
     {
@@ -130,6 +133,7 @@ function guideArea(area: ZoneArea): WorldGuideArea {
 /** Builds the guide from a (validated) bundle; zone keys sorted for a deterministic build. */
 export function worldGuideOf(bundle: WorldGuideSource): WorldGuide {
   const zones: Record<string, WorldGuideZone> = {};
+  const taught = new Set(bundle.quests?.quests.flatMap(({ teaches }) => teaches ?? []));
   for (const zoneId of Object.keys(bundle.zones).sort()) {
     const zone = bundle.zones[zoneId];
     const areas = (zone?.areas ?? []).map(guideArea);
@@ -145,6 +149,7 @@ export function worldGuideOf(bundle: WorldGuideSource): WorldGuide {
         x: stone.x,
         z: stone.z,
         knownByDefault: stone.known_by_default,
+        ...(taught.has(stone.id) ? { taught: true as const } : {}),
       })),
       respawnPoints: (zone?.respawn_points ?? []).map((point) => ({
         id: point.id,

@@ -164,6 +164,9 @@ export function checkQuests(input: QuestCheckInput): ContentIssue[] {
         at(['classes', i], `unknown classes reference "${id}"`);
       }
     });
+    if (quest.teaches !== undefined && !world.waystones.has(quest.teaches)) {
+      at(['teaches'], `unknown waystone "${quest.teaches}"`);
+    }
     const delivered = new Set<string>();
     quest.stages.forEach((stage, s) =>
       stage.objectives.forEach((objective, o) => {

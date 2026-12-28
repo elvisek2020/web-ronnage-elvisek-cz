@@ -62,6 +62,19 @@ export function atlasArch(
   return isLeftBelow || !behindArch(ways, goal) ? null : archToward(ways, from, goal);
 }
 
+/**
+ * D1: the arch behind which somebody else stands, seen from `from`; null = he is where feet get to. A friend on the top of the watch stands at its arch on every
+ * map; the towns of the boat are both walked to, so there he stays where he is.
+ */
+export const archBehindWhich = (
+  ways: Ways,
+  from: GroundPoint,
+  at: GroundPoint,
+): WorldGuidePortal | null => {
+  const dry = onFoot(ways);
+  return behindArch(dry, at) ? portalBetween(dry, from, at) : null;
+};
+
 /** The one portal that joins both sides. */
 function portalBetween(ways: Ways, from: GroundPoint, goal: GroundPoint): WorldGuidePortal | null {
   const { portals = [] } = ways;

@@ -1384,8 +1384,8 @@ waystones:
   - { id: sedlo, name_key: waystone.sedlo.name, x: 800, z: 440 }
   - { id: mohyly, name_key: waystone.mohyly.name, x: 480, z: 760 }
   - { id: hlaska, name_key: waystone.hlaska.name, x: 830, z: 762 }
-  # M6.3: known to everybody, so a new character reaches the port within a minute.
-  - { id: kotvin, name_key: waystone.kotvin.name, x: 508, z: 1299, known_by_default: true }
+  # Until 20261228.1200 known to everybody. Now one walks there, or takes the letter of Matěj (`teaches` in quests/coast.yaml).
+  - { id: kotvin, name_key: waystone.kotvin.name, x: 508, z: 1299 }
   # M4.17: every region has its stone.
   - { id: olsiny, name_key: waystone.olsiny.name, x: 76, z: 812 }
   # M6.4: Zvěd Vít was the only one without a stone; the villages of the coast and the cliffs.

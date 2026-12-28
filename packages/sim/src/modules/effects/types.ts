@@ -34,10 +34,26 @@ export interface EffectSpec {
   root: boolean;
   /** R2.1: a debuff that takes the whole creature: no walking, blows or skills. */
   stagger?: true;
+  /**
+   * D2: a debuff that only stops the creature: like a stagger it neither walks, strikes nor begins a skill. But nobody gains by it: it is no stagger for
+   * `only_if.or_staggered`, `tells` and `StaggerGuard`, so a real one can follow at once.
+   */
+  halts?: true;
   /** R3: this stagger comes even when the bearer rests from the last one (a guardian kneels for his broken cast). */
   sure?: true;
   /** R3: `effects.bearer_down` tells when the bearer falls or staggers while the effect lasts, once. */
   tells?: true;
+  /** D2: no message about effects names this one; whoever put it on tells of it himself, to whom it concerns. */
+  untold?: true;
+  /** P6: `effects.bearer_fell` tells when the bearer dies with the effect; unlike `tells` no stagger uses it up. */
+  passes?: true;
+  /**
+   * P6: a buff that takes the first auto-attack that hits, once (`spendSwallow`): who promised it and until when. The same buff from somebody who
+   * promises nothing leaves it as it was.
+   */
+  swallows?: { readonly by: EntityId; readonly untilMs: number };
+  /** P6: a buff with which the next cast lands at once (`skills`). */
+  swift?: true;
   /** R2.1: a buff that keeps roots and slowness away while it lasts. */
   immune?: readonly Hold[];
   /** Dot/hot: HP per tick (snapshotted, `periodicAmount`); 0 otherwise. */

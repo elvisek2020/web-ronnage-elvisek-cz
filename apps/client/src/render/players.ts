@@ -80,6 +80,9 @@ const ringMaterial = softRing(
   { inner: SELF_RING_INNER_M, outer: SELF_RING_M, line: 0.82 },
 );
 
+/** The ref of a figure: whoever goes along is never one of a crowd (D1). */
+type PlateRef = Omit<OwnedNameplateRef, 'crowd'> & { crowd?: 'player' | 'bot' };
+
 interface Figure {
   root: Group;
   character: CharacterFigure;
@@ -92,7 +95,7 @@ interface Figure {
   /** i18n key currently shown in `statusText` (null = none). */
   statusKey: string | null;
   /** Layout ref of the nameplate (declutter); `sizeKey` bumps on every content change. */
-  plate: OwnedNameplateRef;
+  plate: PlateRef;
   ring: Mesh;
   buffer: InterpolationBuffer;
   last: PlayerSnapshot;
@@ -154,6 +157,8 @@ export class PlayerFigures {
   private quiet = false;
   private ownPlateHidden = false;
   private ownHeadHidden = false;
+  /** D1: the friends of the bond in sight, colour of the seat by entity. */
+  private friends: ReadonlyMap<number, string> = new Map();
   private readonly registry: AssetRegistry;
   private readonly catalog: RenderCatalog | null;
   private readonly itemCatalog: ItemCatalog | null;
@@ -284,6 +289,33 @@ export class PlayerFigures {
         figure.character.setLook(this.lookOf(figure.last));
       }
     }
+  }
+
+  /** D1: their names have the colour of their frame and never give way in a crowd. */
+  setFriends(friends: ReadonlyMap<number, string>): void {
+    this.friends = friends;
+    for (const figure of this.figures.values()) this.writeFriend(figure);
+  }
+
+  /** D1: whom the friends in sight have for a target. */
+  huntedByFriends(): ReadonlySet<number> {
+    const hunted = new Set<number>();
+    for (const id of this.friends.keys()) {
+      const last = this.figures.get(id)?.last;
+      if (last && !last.dead && last.targetId !== 0) hunted.add(last.targetId);
+    }
+    return hunted;
+  }
+
+  private writeFriend({ last, nameplate, plate }: Figure): void {
+    const color = this.friends.get(last.id);
+    if (nameplate.classList.contains('nameplate--friend') !== (color !== undefined)) {
+      nameplate.classList.toggle('nameplate--friend', color !== undefined);
+      plate.sizeKey++;
+      if (color !== undefined) delete plate.crowd;
+      else plate.crowd = last.bot ? 'bot' : 'player';
+    }
+    if (color !== undefined) nameplate.style.setProperty('--seat', color);
   }
 
   private showPlates(): void {
@@ -485,6 +517,7 @@ export class PlayerFigures {
   clear(): void {
     for (const id of [...this.figures.keys()]) this.remove(id);
     this.selfId = null;
+    this.friends = new Map();
     this.glow?.dispose();
     this.glow = null;
   }
@@ -580,6 +613,7 @@ export class PlayerFigures {
     this.writeLevel(figure);
     this.markSelf(figure, player.id === this.selfId);
     this.figures.set(player.id, figure);
+    if (this.friends.size > 0) this.writeFriend(figure);
     return figure;
   }
 

@@ -19,6 +19,7 @@ import {
 } from '../../testing/quest-world';
 import { TRADE_MOB, TRADE_SKILLS } from '../../testing/trade-fixture';
 import { COMBAT_COMMANDS } from '../combat';
+import { discoveriesOf } from '../discovery';
 import { applyEffect } from '../effects';
 import { GM_COMMANDS } from '../gm';
 import { isMoving, MOVEMENT_COMMANDS } from '../movement';
@@ -184,6 +185,33 @@ describe('quests.accept', () => {
     expect(world.accept(done, 'quest.test_herbs')).toEqual({ ok: false, reason: 'already_done' });
     // The level opens the door without the quest before it.
     expect(world.accept(world.join('char-c', { level: 5 }), 'quest.test_hunt').ok).toBe(true);
+  });
+
+  it('a quest may teach a waystone: known at once, told once, and kept when the quest is given up', () => {
+    // The stones of the test zone: `home` everybody knows, `south` nobody has seen.
+    const letter = side(
+      'test_letter',
+      [{ objectives: [{ id: 'a', kind: 'talk', npc: TEST_TRADER_ID }] }],
+      { teaches: 'south' },
+    );
+    const lost = side('test_lost', letter.stages, { teaches: 'nowhere' });
+    const world = questWorld({ extra: [letter, lost] });
+    const player = world.join('char-a');
+    const stones = () => {
+      const { content, world: state } = contextOf(world.sim);
+      return discoveriesOf(state, content, player).waystones;
+    };
+    expect(stones()).toEqual(['home']);
+    expect(world.accept(player, lost.id).ok).toBe(true);
+    expect(stones()).toEqual(['home']);
+    for (let round = 0; round < 2; round++) {
+      expect(world.accept(player, letter.id).ok).toBe(true);
+      expect(stones()).toEqual(['home', 'south']);
+      world.run(QUESTS_COMMANDS.abandon, player, { questId: letter.id });
+    }
+    expect(events(world, 'discovery.found')).toEqual([
+      { entity: player, kind: 'waystone', id: 'south', xp: 0 },
+    ]);
   });
 
   it('keeps at most max_active quests; abandoning makes room and forgets the progress', () => {

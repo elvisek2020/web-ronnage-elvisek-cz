@@ -69,6 +69,7 @@ přesně po dobu sesílání. Metry platí pro člověka, větší tělo má efe
 | rána skáče dál (R2.2) | víc událostí téže dovednosti v pořadí řetězu | `hop` od jednoho zasaženého k dalšímu, každý až po tom před ním |
 | skok vzduchem (R2.2) | `blinked` → `showMomentAt` | `blink_out` tam, odkud zmizel, `blink_in` tam, kde stojí |
 | poražený utekl (R2.2) | změna `dead`, `Body.smoke` | `smoke_out` tam, kam doběhl, místo `mob_death` |
+| pravidlo za tlačítkem odpovědi (P6) | připsané k ráně a účinku (`answers/rule-signs.ts`) | `hop`, `tick`, `land` té dovednosti, tabulka v [client-answers.md](client-answers.md#pravidla-za-tlačítky-p6) |
 | tvor dosesílal bez plochy (R2.2) | funkce `fights`, když to nikdo nepřerušil | `land` u něj (zvon, dech kouře) |
 
 - **Cizí účinky** server říká jen o vybraném cíli. Funkce `effects` proto znamení bývalého cíle zhasne hned, jak hráč vybere někoho jiného nebo nikoho,
@@ -78,6 +79,7 @@ přesně po dobu sesílání. Metry platí pro člověka, větší tělo má efe
 - **Jeden rozmach, víc zasažených** (Rozmach): `release` hraje jednou, směrem do středu všech, které zasáhl.
 - **`gain` u rány v čase (R2.2):** jed a oslabení začínají ranou, která je způsobila. Dovednost, která nikoho neudeří (Dusivý kouř), si v `skills` napíše vlastní `gain` a ten se zahraje.
 - **Lidé mezi tvory (R2.2):** `Body.fightsWith` říká, že mají zbraň (`strike`), nebo házejí žhavé uhlíky (`foe_bolt`, `foe_bolt_hit`); drápy (`claws`) jen ostatní tvorové.
+- **Zpátky do ruky (P6):** co má `hop` a rodinu `physical`, letí od posledního zasaženého zpět k tomu, kdo to hodil. Zasažený až skokem má menší vzhled `tick`, když ho dovednost má.
 - **Pořadí:** rány kreslí funkce `strikes`, poslední z těch, které slyší `combat_events`, takže `ActionEffects` ví, čím kdo udeřil, dřív, než přijde `showSwing`.
 - **Kdo střílí:** rozhoduje třída (`attack_anim: cast`, `PlayerFigures.shoots`), nikdy vzdálenost: mág vedle tvora nemá čím seknout a strážce, který
   dobíhá prchajícího, nemá čím střelit. Dovednost letí, kdykoli má `fly`.
@@ -127,6 +129,7 @@ v [client-touch.md](client-touch.md#rychlost) („Rychlost“).
 
 - **Nová dovednost:** nic, hraje podobu své rodiny (`vfx`). Vlastní vzhled = řádek ve `skills` a případně nová podoba. Test hlídá, že každá
   dovednost obsahu svůj řádek má.
+- **Kamínek společníka** (D2) nemá okamžik ani dovednost: podoby jmenuje nepovinné `pebble {fly, hit}` a hází ho vrstva, která není entitou (`render/fx/pebble.ts`, `throwPebble(scene, …)`).
 - **Nový okamžik:** jméno do `FX_MOMENTS`, řádek v `moments`, volání `world.showOwnMoment(…)` nebo `showMomentAt(…)` z funkce.
 - **Nový ohlášený útok:** plochu nakreslí vrstva sama podle tvaru; dovednost potřebuje jen `cast` (co se děje kolem tvora), `land` (co přijde, přes celou plochu)
   a malý `hit` (kdo v ní stál), v `content/audio.yaml` řádek ve `skills`.

@@ -553,6 +553,10 @@ function repositoryContract(label: string, setup: () => Repositories) {
         const late = { ...base, expectedVersion: 3, sp: 0, answered: first };
         expect(await repos.characters.saveState(late)).toMatchObject({ ok: false });
         expect(await read()).toMatchObject({ answer: 'go', answerRank: 3, sp: 6, version: 4 });
+        // P6 (migration 0025): the last rule is rank 6.
+        const last = { ...base, expectedVersion: 4, answered: { answer: 'go', rank: 6 } as const };
+        await repos.characters.saveState(last);
+        expect(await read()).toMatchObject({ answer: 'go', answerRank: 6, version: 5 });
       });
     });
   });

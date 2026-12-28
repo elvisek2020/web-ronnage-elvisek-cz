@@ -2,7 +2,7 @@ import type { Mob as MobTemplate } from '@ronnage/content-schema';
 import type { EntityId, SimContext } from '../../core';
 import { startAutoAttack, stopAutoAttack } from '../combat';
 import { isMoving, MovePath, planMove, speedFactorOf, stopMoving } from '../movement';
-import { Level } from '../progression';
+import { bodyLevelOf, Level } from '../progression';
 import { Position } from '../spatial';
 import { isStrongMob, mobTemplateOf } from '../spawn';
 import { healFull, Health, isAlive } from '../vitals';
@@ -65,9 +65,10 @@ export function shouldEvade(
   enemy: EntityId | null,
 ): boolean {
   if (enemy === null || !ctx.world.exists(enemy) || resetsOnLeash(template)) return false;
-  const level = ctx.world.get(enemy, Level)?.level;
   const { evade_after_s, evade_level_gap } = ctx.content.balance.ai.chase;
-  if (level === undefined || template.level - level < evade_level_gap) return false;
+  // D1: how strong the body is, in step with a weaker friend too.
+  if (!ctx.world.has(enemy, Level)) return false;
+  if (template.level - bodyLevelOf(ctx.world, enemy) < evade_level_gap) return false;
   return ctx.clock.nowMs - brain.struckAtMs >= evade_after_s * 1000;
 }
 

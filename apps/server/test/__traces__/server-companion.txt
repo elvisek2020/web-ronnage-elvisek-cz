@@ -1,0 +1,642 @@
+companion: refused without the quest; whistled for he comes, runs along, waits, stays out of the hollow, goes home; one is out at a time
+
+=== Alfa joins
+db moderation.joinProfile "<account of Alfa>" T+0s
+db moderation.joinProfile -> {accountId: "<account of Alfa>", bannedUntil: null, blocks: [], kind: "player", mute: null, role: "player"}
+db characters.findOwned "<account of Alfa>" "<Alfa>"
+db characters.findOwned -> {accountId: "<account of Alfa>", appearance: {}, classId: "class.test_fighter", createdAt: T-1798023600s, heading: 0.5, hp: 100, id: "<Alfa>", karma: 0, lastPlayedAt: null, level: 1, mp: 50, name: "Al…
+db inventory.load "<Alfa>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
+db inventory.load -> {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_…
+db hotbars.load "<Alfa>"
+db hotbars.load -> {offered: 5, rows: []}
+db discoveries.load "<Alfa>" "zone.test_meadow"
+db discoveries.load -> []
+db quests.load "<Alfa>" {contractsSince: "2026-12-22"}
+db quests.load -> {active: [], contractsDone: [], done: ["quest.test_along"], unpaid: []}
+db events.openRuns "zone.test_meadow"
+db events.openRuns -> []
+cmd events.set_xp_boost - {factor: 1, source: null}
+Alfa.1 < welcome {playerSpeedMps: 5, protocolVersion: 11, runFactor: 1.4, serverVersion: "-", tickRateHz: 10, zone: {depth: 100, id: "zone.test_meadow", nameKey: "zone.test_meadow.name", spawnX: 50, spawnZ: 50, width: 100}}
+cmd presence.spawn - {characterId: "<Alfa>", classId: "class.test_fighter", inventory: {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#4", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}, name: "Alfa", position: {heading: 0.5, x: 57, z: 51}, progress: {level: 1, sp: 0, xp: 0}, vitals: {hp: 100, mp: 50}, zoneId: "zone.test_meadow"}
+state + zone {characterCount: 0, playerCount: 0}
+
+=== Beta joins
+db moderation.joinProfile "<account of Beta>" T+0s
+db moderation.joinProfile -> {accountId: "<account of Beta>", bannedUntil: null, blocks: [], kind: "player", mute: null, role: "player"}
+db characters.findOwned "<account of Beta>" "<Beta>"
+db characters.findOwned -> {accountId: "<account of Beta>", appearance: {}, classId: "class.test_fighter", createdAt: T-1798023600s, heading: 0.5, hp: 100, id: "<Beta>", karma: 0, lastPlayedAt: null, level: 1, mp: 50, name: "Be…
+db inventory.load "<Beta>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
+db inventory.load -> {currency: 0, items: [{instanceId: "#5", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#6", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#7", itemId: "item.test_…
+db hotbars.load "<Beta>"
+db hotbars.load -> {offered: 5, rows: []}
+db discoveries.load "<Beta>" "zone.test_meadow"
+db discoveries.load -> []
+db quests.load "<Beta>" {contractsSince: "2026-12-22"}
+db quests.load -> {active: [], contractsDone: [], done: ["quest.test_along"], unpaid: []}
+Beta.1 < welcome {playerSpeedMps: 5, protocolVersion: 11, runFactor: 1.4, serverVersion: "-", tickRateHz: 10, zone: {depth: 100, id: "zone.test_meadow", nameKey: "zone.test_meadow.name", spawnX: 50, spawnZ: 50, width: 100}}
+cmd presence.spawn - {characterId: "<Beta>", classId: "class.test_fighter", inventory: {currency: 0, items: [{instanceId: "#5", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#6", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#7", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#8", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}, name: "Beta", position: {heading: 0.5, x: 58, z: 51}, progress: {level: 1, sp: 0, xp: 0}, vitals: {hp: 100, mp: 50}, zoneId: "zone.test_meadow"}
+
+=== Gamma joins
+db moderation.joinProfile "<account of Gamma>" T+0s
+db moderation.joinProfile -> {accountId: "<account of Gamma>", bannedUntil: null, blocks: [], kind: "player", mute: null, role: "player"}
+db characters.findOwned "<account of Gamma>" "<Gamma>"
+db characters.findOwned -> {accountId: "<account of Gamma>", appearance: {}, classId: "class.test_fighter", createdAt: T-1798023600s, heading: 0.5, hp: 100, id: "<Gamma>", karma: 0, lastPlayedAt: null, level: 1, mp: 50, name: "…
+db inventory.load "<Gamma>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
+db inventory.load -> {currency: 0, items: [{instanceId: "#9", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#10", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#11", itemId: "item.tes…
+db hotbars.load "<Gamma>"
+db hotbars.load -> {offered: 5, rows: []}
+db discoveries.load "<Gamma>" "zone.test_meadow"
+db discoveries.load -> []
+db quests.load "<Gamma>" {contractsSince: "2026-12-22"}
+db quests.load -> {active: [], contractsDone: [], done: [], unpaid: []}
+Gamma.1 < welcome {playerSpeedMps: 5, protocolVersion: 11, runFactor: 1.4, serverVersion: "-", tickRateHz: 10, zone: {depth: 100, id: "zone.test_meadow", nameKey: "zone.test_meadow.name", spawnX: 50, spawnZ: 50, width: 100}}
+cmd presence.spawn - {characterId: "<Gamma>", classId: "class.test_fighter", inventory: {currency: 0, items: [{instanceId: "#9", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#10", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#11", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#12", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}, name: "Gamma", position: {heading: 0.5, x: 56, z: 51}, progress: {level: 1, sp: 0, xp: 0}, vitals: {hp: 100, mp: 50}, zoneId: "zone.test_meadow"}
+
+--- step 1
+cmd discovery.restore - {entity: 3, landmarks: [], waystones: []}
+cmd quests.restore - {active: [], done: ["quest.test_along"], doneToday: [], entity: 3, unpaid: []}
+Alfa.1 < self {entityId: 3}
+Alfa.1 < chat_status {mutedUntil: null, role: "player"}
+Alfa.1 < block_list {entries: [], max: 100}
+Alfa.1 < system_msg {i18nKey: "system.welcome"}
+Alfa.1 < travel_state {castMs: 0, cooldownMs: 0, remainingMs: 0, to: null}
+Alfa.1 < hazard_state {hazard: null}
+cmd hazards.shelter - {away: false, entity: 3}
+Alfa.1 < companion_state {own: null}
+Alfa.1 < inventory {bagSlots: 20, currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#4", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}
+cmd discovery.restore - {entity: 4, landmarks: [], waystones: []}
+cmd quests.restore - {active: [], done: ["quest.test_along"], doneToday: [], entity: 4, unpaid: []}
+Beta.1 < self {entityId: 4}
+Beta.1 < chat_status {mutedUntil: null, role: "player"}
+Beta.1 < block_list {entries: [], max: 100}
+Beta.1 < system_msg {i18nKey: "system.welcome"}
+Beta.1 < travel_state {castMs: 0, cooldownMs: 0, remainingMs: 0, to: null}
+Beta.1 < hazard_state {hazard: null}
+cmd hazards.shelter - {away: false, entity: 4}
+Beta.1 < companion_state {own: null}
+Beta.1 < inventory {bagSlots: 20, currency: 0, items: [{instanceId: "#5", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#6", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#7", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#8", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}
+cmd discovery.restore - {entity: 5, landmarks: [], waystones: []}
+cmd quests.restore - {active: [], done: [], doneToday: [], entity: 5, unpaid: []}
+Gamma.1 < self {entityId: 5}
+Gamma.1 < chat_status {mutedUntil: null, role: "player"}
+Gamma.1 < block_list {entries: [], max: 100}
+Gamma.1 < system_msg {i18nKey: "system.welcome"}
+Gamma.1 < travel_state {castMs: 0, cooldownMs: 0, remainingMs: 0, to: null}
+Gamma.1 < hazard_state {hazard: null}
+cmd hazards.shelter - {away: false, entity: 5}
+Gamma.1 < companion_state {own: null}
+Gamma.1 < inventory {bagSlots: 20, currency: 0, items: [{instanceId: "#9", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#10", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#11", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#12", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}
+cmd (at the start) quests.day_changed {day: "2026-12-23"}
+cmd (at the start) spawn.populate {zoneId: "zone.test_meadow"}
+Alfa.1 < vitals {hp: 100, maxHp: 100, maxMp: 50, mp: 50}
+Beta.1 < vitals {hp: 100, maxHp: 100, maxMp: 50, mp: 50}
+Gamma.1 < vitals {hp: 100, maxHp: 100, maxMp: 50, mp: 50}
+Alfa.1 < progress {level: 1, sp: 0, xp: 0, xpToNext: 100}
+Alfa.1 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 1, matk: 0, maxHp: 100, maxMp: 50, mdef: 0, patk: 19, pdef: 13}
+Beta.1 < progress {level: 1, sp: 0, xp: 0, xpToNext: 100}
+Beta.1 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 1, matk: 0, maxHp: 100, maxMp: 50, mdef: 0, patk: 19, pdef: 13}
+Gamma.1 < progress {level: 1, sp: 0, xp: 0, xpToNext: 100}
+Gamma.1 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 1, matk: 0, maxHp: 100, maxMp: 50, mdef: 0, patk: 19, pdef: 13}
+Alfa.1 < run_state {locked: false, run: false}
+Beta.1 < run_state {locked: false, run: false}
+Gamma.1 < run_state {locked: false, run: false}
+Alfa.1 < sit_state {regenFactor: 3, sitting: false}
+Beta.1 < sit_state {regenFactor: 3, sitting: false}
+Gamma.1 < sit_state {regenFactor: 3, sitting: false}
+Alfa.1 < hotbar {slots: [{id: "skill.test_strike", type: "skill"}, {id: "skill.test_guard", type: "skill"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]}
+Alfa.1 < skills {known: ["skill.test_strike", "skill.test_guard", "skill.test_bolt", "skill.test_slow"]}
+Alfa.1 < cooldowns {entries: [], gcdMs: 0, gcdTotalMs: 0}
+Alfa.1 < effects {entity: 3, list: [], moveFactor: 1}
+Beta.1 < hotbar {slots: [{id: "skill.test_strike", type: "skill"}, {id: "skill.test_guard", type: "skill"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]}
+Beta.1 < skills {known: ["skill.test_strike", "skill.test_guard", "skill.test_bolt", "skill.test_slow"]}
+Beta.1 < cooldowns {entries: [], gcdMs: 0, gcdTotalMs: 0}
+Beta.1 < effects {entity: 4, list: [], moveFactor: 1}
+Gamma.1 < hotbar {slots: [{id: "skill.test_strike", type: "skill"}, {id: "skill.test_guard", type: "skill"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]}
+Gamma.1 < skills {known: ["skill.test_strike", "skill.test_guard", "skill.test_bolt", "skill.test_slow"]}
+Gamma.1 < cooldowns {entries: [], gcdMs: 0, gcdTotalMs: 0}
+Gamma.1 < effects {entity: 5, list: [], moveFactor: 1}
+state + players 3 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 3, level: 1, moving: false, name: "Alfa", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", worn: "", x: 57.001, z: 51.001}
+state + players 4 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 4, level: 1, moving: false, name: "Beta", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", worn: "", x: 58.001, z: 51.001}
+state + players 5 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 5, level: 1, moving: false, name: "Gamma", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", worn: "", x: 56.001, z: 51.001}
+state + mobs 1 {aggressive: false, castMs: 0, casting: "", color: "#7a5230", dead: false, eventMob: false, heading: 5.588, hpPct: 100, id: 1, level: 1, model: "boar", moving: false, nameKey: "mob.trace_dummy.name", rare: false, scale: 1.25, targetId: 0, templateId: "mob.trace_dummy", x: 82.001, z: 60.001}
+state + mobs 2 {aggressive: false, castMs: 0, casting: "", color: "#7a5230", dead: false, eventMob: false, heading: 3.363, hpPct: 100, id: 2, level: 1, model: "boar", moving: false, nameKey: "mob.trace_prey.name", rare: false, scale: 1.25, targetId: 0, templateId: "mob.trace_prey", x: 50.001, z: 80.001}
+state zone {characterCount: 3, playerCount: 3}
+view Alfa.1 +players 3, +players 4, +players 5, +mobs 1, +mobs 2
+view Beta.1 +players 3, +players 4, +players 5, +mobs 1, +mobs 2
+view Gamma.1 +players 3, +players 4, +players 5, +mobs 1, +mobs 2
+
+--- step 2
+Alfa.1 < discoveries {landmarks: [], waystones: ["home"]}
+Beta.1 < discoveries {landmarks: [], waystones: ["home"]}
+Gamma.1 < discoveries {landmarks: [], waystones: ["home"]}
+Alfa.1 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12-23", done: ["quest.test_along"], doneToday: [], resetInS: 57600}
+Beta.1 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12-23", done: ["quest.test_along"], doneToday: [], resetInS: 57600}
+Gamma.1 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12-23", done: [], doneToday: [], resetInS: 57600}
+Alfa.1 < companion_state {own: {id: "companion.test_friend", mood: "home"}}
+Beta.1 < companion_state {own: {id: "companion.test_friend", mood: "home"}}
+
+=== Gamma.1 > companion {do: "whistle"}
+cmd companions.order 5 {do: "whistle"}
+
+=== Alfa.1 > companion {do: "wait"}
+cmd companions.order 3 {do: "wait"}
+
+--- step 4
+Gamma.1 < companion_rejected {do: "whistle", i18nKey: "error.companion.unknown", reason: "unknown"}
+Alfa.1 < companion_rejected {do: "wait", i18nKey: "error.companion.not_here", reason: "not_here"}
+cmd refused companions.order: unknown
+cmd refused companions.order: not_here
+
+=== Alfa.1 > companion {do: "whistle"}
+cmd companions.order 3 {do: "whistle"}
+
+--- step 15
+Alfa.1 < companion_state {own: {id: "companion.test_friend", mood: "with", reason: "order"}}
+Alfa.1 < companion_body {body: {heading: 1.14, moving: true, x: 46.76, z: 46.35}}
+
+=== Beta.1 > companion {do: "whistle"}
+cmd companions.order 4 {do: "whistle"}
+
+--- step 16
+Beta.1 < companion_rejected {do: "whistle", i18nKey: "error.companion.full", reason: "full"}
+cmd refused companions.order: full
+Alfa.1 < companion_body {body: {heading: 1.14, moving: true, x: 47.53, z: 46.7}}
+
+--- step 17
+Alfa.1 < companion_body {body: {heading: 1.14, moving: true, x: 48.29, z: 47.04}}
+
+--- step 18
+Alfa.1 < companion_body {body: {heading: 1.14, moving: true, x: 49.06, z: 47.39}}
+
+--- step 19
+Alfa.1 < companion_body {body: {heading: 1.14, moving: true, x: 49.82, z: 47.74}}
+
+--- step 20
+Alfa.1 < companion_body {body: {heading: 1.14, moving: true, x: 50.59, z: 48.09}}
+
+--- step 21
+Alfa.1 < companion_body {body: {heading: 1.14, moving: true, x: 51.35, z: 48.43}}
+
+--- step 22
+Alfa.1 < companion_body {body: {heading: 1.14, moving: true, x: 52.12, z: 48.78}}
+
+--- step 23
+Alfa.1 < companion_body {body: {heading: 1.14, moving: true, x: 52.88, z: 49.13}}
+
+--- step 24
+Alfa.1 < companion_body {body: {heading: 1.14, moving: true, x: 53.41, z: 49.37}}
+
+--- step 25
+Alfa.1 < companion_body {body: {heading: 1.14, moving: true, x: 53.91, z: 49.59}}
+
+--- step 26
+Alfa.1 < companion_body {body: {heading: 1.14, moving: true, x: 54.38, z: 49.81}}
+
+--- step 27
+Alfa.1 < companion_body {body: {heading: 1.14, moving: false, x: 54.38, z: 49.81}}
+
+=== Alfa.1 > companion {do: "come"}
+cmd companions.order 3 {do: "come"}
+
+=== Alfa.1 > move_to {seq: 1, x: 47, z: 60}
+cmd movement.move_to 3 {seq: 1, x: 47, z: 60}
+
+--- step 51
+Alfa.1 < path {points: [57, 51, 47, 60], seq: 1, speed: 5, tick: 51}
+Alfa.1 < companion_state {own: {id: "companion.test_friend", mood: "with"}}
+state players 3 {heading: 5.445, moving: true, x: 56.626, z: 51.345}
+
+--- step 52
+state players 3 {x: 56.251, z: 51.657}
+
+--- step 53
+state players 3 {x: 55.876, z: 52.001}
+
+--- step 54
+Alfa.1 < companion_body {body: {heading: -0.29, moving: true, x: 54.25, z: 50.23}}
+state players 3 {x: 55.501, z: 52.345}
+
+--- step 55
+Alfa.1 < companion_body {body: {heading: -0.29, moving: true, x: 54.13, z: 50.62}}
+state players 3 {x: 55.157, z: 52.657}
+
+--- step 56
+Alfa.1 < companion_body {body: {heading: -0.29, moving: true, x: 54.02, z: 50.99}}
+state players 3 {x: 54.782, z: 53.001}
+
+--- step 57
+Alfa.1 < companion_body {body: {heading: -0.29, moving: true, x: 53.91, z: 51.35}}
+state players 3 {x: 54.407, z: 53.345}
+
+--- step 58
+Alfa.1 < companion_body {body: {heading: -0.29, moving: true, x: 53.81, z: 51.68}}
+state players 3 {x: 54.032, z: 53.688}
+
+--- step 59
+Alfa.1 < companion_body {body: {heading: -0.53, moving: true, x: 53.64, z: 51.97}}
+state players 3 {x: 53.657, z: 54.001}
+
+--- step 60
+Alfa.1 < companion_body {body: {heading: -0.53, moving: true, x: 53.47, z: 52.27}}
+state players 3 {x: 53.282, z: 54.345}
+
+--- step 61
+Alfa.1 < companion_body {body: {heading: -0.53, moving: true, x: 53.29, z: 52.56}}
+state players 3 {x: 52.907, z: 54.688}
+
+--- step 62
+Alfa.1 < companion_body {body: {heading: -0.53, moving: true, x: 53.12, z: 52.85}}
+state players 3 {x: 52.532, z: 55.001}
+
+--- step 63
+Alfa.1 < companion_body {body: {heading: -0.53, moving: true, x: 52.93, z: 53.18}}
+state players 3 {x: 52.157, z: 55.345}
+
+--- step 64
+Alfa.1 < companion_body {body: {heading: -0.66, moving: true, x: 52.7, z: 53.47}}
+state players 3 {x: 51.782, z: 55.688}
+
+--- step 65
+Alfa.1 < companion_body {body: {heading: -0.66, moving: true, x: 52.46, z: 53.79}}
+state players 3 {x: 51.438, z: 56.032}
+
+--- step 66
+Alfa.1 < companion_body {body: {heading: -0.66, moving: true, x: 52.22, z: 54.1}}
+state players 3 {x: 51.063, z: 56.345}
+
+--- step 67
+Alfa.1 < companion_body {body: {heading: -0.66, moving: true, x: 51.97, z: 54.42}}
+state players 3 {x: 50.688, z: 56.688}
+
+--- step 68
+Alfa.1 < companion_body {body: {heading: -0.66, moving: true, x: 51.71, z: 54.76}}
+state players 3 {x: 50.313, z: 57.032}
+
+--- step 69
+Alfa.1 < companion_body {body: {heading: -0.72, moving: true, x: 51.42, z: 55.09}}
+state players 3 {x: 49.938, z: 57.345}
+
+--- step 70
+Alfa.1 < companion_body {body: {heading: -0.72, moving: true, x: 51.13, z: 55.41}}
+state players 3 {x: 49.563, z: 57.688}
+
+--- step 71
+Alfa.1 < companion_body {body: {heading: -0.72, moving: true, x: 50.83, z: 55.76}}
+state players 3 {x: 49.188, z: 58.032}
+
+--- step 72
+Alfa.1 < companion_body {body: {heading: -0.72, moving: true, x: 50.52, z: 56.1}}
+state players 3 {x: 48.813, z: 58.345}
+
+--- step 73
+Alfa.1 < companion_body {body: {heading: -0.72, moving: true, x: 50.22, z: 56.45}}
+state players 3 {x: 48.438, z: 58.688}
+
+--- step 74
+Alfa.1 < companion_body {body: {heading: -0.72, moving: true, x: 49.91, z: 56.79}}
+state players 3 {x: 48.094, z: 59.032}
+
+--- step 75
+Alfa.1 < companion_body {body: {heading: -0.72, moving: true, x: 49.61, z: 57.14}}
+state players 3 {x: 47.719, z: 59.376}
+
+--- step 76
+Alfa.1 < companion_body {body: {heading: -0.72, moving: true, x: 49.28, z: 57.5}}
+state players 3 {x: 47.344, z: 59.688}
+
+--- step 77
+Alfa.1 < companion_body {body: {heading: -0.72, moving: true, x: 48.96, z: 57.87}}
+state players 3 {moving: false, x: 47.001, z: 60.001}
+
+--- step 78
+Alfa.1 < companion_body {body: {heading: -0.74, moving: false, x: 48.96, z: 57.87}}
+
+=== Alfa.1 > companion {do: "wait"}
+cmd companions.order 3 {do: "wait"}
+
+=== Alfa.1 > move_to {seq: 2, x: 44, z: 66}
+cmd movement.move_to 3 {seq: 2, x: 44, z: 66}
+
+--- step 86
+Alfa.1 < path {points: [47, 60, 44, 66], seq: 2, speed: 5, tick: 86}
+Alfa.1 < companion_state {own: {id: "companion.test_friend", mood: "waits", reason: "order"}}
+state players 3 {heading: 5.82, moving: true, x: 46.782, z: 60.438}
+
+--- step 87
+state players 3 {x: 46.563, z: 60.907}
+
+--- step 88
+state players 3 {x: 46.344, z: 61.345}
+
+--- step 89
+state players 3 {x: 46.094, z: 61.782}
+
+--- step 90
+state players 3 {x: 45.876, z: 62.251}
+
+--- step 91
+state players 3 {x: 45.657, z: 62.688}
+
+--- step 92
+state players 3 {x: 45.438, z: 63.126}
+
+--- step 93
+state players 3 {x: 45.219, z: 63.563}
+
+--- step 94
+state players 3 {x: 45.001, z: 64.032}
+
+--- step 95
+state players 3 {x: 44.751, z: 64.47}
+
+--- step 96
+state players 3 {x: 44.532, z: 64.907}
+
+--- step 97
+state players 3 {x: 44.313, z: 65.376}
+
+--- step 98
+state players 3 {x: 44.094, z: 65.814}
+
+--- step 99
+state players 3 {moving: false, x: 44.001, z: 66.001}
+
+=== Alfa.1 > companion {do: "come"}
+cmd companions.order 3 {do: "come"}
+
+=== Alfa.1 > move_to {seq: 3, x: 34, z: 72}
+cmd movement.move_to 3 {seq: 3, x: 34, z: 72}
+
+--- step 106
+Alfa.1 < path {points: [44, 66, 34, 72], seq: 3, speed: 5, tick: 106}
+Alfa.1 < companion_state {own: {id: "companion.test_friend", mood: "with", reason: "order"}}
+Alfa.1 < companion_body {body: {heading: -0.69, moving: true, x: 48.43, z: 58.51}}
+state players 3 {heading: 5.253, moving: true, x: 43.563, z: 66.251}
+
+--- step 107
+Alfa.1 < companion_body {body: {heading: -0.69, moving: true, x: 47.89, z: 59.16}}
+state players 3 {x: 43.157, z: 66.501}
+
+--- step 108
+Alfa.1 < companion_body {body: {heading: -0.69, moving: true, x: 47.36, z: 59.81}}
+state players 3 {x: 42.719, z: 66.782}
+
+--- step 109
+Alfa.1 < companion_body {body: {heading: -0.69, moving: true, x: 46.82, z: 60.46}}
+state players 3 {x: 42.282, z: 67.032}
+
+--- step 110
+Alfa.1 < companion_body {body: {heading: -0.69, moving: true, x: 46.29, z: 61.11}}
+state players 3 {x: 41.844, z: 67.282}
+
+--- step 111
+Alfa.1 < companion_body {body: {heading: -0.64, moving: true, x: 45.79, z: 61.78}}
+state players 3 {x: 41.438, z: 67.532}
+
+--- step 112
+Alfa.1 < companion_body {body: {heading: -0.64, moving: true, x: 45.29, z: 62.46}}
+state players 3 {x: 41.001, z: 67.814}
+
+--- step 113
+Alfa.1 < companion_body {body: {heading: -0.64, moving: true, x: 44.79, z: 63.13}}
+state players 3 {x: 40.563, z: 68.064}
+
+--- step 114
+Alfa.1 < companion_body {body: {heading: -0.64, moving: true, x: 44.29, z: 63.81}}
+state players 3 {x: 40.157, z: 68.314}
+
+--- step 115
+Alfa.1 < companion_body {body: {heading: -0.64, moving: true, x: 43.79, z: 64.48}}
+state players 3 {x: 39.719, z: 68.564}
+
+--- step 116
+Alfa.1 < companion_state {own: {id: "companion.test_friend", mood: "stays_out", reason: "refuses", refusal: "hole"}}
+Alfa.1 < companion_body {body: {heading: -0.64, moving: false, x: 43.79, z: 64.48}}
+state players 3 {x: 39.282, z: 68.845}
+
+--- step 117
+state players 3 {x: 38.844, z: 69.095}
+
+--- step 118
+state players 3 {x: 38.438, z: 69.345}
+
+--- step 119
+state players 3 {x: 38.001, z: 69.595}
+
+--- step 120
+state players 3 {x: 37.563, z: 69.845}
+
+--- step 121
+state players 3 {x: 37.126, z: 70.126}
+
+--- step 122
+state players 3 {x: 36.719, z: 70.376}
+
+--- step 123
+state players 3 {x: 36.282, z: 70.626}
+
+--- step 124
+state players 3 {x: 35.844, z: 70.876}
+
+--- step 125
+state players 3 {x: 35.438, z: 71.157}
+
+--- step 126
+state players 3 {x: 35.001, z: 71.407}
+
+--- step 127
+state players 3 {x: 34.563, z: 71.657}
+
+--- step 128
+state players 3 {x: 34.126, z: 71.907}
+
+--- step 129
+state players 3 {moving: false, x: 34.001, z: 72.001}
+
+=== Alfa.1 > move_to {seq: 4, x: 50, z: 66}
+cmd movement.move_to 3 {seq: 4, x: 50, z: 66}
+
+--- step 141
+Alfa.1 < path {points: [34, 72, 50, 66], seq: 4, speed: 5, tick: 141}
+state players 3 {heading: 1.93, moving: true, x: 34.469, z: 71.814}
+
+--- step 142
+state players 3 {x: 34.938, z: 71.657}
+
+--- step 143
+state players 3 {x: 35.407, z: 71.47}
+
+--- step 144
+state players 3 {x: 35.876, z: 71.282}
+
+--- step 145
+state players 3 {x: 36.344, z: 71.126}
+
+--- step 146
+state players 3 {x: 36.813, z: 70.939}
+
+--- step 147
+state players 3 {x: 37.282, z: 70.782}
+
+--- step 148
+state players 3 {x: 37.751, z: 70.595}
+
+--- step 149
+state players 3 {x: 38.219, z: 70.407}
+
+--- step 150
+state players 3 {x: 38.688, z: 70.251}
+
+--- step 151
+state players 3 {x: 39.157, z: 70.064}
+
+--- step 152
+state players 3 {x: 39.626, z: 69.907}
+
+--- step 153
+state players 3 {x: 40.094, z: 69.72}
+
+--- step 154
+state players 3 {x: 40.563, z: 69.532}
+
+--- step 155
+state players 3 {x: 41.032, z: 69.376}
+
+--- step 156
+state players 3 {x: 41.501, z: 69.189}
+
+--- step 157
+state players 3 {x: 41.969, z: 69.001}
+
+--- step 158
+state players 3 {x: 42.438, z: 68.845}
+
+--- step 159
+state players 3 {x: 42.907, z: 68.657}
+
+--- step 160
+state players 3 {x: 43.376, z: 68.501}
+
+--- step 161
+state players 3 {x: 43.844, z: 68.314}
+
+--- step 162
+state players 3 {x: 44.313, z: 68.126}
+
+--- step 163
+state players 3 {x: 44.782, z: 67.97}
+
+--- step 164
+state players 3 {x: 45.251, z: 67.782}
+
+--- step 165
+Alfa.1 < companion_state {own: {id: "companion.test_friend", mood: "with", reason: "back"}}
+state players 3 {x: 45.719, z: 67.626}
+
+--- step 166
+Alfa.1 < companion_body {body: {heading: 1.28, moving: true, x: 44.3, z: 64.64}}
+state players 3 {x: 46.157, z: 67.439}
+
+--- step 167
+Alfa.1 < companion_body {body: {heading: 1.28, moving: true, x: 44.81, z: 64.79}}
+state players 3 {x: 46.626, z: 67.251}
+
+--- step 168
+Alfa.1 < companion_body {body: {heading: 1.28, moving: true, x: 45.29, z: 64.94}}
+state players 3 {x: 47.094, z: 67.095}
+
+--- step 169
+Alfa.1 < companion_body {body: {heading: 1.28, moving: true, x: 45.74, z: 65.08}}
+state players 3 {x: 47.563, z: 66.907}
+
+--- step 170
+Alfa.1 < companion_body {body: {heading: 1.28, moving: true, x: 46.15, z: 65.2}}
+state players 3 {x: 48.032, z: 66.72}
+
+--- step 171
+Alfa.1 < companion_body {body: {heading: 1.28, moving: true, x: 46.54, z: 65.32}}
+state players 3 {x: 48.501, z: 66.564}
+
+--- step 172
+Alfa.1 < companion_body {body: {heading: 1.28, moving: true, x: 46.93, z: 65.44}}
+state players 3 {x: 48.969, z: 66.376}
+
+--- step 173
+Alfa.1 < companion_body {body: {heading: 1.28, moving: true, x: 47.29, z: 65.55}}
+state players 3 {x: 49.438, z: 66.22}
+
+--- step 174
+Alfa.1 < companion_body {body: {heading: 1.28, moving: false, x: 47.29, z: 65.55}}
+state players 3 {x: 49.907, z: 66.032}
+
+--- step 175
+state players 3 {moving: false, x: 50.001, z: 66.001}
+
+=== Alfa.1 > companion {do: "home"}
+cmd companions.order 3 {do: "home"}
+
+--- step 186
+Alfa.1 < companion_state {own: {id: "companion.test_friend", mood: "home", reason: "order"}}
+Alfa.1 < companion_body {body: null}
+
+=== Beta.1 > companion {do: "whistle"}
+cmd companions.order 4 {do: "whistle"}
+
+--- step 188
+Beta.1 < companion_state {own: {id: "companion.test_friend", mood: "with", reason: "order"}}
+Beta.1 < companion_body {body: {heading: 1.18, moving: true, x: 46.78, z: 46.32}}
+
+--- step 189
+Beta.1 < companion_body {body: {heading: 1.18, moving: true, x: 47.55, z: 46.65}}
+
+=== Beta.1 leaves
+cmd presence.despawn - {characterId: "<Beta>", reason: "leave"}
+Beta.1 closed by the server 4000
+view Beta.1 -players 3, -players 4, -players 5, -mobs 1, -mobs 2
+
+--- step 190
+db characters.saveState {characterId: "<Beta>", expectedVersion: 1, heading: 0.5, hp: 100, leftWorld: true, level: 1, mp: 50, sp: 0, x: 58, xp: 0, z: 51, zoneId: "zone.test_meadow"}
+db characters.saveState -> {ok: true, version: 2}
+state zone {characterCount: 2, playerCount: 2}
+state - players 4
+view Alfa.1 -players 4
+view Gamma.1 -players 4
+
+=== stored
+Alfa {hp: 100, level: 1, mp: 50, sp: 0, version: 1, x: 57, xp: 0, z: 51}
+Alfa has 0 gold, revision 1, bag:0 item.test_draught 1, bag:1 item.test_axe 1, equip:right_hand item.test_club 1, equip:left_hand item.test_buckler 1
+Alfa did [{period: "", questId: "quest.test_along", sp: 0, xp: 0, xpApplied: true}]
+Beta {hp: 100, level: 1, mp: 50, sp: 0, version: 2, x: 58, xp: 0, z: 51}
+Beta has 0 gold, revision 1, bag:0 item.test_draught 1, bag:1 item.test_axe 1, equip:right_hand item.test_club 1, equip:left_hand item.test_buckler 1
+Beta did [{period: "", questId: "quest.test_along", sp: 0, xp: 0, xpApplied: true}]
+Gamma {hp: 100, level: 1, mp: 50, sp: 0, version: 1, x: 56, xp: 0, z: 51}
+Gamma has 0 gold, revision 1, bag:0 item.test_draught 1, bag:1 item.test_axe 1, equip:right_hand item.test_club 1, equip:left_hand item.test_buckler 1
+
+=== counters
+ronnage_ai_tick_duration_ms {zone: "zone.test_meadow"} 191
+ronnage_aoi_cells {zone: "zone.test_meadow"} 3
+ronnage_aoi_events_total {kind: "entered"} 15
+ronnage_bots_mode {mode: "off"} 1
+ronnage_ccu {} 2
+ronnage_character_saves_total {result: "ok", trigger: "leave"} 1
+ronnage_companion_orders_total {order: "come", result: "ok"} 2
+ronnage_companion_orders_total {order: "home", result: "ok"} 1
+ronnage_companion_orders_total {order: "wait", result: "not_here"} 1
+ronnage_companion_orders_total {order: "wait", result: "ok"} 1
+ronnage_companion_orders_total {order: "whistle", result: "full"} 1
+ronnage_companion_orders_total {order: "whistle", result: "ok"} 2
+ronnage_companion_orders_total {order: "whistle", result: "unknown"} 1
+ronnage_entities_per_zone {zone: "zone.test_meadow"} 4
+ronnage_event_mobs_alive {zone: "zone.test_meadow"} 0
+ronnage_loot_on_ground {zone: "zone.test_meadow"} 0
+ronnage_mobs_alive {zone: "zone.test_meadow"} 2
+ronnage_mobs_dormant {zone: "zone.test_meadow"} 0
+ronnage_msgs_in_total {} 13
+ronnage_path_search_duration_ms {zone: "zone.test_meadow"} 13
+ronnage_path_search_nodes {zone: "zone.test_meadow"} 13
+ronnage_path_search_tick_ms {zone: "zone.test_meadow"} 191
+ronnage_path_searches_total {result: "ok"} 4
+ronnage_path_window_cells {zone: "zone.test_meadow"} 13
+ronnage_tick_duration_ms {zone: "zone.test_meadow"} 191
+ronnage_xp_boost_factor {zone: "zone.test_meadow"} 1
+ronnage_zone_joins_total {result: "ok"} 3

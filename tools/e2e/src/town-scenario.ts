@@ -3,7 +3,7 @@
  * Kotvín and the way through it. Two fresh verified wardens; T gets level 6 in the test database before it
  * joins (the quests of the coast start there) and is GM for `/gm give` and against the mobs on the road.
  *
- * 1. `kotvin` is known from the start; the letter of Matěj; the waystone of Lipovec → 2–4 m from the stone of
+ * 1. The letter of Matěj teaches the stone `kotvin`; the waystone of Lipovec → 2–4 m from the stone of
  *    Kotvín; the visit counts.
  * 2. One click per leg over the square, the end of the middle pier, the quay, Říční brána, the bridge and
  *    Zářečí to the lighthouse: every `move_to` accepted, no `partial`, arrived exactly.
@@ -105,6 +105,8 @@ export async function runTown(options: E2eOptions): Promise<void> {
     const watcher = await prepareActor(http, freshTownPlayer('U'), e2ePassword(), log);
     const { id, name } = actor.character;
     await setCharacterLevel(id, lanterns.level);
+    // Old enough for the letter.
+    await setCharacterLevel(watcher.character.id, letter.level);
     await runModerationCli(['role', name, 'gm', '--operator', 'e2e']);
     roleGranted = true;
     let t = await enter('T', actor, true);
@@ -113,12 +115,21 @@ export async function runTown(options: E2eOptions): Promise<void> {
     check(zone.progress?.level === lanterns.level, `T: level ${zone.progress?.level}`);
 
     // 1. The letter and the waystone ---------------------------------------------------------------------
-    log('1. the letter of Matěj; by waystone from Lipovec to Kotvín, known from the start');
+    log('1. the letter of Matěj teaches the stone of Kotvín; by waystone from Lipovec');
     const known = await waitFor('T: discoveries', TIMEOUTS.message, () => zone.discoveries);
     const problem = discoveriesProblem(known, WORLD_CONTENT.knownByDefault);
     check(problem === null, `T: ${problem ?? ''}`);
-    await talk(t, matej);
-    await accept(zone, matej, letter.id);
+    for (const traveller of [t, u]) {
+      await talk(traveller, matej);
+      await accept(traveller.zone, matej, letter.id);
+      await waitFor(`${traveller.zone.label}: learns the stone of Kotvín`, TIMEOUTS.message, () =>
+        traveller.zone.discoveryFound.some(
+          ({ id, kind, xp }) => id === 'kotvin' && kind === 'waystone' && xp === 0,
+        )
+          ? true
+          : undefined,
+      );
+    }
     for (const traveller of [t, u]) {
       await walkTo(traveller, standPoint(WORLD_CONTENT.waystones.lipovec), 'the stone of Lipovec');
       await travel(traveller, 'kotvin', log);

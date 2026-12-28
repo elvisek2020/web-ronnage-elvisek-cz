@@ -34,8 +34,14 @@ import {
   type ZoneScene,
 } from '@ronnage/content-schema';
 import type { GameAudio } from '../audio';
-import { testBranchGuide } from '../answers/answers-fixture';
+import { testBranchGuide, withDeeper } from '../answers/answers-fixture';
 import { testBuckles } from '../buckles/buckles-fixture';
+import {
+  companionPerson,
+  TEST_COMPANION,
+  TEST_COMPANION_PERSON,
+  TEST_COMPANIONS,
+} from '../companions/companion-fixture';
 import { chainState, TEST_FIRE, TEST_GUIDE } from '../events/chain-fixture';
 import { shoalScene, TEST_TIDE_GUIDE, TEST_TIDE_ZONE } from '../tide/tide-fixture';
 import {
@@ -53,6 +59,7 @@ import type { ClientFeature, WorldContext } from '../host/context';
 import { on } from '../host/messages';
 import { DROPS, PLAYER_ACTIONS, QUEST_GUIDE } from '../host/tokens';
 import type { MessageParams } from '../i18n/translator';
+import { ANEZKA, MIKI, TEST_PARTY_RULES, together } from '../party/party-fixture';
 import type { RenderCatalog } from '../render/assets/catalog';
 import type { CharacterPreviewOptions } from '../render/character-preview';
 import {
@@ -518,6 +525,27 @@ const TRIAL_BRANCHES = {
   ...TEST_BRANCHES,
   question: { quest: TRIAL_QUEST, candle: 'item.pelt' },
 };
+/** P6: three buttons and three rules for each answer, all of them open; the smith teaches them. */
+const RANKS_BRANCHES = (() => {
+  const guide = testBranchGuide(CHARACTER.classId, {
+    stay: [
+      ['skill.heavy_blow', 'skill.hold'],
+      ['skill.iron_skin', 'skill.battle_cry'],
+      ['skill.ward_rune', 'skill.second_wind'],
+    ],
+    go: [
+      ['skill.iron_skin', 'skill.bolt'],
+      ['skill.ward_rune', 'skill.second_wind'],
+      ['skill.heavy_blow', 'skill.battle_cry'],
+    ],
+  });
+  const open = withDeeper(guide, 6, [
+    { kind: 'full_jumps', jump: { range_m: 8, shares: [0.4, 0.4] } },
+    { kind: 'next_cast_at_once', within_s: 8 },
+    { kind: 'one_rune_is_enough' },
+  ]);
+  return { ...open, question: { quest: TRIAL_QUEST, candle: 'item.pelt' } };
+})();
 const LAMP = { x: 70, z: 100 };
 const lampFight = (id: string, lends: 'stay' | 'go') => ({
   ...{ id, nameKey: `${id}.name`, zone: ZONE, mob: 'mob.shadow', lends, freeAfter: TRIAL_QUEST },
@@ -670,8 +698,14 @@ interface Visit {
   readonly branches?: boolean;
   /** R3.2: and the trial that asks for them. */
   readonly trial?: boolean;
+  /** P6: rules behind the buttons, open to everybody; with `branches`. */
+  readonly ranks?: boolean;
   /** V1: the content has a private fight that sleeps. */
   readonly dream?: boolean;
+  /** D1: the bond is awake. */
+  readonly party?: boolean;
+  /** D2: somebody goes with whoever is alone; he sits at home beside the smith. */
+  readonly companion?: boolean;
   /** Other records of the browser. */
   readonly records?: Readonly<Record<string, string>>;
 }
@@ -695,13 +729,16 @@ class Play {
       branches,
       buckles,
       chain,
+      companion,
       dream,
       fights,
       late,
       pages,
       guide,
       link,
+      party,
       raiders,
+      ranks,
       search,
       settings,
       summit,
@@ -735,11 +772,12 @@ class Play {
       },
     });
     this.server = new FakeServer((line) => trace.log(line));
-    const people = PEOPLE.map((one) => ({
+    const everybody = companion ? [...PEOPLE, companionPerson(60, 34)] : PEOPLE;
+    const people = everybody.map((one) => ({
       ...one,
       ...(walks[one.id] && { walk: walks[one.id] }),
       ...(buckles && one.id === 'npc.smith' && { buckles: true as const }),
-      ...(trial && one.id === 'npc.smith' && { answers: true as const }),
+      ...((trial || ranks) && one.id === 'npc.smith' && { answers: true as const }),
     }));
     this.world = createWorldDouble(trace, people, shoals ? SHOALS : SCENE);
     this.api = new ApiDouble(trace, {
@@ -778,6 +816,7 @@ class Play {
         : {}),
       ...(dream ? { __ENCOUNTER_GUIDE__: [DREAM_FIGHT] } : {}),
       ...(chain ? { __EVENT_GUIDE__: TEST_GUIDE } : {}),
+      ...(companion ? { __COMPANION_GUIDE__: TEST_COMPANIONS } : {}),
       ...(tide ? { __TIDE_GUIDE__: TIDE } : {}),
       ...(shore
         ? {
@@ -788,7 +827,9 @@ class Play {
         : {}),
       ...(sets ? { __GEAR_SETS__: TEST_SETS } : {}),
       ...(buckles ? { __BUCKLE_RULES__: testBuckles() } : {}),
+      ...(party ? { __PARTY_RULES__: TEST_PARTY_RULES } : {}),
       ...(branches ? { __BRANCH_GUIDE__: TEST_BRANCHES, __MARK_BLOWS__: TEST_BLOWS } : {}),
+      ...(ranks ? { __BRANCH_GUIDE__: RANKS_BRANCHES } : {}),
       ...(trial ? { __BRANCH_GUIDE__: TRIAL_BRANCHES, __ENCOUNTER_GUIDE__: TRIAL_ENCOUNTERS } : {}),
       __WORLD_GUIDE__: summit
         ? { ...GUIDE, zones: { [ZONE]: { ...GUIDE.zones[ZONE]!, portals: TEST_PORTALS } } }
@@ -7037,6 +7078,78 @@ describe('client trace (M4.20)', () => {
     await play.leftovers();
   });
 
+  /** P6 (docs/milestones/P6.md): a rule learned in a talk, what the bar says of it, and the two rules the client mirrors. */
+  file('ranks', async (trace) => {
+    let play = await world(trace, 'the points and the level, then the rule', {
+      branches: true,
+      ranks: true,
+    });
+    const progress = (level: number, sp: number) =>
+      play.say('progress', { level, xp: 0, xpToNext: 0, sp });
+    await progress(20, 30_000);
+    await play.say('branch_state', { answer: 'go', rank: 3, again: true });
+    await play.wait(300);
+    await progress(21, 30_000);
+    await play.wait(300);
+    await play.press('KeyK', 'the skill book');
+    await play.look('the strip', '.learn-strip');
+    await play.press('KeyK');
+    await play.click('the smith', SMITH);
+    await play.say('npc_dialogue', greeting('npc.smith'));
+    await play.press('Digit5', '„Odpověď“');
+    await play.wait(300);
+    await play.look('the talk', '.npc-dialogue');
+    await play.press('KeyF', 'the rule');
+    await play.sayAll('learned', (room) => {
+      room.emit('progress', { level: 21, xp: 0, xpToNext: 0, sp: 0 });
+      room.emit('branch_state', { answer: 'go', rank: 4 });
+    });
+    await play.look('the talk', '.npc-dialogue');
+    await play.press('Escape', 'the talk is over');
+    await play.lookAtBar();
+    await play.wait(1100, 'the light is over');
+    await play.press('KeyK', 'the skill book');
+    await play.look('the strip', '.learn-strip');
+    await play.look('the skill book', '.skill-book__grid');
+    await play.press('KeyK');
+    await play.leftovers();
+
+    play = await world(trace, 'one rune is enough, and a blow that lands at once', {
+      branches: true,
+      ranks: true,
+    });
+    await play.say('branch_state', {
+      ...{ answer: null, rank: 0 },
+      lent: { answer: 'go', rank: 6, by: 'staff' },
+    });
+    await play.rightClick('a creature', { x: 32, z: 40 });
+    const effects = (...list: { skillId: string; remainingMs: number }[]) =>
+      play.say('effects', {
+        entity: SELF,
+        list: list.map((one) => ({ kind: 'buff' as const, totalMs: 8000, ...one })),
+      });
+    const rune = (skill: string, dst = WOLF) => blow({ src: SELF, dst, skill, dmg: 9 });
+    await play.say('combat_events', { tick: 10, events: [rune('skill.spark_rune')] });
+    await play.wait(200, 'one rune');
+    await play.lookAtBar();
+    await effects({ skillId: 'skill.battle_cry', remainingMs: 8000 });
+    await play.wait(200, 'it is enough');
+    await play.lookAtBar();
+    await play.wait(7300, 'the buff would be over before the blow, and the rune with it');
+    await play.lookAtBar();
+    await effects({ skillId: 'skill.second_wind', remainingMs: 8000 });
+    await play.wait(100, 'it lands at once');
+    await play.lookAtBar();
+    await play.say('combat_events', {
+      tick: 90,
+      events: [rune('skill.bolt'), rune('skill.bolt', FAR_WOLF)],
+    });
+    await effects();
+    await play.wait(200);
+    await play.lookAtBar();
+    await play.leftovers();
+  });
+
   /** P1 (docs/modules/client-finds.md): what the ebb leaves, over a database that is slow, and the shelf. */
   file('finds', async (trace) => {
     let play = await world(trace, 'the find of the day and the shelf', { tide: true, diary: true });
@@ -7544,6 +7657,372 @@ describe('client trace (M4.20)', () => {
     await play.wait(3500, 'it goes out');
     await play.stand('on the spot', { x, z: z + 2 });
     await play.press('KeyF', 'it can be woken again');
+  });
+
+  /** D1 (docs/modules/client-party.md): the window and the card, by mouse, finger and key. While the bond sleeps every other file shows that nothing exists. */
+  file('party-window', async (trace) => {
+    const card = { id: 5, name: 'Miki', classId: 'class.warden', level: 20, leftMs: 60_000 };
+    const people = [
+      { name: 'Miki', classId: 'class.warden', level: 20 },
+      { name: 'Cyril', classId: 'class.rune_mage', level: 7, taken: true as const },
+    ];
+    const nobody = { own: null, members: [] };
+    const play = await world(trace, 'alone: the way in and the list', { party: true });
+    await play.press('KeyP', 'the window opens and asks');
+    await play.say('party_list', { people });
+    await play.act('a row that has a bond', () => play.textButton('Cyril'));
+    await play.act('a row: he is invited', () => play.textButton('Miki'));
+    await play.act('once more', () => play.textButton('Miki'));
+    await play.say('system_msg', { i18nKey: 'notice.party.declined', params: { name: 'Miki' } });
+    await play.act('again', () => play.textButton('Miki'));
+    await play.say('party_rejected', {
+      request: 'invite',
+      reason: 'too_many',
+      i18nKey: 'error.party.too_many',
+      params: { seconds: 30 },
+    });
+    await play.press('KeyF', 'the key still belongs to the world');
+    await play.press('KeyC', 'another window takes its place');
+    await play.button('[data-testid="party-entry"]');
+    await play.press('Escape', 'it closes');
+    await play.press('Escape', 'and only then the menu comes');
+    await play.press('Escape');
+
+    trace.scene('a card');
+    await play.say('party_invited', { invite: card });
+    await play.act('a press in its first moment', () => play.tapOn('[data-testid="party-yes"]'));
+    await play.press('Enter', 'a key answers nothing: the chat opens');
+    await play.press('Escape', 'and closes');
+    await play.press('Escape', 'the menu, the card stays');
+    await play.press('Escape');
+    await play.wait(500);
+    await play.button('[data-testid="party-yes"]');
+    await play.say('party_invited', { invite: null });
+    await play.say('party_state', together(MIKI));
+    await play.press('KeyP');
+    await play.act('to leave is asked', () => play.textButton('ui.party.leave'));
+    await play.act('no', () => play.textButton('ui.party.leave_cancel'));
+    await play.act('to leave is asked', () => play.textButton('ui.party.leave'));
+    await play.act('yes', () => play.textButton('ui.party.leave_confirm'));
+    await play.say('party_state', nobody);
+    await play.press('KeyP');
+
+    trace.scene('a card in a fight, and one that runs out');
+    await play.say('run_state', { run: true, locked: true });
+    await play.say('party_invited', { invite: { ...card, id: 6 } });
+    await play.button('[data-testid="party-entry"]');
+    await play.wait(500);
+    await play.button('[data-testid="party-no"]');
+    await play.say('party_invited', { invite: { ...card, id: 7, leftMs: 3000 } });
+    await play.say('run_state', { run: true, locked: false });
+    await play.wait(200, 'the last blow was a moment ago');
+    await play.wait(3000);
+  });
+
+  file('party', async (trace) => {
+    const play = await world(trace, 'two friends, one in sight', { party: true });
+    const first = { ...MIKI, entity: FRIEND };
+    await play.say('party_state', together(first, ANEZKA));
+    await play.button('.party-frame__body');
+    await play.press('Escape', 'the target goes');
+    const firstMenu = () =>
+      play.page.hud.querySelector<TraceElement>('.party-frame__menu')!.click();
+    await play.act('⋯ of the one in sight, who is after somebody', firstMenu);
+    await play.act('„Pomoct v boji“', () => play.textButton('ui.party.help'));
+    await play.press('Escape', 'the target goes again');
+    await play.sayAll('he falls and stands up', (room) =>
+      room.state.change('players', FRIEND, { dead: true, hpPct: 0 }),
+    );
+    await play.wait(200);
+    await play.sayAll('he stands', (room) =>
+      room.state.change('players', FRIEND, { dead: false, hpPct: 20 }),
+    );
+    await play.wait(200);
+    await play.sayAll('he walks out of sight', (room) => room.state.remove('players', FRIEND));
+    await play.say('party_state', together({ ...MIKI, sign: 'fights' }, ANEZKA));
+    await play.button('.party-frame__body');
+    await play.press('Escape', 'the menu goes first');
+
+    trace.scene('the menu, the step, the meeting, the calls');
+    const menu = () => play.page.hud.querySelectorAll('.party-frame__menu').at(-1)!.click();
+    await play.act('⋯ of the weaker one', menu);
+    await play.act('the step', () => play.textButton('ui.party.step'));
+    // Within sixty metres there is no „Sejít se“.
+    const stepped = together({ ...MIKI, sign: 'sits' }, { ...ANEZKA, at: { x: 130, z: 60 } });
+    await play.say('party_state', {
+      ...stepped,
+      own: { ...stepped.own, step: { member: 3, body: 4 } },
+    });
+    await play.act('⋯', menu);
+    await play.act('Sejít se', () => play.textButton('ui.party.meet'));
+    await play.say('travel_state', {
+      ...{ to: 'far', castMs: 8000, remainingMs: 8000, cooldownMs: 0 },
+      meet: true,
+    });
+    await play.look('the bar', '.travel-channel');
+    await play.say('travel_state', {
+      ...{ to: null, castMs: 0, remainingMs: 0, cooldownMs: 0 },
+      reason: 'arrived',
+      meet: true,
+    });
+    await play.say('party_state', {
+      ...stepped,
+      own: { ...stepped.own, step: { member: 3, body: 4 }, meetMs: 600_000 },
+    });
+    await play.act('⋯', menu);
+    await play.act('it waits', () => play.textButton('ui.party.meet_wait'));
+    await play.act('a call', () => play.textButton('ui.party.call.go'));
+    await play.say('party_called', { member: 1, call: 'go' });
+    await play.say('party_called', { member: 3, call: 'here', at: { x: 30, z: 60 } });
+    await play.wait(4000, 'the call is over');
+    await play.say('party_loot', { member: 3, itemId: 'item.herb', qty: 2 });
+    await play.act('⋯', menu);
+    await play.act('the own strength', () => play.textButton('ui.party.step_end'));
+    await play.say('party_state', together(MIKI, ANEZKA));
+
+    trace.scene('somebody goes, and the server starts again');
+    await play.say('party_state', together({ ...MIKI, sign: 'lost', leftMs: 15_000 }, ANEZKA));
+    const { at: _at, hpPct: _hp, mpPct: _mp, ...nowhere } = MIKI;
+    await play.say('party_state', together({ ...nowhere, sign: 'away', leftMs: 600_000 }, ANEZKA));
+    await play.act('⋯ of the other one', menu);
+    await play.act('out with him', () => play.textButton('ui.party.remove'));
+    await play.sayAll('the connection is there again, the bond as well', (room) => {
+      room.emit('self', { entityId: SELF });
+      room.emit('party_state', together(MIKI));
+    });
+    await play.wait(2500);
+    await play.say('self', { entityId: SELF });
+    await play.wait(2500, 'the server knows no bond any more');
+    await play.wait(1000, 'and has not refused it');
+    await play.press('KeyP');
+    await play.say('party_state', together(MIKI));
+    await play.press('KeyP');
+    await play.press('Escape', 'the menu');
+    await play.act('„Opustit svět“', () => play.menuItem('ui.menu.leave'));
+    await play.leftovers();
+  });
+
+  file('party-touch', async (trace) => {
+    const play = await world(trace, 'a held figure, a held frame', {
+      party: true,
+      search: '?touch=1',
+    });
+    await play.sayAll('a friend in sight', (room) => {
+      room.state.change('players', FRIEND, { name: 'Vlasta' });
+      room.emit('party_state', together({ ...MIKI, name: 'Vlasta', entity: FRIEND }));
+    });
+    const finger = {
+      pointerType: 'touch',
+      pointerId: 1,
+      isPrimary: true,
+      clientX: 60,
+      clientY: 130,
+    };
+    const frame = () => play.page.hud.querySelector<TraceElement>('.party-frame__body')!;
+    await play.act('a finger rests on the frame', () => dispatch(frame(), 'pointerdown', finger));
+    await play.wait(450);
+    await play.act('it is lifted: no tap', () => {
+      dispatch(frame(), 'pointerup', finger);
+      frame().click();
+    });
+    await play.act('a press on the world', () =>
+      dispatch(play.page.canvas, 'pointerdown', { ...finger, clientX: 500, clientY: 400 }),
+    );
+    await play.act('a tap on the frame', () => {
+      dispatch(frame(), 'pointerdown', finger);
+      dispatch(frame(), 'pointerup', finger);
+      frame().click();
+    });
+    await play.button('.target-button--menu');
+    await play.look('the menu of a member', '.chat-menu');
+    await play.act('„Blokovat“ asks first', () => play.textButton('ui.chat.context_block'));
+    await play.look('the question', '.chat-menu');
+    await play.act('„Zpět“', () => play.textButton('ui.party.block_cancel'));
+    await play.button('.target-button--menu');
+    await play.act('„Blokovat“ again', () => play.textButton('ui.chat.context_block'));
+    await play.act('„Zablokovat“', () => play.textButton('ui.party.block_confirm'));
+    await play.say('party_state', { own: null, members: [] });
+    await play.button('.target-button--menu');
+    await play.look('the menu of a stranger', '.chat-menu');
+    await play.act('he is invited', () => play.textButton('ui.party.invite'));
+  });
+
+  /** D2 (docs/modules/client-companions.md): he is whistled for, comes, waits, refuses, throws, and goes. His words stand beside the frame: no plate is drawn here. */
+  file('companion', async (trace) => {
+    const own = (more: object) => ({ own: { id: TEST_COMPANION, mood: 'home' as const, ...more } });
+    const FRAME = '[data-testid="companion-frame"]';
+    const MENU = '[data-testid="companion-menu-button"]';
+    const wish = (name: string) => `[data-wish="${name}"]`;
+    const body = (x: number, moving = false) => ({
+      body: { x, z: MEADOW.z, heading: 0, moving },
+    });
+
+    let play = await world(trace, 'nobody has finished his quest', { companion: true });
+    await play.say('companion_state', { own: null });
+    /** The memory of the page that is open now: every page loads its own modules. */
+    const atHome = async () => {
+      const { isHere } = await import('../npc/presence');
+      await play.act('is he at home?', () =>
+        trace.log(isHere({ id: TEST_COMPANION_PERSON }) ? 'at home' : 'not at home'),
+      );
+    };
+    await atHome();
+
+    play = await world(trace, 'whistled for, he comes, waits and goes home', { companion: true });
+    await play.say('companion_state', own({}));
+    await play.look('his frame', '.companion-frame');
+    await play.button(FRAME);
+    await play.say('companion_state', own({ mood: 'comes', reason: 'order', leftMs: 12_000 }));
+    await atHome();
+    await play.wait(5300, 'his words are read');
+    await play.sayAll('he is here', (room) => {
+      room.emit('companion_state', own({ mood: 'with' }));
+      room.emit('companion_body', body(24));
+    });
+    await play.button(MENU);
+    await play.look('what can be asked of him', '.companion-menu');
+    await play.press('Escape');
+    await play.button(MENU);
+    await play.button(wish('wait'));
+    await play.say('companion_state', own({ mood: 'waits', reason: 'order' }));
+    await play.button(FRAME);
+    await play.wait(1300, 'once a second');
+    await play.say('companion_state', own({ mood: 'with', reason: 'order' }));
+    await play.button(MENU);
+    await play.button(wish('home'));
+    await play.sayAll('he goes', (room) => {
+      room.emit('companion_state', own({ reason: 'order' }));
+      room.emit('companion_body', { body: null });
+    });
+    await atHome();
+
+    play = await world(trace, 'whistled for beside his bench: he gets up at once', {
+      companion: true,
+    });
+    await play.say('companion_state', own({}));
+    await play.button(FRAME);
+    await play.sayAll('he comes from there', (room) => {
+      room.emit('companion_state', own({ mood: 'with', reason: 'order' }));
+      room.emit('companion_body', { body: { x: 60, z: 34, heading: 0, moving: true } });
+    });
+    await atHome();
+    await play.wait(1300, 'nobody can read it over his head here');
+    await play.say('companion_brought', {});
+
+    play = await world(trace, 'ground he refuses, a pebble, a stone, a friend', {
+      companion: true,
+    });
+    await play.sayAll('he goes along', (room) => {
+      room.emit('companion_state', own({ mood: 'with' }));
+      room.emit('companion_body', body(24));
+    });
+    await play.say(
+      'companion_state',
+      own({ mood: 'stays_out', reason: 'refuses', refusal: 'camp' }),
+    );
+    await play.say('companion_state', own({ mood: 'with', reason: 'back' }));
+    await play.say('companion_pebble', { target: WOLF });
+    await play.look('no pebble in his hand', '.companion-frame');
+    await play.sayAll('the character left by a stone', (room) => {
+      room.emit('companion_state', own({ mood: 'comes', reason: 'on_foot', leftMs: 12_000 }));
+      room.emit('companion_body', { body: null });
+    });
+    await play.wait(5300);
+    await play.sayAll('he is here, out of breath', (room) => {
+      room.emit('companion_state', own({ mood: 'with' }));
+      room.emit('companion_body', body(24));
+    });
+    await play.wait(8500);
+    await play.say('companion_state', own({ reason: 'company' }));
+    await play.button(FRAME);
+    await play.say('companion_rejected', {
+      do: 'whistle',
+      reason: 'company',
+      i18nKey: 'error.companion.company',
+    });
+
+    play = await world(trace, 'told to be silent he still warns', {
+      companion: true,
+      fights: true,
+    });
+    const mark = {
+      ...{ id: 501, source: WOLF, skillId: 'skill.stomp', side: 'mob' as const, heading: 0 },
+      ...{ shape: { kind: 'circle' as const, r: 5 }, x: MEADOW.x, z: MEADOW.z },
+      ...{ remainingMs: 2000, totalMs: 2000 },
+    };
+    await play.sayAll('he goes along', (room) => {
+      room.emit('companion_state', own({ mood: 'with' }));
+      room.emit('companion_body', body(24));
+    });
+    await play.button(MENU);
+    await play.button(wish('quiet'));
+    await play.say('companion_state', own({ mood: 'waits', reason: 'order' }));
+    await play.say('companion_state', own({ mood: 'with', reason: 'order' }));
+    await play.say('ground_mark', mark);
+    await play.wait(900);
+    await play.say('ground_mark_end', { id: 501, result: 'landed' });
+    await play.wait(2000, 'it is read');
+    await play.say('ground_mark', { ...mark, id: 502 });
+    await play.wait(400);
+    await play.stand('two steps on', { x: MEADOW.x + 1, z: MEADOW.z });
+    await play.wait(500, 'on the way out nobody has to be told');
+    await play.say('ground_mark_end', { id: 502, result: 'landed' });
+    await play.button(MENU);
+    await play.button(wish('talk'));
+
+    trace.scene('the same room after a lost connection, then none of him in another');
+    await play.sayAll('told again', (room) => {
+      room.emit('self', { entityId: SELF });
+      room.emit('companion_state', own({ mood: 'waits', reason: 'order' }));
+      room.emit('companion_body', body(24));
+    });
+    await play.sayAll('another character would have nobody', (room) => {
+      room.emit('self', { entityId: SELF });
+      room.emit('companion_state', { own: null });
+      room.emit('companion_body', { body: null });
+    });
+    await play.leftovers();
+  });
+
+  /** D1 beside D2: one column of frames. With a friend in the game he sits at home and has none; whoever has only left the game is no company. */
+  file('companion-party', async (trace) => {
+    const own = (more: object) => ({ own: { id: TEST_COMPANION, mood: 'home' as const, ...more } });
+    const column = (title: string) => play.look(title, '.hud__friends');
+    const { at: _at, hpPct: _hp, mpPct: _mp, ...gone } = MIKI;
+    const play = await world(trace, 'a friend joins while he goes along', {
+      ...{ companion: true, party: true },
+    });
+    await play.sayAll('he goes along', (room) => {
+      room.emit('companion_state', own({ mood: 'with' }));
+      room.emit('companion_body', { body: { x: 24, z: MEADOW.z, heading: 0, moving: false } });
+    });
+    await play.button('[data-testid="companion-menu-button"]');
+    await play.sayAll('both have said yes', (room) => {
+      room.emit('companion_state', own({ reason: 'company' }));
+      room.emit('companion_body', { body: null });
+      room.emit('party_state', together(MIKI));
+    });
+    await column('his goodbye stands beside his frame');
+    await play.wait(5500, 'it is read');
+    await column('only the friend');
+    await play.press('Escape', 'no menu of his takes the key');
+    await play.press('Escape');
+
+    trace.scene('the friend leaves the game and comes back');
+    await play.say('party_state', together({ ...gone, sign: 'away', leftMs: 600_000 }));
+    await play.wait(300);
+    await column('the place that waits, and him');
+    await play.button('[data-testid="companion-frame"]');
+    await play.say('companion_state', own({ mood: 'comes', reason: 'order', leftMs: 12_000 }));
+    await play.sayAll('he is there again', (room) => {
+      room.emit('companion_state', own({ reason: 'company' }));
+      room.emit('party_state', together(MIKI));
+    });
+    await play.wait(5500);
+    await column('only the friend');
+    await play.say('party_state', { own: null, members: [] });
+    await play.wait(300);
+    await column('only him');
   });
 
   /** Only a switch of developers. The messages of the features wait here like the rest (difference 3 of M4.20). */

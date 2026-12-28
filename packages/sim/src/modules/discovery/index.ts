@@ -15,7 +15,7 @@ import { subscribeDiscovery } from './subscriptions';
 import { scanSystem } from './systems';
 
 export { Discoveries } from './components';
-export { addFind, discoveriesOf, findsOf, hasDiscoveredWaystone } from './api';
+export { addFind, discoveriesOf, findsOf, hasDiscoveredWaystone, learnWaystone } from './api';
 export { areFindsKnown, findPlaceOfDay, openFindOf, type OpenFind } from './finds';
 export {
   DISCOVERY_COMMANDS,

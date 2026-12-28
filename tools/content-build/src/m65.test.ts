@@ -16,7 +16,7 @@ import { walkLengthM, walkPoseAt } from '@ronnage/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { checkContent, formatIssues } from './index';
 import { blockedOn, walkGroundOf } from './maps/walk-routes';
-import { PEOPLE_WITHOUT_ART } from './people-without-art';
+import { PEOPLE_WITHOUT_ART, peopleWithoutArt } from './people-without-art';
 import { silentVoiceLines, unrecordedGreetings } from './voices';
 
 const REAL_CONTENT = resolve(import.meta.dirname, '../../../content');
@@ -519,7 +519,7 @@ describe('spoken greetings (M6.5)', () => {
     expect(people['npc.smith_radim']).not.toHaveProperty([key]);
     // Blanka and Ignác have no such words (yet), nor has whoever has no voice at all.
     const silent = Object.keys(bundle.npcs).filter((id) => !(id in passing!.people));
-    const mute = PEOPLE_WITHOUT_ART.map((name) => `npc.${name}`);
+    const mute = peopleWithoutArt(bundle.npcs).map((name) => `npc.${name}`);
     expect(silent.sort()).toEqual([...mute, 'npc.hermit_ignac', 'npc.runaway_blanka'].sort());
     // Every one is read in a bubble: three short lines at most.
     for (const lines of Object.values(passing!.people))
@@ -550,7 +550,10 @@ describe('spoken greetings (M6.5)', () => {
   it('are recorded for everybody; whoever comes without them is named in one summary, no fault', async () => {
     const { npcs, dialogues, voices } = await bundleOf([]);
     // P1: three who wait for their voices, two greetings each (people-without-art.ts); nobody else, and nobody of them too long on that list.
-    const waiting = { people: [...PEOPLE_WITHOUT_ART], greetings: 2 * PEOPLE_WITHOUT_ART.length };
+    const without = peopleWithoutArt(npcs);
+    // D2: Toník never has a voice (decided), and has three.
+    const greetings = 2 * PEOPLE_WITHOUT_ART.length + 3;
+    const waiting = { people: without, greetings };
     expect(unrecordedGreetings({ npcs, dialogues, voices })).toEqual(waiting);
     // Without the lines of two people. Bára's `beginner` is never spoken, so nobody misses it.
     const lines = Object.fromEntries(
@@ -568,7 +571,7 @@ describe('spoken greetings (M6.5)', () => {
     expect(silentVoiceLines(bundle)).toEqual([]);
     const { rules, people } = voiceCatalogOf(bundle)!;
     expect(rules).toEqual(bundle.voices!.rules);
-    const silent = PEOPLE_WITHOUT_ART.map((name) => `npc.${name}`);
+    const silent = peopleWithoutArt(bundle.npcs).map((name) => `npc.${name}`);
     expect(Object.keys(bundle.npcs)).toEqual(expect.arrayContaining(silent));
     expect(Object.keys(people).sort()).toEqual(
       Object.keys(bundle.npcs)

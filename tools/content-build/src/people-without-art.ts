@@ -10,6 +10,18 @@ export const PEOPLE_WITHOUT_ART: readonly string[] = [
 ];
 
 /**
+ * D2 (docs/milestones/D2.md §8): the same for companions. They are people of the bundle only while `balance.companions.enabled`, so they have a list of
+ * their own. Decided: no portrait and no voice; the sign of his role and the words over his head do.
+ */
+export const COMPANIONS_WITHOUT_ART: readonly string[] = ['runaway_tonik'];
+
+/** Everybody of both lists who is in this content (`bundle.npcs`), sorted. */
+export const peopleWithoutArt = (npcs: Readonly<Record<string, unknown>>): string[] =>
+  [...PEOPLE_WITHOUT_ART, ...COMPANIONS_WITHOUT_ART]
+    .filter((name) => Object.hasOwn(npcs, `npc.${name}`))
+    .sort();
+
+/**
  * The same for things: the vector icon of their kind stands in for the painted one. T2 (docs/milestones/T2.md §10): the shoals came without new
  * paintings, the owner decides about them together with the portraits. A name leaves the list together with its icon.
  */

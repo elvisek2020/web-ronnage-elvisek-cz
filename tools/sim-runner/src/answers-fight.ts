@@ -3,16 +3,18 @@
  * against one to three characters of any level. Real content, GAME_MODULES and hands of duel.ts; unlike there a mage uses his auto-attack,
  * as a person does, and long cooldowns may run on from the fight before (`turnS`).
  */
-import type { ClassId, ContentBundle, Item } from '@ronnage/content-schema';
+import type { BranchRuleKind, ClassId, ContentBundle, Item } from '@ronnage/content-schema';
 import type { AnswerNow } from '@ronnage/shared';
 import {
   applyDamage,
+  applyEffect,
   autoAttackTargetOf,
   BRANCHES_COMMANDS,
   type BranchLendPayload,
   castingOf,
   COMBAT_COMMANDS,
   Dead,
+  delaySwing,
   findPlayerEntity,
   GAME_MODULES,
   hasLineOfSight,
@@ -35,17 +37,21 @@ import {
   type Simulation,
 } from '@ronnage/sim';
 import { autoCommitInventory, contextOf, createTestSimulation } from '@ronnage/sim/testing';
-import { holdsMark } from './answers-hands';
+import { type HandStyle, holdsMark, inStyle, ranksInHand } from './answers-hands';
+import { type RuleCounts, watchRules } from './answers-rules';
 import { Dodger } from './dodge';
 import { buttonsOf, HANDS, nextButton, pressedOf } from './duel';
 import { BETWEEN_FIGHTS_S, GEAR_TIERS, tierSet, wearable, type GearTier } from './economy';
 import { createSkillInvariants } from './invariants';
 import { placesOf } from './party';
+import { wearOf, type Wear } from './wear';
 
 const ZONE = 'zone.greenhollow';
 const DRAUGHT = 'item.grand_healing_draught';
 const DRAUGHT_EVERY = 200;
 const DIRECTIONS = 32;
+/** P6: beside a friend, for a light of five metres (m). */
+const BESIDE_M = 3.5;
 /** Middles tried around the place of the creature when a rock stands where somebody should. */
 const SHIFTS = [
   [0, 0],
@@ -66,6 +72,10 @@ export interface Fighter {
   level?: number;
   /** `keeper` = the five pieces of the last keeper with weapon and off-hand of beacon; default beacon. */
   gear?: GearTier['name'] | 'keeper' | 'none';
+  /** P6: the clothes of `wear.ts` instead: there `keeper` has both pieces of the ninth voice. */
+  wear?: Wear;
+  /** P6: how he presses, absent = `careful`. */
+  hand?: HandStyle;
 }
 
 export interface AnswerFight {
@@ -79,6 +89,10 @@ export interface AnswerFight {
   draughts?: number;
   /** The share of marks everybody reads (`Dodger`); absent = nobody looks. */
   dodge?: number;
+  /** P6: how far from the creatures everybody begins (m); absent = where the class fights. */
+  startM?: number;
+  /** P6: the first creature is staggered once by somebody else as soon as it bleeds. */
+  staggersFirst?: true;
   /** One fight of an evening takes so long (s): cooldowns longer than that still run from one of the fights before. */
   turnS?: number;
   limitS?: number;
@@ -100,6 +114,8 @@ export interface AnswerFightResult {
   held: number;
   /** Times a wound gave its buttons back. */
   readied: number;
+  /** P6: how often each rule of the ranks IV to VI happened. */
+  rules: RuleCounts;
 }
 
 /** What somebody wears (see `Fighter.gear`). */
@@ -123,7 +139,7 @@ export function gearOf(
 }
 
 /** The creatures on one of their real places and a clear spot for everybody. */
-function arena({ content, mob, count = 1, party, seed }: AnswerFight) {
+function arena({ content, mob, count = 1, party, seed, startM }: AnswerFight) {
   const zone = content.zones[ZONE]!;
   const grid = navGridFor(content, ZONE);
   const places = placesOf(content, ZONE, mob);
@@ -133,7 +149,7 @@ function arena({ content, mob, count = 1, party, seed }: AnswerFight) {
     if (!at) continue;
     const taken = new Set<number>();
     const spots = party.flatMap(({ classId }): Point2[] => {
-      const { distance } = HANDS[classId]!;
+      const distance = startM ?? HANDS[classId]!.distance;
       for (let i = 0; i < DIRECTIONS; i++) {
         const j = (i + 5 * seed) % DIRECTIONS;
         if (taken.has(j)) continue;
@@ -185,7 +201,7 @@ export function answerFight(options: AnswerFight): AnswerFightResult {
   autoCommitInventory(sim);
   const { world, clock } = sim;
   sim.enqueue({ type: SPAWN_COMMANDS.populate, actor: null, payload: { zoneId: ZONE } });
-  party.forEach(({ classId, level = 20, gear = 'beacon' }, i) =>
+  party.forEach(({ classId, level = 20, gear = 'beacon', wear }, i) =>
     sim.enqueue({
       type: PRESENCE_COMMANDS.spawn,
       actor: null,
@@ -200,7 +216,10 @@ export function answerFight(options: AnswerFight): AnswerFightResult {
           revision: 1,
           currency: 0,
           items: [
-            ...gearOf(content, classId, gear).map((item) => ({
+            ...(wear
+              ? wearOf(content, classId as ClassId, wear)
+              : gearOf(content, classId, gear)
+            ).map((item) => ({
               slot: `equip:${item.slot!}`,
               instanceId: `worn-${i}-${item.slot!}`,
               itemId: item.id,
@@ -236,9 +255,10 @@ export function answerFight(options: AnswerFight): AnswerFightResult {
     // Counts from the first step of the fight; a step of its own would give the creatures time to look around for somebody else.
     sim.enqueue({ type: BRANCHES_COMMANDS.lend, actor: null, payload });
   });
-  const members = party.map(({ classId, answer, level = 20 }, i) => {
+  const members = party.map(({ classId, answer, level = 20, hand: style = 'careful' }, i) => {
     const entity = people[i]!;
-    const buttons = buttonsOf(content, classId, level, undefined, answer);
+    const known = answer && ranksInHand(answer, style);
+    const buttons = inStyle(buttonsOf(content, classId, level, undefined, known), style);
     if (turnS !== undefined) {
       const order = content.classes[classId]!.skills;
       world.add(entity, SkillCooldowns, runningCooldowns(sim, buttons, order, options));
@@ -247,7 +267,7 @@ export function answerFight(options: AnswerFight): AnswerFightResult {
       ...{ entity, buttons, hand: HANDS[classId]!, bottle: `draught-${i}`, left: draughts },
       dodger: dodge === undefined ? null : new Dodger(sim, entity, dodge, 10 * seed + i),
       ...{ drinkAgainMs: 0, isStriking: false, isStepBackDue: false, stepsBackUntilMs: 0 },
-      taken: 0,
+      ...{ taken: 0, walksToFriendUntilMs: 0 },
     };
   });
 
@@ -256,7 +276,10 @@ export function answerFight(options: AnswerFight): AnswerFightResult {
       .filter(({ effects }) => effects.some((one) => one.kind === 'shield' && one.holds))
       .map(({ id }): string => id),
   );
-  const result = { uses: {} as Record<string, number>, held: 0, readied: 0 };
+  const result = {
+    ...{ uses: {} as Record<string, number>, held: 0, readied: 0 },
+    rules: watchRules(sim, people),
+  };
   const memberOf = (entity: EntityId | null) => members.find((member) => member.entity === entity);
   sim.bus.on('vitals.damaged', ({ entity, amount }) => {
     const member = memberOf(entity);
@@ -269,11 +292,24 @@ export function answerFight(options: AnswerFight): AnswerFightResult {
     if (kind === 'debuff' && holders.has(skillId)) result.held += 1;
   });
   sim.bus.on('effects.bearer_down', () => (result.readied += 1));
-  // Whoever caught somebody in the own trap walks away from it before going on.
+  // Whoever caught somebody in the own trap walks away from it before going on; P6: so does who lit a light beside a friend, it goes on for both.
   sim.bus.on('marks.ended', ({ source, result: end, skillId }) => {
     const member = memberOf(source);
     const isTrap = content.skills[skillId]?.ground?.arm_s !== undefined;
-    if (member && isTrap && end === 'landed') member.isStepBackDue = true;
+    const isLeft = member?.buttons.some((one) => one.besideFriend && one.skill === skillId);
+    const isDone = isTrap || (isLeft === true && members.length > 1);
+    if (member && isDone && end === 'landed') member.isStepBackDue = true;
+  });
+
+  let isStaggerDue = options.staggersFirst === true;
+  sim.bus.on('effects.applied', ({ entity, kind }) => {
+    if (kind !== 'dot' || entity !== mobs[0] || !isStaggerDue) return;
+    isStaggerDue = false;
+    applyEffect(contextOf(sim), entity, {
+      ...{ skillId: 'skill.shield_knock', index: 1, kind: 'debuff', source: null, stagger: true },
+      ...{ durationMs: 1000, modifiers: [], root: false, perTick: 0, ticks: 0, intervalMs: 0 },
+    });
+    delaySwing(contextOf(sim), entity, clock.nowMs + 1000);
   });
 
   const positionOf = (entity: EntityId): Point2 => world.require(entity, Position);
@@ -308,6 +344,32 @@ export function answerFight(options: AnswerFight): AnswerFightResult {
         return mp / maxMp;
       }),
     };
+  };
+
+  /** P6: a light that stays with whoever it has reached is lit beside the nearest friend. True = he is on his way there. */
+  const goesToFriend = (member: (typeof members)[number]): boolean => {
+    const { entity } = member;
+    const now = clock.nowMs;
+    const friend = members
+      .filter((one) => one !== member && isUp(one))
+      .map((one) => one.entity)
+      .sort((a, b) => distance(entity, a) - distance(entity, b))[0];
+    if (friend === undefined || distance(entity, friend) <= BESIDE_M) return false;
+    if (now < member.walksToFriendUntilMs) return isMoving(world, entity);
+    member.walksToFriendUntilMs = now + 5000;
+    const [own, his] = [positionOf(entity), positionOf(friend)];
+    const share = 1 - (BESIDE_M - 0.5) / distance(entity, friend);
+    const to = nearestWalkable(
+      grid,
+      own.x + (his.x - own.x) * share,
+      own.z + (his.z - own.z) * share,
+      1,
+    );
+    if (!to) return false;
+    member.isStriking = false;
+    const payload = { x: to.x, z: to.z, seq: 1 };
+    sim.enqueue({ type: MOVEMENT_COMMANDS.moveTo, actor: entity, payload });
+    return true;
   };
 
   /** What one of them does in this step. */
@@ -349,6 +411,7 @@ export function answerFight(options: AnswerFight): AnswerFightResult {
       ...{ sim, player: entity, target, mob, buttons, foes },
       ...{ reads: dodger !== null, people: people.filter((one) => world.exists(one)) },
     });
+    if (button?.besideFriend && goesToFriend(member)) return;
     if (button) {
       const weakest = [...up].sort((a, b) => shareOf(a) - shareOf(b))[0];
       const isForFriend =
@@ -398,6 +461,9 @@ export interface AnswerFights {
   held: number;
   readied: number;
   uses: Record<string, number>;
+  /** P6: mean of every rule in a fight, and the share of fights in which it happened at all. */
+  rules: RuleCounts;
+  happened: RuleCounts;
   /** Creatures beaten in an hour: the fight, the way to the next one, sitting until health and mana are back. */
   perHour: number;
 }
@@ -426,8 +492,15 @@ export function answerFights(
   for (const one of all) {
     for (const [id, n] of Object.entries(one.uses)) uses[id] = (uses[id] ?? 0) + n / fights;
   }
+  const [rules, happened]: [RuleCounts, RuleCounts] = [{}, {}];
+  for (const one of all) {
+    for (const [kind, n] of Object.entries(one.rules) as [BranchRuleKind, number][]) {
+      rules[kind] = (rules[kind] ?? 0) + n / fights;
+      happened[kind] = (happened[kind] ?? 0) + 1 / fights;
+    }
+  }
   return {
-    ...{ fights, won, hpLeft, mpLeft, uses },
+    ...{ fights, won, hpLeft, mpLeft, uses, rules, happened },
     lastStands: mean((one) => Number(one.lastStands)),
     seconds: mean((one) => one.seconds, winners.length > 0 ? winners : all),
     alive: mean((one) => one.alive),

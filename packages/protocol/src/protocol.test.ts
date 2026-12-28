@@ -139,6 +139,18 @@ describe('parseClientMessage', () => {
     branch_learn: { rank: 2 },
     // V3
     buckle_temper: { slot: 'chest', step: 1, total: 2500 },
+    // D1
+    party_invite: { name: 'HostTichýRys' },
+    party_answer: { id: 7, yes: true },
+    party_leave: {},
+    party_remove: { member: 3 },
+    party_step: { member: null },
+    party_meet: { member: 3 },
+    party_call: { call: 'hungry' },
+    party_people: {},
+    party_again: { names: ['Lada', 'Miki'] },
+    // D2
+    companion: { do: 'whistle' },
   };
 
   it.each(CLIENT_MESSAGE_TYPES)('accepts a valid %s message', (type) => {

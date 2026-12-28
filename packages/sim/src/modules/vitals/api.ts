@@ -65,7 +65,7 @@ export function applyDamage(
   const points = Number.isFinite(amount) ? Math.max(0, Math.floor(amount)) : 0;
   if (points === 0) return { hp: health.hp, died: false };
 
-  const absorbed = spendShield(ctx, target, points);
+  const { absorbed, from, isBroken } = spendShield(ctx, target, points);
   const lost = points - absorbed;
   const hp = world.has(target, Endless) ? health.maxHp : Math.max(0, health.hp - lost);
   world.add(target, Health, { hp, maxHp: health.maxHp });
@@ -81,7 +81,9 @@ export function applyDamage(
     maxHp: health.maxHp,
     ...by,
     ...(absorbed > 0 ? { absorbed } : {}),
+    ...(from ? { shield: from } : {}),
   });
+  if (from && isBroken) bus.emit('vitals.shield_broken', { entity: target, from, by: source });
   if (hp > 0) return { hp, died: false };
 
   world.add(target, Dead, { atMs: clock.nowMs, killer: source, ...by });
@@ -99,6 +101,27 @@ export function applyDamage(
     ...by,
   });
   return { hp: 0, died: true };
+}
+
+/**
+ * P6: a blow somebody does not feel (`isBlowSwallowed`): a blow all the same for the fight and for everybody who listens, `absorbed` is all of it.
+ * Neither the health nor the shield is touched.
+ */
+export function swallowDamage(
+  ctx: SimContext,
+  target: EntityId,
+  amount: number,
+  source: EntityId,
+): void {
+  const { world, bus } = ctx;
+  if (!isAlive(world, target)) return;
+  const { hp, maxHp } = world.require(target, Health);
+  markInCombat(ctx, target, source);
+  markInCombat(ctx, source, target);
+  bus.emit('vitals.damaged', {
+    ...{ entity: target, source, hp, maxHp },
+    ...{ amount: 0, absorbed: amount, swallowed: true },
+  });
 }
 
 /** Sets HP (and MP) of an alive entity to the maximum (ai: leash reset). No event. */
@@ -246,6 +269,35 @@ export function applyStats(
     ...(stats.mdef === undefined ? {} : { mdef: stats.mdef }),
   });
   if (refill && alive) world.remove(entity, RegenCarry);
+}
+
+/**
+ * D1: `value` of `from` as the same share of `to`, a whole number. Down it is rounded down and up again up, so there and back gives what it was, at most, and never less a second
+ * time; whoever has anything keeps at least 1 (`least`).
+ */
+export function sameShare(value: number, from: number, to: number, least = 0): number {
+  if (value <= 0 || !(from > 0)) return 0;
+  const exact = (value * to) / from;
+  return Math.min(to, Math.max(least, to < from ? Math.floor(exact) : Math.ceil(exact)));
+}
+
+/**
+ * D1 (docs/milestones/D1.md §4.5): like `applyStats`, but health and mana keep their share of the maximum in both directions: a body that takes other numbers („Srovnat
+ * krok“) is neither healed nor hurt by it. A dead one stays dead.
+ */
+export function applyStatsInShare(ctx: SimContext, entity: EntityId, stats: StatsUpdate): void {
+  const { world } = ctx;
+  const before = world.exists(entity) ? world.get(entity, Health) : undefined;
+  if (!before) return;
+  const manaBefore = world.get(entity, Mana);
+  applyStats(ctx, entity, stats, false);
+  if (!isAlive(world, entity) || world.has(entity, Endless)) return;
+  const { maxHp } = world.require(entity, Health);
+  world.add(entity, Health, { hp: sameShare(before.hp, before.maxHp, maxHp, 1), maxHp });
+  const mana = world.get(entity, Mana);
+  if (!mana || !manaBefore) return;
+  const { maxMp } = mana;
+  world.add(entity, Mana, { mp: sameShare(manaBefore.mp, manaBefore.maxMp, maxMp), maxMp });
 }
 
 /** M4.8: allowed range of a `RegenFactor` (same bounds as `balance.regen.sit_factor`). */

@@ -9,7 +9,7 @@ import { isBot, Player } from '../presence';
 import { InZone, Position } from '../spatial';
 import { mobTemplateOf } from '../spawn';
 import { isAlive, registerDamageFactor } from '../vitals';
-import { Level } from './components';
+import { bodyLevelOf } from './api';
 
 /** `amount` = what it would have been without any other fighter, so blows of different moments compare. */
 interface Blow {
@@ -63,7 +63,8 @@ export function subscribeFighters(bus: EventBus, ctx: SimContext): void {
   const factorOf = (mob: EntityId, rules: Rules): number =>
     fightersFactorOf(
       rules,
-      fightersOf(ctx, mob).map((one) => world.get(one, Level)?.level ?? 1),
+      // D1: in step it is as strong as its friend.
+      fightersOf(ctx, mob).map((one) => bodyLevelOf(world, one)),
     );
 
   bus.on('vitals.damaged', ({ entity, source, amount }) => {

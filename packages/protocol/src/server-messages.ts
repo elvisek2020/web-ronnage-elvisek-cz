@@ -16,6 +16,8 @@ import type { BranchServerMessages } from './branches'; // R3
 import type { TideServerMessages } from './tide'; // P1
 import type { LampServerMessages } from './lamps'; // P3
 import type { BuckleServerMessages } from './buckles'; // V3
+import type { PartyServerMessages } from './party'; // D1
+import type { CompanionServerMessages } from './companions'; // D2
 import type { GuestsServerMessages } from './gm-guests'; // G1
 import type { EventChainServerMessages } from './event-chains';
 import type { FightServerMessages } from './fights';
@@ -409,6 +411,8 @@ export interface SelfMessage {
  * R3 (protocol v11, additive): `branch_state`, `branch_rejected` (./branches.ts).
  * P1 (protocol v11, additive): `tide_carry`, `finds`, `find_found` (./tide.ts), `path.ride`.
  * V3 (protocol v11, additive): `buckles`, `buckle_rejected` (./buckles.ts).
+ * D1 (protocol v11, additive): `party_state`, `party_invited`, `party_list`, `party_called`, `party_loot`, `party_rejected` (./party.ts).
+ * D2 (protocol v11, additive): `companion_state`, `companion_body`, `companion_pebble`, `companion_brought`, `companion_rejected` (./companions.ts).
  */
 export interface ServerMessages
   extends
@@ -433,7 +437,9 @@ export interface ServerMessages
     TideServerMessages,
     LampServerMessages,
     BuckleServerMessages,
-    GuestsServerMessages {
+    GuestsServerMessages,
+    PartyServerMessages,
+    CompanionServerMessages {
   welcome: WelcomeMessage;
   self: SelfMessage;
   path: PathMessage;

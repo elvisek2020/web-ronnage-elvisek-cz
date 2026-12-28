@@ -78,6 +78,36 @@
   font-size: 12px;
 }
 
+/* P6: the button and its rule, one small lozenge each, gold = learned. Only once rules are open. */
+.learn-strip__button:has(> .learn-strip__steps) {
+  grid-template-rows: auto auto auto;
+}
+
+.learn-strip__button:has(> .learn-strip__steps) > .learn-strip__art {
+  grid-row: 1 / 3;
+}
+
+.learn-strip__steps {
+  display: flex;
+  grid-area: 3 / 1;
+  gap: 5px;
+  justify-content: center;
+  margin-top: 5px;
+}
+
+.learn-strip__steps > i {
+  width: 8px;
+  height: 8px;
+  border: 1px solid rgb(217 180 90 / 75%);
+  background: rgb(0 0 0 / 45%);
+  transform: rotate(45deg);
+}
+
+.learn-strip__steps > i.is-learned {
+  border-color: #fff0bd;
+  background: linear-gradient(135deg, #fff0bd, #e2b549 60%, #a9791f);
+}
+
 .learn-strip__button--learned > small {
   color: #a9d99a;
 }

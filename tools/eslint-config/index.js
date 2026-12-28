@@ -43,7 +43,7 @@ export const SIM_RESTRICTED_PROPERTIES = [
  */
 export const LINE_RATCHET = {
   'apps/client/src/app.ts': 3571,
-  'apps/server/src/rooms/ZoneRoom.ts': 2793,
+  'apps/server/src/rooms/ZoneRoom.ts': 2791,
 };
 
 /**

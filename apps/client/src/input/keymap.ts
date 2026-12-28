@@ -64,6 +64,9 @@
  * before are `M416_DEFAULTS`; stored keys stay as they are (no migration), the button „Výchozí klávesy“
  * gives the new set.
  *
+ * D1 (docs/milestones/D1.md §4.7): `press` action `party` (`interface`, P): the window „Družina“. Additive like `quest_journal`; hidden from the list while the
+ * content keeps the bond asleep.
+ *
  * R2.1 (docs/milestones/R2.md §6.3): `hold` action `hotbar_page` (`combat`, Shift): the other page of the action bar while it is
  * down (`input/page-key.ts`, own listener). Settings v8 gives it Shift only when no other action uses it; the „Původní klávesy“
  * run with Shift, there it has none and the switch on the bar is clicked.
@@ -114,6 +117,8 @@ export const KEY_ACTION_IDS = [
   'admin_menu',
   // M6.1: the window „Úkoly“.
   'quest_journal',
+  // D1: the window „Družina“; listed only once the content wakes it (`shownKeyActions`).
+  'party',
 ] as const;
 export type KeyActionId = (typeof KEY_ACTION_IDS)[number];
 
@@ -202,7 +207,13 @@ export const KEY_ACTIONS: readonly KeyActionDef[] = [
   action('admin_menu', 'interface', 'press', ['F10', null]),
   // M6.1: the window „Úkoly“.
   action('quest_journal', 'interface', 'press', ['KeyJ', null]),
+  // D1: the window „Družina“ (own listener, `input/party-key.ts`).
+  action('party', 'interface', 'press', ['KeyP', null]),
 ];
+
+/** D1: the actions a player can use: „Družina“ only in a content where it is awake. The others hold their keys all the same. */
+export const shownKeyActions = (partyAwake: boolean): readonly KeyActionDef[] =>
+  partyAwake ? KEY_ACTIONS : KEY_ACTIONS.filter(({ id }) => id !== 'party');
 
 /** M7: the action bar slot actions in slot order (`hotbar_1` = slot index 0; M4.9: 10). */
 export const HOTBAR_KEY_ACTIONS = [

@@ -43,7 +43,9 @@ describe('registry', () => {
     expect(defaults.attack).toEqual(['KeyE', null]);
     expect(defaults.run_hold).toEqual([null, null]);
     const used = actionsByCode(defaults);
-    for (const letter of ['KeyQ', 'KeyB', 'KeyG', 'KeyO', 'KeyP', 'KeyU', 'KeyN']) {
+    // D1: P was kept free for „Družina“ and has it now.
+    expect(used.get('KeyP')).toEqual(['party']);
+    for (const letter of ['KeyQ', 'KeyB', 'KeyG', 'KeyO', 'KeyU', 'KeyN']) {
       expect(used.has(letter), letter).toBe(false);
     }
     // R2.1: Shift shows the other page of the bar.

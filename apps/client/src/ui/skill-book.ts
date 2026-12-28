@@ -207,6 +207,7 @@ export function createSkillBook(options: SkillBookOptions): SkillBook {
           el('strong', { className: 'skill-book__name', text: t(skill.nameKey) }),
           meta,
           el('p', { className: 'skill-book__desc', text: text.desc }),
+          text.rule ? el('p', { className: 'skill-book__rule', text: text.rule }) : null,
           el(
             'div',
             { className: 'skill-book__foot' },

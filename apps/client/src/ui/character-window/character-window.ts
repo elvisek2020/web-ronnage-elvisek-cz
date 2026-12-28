@@ -29,6 +29,7 @@ import {
 import { ownBranchKey } from '../../answers/branch-name';
 import { buckleSum, stepName } from '../../buckles/buckle-model';
 import { ownBuckles, type WornBuckles } from '../../buckles/own-buckles';
+import { onOwnStep, ownStep } from '../../party/own-body';
 import type { MessageParams, Translate } from '../../i18n/translator';
 import { isTouchMode } from '../../input/touch-mode';
 import type { InventoryHotbarHooks } from '../../inventory/inventory-controller';
@@ -436,6 +437,11 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
     );
   }
 
+  function drawStep(): void {
+    const step = ownStep();
+    statsView.setStep(step ? t('ui.party.step_sheet', { level: step.body }) : '');
+  }
+
   function tooltipFor(entry: InventoryEntry, item: ItemCatalogEntry): TooltipView {
     const equipped = equipNameOf(entry.slot) !== null;
     const viewer = options.viewer();
@@ -530,6 +536,7 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
       });
     }
     drawBuckles();
+    drawStep();
     setRoving(equipment.slots, rovingEquip);
     setRoving(bag.slots, rovingBag);
     bag.renderHeader(model);
@@ -701,6 +708,7 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
   }
 
   const unsubscribe = model.subscribe(refresh);
+  const unsubscribeStep = onOwnStep(drawStep);
   let headHidden = options.settings.get().interface.hideHead;
   const unsubscribeSettings = options.settings.subscribe((next) => {
     if (next.interface.hideHead === headHidden) return;
@@ -747,6 +755,7 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
     resetFigure: () => equipment.resetFigure(),
     destroy() {
       unsubscribe();
+      unsubscribeStep();
       unsubscribeSettings();
       this.close();
       if (busyTimer) clearTimeout(busyTimer);

@@ -5,6 +5,7 @@
 import type { ContentBundle } from '@ronnage/content-schema';
 import {
   AoiObserver,
+  companionsOut,
   Dead,
   EncounterRun,
   GroundMark,
@@ -31,7 +32,10 @@ function privateHasEncounter(): Invariant {
     check({ world }) {
       const offenders: string[] = [];
       const ended = new Set<EntityId>();
+      // D2: somebody who goes along with a player is private to him as well.
+      const companions = new Set(companionsOut(world).map(({ entity }) => entity));
       for (const entity of world.query(Private)) {
+        if (companions.has(entity)) continue;
         const mark =
           world.get(entity, GroundMark) ??
           world.get(entity, HazardPatch) ??

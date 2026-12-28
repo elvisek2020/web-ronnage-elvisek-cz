@@ -65,7 +65,8 @@ ui.answers:
 
 error:
   branch_unavailable: Kameny se zatím neptají.
-  branch_level: Na tuhle otázku je ještě brzy.
+  # At the lamp and, from rank 4 on, in the lesson.
+  branch_level: Na tohle je ještě brzy. Vrať se s vyšší úrovní.
   branch_dead: Nejdřív se vrať do života.
   branch_in_combat: Uprostřed boje se odpovídat nedá. Počkej, až utichne.
   branch_busy: Počkej, až tohle skončí.
@@ -80,5 +81,5 @@ error:
   branch_db_error: Nepovedlo se to uložit. Nic se nezměnilo, zkus to za chvilku znovu.
 
 ui.gm.result:
-  answer_lent: '{answer, select, stay {Půjčená odpověď: Zůstanu u světla ({rank, plural, one {# tlačítko} few {# tlačítka} other {# tlačítek}}).} go {Půjčená odpověď: Vyjdu do tmy ({rank, plural, one {# tlačítko} few {# tlačítka} other {# tlačítek}}).} other {Půjčená odpověď je vrácená.}}'
+  answer_lent: '{answer, select, stay {Půjčená odpověď: Zůstanu u světla ({rank, plural, =4 {3 tlačítka a 1 věc navíc} =5 {3 tlačítka a 2 věci navíc} =6 {3 tlačítka a 3 věci navíc} one {# tlačítko} few {# tlačítka} other {# tlačítek}}).} go {Půjčená odpověď: Vyjdu do tmy ({rank, plural, =4 {3 tlačítka a 1 věc navíc} =5 {3 tlačítka a 2 věci navíc} =6 {3 tlačítka a 3 věci navíc} one {# tlačítko} few {# tlačítka} other {# tlačítek}}).} other {Půjčená odpověď je vrácená.}}'
   answer_unavailable: Odpověď jde půjčit jen postavě ve světě, jejíž povolání nějaké odpovědi má.

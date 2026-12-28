@@ -10,6 +10,7 @@ import { InZone, Position } from '../spatial';
 import { autoLootEnabled, mayPickUp } from './api';
 import { pickupCommand, pickupNearestCommand } from './commands';
 import { AutoLoot, Loot, LootApproach, LootDeferred } from './components';
+import { HELPER_REACH_M, helperAt, isOwnProtected } from './helper';
 import { claimDrop, resolvePicker, type Picker } from './pickup';
 import { lootStateOf } from './state';
 import { LOOT_COMMANDS, LOOT_ERRORS, type LootError, type SetAutoLootPayload } from './types';
@@ -130,13 +131,22 @@ function autoPickupFor(ctx: SimContext, picker: Picker, ground: readonly GroundD
   const radius = content.balance.loot.auto_pickup_radius_m;
   const candidates: Array<{ entity: EntityId; distance: number }> = [];
   const failed = lootStateOf(world).autoFailed.get(picker.entity);
+  // D2: the second middle. Whatever it adds is fetched, so the own reach goes first.
+  const second = helperAt(world, picker.entity, picker.zoneId);
+  const fetched = new Set<EntityId>();
   for (const drop of ground) {
     if (failed?.has(drop.entity)) continue;
     if (drop.zoneId !== picker.zoneId) continue;
     const distance = Math.hypot(drop.x - picker.x, drop.z - picker.z);
-    if (distance > radius) continue;
+    const isFetched =
+      distance > radius &&
+      second !== null &&
+      Math.hypot(drop.x - second.x, drop.z - second.z) <= HELPER_REACH_M;
+    if (distance > radius && !isFetched) continue;
     const loot = world.get(drop.entity, Loot);
     if (!loot || loot.claimMutationId !== null) continue;
+    if (isFetched && !isOwnProtected(loot, picker.characterId, clock.nowMs)) continue;
+    if (isFetched) fetched.add(drop.entity);
     if (!mayPickUp(loot, picker.characterId, clock.nowMs)) continue;
     candidates.push({ entity: drop.entity, distance });
   }
@@ -149,7 +159,10 @@ function autoPickupFor(ctx: SimContext, picker: Picker, ground: readonly GroundD
     if (ops) {
       // One claim per player per tick; a refused request (cannot happen while not busy) ends the
       // turn as well, the next tick tries again.
-      claimDrop(ctx, picker, lootId, loot, ops, { auto: true });
+      claimDrop(ctx, picker, lootId, loot, ops, {
+        auto: true,
+        ...(second && fetched.has(lootId) ? { helper: second.helper } : {}),
+      });
       return;
     }
     let notified = autoFullNotified.get(picker.entity);

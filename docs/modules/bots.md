@@ -247,7 +247,7 @@ obsah), `service.test.ts`; `hazards.test.ts` v `tools/loadtest`. Celek proti bě
 ## R2.4: vrchol Hlásky botům nepatří
 
 Portál botovi řekne vždy `locked` (i ten dolů) a strážce `not_needed`, ať má v deníku cokoli; rozhoduje to simulace (`travel.portal`, `encounters.start`), ne služba. Bot
-proto nikdy není v aréně ani nezabírá jedno z osmi míst. Úkol a zakázku se strážcem služba nebere (`apps/bots/src/rare.ts`).
+proto nikdy není v aréně ani nezabírá jedno z osmi míst. Úkol a zakázku se strážcem služba nebere (`apps/bots/src/rare.ts`). Ze stejného místa nebere ani úkol [společníka](companions.md) (D2, `withoutCompanions`): bot ho nikdy nemá a jeho příkaz server odmítne `invalid`.
 
 R3: bot nemá odpověď zkoušky ([branches.md](branches.md), `ranksOf` = 0) a úkol s cílem `answer` služba nevezme.
 

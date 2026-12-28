@@ -45,6 +45,11 @@ export const WORLD_CLOCK_SETTINGS = serviceToken<{ readonly offsetMs: number }>(
   'room.world_clock_settings',
 );
 
+/** D1: config RECONNECT_WINDOW_S in milliseconds: how long a lost connection may come back. */
+export const CONNECTION_SETTINGS = serviceToken<{ readonly reconnectWindowMs: number }>(
+  'room.connection_settings',
+);
+
 /** Level and XP travel with their marks (ADR 0051): the marks and every save of a character stay in the room. */
 export interface ProgressSaves {
   /** Completions whose XP is inside the level of this entity. */

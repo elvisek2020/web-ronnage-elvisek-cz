@@ -1,7 +1,9 @@
 /** @internal R2.1: roots and slowness as parts of a debuff that can be taken off or kept away (`cleanse`). */
 import type { ActiveEffectKind, EffectSpec, Hold } from './types';
 
-type Part = Pick<EffectSpec, 'root' | 'modifiers' | 'stagger'> & { kind: ActiveEffectKind };
+type Part = Pick<EffectSpec, 'root' | 'modifiers' | 'stagger' | 'halts'> & {
+  kind: ActiveEffectKind;
+};
 
 /** The effect without the given holds; the same object when it has none of them. Only debuffs hold anybody. */
 export function withoutHolds<T extends Part>(effect: T, what: readonly Hold[]): T {
@@ -15,6 +17,7 @@ export function withoutHolds<T extends Part>(effect: T, what: readonly Hold[]): 
 }
 
 /** A debuff nothing is left of. */
-export function isSpent({ kind, root, modifiers, stagger }: Part): boolean {
-  return kind === 'debuff' && !root && stagger !== true && modifiers.length === 0;
+export function isSpent({ kind, root, modifiers, stagger, halts }: Part): boolean {
+  const holds = root || stagger === true || halts === true;
+  return kind === 'debuff' && !holds && modifiers.length === 0;
 }

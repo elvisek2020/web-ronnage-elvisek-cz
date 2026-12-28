@@ -36,7 +36,7 @@ import {
   CONTROL_SECTION_IDS,
   FIXED_CONTROLS,
   KEY_ACTION_IDS,
-  KEY_ACTIONS,
+  shownKeyActions,
   KEY_SETS,
   keySet,
   m416Bindings,
@@ -50,6 +50,7 @@ import {
 import { needsReload } from '../../settings/quality';
 import { fixedControlKeysKey, isFixedKey } from '../controls-model';
 import type { MessageParams } from '../../i18n/translator';
+import { bakedPartyRules } from '../../party/party-rules';
 
 export function withVolume(
   settings: ClientSettings,
@@ -232,7 +233,13 @@ export function withBindings(settings: ClientSettings, bindings: KeyBindings): C
 
 /** One of the boolean `interface` toggles (M4.11: `showStatus`, the top-left status box). */
 export type InterfaceToggle =
-  'showStatus' | 'showCompass' | 'showMinimap' | 'minimapRotate' | 'hideHead' | 'passingWords';
+  | 'showStatus'
+  | 'showCompass'
+  | 'showMinimap'
+  | 'minimapRotate'
+  | 'hideHead'
+  | 'passingWords'
+  | 'companionWords';
 
 export function withInterfaceToggle(
   settings: ClientSettings,
@@ -289,6 +296,7 @@ export interface KeybindSectionModel {
 export function keybindModel(
   bindings: KeyBindings,
   clickAttack: ClickAttackMode = 'instant',
+  partyAwake = bakedPartyRules() !== null,
 ): KeybindSectionModel[] {
   return CONTROL_SECTION_IDS.map((id) => ({
     id,
@@ -298,11 +306,13 @@ export function keybindModel(
       labelKey: control.labelKey,
       keysKey: fixedControlKeysKey(control, clickAttack),
     })),
-    actions: KEY_ACTIONS.filter((def) => def.section === id).map((def) => ({
-      action: def.id,
-      labelKey: def.labelKey,
-      slots: [bindings[def.id][0], bindings[def.id][1]],
-    })),
+    actions: shownKeyActions(partyAwake)
+      .filter((def) => def.section === id)
+      .map((def) => ({
+        action: def.id,
+        labelKey: def.labelKey,
+        slots: [bindings[def.id][0], bindings[def.id][1]],
+      })),
   }));
 }
 
@@ -387,7 +397,8 @@ function setSlot(bindings: KeyBindings, ref: SlotRef, code: string | null): KeyB
 
 /** The first slot (registry order) other than `except` holding `code`. */
 function slotWith(bindings: KeyBindings, code: string, except: SlotRef): SlotRef | null {
-  for (const def of KEY_ACTIONS) {
+  // A key of an action nobody can see is free.
+  for (const def of shownKeyActions(bakedPartyRules() !== null)) {
     for (let slot = 0; slot < BINDING_SLOTS; slot += 1) {
       const ref: SlotRef = { action: def.id, slot: slot as 0 | 1 };
       if (ref.action === except.action && ref.slot === except.slot) continue;

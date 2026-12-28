@@ -74,10 +74,10 @@ neznámou část přeskočí a svoje části synchronizuje dál, s vyšším for
 - **Zvuk se přizpůsobí hned:** kodek píše přes obchod nastavení, `main.ts` volá `audio.setVolumes`. Před prvním gestem si
   zvuk hodnotu jen zapamatuje, `AudioContext` tím nevznikne.
 
-### Formát 2 a 3 u `view`, formát 2 u `audio` (M6.5)
+### Formát 2 až 4 u `view`, formát 2 u `audio`
 
-`view` má navíc `hideHead` (skrytá přilba, [client-armour.md](client-armour.md)) a od formátu 3 `passingWords` (hlášky lidí, [client-voice.md](client-voice.md)), `audio` kanál `voice` ([hlasy](client-voice.md)). Proto má `view` formát 3 a `audio` formát 2:
-otevřená stránka staršího vydání je nechá být. Záznam bez těchto polí nechá hodnoty zařízení, výchozí jsou `false`, u `passingWords` `true`, a 85 %.
+`view` má navíc `hideHead` (skrytá přilba, [client-armour.md](client-armour.md)) od formátu 3 `passingWords` (hlášky lidí, [client-voice.md](client-voice.md)) a od formátu 4 `companionWords` (Toník si povídá, [client-companions.md](client-companions.md)), `audio` kanál `voice` ([hlasy](client-voice.md)). Proto má `view` formát 4 a `audio` formát 2:
+otevřená stránka staršího vydání je nechá být. Záznam bez těchto polí nechá hodnoty zařízení, výchozí jsou `false`, u `passingWords` a `companionWords` `true`, a 85 %.
 Odložený záznam jiného hráče ze stejného prohlížeče (`parked`) si místo nich vezme výchozí hodnoty, nikdy volbu toho, kdo hrál před ním.
 
 ### Formát 2 u `controls`

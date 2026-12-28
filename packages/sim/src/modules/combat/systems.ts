@@ -14,12 +14,14 @@ import {
   Dead,
   effectiveCombatStats,
   Health,
+  isBlowSwallowed,
   lethalHit,
   markInCombat,
+  swallowDamage,
   type CombatStats,
 } from '../vitals';
 import { planApproach } from './approach';
-import { COMBAT_MODULE_ID, distanceXZ, reachOf, stopAutoAttack } from './api';
+import { COMBAT_MODULE_ID, delaySwing, distanceXZ, reachOf, stopAutoAttack } from './api';
 import { AutoAttack, SwingTimer } from './components';
 import { COMBAT_SECTION } from './types';
 
@@ -44,24 +46,28 @@ function swing(ctx: SimContext, src: EntityId, dst: EntityId, stats: CombatStats
     dst,
     resolveAttack({ patk: stats.patk }, { pdef }, rolls, critRules),
   );
+  // P6: asked before the shield, and only by a blow that hits.
+  const isSwallowed = !outcome.miss && outcome.dmg > 0 && isBlowSwallowed(world, dst);
+  const absorbed = isSwallowed ? outcome.dmg : outcome.absorbed;
   bus.emit('combat.attack_resolved', {
     src,
     dst,
-    dmg: outcome.dmg - outcome.absorbed,
+    dmg: outcome.dmg - absorbed,
     crit: outcome.crit,
     miss: outcome.miss,
-    killed: outcome.killed,
-    ...(outcome.absorbed > 0 ? { absorbed: outcome.absorbed } : {}),
+    killed: outcome.killed && !isSwallowed,
+    ...(absorbed > 0 ? { absorbed } : {}),
   });
   if (outcome.miss) {
     markInCombat(ctx, src, dst);
     markInCombat(ctx, dst, src);
+  } else if (isSwallowed) {
+    swallowDamage(ctx, dst, outcome.dmg, src);
   } else {
     applyDamage(ctx, dst, outcome.dmg, src);
   }
-  if (world.exists(src)) {
-    world.add(src, SwingTimer, { readyAtMs: clock.nowMs + 1000 / stats.atkSpeed });
-  }
+  // P6: the blow itself may have staggered him (a light that broke), so never sooner than what holds him back.
+  delaySwing(ctx, src, clock.nowMs + 1000 / stats.atkSpeed);
 }
 
 /** Runs one auto-attack (M3.md §5.4 steps 1-3). Re-reads every component. */

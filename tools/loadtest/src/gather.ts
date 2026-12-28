@@ -1,6 +1,7 @@
 /**
  * M6.3 `--gather <waystone>` (docs/milestones/M6.3.md §11): the crowd on one square. Clicking bots walk to
- * the nearest stone they know from the start, travel by waystone to the named one and then wander within
+ * the nearest stone they know from the start, travel by waystone to the named one (on foot when they do not know that one: the
+ * port, since it has to be found) and then wander within
  * `GATHER_RADIUS_M` of it, so (almost) everybody is in everybody's view: state traffic grows with the
  * square of the crowd. Pure: the state machine answers "where next" and "travel now"; time and the server
  * stay outside. A bot that is already there (positions persist between runs) just wanders.
@@ -28,11 +29,11 @@ export interface GatherPlan {
   /** Id of the target stone and where it stands. */
   readonly stone: string;
   readonly at: Point;
-  /** Stand points at the stones a new character knows, the target excluded. */
+  /** Stand points at the stones a new character knows, the target excluded. Empty = it walks all the way. */
   readonly from: readonly Point[];
 }
 
-/** The plan for `--gather <stone>`; throws when nobody could travel there from the start. */
+/** The plan for `--gather <stone>`; throws for a stone the zone does not have. */
 export function gatherPlanOf(content: ContentBundle, zoneId: string, stone: string): GatherPlan {
   const stones = content.zones[zoneId]?.waystones ?? [];
   const target = stones.find(({ id }) => id === stone);
@@ -41,14 +42,10 @@ export function gatherPlanOf(content: ContentBundle, zoneId: string, stone: stri
       `--gather: ${zoneId} has no waystone "${stone}" (known: ${stones.map(({ id }) => id).join(', ')})`,
     );
   }
-  if (!target.known_by_default) {
-    throw new GatherError(`--gather: new characters do not know the waystone "${stone}"`);
-  }
   // 2.5 m south of a stone: its own cells are blocked, 4 m around it are free (content-build).
   const from = stones
-    .filter(({ id, known_by_default }) => known_by_default && id !== stone)
+    .filter((one) => target.known_by_default && one.known_by_default && one.id !== stone)
     .map(({ x, z }) => ({ x, z: z + 2.5 }));
-  if (from.length === 0) throw new GatherError('--gather: no other stone is known from the start');
   return { stone, at: { x: target.x, z: target.z }, from };
 }
 
@@ -89,11 +86,12 @@ export class GatherController {
     return this.plan.stone;
   }
 
-  /** The way to the nearest known stone, null once the bot is there (then it wanders around it). */
+  /** The way to the nearest known stone, or to the named one itself; null once the bot is there (then it wanders around it). */
   next(own: Point): Point | null {
     if (this.there(own)) return null;
     const [first, ...rest] = this.plan.from;
-    return rest.reduce((a, b) => (dist(b, own) < dist(a, own) ? b : a), first as Point);
+    if (!first) return { x: this.plan.at.x, z: this.plan.at.z + 2.5 };
+    return rest.reduce((a, b) => (dist(b, own) < dist(a, own) ? b : a), first);
   }
 
   /** `travel_state` without a destination: the channel ended (arrived or interrupted). */

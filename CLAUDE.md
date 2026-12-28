@@ -67,7 +67,7 @@ Příkazy se zpracují před první fází ticku; příkaz zařazený během kro
 podle fáze, `order`, pořadí modulů (`dependsOn`, shoda podle id). Současné pořadí, na kterém moduly
 závisí:
 
-- `pre_update`: `spawn.respawn` 0, `lamps.burn` 9, `ai.think` 10, `encounters.lead` 12, `events.run` 15, `tide.water` 19, `locomotion.unlock` 20;
+- `pre_update`: `spawn.respawn` 0, `party.watch` 5, `lamps.burn` 9, `ai.think` 10, `encounters.lead` 12, `companions.lead` 14, `events.run` 15, `tide.water` 19, `locomotion.unlock` 20;
 - `update`: `movement.advance` 0, `movement.steer` 1, `movement.route` 2, `combat.update` 10, `skills.approach` 12, `skills.cast` 15, `marks.watch`, `marks.patches` a `skills.traps` 16, `skills.step_aside` 17,
   `inventory.resume_deferred` 19, `effects.update` a `loot.approach` 20, `quests.process` 20,5, `loot.auto_pickup` 21,
   `npc.approach` 22, `npc.leash` 23, `npc.walk` 24, `hazards.burn` 30, `hazards.crusts` 31, `travel.channel` 50, `quests.use` 51;
@@ -126,9 +126,9 @@ Ověření běhu:
   `sit_consistent`, `skill_approach_valid`, `loot_lifetime`, `quest_log_valid`, `quest_paid_once`, součet ledgeru.
 - `pnpm e2e -- <scénář>` – `m1` (výchozí), `m2`–`m4`, `verify`, `reset`, `report`, `play`, `look`,
   `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `raid` (odměna z celého nájezdu, asi 3 min, jen samostatně), `bots` (boti serveru, asi 6 min, jen samostatně, profil `bots`), `delete` (mazání postav), `admin`
-  (správcovské menu, hlášení chyb, ban ze hry), `world`, `shop` (rozhovor a obchod), `chest` (truhly, dvě postavy jednoho účtu), `quest` (úkoly a zakázky), `town` (Kotvín), `wilds` (žhavá země a hon na vzácné zvíře, asi 2 min), `ashfolk` (tábory Popelářů a začátek 7. kapitoly, asi 5 min), `chain` (cvičný oheň: řetěz událostí z CLI, asi 1 min), `summit` (vrchol Hlásky a konec 7. kapitoly, asi 75 s), `answers` (půjčená odpověď R3), `tide` (moře s posunutými hodinami), `shoals` (kdo žije na mělčinách, asi 3 min, s posunutým časem 6), `settings` (nastavení v účtu), `guest` (hra bez přihlášení až po vlastní jméno), `fame` (síň slávy), `maintenance` (odpojí všechny, proto běží
+  (správcovské menu, hlášení chyb, ban ze hry), `world`, `shop` (rozhovor a obchod), `chest` (truhly, dvě postavy jednoho účtu), `quest` (úkoly a zakázky), `town` (Kotvín), `wilds` (žhavá země a hon na vzácné zvíře, asi 2 min), `ashfolk` (tábory Popelářů a začátek 7. kapitoly, asi 5 min), `chain` (cvičný oheň: řetěz událostí z CLI, asi 1 min), `summit` (vrchol Hlásky a konec 7. kapitoly, asi 75 s), `answers` (půjčená odpověď R3), `tide` (moře s posunutými hodinami), `shoals` (kdo žije na mělčinách, asi 3 min, s posunutým časem 6), `party` (družina, dvě stránky a třetí, která se nic nedozví, asi 45 s), `companion` (Toník: úkol, zapískání, kamarád ve svazku, tábor, asi 4 min), `settings` (nastavení v účtu), `guest` (hra bez přihlášení až po vlastní jméno), `fame` (síň slávy), `maintenance` (odpojí všechny, proto běží
   poslední); `game` = verify, reset, report, m1–m4, play, look, nav, steer, chat, rest, loot, skills,
-  events, settings, guest, fame, delete, admin, world, shop, chest, quest, town, wilds, ashfolk, chain, summit, answers, tide, shoals, maintenance (v tomto pořadí);
+  events, settings, guest, fame, delete, admin, world, shop, chest, quest, town, wilds, ashfolk, chain, summit, answers, tide, shoals, party, companion, maintenance (v tomto pořadí);
   `shell`, `entrypoint`, `assets` (jen doručení assetů přes nginx), `manifest` (každý soubor
   z `content/assets.yaml` beze změny a v rozpočtu); `all` = `game` + nginx, assety, manifest a shell.
   Scénáře s operátorským CLI (`chat`, `events`, `admin`, `shop`, `chest`, `quest`, `town`, `wilds`, `ashfolk`, `chain`, `summit`, `maintenance`) potřebují
@@ -179,7 +179,7 @@ proti `docker compose up -d postgres`; v CI je spouští job `db-tests`.
 - protokol **v11** (`PROTOCOL_VERSION`, `packages/protocol/src/version.ts`),
 - formát obsahu **13** (`CONTENT_FORMAT_VERSION`, `packages/content-schema/src/bundle.ts`),
 - nastavení klienta **verze 8** (`SETTINGS_VERSION`, klíč `ronnage.settings.v1`),
-- poslední migrace **`0024_guests`** (`apps/server/drizzle`).
+- poslední migrace **`0026_kotvin_known`** (`apps/server/drizzle`).
 
 Co z toho už běží v produkci, říká úvod `README.md`.
 
@@ -614,9 +614,13 @@ Před změnou čti: ADR 0093, `docs/milestones/R3.md`, `docs/modules/branches.md
   každá další stojí svíčku. Druhé a třetí tlačítko za 25 000 a 50 000 dovednostních bodů učí jen Alžběta (`npc.answers`, záložka „Odpověď“ na `5`, `features/lessons`), v otevřeném rozhovoru; kniha dovedností jen řekne, kam jít. Pravidla drží modul `answers`, klient `features/lamp`. Bez `question` v `content/branches.yaml` to celé spí. Půjčit si odpověď umí i správa (`gm_command answer`,
   na jakékoli úrovni, audit, neukládá se).
 - **Bez odpovědi se hra nezmění ani o řádek záznamu.** Boti odpověď nemají. Nová třída potřebuje obě odpovědi a ruce v `tools/sim-runner/src/answers-hands.ts`.
-- Odpověď se ukládá přes `QuestXpMarks.setAnswer`, v jednom zápisu s dovednostními body, které stála; ta za svíčku v transakci, která svíčku vezme (`InventoryRepository.apply` s `answer`). Uložení postavy zapíše odpověď jen do prázdného řádku, hodnost vždy.
+- Odpověď se ukládá přes `QuestXpMarks.setAnswer`, v jednom zápisu s dovednostními body, které stála; ta za svíčku v transakci, která svíčku vezme (`InventoryRepository.apply` s `answer`). Uložení postavy zapíše odpověď jen do prázdného řádku, hodnost vždy. Kdo se vrací,
+  tomu platí nejdřív zaplacená svíčka (`paidLate`, `unheard`), pak značky, nakonec řádek (`ZoneAnswers.spawned`).
+- **Hodnosti IV až VI** (P6, `docs/milestones/P6.md`) jsou hotové a spí: `open_ranks: 3` v `content/branches.yaml`. Hodnost n + 3 přidá tlačítku hodnosti n **jedno pravidlo** (`deeper`, slova `branch-rules.ts`), nikdy procento. Ptej se jen
+  `ruleOf` / `ruleOfKind` (simulace) a `BranchStore.ruleOf` (klient), a to až ve chvíli, kdy na tom záleží; zavřená hodnost čeká uložená celá, správa si půjčí všech šest.
+  Nové slovo potřebuje řádek v `RULE_FITS` (`tools/content-build/src/branch-rules.ts`): pravidlo, které se na svém tlačítku nikdy nestane, `content:check` odmítne.
 - Runy pro `per_rune` patří nepříteli, na kterého kouzlo letělo; plochy ani skoky řetězu je neodvedou. `skills/memory.ts` a `answers/moments.ts` v klientovi musí držet totéž pravidlo.
-- Rovnováhu hlídá `answers-balance.test.ts`, `guardian.test.ts` a souboje se stíny `second-shadow.test.ts`: měň obsah, ne pásma. Slova stínů, úkolu a svíčky jsou v `cs.two-shadows.yaml`, větve v `cs.answers.yaml`, karta v `cs.answers-ui.yaml`.
+- Rovnováhu hlídá `answers-balance.test.ts`, `guardian.test.ts` a souboje se stíny `second-shadow.test.ts`, hodnosti IV až VI `answers-deeper.test.ts` (hodina lovu) a `answers-deeper-strong.test.ts` (silní tvorové): měň obsah, ne pásma. Slova stínů, úkolu a svíčky jsou v `cs.two-shadows.yaml`, větve v `cs.answers.yaml`, karta v `cs.answers-ui.yaml`.
 
 ### Úkoly a denní zakázky
 
@@ -625,7 +629,7 @@ Před změnou čti: ADR 0051, `docs/modules/quests.md`, `client-quests.md`, `cli
 `docs/world/greenhollow-world.md` kapitoly 5.1 a 10.1 (příběh, hlasy, jak přidat úkol).
 
 - Obsah je nepovinná část `quests` (`content/quests/*.yaml`, texty `content/i18n/cs.quests.yaml`): pravidla
-  `rules.yaml`, 37 hlavních (7. a 8. kapitola jsou pro úroveň 20, bez XP, 9. vede od 20 do 23) a 72 vedlejších úkolů, 45 zakázek na 9 tabulích, 47 předmětů ve světě. Nový úkol,
+  `rules.yaml`, 37 hlavních (7. a 8. kapitola jsou pro úroveň 20, bez XP, 9. vede od 20 do 23) a 73 vedlejších úkolů, 45 zakázek na 9 tabulích, 47 předmětů ve světě. Nový úkol,
   kapitola či tabule = další YAML bez kódu; `checkQuests` hlídá pravidla. Id úkolů se nepřejmenovávají.
   Nové spawny přidávej na konec `zone.spawns`, jinak se posune náhoda všech mobů. Kam úkol ukazuje, říká
   `hintToward` (`@ronnage/content-schema`): kde postava stojí, jinak první nápověda, nikdy „nejbližší místo“. Jmenuje-li text úkolu jiné loviště, než je nejblíž zadavateli, dostane cíl `kill` nepovinné `near`. Cíl za obloukem ukazuje na oblouk (`quests/quest-ways.ts`).
@@ -731,7 +735,7 @@ Před změnou čti: ADR 0038–0041, 0052, 0060–0063, `docs/modules/discovery.
   Brod patří pod stejnou hladinu a klient na něj klade kameny (`ford-slabs.ts`). Hlídají `waters.test.ts` a `water-level.test.ts`.
 - Moře za hranou zóny maluje na atlasu i minimapě tentýž malíř jako moře v ní (`ui/atlas/atlas-sea.ts`), pro zónu jakékoli hloubky: změna barev vody patří do `waterPigment`,
   nikdy jen do jedné z obou stran.
-- Známý cestovní kámen odkryje na atlasu celý kraj, ve kterém stojí (`ui/nav/known-regions.ts`), Kotvín až po první návštěvě, i když do něj jde cestovat od začátku. Je to jen obraz:
+- Známý cestovní kámen odkryje na atlasu celý kraj, ve kterém stojí (`ui/nav/known-regions.ts`), Kotvín až po první návštěvě: jeho kámen postava najde, nebo ji ho naučí dopis rychtáře (`quest.teaches`, bez zkušeností). Je to jen obraz:
   do uložené mlhy se **nikdy** nezapisuje (`NavModel.fog` se ukládá, `shownFog` se kreslí). Skrytá místa zůstávají skrytá.
   Každý kraj má svůj kámen (v Olšinách `olsiny`), v zóně je jich 17.
 - **Co svítí, to pálí, a co pálí, to svítí:** žár prasklin se kreslí jen z buněk `ember` (`render/world/crack-field.ts`, test nad skutečnou
@@ -745,7 +749,7 @@ Před změnou čti: ADR 0038–0041, 0052, 0060–0063, `docs/modules/discovery.
   **„Mělčina zdržuje, stružka nese“:** v mělčině se do 20. úrovně jen chodí (21 a 22 pomaleji běží, od 23 nic), kdo stojí 4 s v tekoucí stružce, toho proud odveze 12 m/s (`path.ride`, `PlayerState.ride`). Ukončí to každý vlastní krok,
   páčka až od 60° stranou, a nikdy neveze bota ani toho, kdo něco dělá: nový důvod patří do `letsItselfBeCarried` (`tide/current.ts`). Kdo jde vlastním kliknutím a do 2 s vyjde, toho nechá.
   Posunout moře jde jen s hodinami celého světa (`WORLD_CLOCK_OFFSET_S`, jen testy, v produkci 0). Zóna s `tide` potřebuje aspoň jednoho chodce (čas světa jde s nimi, hlídá `content:check`). Člun je oblouk s `look: boat`.
-  Lidé bez portrétu a hlasu jsou jmenovitě v `PEOPLE_WITHOUT_ART`, věci bez malované ikony v `ITEMS_WITHOUT_ART`.
+  Lidé bez portrétu a hlasu jsou jmenovitě v `PEOPLE_WITHOUT_ART` (společník v `COMPANIONS_WITHOUT_ART`), věci bez malované ikony v `ITEMS_WITHOUT_ART`.
 - **Obydlené mělčiny** (P2 až P5, `docs/milestones/T2.md`, obraz `client-shoals.md`): na přílivu závisí `zone.spawns[].phase` (přijde jednou za příliv, v boji odejde až po něm), `chain.start_tide`, `step.until` a předmět `under_water`; moduly pod
   `tide` se na moře ptají jen `seaNowIn` a `isUnderSea` ze `spatial`, obě strany jen čistými funkcemi `tide-moments.ts`. Rozhoduj jen v ticku, v `onCreate` moře ještě nemá čas. **Hlavní příběh na fázi, na řetěz ani na druhého hráče nikdy nečeká.**
   - **Pan domácí** sílí s počtem lidí (`mob.fighters`, nejsilnější je zadarmo; počítá se jen ten, kdo udělá aspoň `fair_share` toho, co nejpilnější): žádný přítel jakékoli úrovně nesmí boj prodloužit proti boji o samotě (`landlord.test.ts`). Nový zdroj zranění tvora se ptá `takenDamage` (`vitals/factor.ts`), ne až v `applyDamage`.
@@ -871,6 +875,39 @@ Před změnou čti: ADR 0098, `docs/modules/guests.md` (server, měření míst)
   (`joinProfile`). 15 minut na místě = 4013. Ban je pro hosta konec, zruší mu klíč. Výchozí počet je změřený (`tools/sim-runner/src/crowd.ts`), kdo ubere tvory u Lipovce, změří ho znovu.
 - Zmizí se svým klíčem (30 dní, na 1. úrovni 3), úklid po stovkách (`guests/removal.ts`), jediné skutečné mazání účtů. **Nová tabulka se sloupcem účtu nebo postavy potřebuje
   `ON DELETE CASCADE`**; `item_ledger`, `loot_claim` a `gm_audit` zůstávají. Do ekonomiky, trychtýře nováčků ani síně slávy se hosté nepočítají, do CCU ano.
+
+### Družina
+
+Před změnou čti: ADR 0099, `docs/milestones/D1.md` (kontrakty, hosté, měření §9, útok §10), `docs/modules/party.md`, `client-party.md`.
+
+- Svazek nejvýš tří postav bez vůdce, jen v paměti simulace. `balance.party.enabled: false` ho uspí a hra je bez něj do posledního řádku záznamů; ptej se `activeParty(balance)`, v klientovi `bakedPartyRules()`.
+  **Kdo měl v zabití prsty, říká jen `withAHand`** (zkušenosti, kořist, úkoly), méně než dva = dnešní pravidla. Drop má vždy jednoho majitele.
+- **„Srovnat krok“ nikdy nemění `Level`:** boj se ptá `bodyLevelOf`, uložené zdraví je `ownVitalsOf`, všechno ostatní `Level`. Modul `party` úrovně nezná. Zdraví drží při kroku podíl (`applyStatsInShare`), v boji konec kroku počká.
+- **Prsty** se píšou na tvora (`party/hands.ts`): kdo přidá nový způsob, jak se do tvora pustit, zranit ho, otočit nebo pomoci příteli, musí tam být slyšet. **Dostávat rány stačí jen tomu, kdo sám něco dělá**, jinak by vydělávala zaparkovaná postava.
+  Posádka je svazek v okamžiku první rány, řada na kořist patří postavě. Kolik se učí ten vedle silnějšího, říká na obou stranách jen `carriedFactor`; krok platí silnějšímu podle toho, čím je tvor pro srovnané tělo.
+  Rovnováhu hlídají `party-rewards.test.ts` a `party-step.test.ts` v `tools/sim-runner`: měň obsah, ne pásma.
+- C→S `party_*` (1/s, `party_answer` 2/s), S→C `party_state`, `party_invited`, `party_list`, `party_called`, `party_loot`, `party_rejected`, jen členům a tomu, kdo se ptal. Nikdy volný text ani id postavy; proto smí být ve svazku i host.
+  Bot nikdy. Blokace a umlčení čte funkce z `Member.social`, pokaždé znovu, a při každém „ano“ se simulace ptá `registerBondGate` na celý svazek.
+- **Server** (`features/party/zone-party.ts`): pozvání přes blokaci vypadá pro zvoucího zprávu po zprávě stejně jako mlčení, nová odpověď na pozvání proto patří i do `pretend`; seznam ho ukazuje dál. Kdo zablokuje člena, odejde ze svazku dřív, než odejde další
+  místo. Limity jsou na účet (host 3 pozvání, hráč 5 za 10 min, po dvou kartách bez odpovědi dotyčnému 10 min nic). `party_again` jen do 10 min po startu a nikdy pro ty, kdo se rozešli schválně. Všechno, co simulace o svazku řekne, odchází až z `report`. E2E `party`.
+- **Klient** (`features/party`, `ui/party`): kdo je sám, má na obrazovce navíc jen vchod v řádce u zvuku, nikdy nic, co by posunulo zbytek. Úroveň těla v kroku zná jen `conLevel` (`party/own-body.ts`) a ptají se jí
+  jen barvy obtížnosti. Karta pozvaného nebere fokus ani klávesu, v boji čeká jako obálka. Řádek do nabídky hráče přidává `addPlayerMenuRows`, otázku před „Blokovat“ `setBlockQuestion`, ne chat. Obrázky: scény `party…` v `tools/touch-check`.
+
+### Společník (Toník)
+
+Před změnou čti: ADR 0100, `docs/milestones/D2.md` (pravidla, kontrakty, kdo co vlastní), `docs/modules/companions.md`.
+
+- `balance.companions.enabled: false` ho uspí a hra je bez něj do posledního řádku záznamů, jen příkaz odmítne. Ptej se `activeCompanions(content)`, v klientovi `bakedCompanionGuide()`. Má ho i host. Člověk, rozhovor, místo i úkol leží v jediném souboru
+  `content/companions/tonik.yaml` a k ostatním je přidá content-build, až když je vzhůru (s méně než 100 hláškami ho nepustí).
+- Jde s tím, kdo hraje sám. **Není `Mob`, není ve Schema, vidí ho jen jeho přítel, nebije, nikdo nebije jeho a nic nevlastní.** Kamínek je `applyEffect` bez zdroje, nikdy na silného tvora, soukromý souboj, invazi ani řetěz, a **není to ochromení** (`halts`): „může jednat?“ říká `isStopped`, „otevírá to něco?“ `isStaggered`. Jiná pomoc (léčení, štít) je nový návrh.
+- C→S `companion {do}` (1/s), S→C `companion_state`, `companion_body`, `companion_pebble`, `companion_brought`, `companion_rejected`, jen příteli a bez textu: slova vybírá klient (`companion_line.tonik.<id>`, nejvýš 90 znaků).
+- Chodí jen po **své mřížce** (`companions/ground.ts`, `planMove … grid`): žhavá zem, tábory a místa z `refuses` i tekoucí stružky jsou pro něj zeď. Z plochy nakreslené pro přítele sám odejde. Komu se ztratí, k tomu za `late_s` přijde pěšky; nový druh cesty hráče (přesun, svezení) mu nic hlásit
+  nemusí, když ji ohlásí `movement.teleported` nebo `MovePath.ride`. Hodinu lovu smí zlepšit nejvýš o 15 % (`companion-gate.test.ts`), cestu hlídá `companion.test.ts`, soukromí `companion-private.test.ts`.
+- **S druhým členem družiny ve hře jde domů** a zapískat nejde (`registerCompany`, v klientovi `PARTY.hasCompany`); kdo ze hry jen odešel, společnost není. „Srovnat krok“ i „Sejít se“ chtějí někoho ve hře, takže se s ním nikdy nepotkají. Rámečky obou skládá `placeFriendFrame` do jednoho sloupce,
+  jeho místo, velikost rámečku a co kvůli nim ustoupí na nízké stránce, říká jen `ui/friends/friend-column.css`. Funkce klienta se jmenuje `sidekick`. E2E `companion`.
+- **Klient** (`docs/modules/client-companions.md`): co řekne a kdy, rozhoduje jen `companions/talk.ts`; tatáž hláška nikdy dvakrát za večer, ani odpověď (jen slova ke kamínku po 20 minutách), a nová má vždy přednost před včerejší. Kdy nikdo nežertuje, říká společné `createHush` (`features/passing/public.ts`). Úplně umlčet ho jde v nabídce, vypínačem
+  `interface.companionWords` nebo „Hlasy“, zůstane jen „Uhni!“ z ploch, které klient zná. Doma ho skrývá `npc/presence.ts`: nikdy nesmí být vidět dva. Nová hláška nic neslibuje, nejmenuje Popeláře před kapitolou 7 ani moře před koncem kapitoly 9
+  (`companions.test.ts` v content-build).
 
 ### Boti serveru a síň slávy
 
@@ -1090,12 +1127,12 @@ M4.13, M4.14.
   `F` a mezerník sebrat, použít předmět úkolu, uhasit oheň, projít obloukem, zavolat strážce, promluvit nebo číst u totemu (`pickup`), `E` útok (`attack`), `1`–`9`, `0` lišta (`hotbar_1..10`), `T` útočník na mě, šipky kamera, `C`
   okno Postava, `I` totéž okno (batoh), `K` dovednosti, `J` Úkoly (`quest_journal`), `M` mapa (otevře i zavře), `H` chat, `F10` správa. `RESERVED_CODES` (mj. `Escape`,
   `Enter`, `NumpadEnter`) přiřadit nejdou. `Shift` = druhá stránka lišty, dokud je držený (`hotbar_page`, ADR 0055 dodatek).
-  `Q`, `B`, `G`, `O`, `P`, `U` a `N` drž volné (klany).
+  `P` Družina (`party`). `Q`, `B`, `G`, `O`, `U` a `N` drž volné (klany).
   Dvě celé sady dává `keySet('default' | 'classic')`. Fokus v textovém poli uvolní držené klávesy
   (`WorldKeyRouter.textFocus()`), puštění `Cmd` také: macOS při drženém `Cmd` puštění kláves neposílá.
 - Mezerník patří prvku jen tehdy, když na něj hráč došel tabulátorem (`input/keyboard-focus.ts`), jinak hře;
   stránku nikdy neposune.
-- `Tab` (`util/tab-target.ts`, čistá funkce): útočník v obraze, pak ostatní v obraze podle vzdálenosti a směru pohledu,
+- `Tab` (`util/tab-target.ts`, čistá funkce): útočník v obraze, pak koho má za cíl kamarád z družiny, pak ostatní v obraze podle vzdálenosti a směru pohledu,
   mimo obraz nebo pod okny jen když v obraze nikdo není; další stisk do 3 s jde dál, později začíná znovu.
 - **Další útočník** (`features/combat/next-target.ts`, `controls.nextAttacker`, `client-mouse.md`): když padne vlastní cíl, klient vybere dalšího tvora, který útočí
   na postavu, a pokračuje v útoku. Nikdy toho, kdo na ni neútočí, a nikdy k němu neběží (útok až do 4 m za dosahem); s klávesami pohybu a po konci boje jen výběr;
@@ -1161,7 +1198,7 @@ M4.13, M4.14.
   `content/audio.yaml` (nepovinná část bundlu), chybějící soubor klient tiše přeskočí. Ilustrace a logo jen
   přes `ui/art.ts` (bez souborů CSS pozadí a textové logo). URL vždy z `import.meta.env.BASE_URL`.
 - Data z obsahu dostává klient při buildu přes Vite define: `__RENDER_CATALOG__`, `__ITEM_CATALOG__`,
-  `__SKILL_CATALOG__`, `__WORLD_GUIDE__`, `__NPC_GUIDE__`, `__CONTENT_HASH__`, `__ADMIN_CATALOG__`, `__AUDIO_MANIFEST__`, `__VOICE_CATALOG__`, `__TUTORIAL__`, `__EVENT_GUIDE__`, `__ENCOUNTER_GUIDE__`, `__TIDE_GUIDE__`, `__SHOAL_GUIDE__`, `__BUCKLE_RULES__`, `__GEAR_SETS__`,
+  `__SKILL_CATALOG__`, `__WORLD_GUIDE__`, `__NPC_GUIDE__`, `__CONTENT_HASH__`, `__ADMIN_CATALOG__`, `__AUDIO_MANIFEST__`, `__VOICE_CATALOG__`, `__TUTORIAL__`, `__EVENT_GUIDE__`, `__ENCOUNTER_GUIDE__`, `__TIDE_GUIDE__`, `__SHOAL_GUIDE__`, `__BUCKLE_RULES__`, `__PARTY_RULES__`, `__COMPANION_GUIDE__`, `__GEAR_SETS__`,
   `__CHAT_FILTER__`, `__GM_CONTEXT_MUTE_MINUTES__`, `__APP_VERSION__`; scénu, kolize a úkoly z virtuálních
   modulů. Změna obsahu tedy vyžaduje nový build klienta.
 - Průvodce prvními kroky: `content/tutorial.yaml` (povinná část `tutorial`), jen klient; content-build
@@ -1238,7 +1275,7 @@ Před změnou čti: `docs/maps.md`, `docs/CONTRACTS.md` (části „Content“),
 (svět); schémata v `packages/content-schema/src/`.
 
 - Povinné části bundlu mj. `appearance`, `assets` (generuje `pnpm assets:build`), `visuals`, `tutorial`,
-  `maps`, `balance.skills`; nepovinné `audio`, `voices`, `moderation`, `events`, `quests`, `encounters`, `sets`, `walks` (počítá content-build), `zone.tide` s `balance.tide`, `visuals.environment`,
+  `maps`, `balance.skills`; nepovinné `audio`, `voices`, `moderation`, `events`, `quests`, `encounters`, `sets`, `walks` (počítá content-build), `zone.tide` s `balance.tide`, `balance.party`, `companions` s `balance.companions`, `visuals.environment`,
   `visuals.atmosphere`, `visuals.effects`, `balance.world` (bez něj je cestování vypnuté), `balance.chest`, `balance.buckles` a `balance.ai.dormancy`.
 - Mapa: `content/maps/<jméno>.tmj` (id `map.<jméno>`) + `<jméno>.height.png` (16 bit), generuje
   `pnpm map:generate`. content-build ji kompiluje do `ContentBundle.maps`, klient dostane scénu a kolize
@@ -1303,8 +1340,8 @@ Před změnou čti: ADR 0003, 0020, README (env tabulka, nasazení), `ops/backup
   nebo značkou `desktop-v*` nad commitem v `main`, image `…-downloads:<verze aplikace>`, volitelná služba a profil `downloads` (síť
   `ronnage_downloads`, `RONNAGE_DOWNLOADS_TAG`), ven jen přes nginx klienta `/download/`. Klient aplikaci pozná jen podle
   User-Agentu `RonnAge/<verze>` a jen kvůli nabídce (`apps/client/src/desktop/`). Texty `cs.desktop.yaml`.
-- Návrat ke staršímu image po migraci `0013` jen s ručním rollbackem (README „Před nasazením…“); `0014` až `0024`
-  starší server snese beze změny. `0018` až `0024` při startu čekají na běžící zálohu: nikdy nenasazovat během ní.
+- Návrat ke staršímu image po migraci `0013` jen s ručním rollbackem (README „Před nasazením…“); `0014` až `0026`
+  starší server snese beze změny (po otevření hodností IV až VI už ne za `0025`, viz [P6](docs/milestones/P6.md) §4). `0018` až `0025` při startu čekají na běžící zálohu: nikdy nenasazovat během ní.
   **Návrat na 20261227.0700 a starší ale bere úrovně:** starší obsah má strop 20, kdo je na 21 až 23, toho při vstupu uloží jako 20 bez zkušeností (`docs/CONTRACTS.md`, P1).
 
 ## Workflow

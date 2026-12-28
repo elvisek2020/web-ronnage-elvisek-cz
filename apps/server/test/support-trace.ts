@@ -524,10 +524,13 @@ export class Trace {
     this.rules.set(call, [...(this.rules.get(call) ?? []), rule]);
   }
 
-  /** Holds every call from now on (or only the next `times`) until the release. */
-  hold(call: Call, at: Rule['at'] = 'call', times = Infinity): Held {
+  /** Holds every call from now on (or only the next `times`) until the release; then it may answer `instead` of what the repository says. */
+  hold(call: Call, at: Rule['at'] = 'call', times = Infinity, instead?: Rule['instead']): Held {
     let open = () => {};
-    const rule: Rule = { at, open: new Promise((resolve) => (open = resolve)), left: times };
+    const rule: Rule = {
+      ...{ at, open: new Promise((resolve) => (open = resolve)), left: times },
+      ...(instead && { instead }),
+    };
     this.gates.add(open);
     this.addRule(call, rule);
     return {

@@ -1,4 +1,4 @@
-/* R3 (ui/admin/answer-card.ts): staff lends its own character an answer. One row a branch, its three buttons at the right. */
+/* R3 (ui/admin/answer-card.ts): staff lends its own character an answer. One row a branch, its buttons at the right, P6: behind a thin line the rules. */
 .admin-answer {
   display: grid;
   gap: var(--admin-gap);
@@ -32,7 +32,22 @@
 
 .admin-answer__ranks {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5em;
+}
+
+/* P6. In the middle of the gap, which is wider here. */
+.admin-answer__first-rule {
+  position: relative;
+  margin-left: 0.5em;
+}
+
+.admin-answer__first-rule::before {
+  position: absolute;
+  inset: 12% auto 12% calc(-0.5em - 1px);
+  width: 1px;
+  background: var(--shell-edge);
+  content: '';
 }
 
 .admin-answer__ranks > .admin-btn {

@@ -2,6 +2,7 @@
 import type { SkillCatalog } from '@ronnage/content-schema';
 import type { HotbarEntry } from '@ronnage/protocol';
 import { serviceToken } from '@ronnage/shared';
+import type { Timer } from '../../skills/skill-state';
 import type { DragPayload } from '../../ui/drag';
 
 /** The bar, by its places (0-based): page × 10 + key (`skills/bar-pages.ts`). */
@@ -24,6 +25,8 @@ export interface Skills {
   /** R3: as its place on the bar would, also when it lies on none. */
   use(skillId: string): void;
   toggleBook(): void;
+  /** The cooldown of the button at this place, null = it is ready. */
+  cooldown(skillId: string): Timer | null;
   /** Speed of the own character by its effects, 1 = as usual. */
   readonly moveFactor: number;
   /** He casts something for himself or a friend: an attack would break it off. */

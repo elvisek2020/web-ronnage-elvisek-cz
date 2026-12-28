@@ -19,6 +19,8 @@ export const TRAVEL_COMMANDS = {
    * beside the stone at once: no channel, no cooldown, no discovery, also in combat.
    */
   jump: 'travel.jump',
+  /** D1b „Sejít se“: `party_meet {member}` from the client (`actor` = the player's entity). Refused only by `party.rejected`. */
+  meet: 'travel.meet',
 } as const;
 
 /** Payload of `travel.start` = the validated protocol message without `seq`. */
@@ -29,6 +31,12 @@ export interface TravelStartPayload {
 /** R2.4: payload of `travel.portal` = the validated protocol message without `seq`. */
 export interface TravelPortalPayload {
   portalId: string;
+}
+
+/** D1b: payload of `travel.meet` = the validated protocol message. */
+export interface TravelMeetPayload {
+  /** Number of the friend in the own bond (`PartyMemberView.member`). */
+  member: number;
 }
 
 /** Payload of `travel.cancel`. */
@@ -112,6 +120,8 @@ export interface TravelState {
   /** Stone, with `portal` the portal it goes through. */
   to: string | null;
   portal?: true;
+  /** D1b: to a friend: `to` is the known stone nearest to him, and no cooldown of stones follows. */
+  meet?: true;
   /** Full channel time (ms), 0 without a channel. */
   castMs: number;
   /** Channel time left (ms), 0 without a channel. */

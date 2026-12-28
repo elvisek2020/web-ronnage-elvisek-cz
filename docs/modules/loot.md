@@ -12,12 +12,11 @@ poškození, vlastní drop `protect_s`), zmizení po `despawn_s`, sebrání (`lo
 `loot.pickup_nearest`) včetně dojití k dropu jako u útoku a převedení sebrání na změnu inventáře.
 Od M4.10 navíc automatické sbírání dropů v okolí postavy (`loot.auto_pickup`, volba
 `loot.set_auto`) a upozornění na blížící se zmizení dropu (`loot.expiring`).
-Dropy se nikdy neukládají (restart serveru je zahodí). Neřeší dělení lootu ve skupině (M8)
-ani zahazování předmětů na zem (vyřazeno v M5).
+Dropy se nikdy neukládají (restart serveru je zahodí). Neřeší zahazování předmětů na zem (vyřazeno v M5).
 
 ## Závislosti
 
-- `dependsOn`: `['spatial', 'movement', 'presence', 'vitals', 'combat', 'spawn', 'inventory']`.
+- `dependsOn`: `['spatial', 'movement', 'presence', 'vitals', 'combat', 'spawn', 'progression', 'party', 'inventory']`.
   Ze `spatial` `Position`, `InZone`, `navGridFor`, `nearestWalkable`; z `movement` `planMove`,
   `stopMoving`, `isMoving`, `MovePath`; z `presence` `Player`, `findPlayerEntity`; z `vitals`
   `Dead`, `Health`, `isInCombat`; ze `spawn` `Mob` a `spawn.mob_killed`; z `inventory`
@@ -63,6 +62,9 @@ selhal, a `autoConflicts`: ty z nich, u kterých byl jen zastaralý batoh).
   podíl aspoň jeden skutečný hráč, podíly botů serveru se nepočítají (`DamageTally …bot`): bot, který hráči ustoupil,
   si kořist nenechá. Bez záznamu
   a s hráčem jako vrahem vlastní vrah, jinak nikdo (drop smí vzít kdokoli hned).
+- D1 (družina): nároky posádky (`party.crewOf`) se proti cizím sčítají. Vyhraje-li a mají prsty (`withAHand`) aspoň dva, jde každý drop jednomu z nich po řadě (`takeTurn`: peníze a věci zvlášť, obléknutelný kus
+  nejdřív tomu, komu je lepší než to, co má na sobě, pak prvnímu, čí třída ho nosí a komu chybí nejvýš `party.loot.wear_above_level` úrovní; pořadí věcí a kdo je první mezi rovnými, dolosuje tentýž proud až po hodech na kořist); s jedním je všechno jeho, bez nich platí dnešní pravidlo. **Majitel dropu je vždy jeden** a kostka se hází jednou stejným proudem.
+  `Loot.shared` mají věci (ne peníze) rozdané po řadě; `loot.picked_up.shared` je jen, když je sebral majitel nebo někdo z jeho svazku.
 - `ownerEntity` je aktuální entita postavy (mohla se mezitím znovu přihlásit), jinak null.
   Během ochrany ji modul drží aktuální: `presence.player_left` vlastníka ji nastaví na null,
   `presence.player_entered` vlastnické postavy na novou entitu, vždy s `loot.owner_changed`
@@ -156,7 +158,10 @@ true}`) a hráč je pro tento tick hotový (nejvýš jeden claim na hráče a ti
    dvojici (hráč, drop)** – a pokračuje se dalším (peníze se vejdou vždy, menší hromádka možná).
 4. Automatický claim postavou nehne, nezastaví ji, nezvedne ze sedu, nezruší auto-útok ani
    sesílání a nezruší cizí ani vlastní cestu (na rozdíl od ručního claimu neruší `LootApproach`).
-5. Zapamatované dvojice z kroku 3 zmizí s `loot.removed` dropu, `entity.destroyed` hráče a se
+5. **Pomocník (D2, `helper.ts`):** `registerHelper(world, (player) => EntityId | null)` dá sbírání druhý střed. Drop do `HELPER_REACH_M` (1 m) od pomocníka platí jako drop u hráče, ale **jen vlastní chráněný**, nikdy volný ani cizí. Claim, transakce, „plný batoh“ jednou
+   i paměť selhání jsou tytéž, nejvýš jeden claim na hráče a tick, a pomocník nikdy nic nevlastní. `loot.claimed` pak nese `helper`. Kam má jít, říká `dropsToFetch(ctx, player, withinM)`: co automat sám nedosáhne, vejde se a ještě neselhalo. Dnes jím je jen
+   [společník](companions.md).
+6. Zapamatované dvojice z kroku 3 zmizí s `loot.removed` dropu, `entity.destroyed` hráče a se
    změnou volby (`loot.set_auto`).
 
 **Nejdřív hráč, žádné opakování selhání (oprava z revize, ADR 0035 §7).** Automatický claim je

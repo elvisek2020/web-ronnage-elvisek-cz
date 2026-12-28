@@ -8,11 +8,14 @@ import {
   contextOf,
   TEST_BRANCH_LEVEL,
   TEST_BRANCH_PRICES,
+  TEST_DEEPER_LEVELS,
+  TEST_DEEPER_PRICES,
   TEST_ENCOUNTER_ID,
   TEST_ENCOUNTER_QUEST_ID,
   TEST_TEACHER_ID,
   testFormOf,
   withTestBranches,
+  withTestDeeper,
   withTestEncounter,
   withTestQuestion,
   withTestTeacher,
@@ -40,12 +43,14 @@ const [SECOND, THIRD] = TEST_BRANCH_PRICES;
 const OK: CommandResult = { ok: true };
 const reasonOf = (result: CommandResult) => (result.ok ? 'ok' : result.reason);
 
-function lampWorld({ hasQuestion = true, delayTicks = 0 } = {}) {
+/** `open` = the ranks IV to VI are in the content and open so far (P6). */
+function lampWorld({ hasQuestion = true, delayTicks = 0, open = 0 } = {}) {
   const world = questWorld({
     delayTicks,
     change: (content) => {
       const world = withTestTeacher(content, WORLD_TEST_ZONE_ID, TEACHER);
-      const full = withTestBranches(withTestEncounter(world, WORLD_TEST_ZONE_ID, LAMP));
+      const three = withTestBranches(withTestEncounter(world, WORLD_TEST_ZONE_ID, LAMP));
+      const full = open > 0 ? withTestDeeper(three, open) : three;
       return hasQuestion ? withTestQuestion(full, CANDLE) : full;
     },
   });
@@ -276,6 +281,38 @@ describe('a button for skill points', () => {
     // There is no fourth.
     grantXp(w.ctx, hero, 0, 1000, null);
     expect(w.learn(hero, 3)).toBe('not_next');
+  });
+
+  it('P6: a rule asks for its level, too; behind what is open there is nothing', () => {
+    const [fourth, fifth] = TEST_DEEPER_PRICES;
+    const all = SECOND + THIRD + fourth + fifth;
+    const learned = (open: number, level: number) => {
+      const w = lampWorld({ open });
+      const hero = w.enter('hero', { sp: all, level });
+      w.choose(hero, 'go');
+      w.visit(hero);
+      expect([w.learn(hero, 2), w.learn(hero, 3)]).toEqual(['ok', 'ok']);
+      return { w, hero };
+    };
+    // Asleep, as it is shipped: points and level are there, rank 4 is not.
+    const asleep = learned(3, 9);
+    expect(asleep.w.learn(asleep.hero, 4)).toBe('not_next');
+    expect(asleep.w.spOf(asleep.hero)).toBe(fourth + fifth);
+
+    const { w, hero } = learned(5, TEST_DEEPER_LEVELS[0]);
+    expect(w.learn(hero, 5)).toBe('not_next');
+    expect(w.learn(hero, 4)).toBe('ok');
+    expect(w.stateOf(hero)).toEqual({ answer: 'go', rank: 4 });
+    expect(w.learn(hero, 5)).toBe('level');
+    expect(w.spOf(hero)).toBe(fifth);
+
+    const higher = learned(5, 9);
+    expect(higher.w.learn(higher.hero, 4)).toBe('ok');
+    expect(higher.w.learn(higher.hero, 5)).toBe('ok');
+    expect(higher.w.spOf(higher.hero)).toBe(0);
+    // Open are five.
+    grantXp(higher.w.ctx, higher.hero, 0, 1000, null);
+    expect(higher.w.learn(higher.hero, 6)).toBe('not_next');
   });
 
   it('only while talking to whoever teaches it, near enough', () => {

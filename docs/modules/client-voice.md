@@ -75,6 +75,7 @@ Kdo projde kolem člověka, někdy od něj uslyší jednu větu („Šimon si od
 - **Mlčí se** v boji a ve vlastním souboji, po smrti, v rozhovoru, s velkým oknem (`windows.largeOpen`) nebo překryvem, když někdo mluví (`audio.speaking`),
   během invaze a řetězu událostí (nikdo nevtipkuje, když hoří sklad), a když k tomu člověku postava zrovna jde mluvit. Kdo stojí nebo sedí, neuslyší nic, ani když
   kolem projde chodec. Přesun kamenem není chůze. Promeškaná hláška se nedohání.
+- **Společně s Toníkem** ([client-companions.md](client-companions.md)): kdy nikdo nežertuje, říká jedno `createHush` a čí slova právě stojí `SMALL_TALK` (`features/passing/public.ts`). Dokud stojí jeho bublina, kolemjdoucí mlčí, a naopak.
 - **Jeden hlas:** začátek rozhovoru hlášku utne, pokřik v boji také. Sama nikoho neutne.
 - **Slova jsou vždy i v bublině**, i se ztlumenými „Hlasy“: kdo neslyší, o větu nepřijde. Bublina je **část jmenovky** člověka (`NpcPlate.say`), takže jí společné rozmístění
   udělá místo: nezakryje jméno souseda, pod HUD ani pod tlačítka pro prsty se nedostane a ťuknutí jí projde na zem. Jmenovka toho, kdo mluví, má přednost před mlčícími

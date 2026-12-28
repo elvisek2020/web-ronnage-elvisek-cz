@@ -14,7 +14,7 @@ ui.branch.staff:
   title: Půjčená odpověď
   intro: Vyzkoušej si tlačítka, o kterých se u staré lampy teprve bude rozhodovat. Platí jen pro tvou postavu, neukládá se a skončí odchodem ze světa. Číslo říká, kolik tlačítek dostaneš.
   none: Žádnou půjčenou odpověď nemáš.
-  lent: 'Hraješ s odpovědí {name} ({count, plural, one {# tlačítko} few {# tlačítka} other {# tlačítek}}).'
+  lent: 'Hraješ s odpovědí {name} ({count, plural, =4 {3 tlačítka a 1 věc navíc} =5 {3 tlačítka a 2 věci navíc} =6 {3 tlačítka a 3 věci navíc} one {# tlačítko} few {# tlačítka} other {# tlačítek}}).'
   lend: 'Půjčit {name}: {list}'
   back: Vrátit
 

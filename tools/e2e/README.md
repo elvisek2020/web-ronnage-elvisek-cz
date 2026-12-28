@@ -54,7 +54,9 @@ pnpm e2e -- summit               # oblouk na vrchol Hlásky, vlastní strážce,
 pnpm e2e -- answers              # půjčená odpověď správce a, když se obsah ptá, celá zkouška „Dva stíny“ (R3, asi 80 s)
 pnpm e2e -- tide                 # člun, nález dne, s posunutým časem celý příliv (P1, asi 1 minuta, celý 7)
 pnpm e2e -- shoals               # kdo žije na mělčinách: nájemníček, bouda v písku, Velká voda z CLI, Pan domácí s přílivem (P2 až P5, asi 3 minuty, s posunutým časem 6)
-pnpm e2e -- game --base-url http://127.0.0.1:5173   # verify + reset + report + m1 až m4 + play + look + nav + steer + chat + rest + loot + skills + events + settings + guest + fame + delete + admin + world + shop + chest + quest + town + wilds + ashfolk + chain + summit + answers + tide + shoals + maintenance proti pnpm dev (Vite proxy)
+pnpm e2e -- party                # družina: dva kamarádi a třetí, který se nic nedozví; kde spí, scénář to řekne a skončí
+pnpm e2e -- companion            # Toník: jeho úkol (jako host), první zapískání, kámen, kamarád ve svazku, tábor, kamínek (D2, asi 4 minuty)
+pnpm e2e -- game --base-url http://127.0.0.1:5173   # verify + reset + report + m1 až m4 + play + look + nav + steer + chat + rest + loot + skills + events + settings + guest + fame + delete + admin + world + shop + chest + quest + town + wilds + ashfolk + chain + summit + answers + tide + shoals + party + companion + maintenance proti pnpm dev (Vite proxy)
 pnpm e2e -- shell                # klientská skořápka M4.4 (sestavený klient: compose nebo vite preview)
 pnpm e2e -- assets               # jen doručení assetů (nginx se sestaveným klientem, M4.3.1)
 pnpm e2e -- manifest             # každý soubor z content/assets.yaml beze změny, rozpočty, žádný planned (M4.3.1)
@@ -183,11 +185,13 @@ vlastní heslo.
 | `tide`        | `pnpm e2e -- tide`        | příliv (P1): na první úrovni člunem z Kotvína do Brodce, kámen Brodce, Háta s vlastním krámem, Čeněk s truhlami, nález dne `too_far`, vyhrabaný právě jednou i po novém vstupu a bez XP, s `RONNAGE_E2E_WORLD_CLOCK_CMD` celý příliv (čtyři starty serveru s posunutým časem světa a jízda proudem, níže), člunem domů                                                                                                                                          |
 | `shoals`      | `pnpm e2e -- shoals`      | mělčiny (P2 až P5): nájemníček, `quest.the_order` u Čeňka a vlastní souboj u boudy, tři lampy Velké vody spuštěné z CLI (`need`, odměna, další krok, `events status` zná okno přílivu), s `RONNAGE_E2E_WORLD_CLOCK_CMD` Pan domácí s začátkem přílivu, obě lampy u Dvorku (`lamps`) a zakázka Háty                                                                                                                                                              |
 | `maintenance` | `pnpm e2e -- maintenance` | ohlášená údržba P1.2 přes CLI: ohlášení a zrušení před časem, zavření v čase (připomínky v posledních 10 s, `closing`, `error` 4010, zavření), vstup → 4010, zrušení po čase → návrat na uloženou pozici, volitelně restart serveru (níže); odpojí všechny, proto běží poslední                                                                                                                                                                                 |
-| `game`        | `pnpm e2e -- game`        | `verify`, `reset`, `report`, `m1` až `m4`, `play`, `look`, `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `settings`, `guest`, `fame`, `delete`, `admin`, `world`, `shop`, `chest`, `quest`, `town`, `wilds`, `ashfolk`, `chain`, `summit`, `answers`, `tide`, `shoals` a nakonec `maintenance` (scénáře všech milníků, funguje i proti `pnpm dev`)                                                                                                |
+| `party`       | `pnpm e2e -- party`       | družina D1: dva kamarádi a třetí, který se nic nedozví: seznam, „Teď ne“, ano, jeden tvor pro oba, „Srovnat krok“, „Sejít se“, druhá stránka, znovu spolu (s `RONNAGE_E2E_RESTART_CMD` po skutečném restartu), blokace. Potřebuje mail sink a databázi (úrovně a místa); kde družina spí, řekne to a skončí                                                                                                                                                     |
+| `companion`   | `pnpm e2e -- companion`   | společník D2: Toník a host (kde server hosty nebere, hráč): bez úkolu `unknown`, úkol, první zapískání u jeho lavice, jde, čeká a jde domů, kamínek u vlků, po oživení a po kameni pěšky, s kamarádem ve svazku doma, před táborem Popelářů stojí venku; druhý klient se nic nedozví. Potřebuje mail sink a databázi (úrovně a místa); kde společníci spí, řekne to a skončí                                                                                    |
+| `game`        | `pnpm e2e -- game`        | `verify`, `reset`, `report`, `m1` až `m4`, `play`, `look`, `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `settings`, `guest`, `fame`, `delete`, `admin`, `world`, `shop`, `chest`, `quest`, `town`, `wilds`, `ashfolk`, `chain`, `summit`, `answers`, `tide`, `shoals`, `party`, `companion` a nakonec `maintenance` (scénáře všech milníků, funguje i proti `pnpm dev`)                                                                          |
 | `entrypoint`  | `pnpm e2e -- entrypoint`  | jen nginx kontejner: `index.html` a hashované assety (immutable cache, CSP bez inline skriptů, v bundlu jsou cesty API a české texty), `/ws/api/*`, `/metrics`, `/ws/metrics` → 404, žádné CORS hlavičky pro cizí `Origin` (API i Colyseus), tělo nad 32 kB → 413, `/verify-email` a `/reset-password` vrací SPA (`index.html`, `no-cache`), `/content-hash.txt` má otisk obsahu (`no-cache`), `/download/` nabízí balíčky aplikace, nebo je tam 404 (ADR 0054) |
 | `shell`       | `pnpm e2e -- shell`       | klientská skořápka M4.4 (jen klient, sestavený bundle, níže)                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `assets`      | `pnpm e2e -- assets`      | jen doručení assetů z `all` (`/CREDITS.md`, GLB s typem a immutable cache); potřebuje nginx se sestaveným klientem (M4.3.1)                                                                                                                                                                                                                                                                                                                                     |
-| `all`         | `pnpm e2e -- all`         | `entrypoint`, doručení assetů M4.3 (`/CREDITS.md`, GLB s typem a cache), `manifest`, `shell`, `verify`, `reset`, `report`, `m1`–`m4`, `play`, `look`, `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `settings`, `guest`, `fame`, `delete`, `admin`, `world`, `shop`, `chest`, `quest`, `town`, `wilds`, `ashfolk`, `chain`, `summit`, `answers`, `tide`, `shoals` a nakonec `maintenance`                                                         |
+| `all`         | `pnpm e2e -- all`         | `entrypoint`, doručení assetů M4.3 (`/CREDITS.md`, GLB s typem a cache), `manifest`, `shell`, `verify`, `reset`, `report`, `m1`–`m4`, `play`, `look`, `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `settings`, `guest`, `fame`, `delete`, `admin`, `world`, `shop`, `chest`, `quest`, `town`, `wilds`, `ashfolk`, `chain`, `summit`, `answers`, `tide`, `shoals`, `party`, `companion` a nakonec `maintenance`                                   |
 
 `entrypoint` dává smysl jen proti compose stacku (port 8080). Pod Vite dev serverem assety,
 CSP ani `/ws/api/` neplatí.
@@ -1008,11 +1012,11 @@ druhá část se hraje, jen když se `content/branches.yaml` ptá (`question`), 
 
 1. P (hráč) nesmí odpovědět, učit se ani si nic půjčit (`branch_rejected`, `gm_result` odmítnutý).
 2. S (správce, úroveň 14) si půjčí „Vyjdu do tmy.“ se třemi tlačítky: `branch_state` přijde před `gm_result`, P vidí `PlayerState.answer`, lišta ani kniha se znovu neposílají.
-3. `skill_use skill.hamstring` bez cíle: na S leží `skill.all_in` a čekání běží pod `skill.hamstring`.
+3. `skill_use skill.hamstring` bez cíle: na S leží `skill.all_in` a čekání běží pod `skill.hamstring`. Půjčit si jde i hodnost 6 ([P6](../../docs/milestones/P6.md)), otevřená, nebo ne.
 4. Po vrácení staré tlačítko čeká dál (`cooldown`). Kdo odejde s půjčenou odpovědí, vrátí se bez ní.
 5. V (úroveň 20, za sebou kapitola 7) přijme úkol, vyslechne Libuši a Ignáce a vyjde nahoru.
 6. P lampa nic nechce (`not_needed`). V nesmí odpovědět před oběma souboji (`not_tried`), každý mu půjčí svou odpověď (`by: trial`), P ji nevidí ani stín.
-7. První odpověď je zdarma. Tlačítko u lampy nikdo nenaučí (`no_teacher`), Alžběta v Lipovci druhé za 25 000 bodů; `same_answer`, `no_candle`, `not_next` a `no_sp` nic nezmění.
+7. První odpověď je zdarma. Tlačítko u lampy nikdo nenaučí (`no_teacher`), Alžběta v Lipovci druhé za 25 000 bodů; `same_answer`, `no_candle`, `not_next` (i pro hodnost 4) a `no_sp` nic nezmění.
 8. Oldřich prodá svíčku za 1 500, jiná odpověď ji spotřebuje (`use`) a naučená tlačítka zůstanou.
 9. Po novém vstupu je všechno na místě (`again: true`). Alžběta zaplatí 600 zlaťáků a svíčku bez XP, Hynek zdraví podle odpovědi. P o odpovědích nikdy nic nepřišlo.
 
@@ -1027,6 +1031,29 @@ P1, [T1 §7.3](../../docs/milestones/T1.md). Čísla jsou v `src/tide-scenario.t
 4. Jen s `RONNAGE_E2E_WORLD_CLOCK_CMD`: server se čtyřikrát spustí s `WORLD_CLOCK_OFFSET_S` tak, aby se moře za 45 s změnilo. Klient slyší posunutý čas (`walkers`), postava po změně stojí tam, kde stála,
    za přílivu dojde na Východní lavici, postaví se do Brodecké stružky a proud ji po čtyřech vteřinách odnese domů (`tide_carry`, `path.ride`, 12 m/s), nález dne zůstává nalezený (jeho den je skutečný). Nakonec se server spustí bez posunu. Celý scénář pak trvá asi 7 minut, jinak jednu.
 5. Člunem domů.
+
+## Co se kontroluje (scénář party)
+
+D1, [party.md](../../docs/modules/party.md). A (6. úroveň) a B (2. úroveň) stojí na louce pro začátečníky a vedle nich C. Bez prohlížeče: ověřuje server, ne okna klienta.
+
+1. A dostane seznam: B se jménem, povoláním a úrovní, nikdy místo, a sebe v něm nenajde. Pozve, B řekne „Teď ne“, podruhé ano; oba o sobě vědí, kde stojí.
+2. Oba udeří do téhož tvora: zkušenosti mají oba. Nejvýš šest tvorů, silnější může ránu stihnout sám.
+3. „Srovnat krok“: A má tělo úrovně B a méně zdraví, pak zase své.
+4. B odejde na náměstí a zavolá „Sem!“, A za ním skočí ke kameni; čekání kamenů se nezmění a „Sejít se“ si odpočine.
+5. Druhá stránka B převezme postavu i svazek; B odejde ze hry a vrátí se na své místo.
+6. S `RONNAGE_E2E_RESTART_CMD` se server opravdu restartuje a oba se jmenují (`party_again`): jeden sám se nedozví nic, oba jsou zase spolu bez karty. Bez něj A ze svazku schválně odejde: `party_again` obou skončí `expired` a spojí je až nová karta.
+7. B zablokuje A: svazek hned skončí. A smí zvát dál a dostane obvyklou odpověď, B se o tom nedozví. C za celou dobu nedostal ani jednu zprávu (jen bez restartu, ten ho odpojí).
+
+## Co se kontroluje (scénář companion)
+
+D2, [companions.md](../../docs/modules/companions.md). A hraje jako host, když server hosty bere, jinak jako hráč. B stojí vedle něj a po celou dobu se o Toníkovi nesmí nic dozvědět. Čísla a místa drží `src/companion.ts`, `companion.test.ts` je porovná s obsahem.
+
+1. Zapískání bez úkolu skončí `unknown`. Pak `quest.somebody_along`: Toník, Hedvika, Medová louka, Toník. Od odevzdání sedí doma jako společník A.
+2. První zapískání u jeho lavice: vstane hned a přijde, jde s A na louku, na slovo čeká, přijde a odejde domů.
+3. Zapískání zdálky trvá `late_s`. Vlci za brodem A porazí: do té doby letí právě jeden kamínek, po oživení přijde Toník pěšky.
+4. Kámen do Kotvína: `on_foot`, pak zase stojí vedle A.
+5. Družina: „ano“ od B ho hned pošle domů (`company`) a zapískat nejde. Když B odejde ze hry, jde to; když se vrátí, jde Toník zase domů. Po odchodu ze svazku ho jde zavolat znovu.
+6. A stojí 20 m od tábora: Toník je `stays_out` bez místa, a jakmile A vyjde ven, je zpátky. Před tím scénář půl minuty čeká, než místnost zapomene, odkud A odešlo.
 
 ## Co se kontroluje (scénář shoals)
 

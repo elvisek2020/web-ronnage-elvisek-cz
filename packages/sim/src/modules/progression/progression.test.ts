@@ -19,6 +19,7 @@ import {
 } from '../../testing';
 import { combatModule } from '../combat';
 import { movementModule } from '../movement';
+import { partyModule } from '../party';
 import {
   findPlayerEntity,
   PRESENCE_COMMANDS,
@@ -57,6 +58,7 @@ const MODULES = [
   vitalsModule,
   combatModule,
   spawnModule,
+  partyModule, // D1: progression asks it
   progressionModule,
 ];
 const MAX_LEVEL = 10;

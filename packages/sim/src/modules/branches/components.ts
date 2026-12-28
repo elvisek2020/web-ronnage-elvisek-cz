@@ -7,7 +7,7 @@ import { defineComponent } from '../../core';
  * Of the two lent ones the trial goes first; they lie over the own one and leave it as it is.
  */
 export interface Branch {
-  /** Stored with the character; `rank` stays when the answer changes, 0 without one. */
+  /** Stored with the character; `rank` stays when the answer changes, 0 without one. It may be more than what is open (`ruleOf`). */
   readonly answer: BranchAnswer | null;
   readonly rank: number;
   /** A fight at the lamp lends the first button of this answer. */

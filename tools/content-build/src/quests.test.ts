@@ -82,11 +82,11 @@ describe('quest content', () => {
     expect(QUEST_LIMITS.maxDone).toBeGreaterThanOrEqual(QUEST_CONTENT_LIMITS.maxQuests);
   });
 
-  it('holds the story, side quests, boards and objects of M6.1 and of the coast (M6.3, M6.4), chapter 7 (R2.2, R2.4), the board of Ignác (R2.3), the exchange of embers (R2.4), the left hand of the ninth voice, the trial (R3) and the shoals (P2 to P5)', async () => {
+  it('holds the story, side quests, boards and objects of M6.1 and of the coast (M6.3, M6.4), chapter 7 (R2.2, R2.4), the board of Ignác (R2.3), the exchange of embers (R2.4), the left hand of the ninth voice, the trial (R3), the shoals (P2 to P5) and Toník (D2)', async () => {
     const { quests: content } = await bundleWith({});
     const main = content!.quests.filter((quest) => quest.category === 'main');
     expect(main).toHaveLength(24 + 5 + 1 + 7);
-    expect(content!.quests).toHaveLength(65 + 6 + 4 + 5 + 4 + 1 + 1 + 7 + 16);
+    expect(content!.quests).toHaveLength(65 + 6 + 4 + 5 + 4 + 1 + 1 + 7 + 16 + 1);
     expect(content!.chapters.map(({ order }) => order)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
     expect(content!.boards).toHaveLength(5 + 1 + 1 + 2);
     expect(content!.boards.flatMap((board) => board.contracts)).toHaveLength(25 + 5 + 4 + 2 + 9);
@@ -117,7 +117,11 @@ quest.test_region:
   obj: { a: Prohlédni kámen }
 `,
     });
-    expect(bundle.quests!.quests.at(-1)?.id).toBe('quest.test_region');
+    // Behind the last file; the quest of a companion comes after all of them (`wakeCompanions`).
+    expect(bundle.quests!.quests.slice(-2).map(({ id }) => id)).toEqual([
+      'quest.test_region',
+      'quest.somebody_along',
+    ]);
     expect(bundle.i18n.cs['quest.test_region.obj.a']).toBe('Prohlédni kámen');
     const catalog = questCatalogOf(bundle)!;
     expect(catalog.hints['quest.test_region']).toEqual({
@@ -460,9 +464,9 @@ describe('checkQuests', () => {
     ]);
 
     const real = await bundleWith({});
-    expect(unusedQuestTexts(real.quests, real.i18n.cs)).toEqual([]);
+    expect(unusedQuestTexts(real.quests, real.i18n.cs, real.companions)).toEqual([]);
     const slice = await bundleWith({ [boards]: null });
-    expect(unusedQuestTexts(slice.quests, slice.i18n.cs)).toHaveLength(50);
+    expect(unusedQuestTexts(slice.quests, slice.i18n.cs, slice.companions)).toHaveLength(50);
     expect(unusedQuestTexts(undefined, { 'quest.a.name': 'A', 'ui.b': 'B' })).toEqual([
       'quest.a.name',
     ]);

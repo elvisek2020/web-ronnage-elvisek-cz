@@ -23,7 +23,8 @@ import { HOTBAR_PAGE_SLOTS, type SkillCatalog, type SkillIcon } from '@ronnage/c
 import type { HotbarDraughtKind, HotbarEntry, SitStateMessage } from '@ronnage/protocol';
 import type { MessageParams, Translate } from '../i18n/translator';
 import { keyOfPlace, pageOfPlace, pagesOf, placeOf, type PageTurn } from '../skills/bar-pages';
-import { buttonOf, skillOf, type FormOf } from '../skills/catalog';
+import { buttonOf, skillOf, type DeeperOf, type FormOf } from '../skills/catalog';
+import { ruleLines, type RuleWords } from '../skills/rule-text';
 import { timerFraction, type Timer } from '../skills/skill-state';
 import { skillTooltipLines } from '../skills/skill-text';
 import { actionArt, hasSkillArt, itemArt, skillArt } from './art-icon';
@@ -92,6 +93,8 @@ export interface ActionSlotModel {
   skillId: string | null;
   /** R3: what the button of `skillId` is with an answer (picture, name, numbers); absent = the skill itself. */
   formId?: string;
+  /** P6: the rule this form has with the own answer: two lines of the tooltip. */
+  rule?: RuleWords;
   /** R3: runes that make the blow of this button harder now, shown as that many points; absent = the button counts none. */
   points?: number;
   /** R3: it is another button now, or ready again before its time: lights up once. */
@@ -156,6 +159,8 @@ export interface ActionBarState {
   fresh?: readonly string[];
   /** R3: what a button is with the own answer; absent = every button is its skill. */
   formOf?: FormOf;
+  /** P6: the rule a changed button has as well; absent = none has one. */
+  deeperOf?: DeeperOf;
   /** R3: buttons that light up once. */
   flash?: readonly string[];
   /** R3: points of the buttons that count runes, by the skill of the place. */
@@ -400,8 +405,10 @@ export function skillSlot(
     });
   tooltip.push({ key: 'ui.skills.slot_clear_hint' });
   const points = locked ? undefined : state.points?.[skillId];
+  const rule = changed ? state.deeperOf?.(entry.id) : null;
   return {
     ...(changed ? { formId: entry.id } : {}),
+    ...(rule ? { rule } : {}),
     ...(points === undefined ? {} : { points }),
     ...(state.flash?.includes(skillId) ? { flash: true } : {}),
     index,
@@ -546,7 +553,7 @@ export function slotTooltipText(
     const [name = '', ...details] = skillTooltipLines(entry, t);
     lines.push(key === null ? name : t('ui.skills.slot_skill_hint', { key, name }), ...details);
   }
-  lines.push(...model.tooltip.map(translate));
+  lines.push(...ruleLines(model.rule, t), ...model.tooltip.map(translate));
   if (onBar && model.kind !== 'empty') lines.push(t('ui.bar_drag.slot_hint')); // M4.16
   return lines.join('\n');
 }

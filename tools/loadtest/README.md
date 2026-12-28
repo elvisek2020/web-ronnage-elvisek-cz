@@ -124,7 +124,7 @@ false}`. `--auto-loot <podíl>` (výchozí 1) určuje podíl botů, kterým zůs
     Běh selže při odmítnutí `busy`, `too_far`, `detour` nebo `unreachable`, při `interrupted`
     a `stuck`. S `--metrics-url` přibude p95 ticku a p95 času hledání cest za tick
     (`ronnage_path_search_tick_ms`). Bez `--attack`, vlastní útok trasu ruší.
-    Shromáždění (M6.3): s `--gather <kámen>` (třeba `kotvin`) klikající boti dojdou k nejbližšímu kameni, který znají
+    Shromáždění (M6.3): s `--gather <kámen>` (třeba `kotvin`) klikající boti dojdou k nejbližšímu kameni, který znají (na kámen, který nikdo nezná od začátku, tedy i do Kotvína, jdou celou cestu pěšky)
     od začátku, přenesou se k zadanému a bloudí do 45 m od něj, takže se skoro všichni vidí navzájem. Řádek
     `gather:` ukazuje, kolik jich dorazilo (kdo nedorazí, běh selže), a odmítnuté cesty; nejde s `--spread` ani `--far`.
     Každý běh delší než rampa navíc vypíše `traffic to one client` (KiB/s po rampě, JSON `bytesPerClientS`).

@@ -148,6 +148,78 @@
   font-weight: 400;
 }
 
+/*
+ * --- the rule behind a button (P6) --- a second line under the button. The picture stands beside both, name and words of the button run on in one text:
+ * three buttons with their rules fit where three buttons did (1133 × 744, 1194 × 834 and 1373 × 922, nothing scrolls).
+ */
+.an-buttons:has(> .has-rule) {
+  gap: 4px;
+}
+.an-button.has-rule {
+  grid-template-rows: auto auto;
+  align-content: center;
+  padding-block: 0.15em;
+}
+.has-rule > .an-button__art {
+  grid-row: 1 / 3;
+}
+.has-rule > .an-button__text > b,
+.has-rule > .an-button__text > p {
+  display: inline;
+}
+.has-rule > .an-button__text > p {
+  font-size: 1em;
+}
+.has-rule > .an-button__text,
+.has-rule > .an-button__steps {
+  align-self: start;
+}
+.an-rule {
+  position: relative;
+  display: grid;
+  grid-area: 2 / 2 / 3 / -1;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0 0.45em;
+  align-items: baseline;
+  margin-top: 0.15em;
+  padding-top: 0.15em;
+  border-top: 1px solid rgb(217 180 90 / 22%);
+  line-height: 1.18;
+}
+/* A small gold spark in place of a picture: shape first. */
+.an-rule__spark {
+  align-self: center;
+  width: 13px;
+  height: 13px;
+  background: linear-gradient(135deg, #fff0bd, #e2b549 60%, #a9791f);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+}
+.an-rule__text {
+  min-width: 0;
+  margin: 0;
+  color: var(--rl-fg-2);
+  text-wrap: pretty;
+}
+.an-rule__text > b {
+  margin-right: 0.35em;
+  color: var(--rl-fg);
+}
+.an-rule > .an-step {
+  display: flex;
+  gap: 0.35em;
+  align-items: baseline;
+  margin: 0;
+}
+.an-rule > .an-step > span::before {
+  content: '· ';
+}
+.an-rule.is-later {
+  opacity: 0.72;
+}
+.an-rule.is-later > .an-rule__spark {
+  filter: grayscale(0.8);
+}
+
 /* --- the bar --- */
 .an-note {
   flex: 1;
@@ -197,7 +269,8 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .an-button.is-fresh::after {
+  .an-button.is-fresh::after,
+  .an-rule.is-fresh::after {
     content: '';
     position: absolute;
     inset: -1px;

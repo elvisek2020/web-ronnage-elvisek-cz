@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TEST_BRANCH_GUIDE } from './answers-fixture';
+import { TEST_BRANCH_GUIDE, withDeeper } from './answers-fixture';
 import { type AnswerChange, BranchStore } from './branch-store';
 
 function store(guide: typeof TEST_BRANCH_GUIDE | null = TEST_BRANCH_GUIDE) {
@@ -59,6 +59,42 @@ describe('BranchStore', () => {
     branches.tell({ answer: null, rank: 0 });
     expect(branches.state()).toBeNull();
     expect(heard.at(-1)).toEqual({ places: [], isNews: true });
+  });
+
+  it('P6: an own rank has the rules that are open, a lent one all of them', () => {
+    const rulesOf = (open: number, state: Parameters<BranchStore['tell']>[0]) => {
+      const { branches } = store(withDeeper(TEST_BRANCH_GUIDE, open));
+      branches.tell(state);
+      const forms = ['skill.brace', 'skill.come_here', 'skill.give_back'];
+      return forms.map((form) => branches.ruleOf(form)?.kind ?? null);
+    };
+    const all = ['swallows_first', 'one_rune_is_enough', 'next_cast_at_once'];
+    expect(rulesOf(6, { answer: 'stay', rank: 6 })).toEqual(all);
+    expect(rulesOf(6, { answer: 'stay', rank: 4 })).toEqual([all[0], null, null]);
+    expect(rulesOf(3, { answer: 'stay', rank: 6 })).toEqual([null, null, null]);
+    const lent = { answer: 'stay', rank: 6, by: 'staff' } as const;
+    expect(rulesOf(3, { answer: 'go', rank: 2, lent })).toEqual(all);
+    expect(rulesOf(6, { answer: null, rank: 0 })).toEqual([null, null, null]);
+  });
+
+  it('P6: a rule that comes to a button is news of that button; the button keeps its form', () => {
+    const { branches, heard } = store(withDeeper(TEST_BRANCH_GUIDE, 6));
+    branches.tell({ answer: 'stay', rank: 3, again: true });
+    branches.tell({ answer: 'stay', rank: 4 });
+    branches.tell({ answer: 'stay', rank: 4 });
+    expect(heard.slice(1)).toEqual([
+      { places: ['skill.iron_skin'], isNews: true },
+      { places: [], isNews: true },
+    ]);
+    expect(branches.deeperOf('skill.brace')).toMatchObject({ name_key: 'branch.wall.rank_4.name' });
+    expect(branches.deeperOf('skill.iron_skin')).toBeNull();
+    expect(branches.formWith('swallows_first')).toBe('skill.brace');
+    expect(branches.formWith('one_rune_is_enough')).toBeNull();
+    // Bought once and closed again: nothing lights up for it.
+    const closed = store(withDeeper(TEST_BRANCH_GUIDE, 3));
+    closed.branches.tell({ answer: 'stay', rank: 3, again: true });
+    closed.branches.tell({ answer: 'stay', rank: 6 });
+    expect(closed.heard.at(-1)!.places).toEqual([]);
   });
 
   it('a build without a guide knows the answer, but no button changes', () => {

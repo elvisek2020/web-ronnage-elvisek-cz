@@ -3,7 +3,9 @@
  * the skill it replaces under a name of its own, so a test sees the swap and nothing else. Pure data: imports nothing from `./index`.
  */
 import type {
+  Branch,
   BranchAnswer,
+  BranchRule,
   ClassBranches,
   ContentBundle,
   Item,
@@ -44,6 +46,46 @@ export function withTestBranches(content: ContentBundle): ContentBundle {
     classes[cls.id] = { stay: branch('stay'), go: branch('go') };
   }
   return { ...content, skills, branches: { level: TEST_BRANCH_LEVEL, classes } };
+}
+
+/** Prices of the ranks IV to VI of `withTestDeeper`, and the levels they are learned from. */
+export const TEST_DEEPER_PRICES = [300, 400, 500] as const;
+export const TEST_DEEPER_LEVELS = [3, 4, 5] as const;
+
+/** One rule for each of the three buttons, `rules[0]` for the first. */
+export type TestRules = readonly [BranchRule, BranchRule, BranchRule];
+const TEST_RULES: TestRules = [
+  { kind: 'swallows_first' },
+  { kind: 'one_rune_is_enough' },
+  { kind: 'next_cast_at_once', within_s: 8 },
+];
+
+/** P6: the ranks IV to VI behind the three buttons of `withTestBranches`, open up to `open` (3 = asleep, as shipped). */
+export function withTestDeeper(
+  content: ContentBundle,
+  open = 6,
+  rules: Partial<Record<BranchAnswer, TestRules>> = {},
+): ContentBundle {
+  const { branches } = content;
+  if (!branches) throw new Error('withTestDeeper: no branches');
+  const deeper = (branch: Branch, answer: BranchAnswer): Branch =>
+    branch.ranks.length < TEST_DEEPER_PRICES.length
+      ? branch
+      : {
+          ...branch,
+          deeper: TEST_DEEPER_PRICES.map((sp, i) => ({
+            ...{ form: branch.ranks[i]!.form, level: TEST_DEEPER_LEVELS[i]!, sp },
+            ...{ name_key: branch.name_key, desc_key: branch.desc_key },
+            rule: (rules[answer] ?? TEST_RULES)[i]!,
+          })),
+        };
+  const classes = Object.fromEntries(
+    Object.entries(branches.classes).map(([id, { stay, go }]) => [
+      id,
+      { stay: deeper(stay, 'stay'), go: deeper(go, 'go') },
+    ]),
+  );
+  return { ...content, branches: { ...branches, open_ranks: open, classes } };
 }
 
 /**

@@ -10,11 +10,11 @@ Kód: `packages/sim/src/modules/progression/`. Rozhodnutí:
 Úroveň, zkušenosti (XP), body dovedností (SP) a karta postavy hráčů. Za zabitého moba dostane
 zabiják XP/SP podle rozdílu úrovní, při level-upu se přepočítají odvozené staty a doplní HP/MP.
 Od M5 se do odvozených statů započítává bonus nasazené výstroje (`vitals.gearBonusOfEntity`).
-Neřeší skupiny a dělení XP, utrácení SP ani škálování mobů s úrovní (vše později).
+Od D1 dělí zkušenosti mezi členy družiny a drží úroveň těla v kroku („Srovnat krok“).
 
 ## Závislosti
 
-- `dependsOn`: `['presence', 'vitals', 'spawn']` – `Player` a `presence.player_entered`
+- `dependsOn`: `['spatial', 'presence', 'vitals', 'spawn', 'party']` – `Player` a `presence.player_entered`
   (presence), `applyStats`, `gearBonusOfEntity` (M5), `withStatModifiers` (M7) a `vitals.died`
   (vitals), `spawn.mob_killed` (spawn). Vše jen přes `index.ts` těch modulů. Pořadí registru:
   `progression` je za `vitals`, takže v `presence.player_entered` už `vitals` zapsal
@@ -50,7 +50,7 @@ Vše se zapisuje vždy novým objektem přes `world.add`.
 
 ## Příkazy
 
-Žádné (v M4 nemá klient do progrese co poslat).
+`progression.step {member | null}` (D1, protokol `party_step`), viz „Srovnat krok“ níže.
 
 ## Odběr událostí
 
@@ -172,3 +172,13 @@ dovedností nebo tikem dot přicházejí beze změny přes `spawn.mob_killed`.
   událostí, GM a nástroje zůstávají přesné).
 - Testy: `progression.test.ts` (`M5.1: XP boost factor`), `formulas.test.ts`
   (`clampXpFactor`, `killReward` s násobkem).
+
+## D1 – družina a „Srovnat krok“ (ADR 0099, [D1 §4.4 a §4.5](../milestones/D1.md))
+
+- **Zabití člena svazku**: když mají prsty (`party.withAHand`) aspoň dva, dostane každý z nich `groupReward` (`@ronnage/shared`), jinak platí dnešní `killReward` do posledního bodu. Díly se spočítají všem dřív, než kdokoli něco dostane: nová úroveň jednoho nesmí změnit díl druhého.
+- **`Level` se krokem nikdy nemění.** Komponenta `progression.body {friend, level}` je jen na postavě v kroku; `level` je skutečná úroveň kamaráda a zůstává, i když je pryč.
+- **`bodyLevelOf(world, entity)`** = menší z vlastní úrovně a úrovně těla. Ptají se jí jen: přepočet statů, doplnění po nové úrovni, `fighters` a `shouldEvade` modulu `ai`. Nový dotaz na sílu v boji patří sem, všechno ostatní na `Level`.
+- Čísla těla: `derivePlayerStats(třída, úroveň těla, …, cappedGear(vlastní bonus, shopGearOf(třída, úroveň těla)))`, stat po statu to menší; sady a přezky jsou ve vlastním bonusu, takže je strop vezme také.
+- **Zdraví a mana drží podíl** oběma směry (`vitals.applyStatsInShare`), i když kamarád postoupí. Vlastní nová úroveň doplní tělo, ne víc. `progression.stats_changed` přijde i po kroku.
+- **`ownVitalsOf(ctx, entity)`** je to, co se ukládá: zdraví a mana přepočtené na vlastní sílu. Kdo ukládá postavu jinudy, uložil by zdraví slabšího těla.
+- `progression.step`: pořadí odmítnutí v D1 §4.3, každé je jedno `party.rejected`. `member: null` se neodmítá nikdy (kromě spánku), v boji počká. Testy: `step.test.ts`.

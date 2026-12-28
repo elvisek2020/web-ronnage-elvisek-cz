@@ -694,9 +694,13 @@ export {
 export {
   TEST_BRANCH_LEVEL,
   TEST_BRANCH_PRICES,
+  TEST_DEEPER_LEVELS,
+  TEST_DEEPER_PRICES,
   TEST_TEACHER_ID,
+  type TestRules,
   testFormOf,
   withTestBranches,
+  withTestDeeper,
   withTestQuestion,
   withTestTeacher,
 } from './branch-fixture';
@@ -710,3 +714,13 @@ export {
   testTideLayer,
   withTestTide,
 } from './tide-fixture';
+export {
+  TEST_COMPANION_ID,
+  TEST_COMPANION_QUEST_ID,
+  TEST_COMPANION_RULES,
+  TEST_FRIEND_AT,
+  TEST_FRIEND_ID,
+  testCompanion,
+  withCompanionsAwake,
+  withTestCompanion,
+} from './companion-fixture';

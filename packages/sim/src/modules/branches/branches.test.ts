@@ -1,7 +1,14 @@
 import type { ContentBundle, Quest } from '@ronnage/content-schema';
 import { describe, expect, it } from 'vitest';
 import type { CommandResult, EntityId, SimEvents } from '../../core';
-import { contextOf, runTicks, TEST_KEEPER_ID, testFormOf, withTestBranches } from '../../testing';
+import {
+  contextOf,
+  runTicks,
+  TEST_KEEPER_ID,
+  testFormOf,
+  withTestBranches,
+  withTestDeeper,
+} from '../../testing';
 import { eventsOf } from '../../testing/inventory-fixture';
 import { questWorld, type QuestWorld } from '../../testing/quest-world';
 import { ANSWERS_COMMANDS } from '../answers';
@@ -14,6 +21,8 @@ import {
   lendForTrial,
   ownAnswerOf,
   ranksOf,
+  ruleOf,
+  ruleOfKind,
   skillFormOf,
   skillPlaceOf,
 } from './index';
@@ -59,24 +68,25 @@ describe('branches: the answer of a character', () => {
     expect(ranksOf(ctx, 99_999)).toBe(0);
   });
 
-  it('the stored one comes back, never with more buttons than the content has', () => {
+  it('the stored one comes back whole, also with a rank the content does not have', () => {
     const world = branchWorld();
     const player = world.join('char-a');
     const ctx = contextOf(world.sim);
     const most = ranksOf(ctx, player);
-    expect(most).toBeGreaterThan(0);
+    expect(most).toBe(3);
     const restore = (rank: number) =>
       run(world, BRANCHES_COMMANDS.restore, { entity: player, answer: 'stay', rank });
-    expect(restore(3)).toEqual({ ok: true });
-    expect(branchStateOf(ctx.world, player)).toEqual({ answer: 'stay', rank: most });
+    // Bought while the deeper ranks were open: a save must not write a smaller one over it.
+    expect(restore(5)).toEqual({ ok: true });
+    expect(branchStateOf(ctx.world, player)).toEqual({ answer: 'stay', rank: 5 });
     const [place] = classSkills(world);
     const form = testFormOf(place!, 'stay');
     expect(skillFormOf(ctx, player, place!)).toBe(form);
     expect(skillPlaceOf(ctx, player, form)).toBe(place);
-    const now = { answer: 'stay', rank: most };
+    const now = { answer: 'stay', rank: 5 };
     expect(changes(world)).toEqual([{ entity: player, cause: 'restore', before: null, now }]);
     // Once more changes nothing and says nothing.
-    restore(3);
+    restore(5);
     expect(changes(world)).toHaveLength(1);
   });
 
@@ -160,6 +170,66 @@ describe('branches: a lent answer', () => {
     lend(null);
     expect(world.sim.world.has(player, Branch)).toBe(false);
     expect(changes(world).at(-1)).toMatchObject({ now: null });
+  });
+});
+
+describe('P6: the rules behind the buttons', () => {
+  const deeperWorld = (open: number) =>
+    branchWorld({ change: (content) => withTestDeeper(content, open) });
+  const kinds = (world: QuestWorld, player: EntityId) =>
+    classSkills(world)
+      .slice(0, 3)
+      .map((place) => ruleOf(world.sim, player, testFormOf(place, 'stay'))?.kind ?? null);
+
+  it('rank 4 gives the first button its rule, as far as the ranks are open', () => {
+    for (const [open, rank, expected] of [
+      [6, 3, [null, null, null]],
+      [6, 4, ['swallows_first', null, null]],
+      [6, 6, ['swallows_first', 'one_rune_is_enough', 'next_cast_at_once']],
+      [5, 6, ['swallows_first', 'one_rune_is_enough', null]],
+      // Asleep: bought ranks wait.
+      [3, 6, [null, null, null]],
+    ] as const) {
+      const world = deeperWorld(open);
+      const player = world.join('char-a');
+      run(world, BRANCHES_COMMANDS.restore, { entity: player, answer: 'stay', rank });
+      expect(kinds(world, player), `open ${open}, rank ${rank}`).toEqual(expected);
+      expect(branchStateOf(world.sim.world, player)).toEqual({ answer: 'stay', rank });
+      // The buttons are the three of rank 3.
+      for (const place of classSkills(world).slice(0, 3))
+        expect(skillFormOf(world.sim, player, place)).toBe(testFormOf(place, 'stay'));
+    }
+  });
+
+  it('staff lends itself all of them also while they sleep, and has none from the next step on', () => {
+    const world = deeperWorld(3);
+    const player = world.join('char-a');
+    const lend = (answer: 'stay' | null, rank: number) =>
+      run(world, BRANCHES_COMMANDS.lend, { entity: player, answer, rank });
+    run(world, BRANCHES_COMMANDS.restore, { entity: player, answer: 'go', rank: 6 });
+    expect(lend('stay', 6)).toEqual({ ok: true });
+    expect(kinds(world, player)).toEqual([
+      'swallows_first',
+      'one_rune_is_enough',
+      'next_cast_at_once',
+    ]);
+    const form = testFormOf(classSkills(world)[2]!, 'stay');
+    expect(ruleOfKind(world.sim, player, form, 'next_cast_at_once')).toMatchObject({ within_s: 8 });
+    expect(ruleOfKind(world.sim, player, form, 'swallows_first')).toBeNull();
+    expect(reasonOf(lend('stay', 7))).toBe('invalid');
+    // A trial lends the first button, never a rule.
+    lendForTrial(contextOf(world.sim), player, 'stay');
+    expect(kinds(world, player)).toEqual([null, null, null]);
+    lendForTrial(contextOf(world.sim), player, null);
+    lend(null, 1);
+    expect(kinds(world, player)).toEqual([null, null, null]);
+  });
+
+  it('nobody else has any', () => {
+    const world = deeperWorld(6);
+    const player = world.join('char-a');
+    expect(kinds(world, player)).toEqual([null, null, null]);
+    expect(ruleOf(world.sim, 99_999, 'skill.any')).toBeNull();
   });
 });
 

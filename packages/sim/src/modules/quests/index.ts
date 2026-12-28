@@ -45,6 +45,7 @@ export {
 export const questsModule: GameModule = {
   id: QUESTS_MODULE_ID,
   dependsOn: [
+    'party', // D1: a kill counts for friends with a hand in it
     'presence',
     'spatial',
     'vitals',

@@ -2,7 +2,7 @@
  * M6.2 end-to-end scenario `world` through the public entrypoint (docs/milestones/M6.2.md §13.2,
  * ADR 0040): the acceptance walk of the 1 km world.
  *
- * 1. A fresh verified warden joins: `discoveries.waystones` is exactly `['lipovec', 'kotvin']`.
+ * 1. A fresh verified warden joins: `discoveries.waystones` is exactly `['lipovec']`.
  * 2. It runs the Lipovská stezka out of the valley through Potoční soutěska to Návrší and on to
  *    Rákosná (`move_to` hops of ≤ 60 m, partial paths continued): `discovery_found` for `navrsi`
  *    and `rakosna`.
@@ -338,7 +338,7 @@ export async function runWorld(options: E2eOptions): Promise<void> {
       TIMEOUTS.message,
       () => w.zone.discoveries,
     );
-    const expected = ['kotvin', 'lipovec', 'navrsi', 'rakosna', 'rakosna_south', 'sedlo'];
+    const expected = ['lipovec', 'navrsi', 'rakosna', 'rakosna_south', 'sedlo'];
     const againProblem = discoveriesProblem(again, expected);
     check(againProblem === null, `W2: discoveries after the rejoin: ${againProblem ?? ''}`);
     const here = ownPosition(w);

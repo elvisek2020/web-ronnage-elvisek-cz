@@ -4,6 +4,7 @@ import { AssetManifestSchema } from './assets';
 import { AudioManifestSchema } from './audio';
 import { BotsContentSchema } from './bots';
 import { GuestsContentSchema } from './guests';
+import { CompanionSchema } from './companions';
 import { BranchesContentSchema } from './branches';
 import { EncounterSchema } from './encounters';
 import { EventsContentSchema } from './events';
@@ -87,6 +88,7 @@ import { WalkPlanSchema } from './walks';
  * objective `encounter`.
  * P1 (ADR 0095) adds only optional things: `zone.tide`, `balance.tide`, `map.tide`, `portal.look`, two ground types and a biome.
  * G1 (ADR 0098) adds the optional part `guests` (content/guests.yaml).
+ * D2 (ADR 0100) adds only optional things: the part `companions` and `balance.companions`.
  */
 export const CONTENT_FORMAT_VERSION = 13;
 
@@ -170,6 +172,11 @@ export const ContentBundleSchema = z.strictObject({
   bots: BotsContentSchema.optional(),
   /** G1 (ADR 0098): names and limits of guests from content/guests.yaml (server only); absent = nobody plays as a guest. */
   guests: GuestsContentSchema.optional(),
+  /**
+   * D2 (ADR 0100): who goes with whoever is alone, from content/companions/*.yaml, by id. Read it through `activeCompanions` of @ronnage/shared: it is here
+   * while they sleep, too, but their people, talks, places and quests then are in no other part.
+   */
+  companions: z.record(z.string(), CompanionSchema).optional(),
   /**
    * M6.5 (ADR 0085): the routes of `zone.npcs` compiled by content-build, by NPC id; absent when nobody walks. Server and
    * client ask the same functions about it (`walks.ts` of @ronnage/shared).

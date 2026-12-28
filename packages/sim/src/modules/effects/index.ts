@@ -22,7 +22,10 @@ export {
   effectsOf,
   isRooted,
   isStaggered,
+  isStopped,
   removeEffect,
+  renewEffect,
+  spendSwallow,
 } from './api';
 export {
   EFFECTS_MODULE_ID,

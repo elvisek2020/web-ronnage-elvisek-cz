@@ -7,14 +7,17 @@ import { BalanceSchema, ClassSchema, MobSchema } from '@ronnage/content-schema';
 import { z } from 'zod';
 import type { GameModule } from '../../core';
 import './events';
-import { Experience, Level, StatSheet } from './components';
+import { Body, Experience, Level, StatSheet } from './components';
 import { Fighters } from './fighters';
+import { stepCommand } from './step';
 import { subscribeProgression } from './subscriptions';
 
 export { Experience, Level, StatSheet } from './components';
 export {
+  bodyLevelOf,
   effectiveStatSheetOf,
   grantXp,
+  ownVitalsOf,
   progressOf,
   spendSp,
   refreshStats,
@@ -25,11 +28,11 @@ export {
   type ProgressSnapshot,
 } from './api';
 export { fightersOf } from './fighters'; // P3
-export { PROGRESSION_MODULE_ID } from './types';
+export { PROGRESSION_COMMANDS, PROGRESSION_MODULE_ID, type StepPayload } from './types';
 
 export const progressionModule: GameModule = {
   id: 'progression',
-  dependsOn: ['presence', 'vitals', 'spawn'],
+  dependsOn: ['spatial', 'presence', 'vitals', 'spawn', 'party'],
   contentSchemas: {
     classes: z.record(z.string(), ClassSchema),
     mobs: z.record(z.string(), MobSchema),
@@ -40,8 +43,8 @@ export const progressionModule: GameModule = {
       combat: BalanceSchema.shape.combat,
     }),
   },
-  components: [Level, Experience, StatSheet, Fighters],
-  commands: [],
+  components: [Level, Experience, StatSheet, Fighters, Body],
+  commands: [stepCommand],
   systems: [],
   subscribe: subscribeProgression,
 };

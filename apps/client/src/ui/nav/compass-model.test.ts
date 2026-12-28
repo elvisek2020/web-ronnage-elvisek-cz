@@ -69,6 +69,20 @@ describe('compassModel markers', () => {
     expect(byId.route?.showDistance).toBe(true);
   });
 
+  it('of two friends at one edge shows the metres of the nearer one, and none of them beside those of a quest', () => {
+    const shown = (quest: { x: number; z: number }) =>
+      compassModel(0, self, [
+        { id: 'friend:far', x: 140, z: 1100 },
+        { id: 'friend:near', x: 101, z: 400 },
+        { id: 'quest', ...quest },
+      ])
+        .markers.filter(({ showDistance }) => showDistance)
+        .map(({ id }) => id);
+    expect(shown({ x: 200, z: 0 })).toEqual(['friend:near', 'quest']);
+    // A quest behind the character a little to the side: the labels would touch.
+    expect(shown({ x: 160, z: 900 })).toEqual(['quest']);
+  });
+
   it('has no markers without a self pose and skips broken points', () => {
     expect(compassModel(0, null, [{ id: 'route', x: 1, z: 1 }]).markers).toEqual([]);
     expect(compassModel(0, self, [{ id: 'route', x: NaN, z: 1 }]).markers).toEqual([]);

@@ -5,7 +5,7 @@ import type { Skill } from '@ronnage/content-schema';
 import type { CommandResult, EntityId, SimContext, World } from '../../core';
 import { mayMeet } from '../aoi';
 import { autoAttackTargetOf, startAutoAttack, stopAutoAttack } from '../combat';
-import { isStaggered } from '../effects';
+import { isStaggered, isStopped } from '../effects';
 import { aimMark, endTraps, isFairMark, layMark } from '../marks';
 import { hasLineOfSight, Immobile, stopMoving, stopSteering, turnTo } from '../movement';
 import { Player } from '../presence';
@@ -16,6 +16,7 @@ import { CombatStats, Dead, Faction, Health, Mana, Rising } from '../vitals';
 import { endApproach, startApproach } from './approach';
 import { areaAim, weakestFriend } from './area';
 import { Casting, SkillApproach, SkillCooldowns } from './components';
+import { takeSwift } from './deeper';
 import { executeSkill, paySkill } from './execute';
 import { listedSkillsOf, skillAt } from './kit';
 import { distanceXZ, msOf } from './math';
@@ -267,7 +268,7 @@ export function useSkill(
   // 4. dead, 5. casting
   if (world.has(caster, Dead)) return reject(SKILLS_ERRORS.dead);
   if (world.has(caster, Casting)) return reject(SKILLS_ERRORS.casting);
-  if (isStaggered(world, caster)) return reject(SKILLS_ERRORS.staggered);
+  if (isStopped(world, caster)) return reject(SKILLS_ERRORS.staggered);
   const now = clock.nowMs;
   // M4.16: a player far from an enemy walks there first; GCD and MP are checked on arrival.
   const maxS = content.balance.skills.approach_max_s;
@@ -381,6 +382,8 @@ export function useSkill(
     return { ok: true };
   }
   const resumeAttack = autoAttackTargetOf(world, caster) ?? attackAfterWalk;
+  // P6 (`next_cast_at_once`): it begins as ever and `skills.cast` ends it in this very step.
+  const takesMs = takeSwift(ctx, caster) ? 0 : castMs;
   stopAutoAttack(ctx, caster, 'command');
   stopMoving(ctx, caster, 'halted');
   stopSteering(ctx, caster, 'superseded');
@@ -390,7 +393,7 @@ export function useSkill(
       ...aim,
       source: caster,
       skillId: skill.id,
-      warnMs: castMs,
+      warnMs: takesMs,
       leaves: skill.ground?.leaves,
       ...onGround,
       ...(ground?.hardens ? { hardens: ground.hardens, feet: targetPosition } : {}),
@@ -401,11 +404,17 @@ export function useSkill(
     place: skillId,
     target,
     startedMs: now,
-    endsMs: now + castMs,
+    endsMs: now + takesMs,
     seq,
     resumeAttack,
     ...(mark == null ? {} : { mark }),
   });
-  bus.emit('skills.cast_started', { entity: caster, skillId: skill.id, target, castMs, seq });
+  bus.emit('skills.cast_started', {
+    entity: caster,
+    skillId: skill.id,
+    target,
+    castMs: takesMs,
+    seq,
+  });
   return { ok: true };
 }

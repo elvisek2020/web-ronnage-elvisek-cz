@@ -30,6 +30,7 @@ import {
   AudioManifestSchema,
   BalanceSchema,
   CharacterVisualsSchema,
+  CompanionSchema,
   CONTENT_COLLECTIONS,
   EffectsVisualsSchema,
   EncounterSchema,
@@ -55,6 +56,7 @@ import {
   type ContentCollectionKey,
   type I18nCatalog,
   type Locale,
+  type QuestFile,
   type ZoneMap,
   TutorialSchema,
   WardrobeSchema,
@@ -87,8 +89,10 @@ import {
 } from './maps';
 import { checkBots } from './bots';
 import { checkGuests } from './guests'; // G1
+import { checkCompanions, COMPANIONS_DIR, wakeCompanions } from './companions'; // D2
 // M6.5 (docs/milestones/M6.5.md §3).
 import { checkBuckles } from './buckles'; // V3
+import { checkParty } from './party'; // D1
 import { checkChests } from './chests';
 import { checkVoices } from './voices';
 import { checkFinds } from './finds';
@@ -126,7 +130,12 @@ export {
   REQUIRED_I18N_KEYS,
 } from './i18n';
 export * from './maps';
-export { ITEMS_WITHOUT_ART, PEOPLE_WITHOUT_ART } from './people-without-art';
+export {
+  COMPANIONS_WITHOUT_ART,
+  ITEMS_WITHOUT_ART,
+  PEOPLE_WITHOUT_ART,
+  peopleWithoutArt,
+} from './people-without-art';
 export { LOOK_I18N_KEYS } from './look-i18n-keys';
 export { NAV_I18N_KEYS } from './nav-i18n-keys';
 export { STEER_I18N_KEYS } from './steer-i18n-keys';
@@ -222,7 +231,20 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
   const bots = await loadOptionalSingle(contentDir, BOTS_FILE, BotsContentSchema, issues); // M4.19
   const guests = await loadOptionalSingle(contentDir, GUESTS_FILE, GuestsContentSchema, issues); // G1
   const voices = await loadOptionalSingle(contentDir, VOICES_FILE, VoicesContentSchema, issues); // M6.5
-  const quests = await loadQuests(contentDir, issues); // M6.1
+  // D2: before the quests are joined, because a companion that is awake brings one.
+  const companions = await loadEntities(
+    contentDir,
+    { dir: COMPANIONS_DIR, prefix: 'companion', schema: CompanionSchema },
+    issues,
+    invalidIds,
+  );
+  const awake = wakeCompanions({
+    companions,
+    balance: balance?.value,
+    collections: collections as LoadedCollections,
+    issues,
+  });
+  const quests = await loadQuests(contentDir, issues, awake); // M6.1
   const encounters = await loadEntities(
     contentDir,
     { dir: ENCOUNTERS_DIR, prefix: 'encounter', schema: EncounterSchema },
@@ -367,6 +389,20 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
       dropTables: loaded.drop_tables,
       shops: loaded.shops,
       quests: quests.content,
+      invalidIds,
+    }),
+    ...checkParty({ balance, quests: quests.content }),
+  );
+  // D2 (docs/milestones/D2.md §4.1): asleep as well.
+  issues.push(
+    ...checkCompanions({
+      companions,
+      balance,
+      zones: loaded.zones,
+      mobs: loaded.mobs,
+      npcs: loaded.npcs,
+      quests: quests.content,
+      catalogs: [...catalogs.values()],
       invalidIds,
     }),
   );
@@ -575,6 +611,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
     sets,
     branches,
     ...encounters.values(),
+    ...companions.values(),
   ].filter((entry): entry is NonNullable<typeof entry> => entry !== undefined);
   checkI18nReferences(loaded, balance, catalogs, issues, extraI18nSources);
   // M5 (docs/milestones/M5.md §5.5).
@@ -638,6 +675,9 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
     ...(branches ? { branches: branches.value } : {}),
     ...(bots ? { bots: bots.value } : {}),
     ...(guests ? { guests: guests.value } : {}),
+    ...(companions.size > 0
+      ? { companions: Object.fromEntries([...companions].map(([id, { value }]) => [id, value])) }
+      : {}),
     ...(Object.keys(walks).length > 0 ? { walks } : {}),
     ...(voices ? { voices: voices.value } : {}),
     appearance: appearance.value,
@@ -905,7 +945,12 @@ async function loadOptionalSingle<T extends z.ZodType>(
  * undefined without rules (no quests at all) and when a file is broken (its issues are reported, the
  * cross checks would only repeat them).
  */
-async function loadQuests(contentDir: string, issues: ContentIssue[]) {
+async function loadQuests(
+  contentDir: string,
+  issues: ContentIssue[],
+  /** D2: the quests of companions, after all files. */
+  more: readonly Loaded<QuestFile>[] = [],
+) {
   const before = issues.length;
   const rules = await loadOptionalSingle(contentDir, QUEST_RULES_FILE, QuestRulesSchema, issues);
   const files = [];
@@ -915,6 +960,7 @@ async function loadQuests(contentDir: string, issues: ContentIssue[]) {
     const loaded = await loadOptionalSingle(contentDir, file, QuestFileSchema, issues);
     if (loaded) files.push(loaded);
   }
+  files.push(...more);
   if (!rules || issues.length > before) return { content: undefined, files };
   return { content: joinQuestFiles(rules.value, files), rules, files };
 }

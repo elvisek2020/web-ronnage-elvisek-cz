@@ -12,7 +12,9 @@ import {
   COMPASS_WINDOW_DEG,
   type CompassModel,
   type CompassMarkerId,
+  type FriendMarkerId,
 } from './compass-model';
+import type { FriendPlace } from './friend-draw';
 
 /** Distances below this are not shown under a marker (the player stands on it). */
 const MIN_DISTANCE_SHOWN_M = 3;
@@ -32,7 +34,12 @@ export interface CompassView {
   setMarkerTitle(id: CompassMarkerId, title: string): void;
   /** M6.1: drawing of the `quest` marker; M4.18 `rare` = the star of a rare creature. */
   setQuestMark(kind: QuestMarkKind | 'rare'): void;
+  /** D1: the own bond: colour, letter and name of the markers with these keys. */
+  setFriends(friends: readonly FriendPlace[]): void;
 }
+
+/** D1: the marker of a friend. */
+export const friendMarker = ({ key }: Pick<FriendPlace, 'key'>): FriendMarkerId => `friend:${key}`;
 
 export function createCompassView(t: Translate): CompassView {
   const track = el('div', { className: 'nav-compass__track' });
@@ -47,18 +54,22 @@ export function createCompassView(t: Translate): CompassView {
   // Markers in their own layer: the tick track fades out at the edges, clamped markers must not.
   const markerLayer = el('div', { className: 'nav-compass__markers' });
   const markers = new Map<CompassMarkerId, MarkerNode>();
-  for (const id of ['town', 'waystone', 'find', 'event', 'quest', 'route', 'target'] as const) {
+  const addMarker = (id: CompassMarkerId, look: string) => {
     const distance = el('span', { className: 'nav-compass__distance' });
     const root = el(
       'span',
-      { className: `nav-compass__marker nav-compass__marker--${id}` },
+      { className: `nav-compass__marker nav-compass__marker--${look}` },
       el('span', { className: 'nav-compass__glyph' }),
       distance,
     );
     root.hidden = true;
     markerLayer.append(root);
-    markers.set(id, { root, distance, text: '', left: '', edge: 0 });
-  }
+    const node: MarkerNode = { root, distance, text: '', left: '', edge: 0 };
+    markers.set(id, node);
+    return node;
+  };
+  for (const id of ['town', 'waystone', 'find', 'event', 'quest', 'route', 'target'] as const)
+    addMarker(id, id);
 
   const element = el(
     'div',
@@ -120,6 +131,9 @@ export function createCompassView(t: Translate): CompassView {
           node.root.classList.toggle('nav-compass__marker--edge-right', marker.edge > 0);
           node.edge = marker.edge;
         }
+        // D1: the disc whose metres stand there is the one that is seen.
+        if (marker.id.startsWith('friend:'))
+          node.root.classList.toggle('is-under', !marker.showDistance);
         const text =
           marker.showDistance && marker.distanceM >= MIN_DISTANCE_SHOWN_M
             ? t('ui.nav.distance', { meters: marker.distanceM })
@@ -139,6 +153,22 @@ export function createCompassView(t: Translate): CompassView {
         ?.root.firstElementChild?.replaceChildren(
           kind === 'rare' ? el('span', { className: 'nav-compass__rare' }) : questMark(kind, true),
         );
+    },
+    setFriends(friends) {
+      const wanted = new Set<string>(friends.map(friendMarker));
+      for (const [id, { root }] of markers) {
+        if (!id.startsWith('friend:') || wanted.has(id)) continue;
+        root.remove();
+        markers.delete(id);
+      }
+      for (const friend of friends) {
+        const id = friendMarker(friend);
+        const { root } = markers.get(id) ?? addMarker(id, 'friend');
+        root.title = friend.label;
+        root.style.setProperty('--seat', friend.color);
+        const glyph = root.firstElementChild;
+        if (glyph && glyph.textContent !== friend.sign) glyph.textContent = friend.sign;
+      }
     },
     setMarkerTitle(id, title) {
       const node = markers.get(id);

@@ -1,21 +1,21 @@
-subscribe: inventory bar events world npc quests hazards chest fights aims shield blinks encounters answers buckles walkers worn tide
+subscribe: inventory bar events world npc quests hazards chest fights aims shield blinks encounters answers buckles walkers worn tide companions party
 stageJoin: bar world quests answers
 spawned: bar world quests answers
-joinState spawn: bar events world quests hazards fights shield encounters answers buckles walkers tide
-joinState takeover: inventory bar events world quests hazards fights shield encounters answers buckles walkers tide
-joinState reconnect: inventory bar events world quests hazards fights shield encounters answers buckles walkers tide
-release drop: hazards encounters
-release takeover: world npc quests
-release reconnect: npc
-release linger: hazards world npc quests encounters
-release drain: world npc quests encounters
-left: bar quests shield encounters answers worn
-report: inventory events world npc quests chest encounters answers buckles walkers
+joinState spawn: bar events world quests hazards fights shield encounters answers buckles walkers tide companions party
+joinState takeover: inventory bar events world quests hazards fights shield encounters answers buckles walkers tide companions party
+joinState reconnect: inventory bar events world quests hazards fights shield encounters answers buckles walkers tide companions party
+release drop: hazards encounters companions party
+release takeover: world npc quests party
+release reconnect: npc party
+release linger: hazards world npc quests encounters companions party
+release drain: world npc quests encounters companions party
+left: bar quests shield encounters answers worn companions party
+report: inventory events world npc quests chest encounters answers buckles walkers companions party
 ownerState: bar shield answers
-afterStep: inventory events world quests aims encounters answers
+afterStep: inventory events world quests aims encounters answers companions party
 autosave: inventory bar world quests
 closing maintenance: events
 closing shutdown: events
 before the last step of a shutdown: inventory
 settle: quests inventory bar events world
-dispose: inventory events world quests walkers
+dispose: inventory events world quests walkers party

@@ -27,21 +27,28 @@ export const COMPASS_POINTS: ReadonlyArray<{ deg: number; key: string; major: bo
  * first goal of the tracker the character is not at, R2.3 `event`: the step of an event that runs now, P1 `find`: what
  * the ebb left for the character today.
  */
-export type CompassMarkerId = 'target' | 'town' | 'waystone' | 'route' | 'quest' | 'event' | 'find';
+export type CompassMarkerId =
+  'target' | 'town' | 'waystone' | 'route' | 'quest' | 'event' | 'find' | FriendMarkerId;
+/** D1: somebody of the own bond, by the key of his mark (`FriendPlace`). */
+export type FriendMarkerId = `friend:${string}`;
 
 /** M4.15: a nearer destination is in sight anyway (the marker on the ground). */
 export const COMPASS_ROUTE_MIN_M = 40;
 
 /** Marker priority for overlapping distance labels (first wins). */
-const MARKER_PRIORITY: readonly CompassMarkerId[] = [
+const MARKER_PRIORITY: readonly (Exclude<CompassMarkerId, FriendMarkerId> | 'friend')[] = [
   'target',
   'route',
   'quest',
   'event',
+  'friend',
   'find',
   'waystone',
   'town',
 ];
+
+/** D1: a friend has a disc of his own beside his metres, and they give way sooner: his frame says them as well. */
+const FRIEND_GAP_TIMES = 2;
 
 /** Minimum distance between two distance labels, as a fraction of the half width (~25 px). */
 export const COMPASS_DISTANCE_GAP = 0.14;
@@ -133,11 +140,13 @@ export function compassModel(
   }
   const shown: CompassMarker[] = [];
   for (const id of MARKER_PRIORITY) {
-    for (const marker of out) {
-      if (marker.id !== id) continue;
-      marker.showDistance = shown.every(
-        (other) => Math.abs(other.offset - marker.offset) >= distanceGap,
-      );
+    const isFriend = id === 'friend';
+    const some = out.filter((one) => (isFriend ? one.id.startsWith('friend:') : one.id === id));
+    // At the same edge the metres are those of the nearer one, and his disc lies on top.
+    if (isFriend) some.sort((a, b) => a.distanceM - b.distanceM);
+    for (const marker of some) {
+      const gap = distanceGap * (isFriend ? FRIEND_GAP_TIMES : 1);
+      marker.showDistance = shown.every((other) => Math.abs(other.offset - marker.offset) >= gap);
       if (marker.showDistance) shown.push(marker);
     }
   }

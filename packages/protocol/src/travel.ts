@@ -121,6 +121,8 @@ export interface TravelStateMessage {
   cooldownMs: number;
   /** R2.4: `to` is a portal (portals.ts); also on the message that ends its channel. */
   portal?: true;
+  /** D1: a channel of „Sejít se“ (`party_meet`) to the stone `to`, which is told apart because it starts no cooldown of the stones. */
+  meet?: true;
   reason?: TravelEndReason;
 }
 

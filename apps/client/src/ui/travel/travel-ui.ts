@@ -44,7 +44,13 @@ export interface TravelUi {
   showPanel(view: TravelPanelView | null): void;
   /** Channel bar: start (remaining of total ms) or hide (null). */
   showChannel(
-    channel: { name: string; portal: boolean; remainingMs: number; totalMs: number } | null,
+    channel: {
+      name: string;
+      portal: boolean;
+      meet?: string | undefined;
+      remainingMs: number;
+      totalMs: number;
+    } | null,
   ): void;
   /** Short flash of the whole screen (arrival). */
   flash(): void;
@@ -325,7 +331,10 @@ export function createTravelUi(options: TravelUiOptions): TravelUi {
       channel.hidden = false;
       veil.classList.add('travel-veil--channel');
       const words = next.portal ? 'ui.portal.channel' : 'ui.travel.channel';
-      label.textContent = t(words, { name: next.name });
+      // D1: with whom, not where: that is a stone the player did not choose.
+      label.textContent = next.meet
+        ? t('ui.party.meeting', { name: next.meet })
+        : t(words, { name: next.name });
       const start = next.totalMs > 0 ? 1 - next.remainingMs / next.totalMs : 1;
       fill.style.transition = 'none';
       fill.style.transform = `scaleX(${start.toFixed(4)})`;

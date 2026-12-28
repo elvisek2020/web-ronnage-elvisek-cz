@@ -236,7 +236,7 @@ pohyb (násobek z `AdminCatalog.superSpeedFactor`), nekonečné zdraví a mana, 
 - **Místo vedle kompasu:** řádek je s přepínači delší než 204 px, které kompas nechává volné. Ustupuje se v tomhle pořadí: slova „Herní nabídka“ (zůstane ikona), šířka
   kompasu (`--compass-w`, nejmíň 160 px) a nakonec dostanou přepínače vlastní řádek (`--switches-under`, stavový panel se posune). Všechno je pod `:has(.super-switches:not([hidden]))`,
   u hráče se proto nezmění ani bod.
-- **„Půjčená odpověď“ (R3, `ui/admin/answer-card.ts`)** pod přepínači: obě větve povolání vlastní postavy a u každé I, II, III (kolik tlačítek), „Vrátit“ vedle stavu. Jedno ťuknutí = jeden
+- **„Půjčená odpověď“ (R3, `ui/admin/answer-card.ts`)** pod přepínači: obě větve povolání vlastní postavy a u každé I až VI, „Vrátit“ vedle stavu. I až III = kolik tlačítek, za tenkou čarou IV až VI = kolik pravidel za nimi (P6), i když se je hráči ještě učit nemohou; co číslo přidá, říká popisek. Jedno ťuknutí = jeden
   `gm_command answer`; svítí to, co server řekl naposled (`ANSWERS.state()`), nic optimistického. Povolání bez větví kartu nemá. Prsty: cíle 44 px, i záložky panelu a „Zavřít“. V chatu žádný příkaz není.
   Kartu přidává funkce `answers` přes `addSuperCard` (`ui/admin/super-cards.ts`): panel staví `app.ts` a funkce nezná.
 - Totéž v chatu: `/gm super …` ([client-chat.md](client-chat.md)). Rychlost vstupuje do predikce

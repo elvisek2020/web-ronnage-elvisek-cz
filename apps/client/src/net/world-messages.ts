@@ -100,6 +100,8 @@ export function toTravelState(value: unknown): TravelStateMessage | null {
       : { to, castMs, remainingMs, cooldownMs };
   // R2.4: a portal, also on the message that ends its channel.
   if (message.portal === true) state.portal = true;
+  // D1: „Sejít se“.
+  if (message.meet === true) state.meet = true;
   const { reason } = message;
   if (typeof reason === 'string' && (TRAVEL_END_REASONS as readonly string[]).includes(reason)) {
     state.reason = reason as TravelEndReason;

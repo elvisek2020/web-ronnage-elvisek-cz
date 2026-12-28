@@ -28,6 +28,14 @@ describe('tabOrder', () => {
     expect(tabOrder(mobs, VIEW)).toEqual([2, 1, 3]);
   });
 
+  it('whom a friend is after comes before the others, but not before who attacks me', () => {
+    const mobs = [
+      ...[mob(1, 0, 5), mob(2, 0, 20, { hunted: true }), mob(3, 0, 30, { attacksMe: true })],
+      mob(4, 0, -4, { hunted: true }),
+    ];
+    expect(tabOrder(mobs, VIEW)).toEqual([3, 2, 1]);
+  });
+
   it('prefers the direction the camera looks', () => {
     // 8 m to the side against 10 m straight ahead.
     const mobs = [mob(1, 8, 0.5), mob(2, 0, 10)];

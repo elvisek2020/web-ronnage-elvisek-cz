@@ -4,14 +4,20 @@
  * button under the thumb (`touch`) ask it; itself it asks nobody while it is created, so it stands before them.
  */
 import type { BranchAnswer } from '@ronnage/content-schema';
-import type { BranchRejectedMessage } from '@ronnage/protocol';
+import type { BranchRejectedMessage, EffectsMessage } from '@ronnage/protocol';
 import { bakedBranchGuide } from '../../answers/branch-guide';
 import { setOwnBranchKey } from '../../answers/branch-name';
 import { BranchStore } from '../../answers/branch-store';
 import { isLampFight } from '../../answers/lamp';
 import { lessonOf, type Lesson } from '../../answers/learn';
 import { bakedMarkBlows } from '../../answers/mark-blows';
-import { holdsNow, POINTS_THAT_CALL, RuneCount } from '../../answers/moments';
+import {
+  holdsNow,
+  NO_RULES,
+  type OwnRules,
+  POINTS_THAT_CALL,
+  RuneCount,
+} from '../../answers/moments';
 import { bakedEncounterGuide } from '../../encounters/encounter-guide';
 import { defineClientFeature } from '../../host/context';
 import { on } from '../../host/messages';
@@ -67,6 +73,29 @@ export const answersFeature = defineClientFeature({
       return { id, answer, x, z, heading, own };
     };
 
+    /** The last list of the own effects, and when it came: the server tells the whole one whenever it changes. */
+    let own: { readonly list: EffectsMessage['list']; readonly atMs: number } | null = null;
+    /** P6: what of it belongs to a rule of the own answer. */
+    let rules: OwnRules = NO_RULES;
+    const readRules = () => {
+      if (!own) return void (rules = NO_RULES);
+      const { atMs, list } = own;
+      const until = (form: string | null) =>
+        Math.max(
+          0,
+          ...list.flatMap(({ kind, remainingMs, skillId }) =>
+            kind === 'buff' && skillId === form ? [atMs + remainingMs] : [],
+          ),
+        );
+      rules = {
+        oneRuneUntilMs: until(store.formWith('one_rune_is_enough')),
+        swiftUntilMs: until(store.formWith('next_cast_at_once')),
+      };
+    };
+    const forgetEffects = () => {
+      own = null;
+      readRules();
+    };
     const moments = (nowMs: number, cast: OwnCastNow | null = null): AnswerMoments => {
       const changed = store.changed();
       if (changed.length === 0) return NO_MOMENTS;
@@ -77,7 +106,7 @@ export const answersFeature = defineClientFeature({
       const points: Record<string, number> = {};
       for (const { form, place } of changed) {
         const landsInMs = cast?.skillId === form ? cast.remainingMs : undefined;
-        const counted = runes.of(form, around.targetId, nowMs, landsInMs);
+        const counted = runes.of(form, around.targetId, nowMs, landsInMs, rules);
         if (counted !== null) points[place] = counted;
         const isTime =
           (counted ?? 0) >= POINTS_THAT_CALL ||
@@ -89,8 +118,9 @@ export const answersFeature = defineClientFeature({
     // R3.2: only where somebody can answer at all.
     const strip = store.guide?.question ? createLearnStrip({ t, catalog }) : null;
     let sp: number | null = null;
+    let level: number | null = null;
     const lessons = new Signal<[Lesson | null]>();
-    const lesson = () => lessonOf(store.guide, character.classId, store.state(), sp);
+    const lesson = () => lessonOf(store.guide, character.classId, store.state(), sp, level);
     const showLesson = () => {
       if (!strip) return;
       const now = lesson();
@@ -113,6 +143,7 @@ export const answersFeature = defineClientFeature({
       return card?.element ?? null;
     });
     store.onChange(() => {
+      readRules();
       card?.render();
       showLesson();
     });
@@ -125,7 +156,7 @@ export const answersFeature = defineClientFeature({
         }),
         // The core reads it too: level and experience.
         progress: on(toProgress, (progress) => {
-          ({ sp } = progress);
+          ({ sp, level } = progress);
           showLesson();
         }),
       },
@@ -134,6 +165,12 @@ export const answersFeature = defineClientFeature({
           const nowMs = performance.now();
           for (const event of events) if (event.src === me.id) runes.hit(event, nowMs);
         },
+        effects({ entity, list }) {
+          if (entity !== me.id) return;
+          own = { list, atMs: performance.now() };
+          readRules();
+        },
+        died: forgetEffects,
       },
       bodyChanged(body) {
         if ('templateId' in body) return;
@@ -154,6 +191,7 @@ export const answersFeature = defineClientFeature({
       roomChanged() {
         store.clear();
         runes.clear();
+        forgetEffects();
         answered.clear();
       },
       dispose() {

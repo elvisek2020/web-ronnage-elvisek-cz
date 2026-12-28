@@ -4099,13 +4099,19 @@ Full text: `docs/milestones/R3.md` §4, `docs/modules/branches.md`, ADR 0093. R3
 
 - C→S `branch_choose`, `branch_learn` (1/s each, share the budget of the bag). S→C (owner only) `branch_state` (not sent while there is nothing to say; `again` after a reconnection), `branch_rejected`.
 - `PlayerState.answer` is the last field; `gm_command answer` lends the own character an answer (role from the database, audit first, never stored).
-- Columns `character.answer` (`stay` | `go` | null) and `character.answer_rank` (0–3), written by `QuestXpMarks.setAnswer` together with the skill points (a save stores the answer itself only while the row has none), and by `InventoryRepository.apply` with `answer` together with the candle (the rank stays, at least 1).
+- Columns `character.answer` (`stay` | `go` | null) and `character.answer_rank` (0–3, since migration 0025 0–6, P6), written by `QuestXpMarks.setAnswer` together with the skill points (a save stores the answer itself only while the row has none), and by `InventoryRepository.apply` with `answer` together with the candle (the rank stays, at least 1).
 - **Place** = the skill of the class whose button changes: bar, `known`, cooldowns, `skill_use`, `skill_approach`, `skill_rejected`. **Form** = what the button is now: casts, effects, `combat_events`, marks.
 - Client build constants `__BRANCH_GUIDE__` and `__MARK_BLOWS__`.
 - Sim module `answers` (above `quests` and `encounters`): `answers.choose`, `answers.learn`, event `answers.failed`. Content (R3.2): `question {quest, candle}` of `branches.yaml`, objective `answer`, dialogue condition `answer`, encounters with `lends` and
   `free_after`, object `old_lamp`, `person.mirror`.
 - **Addendum (27 December, additive):** `branch_learn` counts only in an open talk with somebody who has `npc.answers: true` (Alžběta), near enough (`teacherStateOf`); new reason `no_teacher` after `no_answer`. `content:check` wants such a person as soon as there
   is a `question`, and never the smith of the buckles. `NpcGuideEntry.answers`, client feature `lessons`, `GUEST_TABS` (`buckles`, `answer`, always the fifth tab), `NpcLayer.setTeaches`, `net/one-request.ts`.
+
+### P6: ranks IV to VI, asleep (DB migration 0025, nothing else rises)
+
+Full text: `docs/milestones/P6.md` §4. `branches.yaml`: optional `deeper` behind the three buttons (`form`, `level`, `sp`, names, `rule`) and the switch `open_ranks` (absent = 3). `BRANCH_WIRE_LIMITS.maxRanks` 6 for `branch_learn`, `branch_state` and `gm_command answer`; `learn` asks `level` after `not_next`.
+`branches.restore` keeps a stored rank whole. `ruleIn`, `deeperRanksOf`, `openRanksOf`, `playedRank` of `@ronnage/shared`, `ruleOf` and `ruleOfKind` of the module `branches`. Once the ranks were open, never an image older than migration 0025.
+`content:check`: `RULE_FITS` (`tools/content-build/src/branch-rules.ts`) refuses a word on a button that never does what it waits for and a number that cannot be reached; what `held_readies` readies somebody of the branch must have. A thirteenth word needs a line there.
 
 ### Bots (additions to M4.19)
 
@@ -4157,6 +4163,38 @@ Routes, views, codes, tables, server types and who owns what: [G1.md](milestones
 - **Shared:** `guestNamesOf(guests)` → `{all, has(name)}`.
 - **Sim:** `ChestMutation.rows` (rows of `item_ledger` a move with a chest writes); `inventory.mutation_failed too_fast` of such a move becomes `chest.rejected too_fast` and nothing is read again.
 - **Server:** `createGuestDoor({content, max, perDay, open, saveOpen, counts})`, `createModerationRepository(db, door)`, store token `GUEST_DOOR` (`isGuest`), `ZoneInventoryHost.isGuest`, `ChatParticipant.silent`.
+
+## D1 contracts: „Družina“ (protocol v11 additions, content v13 optional part, no migration, settings v8)
+
+Messages, refusals, functions, events, guests and who owns what: [D1.md](milestones/D1.md) §3 to §5. Decision: [ADR 0099](adr/0099-a-bond-without-a-leader.md). Module: [party.md](modules/party.md). **State: awake.** With
+`balance.party.enabled: false` nothing below is sent or counted, except `party_rejected unavailable` to a request somebody sends all the same.
+
+- **Protocol (additive, `party.ts`):** C→S `party_invite {name}`, `party_answer {id, yes}` (2/s, the others 1/s), `party_leave {}`, `party_remove {member}`, `party_step {member | null}`, `party_meet {member}`, `party_call {call}`, `party_people {}`, `party_again {names ≤ 4}`; S→C
+  `party_state {own | null, members}`, `party_invited {invite | null}`, `party_list {people ≤ 100}`, `party_called {member, call, at?}`, `party_loot {member, itemId, qty}`, `party_rejected {request, reason, i18nKey, params?: {seconds?}}` (`PARTY_REJECT_REASONS`); `travel_state.meet?: true`.
+- **Content (optional):** `balance.party` (`PartyRulesSchema`; `meet` and `calls` optional on their own), checked by `party.ts` of content-build: `hand.radius_m` = `credit_radius_m` of the quests, a share for each of `max`. `reward.carried {above, times, least}`, `reward.in_step_worth_max`, `invite.unanswered`, `meet.near_m`. Texts `cs.party.yaml` (`party-i18n-keys.ts`).
+- **Shared:** `activeParty(balance)`, undefined while asleep; `ordinaryXp`, `groupReward` (null = fewer than two hands), `carriedFactor` (also asked by the client), `isBetterPiece`, `shopGearOf`, `cappedGear`.
+- **Sim:** module `party` below `spawn` (`partyOf`, `partyInviteOf`, `crewOf`, `withAHand`, `stepsWith`, `takeTurn`, `setStep`, `stepRefusal`, `registerStepGate`, `registerBondGate` (the server: may he go with all of them?), `refuseParty`; system `party.watch`, `pre_update` 5; components `party.hands`, `party.steps_with`), `bodyLevelOf`, `ownVitalsOf`,
+  command `progression.step` and component `progression.body` of `progression`, command `travel.meet` and `meet` in `travel.started` / `travel.ended` / `travelStateOf`, `Loot.shared` and `loot.picked_up.shared`, `applyStatsInShare` and `sameShare` of `vitals`.
+- **Server:** feature `party` (last, behind `companions` by id, `ZoneParty`), `Member.social {blocks, mute}` for every feature, token `CONNECTION_SETTINGS {reconnectWindowMs}`; the room saves the health and mana of `ownVitalsOf`. All nine requests are answered by the feature, which queues the command itself:
+  a bot, a sleeping bond and a missing `meet` are refused before the simulation hears of them. `travel_state {meet: true}` is not counted as a trip by stone.
+- **Metrics:** `ronnage_parties{size}`, `ronnage_party_invites_total{from: player|guest, result: accepted|declined|expired|gone|unseen|limited}`, `ronnage_party_kills_total{hands}`, `ronnage_party_steps_total{end}`, `ronnage_party_meets_total{result: arrived|interrupted}`,
+  `ronnage_party_calls_total{call}`; Grafana row „Družina (D1)“.
+- **Client:** define `__PARTY_RULES__` (`PartyRules | null`, null = asleep), feature `party` between `map` and `passing`; `TabCandidate.hunted`; `setBlockQuestion` beside `addPlayerMenuRows`.
+
+## D2 contracts: the companion Toník (protocol v11 additions, content v13 optional parts, no migration, settings v8)
+
+Rules, refusals, functions, hooks and who owns what: [D2.md](milestones/D2.md) §3 to §5. Decision: [ADR 0100](adr/0100-a-companion-is-nobodys-enemy.md). Module: [companions.md](modules/companions.md). **State: awake.** With
+`balance.companions.enabled: false` nothing below is sent, except `companion_rejected unavailable` to an order somebody sends all the same (counted as an order).
+
+- **Protocol (additive, `companions.ts`):** C→S `companion {do: whistle | wait | come | home}` (1/s); S→C, only to his friend, `companion_state {own | null}`, `companion_body {body | null}`, `companion_pebble {target}`, `companion_brought {}`, `companion_rejected {do, reason, i18nKey}` (`COMPANION_REJECT_REASONS`). No field of the state.
+- **Content (optional):** `balance.companions` (`CompanionRulesSchema`), `companions` from `content/companions/*.yaml` (`CompanionSchema`: `person`, `dialogue`, `home`, `quest`, `refuses`, `lines`). `wakeCompanions` of content-build puts the four parts at the end of `npcs`, `dialogues`, `zone.npcs` and `quests` only while they are awake;
+  `checkCompanions` runs always. Texts `cs.tonik.yaml` (`tonik-i18n-keys.ts`), lines `companion_line.<name>.<id>` (`companionLineKey`). `COMPANIONS_WITHOUT_ART`, `peopleWithoutArt(npcs)`.
+- **Shared:** `activeCompanions(content)`, undefined while asleep.
+- **Sim:** module `companions` (right after `answers`), system `companions.lead` (`pre_update` 14), commands `companions.order {do}`, trusted `companions.away {entity, away}` and `companions.leave {entity}`; events `companions.changed {owner, reason?, lost?}`, `companions.pebble`,
+  `companions.brought {owner, loot}`, `companions.rejected`; `companionOf`, `companionsOut`, `prepareCompanions(content, zoneId)`, hook `registerCompany(world, has)`, `hasCompany`: `subscribe` asks `partyOf` whether a second member is in the game (`party` in `dependsOn`). Additive in others: `PlanMoveOptions.grid` (`movement`), `registerHelper`, `dropsToFetch`, `loot.claimed.helper` (`loot`),
+  `registerElsewhere` (`npc`), `EffectSpec.untold`, `EffectSpec.halts` and `isStopped` (`effects`: a stop that is no stagger), `marksAround(…, at?)` and `wayOutBeside` (`marks`). Tests: `withCompanionsAwake`, `withTestCompanion` of `@ronnage/sim/testing`; `sim:run -- --companions <n>`.
+- **Server:** feature `companions` (last). **Metrics:** `ronnage_companions`, `ronnage_companion_orders_total{order,result}`, `ronnage_companion_pebbles_total`, `ronnage_companion_brought_total`, `ronnage_companion_lost_total`. **Client:** define `__COMPANION_GUIDE__` (`CompanionGuide | null`, null = asleep), feature `sidekick` between `seen` and `smith` ([client-companions.md](modules/client-companions.md)), `placeFriendFrame` (`ui/friends/friend-column.ts`, on top of `.hud__left`), one column for D1 and D2 with its numbers in `friend-column.css`; `Party.hasCompany()` of the token `PARTY`; `createHush`, `SMALL_TALK` (`features/passing/public.ts`), `followCompanion` (`npc/presence.ts`), `NavHud.setCompanion`, `PersonFigure.carry`, `throwPebble`, `PICK_IDS.companionPlate`. `interface.companionWords` (settings stay v8, account section `view` format 4).
+- **Content, additive by the client lane:** `CompanionSchema.keepsake` (a quest), `visuals.effects.pebble {fly, hit}`, key `ui.companion.stays.<refusal>` for every `refuses[]`.
 
 ## Commands
 
@@ -4260,3 +4298,11 @@ Spec: [`docs/milestones/V1.md`](milestones/V1.md) §3 to §5 and §9, ADR 0096.
 - **Simulation:** component `HazardCrust`, `HazardPatch.glow`, events `hazards.crust_changed {crust}` and `hazards.crust_ended {crust, result}`, system `hazards.crusts` (`update` 31); `crustsOf`, `crustsFor`, `layCrust`, `holdCrusts`, `releaseCrusts`, `endCrustsOf` (`hazards`), `floodsAround`, `isOnIsland` (`marks`),
   `registerApproachHold` (`combat`), `UseSkillOptions.clods`; `encounters.start {id, staff?}`, `staff` only from server code. Tests: `withTestDream` of `@ronnage/sim/testing`.
 - **Server:** token `MODERATION_STORE` (`Pick<ModerationRepository, 'staffStatusOf'>`), filled from `ZoneRoomDeps.moderation`; the feature `encounters` reads the role for every start of a fight that sleeps.
+
+## 20261228.1800: a waystone taught by a quest
+
+- Content (optional, format 13 stays): `quest.teaches: <waystone>`; `content:check` refuses an unknown one. `WorldGuideWaystone.taught` tells the client that who knows it may never
+  have been there. `learnWaystone` of `discovery` emits `discovery.found {kind: 'waystone', xp: 0}`, so storing and `discovery_found` are the ones of a found stone; no new message.
+- `waystone.kotvin` is no longer `known_by_default`: `discoveries` of a new character is `['lipovec']`. Migration `0026_kotvin_known` (data only) writes it down for every character
+  that existed before; an older server ignores the row.
+- Appearance: `hair.parted` has `bodies: [sturdy]`, `hair.buns` `bodies: [slender]`, as `beard.full` since 1200.

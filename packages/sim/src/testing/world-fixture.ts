@@ -19,6 +19,7 @@ import { effectsModule } from '../modules/effects';
 import { gmModule } from '../modules/gm';
 import { locomotionModule } from '../modules/locomotion';
 import { movementModule } from '../modules/movement';
+import { partyModule } from '../modules/party';
 import { findPlayerEntity, PRESENCE_COMMANDS, presenceModule } from '../modules/presence';
 import { progressionModule } from '../modules/progression';
 import { restModule } from '../modules/rest';
@@ -71,6 +72,7 @@ export const WORLD_TEST_MODULES: readonly GameModule[] = [
   spawnModule,
   effectsModule,
   progressionModule,
+  partyModule, // D1: progression asks it
   branchesModule,
   skillsModule,
   hazardsModule,

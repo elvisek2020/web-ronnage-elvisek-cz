@@ -4,6 +4,7 @@ import { answersFeature } from './answers/feature';
 import { barFeature } from './bar/feature';
 import { bucklesFeature } from './buckles/feature';
 import { chestFeature } from './chest/feature';
+import { companionsFeature } from './companions/feature';
 import { encountersFeature } from './encounters/feature';
 import { eventsFeature } from './events/feature';
 import { fightsFeature } from './fights/feature';
@@ -11,6 +12,7 @@ import { hazardsFeature } from './hazards/feature';
 import { inventoryFeature } from './inventory/feature';
 import { lampsFeature } from './lamps/feature';
 import { npcFeature } from './npc/feature';
+import { partyFeature } from './party/feature';
 import { questsFeature } from './quests/feature';
 import { tideFeature } from './tide/feature';
 import { walkersFeature } from './walkers/feature';
@@ -22,6 +24,7 @@ export const SERVER_FEATURES: readonly ServerFeature[] = [
   barFeature,
   bucklesFeature,
   chestFeature,
+  companionsFeature,
   encountersFeature,
   eventsFeature,
   fightsFeature,
@@ -29,6 +32,7 @@ export const SERVER_FEATURES: readonly ServerFeature[] = [
   inventoryFeature,
   lampsFeature,
   npcFeature,
+  partyFeature,
   questsFeature,
   tideFeature,
   walkersFeature,
