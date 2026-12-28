@@ -4,7 +4,7 @@
  * password never appear in messages.
  *
  * 1. A guest: the header against foreign pages, his one character with a given name, no e-mail in the account.
- * 2. What needs an account is refused.
+ * 2. What needs an account is refused; the hall of fame he may read.
  * 3. He plays: the world lets him in, the chat does not take his words.
  * 4. He opens the page again, twice with the same key (it does not rotate): the same character with the same things.
  * 5. He asks for an account: an address that is taken is refused and changes nothing, his own gets a link.
@@ -20,6 +20,7 @@ import {
   characterNamePath,
   GuestAccountResponseSchema,
   GuestResponseSchema,
+  HallOfFameResponseSchema,
   MeResponseSchema,
   MetaResponseSchema,
   NameCharacterResponseSchema,
@@ -107,7 +108,10 @@ export async function runGuest(options: E2eOptions): Promise<void> {
       expectError(await http.post(route, { bearer, json }), 403, 'guest_not_allowed');
     }
     const hall = `${API_ROUTES.hallOfFame}?character=${id}`;
-    expectError(await http.get(hall, { bearer }), 403, 'guest_not_allowed');
+    // He reads the names of the others, without an e-mail; his own is never among them.
+    const fame = expectOk(await http.get(hall, { bearer }), 200, HallOfFameResponseSchema);
+    check(fame.own === null, 'the hall of fame has a place for a guest');
+    check(!JSON.stringify(fame.boards).includes(name), 'a guest stands in the hall of fame');
 
     log('3. he plays, silently');
     let zone = await enter('guest', bearer, id);

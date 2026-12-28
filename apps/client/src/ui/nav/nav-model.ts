@@ -119,7 +119,9 @@ export class NavModel {
   }
 
   private updateRegions(): boolean {
-    const next = this.regions ? knownRegions(this.regions, this.discovered) : new Set<number>();
+    const next = this.regions
+      ? knownRegions(this.regions, this.discovered, this.fogGrid)
+      : new Set<number>();
     if (next.size === this.known.size && [...next].every((id) => this.known.has(id))) return false;
     this.known = next;
     this.regionsVersion++;
@@ -171,16 +173,26 @@ export class NavModel {
     this.tracker.reset();
   }
 
-  /** One nav tick: area tracking, fog reveal, throttled fog save. */
-  tick(pose: { x: number; z: number } | null, nowMs: number): AreaUpdate<WorldGuideArea> {
-    if (!this.zoneInfo || !pose) return { current: this.tracker.area, entered: null };
+  /**
+   * One nav tick: area tracking, fog reveal, throttled fog save. `regionFound` = these steps uncovered a whole region (the
+   * character came to a stone everybody knows, `knownRegions`).
+   */
+  tick(
+    pose: { x: number; z: number } | null,
+    nowMs: number,
+  ): AreaUpdate<WorldGuideArea> & { regionFound: boolean } {
+    if (!this.zoneInfo || !pose) {
+      return { current: this.tracker.area, entered: null, regionFound: false };
+    }
+    let regionFound = false;
     const update = this.tracker.update(pose.x, pose.z, nowMs);
     if (this.fogGrid && revealAround(this.fogGrid, pose.x, pose.z, FOG_REVEAL_RADIUS_M) > 0) {
       this.fogDirty = true;
       this.fogVersion++;
+      regionFound = this.updateRegions();
     }
     if (this.fogDirty && nowMs - this.lastFogSave >= FOG_SAVE_INTERVAL_MS) this.saveFog(nowMs);
-    return update;
+    return { ...update, regionFound };
   }
 
   /** Writes the fog now when it changed (leaving the world, zone change). */

@@ -57,9 +57,9 @@ zmizí **potichu**, bez `aoi.left`: server smaže její stav, a tím ji odstran�
 
 ## Systémy
 
-| Systém       | Fáze          | Pořadí | Co dělá                                                                                                    |
-| ------------ | ------------- | ------ | ---------------------------------------------------------------------------------------------------------- |
-| `aoi.update` | `post_update` | 0      | Po pohybu přidělí buňky, postaví index buňka → entity a každému pozorovateli přepočítá viditelnou množinu. |
+| Systém       | Fáze          | Pořadí | Co dělá                                                                                                 |
+| ------------ | ------------- | ------ | ------------------------------------------------------------------------------------------------------- |
+| `aoi.update` | `post_update` | 0      | Po pohybu přidělí buňky a přepočítá viditelnou množinu každému pozorovateli, u kterého se něco změnilo. |
 
 R2.4: soukromé entity (`presence.private`) do společného indexu nepatří. Projdou se zvlášť a uvidí je jen ten, komu patří (stejná odpověď jako `mayMeet`, ale pro všechny naráz: `hiddenByCharacter`), takže ostatní dvojice
 nikdo na nic neptá.
@@ -71,13 +71,26 @@ Postup `aoi.update`:
    mimo současnou buňku rozšířenou o `hysteresis_m` na každou stranu
    (`x < cx·size − h || x ≥ (cx + 1)·size + h`, totéž pro z). Entita s nekonečnou pozicí, která
    ještě buňku nemá, se nesleduje.
-2. Index buňka → entity (vzestupně).
+2. Index buňka → entity (vzestupně) zůstává mezi ticky, mění se jen u toho, kdo změnil buňku (viz „Paměť mezi ticky“).
 3. Pro každého pozorovatele s `AoiCell` (vzestupně): nová množina = všechny entity v buňkách
    s `|Δcx| ≤ r` a `|Δcz| ≤ r`, vzestupně (včetně sebe). Rozdíl proti uložené množině → `aoi.left`,
    pak `aoi.entered`; nová množina se uloží (nový objekt). Beze změny se nic nezapisuje.
 
 Viditelnost je symetrická (všichni mají stejnou velikost buňky a poloměr). Složitost
-O(pozorovatelé × entity v 9 buňkách).
+O(entity + pozorovatelé × 9 buněk), entity v devíti buňkách projde jen pozorovatel, kolem kterého se něco změnilo.
+
+### Paměť mezi ticky (`memory.ts`)
+
+Skoro všichni stojí nebo jdou uvnitř své buňky. Modul si proto pro každý svět pamatuje, co viděl naposledy, a co se nezměnilo, znovu nepočítá.
+Výsledek ani pořadí událostí na tom nezávisí, `memory.test.ts` ho v náhodném životě zóny porovnává s výpočtem od nuly.
+
+- U každé entity objekt `Position`, který viděl naposledy. Tentýž objekt = nepohnula se. **Pozici proto nikdy neměň uvnitř objektu**, vždy `world.add` s novým.
+- U každé buňky číslo posledního updatu, ve kterém se změnil její seznam. Pozorovatel se přeskočí, když má tutéž buňku, týž `AoiObserver` a žádná z devíti buněk se od jeho posledního pohledu nezměnila.
+- Komu patří něco soukromého, toho se zkratka netýká a počítá se celý: soukromé věci v seznamech buněk nejsou a jejich pohyb v nich není vidět. Ostatních se cizí souboje nedotknou.
+- Kdo přibyl, zmizel nebo dostal či ztratil `presence.private`, se pozná podle toho, že `world.query` vrátil jiný seznam.
+- **Do paměti píše jen `aoi.update`.** `aoiStats` z ní jen čte, a když od posledního updatu někdo zmizel, buňky spočítá od nuly. Smí se na něj proto zeptat kdokoli a kdykoli, i posluchač `aoi.left` uprostřed updatu.
+
+Pravidlo pro všechny systémy a naměřená čísla: [ADR 0101](../adr/0101-the-same-object-means-no-change.md). Na počítači Mac s 300 chodci klesl `aoi.update` z 0,51 na 0,15 ms.
 
 ## Data a balanc
 
@@ -109,4 +122,5 @@ O(pozorovatelé × entity v 9 buňkách).
   před `entered`, vzestupně), zničená entita zmizí potichu, spawn i despawn v jednom ticku,
   entita bez pozorovatele (budoucí mob) a ztráta `Position`, `radius_cells` z balancu, `aoiStats`,
   determinismus.
+- `memory.test.ts`: 4 náhodné životy zóny po 400 ticích (pohyb, skoky, zánik, ztráta pozice, soukromé entity i jejich změna) proti výpočtu od nuly: buňky, viditelné množiny, události i jejich pořadí, `aoiStats`; dotaz uprostřed updatu nic nezmění pozorovatelům, kteří teprve přijdou na řadu.
 - Invarianty v `tools/sim-runner` (scénář `walkers`): `aoi_self_visible`, `aoi_symmetric`.

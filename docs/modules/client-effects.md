@@ -71,6 +71,8 @@ přesně po dobu sesílání. Metry platí pro člověka, větší tělo má efe
 | poražený utekl (R2.2) | změna `dead`, `Body.smoke` | `smoke_out` tam, kam doběhl, místo `mob_death` |
 | tvor dosesílal bez plochy (R2.2) | funkce `fights`, když to nikdo nepřerušil | `land` u něj (zvon, dech kouře) |
 
+- **Cizí účinky** server říká jen o vybraném cíli. Funkce `effects` proto znamení bývalého cíle zhasne hned, jak hráč vybere někoho jiného nebo nikoho,
+  a opožděný seznam bývalého cíle zahodí: konec jeho účinku by už nikdo neřekl.
 - **Štít (R2.1)** server neposílá mezi účinky. Funkce `effects` ho k vlastním účinkům přidá sama (`FIGHTS.shield()`), takže má `gain` a `aura` jako
   každé jiné posílení. Rána, kterou vzal celou, se kreslí jako minutá: tělo se nerozsvítí, svítí jen štít.
 - **Jeden rozmach, víc zasažených** (Rozmach): `release` hraje jednou, směrem do středu všech, které zasáhl.
@@ -93,6 +95,7 @@ přesně po dobu sesílání. Metry platí pro člověka, větší tělo má efe
 - Za hry nic nevzniká ani nezaniká: místa se při plné zásobě berou tomu, co končí nejdřív. Do karty jde jen změněný kus paměti.
 - Shadery se přeloží za načítací obrazovkou (`RenderView.compile` projde i skryté meshe), počet světel se nemění, takže
   v boji se nic nepřekládá (změřeno). Totéž platí pro značky kořisti: `LootFigures` drží jeden neviditelný pár na zahřátí.
+- Šum shaderů (`fxHash` v `fx/shared.ts`) se po 289 buňkách opakuje. Čas po něm běží celé hodiny a bez opakování by 32 bitů na zlomek nestačilo: plameny by ztuhly.
 - Skutečná světla nejvýš dvě naráz a jen tam, kde má kvalita lampy (`nightLightPool`); nahradí nejvzdálenější lampy.
 - Skrytá karta: zprávy chodí dál, efekty se jen přepisují a po návratu jsou dávno u konce.
 

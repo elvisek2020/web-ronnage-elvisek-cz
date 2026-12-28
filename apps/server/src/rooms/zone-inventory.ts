@@ -631,12 +631,8 @@ export class ZoneInventory {
       const { characterId } = mutation;
       this.retryReload(entity);
       this.resyncCurrent(entity, characterId, this.committedRevisions.get(characterId));
-    } else if (
-      reason === 'conflict' ||
-      (reason === 'db_error' &&
-        (mutation.quest || mutation.answer !== undefined || mutation.buckle))
-    ) {
-      // M6.1 (ADR 0051): a hand-in without an answer may be in the DB: read the bag with the log. R3: so may a burned candle, V3: or a step of a buckle.
+    } else if (reason === 'conflict' || (reason === 'db_error' && !mutation.chest)) {
+      // A transaction without an answer may be in the DB (M6.1, ADR 0051). Of a chest, features/chest reads both in its own order.
       this.reload(entity, mutation.characterId);
     } else {
       this.retryReload(entity);
@@ -672,6 +668,8 @@ export class ZoneInventory {
       }
       if (!snapshot) {
         this.reloading.delete(characterId);
+        // Again with the next autosave, or once a later change of the bag ended.
+        this.reloadAfterMutation.set(entity, characterId);
         return;
       }
       const command: Command<ReloadPayload> = {
@@ -706,6 +704,12 @@ export class ZoneInventory {
     } else if (reason !== null) {
       this.deps.log.info({ ...pending, reason }, 'inventory reload refused');
     }
+  }
+
+  /** Bags that could not be read. One with a change under way is read when that ends. */
+  autosave(): void {
+    for (const entity of [...this.reloadAfterMutation.keys()])
+      if (!this.deps.sim.world.has(entity, PendingMutation)) this.retryReload(entity);
   }
 
   private retryReload(entity: EntityId): void {

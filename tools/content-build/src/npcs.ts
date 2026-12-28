@@ -23,6 +23,7 @@ import {
   type Zone,
   type ZoneMap,
 } from '@ronnage/content-schema';
+import { fitsBody } from '@ronnage/shared';
 import type { ContentIssue } from './issues';
 import { issueAt, type Loaded } from './loaded';
 import { checkNpcPlaces } from './maps/npc-places';
@@ -123,8 +124,12 @@ function checkLook(
       const options = Object.hasOwn(appearance.options, slot) ? appearance.options[slot] : [];
       if (!appearance.slots.some((entry) => entry.id === slot)) {
         report(path, `unknown appearance slot "${slot}"`);
-      } else if (!options?.some((entry) => entry.id === option)) {
-        report(path, `unknown option "${option}" of slot "${slot}"`);
+        continue;
+      }
+      const found = options?.find((entry) => entry.id === option);
+      if (!found) report(path, `unknown option "${option}" of slot "${slot}"`);
+      else if (!fitsBody(found, look.appearance.body)) {
+        report(path, `"${option}" does not go with the body "${look.appearance.body}"`);
       }
     }
   }

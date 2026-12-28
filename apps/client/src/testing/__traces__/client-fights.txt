@@ -307,6 +307,8 @@
   = windows: -; target: 21
 > 200 ms pass
   http PUT /api/settings tracking
+  send attack {"entityId":21,"seq":2}
+  world.expectPath(2)
   hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.cast.interrupted ui.buffs.remaining_s(2)
   = windows: -; target: 21
 > look at the target

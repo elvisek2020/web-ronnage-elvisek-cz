@@ -2032,6 +2032,14 @@ describe('client trace (M4.20)', () => {
     await play.act('the connection is over', () => play.room.close());
     await play.wait(1000);
 
+    play = await world(trace, 'the token cannot be renewed for a moment: nobody is signed out');
+    play.api.once.set('POST /api/auth/refresh', [{ status: 503 }]);
+    play.server.refusals.push(4004);
+    await play.act('the connection is over', () => play.room.close());
+    await play.wait(1500);
+    await play.wait(2000, 'the server is there again');
+    await play.arrive();
+
     play = await world(trace, 'the session is lost in the world: seen when the character leaves');
     const gone = { error: { code: 'unauthorized', i18nKey: 'error.unauthorized' } };
     play.api.once.set('GET /api/hall-of-fame', [{ status: 401, body: gone }]);
@@ -2098,6 +2106,22 @@ describe('client trace (M4.20)', () => {
     });
     await play.button('.maintenance-screen__actions .button:not(.button--primary)');
     await play.wait(16_000, 'nobody waits for it any more');
+
+    play = await world(trace, 'the maintenance is cancelled while the connection is down');
+    await play.say('server_notice', {
+      kind: 'scheduled',
+      i18nKey: 'notice.maintenance.scheduled',
+      params: { minutes: 1 },
+      shutdownAt: NOON.getTime() + 61_000,
+      remainingMs: 59_000,
+      reason: 'update',
+    });
+    await play.look('the banner', '.maintenance-banner');
+    await play.act('the connection is over', () => play.room.close());
+    await play.look('the banner still counts', '.maintenance-banner');
+    await play.wait(1000, 'a new room, and it says nothing');
+    await play.arrive();
+    await play.look('no banner', '.maintenance-banner');
 
     play = await world(trace, 'the tab is hidden, the page is left and found again');
     await play.act('hidden', () => play.page.setHidden(true));
@@ -4232,6 +4256,17 @@ describe('client trace (M4.20)', () => {
     await play.button('[data-testid="lobby-register"]');
     await play.look('the choice', '.entry');
 
+    play = await guest('his key ended while he played: he may start again');
+    await play.quietly(async () => {
+      await play.button('[data-testid="lobby-enter"]');
+      await play.arrive();
+    });
+    play.api.once.set('POST /api/auth/refresh', [GONE]);
+    play.server.refusals.push(4004);
+    await play.act('the connection is over', () => play.room.close());
+    await play.wait(1500);
+    await play.look('the choice', '.entry');
+
     play = await guest('another tab signed in as somebody else');
     play.api.once.set('GET /api/auth/me', [no(401, 'unauthorized')]);
     play.api.answers['POST /api/auth/refresh'] = {
@@ -4245,6 +4280,22 @@ describe('client trace (M4.20)', () => {
     await play.quietly(async () => {
       await play.button('[data-testid="lobby-enter"]');
       await play.arrive();
+    });
+    await play.sayAll('error 4008', (room) =>
+      room.emit('error', { code: 4008, i18nKey: 'error.banned' }),
+    );
+
+    play = await guest('banned after his key was gone: still no form');
+    await play.quietly(async () => {
+      await play.button('[data-testid="lobby-enter"]');
+      await play.arrive();
+      const short = { ...SESSION, account: GUEST, expiresInS: 70 };
+      play.api.once.set('POST /api/auth/refresh', [{ status: 200, body: short }, GONE]);
+      play.server.refusals.push(4004);
+      play.room.close();
+      await play.wait(1500);
+      await play.arrive();
+      await play.wait(36_000);
     });
     await play.sayAll('error 4008', (room) =>
       room.emit('error', { code: 4008, i18nKey: 'error.banned' }),

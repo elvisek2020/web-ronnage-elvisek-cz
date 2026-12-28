@@ -57,8 +57,8 @@ npc_text:
 quest:
   anchor_moved:
     name: Kotva se pohnula
-    summary: Kotva na náměstí se v noci otočila. Ctirad chce vědět proč.
-    offer: Nikomu to neříkej. Kotva se v noci otočila. O dva prsty, ale otočila. Ukazuje na západ, přesně na Slaniska. Dojdi do Solniček, probuď tamní kámen a prohlédni značky, které na pánvích zůstaly po moři.
+    summary: Kotva na náměstí se jedné noci otočila. Ctirad chce vědět proč.
+    offer: Nikomu to neříkej. Kotva se jedné noci otočila. O dva prsty, ale otočila. Ukázala na západ, přesně na Slaniska. Dojdi do Solniček, probuď tamní kámen a prohlédni značky, které na pánvích zůstaly po moři.
     progress: Do Solniček vede cesta od Solné brány. Solné pánve leží na západ od osady, choď po hrázích.
     complete: Tři značky a všechny míří na moře? Takže moře před námi neutíká. Něco si ho volá. Tohle si nechám pro sebe a tobě dám odměnu.
     obj:

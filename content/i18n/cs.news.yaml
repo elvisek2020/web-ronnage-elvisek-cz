@@ -8,6 +8,16 @@ ui.news:
   close: Zavřít
   version: verze {version}
 news:
+  v20261228_1200:
+    title: Velký úklid chyb
+    l1: Silný tvor už se nevyléčí, když mu odejdeš z dosahu kouzla nebo když ze skupiny padnou dva naráz. Bojuje dál s tím, kdo zůstal.
+    l2: Kompas a sledovaný úkol vedou u Kašpara a dalších šesti úkolů na místo, o kterém mluví text.
+    l3: Kdo začne boj dovedností, útočí potom dál sám a nemusí znovu volit útok. Zastaví ho jako vždy vlastní krok nebo sednutí.
+    l4: Krátký výpadek spojení už tě neodhlásí a úvodní stránka na iPadu při prvním doteku neposkočí.
+    l5: Kdo hraje bez přihlášení, si u totemu přečte síň slávy. Zapisují se do ní dál jen hráči s účtem.
+    l6: Server počítá svět zhruba dvakrát rychleji, takže se hra méně zasekne, i když se někde sejde hodně lidí.
+    l7: Při tvorbě postavy si teď vybíráš muže, nebo ženu, a vousy má jen muž. Kdo měl ženskou postavu s plnovousem, má ji bez něj.
+    l8: Na mapě nové postavy je odkryté jen okolí Lipovce. Kraj kolem Kotvína se namaluje, až tam dojdeš nebo docestuješ.
   v20261228_0800:
     title: Hra bez přihlášení
     l1: Po stisku Hrát si můžeš vybrat Hrát jako host. Stačí povolání a jsi ve světě, bez e-mailu a hesla.
@@ -19,7 +29,7 @@ news:
     title: Tvorové mají hlas
     l1: Tvorové se ozvou, když si tě všimnou, dostanou ránu nebo padnou, a v klidu občas i jen tak. Hlasitost má Nastavení u zvuku.
     l2: Druhé a třetí tlačítko odpovědi tě teď naučí Alžběta v Lipovci, v nové záložce Odpověď. Co už umíš, ti zůstane.
-    l3: Kdo na Dvorku jen rozsvítí lampy a drží se stranou, dostane po výhře nad Pánem domácím také svůj díl zkušeností.
+    l3: Kdo na Dvorku jen rozsvítí lampy a drží se stranou, dostane po výhře nad Panem domácím také svůj díl zkušeností.
     l4: Krabi u lamp na Dvorku už neotravují a pěna u břehů a mol se kreslí hladce.
     l5: Kdo si přes e-mail nastaví nové heslo, tomu se účet odhlásí všude, i z rozehrané hry.
   v20261227_1430:

@@ -250,6 +250,28 @@ function repositoryContract(label: string, setup: () => Repositories) {
         expect(await repos.sessions.findByHash(rows.live)).not.toBeNull();
         expect(await repos.sessions.findByHash(rows.otherExpired)).not.toBeNull();
       });
+
+      it('deleteStale removes what expired before the date, of everybody, rotated or not', async () => {
+        const [first, second] = [await newAccount(), await newAccount()];
+        const before = new Date('2020-01-02T00:00:00Z');
+        const at = (hours: number) => new Date(before.getTime() + hours * hour);
+        const insert = async (accountId: string, expiresAt: Date) => {
+          const tokenHash = `hash-${randomUUID()}`;
+          const familyId = randomUUID();
+          const row = { tokenHash, accountId, familyId, expiresAt, credentialsEpoch: 0 };
+          await repos.sessions.insert(row);
+          return tokenHash;
+        };
+        const rotated = await insert(first.id, at(-2));
+        const successor = { tokenHash: `hash-${randomUUID()}`, expiresAt: at(24) };
+        await repos.sessions.rotate(rotated, successor, at(-3));
+        const old = await insert(second.id, at(-1));
+        const last = await insert(second.id, at(0));
+        expect(await repos.sessions.deleteStale(before)).toBe(2);
+        for (const gone of [rotated, old]) expect(await repos.sessions.findByHash(gone)).toBeNull();
+        for (const kept of [successor.tokenHash, last])
+          expect(await repos.sessions.findByHash(kept)).not.toBeNull();
+      });
     });
 
     describe('characters', () => {

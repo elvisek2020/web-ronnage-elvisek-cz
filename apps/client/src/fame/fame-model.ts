@@ -32,6 +32,8 @@ export function famePage(
   answer: HallOfFameResponse,
   board: HallOfFameBoard,
   t: Translate,
+  /** G1: a guest reads the names, but only a player with an account is written down. */
+  guest = false,
 ): FamePage {
   const { own, total } = answer;
   const mine = own?.[board] ?? null;
@@ -60,7 +62,8 @@ export function famePage(
   const below = mine && !lines.some((entry) => entry.own) ? line(mine, true) : null;
 
   let note: string;
-  if (!own) note = t('ui.fame.own_none');
+  if (guest) note = t('ui.guest.fame');
+  else if (!own) note = t('ui.fame.own_none');
   else if (!mine) note = t(board === 'level' ? 'ui.fame.own_none' : `ui.fame.own_none_${board}`);
   else if (total === 1) note = t('ui.fame.alone');
   else note = t('ui.fame.own_rank', { rank: mine.rank, total });

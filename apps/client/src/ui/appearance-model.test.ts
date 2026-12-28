@@ -225,3 +225,59 @@ describe('picker layout (M4.14)', () => {
     expect([1, 2, 3, 5].map(chipColumns)).toEqual([2, 2, 3, 3]);
   });
 });
+
+describe('the beard belongs to one of the bodies', () => {
+  const beard: AppearanceSlotRow['id'] = 'beard';
+  const meta: typeof META = {
+    classes: META.classes.map((one) => ({
+      ...one,
+      appearanceDefaults: {
+        ...one.appearanceDefaults,
+        beard: one.id === WARDEN ? 'full' : 'none',
+      },
+    })),
+    appearance: {
+      slots: [
+        ...META.appearance.slots,
+        {
+          id: beard,
+          kind: 'part',
+          nameKey: 'ui.appearance.slot.beard',
+          options: [
+            { id: 'none', nameKey: 'appearance.beard.none' },
+            { id: 'full', nameKey: 'appearance.beard.full', bodies: ['sturdy'] },
+          ],
+        },
+      ],
+    },
+  };
+  const man = defaultSelection(meta, WARDEN);
+  const rowIds = (selection: Record<string, string>) =>
+    appearanceRows(meta, WARDEN, selection).map(({ id }) => id);
+
+  it('a woman gets no beard and no row for it, a man has both choices', () => {
+    expect(man.beard).toBe('full');
+    expect(rowIds(man)).toContain(beard);
+    const woman = selectOption(meta, WARDEN, man, 'body', 'slender');
+    expect(woman).toEqual({ ...man, body: 'slender', beard: 'none' });
+    expect(rowIds(woman)).not.toContain(beard);
+    expect(selectOption(meta, WARDEN, woman, beard, 'full')).toEqual(woman);
+    expect(appearanceRows(meta, WARDEN, woman)[0]?.options.map(({ id }) => id)).toEqual([
+      'sturdy',
+      'slender',
+    ]);
+  });
+
+  it('chance never draws one either', () => {
+    // The first roll is the body, the last one the beard.
+    const roll = (body: number) => {
+      let n = 0;
+      return () => (n++ === 0 ? body : 0.99);
+    };
+    expect(randomSelection(meta, WARDEN, roll(0.99))).toMatchObject({
+      body: 'slender',
+      beard: 'none',
+    });
+    expect(randomSelection(meta, WARDEN, roll(0))).toMatchObject({ body: 'sturdy', beard: 'full' });
+  });
+});

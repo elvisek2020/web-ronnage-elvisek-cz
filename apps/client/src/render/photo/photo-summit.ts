@@ -3,7 +3,9 @@
  * server. Everything is drawn by the layers of the game; only what the server would say is pretended here.
  */
 import type { MobSnapshot } from '../../net';
+import type { EncounterGuide } from '@ronnage/content-schema';
 import { bakedEncounterGuide } from '../../encounters/encounter-guide';
+import { fightKindOf } from '../../encounters/fight-kind';
 import { GroundMarks } from '../../fights/ground-marks';
 import type { Translate } from '../../i18n/translator';
 import { portalsNow, type PortalLook } from '../../portals/portal-look';
@@ -45,6 +47,13 @@ export interface PhotoSummitStage {
   update(frame: LayerFrame): void;
 }
 
+/** The fight at the fire bowl: a zone has other fights too, and their order in the guide says nothing. */
+export const summitFight = (
+  guide: readonly EncounterGuide[],
+  zoneId: string,
+): EncounterGuide | undefined =>
+  guide.find((one) => one.zone === zoneId && fightKindOf(one) === 'fire');
+
 /** Null = the address asks for nothing of it. */
 export function photoSummit(
   summit: PhotoSummit,
@@ -54,7 +63,7 @@ export function photoSummit(
   t: Translate,
 ): PhotoSummitStage | null {
   const guide = bakedEncounterGuide();
-  const own = guide.find(({ zone }) => zone === zoneId);
+  const own = summitFight(guide, zoneId);
   const portals = zoneGuideOf(bakedWorldGuide(), zoneId).portals ?? [];
   const { arena, bowl, guardian, heat, mark, portal, share, shimmer } = summit;
   const layers: WorldLayer[] = [];

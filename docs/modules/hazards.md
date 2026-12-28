@@ -58,6 +58,7 @@ nenechal zabíjení na ní. Modul neřeší cesty (cenu takové země zná `move
 
 `hazards.burn`, fáze `update`, `order` 30: po pohybu, bojích a účincích ticku, před kanály `travel.channel` (50) a `quests.use` (51), které
 popálení přeruší. Kdo stojí na neškodné zemi a nehýbe se, nestojí skoro nic (žádný zápis).
+Komu v tomto ticku nehoří žádná plocha a celý jeho krok leží mimo obdélník, ve kterém má mapa hořící zemi (`HazardGrid.bounds` a buňka navíc), toho se na body cesty vůbec neptá; stopa, úkryt i události se vedou stejně.
 
 `hazards.crusts` (V1), `update` 31, hned po něm: kůry, kterým došel čas, zmizí a ta pod nohama toho, kdo stojí v žáru, začne tát. Až po popálení, proto se mezi dvěma kůrami, které se dotýkají, nikdo nespálí. Bez kůr se hned vrátí.
 

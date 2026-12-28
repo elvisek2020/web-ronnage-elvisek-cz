@@ -3,10 +3,13 @@
  * sim-runner and later AI (M3).
  */
 import { GRID_PATH_SLACK } from '@ronnage/content-schema';
-import { cellCenter, type GridCell, type NavGrid, type Point2 } from '../spatial';
+import type { GridCell, NavGrid, Point2 } from '../spatial';
+import { CostHeap } from './open-heap';
 
 /** Integer step costs (octile distance, deterministic): orthogonal and diagonal moves. */
 export const STEP_COST = { straight: 1000, diagonal: 1414 } as const;
+/** The same two for the loop of the search, where a property read each time shows. */
+const { straight: STRAIGHT, diagonal: DIAGONAL } = STEP_COST;
 
 export interface PathSearchLimits {
   /** Node expansions before giving up (`limit`). */
@@ -25,7 +28,7 @@ export interface PathSearchLimits {
 export interface AvoidedGround {
   /** `HazardGrid.cells`: 0 = ordinary ground, else the code of a hazard; same index as `NavGrid.blocked`. */
   readonly cells: Uint8Array;
-  /** By code: added in STEP_COST units for every such cell entered; 0 = the walker does not mind it. `extra[0]` is 0. */
+  /** By code: added in whole STEP_COST units for every such cell entered; 0 = the walker does not mind it. `extra[0]` is 0. */
   readonly extra: readonly number[];
 }
 
@@ -49,47 +52,45 @@ export const WINDOW_REQUIRED_CELLS = 1_000_000;
 /**
  * Search scratch, shared by all grids and reused across searches (M6.2 §7.1, windowed A*): the
  * arrays are indexed by the LOCAL row-major index of the search window and grow to the largest
- * window seen (with the M6.2 limits about 883^2 cells = 15.6 MB, instead of 20 B per cell of the
- * whole grid). `stamp[i] === generation` marks a cell touched by the current search, so stale
- * values of earlier searches are never read: results do not depend on previous calls. One shared
- * instance is safe because a search runs synchronously to completion.
+ * window seen (with the M6.2 limits about 883^2 cells = 12.5 MB, instead of 16 B per cell of the
+ * whole grid). `state[i]` is `2 * generation` for a cell the current search opened and one more
+ * once it closed it, so stale values of earlier searches are never read: results do not depend on
+ * previous calls. One array for both, because every look at a neighbour would else miss the
+ * processor's cache twice. One shared instance is safe because a search runs synchronously to
+ * completion.
  */
 interface Scratch {
   generation: number;
   capacity: number;
-  stamp: Uint32Array;
-  closed: Uint32Array;
+  state: Uint32Array;
   g: Float64Array;
   parent: Int32Array;
-  readonly open: OpenHeap;
+  readonly open: CostHeap;
 }
 
-/** Created on first use (the heap class is declared below). */
+/** Created on first use. */
 let scratch: Scratch | null = null;
 
 function scratchFor(cells: number): Scratch {
   scratch ??= {
     generation: 0,
     capacity: 0,
-    stamp: new Uint32Array(0),
-    closed: new Uint32Array(0),
+    state: new Uint32Array(0),
     g: new Float64Array(0),
     parent: new Int32Array(0),
-    open: new OpenHeap(),
+    open: new CostHeap(),
   };
   const s = scratch;
   if (s.capacity < cells) {
     // Grow to the exact need (the largest window seen); fresh arrays are all-zero.
     s.capacity = cells;
-    s.stamp = new Uint32Array(cells);
-    s.closed = new Uint32Array(cells);
+    s.state = new Uint32Array(cells);
     s.g = new Float64Array(cells);
     s.parent = new Int32Array(cells);
     s.generation = 0;
   }
-  if (s.generation >= 0xffff_fffe) {
-    s.stamp.fill(0);
-    s.closed.fill(0);
+  if (s.generation >= 0x7fff_fffe) {
+    s.state.fill(0);
     s.generation = 0;
   }
   s.generation += 1;
@@ -126,117 +127,6 @@ export function searchWindow(grid: NavGrid, start: GridCell, maxCost: number): S
     r1: Math.min(grid.rows - 1, start.row + r),
   };
 }
-
-/**
- * @internal Binary min-heap of open nodes ordered by (f, h, cell index), kept in growable typed
- * arrays that are reused per grid. Lazy deletion: a node may be pushed again with a better f; stale
- * entries are skipped when popped (closed check). M4.15: also the open list of `findRoute`.
- */
-export class OpenHeap {
-  private f = new Float64Array(1024);
-  private h = new Float64Array(1024);
-  private index = new Int32Array(1024);
-  size = 0;
-
-  clear(): void {
-    this.size = 0;
-  }
-
-  push(f: number, h: number, index: number): void {
-    if (this.size === this.index.length) this.grow();
-    let i = this.size;
-    this.size += 1;
-    // Sift up: move parents that order after the new entry down into the hole.
-    while (i > 0) {
-      const parent = (i - 1) >> 1;
-      if (!this.entryBefore(f, h, index, parent)) break;
-      this.move(parent, i);
-      i = parent;
-    }
-    this.set(i, f, h, index);
-  }
-
-  /** Cell index of the smallest entry (caller checks `size > 0`). */
-  pop(): number {
-    const top = this.index[0] as number;
-    this.size -= 1;
-    const n = this.size;
-    if (n === 0) return top;
-    // Sift the last entry down from the root: move smaller children up into the hole.
-    const f = this.f[n] as number;
-    const h = this.h[n] as number;
-    const index = this.index[n] as number;
-    let i = 0;
-    for (;;) {
-      const l = 2 * i + 1;
-      if (l >= n) break;
-      const r = l + 1;
-      const child = r < n && this.slotBefore(r, l) ? r : l;
-      if (!this.slotBeforeEntry(child, f, h, index)) break;
-      this.move(child, i);
-      i = child;
-    }
-    this.set(i, f, h, index);
-    return top;
-  }
-
-  /** Entry (f, h, index) orders before slot `b`. */
-  private entryBefore(f: number, h: number, index: number, b: number): boolean {
-    const fb = this.f[b] as number;
-    if (f !== fb) return f < fb;
-    const hb = this.h[b] as number;
-    if (h !== hb) return h < hb;
-    return index < (this.index[b] as number);
-  }
-
-  /** Slot `a` orders before entry (f, h, index). */
-  private slotBeforeEntry(a: number, f: number, h: number, index: number): boolean {
-    const fa = this.f[a] as number;
-    if (fa !== f) return fa < f;
-    const ha = this.h[a] as number;
-    if (ha !== h) return ha < h;
-    return (this.index[a] as number) < index;
-  }
-
-  private slotBefore(a: number, b: number): boolean {
-    return this.entryBefore(this.f[a] as number, this.h[a] as number, this.index[a] as number, b);
-  }
-
-  private set(i: number, f: number, h: number, index: number): void {
-    this.f[i] = f;
-    this.h[i] = h;
-    this.index[i] = index;
-  }
-
-  private move(from: number, to: number): void {
-    this.set(to, this.f[from] as number, this.h[from] as number, this.index[from] as number);
-  }
-
-  private grow(): void {
-    const capacity = this.index.length * 2;
-    const f = new Float64Array(capacity);
-    const h = new Float64Array(capacity);
-    const index = new Int32Array(capacity);
-    f.set(this.f);
-    h.set(this.h);
-    index.set(this.index);
-    this.f = f;
-    this.h = h;
-    this.index = index;
-  }
-}
-
-/** 8 neighbours: [dCol, dRow]; diagonals last (order only affects which equal-g parent wins). */
-const NEIGHBOURS: readonly (readonly [number, number])[] = [
-  [1, 0],
-  [-1, 0],
-  [0, 1],
-  [0, -1],
-  [1, 1],
-  [-1, 1],
-  [1, -1],
-  [-1, -1],
-];
 
 const inGrid = (grid: NavGrid, cell: GridCell): boolean =>
   Number.isInteger(cell.col) &&
@@ -298,6 +188,13 @@ export function findPathFullGrid(
   return search(grid, start, goal, limits, false);
 }
 
+/** Cost of the shortest way over open ground across so many columns and rows. */
+function octile(dCol: number, dRow: number): number {
+  const dc = dCol < 0 ? -dCol : dCol;
+  const dr = dRow < 0 ? -dRow : dRow;
+  return dc < dr ? STRAIGHT * (dr - dc) + DIAGONAL * dc : STRAIGHT * (dc - dr) + DIAGONAL * dr;
+}
+
 function search(
   grid: NavGrid,
   start: GridCell,
@@ -320,15 +217,11 @@ function search(
 
   const goalCol = goal.col;
   const goalRow = goal.row;
-  const heuristic = (col: number, row: number): number => {
-    const dc = Math.abs(col - goalCol);
-    const dr = Math.abs(row - goalRow);
-    const dmin = dc < dr ? dc : dr;
-    const dmax = dc < dr ? dr : dc;
-    return STEP_COST.straight * (dmax - dmin) + STEP_COST.diagonal * dmin;
-  };
-
-  const h0 = heuristic(start.col, start.row);
+  const h0 = octile(start.col - goalCol, start.row - goalRow);
+  // What `CostHeap` can order: no h here is above the smaller of the two. A walk ends at 200 m, 440 000 units.
+  if (Math.min(maxCost, octile(cols, rows)) > CostHeap.MAX_H) {
+    throw new RangeError(`findPath: a ${cols}x${rows} grid is more than a search can order`);
+  }
   if (h0 > maxCost) return { ok: false, reason: 'too_far', expanded: 0 };
 
   // Window bounds (inclusive) and its width; local index = (row - r0) * w + (col - c0).
@@ -337,22 +230,17 @@ function search(
     : { c0: 0, r0: 0, c1: cols - 1, r1: rows - 1 };
   const { c0, r0, c1, r1 } = win;
   const w = c1 - c0 + 1;
-  const walkable = (col: number, row: number): boolean => {
-    if (col < c0 || row < r0 || col > c1 || row > r1) return false;
-    const i = row * cols + col;
-    return i === startIndex || blocked[i] === 0;
-  };
 
   const avoided = limits.avoid?.cells;
   const extra = limits.avoid?.extra ?? [];
 
   const s = scratchFor(w * (r1 - r0 + 1));
-  const gen = s.generation;
-  const open = s.open;
-  const { stamp, closed, g: gs, parent } = s;
+  const opened = 2 * s.generation;
+  const closed = opened + 1;
+  const { open, state, g: gs, parent } = s;
   const startLocal = (start.row - r0) * w + (start.col - c0);
   const goalLocal = (goalRow - r0) * w + (goalCol - c0);
-  stamp[startLocal] = gen;
+  state[startLocal] = opened;
   gs[startLocal] = 0;
   parent[startLocal] = -1;
   open.push(h0, h0, startLocal);
@@ -361,8 +249,8 @@ function search(
   let pruned = false;
   while (open.size > 0) {
     const current = open.pop();
-    if (closed[current] === gen) continue;
-    closed[current] = gen;
+    if (state[current] === closed) continue;
+    state[current] = closed;
     expanded += 1;
     if (current === goalLocal) {
       return { ok: true, cells: reconstruct(parent, current, w, c0, r0), expanded };
@@ -373,25 +261,90 @@ function search(
     const col = lc + c0;
     const row = (current - lc) / w + r0;
     const gCurrent = gs[current] as number;
-    for (const [dc, dr] of NEIGHBOURS) {
-      const nc = col + dc;
-      const nr = row + dr;
-      if (!walkable(nc, nr)) continue;
-      const diagonal = dc !== 0 && dr !== 0;
-      if (diagonal && (!walkable(col + dc, row) || !walkable(col, row + dr))) continue;
-      const next = (nr - r0) * w + (nc - c0);
-      if (closed[next] === gen) continue;
+    const cell = row * cols + col;
+    // All of this runs for every expansion, so it is written out: no closure, no list of steps, and the straight
+    // neighbours are looked up once for themselves and for the diagonals. A blocked start needs no word here: it is closed
+    // first, and what lies beside it was opened from it for less than any way past it costs.
+    const isEast = col < c1 && blocked[cell + 1] === 0;
+    const isWest = col > c0 && blocked[cell - 1] === 0;
+    const isSouth = row < r1 && blocked[cell + cols] === 0;
+    const isNorth = row > r0 && blocked[cell - cols] === 0;
+    // Diagonals last: the order only decides which parent of the same g wins. A diagonal needs both cells beside it,
+    // which also keeps it inside the window.
+    for (let k = 0; k < 8; k++) {
+      let next = 0;
+      let nextCell = 0;
+      let nc = col;
+      let nr = row;
+      switch (k) {
+        case 0:
+          if (!isEast) continue;
+          next = current + 1;
+          nextCell = cell + 1;
+          nc += 1;
+          break;
+        case 1:
+          if (!isWest) continue;
+          next = current - 1;
+          nextCell = cell - 1;
+          nc -= 1;
+          break;
+        case 2:
+          if (!isSouth) continue;
+          next = current + w;
+          nextCell = cell + cols;
+          nr += 1;
+          break;
+        case 3:
+          if (!isNorth) continue;
+          next = current - w;
+          nextCell = cell - cols;
+          nr -= 1;
+          break;
+        case 4:
+          if (!(isEast && isSouth)) continue;
+          next = current + w + 1;
+          nextCell = cell + cols + 1;
+          nc += 1;
+          nr += 1;
+          break;
+        case 5:
+          if (!(isWest && isSouth)) continue;
+          next = current + w - 1;
+          nextCell = cell + cols - 1;
+          nc -= 1;
+          nr += 1;
+          break;
+        case 6:
+          if (!(isEast && isNorth)) continue;
+          next = current - w + 1;
+          nextCell = cell - cols + 1;
+          nc += 1;
+          nr -= 1;
+          break;
+        case 7:
+          if (!(isWest && isNorth)) continue;
+          next = current - w - 1;
+          nextCell = cell - cols - 1;
+          nc -= 1;
+          nr -= 1;
+          break;
+      }
+      const known = state[next];
+      if (known === closed) continue;
+      const diagonal = k > 3;
+      if (diagonal && blocked[nextCell] !== 0) continue;
       const g =
         gCurrent +
-        (diagonal ? STEP_COST.diagonal : STEP_COST.straight) +
-        (avoided === undefined ? 0 : (extra[avoided[nr * cols + nc] as number] ?? 0));
-      if (stamp[next] === gen && g >= (gs[next] as number)) continue;
-      const h = heuristic(nc, nr);
+        (diagonal ? DIAGONAL : STRAIGHT) +
+        (avoided === undefined ? 0 : (extra[avoided[nextCell] as number] ?? 0));
+      if (known === opened && g >= (gs[next] as number)) continue;
+      const h = octile(nc - goalCol, nr - goalRow);
       if (g + h > maxCost) {
         pruned = true;
         continue;
       }
-      stamp[next] = gen;
+      state[next] = opened;
       gs[next] = g;
       parent[next] = current;
       open.push(g + h, h, next);
@@ -440,45 +393,43 @@ export function hasLineOfSight(
   avoid?: AvoidedGround,
   allowed = 0,
 ): boolean {
-  const inside = (p: Point2) =>
-    Number.isFinite(p.x) &&
-    Number.isFinite(p.z) &&
-    p.x >= 0 &&
-    p.z >= 0 &&
-    p.x <= grid.width &&
-    p.z <= grid.depth;
-  if (!inside(a) || !inside(b)) return false;
+  return isSightOpen(grid, a.x, a.z, b.x, b.z, avoid, allowed);
+}
 
-  const size = grid.cellSize;
-  const walk = (col: number, row: number): boolean =>
-    col >= 0 &&
-    row >= 0 &&
-    col < grid.cols &&
-    row < grid.rows &&
-    grid.blocked[row * grid.cols + col] === 0;
+/** `hasLineOfSight` on bare numbers: smoothing asks for dozens of lines per path, without an object or a closure for any. */
+function isSightOpen(
+  grid: NavGrid,
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number,
+  avoid: AvoidedGround | undefined,
+  allowed: number,
+): boolean {
+  const { width, depth, cellSize: size, cols, rows, blocked } = grid;
+  // Written so that NaN and infinity are outside too.
+  if (!(ax >= 0 && az >= 0 && ax <= width && az <= depth)) return false;
+  if (!(bx >= 0 && bz >= 0 && bx <= width && bz <= depth)) return false;
 
-  const x0 = a.x / size;
-  const z0 = a.z / size;
-  const x1 = b.x / size;
-  const z1 = b.z / size;
-  let col = Math.min(Math.floor(x0), grid.cols - 1);
-  let row = Math.min(Math.floor(z0), grid.rows - 1);
-  const endCol = Math.min(Math.floor(x1), grid.cols - 1);
-  const endRow = Math.min(Math.floor(z1), grid.rows - 1);
-  if (!walk(col, row)) return false;
+  const x0 = ax / size;
+  const z0 = az / size;
+  const x1 = bx / size;
+  const z1 = bz / size;
+  let col = Math.min(Math.floor(x0), cols - 1);
+  let row = Math.min(Math.floor(z0), rows - 1);
+  const endCol = Math.min(Math.floor(x1), cols - 1);
+  const endRow = Math.min(Math.floor(z1), rows - 1);
+  // Both ends lie in the grid and every step goes towards the end, so `cell` never leaves it.
+  let cell = row * cols + col;
+  if (blocked[cell] !== 0) return false;
   let left = allowed;
-  /** Counts the current cell; true = one too many. */
-  const spent = (): boolean => {
-    if (avoid === undefined || !isAvoided(avoid, row * grid.cols + col)) return false;
-    left -= 1;
-    return left < 0;
-  };
-  if (spent()) return false;
+  if (avoid !== undefined && isAvoided(avoid, cell) && --left < 0) return false;
 
   const dx = x1 - x0;
   const dz = z1 - z0;
   const stepX = Math.sign(dx);
   const stepZ = Math.sign(dz);
+  const stepRow = stepZ * cols;
   // Parametric t (0 at a, 1 at b) of the next vertical / horizontal cell border.
   const tDeltaX = stepX !== 0 ? 1 / Math.abs(dx) : Number.POSITIVE_INFINITY;
   const tDeltaZ = stepZ !== 0 ? 1 / Math.abs(dz) : Number.POSITIVE_INFINITY;
@@ -494,19 +445,23 @@ export function hasLineOfSight(
     const canZ = row !== endRow;
     if (canX && (!canZ || tMaxX < tMaxZ - CORNER_EPSILON)) {
       col += stepX;
+      cell += stepX;
       tMaxX += tDeltaX;
     } else if (canZ && (!canX || tMaxZ < tMaxX - CORNER_EPSILON)) {
       row += stepZ;
+      cell += stepRow;
       tMaxZ += tDeltaZ;
     } else {
       // Exactly through a corner: both side cells must be walkable (no squeezing diagonally).
-      if (!walk(col + stepX, row) || !walk(col, row + stepZ)) return false;
+      if (blocked[cell + stepX] !== 0 || blocked[cell + stepRow] !== 0) return false;
       col += stepX;
       row += stepZ;
+      cell += stepX + stepRow;
       tMaxX += tDeltaX;
       tMaxZ += tDeltaZ;
     }
-    if (!walk(col, row) || spent()) return false;
+    if (blocked[cell] !== 0) return false;
+    if (avoid !== undefined && isAvoided(avoid, cell) && --left < 0) return false;
   }
   return true;
 }
@@ -537,7 +492,64 @@ export function straightReach(grid: NavGrid, a: Point2, b: Point2): Point2 {
 const isAvoided = (avoid: AvoidedGround, cell: number): boolean =>
   (avoid.extra[avoid.cells[cell] as number] ?? 0) > 0;
 
-const samePoint = (a: Point2, b: Point2): boolean => a.x === b.x && a.z === b.z;
+/**
+ * Smoothing asks for a line from the same anchor to one cell after the other. A line never leaves the rectangle of cells
+ * between its ends, so while that holds no blocked cell every line in it is open, and only what the rectangle grows by has
+ * to be looked at. The first blocked cell in it proves nothing: from then on the lines decide.
+ */
+class OpenBox {
+  private isOpen = false;
+  private c0 = 0;
+  private r0 = 0;
+  private c1 = 0;
+  private r1 = 0;
+  constructor(private readonly grid: NavGrid) {}
+
+  startAt(x: number, z: number): void {
+    const { grid } = this;
+    // A line to itself: is the point in the zone, on an open cell?
+    this.isOpen = isSightOpen(grid, x, z, x, z, undefined, 0);
+    this.c0 = this.c1 = Math.min(Math.floor(x / grid.cellSize), grid.cols - 1);
+    this.r0 = this.r1 = Math.min(Math.floor(z / grid.cellSize), grid.rows - 1);
+  }
+
+  /** Takes the cell with the centre (x, z) in; false = unknown. */
+  isOpenWith(col: number, row: number, x: number, z: number): boolean {
+    if (!this.isOpen) return false;
+    const { c0, r0, c1, r1, grid } = this;
+    const west = Math.min(c0, col);
+    const east = Math.max(c1, col);
+    const north = Math.min(r0, row);
+    const south = Math.max(r1, row);
+    this.isOpen =
+      x <= grid.width &&
+      z <= grid.depth &&
+      isAreaOpen(grid, west, north, east, r0 - 1) &&
+      isAreaOpen(grid, west, r1 + 1, east, south) &&
+      isAreaOpen(grid, west, r0, c0 - 1, r1) &&
+      isAreaOpen(grid, c1 + 1, r0, east, r1);
+    this.c0 = west;
+    this.r0 = north;
+    this.c1 = east;
+    this.r1 = south;
+    return this.isOpen;
+  }
+}
+
+/** Is every cell of the rectangle open? True for an empty one. */
+function isAreaOpen(
+  { blocked, cols }: NavGrid,
+  c0: number,
+  r0: number,
+  c1: number,
+  r1: number,
+): boolean {
+  for (let row = r0; row <= r1; row++) {
+    const end = row * cols + c1;
+    for (let cell = row * cols + c0; cell <= end; cell++) if (blocked[cell] !== 0) return false;
+  }
+  return true;
+}
 
 /**
  * String pulling: from the exact start, keep the farthest cell centre still in line of sight,
@@ -554,38 +566,42 @@ export function smoothPath(
   goal: Point2,
   avoid?: AvoidedGround,
 ): Point2[] {
-  const first: Point2 = { x: start.x, z: start.z };
-  const result: Point2[] = [first];
-  const push = (p: Point2) => {
-    const last = result[result.length - 1] as Point2;
-    if (!samePoint(last, p)) result.push({ x: p.x, z: p.z });
-  };
-  const centres = cells.map((c) => cellCenter(grid, c.col, c.row));
+  const { cellSize: size, cols } = grid;
+  const result: Point2[] = [{ x: start.x, z: start.z }];
+  let lastX = start.x;
+  let lastZ = start.z;
   /** `crossed[i]` = avoided cells among the first `i` cells of the grid path. */
   const crossed: number[] = [0];
   if (avoid !== undefined) {
+    let sum = 0;
     for (const { col, row } of cells) {
-      const before = crossed[crossed.length - 1] as number;
-      crossed.push(before + (isAvoided(avoid, row * grid.cols + col) ? 1 : 0));
+      if (isAvoided(avoid, row * cols + col)) sum += 1;
+      crossed.push(sum);
     }
   }
-  const visible = (from: Point2, fromIndex: number, to: Point2, toIndex: number): boolean =>
-    avoid === undefined
-      ? hasLineOfSight(grid, from, to)
-      : hasLineOfSight(
-          grid,
-          from,
-          to,
-          avoid,
-          (crossed[toIndex + 1] as number) - (crossed[Math.max(0, fromIndex)] as number),
-        );
 
-  let anchor: Point2 = first;
-  // Index of the centre the anchor sits on; -1 = the exact start (inside cell 0).
+  let anchorX = start.x;
+  let anchorZ = start.z;
+  // Index of the cell the anchor is the centre of; -1 = the exact start (inside cell 0).
   let anchorIndex = -1;
+  /** Is (x, z) at cell `toIndex` of the grid path in sight of the anchor? */
+  const isVisible = (x: number, z: number, toIndex: number): boolean => {
+    const allowed =
+      avoid === undefined
+        ? 0
+        : (crossed[toIndex + 1] as number) - (crossed[Math.max(0, anchorIndex)] as number);
+    return isSightOpen(grid, anchorX, anchorZ, x, z, avoid, allowed);
+  };
+  const box = new OpenBox(grid);
+  // On ground with a price a line must be counted, not only be open.
+  if (avoid === undefined) box.startAt(anchorX, anchorZ);
+  // Centres as in `cellCenter`, computed when they are asked for.
   let k = 1;
-  while (k < centres.length) {
-    if (visible(anchor, anchorIndex, centres[k] as Point2, k)) {
+  while (k < cells.length) {
+    const { col, row } = cells[k] as GridCell;
+    const x = (col + 0.5) * size;
+    const z = (row + 0.5) * size;
+    if (box.isOpenWith(col, row, x, z) || isVisible(x, z, k)) {
       k += 1;
       continue;
     }
@@ -593,19 +609,29 @@ export function smoothPath(
     // anchor itself (e.g. the start stands on a blocked cell, so nothing is "visible"), take the
     // A* step to centre k anyway so the walk always progresses.
     const keepIndex = k - 1 > anchorIndex ? k - 1 : k;
-    const keep = centres[keepIndex] as Point2;
-    push(keep);
-    anchor = keep;
+    const keep = cells[keepIndex] as GridCell;
+    anchorX = (keep.col + 0.5) * size;
+    anchorZ = (keep.row + 0.5) * size;
     anchorIndex = keepIndex;
+    if (avoid === undefined) box.startAt(anchorX, anchorZ);
+    if (lastX !== anchorX || lastZ !== anchorZ) result.push({ x: anchorX, z: anchorZ });
+    lastX = anchorX;
+    lastZ = anchorZ;
     if (keepIndex === k) k += 1;
   }
 
-  const lastIndex = centres.length - 1;
-  if (lastIndex > anchorIndex && !visible(anchor, anchorIndex, goal, lastIndex)) {
-    push(centres[lastIndex] as Point2);
+  const lastIndex = cells.length - 1;
+  if (lastIndex > anchorIndex && !isVisible(goal.x, goal.z, lastIndex)) {
+    const { col, row } = cells[lastIndex] as GridCell;
+    const x = (col + 0.5) * size;
+    const z = (row + 0.5) * size;
+    if (lastX !== x || lastZ !== z) result.push({ x, z });
+    lastX = x;
+    lastZ = z;
   }
-  const last = result[result.length - 1] as Point2;
-  if (result.length === 1 || !samePoint(last, goal)) result.push({ x: goal.x, z: goal.z });
+  if (result.length === 1 || lastX !== goal.x || lastZ !== goal.z) {
+    result.push({ x: goal.x, z: goal.z });
+  }
   return result;
 }
 

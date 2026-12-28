@@ -94,7 +94,11 @@ describe('NavModel zone and areas', () => {
 
   it('does nothing before a zone or a pose', () => {
     const nav = model(null);
-    expect(nav.tick({ x: 1, z: 1 }, 0)).toEqual({ current: null, entered: null });
+    expect(nav.tick({ x: 1, z: 1 }, 0)).toEqual({
+      current: null,
+      entered: null,
+      regionFound: false,
+    });
     nav.setZone(ZONE, 0);
     expect(nav.tick(null, 0).entered).toBeNull();
     expect(nav.fog && revealedCount(nav.fog)).toBe(0);

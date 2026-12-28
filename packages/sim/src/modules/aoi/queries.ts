@@ -1,6 +1,7 @@
 import type { EntityId, World } from '../../core';
 import { Player, Private } from '../presence';
-import { AoiCell, AoiObserver, cellKey } from './components';
+import { AoiCell, AoiObserver } from './components';
+import { occupiedCellsOf } from './memory';
 
 /** Entities the observer currently sees (ascending, incl. itself); empty for non-observers. */
 export function visibleTo(world: World, observer: EntityId): readonly EntityId[] {
@@ -15,17 +16,11 @@ export interface AoiStats {
   observers: number;
 }
 
-/** Cheap counters for server metrics (`ronnage_aoi_cells`). */
+/** Cheap counters for server metrics (`ronnage_aoi_cells`). It changes nothing, so it may be asked anywhere, also inside `aoi.update`. */
 export function aoiStats(world: World): AoiStats {
-  const tracked = world.query(AoiCell);
-  const cells = new Set<number>();
-  for (const entity of tracked) {
-    const { cx, cz } = world.require(entity, AoiCell);
-    cells.add(cellKey(cx, cz));
-  }
   return {
-    tracked: tracked.length,
-    occupiedCells: cells.size,
+    tracked: world.query(AoiCell).length,
+    occupiedCells: occupiedCellsOf(world),
     observers: world.query(AoiObserver).length,
   };
 }

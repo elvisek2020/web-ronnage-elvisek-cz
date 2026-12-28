@@ -116,8 +116,14 @@ export interface SessionRepository {
   extend(tokenHash: string, expiresAt: Date, now: Date): Promise<boolean>;
   /** Sets `revoked_at` on every not yet revoked row of the family. */
   revokeFamily(familyId: string, now: Date): Promise<void>;
-  /** Housekeeping: deletes rows of the account whose `expires_at` < now. */
+  /** At a login: deletes rows of the account whose `expires_at` < now. */
   deleteExpired(accountId: string, now: Date): Promise<void>;
+  /**
+   * Housekeeping: deletes rows whose `expires_at` < `before`, for whoever stays signed in and never logs in again (every refresh adds a row).
+   * Never those of a guest: when he is removed is counted from the end of his key (`GuestRepository`), and they go with his account. Returns
+   * how many.
+   */
+  deleteStale(before: Date): Promise<number>;
 }
 
 // --- e-mail verification (M4.1, ADR 0011, docs/milestones/M4.1.md §4–5) -----------------------

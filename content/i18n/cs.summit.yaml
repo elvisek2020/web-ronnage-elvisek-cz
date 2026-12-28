@@ -61,7 +61,7 @@ quest.embers_for_leggings:
   complete: 'Záplaty nech, jak jsou, jsou to ty nejpevnější kusy. U lidí to bývá stejně, jen se to hůř zašívá. Vidíš, a ani to tolik nebolelo.'
 quest.embers_for_head:
   name: 'Prázdný věšák'
-  summary: 'Zbývá to, co strážce nosil na hlavě. Ignác to vymění za sedm tyrkysových uhlíků ze svých zakázek.'
+  summary: 'Na věšáku visí to, co strážce nosil na hlavě. Ignác to vymění za sedm tyrkysových uhlíků ze svých zakázek.'
   offer: 'Tohle si nechal na věšáku a já to třicet let zdravím, když jdu spát. Dobrou noc, povídám, a ono nic. Přines sedm uhlíků, však víš, za zakázky u mě, a zdravit přestanu. Budu muset mluvit s lidmi. Blanka říká, že to bolí jen ze začátku.'
   progress: 'Uhlíky dávají jen Ignácovy denní zakázky, má je na záložce Úkoly: Ještě jedno poleno tři, Cizí oheň dva, každý den znovu. Do odevzdání je měj v batohu.'
   obj:
@@ -73,7 +73,7 @@ npc_text.hermit_ignac:
   climb: Oblouk je vzhůru a hřeje jako kamna. Jestli je nahoře ticho, povídej. Jestli ne, vezmi si aspoň pět léčivých lektvarů a od značek na zemi vždy utíkej. Já tu zatím budu dělat, že nemám strach.
   after: Slyším, jak to nahoře zhaslo. Potichu. Včera jsem poprvé usnul dřív, než jsem dopočítal prsty.
   a_arch_open: Nahoru k ohništi a zase zpátky. Dolů pustí každého, to je na něm hezké. Já s tím kolenem počkám tady. Kdyby se ti tam líbilo, nic mi neříkej, já to tam znám.
-  a_ember_open: 'Nikde neleží, dávám je já. Tři za dobrou noc tomu nahoře, dva za uhašený Cizí oheň, každý den znovu. Já je pak pouštím do jezera a tobě dám, co po Eliášovi zbylo: boty, rukavice, nohavice a to z věšáku.'
+  a_ember_open: 'Nikde neleží, dávám je já. Tři za dobrou noc tomu nahoře, dva za uhašený Cizí oheň, každý den znovu. Já je pak pouštím do jezera a měním je za to, co po Eliášovi zbylo, dokud něco zbývá: boty, rukavice, nohavice a to z věšáku.'
 npc_text.runaway_blanka.after: Dneska mi došlo, jak se jmenovala naše kočka. Brečela jsem, ale tak nějak hezky. Osmdesátý den. Jmenovala se Vrána, já za to nemůžu.
 npc_text.warden_drahomira.ember: Ta deska se jmény zase visí. Četla jsem ji nahlas. Trvalo to celou večerku a nikdo si nešel lehnout. Poprvé jsem jim to nechala projít.
 npc_text.guard_hynek.ember: Ti Popeláři od Hlásky? Prý nebyli zlí, jen smutní. To je skoro horší. Zlého aspoň můžeš zavřít.

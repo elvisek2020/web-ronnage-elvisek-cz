@@ -562,6 +562,83 @@ describe('ai: player death', () => {
     expect(sim.world.require(mob, Health).hp).toBe(1000);
   });
 
+  /** A strong mob that strikes `player`, and friends beside it who have not hit it yet. */
+  const strongAmongFriends = (names: string[]) => {
+    const { sim } = newSim({
+      mob: {
+        ai: { type: 'aggressive', aggro_range: 6, leash_reset: true },
+        stats: { patk: 1, hp: 1000 },
+      },
+    });
+    const { mob, player } = start(sim, HOME.x, HOME.z + 2);
+    names.forEach((name, i) => sim.enqueue(spawnPlayer(HOME.x + 3, HOME.z + 1 + i, name)));
+    sim.step();
+    const friends = names.map((name) => findPlayerEntity(sim.world, name) as EntityId);
+    runUntil(sim, () => brainOf(sim, mob).enemy === player, 20);
+    const hit = (source: EntityId) => applyDamage(contextOf(sim), mob, 40, source);
+    const fell = (entity: EntityId) => applyDamage(contextOf(sim), entity, 1e6, mob);
+    return { sim, mob, player, friends, hit, fell };
+  };
+
+  it('a strong mob goes on with the third when its enemy and the last who hit it fall together', () => {
+    const { sim, mob, player, friends, hit, fell } = strongAmongFriends(['char-b', 'char-c']);
+    const [second, third] = friends as [EntityId, EntityId];
+    for (const source of [third, second, player]) hit(source);
+    fell(player);
+    fell(second);
+    const wounded = sim.world.require(mob, Health).hp;
+    runTicks(sim, 6);
+    expect(brainOf(sim, mob)).toMatchObject({ state: 'engaged', enemy: third, others: [] });
+    expect(sim.world.require(mob, Health).hp).toBe(wounded);
+  });
+
+  it('a strong mob passes over an attacker who is out of its reach', () => {
+    const { sim, mob, player, friends, hit, fell } = strongAmongFriends(['char-b', 'char-c']);
+    const [far, near] = friends as [EntityId, EntityId];
+    sim.world.add(far, Position, { ...TOWN, heading: 0 });
+    // A wound of his still ticks, so he is the last who hit it.
+    hit(near);
+    hit(far);
+    fell(player);
+    runTicks(sim, 6);
+    expect(brainOf(sim, mob)).toMatchObject({ state: 'engaged', enemy: near });
+    expect(brainOf(sim, mob).others.map(({ entity }) => entity)).toEqual([far]);
+  });
+
+  it.each([
+    ['fell', true],
+    ['is alive where it cannot get', false],
+  ])(
+    'a strong mob on its way home, because its enemy %s, has a fight with who strikes it: %s',
+    (_why, isDead) => {
+      const { sim, mob, player, friends, hit, fell } = strongAmongFriends(['char-b']);
+      const friend = friends[0] as EntityId;
+      hit(player);
+      sim.world.add(mob, Position, { x: HOME.x, z: HOME.z - 9, heading: 0 });
+      if (isDead) fell(player);
+      else sim.world.add(player, Position, { ...TOWN, heading: 0 });
+      runUntil(sim, () => brainOf(sim, mob).state === 'returning', 10);
+      hit(friend);
+      runTicks(sim, 3);
+      expect(sim.world.require(mob, Health).hp).toBe(920);
+      const engaged = { state: 'engaged', enemy: friend, evading: false };
+      const deaf = { state: 'returning', enemy: null, evading: true };
+      expect(brainOf(sim, mob)).toMatchObject(isDead ? engaged : deaf);
+      if (isDead) return;
+      runUntil(sim, () => sim.world.require(mob, Health).hp === 1000, 100);
+      expect(brainOf(sim, mob)).toMatchObject({ evading: false });
+    },
+  );
+
+  it('remembers each other attacker once, the newest first, at most five', () => {
+    const names = ['b', 'c', 'd', 'e', 'f', 'g'].map((name) => `char-${name}`);
+    const { sim, mob, friends, hit } = strongAmongFriends(names);
+    for (const friend of friends) hit(friend);
+    hit(friends[3]!);
+    const [, b, c, d, e, f] = friends;
+    expect(brainOf(sim, mob).others.map(({ entity }) => entity)).toEqual([d, f, e, c, b]);
+  });
+
   it('a strong mob does not heal either when the fallen player respawns in the same tick', () => {
     const { sim } = newSim({
       mob: {
@@ -885,7 +962,11 @@ function newPackSim(setup: PackSetup): Simulation {
 }
 
 /** Populates, spawns the player at (x, z); returns the mobs (ascending) and the player. */
-function startPack(sim: Simulation, x: number, z: number): { mobs: EntityId[]; player: EntityId } {
+function startPack(
+  sim: Simulation,
+  x: number,
+  z: number,
+): { mobs: readonly EntityId[]; player: EntityId } {
   sim.enqueue(populate());
   sim.enqueue(spawnPlayer(x, z));
   sim.step();

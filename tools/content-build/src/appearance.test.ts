@@ -151,9 +151,12 @@ describe('checkAppearance (M4.3 §5.4)', () => {
         if (short?.parts_by_body) short.parts_by_body.giant = ['asset.hair_long'];
         const ranger = catalog.outfits.ranger;
         if (ranger) delete ranger.parts_by_body.slender;
+        const beard = catalog.options.beard?.find((option) => option.id === 'full');
+        if (beard) beard.bodies = ['dwarf'];
       }),
     );
     expect(result).toContain('"giant" is not an option of the body slot');
+    expect(result).toContain('"dwarf" is not an option of the body slot');
     expect(result).toContain('outfit "ranger" has no parts for body "slender"');
   });
 

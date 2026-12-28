@@ -153,6 +153,16 @@ export class SessionManager {
     return this.inflight;
   }
 
+  /**
+   * `refresh` for whom the session must not end by mistake: false = it is over. Rejects while the
+   * server only cannot be reached.
+   */
+  async renew(): Promise<boolean> {
+    if (await this.refresh()) return true;
+    if (this.active) throw new Error('The session could not be renewed for now');
+    return false;
+  }
+
   /** Access token valid for at least `REFRESH_LEAD_MS`, refreshing first if needed. */
   async freshAccessToken(): Promise<string | null> {
     if (!this.active) return null;

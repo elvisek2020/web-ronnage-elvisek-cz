@@ -8,7 +8,11 @@ Server je autoritativní (Colyseus 0.18, Node 26). Herní logika žije v čisté
 `packages/sim` a obsah (moby, předměty, skilly, dropy) v YAML souborech validovaných schématem.
 Klient je Vite + three s HTML overlay UI.
 
-**Stav:** aktuální vydání je **20261228.0800** (28. 12. 2026, protokol v11, obsah formátu 13, nastavení klienta 8, migrace `0024_guests`). Přináší
+**Stav:** aktuální vydání je **20261228.1200** (28. 12. 2026, protokol v11, obsah formátu 13, nastavení klienta 8, migrace zůstává `0024_guests`). Přináší
+**opravy z kontroly celé hry** ([přehled](docs/review-2026-12-27.md)) a **rychlejší server**: krok světa trvá zhruba polovinu dřívějšího času a chová se do puntíku stejně
+([ADR 0101](docs/adr/0101-the-same-object-means-no-change.md)).
+
+Vydání **20261228.0800** (28. 12. 2026, migrace `0024_guests`) přineslo
 **hru bez přihlášení**: „Hrát jako host“, postava v databázi, registrace později z herní nabídky se vším, co postava má ([G1](docs/milestones/G1.md),
 [ADR 0098](docs/adr/0098-a-guest-is-an-account-without-a-password.md), [guests.md](docs/modules/guests.md), [client-guest.md](docs/modules/client-guest.md)), a posledních jedenáct zvuků převedených z OGG do AAC kvůli Safari.
 
@@ -772,7 +776,7 @@ Specifikace v [docs/milestones/M4.16.md](docs/milestones/M4.16.md).
 | truhla vedle správce, nebo `4` v rozhovoru | otevře vlastní a společnou truhlu (M6.5): klik, tažení nebo dvojklik přenáší věci mezi ní a batohem, ve společné leží i zlaťáky                                                                                                             |
 | `Num +` / `Num −`                          | přiblížení a oddálení minimapy                                                                                                                                                                                                              |
 | `Esc`                                      | zavře horní překryv nebo mapu, pak obchod a rozhovor, okno Úkoly, knihu dovedností, okno Postava, výběr cíle, jinak otevře herní nabídku                                                                                                    |
-| tlačítko „Vrátit se do města“              | po smrti návrat na spawn ve městečku s plnými životy                                                                                                                                                                                        |
+| tlačítko „Probudit se“                     | po smrti se postava probudí s plnými životy v nejbližší osadě, jejíž kámen zná                                                                                                                                                              |
 | `C`                                        | okno Postava (M4.14): vlastnosti, živá postava mezi místy výbavy a batoh; stejná klávesa ho zavře, svět běží dál                                                                                                                            |
 | `K`                                        | kniha dovedností třídy: úroveň, mana, přebíjení, sesílání, dosah a popis; zamčené dovednosti jsou ztlumené (M7)                                                                                                                             |
 | `J`                                        | okno Úkoly (M6.1): příběh, vedlejší úkoly, zakázky dne a splněné; stejná klávesa ho zavře                                                                                                                                                   |
@@ -1072,7 +1076,7 @@ Nové v P1 (obnova hesla, hlášení chyb a zálohy, ADR [0018](docs/adr/0018-pa
 | `PASSWORD_RESET_COOLDOWN_S`  | `60`                         | nejkratší rozestup e-mailů s obnovou jednomu účtu (10–3600 s); tichý, nenásobí ho `HTTP_RATE_LIMIT_SCALE` |
 | `PASSWORD_RESET_MAX_PER_DAY` | `5`                          | nejvýš e-mailů s obnovou jednomu účtu za 24 h (1–100)                                                     |
 | `BUG_REPORT_RETENTION_DAYS`  | `90`                         | po kolika dnech úklid smaže hlášení chyb (7–3650)                                                         |
-| `HOUSEKEEPING_INTERVAL_S`    | `21600`                      | jak často běží úklid (stará hlášení, prošlé tokeny obnovy hesla; 300–86400 s)                             |
+| `HOUSEKEEPING_INTERVAL_S`    | `21600`                      | jak často běží úklid (stará hlášení, prošlé tokeny obnovy hesla a relace; 300–86400 s)                    |
 | `COMPOSE_PROFILES`           | –                            | `backup` zapne službu záloh (víc profilů čárkou, např. `backup,observability`)                            |
 | `BACKUP_DIR`                 | volume `ronnage_backup_data` | adresář záloh na hostiteli (absolutní cesta, vlastník uid 70, `chmod 700`)                                |
 | `BACKUP_INTERVAL_S`          | `21600`                      | rozestup záloh (min. 60 s)                                                                                |
@@ -1533,6 +1537,14 @@ postup je stejný jako u 20261225.1200. Volba složeného chatu, použitá páč
 **Před nasazením 20261225.1330** (dvě opravy prstů na iPadu; protokol v11, obsah formátu 13, žádná migrace ani nová proměnná): stejný postup jako u 20261225.1200,
 nic navíc.
 
+**Před nasazením 20261228.1200** (opravy z kontroly hry, rychlejší server; protokol v11, obsah formátu 13, nastavení klienta 8, žádná migrace ani nová proměnná):
+
+- Změnil se obsah: server, klient i boti jen z jednoho commitu (`RONNAGE_TAG`, `check-images.sh`). Soubory `docker-compose*.yml`, `.env` ani skripty v `ops/` se nemění.
+- **Úklid** teď maže i relace přihlášení den po jejich vypršení (relace hostů nikdy). První běh po nasazení jich může smazat víc naráz, nikoho to neodhlásí.
+- Při výpadku databáze smí údržba i vypnutí čekat na poslední uložení celých `MAINTENANCE_DRAIN_TIMEOUT_S` (20 s).
+- Zkouška po vydání: sledovaný úkol „Kdo nespí“ vede ke Kašparovi, obrazovka smrti neslibuje náměstí, `ronnage_tick_duration_ms` v Grafaně klesne.
+- **Návrat na 20261228.0800** nic nepotřebuje.
+
 **Před nasazením 20261228.0800** (G1, hra bez přihlášení; protokol v11, obsah formátu 13, nastavení klienta 8, migrace **`0024_guests`**, nové nepovinné proměnné `GUESTS_MAX` a `GUESTS_PER_DAY`):
 
 - Server, klient i boti jen z jednoho commitu (`RONNAGE_TAG`, `check-images.sh`). Bez nových řádků v `docker-compose.yml` platí výchozí hodnoty (10 hostů naráz, 200 nových denně), řádky jsou potřeba jen
@@ -1542,8 +1554,6 @@ nic navíc.
 - **Změny pro hráče:** po stisku „Hrát“ se odhlášenému ukáže „Jak chceš hrát?“ a teprve potom přihlášení. Kdo je přihlášený, nepozná nic.
 - Zkouška po vydání: v soukromém okně „Hrát“ → „Hrát jako host“ → ve světě, v nabídce je „Založit účet“, chat nejde psát; správce vidí kartu „Hosté“. Úklid hostů: `inventory verify` je i po něm čistý.
 - **Návrat na 20261227.1930** je bez práce s databází: hosty starší server odmítne kódem 4007 a jejich postavy počkají. Hráčů s účtem se to netýká.
-  Než se návrat rozjede, počítej s tím, že starý klient ukáže hostovi „Potvrď svůj e-mail“ s vymyšlenou adresou `…@guest.invalid` a pokusí se na ni poslat zprávu (nedoručitelná pošta v relay)
-  a že host, který tam stiskne „Odhlásit se“, o postavu přijde. Odkaz hosta z e-mailu skončí chybou 500 a po návratu k nové verzi zase funguje.
 
 **Před nasazením 20261227.1930** (hlasy tvorů, učení u Alžběty, bezpečnost; spí první sen a přezky; protokol v11, obsah formátu 13, nastavení klienta 8, migrace **`0023_v3_buckles`**, žádná nová proměnná):
 
@@ -2727,9 +2737,7 @@ Podrobně v [docs/milestones/P1.md](docs/milestones/P1.md) a v ADR
   s ním.
 - Zavřená zóna drží proces naživu, dokud ho operátor nerestartuje nebo okno nezruší.
 - Zrušení během už běžícího ukládání při zavření ho nezastaví: hráči se odpojí, ale hned se můžou
-  vrátit. Po krátkém obnovení spojení (stejné místo v roomu) se pruh s odpočtem ukáže až
-  s další připomínkou serveru a řádek o údržbě na úvodní obrazovce a v lobby se obnoví jen při
-  jejich zobrazení.
+  vrátit. Řádek o údržbě na úvodní obrazovce a v lobby se obnoví jen při jejich zobrazení.
 - Trychtýř nováčků je čítač událostí, ne sledování jednotlivců: od M4.9 (až 3 postavy na účet)
   `character_created`, `first_kill`, `level_2` a `level_5` počítají jen první (nejstarší) postavu
   účtu, další postavy se nezapočítají (do M4.9 se počítala každá založená postava), ověření e-mailu přes odkaz z obnovy hesla se nepočítá

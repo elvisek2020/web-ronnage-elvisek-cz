@@ -1,6 +1,6 @@
 /**
  * What belongs to the own fight and draws nothing: the sounds of the blows; the next attacker takes the place of the own target
- * that died (`next-target.ts`); whether an attack is the player's own, for the first-steps guide; and why the auto-attack ended
+ * that died (`next-target.ts`); a fight that began with a skill goes on (`opener.ts`); whether an attack is the player's own, for the first-steps guide; and why the auto-attack ended
  * by itself (`auto_attack` with `target_lost`) although the target is alive and in sight: the server found no way to it, and
  * without a word it looks as if the key did nothing.
  */
@@ -16,6 +16,7 @@ import { toStats } from '../../net/progress-messages';
 import { collectHudOccluders } from '../../ui/hud-occluders';
 import { attackerOrder } from '../../util/tab-target';
 import { NextTarget } from './next-target';
+import { Opener } from './opener';
 import { OWN_STATS } from './public';
 
 /** A target that died or vanished in the same tick is gone from the state by then. */
@@ -53,6 +54,20 @@ export const combatFeature = defineClientFeature({
         return Math.hypot(mob.x - own.x, mob.z - own.z) <= attackRangeM + STEP_M ? 'near' : 'far';
       },
     });
+    let casting = false;
+    const opener = new Opener({
+      ...aim,
+      on: () => !me.dead,
+      now: () => performance.now(),
+      casting: () => casting || aim.helping(),
+      fighting: () => me.fighting,
+      reach(id) {
+        const mob = world?.mobSnapshot(id);
+        const own = me.pose();
+        if (!mob || !own || mob.dead) return null;
+        return Math.hypot(mob.x - own.x, mob.z - own.z) <= attackRangeM + STEP_M ? 'near' : 'far';
+      },
+    });
     /** Attacked now, as the server says. */
     let target: number | null = null;
     let lost: { readonly id: number; readonly atMs: number } | null = null;
@@ -80,6 +95,7 @@ export const combatFeature = defineClientFeature({
           if (target !== null) asked = false;
           if (target !== null && ordered) guide.attacked();
           next.autoAttack(message);
+          opener.autoAttack(message.target);
         }),
         stats: on(toStats, (message) => {
           stats = message;
@@ -106,11 +122,16 @@ export const combatFeature = defineClientFeature({
             );
           const dead = events.filter(({ killed }) => killed).map(({ dst }) => dst);
           if (dead.length > 0) next.killed(dead);
+          const own = events.filter(
+            ({ src, skill, killed }) => src === me.id && skill !== undefined && !killed,
+          );
+          if (own.length > 0) opener.struck(own.map(({ dst }) => dst));
         },
       },
       // The player ended it himself or attacks something else: the answer to the old one is no news.
       otherIntent(kind) {
         next.intent(kind);
+        opener.intent(kind);
         if (kind === 'attack' || kind === 'skill' || kind === 'skill_walk') ordered = true;
         else if (INTENT_RULES[kind].endsAttack) ordered = false;
         if (INTENT_RULES[kind].endsAttack) forget();
@@ -120,17 +141,28 @@ export const combatFeature = defineClientFeature({
           lost = null;
         }
       },
-      selfReady: () => next.reset(),
+      selfReady() {
+        casting = false;
+        next.reset();
+        opener.reset();
+      },
+      selfChanged(self) {
+        casting = self.casting !== '';
+      },
       died() {
         forget();
+        opener.reset();
         next.died();
       },
       roomChanged() {
         forget();
+        casting = false;
         next.reset();
+        opener.reset();
       },
       frame(nowMs) {
         next.frame(nowMs);
+        opener.frame(nowMs);
         if (!lost || nowMs < lost.atMs) return;
         const mob = world?.mobSnapshot(lost.id);
         lost = null;

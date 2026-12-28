@@ -421,18 +421,19 @@ export class ZoneWorld {
     this.reloadUnknown();
     this.justStored = [new Map(), this.justStored[0]];
     for (const [characterId, rows] of this.unsaved) {
-      if (rows.size === 0 || this.chains.has(characterId)) continue;
-      this.persist(
-        characterId,
-        [...rows.values()].map((row) => ({ entity: 0, row, xp: 0 })),
-        false,
-      );
+      if (rows.size > 0 && !this.chains.has(characterId)) this.persistAgain(characterId, rows);
     }
   }
 
-  /** Resolves once every running insert settled (drain, shutdown). Never rejects. */
-  settled(): Promise<void> {
-    return Promise.all([...this.chains.values()]).then(() => {});
+  /**
+   * Resolves once every running insert settled and what had failed was tried once more (drain, shutdown: no autosave comes any more,
+   * and the level with the XP of the place is stored). Never rejects.
+   */
+  async settled(): Promise<void> {
+    await Promise.all(this.chains.values());
+    for (const [characterId, rows] of this.unsaved)
+      if (rows.size > 0) this.persistAgain(characterId, rows);
+    await Promise.all(this.chains.values());
   }
 
   dispose(): void {
@@ -561,6 +562,11 @@ export class ZoneWorld {
         if (this.chains.get(characterId) === chain) this.chains.delete(characterId);
       });
     this.chains.set(characterId, chain);
+  }
+
+  private persistAgain(characterId: string, rows: ReadonlyMap<string, DiscoveryRow>): void {
+    const found = [...rows.values()].map((row) => ({ entity: 0, row, xp: 0 }));
+    this.persist(characterId, found, false);
   }
 
   /** P1: stored now. Its owner may be somewhere else than when he found it, or gone. */

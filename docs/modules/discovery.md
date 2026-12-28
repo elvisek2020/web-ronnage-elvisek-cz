@@ -66,7 +66,7 @@ a úspěšné pošle úplný restore bez `unknown`, který značku zruší a ske
 změní pod rukama, práce skončí `cancelled` a další věc leží jinde. Nic se nenajde, dokud se neví, co má postava uložené (`discovery.unknown` → `unavailable`).
 
 **Právě jednou** drží tři věci: komponenta `Finds` v simulaci, klíč tabulky `character_discovery (postava, zóna, druh, id)` a nezapsané řádky v `ZoneWorld`, které přežijí odchod i návrat a zkoušejí se znovu při
-každém autosave. `find_found` dostane vlastník až po zápisu, `finds` po každém `self` (až jsou objevy načtené), po nálezu, i když zápis selhal, a po změně dne. Řádek nese čas nálezu; když den v simulaci
+každém autosave a naposledy při údržbě a vypnutí serveru (`settled`; totéž platí pro kameny a místa). `find_found` dostane vlastník až po zápisu, `finds` po každém `self` (až jsou objevy načtené), po nálezu, i když zápis selhal, a po změně dne. Řádek nese čas nálezu; když den v simulaci
 o tick zaostal za hodinami, uloží se konec toho dne, za který věc byla.
 Řádky zapsané právě teď si `ZoneWorld` ještě jeden až dva autosave pamatuje a přidá je k návratu postavy: při pomalé databázi se uložené mohlo přečíst dřív, než zápis dojel, a věc by na písku ležela znovu.
 

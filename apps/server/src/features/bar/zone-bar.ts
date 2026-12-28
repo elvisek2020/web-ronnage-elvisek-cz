@@ -34,6 +34,8 @@ interface Bar {
   offered: number;
   /** False = the default bar: nothing is written, it follows what the character knows. */
   stored: boolean;
+  /** The rows could not be read: a default bar for the eye only. They are read before anything is written, at the latest with the next autosave. */
+  unread: boolean;
   known: readonly string[];
   /** New skills could not be stored: again with the next autosave. */
   failed: boolean;
@@ -43,7 +45,7 @@ interface Bar {
 
 export class ZoneBar {
   /** Read at the join, until the character spawns. */
-  private readonly staged = new Map<string, StoredHotbar>();
+  private readonly staged = new Map<string, StoredHotbar | null>();
   private readonly bars = new Map<EntityId, Bar>();
   /** Running changes by character id: they may outlive the entity. */
   private readonly chains = new Map<string, Promise<void>>();
@@ -67,28 +69,23 @@ export class ZoneBar {
 
   /** `stored` null = the load failed: the default bar, never a refused join. */
   stageJoin(characterId: string, stored: StoredHotbar | null): void {
-    this.staged.set(characterId, stored ?? DEFAULT_STORED_HOTBAR);
+    this.staged.set(characterId, stored);
   }
 
   spawned(characterId: string, entity: EntityId): void {
-    const { content, sim } = this.room;
-    const read = this.staged.get(characterId) ?? DEFAULT_STORED_HOTBAR;
+    const read = this.staged.get(characterId) ?? null;
     this.staged.delete(characterId);
-    const classId = sim.world.get(entity, Player)?.classId ?? '';
+    const classId = this.room.sim.world.get(entity, Player)?.classId ?? '';
     const known = this.knownBy(entity);
-    const stored = read.rows.length > 0;
-    const slots = resolveHotbar(read.rows, classId, content, known);
     const bar: Bar = {
       characterId,
       classId,
-      slots,
-      offered: offeredOf(read, content),
-      stored,
+      ...this.contentsOf(read ?? DEFAULT_STORED_HOTBAR, classId, known),
+      unread: read === null,
       known,
       failed: false,
       due: true,
     };
-    if (!stored) bar.offered = offerSkills(bar, classId, content, known).offered;
     this.bars.set(entity, bar);
     this.offer(entity, bar);
   }
@@ -116,9 +113,13 @@ export class ZoneBar {
     if (bar) this.queue(bar, () => this.runSet(entity, bar, message));
   }
 
-  /** Autosave: new skills the database refused. */
+  /** Autosave: rows that could not be read, new skills the database refused. */
   retry(): void {
-    for (const [entity, bar] of this.bars) if (bar.failed) this.offer(entity, bar);
+    for (const [entity, bar] of this.bars) {
+      if (bar.unread && !this.chains.has(bar.characterId))
+        this.queue(bar, () => this.runRead(entity, bar));
+      else if (bar.failed) this.offer(entity, bar);
+    }
   }
 
   idle(characterId: string): Promise<void> {
@@ -132,6 +133,43 @@ export class ZoneBar {
   private knownBy(entity: EntityId): string[] {
     const { sim, content } = this.room;
     return knownSkillsOf({ world: sim.world, content }, entity);
+  }
+
+  /** What the stored rows make of a bar. */
+  private contentsOf(
+    read: Readonly<StoredHotbar>,
+    classId: string,
+    known: readonly string[],
+  ): Pick<Bar, 'slots' | 'offered' | 'stored'> {
+    const { content } = this.room;
+    const stored = read.rows.length > 0;
+    const bar = {
+      slots: resolveHotbar(read.rows, classId, content, known),
+      offered: offeredOf(read, content),
+      stored,
+    };
+    if (!stored) bar.offered = offerSkills(bar, classId, content, known).offered;
+    return bar;
+  }
+
+  /** Reads the rows the join could not and shows them; a bar that stays `unread` could not be read again. */
+  private async runRead(entity: EntityId, bar: Bar): Promise<void> {
+    if (!bar.unread) return;
+    const { characterId } = bar;
+    let read: StoredHotbar;
+    try {
+      read = await this.store.load(characterId);
+    } catch (err) {
+      this.room.log.error(
+        { err: loggableError(err), characterId },
+        'the hotbar still cannot be read',
+      );
+      return;
+    }
+    Object.assign(bar, this.contentsOf(read, bar.classId, bar.known), { unread: false });
+    if (this.bars.get(entity) === bar && !bar.due)
+      this.room.sendToEntity(entity, 'hotbar', hotbarMessageOf(bar.slots));
+    this.offer(entity, bar);
   }
 
   /** The bar as it should be with what the character knows now. */
@@ -199,6 +237,9 @@ export class ZoneBar {
         this.room.sendToEntity(entity, 'hotbar_rejected', refusal);
       }
     };
+    // What the player sees is not what is stored: never write the one over the other.
+    await this.runRead(entity, bar);
+    if (bar.unread) return answer('unavailable');
     const result = applyHotbarSet(bar.slots, message, bar.classId, content);
     if (!result.ok) return answer(result.reason);
     try {

@@ -1,6 +1,5 @@
 import type { Mob as MobTemplate } from '@ronnage/content-schema';
-import { profiled, type EntityId, type SimContext, type SystemDef, type World } from '../../core';
-import { mayMeet } from '../aoi';
+import { profiled, type EntityId, type SimContext, type SystemDef } from '../../core';
 import { autoAttackTargetOf, startAutoAttack, stopAutoAttack } from '../combat';
 import { isStaggered } from '../effects';
 import { isQuieted } from '../lamps';
@@ -8,7 +7,7 @@ import { avoidsGroundAt, isDashing, isMoving, planMove } from '../movement';
 import { InZone, Position } from '../spatial';
 import { cancelCast, castingOf, isSkillReady, useSkill } from '../skills';
 import { mobTemplateOf } from '../spawn';
-import { Faction, healFull, Health, isAlive } from '../vitals';
+import { healFull, Health, isAlive } from '../vitals';
 import { Brain, Dormant, March, SkillRest } from './components';
 import {
   AI_MOVE_BY,
@@ -22,59 +21,25 @@ import {
   distance,
   engage,
   haltWander,
-  nextAttacker,
+  nextAttackers,
   planHome,
   resetsOnLeash,
   shouldEvade,
   shouldScare,
   startEvade,
   startScare,
+  withoutAttacker,
   writeBrain,
 } from './helpers';
+import {
+  awakeAround,
+  type Candidate,
+  type IsAwakeAt,
+  nearestEnemy,
+  playerCandidates,
+} from './players';
 
 const TWO_PI = 2 * Math.PI;
-
-interface Candidate {
-  entity: EntityId;
-  x: number;
-  z: number;
-  zoneId: string;
-}
-
-/** Alive player-faction entities with a position, ascending by id (computed once per run). */
-function playerCandidates(ctx: SimContext): Candidate[] {
-  const { world } = ctx;
-  const result: Candidate[] = [];
-  for (const entity of world.query(Faction, Position, InZone)) {
-    if (world.get(entity, Faction)?.id !== 'player' || !isAlive(world, entity)) continue;
-    const pos = world.require(entity, Position);
-    result.push({ entity, x: pos.x, z: pos.z, zoneId: world.require(entity, InZone).zoneId });
-  }
-  return result;
-}
-
-/** Nearest candidate in the zone within `range` (ties: lower id) `mob` may meet, or null. */
-function nearestEnemy(
-  world: World,
-  mob: EntityId,
-  candidates: readonly Candidate[],
-  zoneId: string,
-  x: number,
-  z: number,
-  range: number,
-): EntityId | null {
-  let best: EntityId | null = null;
-  let bestD = Number.POSITIVE_INFINITY;
-  for (const c of candidates) {
-    if (c.zoneId !== zoneId) continue;
-    const d = distance(x, z, c.x, c.z);
-    if (d <= range && d < bestD && mayMeet(world, mob, c.entity)) {
-      best = c.entity;
-      bestD = d;
-    }
-  }
-  return best;
-}
 
 function nextWanderAt(ctx: SimContext, now: number): number {
   const { min, max } = ctx.content.balance.ai.wander_pause_s;
@@ -174,6 +139,8 @@ function decide(
     planHome(ctx, mob, home, template);
     return { ...next, state: 'returning', enemy: null, fleeUntilMs: 0 };
   };
+  /** A strong mob that gives up on an enemy who is still there: deaf until home, or it could be shot from where it cannot get. */
+  const giveUp = (): Brain => ({ ...goHome(), evading: resetsOnLeash(template) });
 
   switch (brain.state) {
     case 'engaged': {
@@ -187,18 +154,19 @@ function decide(
         stopAutoAttack(ctx, mob, 'leash');
         if (evade) return startEvade(ctx, mob, next, template);
         if (resetsOnLeash(template)) healFull(ctx, mob);
-        return goHome();
+        return giveUp();
       }
       // R2.1: a cast has stopped the auto-attack, that is no lost enemy. It goes on by itself afterwards.
       if (casting || isStaggered(world, mob) || isDashing(world, mob)) return next;
       const enemy = autoAttackTargetOf(world, mob);
       if (enemy === null) {
         // M6.4: one of a group fell, the fight goes on with the others.
-        const other = nextAttacker(ctx, brain);
-        if (other !== null && startAutoAttack(ctx, mob, other).ok) {
-          return { ...next, enemy: other, other: null };
+        for (const other of nextAttackers(ctx, brain)) {
+          if (!startAutoAttack(ctx, mob, other).ok) continue;
+          return { ...next, enemy: other, others: withoutAttacker(brain.others, other) };
         }
-        return goHome();
+        // Its enemy fell and nobody else is there: whoever strikes it on the way home has a fight.
+        return brain.enemy !== null && isAlive(world, brain.enemy) ? giveUp() : goHome();
       }
       // M7: a scare at low HP, else maybe use a skill on the enemy.
       if (shouldScare(ctx, mob, brain, template)) {
@@ -255,57 +223,16 @@ function decide(
   }
 }
 
-/**
- * M6.2 (§7.2): AOI cells (`balance.aoi.cell_size_m`) that contain a living player, per zone, built
- * once per think run from the player candidates. Cell key = `row * 65536 + col` (zones are at most
- * 2048 m, so a column never reaches 65536 even with 1 m cells).
- */
-type OccupiedCells = Map<string, Set<number>>;
-
-function occupiedCells(candidates: readonly Candidate[], cellSize: number): OccupiedCells {
-  const cells: OccupiedCells = new Map();
-  for (const c of candidates) {
-    let zone = cells.get(c.zoneId);
-    if (!zone) {
-      zone = new Set();
-      cells.set(c.zoneId, zone);
-    }
-    zone.add(Math.floor(c.z / cellSize) * 65536 + Math.floor(c.x / cellSize));
-  }
-  return cells;
-}
-
-/** True when an occupied cell of the zone lies within `radius` cells (Chebyshev) of (x, z). */
-function playerNear(
-  occupied: OccupiedCells,
-  zoneId: string,
-  x: number,
-  z: number,
-  cellSize: number,
-  radius: number,
-): boolean {
-  const zone = occupied.get(zoneId);
-  if (!zone || zone.size === 0) return false;
-  const col = Math.floor(x / cellSize);
-  const row = Math.floor(z / cellSize);
-  for (let r = row - radius; r <= row + radius; r++) {
-    for (let c = col - radius; c <= col + radius; c++) {
-      if (zone.has(r * 65536 + c)) return true;
-    }
-  }
-  return false;
-}
-
 function think(ctx: SimContext): void {
   const { world, clock, content } = ctx;
   const now = clock.nowMs;
   let cached: Candidate[] | null = null;
-  const candidates = (): Candidate[] => (cached ??= playerCandidates(ctx));
+  const candidates = (): Candidate[] => (cached ??= playerCandidates(world));
   // M6.2: mob dormancy (absent config = every due mob decides, exactly as before).
   const dormancy = content.balance.ai.dormancy;
   const cellSize = content.balance.aoi.cell_size_m;
   const radiusCells = dormancy ? Math.ceil(dormancy.radius_m / cellSize) : 0;
-  let occupied: OccupiedCells | null = null;
+  let isAwakeAt: IsAwakeAt | null = null;
 
   for (const mob of world.query(Brain, Position)) {
     const brain = world.get(mob, Brain);
@@ -321,11 +248,8 @@ function think(ctx: SimContext): void {
     ) {
       const pos = world.require(mob, Position);
       const zoneId = world.get(mob, InZone)?.zoneId;
-      occupied ??= occupiedCells(candidates(), cellSize);
-      if (
-        zoneId === undefined ||
-        !playerNear(occupied, zoneId, pos.x, pos.z, cellSize, radiusCells)
-      ) {
+      isAwakeAt ??= awakeAround(content, candidates(), cellSize, radiusCells);
+      if (zoneId === undefined || !isAwakeAt(zoneId, pos.x, pos.z)) {
         // Skip the decision: no rng draw, no path, no aggro scan.
         world.add(mob, Brain, { ...brain, nextThinkMs: now + dormancy.think_interval_ms });
         if (!world.has(mob, Dormant)) world.add(mob, Dormant, { sinceMs: now });

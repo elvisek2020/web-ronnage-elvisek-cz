@@ -1,5 +1,5 @@
 import type { EntityId, SimContext, SystemDef } from '../../core';
-import { planApproach, startAutoAttack } from '../combat';
+import { planApproach } from '../combat';
 import { dueStrikes, GroundMark, landMark, sprungTraps, strikeAgain } from '../marks';
 import { isWalkingOffGround, MovePath, stopMoving, stopSteering } from '../movement';
 import { Player } from '../presence';
@@ -7,7 +7,7 @@ import { InZone, Position } from '../spatial';
 import { Dead, Health, Mana } from '../vitals';
 import { useSkill } from './api';
 import { endApproach, isApproachable, refuseApproach } from './approach';
-import { cancelCast } from './casts';
+import { cancelCast, loseCastTarget, strikeOn } from './casts';
 import { Casting, SkillApproach, SkillCooldowns } from './components';
 import { applySkill, executeSkill } from './execute';
 import { skillAt } from './kit';
@@ -108,12 +108,12 @@ function completeCast(ctx: SimContext, entity: EntityId): void {
       world.has(target, Dead) ||
       world.get(target, InZone)?.zoneId !== world.get(entity, InZone)?.zoneId
     ) {
-      cancelCast(ctx, entity, 'target_lost');
+      loseCastTarget(ctx, entity, 'target_lost');
       return;
     }
     const reach = skill.range_m + content.balance.skills.range_tolerance_m;
     if (distanceXZ(position, targetPosition) > reach) {
-      cancelCast(ctx, entity, 'out_of_range');
+      loseCastTarget(ctx, entity, 'out_of_range');
       return;
     }
   }
@@ -126,10 +126,7 @@ function completeCast(ctx: SimContext, entity: EntityId): void {
   const { place, seq } = casting;
   if (mark === undefined) executeSkill(ctx, entity, skill, place, target, seq);
   else executeSkill(ctx, entity, skill, place, target, seq, landMark(ctx, mark));
-  if (casting.resumeAttack !== null && world.exists(entity) && !world.has(entity, Casting)) {
-    // Failure (target dead, gone, out of reach) is ignored: the attack simply stays off.
-    startAutoAttack(ctx, entity, casting.resumeAttack, { seq: casting.seq });
-  }
+  if (world.exists(entity) && !world.has(entity, Casting)) strikeOn(ctx, entity, casting);
 }
 
 /**
@@ -138,7 +135,8 @@ function completeCast(ctx: SimContext, entity: EntityId): void {
  * (gone, dead or in another zone → `target_lost`), the range (`out_of_range`) and the MP of
  * players (`no_mana`), then removes `Casting`, emits `skills.cast_ended {completed}`, executes the
  * skill (M7.md §6.1.3) and resumes the auto-attack the cast stopped (when still valid and not
- * dropped by a cleared selection, `combat.target_cleared`). R2.1: a cast with a mark on the ground does not ask for its target
+ * dropped by a cleared selection, `combat.target_cleared`); a creature resumes it also when its target was lost or walked out of
+ * range. R2.1: a cast with a mark on the ground does not ask for its target
  * or the range: it hits whoever stands inside now, after everybody has moved.
  */
 export const castSystem: SystemDef = {

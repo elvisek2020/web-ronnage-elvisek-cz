@@ -263,6 +263,11 @@ describe('checkQuests', () => {
           - { id: b, kind: deliver, item: item.boar_hide, count: 5 }`,
         ],
         [
+          'quests/chapter_4.yaml',
+          'mobs: [mob.dusk_wolf], count: 10, near: { x: 640, z: 70 }',
+          'mobs: [mob.dusk_wolf], count: 10, near: { x: 640, z: 170 }',
+        ],
+        [
           side,
           '- { id: a, kind: deliver, item: item.weaver_silk, count: 4 }',
           `- { id: a, kind: deliver, item: item.weaver_silk, count: 4 }
@@ -273,6 +278,7 @@ describe('checkQuests', () => {
     ).toEqual([
       `${c1} quests.2.stages.0.objectives.0.count: 7 is above the 6 points of "wild_thyme"`,
       `${c1} quests.3.stages.1.objectives.0.mobs: the main line must not wait for a rare mob`,
+      'quests/chapter_4.yaml quests.0.stages.0.objectives.0.near: none of the mobs lives there',
       `${side} quests.1.stages.0.objectives.0.mobs.0: mob.ashen_whelp does not spawn in any zone`,
       `${side} quests.3.stages.0.objectives.0.item: item.ninth_voice_mace is not stackable`,
       `${side} quests.3.stages.0.objectives.0.item: nothing drops or sells item.ninth_voice_mace`,
@@ -386,7 +392,7 @@ describe('checkQuests', () => {
         ],
         [
           c2,
-          '- { id: b, kind: kill, mobs: [mob.heath_viper], count: 6 }',
+          '- { id: b, kind: kill, mobs: [mob.heath_viper], count: 6, near: { x: 70, z: 405 } }',
           `- { id: b, kind: kill, mobs: [mob.heath_viper], count: 6 }
           - { id: c, kind: use, object: table_runes, count: 1 }`,
         ],
@@ -491,6 +497,25 @@ describe('hints of the quest catalog', () => {
     expect(placesOf('quest.ash_lord_hunt', 'a')).toEqual([[900, 901, 20]]);
   });
 
+  it('lead first to the ground the words of the quest name (`near`), not to the one nearest to the giver', async () => {
+    const { hints } = questCatalogOf(await bundleWith({}))!;
+    for (const [id, objective, x, z] of [
+      // Beside the boat in the south-west, right beside the coach.
+      ['quest.lost_patrol_boat', 'b', 228, 1960],
+      ['quest.coach_in_sand', 'b', 192, 1608],
+      // West of the boars.
+      ['quest.road_belongs_to_people', 'b', 415, 216],
+      // The western side of the hill.
+      ['quest.song_of_nine', 'b', 70, 405],
+      ['quest.vipers_on_path', 'a', 70, 405],
+      // The north of the forest.
+      ['quest.into_dusk', 'a', 640, 70],
+    ] as const) {
+      expect(hints[id]![objective]![0], id).toMatchObject({ shape: 'circle', x, z });
+      expect(hints[id]![objective], id).toHaveLength(3);
+    }
+  });
+
   it('lead to what drops the item often enough at the level, nearest to the giver first', async () => {
     const bundle = await bundleWith({});
     const { hints } = questCatalogOf(bundle)!;
@@ -542,6 +567,14 @@ describe('hints of the quest catalog', () => {
     person.route = {} as NonNullable<typeof person.route>;
     const { x, z } = person;
     expect(hint()).toEqual({ shape: 'point', zone: 'zone.greenhollow', x, z, npc: goal.npc });
+  });
+
+  it('show one place of somebody who stands elsewhere after a quest, and say who it is (P4)', async () => {
+    const { hints } = questCatalogOf(await bundleWith({}))!;
+    // Kašpar sits at the stone; beside his brother he comes two quests later, and nobody may know before.
+    expect(hints['quest.who_does_not_sleep']!.b).toEqual([
+      { shape: 'point', zone: 'zone.greenhollow', x: 338, z: 1948, npc: 'npc.sleepless_kaspar' },
+    ]);
   });
 
   it('the direction shown: the ground the character stands in, else the one the quest means', () => {

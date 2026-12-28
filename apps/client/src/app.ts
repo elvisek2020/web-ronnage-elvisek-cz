@@ -214,11 +214,7 @@ import { bakedItemCatalog, itemDisplayName } from './inventory/item-catalog';
 import { createLootToasts, destroyDialogOpener, type LootToasts } from './ui/inventory';
 // P1.2: announced maintenance (countdown banner, maintenance screen, title/lobby note).
 import { createMaintenanceBanner, type MaintenanceBanner } from './ui/maintenance-banner';
-import {
-  EMPTY_NOTICE_CHAT,
-  chatLinesForNotice,
-  type MaintenanceSnapshot,
-} from './ui/maintenance-model';
+import { NoticeChat, type MaintenanceSnapshot } from './ui/maintenance-model';
 import { createMaintenanceNote } from './ui/maintenance-note';
 import { createMaintenanceScreen, type MaintenanceScreen } from './ui/maintenance-screen';
 // M4.10: auto loot, items on the action bar, the admin menu.
@@ -1780,7 +1776,7 @@ export class App {
       },
     });
     worldHud.mountMaintenance(maintenanceBanner.element, maintenanceScreen.element);
-    let noticeChat = EMPTY_NOTICE_CHAT;
+    const noticeChat = new NoticeChat();
     // M5: inventory, loot toasts and ground drops.
     const lootToasts = createLootToasts();
     worldHud.mountLootToasts(lootToasts.element);
@@ -2083,7 +2079,7 @@ export class App {
         const accessToken = await this.session.freshAccessToken();
         return accessToken ? { accessToken, characterId: character.id } : null;
       },
-      refreshCredentials: () => this.session.refresh(),
+      refreshCredentials: () => this.session.renew(),
       onStatus: (status) => {
         worldHud.setStatus(status);
         if (status.kind === 'maintenance') {
@@ -2327,6 +2323,8 @@ export class App {
         // M4.10: `gm_who` / `gm_result` of the admin menu; auto loot is sent again after `self`.
         admin.setRoom(room);
         staffMap.setRoom(room);
+        noticeChat.roomChanged();
+        if (room) maintenanceBanner.hide(); // a window that is still open is announced again
         this.autoLoot.reset();
         this.clearAutoLootTimer();
         unwatch?.();
@@ -2414,9 +2412,8 @@ export class App {
       onServerNotice: (notice) => {
         maintenanceBanner.notice(notice);
         admin.notice(notice);
-        const result = chatLinesForNotice(noticeChat, notice);
-        noticeChat = result.state;
-        for (const line of result.lines) chat.controller.notice(line.key, line.params);
+        for (const { key, params } of noticeChat.linesFor(notice))
+          chat.controller.notice(key, params);
       },
       onEnd: (end) => this.onWorldEnded(end),
       ...(lagMs > 0 ? { simulatedLagMs: lagMs } : {}),
@@ -3364,7 +3361,7 @@ export class App {
         if (this.guests.playing) void this.showCharacters();
         // The token was rejected even after a refresh: start over with a clean login.
         else if (this.session.isAuthenticated) void this.logoutTo({ i18nKey: end.errorKey });
-        else this.showAuth({ i18nKey: end.errorKey });
+        else this.showSignIn(this.sessionLost ?? { i18nKey: end.errorKey });
         return;
       case 'character_not_found':
         void this.showCharacters({ i18nKey: end.errorKey });
@@ -3391,7 +3388,7 @@ export class App {
       case 'banned':
         // M4.7: the ban revoked every session; the login form says why (login is refused too).
         if (this.session.isAuthenticated) void this.logoutTo({ i18nKey: end.errorKey });
-        else this.showAuth({ i18nKey: end.errorKey });
+        else this.showSignIn({ i18nKey: end.errorKey });
         return;
       case 'kicked':
         // M4.7: a GM kick; the player may enter again from the character list. G1: a guest without a place too.

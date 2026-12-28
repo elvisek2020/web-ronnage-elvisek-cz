@@ -8,6 +8,7 @@
 import type { AppearanceOptionView, MetaResponse } from '@ronnage/protocol';
 import {
   defaultAppearance,
+  fitsBody,
   resolveAppearance,
   type Appearance,
   type AppearanceRules,
@@ -21,7 +22,7 @@ export function appearanceRulesFromMeta(meta: MetaAppearance): AppearanceRules {
   return {
     slots: meta.appearance.slots.map((slot) => ({
       id: slot.id,
-      options: slot.options.map((option) => ({ id: option.id, classes: option.classes })),
+      options: slot.options.map(({ id, classes, bodies }) => ({ id, classes, bodies })),
     })),
     defaults: Object.fromEntries(
       meta.classes.map((playable) => [playable.id, playable.appearanceDefaults]),
@@ -29,11 +30,26 @@ export function appearanceRulesFromMeta(meta: MetaAppearance): AppearanceRules {
   };
 }
 
-/** Options of a slot that `classId` may pick (UI order). */
-export function offeredOptions(slot: SlotView, classId: string): AppearanceOptionView[] {
+/** Options of a slot that `classId` with the body `bodyId` may pick (UI order); without a body all bodies count. */
+export function offeredOptions(
+  slot: SlotView,
+  classId: string,
+  bodyId?: string,
+): AppearanceOptionView[] {
   return slot.options.filter(
-    (option) => option.classes === undefined || option.classes.includes(classId),
+    (option) =>
+      (option.classes === undefined || option.classes.includes(classId)) &&
+      fitsBody(option, bodyId),
   );
+}
+
+/** The chosen body: the first slot of the catalog (`packages/content-schema/src/appearance.ts`). */
+export function bodyOf(
+  meta: MetaAppearance,
+  selection: Readonly<Record<string, string>>,
+): string | undefined {
+  const first = meta.appearance.slots[0];
+  return first?.kind === 'body' ? selection[first.id] : undefined;
 }
 
 /** The look of a new character of `classId` (every slot, class defaults). */
@@ -54,7 +70,10 @@ export function completeSelection(
   return resolveAppearance(selection, appearanceRulesFromMeta(meta), classId);
 }
 
-/** `selection` with `slotId` set to `optionId`, or unchanged when the class may not pick it. */
+/**
+ * `selection` with `slotId` set to `optionId`, or unchanged when the class or the body may not pick it. Another body takes the
+ * choices with it that do not go with it (a beard).
+ */
 export function selectOption(
   meta: MetaAppearance,
   classId: string,
@@ -63,10 +82,10 @@ export function selectOption(
   optionId: string,
 ): Appearance {
   const slot = meta.appearance.slots.find((candidate) => candidate.id === slotId);
-  const allowed = slot ? offeredOptions(slot, classId).some((o) => o.id === optionId) : false;
   const next = completeSelection(meta, classId, selection);
-  if (allowed) next[slotId] = optionId;
-  return next;
+  const body = slot === meta.appearance.slots[0] ? undefined : bodyOf(meta, next);
+  if (!slot || !offeredOptions(slot, classId, body).some((o) => o.id === optionId)) return next;
+  return completeSelection(meta, classId, { ...next, [slotId]: optionId });
 }
 
 /** A random offered option in every slot ("Náhodně"); `random` returns [0, 1). */
@@ -76,15 +95,16 @@ export function randomSelection(
   random: () => number = Math.random,
 ): Appearance {
   const result = defaultSelection(meta, classId);
-  for (const slot of meta.appearance.slots) {
-    const options = offeredOptions(slot, classId);
+  // Catalog order: the body comes first and says what goes with it.
+  for (const [index, slot] of meta.appearance.slots.entries()) {
+    const options = offeredOptions(slot, classId, index === 0 ? undefined : bodyOf(meta, result));
     if (options.length === 0) continue;
     const roll = random();
-    const index = Math.min(
+    const pick = Math.min(
       options.length - 1,
       Math.max(0, Math.floor((Number.isFinite(roll) ? roll : 0) * options.length)),
     );
-    result[slot.id] = (options[index] as AppearanceOptionView).id;
+    result[slot.id] = (options[pick] as AppearanceOptionView).id;
   }
   return result;
 }
@@ -117,7 +137,8 @@ export interface AppearanceSlotRow {
 
 /**
  * One row per catalog slot with at least one option for `classId` (catalog order), the selected
- * option marked. `selection` is completed first, so exactly one option per row is selected.
+ * option marked. `selection` is completed first, so exactly one option per row is selected. A slot in which the body leaves no
+ * choice (a woman's beard) has no row.
  */
 export function appearanceRows(
   meta: MetaAppearance,
@@ -126,9 +147,11 @@ export function appearanceRows(
 ): AppearanceSlotRow[] {
   const complete = completeSelection(meta, classId, selection);
   const rows: AppearanceSlotRow[] = [];
-  for (const slot of meta.appearance.slots) {
-    const options = offeredOptions(slot, classId);
-    if (options.length === 0) continue;
+  const body = bodyOf(meta, complete);
+  for (const [index, slot] of meta.appearance.slots.entries()) {
+    const all = offeredOptions(slot, classId);
+    const options = index === 0 ? all : offeredOptions(slot, classId, body);
+    if (options.length === 0 || (options.length === 1 && all.length > 1)) continue;
     rows.push({
       id: slot.id,
       kind: slot.kind,

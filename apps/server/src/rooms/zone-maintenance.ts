@@ -46,6 +46,9 @@ const STATE_GAUGE: Record<ZoneMaintenancePhase, number> = {
   closed: 2,
 };
 
+/** Longer than any dropped connection is waited for (RECONNECT_WINDOW_S). */
+const CANCEL_TOLD_MS = 60_000;
+
 /** Same window for the room (id, shutdown time, reason). */
 function sameWindow(a: MaintenanceWindowView | null, b: MaintenanceWindowView | null): boolean {
   if (a === null || b === null) return a === b;
@@ -60,6 +63,8 @@ export class ZoneMaintenance {
   private active: MaintenanceWindowView | null = null;
   /** Reminder times (epoch ms, ascending) still due for `active` while scheduled. */
   private reminders: number[] = [];
+  /** When the last window was cancelled. */
+  private cancelledAtMs = -Infinity;
   /** Identifies the running drain, so a stale drain never flips a newer phase to `closed`. */
   private drainSeq = 0;
   private readonly unsubscribe: () => void;
@@ -93,10 +98,10 @@ export class ZoneMaintenance {
         return;
       case 'draining':
         // The drain finishes on its own; only a cancellation (window gone) interrupts the phase.
-        if (!window) this.cancel();
+        if (!window) this.cancel(nowMs);
         return;
       case 'closed':
-        if (!window) this.cancel();
+        if (!window) this.cancel(nowMs);
         else if (!sameWindow(window, this.active)) {
           // A new window while closed (cancelled and announced again between two polls).
           if (nowMs < window.shutdownAtMs) this.schedule(window, nowMs);
@@ -110,6 +115,15 @@ export class ZoneMaintenance {
   noticeForJoin(nowMs: number): ServerNoticeMessage | null {
     if (this.current !== 'scheduled' || !this.active) return null;
     return scheduledNotice(this.active, nowMs);
+  }
+
+  /**
+   * The notice for a dropped connection that came back: messages sent meanwhile are lost, and the banner counts on by itself. A cancel is
+   * told only while it is fresh, because each one is a line in the chat.
+   */
+  noticeForReturn(nowMs: number): ServerNoticeMessage | null {
+    const wasCancelled = this.current === 'idle' && nowMs - this.cancelledAtMs < CANCEL_TOLD_MS;
+    return wasCancelled ? cancelledNotice() : this.noticeForJoin(nowMs);
   }
 
   /** True while joins must be refused with 4010 (draining or closed). */
@@ -126,7 +140,7 @@ export class ZoneMaintenance {
   private tickScheduled(window: MaintenanceWindowView | null, nowMs: number): void {
     const active = this.active;
     if (!window || !active) {
-      this.cancel();
+      this.cancel(nowMs);
       return;
     }
     if (!sameWindow(window, active)) {
@@ -183,8 +197,9 @@ export class ZoneMaintenance {
       });
   }
 
-  private cancel(): void {
+  private cancel(nowMs: number): void {
     const window = this.active;
+    this.cancelledAtMs = nowMs;
     this.active = null;
     this.reminders = [];
     this.drainSeq++;

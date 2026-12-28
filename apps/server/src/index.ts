@@ -153,6 +153,7 @@ async function main(config: Config, log: Logger): Promise<void> {
   const saveBarrier = new CharacterSaveBarrier();
   const characterGate = new CharacterDeletionGate();
 
+  const sessions = createSessionRepository(database.db);
   const housekeeping = startHousekeeping({
     bugReports,
     passwordResets,
@@ -166,6 +167,7 @@ async function main(config: Config, log: Logger): Promise<void> {
     lootClaimRetentionDays: config.LOOT_CLAIM_RETENTION_DAYS,
     quests,
     questDailyRetentionDays: config.QUEST_DAILY_RETENTION_DAYS,
+    sessions,
     // G1 (ADR 0098): also with GUESTS_MAX=0, those from before still run out.
     ...(content.guests
       ? {
@@ -266,7 +268,7 @@ async function main(config: Config, log: Logger): Promise<void> {
     gracefulShutdown: true,
     api: {
       accounts,
-      sessions: createSessionRepository(database.db),
+      sessions,
       emailVerifications: createEmailVerificationRepository(database.db),
       mailer,
       composeVerificationEmail: (input) => buildVerificationEmail(input, translate),

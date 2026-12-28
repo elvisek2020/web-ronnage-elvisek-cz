@@ -6,8 +6,14 @@ import { Level } from '../progression';
 import { Position } from '../spatial';
 import { isStrongMob, mobTemplateOf } from '../spawn';
 import { healFull, Health, isAlive } from '../vitals';
-import { Brain, Dormant, type BrainState } from './components';
-import { AI_MOVE_BY, FLEE_EXTRA_S, FLEE_PATH_FACTOR, HOME_PATH_EXTRA_M } from './constants';
+import { Brain, Dormant, type Attacker, type BrainState } from './components';
+import {
+  AI_MOVE_BY,
+  FLEE_EXTRA_S,
+  FLEE_PATH_FACTOR,
+  HOME_PATH_EXTRA_M,
+  OTHERS_MAX,
+} from './constants';
 
 /**
  * M6.2 (§7.2): stores the mob's new Brain and wakes it: a `Dormant` mark is removed and its next
@@ -33,7 +39,8 @@ export function haltWander(ctx: SimContext, mob: EntityId): void {
 /**
  * M4.13 (ADR 0046): the one anti-abuse rule. A strong mob (`rank: rare` or `ai.leash_reset`) gives a
  * fight up right beyond `leash_range`, heals to full and ignores hits, taunts and debuffs until it is
- * home. Every other mob is ordinary: it keeps its wounds and can always be fought again.
+ * home (`evading`). One that goes home because its enemy fell is still wounded, so it hears them. Every other mob is ordinary: it
+ * keeps its wounds and can always be fought again.
  */
 export function resetsOnLeash(template: MobTemplate): boolean {
   return isStrongMob(template);
@@ -97,14 +104,13 @@ export function distance(ax: number, az: number, bx: number, bz: number): number
 }
 
 /**
- * M4.13: whether a hit, taunt or debuff can pull a `returning` mob back into the fight: an ordinary
- * mob within `leash_range` of its home. Farther out it keeps walking home, strong and evading mobs
- * always do.
+ * M4.13: whether a hit, taunt or debuff can pull a `returning` mob back into the fight: within `leash_range` of its home, unless
+ * it is deaf (`evading`), which a strong mob is after it gave up on a living enemy.
  */
 export function canReengage(ctx: SimContext, mob: EntityId, brain: Brain): boolean {
   const template = mobTemplateOf(ctx.world, ctx.content, mob);
   const pos = ctx.world.get(mob, Position);
-  if (!template || !pos || brain.evading || resetsOnLeash(template)) return false;
+  if (!template || !pos || brain.evading) return false;
   return distance(brain.homeX, brain.homeZ, pos.x, pos.z) <= template.ai.leash_range;
 }
 
@@ -136,18 +142,35 @@ export function engage(
   return true;
 }
 
+/** M6.4: the attackers a mob remembers once `entity` has hit it now, newest first. */
+export function withAttacker(
+  others: readonly Attacker[],
+  entity: EntityId,
+  atMs: number,
+): readonly Attacker[] {
+  return [{ entity, atMs }, ...withoutAttacker(others, entity)].slice(0, OTHERS_MAX);
+}
+
+/** M6.4: the attackers a mob remembers without `entity`. */
+export function withoutAttacker(
+  others: readonly Attacker[],
+  entity: EntityId,
+): readonly Attacker[] {
+  return others.filter((other) => other.entity !== entity);
+}
+
 /**
- * M6.4: whom an engaged mob turns to when its enemy is dead or gone: the last other attacker, when it is alive and hit the
- * mob within `chase.provoked_s`. An enemy that died is forgotten at once (`vitals.died` in ./subscriptions); one that is merely
- * out of reach is no reason (the mob goes home as before).
+ * M6.4: whom an engaged mob can turn to when its enemy is dead or gone, newest first: the other attackers that are alive and hit
+ * it within `chase.provoked_s`. Who died is forgotten at once (`vitals.died` in ./subscriptions); an enemy that is merely out of
+ * reach is no reason (the mob goes home as before).
  */
-export function nextAttacker(ctx: SimContext, brain: Brain): EntityId | null {
+export function nextAttackers(ctx: SimContext, brain: Brain): EntityId[] {
   const { world, clock, content } = ctx;
-  if (brain.enemy !== null && world.exists(brain.enemy) && isAlive(world, brain.enemy)) return null;
-  if (brain.other === null) return null;
-  const { entity, atMs } = brain.other;
-  if (clock.nowMs - atMs >= content.balance.ai.chase.provoked_s * 1000) return null;
-  return world.exists(entity) && isAlive(world, entity) ? entity : null;
+  if (brain.enemy !== null && isAlive(world, brain.enemy)) return [];
+  const since = clock.nowMs - content.balance.ai.chase.provoked_s * 1000;
+  return brain.others
+    .filter(({ entity, atMs }) => atMs > since && isAlive(world, entity))
+    .map(({ entity }) => entity);
 }
 
 /**

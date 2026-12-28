@@ -38,6 +38,20 @@ describe('regions of known waystones (M4.17)', () => {
     expect([...knownRegions(regions, new Set(['hvozd', 'unknown_id']))].sort()).toEqual([0, 1]);
   });
 
+  it('only the region where everybody begins is given; another stone everybody knows needs a visit', () => {
+    const port = zoneRegionsOf({ biome: BIOME }, [...STONES, stone('kotvin', 140, 20, true)]);
+    if (!port) throw new Error('no regions');
+    const own = createFog(160, 160);
+    // `discoveries` of the server names them from the first message on.
+    const told = new Set(['lipovec', 'kotvin']);
+    expect([...knownRegions(port, told, own)]).toEqual([0]);
+    revealAround(own, 20, 80, 40);
+    expect([...knownRegions(port, told, own)]).toEqual([0]);
+    // It travelled there: the stone lies within its first steps.
+    revealAround(own, 137, 22, 40);
+    expect([...knownRegions(port, told, own)].sort()).toEqual([0, 1]);
+  });
+
   it('there are none without region cells or stones; a stone outside uncovers nothing', () => {
     expect(zoneRegionsOf({}, STONES)).toBeNull();
     expect(zoneRegionsOf(null, STONES)).toBeNull();

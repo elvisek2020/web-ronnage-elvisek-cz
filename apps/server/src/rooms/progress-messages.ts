@@ -50,40 +50,36 @@ export function levelUpMessageOf(event: SimEvents['progression.leveled_up']): Le
   return { level: event.level };
 }
 
-/** True when both `progress` messages carry the same numbers (null = never sent). */
-export function sameProgress(a: ProgressMessage | null, b: ProgressMessage): boolean {
+/** True when the last `progress` message carries these numbers (null = never sent): asked before a new one is built. */
+export function sameProgress(a: ProgressMessage | null, b: ProgressSnapshot): boolean {
   return (
     a !== null && a.level === b.level && a.xp === b.xp && a.xpToNext === b.xpToNext && a.sp === b.sp
   );
 }
 
-const STAT_FIELDS = [
-  'level',
-  'maxHp',
-  'maxMp',
-  'patk',
-  'pdef',
-  'matk',
-  'mdef',
-  'atkSpeed',
-  'critChance',
-  'attackRange',
-] as const satisfies readonly (keyof StatsMessage)[];
-
-const ATTRIBUTE_FIELDS = [
-  'str',
-  'dex',
-  'con',
-  'int',
-  'wis',
-  'will',
-] as const satisfies readonly (keyof StatsMessage['attributes'])[];
-
-/** True when both `stats` messages carry the same numbers (null = never sent). */
-export function sameStats(a: StatsMessage | null, b: StatsMessage): boolean {
-  if (a === null) return false;
+/**
+ * True when the last `stats` message carries this sheet and level (null = never sent). Asked for every client in every tick, so it
+ * compares the numbers of the sheet itself and builds nothing; a field added to `statsMessageOf` belongs here, too (tested).
+ */
+export function sameStats(last: StatsMessage | null, level: number, sheet: StatSheet): boolean {
+  if (last === null || last.level !== level) return false;
+  const { attributes: was } = last;
+  const { attributes: is, stats } = sheet;
   return (
-    STAT_FIELDS.every((field) => a[field] === b[field]) &&
-    ATTRIBUTE_FIELDS.every((field) => a.attributes[field] === b.attributes[field])
+    last.maxHp === stats.maxHp &&
+    last.maxMp === stats.maxMp &&
+    last.patk === stats.patk &&
+    last.pdef === stats.pdef &&
+    last.matk === stats.matk &&
+    last.mdef === stats.mdef &&
+    last.atkSpeed === stats.atkSpeed &&
+    last.critChance === stats.critChance &&
+    last.attackRange === stats.attackRange &&
+    was.str === is.str &&
+    was.dex === is.dex &&
+    was.con === is.con &&
+    was.int === is.int &&
+    was.wis === is.wis &&
+    was.will === is.will
   );
 }

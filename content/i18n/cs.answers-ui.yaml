@@ -41,7 +41,7 @@ ui.lamp:
   # Under both halves, one of three.
   try_first: '{count, plural, one {Ještě si zkus tu druhou půlku.} few {Nejdřív si zkus obojí.} other {Nejdřív si zkus obojí.}} Na každý stín si vezmi tři léčivé lektvary. Když to nevyjde, nic neztrácíš.'
   free: Teď odpověz. Když si to rozmyslíš, stačí svíčka na rozmyšlenou. Zkoušet můžeš i potom, kdykoli a zadarmo.
-  candles: 'Změnit odpověď stojí svíčku na rozmyšlenou. {count, plural, =0 {Nemáš žádnou, prodává je Oldřich pod Hláskou} one {Máš # svíčku} few {Máš # svíčky} other {Máš # svíček}}. Co už umíš, ti zůstane.'
+  candles: 'Změnit odpověď stojí svíčku na rozmyšlenou. {count, plural, =0 {Nemáš žádnou, prodává je Oldřich v Táboře u Hlásky} one {Máš # svíčku} few {Máš # svíčky} other {Máš # svíček}}. Co už umíš, ti zůstane.'
   # Said for good.
   said_stay: 'Lampa se rozhořela. Tvůj druhý stín si lehl za tebe a zůstal.{more, select, yes { Další tlačítka tě naučí Alžběta v Lipovci.} other {}}'
   said_go: 'Lampa se rozhořela. Tvůj druhý stín vyběhl napřed a čeká, až půjdeš.{more, select, yes { Další tlačítka tě naučí Alžběta v Lipovci.} other {}}'

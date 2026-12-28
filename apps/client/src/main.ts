@@ -26,7 +26,7 @@ import { createSyncedStorage } from './account-settings/synced-storage';
 import { App } from './app';
 import { bakedAudioManifest, createGameAudio } from './audio';
 import { createChatSettingsStore } from './chat/chat-settings';
-import { clientSystem, isPad } from './desktop/client-system';
+import { clientSystem, isPad, isTablet } from './desktop/client-system';
 import { i18nKeys, LOCALE, t } from './i18n';
 import { newsReleases } from './news/news-model';
 import { createApiClient } from './session/icon-sign-in';
@@ -85,6 +85,7 @@ bindTouchMode({
   window,
   touchPoints: navigator.maxTouchPoints,
   finePointer: window.matchMedia('(any-pointer: fine)').matches,
+  tablet: isTablet(navigator),
   search: window.location.search,
   gameKey: (code) => actionsByCode(settings.get().controls.bindings).has(code),
   isTyping: isTypingTarget,

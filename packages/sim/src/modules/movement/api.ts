@@ -36,6 +36,7 @@ import {
   type PathRoute,
 } from './components';
 import { PATH_SEARCH_SECTION, ROUTE_SEARCH_SECTION } from './constants';
+import { findPathOnce } from './failed-searches';
 import { avoidedGroundIn } from './ground';
 import { groundPriceIn } from './ground-price';
 import {
@@ -443,7 +444,7 @@ function searchPoints(
       }
     }
     const result = profiled(ctx, PATH_SEARCH_SECTION, () =>
-      findPath(grid, start, goalCell, { maxNodes: allowance.nodes - around, maxCost }),
+      findPathOnce(grid, start, goalCell, { maxNodes: allowance.nodes - around, maxCost }),
     );
     expanded = around + result.expanded;
     allowance.spend(expanded);

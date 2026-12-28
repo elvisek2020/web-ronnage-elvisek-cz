@@ -21,14 +21,15 @@ export type QuestHint =
   | { shape: 'rect'; zone: string; x: number; z: number; width: number; depth: number }
   /**
    * A stone, a person or (kind `use`, in the order of `QuestObject.points`) one object point. `npc` (M6.5) = somebody who
-   * walks: `x` and `z` are the first stop, the client puts the place of the moment there.
+   * walks, or stands in one place before a quest and in another after it (P4, `zone.npcs[].when`): `x` and `z` are the first of
+   * them, the client puts the place of the moment there.
    */
   | { shape: 'point'; zone: string; x: number; z: number; npc?: string };
 
 export interface QuestCatalog extends QuestsContent {
   /**
    * Quest or contract id → objective id → hints, best first. `kill`: at most 3 circles from the
-   * spawns of the wanted mobs, those at the area a `visit` of the same stage asks for first, then many
+   * spawns of the wanted mobs, the one the goal names (`near`) first, then those at the area a `visit` of the same stage asks for, then many
    * mobs near the giver before few or distant ones; `deliver`: the same for mobs that drop the item
    * with at least 30 % at a level up to `min_level` + 2, nearest to the giver first, and for a thing nobody drops the person whose
    * contracts give it (`contractGiverOf`); `event`: the place of the step; `encounter`: where it begins; `answer`: where the two fights that lend an answer begin; empty = nothing to point at. The pairs of a band in
@@ -144,15 +145,16 @@ interface ZoneEntry {
 type PointHint = Extract<QuestHint, { shape: 'point' }>;
 type CircleHint = Extract<QuestHint, { shape: 'circle' }>;
 
+/** One hint per zone, however many places the person has there. */
 const personHints = (zones: readonly ZoneEntry[], npcId: string): PointHint[] =>
-  zones.flatMap(({ id, zone }) =>
-    zone.npcs
-      .filter((placement) => placement.npc === npcId)
-      .map(({ npc, x, z, route }): PointHint => ({
-        ...{ shape: 'point', zone: id, x, z },
-        ...(route && { npc }),
-      })),
-  );
+  zones.flatMap(({ id, zone }) => {
+    const places = zone.npcs.filter((placement) => placement.npc === npcId);
+    const [first] = places;
+    if (!first) return [];
+    const { npc, x, z } = first;
+    const comesAndGoes = places.some(({ route, when }) => route ?? when);
+    return [{ ...{ shape: 'point', zone: id, x, z }, ...(comesAndGoes && { npc }) }];
+  });
 
 const areaHints = (zones: readonly ZoneEntry[], areaId: string) =>
   zones.flatMap(({ id, zone }) =>
@@ -223,11 +225,15 @@ function hintsOf(
       const visited = context.stage.flatMap((other) =>
         other.kind === 'visit' ? areaHints(zones, other.area) : [],
       );
-      const near = ({ circle }: SpawnGround) =>
+      const isVisited = ({ circle }: SpawnGround) =>
         visited.some((rect) => rect.zone === circle.zone && edgeDistance(circle, rect) === 0);
+      const { near } = objective;
+      const isNamed = ({ circle }: SpawnGround) =>
+        near !== undefined && edgeDistance(circle, { ...near, width: 0, depth: 0 }) === 0;
+      const rank = (ground: SpawnGround) => (isNamed(ground) ? 2 : isVisited(ground) ? 1 : 0);
       const worth = (ground: SpawnGround) => ground.count / (distance(ground) + NEARBY_M);
       return spawnGrounds(zones, new Set(objective.mobs), source)
-        .sort((a, b) => Number(near(b)) - Number(near(a)) || worth(b) - worth(a))
+        .sort((a, b) => rank(b) - rank(a) || worth(b) - worth(a))
         .slice(0, MAX_CIRCLES)
         .map(({ circle }) => circle);
     }

@@ -676,6 +676,34 @@ describe('failed automatic claims (review security-1)', () => {
     expect(lootStateOf(world.sim.world).autoFailed.get(a)?.size ?? 0).toBe(0);
   });
 
+  it('a claim against an old bag waits for the fresh one; a DB failure stays remembered', () => {
+    const world = autoWorld();
+    const a = spawnPlayer(world, 'char-a', { x: 59.5, z: 50 });
+    kill(world, RABBIT.id, a);
+    const fail = (reason: 'db_error' | 'conflict') => {
+      const before = eventsOf(world.log, 'loot.pickup_failed').length;
+      world.db.failNext(reason);
+      while (eventsOf(world.log, 'loot.pickup_failed').length === before) world.sim.step();
+      return eventsOf(world.log, 'loot.pickup_failed').at(-1)?.lootId as EntityId;
+    };
+    const sick = fail('db_error');
+    const stale = fail('conflict');
+    runTicks(world.sim, 20);
+    // Neither is tried again by itself: no storm while the bag is not read.
+    expect([...world.sim.world.query(Loot)].sort()).toEqual([sick, stale].sort());
+    expect(eventsOf(world.log, 'loot.pickup_failed')).toHaveLength(2);
+    const snapshot = world.db.snapshotOf('char-a')!;
+    expect(
+      run(world, {
+        type: INVENTORY_COMMANDS.reload,
+        actor: null,
+        payload: { entity: a, snapshot },
+      }),
+    ).toEqual({ ok: true });
+    runTicks(world.sim, 5);
+    expect(world.sim.world.query(Loot)).toEqual([sick]);
+  });
+
   it('already_claimed of an automatic claim is quiet too', () => {
     const world = autoWorld();
     const a = spawnPlayer(world, 'char-a', { x: 59.5, z: 50 });

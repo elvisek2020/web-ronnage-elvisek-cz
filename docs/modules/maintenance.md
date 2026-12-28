@@ -82,7 +82,8 @@ povolené. Zrušení během běžícího drainu drain nezastaví (hráči se odp
 Oznámení nesou jen klíče i18n a čísla (`server_notice {kind, i18nKey, params?, shutdownAt?,
 remainingMs?, reason?}`): minuty, dokud zbývá aspoň 60 s (`ceil`), pak sekundy (`max(1, ceil)`).
 Každé odeslání zvýší `ronnage_maintenance_notices_total{kind}`. Nový join během odpočtu dostane
-oznámení hned po `welcome` (`noticeForJoin`).
+oznámení hned po `welcome` (`noticeForJoin`). Obnovené spojení dostane totéž, a když se okno zrušilo v poslední minutě, `cancelled`
+(`noticeForReturn`): co server poslal během výpadku, se ztratilo.
 
 ## Napojení na zónovou room
 

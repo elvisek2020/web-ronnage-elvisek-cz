@@ -4,7 +4,7 @@ import { MovePath } from '../movement';
 import { Faction, isAlive, registerFightSource } from '../vitals';
 import { knownSkillsOf } from './api';
 import { endApproach } from './approach';
-import { attackAfterCast, cancelCast, startCooldown } from './casts';
+import { attackAfterCast, cancelCast, loseCastTarget, startCooldown } from './casts';
 import { Casting, SkillApproach, SkillCooldowns, SkillMemory } from './components';
 import { readySkills, skillAt } from './kit';
 import { msOf } from './math';
@@ -65,7 +65,7 @@ export function subscribeSkills(bus: EventBus, ctx: SimContext): void {
       // R2.1: a mark lies where it lies, somebody else may stand in it. The dead one is no enemy when he is back.
       if (casting.resumeAttack === target) attackAfterCast(ctx, caster, null);
       if (casting.target === target && caster !== target && casting.mark === undefined) {
-        cancelCast(ctx, caster, 'target_lost');
+        loseCastTarget(ctx, caster, 'target_lost');
       }
     }
   };

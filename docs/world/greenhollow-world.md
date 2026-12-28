@@ -402,7 +402,7 @@ před regionem, který je obklopuje. Pro region 9 to jsou Černá Hláska (700�
   - Popelavý lezoun (spider, 18)
   - elitní Popelavý předák (wolf ×1,4, 19, u Hlásky)
   - vzácný bos **Popelavý vládce** (wolf ×1,8, 20, v Kotli, šance na spawn místo předáka)
-  - **Popeláři** (R2.2, lidé, 17–19): Přikládač, Kouřnice, Štítník, Žárník, Zvoník a jediný Popelmistr. Stojí ve dvojicích ve třech
+  - **Popeláři** (R2.2, lidé, 17–19): Přikládač, Kouřnice, Štítník, Žárnice, Zvoník a jediný Popelmistr. Stojí ve dvojicích ve třech
     táborech: **Ležení pod Hláskou** (672, 656), **Jižní ohniště** (660, 983) a **Východní ohniště** (948, 1004). Kdo jsou, říká kapitola 10.1.
   - **Cizí oheň** (R2.3): řetěz událostí od úrovně 15, západně od cesty u (801, 659), na okraji Ležení a u západní brány tábora (kapitola 10.2)
 - **Atmosféra:** rudohnědé tónování, popel a jiskry, oranžový opar, v noci záře puklin.

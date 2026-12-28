@@ -42,12 +42,21 @@ export const effectsFeature = defineClientFeature({
       own = null;
       shielded = null;
     };
+    // The server tells of the effects of the chosen target only, so nobody would say when those of another one end.
+    let target: number | null = null;
+    /** The target, once it carries a sign. */
+    let marked: number | null = null;
     return {
       hears: {
         // Before `strikes` shows the swings of the same message.
         combat_events: ({ events }) => world?.showStrikes(events),
         effects(message) {
-          if (message.entity !== me.id) return world?.showEffects(message);
+          if (message.entity !== me.id) {
+            // A list of the one before may still have been on its way.
+            if (message.entity !== target) return;
+            marked = message.list.length > 0 ? target : null;
+            return world?.showEffects(message);
+          }
           own = { list: message.list, atMs: performance.now() };
           if (shielded === null) world?.showEffects(message);
           else showOwn(message.entity, own.atMs);
@@ -61,8 +70,17 @@ export const effectsFeature = defineClientFeature({
           if (moment) world?.showOwnMoment(moment);
         }),
       },
+      targetChanged(id) {
+        target = id;
+        if (marked === null || marked === id) return;
+        world?.showEffects({ entity: marked, list: [] });
+        marked = null;
+      },
       selfReady: forget,
-      roomChanged: forget,
+      roomChanged() {
+        forget();
+        target = marked = null;
+      },
       frame(nowMs) {
         const skillId = shieldNow()?.skillId ?? null;
         if (skillId === shielded || me.id === null) return;

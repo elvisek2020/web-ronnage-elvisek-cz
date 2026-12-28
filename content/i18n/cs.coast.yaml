@@ -101,7 +101,7 @@ npc_text:
     first: Kryštof, kovář. Na kotvu venku neťukej, ťukat se chodí ke mně. Co má být ostré a co těžké?
     again: Výheň hučí, moře taky. Co ti ukážu?
     q_price: Proč je to tu dražší?
-    a_price: O desetinu, nic víc. Zato máš na jednom stole zbraně z celého kraje. Ty úplně nejlepší má jen Jitka v táboře U Hlásky a té je z ruky nevypáčíš.
+    a_price: O desetinu, nic víc. Zato máš na jednom stole zbraně z celého kraje. Lepší má Jitka v táboře U Hlásky a té je z ruky nevypáčíš.
   armourer_marketa:
     first: Markéta. Zbroj v přístavu musí vydržet ránu i sůl. Rána se vyklepe, sůl ne. Tak nezapomeň leštit.
     again: Rez je horší než kanec. Ukaž, co máš na sobě.

@@ -405,7 +405,8 @@ start|stop|xp` a CLI `events` (fronta `event_request`). Odloženo: poškození m
 Pořadí po 25. 12. 2026, každý krok dostane vlastní specifikaci, než začne:
 
 1. **Zkouška na úrovni 20:** dvě větve na povolání a využití SP (z M11).
-2. **Příliv I a Příliv II:** nové kraje na jihu, ve druhém díle vylepšování výbavy (z M8). Zóna má 1 716 tvorů z nejvýš 1 720, tik je o 10 až 14 % delší (p99, 300 chodců), další tvory tedy až po zrychlení.
+2. **Příliv I a Příliv II:** nové kraje na jihu, ve druhém díle vylepšování výbavy (z M8). Zóna má 1 716 tvorů z nejvýš 1 720. Tik je po zrychlení o 26 až 54 % kratší (p99),
+   takže místo je: další krok asi 500 tvorů (strop kolem 2 200), asi tisíc by jich snědlo celou úsporu ([ADR 0101](adr/0101-the-same-object-means-no-change.md)). Strop zvedne až ten, kdo tvory přidá a tick změří.
    Příliv I má šest vydání, první **P1 „Moře se vrací“** (země, příliv, Brodec a nálezy, bez nepřátel, [spec](milestones/T1.md), [ADR 0095](adr/0095-the-sea-has-a-clock.md)) a P2 až P5 podle
    [T2](milestones/T2.md) vyšly najednou 20261227.1430. Zbývá P6 (další hodnosti odpovědi).
 3. **Dřímající Výheň** a návrat do starých krajů se srovnanou úrovní (M8.1). První díl **V1 „První sen“** vyšel 20261227.1930 a spí, stejně jako **V3 „Sedm přezek“** ([spec](milestones/V3.md)) ([spec](milestones/V1.md), [ADR 0096](adr/0096-the-blow-makes-the-ground-safe.md)): jeden souboj jen pro správu, o pravidle rozhodne

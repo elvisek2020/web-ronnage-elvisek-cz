@@ -67,4 +67,7 @@ outfity, další účesy), takže nesmí být natvrdo v kódu.
 
 - Přidání možnosti nebo slotu = úprava YAML, i18n a případně receptu assetu; kód se nemění.
 - Starší postavy vypadají jako výchozí vzhled svého povolání, dokud nevznikne změna vzhledu.
+- **Dodatek 28. 12. 2026:** těla `sturdy` a `slender` jsou muž a žena a tak se i jmenují („Mohutná“ a „Štíhlá“ nikdo nepochopil). Díl, který
+  patří jen k jednomu tělu (plnovous), má `bodies`. Kdo ho má uložený s druhým tělem, kreslí se bez něj (`resolveAppearance`), databáze se
+  nemění. Rod hráče z toho žádný text neodvozuje.
 - Boti a E2E mohou vzhled vynechat (doplní se výchozí) nebo si možnosti přečíst z `/api/meta`.

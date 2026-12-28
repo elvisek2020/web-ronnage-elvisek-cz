@@ -58,7 +58,7 @@ odevzdání i zahození čeká na odpověď serveru, žádný optimistický stav
 - **Pořadí sledovaných** (`trackedOrder`, čisté): úkol, na který hráč klikl (`picked`, uložené), k odevzdání, příběh,
   ostatní podle přijetí. Přijetí příběhu nebo nový úkol k odevzdání klik zruší. Mapy, kompas a řádek u cestovního kamene berou totéž pořadí
   z `leads()` (bez sledovaných úkolů další krok příběhu) a ukazují na první, u kterého postava ještě nestojí.
-- **Člověk, který chodí (M6.5):** cíl jde s ním, i když se deník nezmění. Nápověda na něj má v katalogu `npc` a `withWalkers` jí po načtení dá živé `x` a `z`, takže tracker, kompas,
+- **Člověk, který chodí (M6.5) nebo stojí jinde před úkolem a po něm (P4, `when`):** cíl jde s ním, i když se deník nezmění. Nápověda na něj je jen jedna a má v katalogu `npc` a `withWalkers` jí po načtení dá živé `x` a `z`, takže tracker, kompas,
   minimapa ani atlas o chodcích nevědí. Slova řeknou trasu („Posel Bohouš, mezi Lipovcem a Rákosnou“), ne ves, kterou zrovna prochází. Kdo si cíl opíše (`{...target}`), má místo té chvíle.
 - **Jedna značka na cíl:** `runningMark(druh, připraveno)` v `@ronnage/shared`: běžící příběh `main_run` (zlatý obrys
   s kosočtvercem), vedlejší `active` (obrys), zakázka `daily_run` (obrys květu), `ready` jen u skutečného odevzdání. Stejnou

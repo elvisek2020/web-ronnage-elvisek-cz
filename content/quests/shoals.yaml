@@ -49,7 +49,7 @@ quests:
     stages:
       - objectives:
           - { id: a, kind: use, object: sunk_coach, count: 1 }
-          - { id: b, kind: kill, mobs: [mob.tenant_crab], count: 8 }
+          - { id: b, kind: kill, mobs: [mob.tenant_crab], count: 8, near: { x: 192, z: 1608 } }
     rewards:
       xp: 11900
       sp: 992
@@ -64,7 +64,7 @@ quests:
       - objectives:
           - { id: a, kind: use, object: patrol_boat, count: 1 }
       - objectives:
-          - { id: b, kind: kill, mobs: [mob.dune_bull], count: 8 }
+          - { id: b, kind: kill, mobs: [mob.dune_bull], count: 8, near: { x: 228, z: 1960 } }
     rewards:
       xp: 13300
       sp: 1108

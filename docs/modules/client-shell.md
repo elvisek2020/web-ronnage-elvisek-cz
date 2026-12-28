@@ -285,7 +285,8 @@ Pravidla relací na serveru se nezměnila.
 
 - Obrazovka nové postavy, část 2 Vzhled (`ui/appearance-panel.ts`): jeden řádek na slot z `meta.appearance.slots`
   (barvy jako vzorníky – přepínače s `aria-label` `ui.appearance.option_label`, tělo a díly jako
-  popsané volby), možnosti filtrované podle povolání (`classes`), „Náhodně“ (náhodná nabízená
+  popsané volby), možnosti filtrované podle povolání (`classes`) a postavy (`bodies`): první řádek je **Muž / Žena** a vousy nabízí jen
+  u muže (u ženy řádek není, po návratu k muži platí předchozí volba), „Náhodně“ (náhodná nabízená
   možnost v každém slotu, v klientovi stačí `Math.random`) a „Výchozí vzhled“
   (`classes[].appearanceDefaults`). Změna povolání vrátí výchozí vzhled nového povolání. Každá
   změna volá `preview.show({classId, color, appearance})`, `create(name, classId, appearance)`

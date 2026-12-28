@@ -167,7 +167,8 @@ export interface MemorySessionRepository extends SessionRepository {
 }
 
 export function createMemorySessionRepository(
-  options: MemoryRepositoryOptions = {},
+  /** `accounts` (G1): who is a guest (nobody without it). */
+  options: MemoryRepositoryOptions & { accounts?: Pick<MemoryAccountRepository, 'peek'> } = {},
 ): MemorySessionRepository {
   const now = options.now ?? Date.now;
   const rows = new Map<string, SessionRecord>();
@@ -231,6 +232,14 @@ export function createMemorySessionRepository(
           rows.delete(hash);
       }
       return Promise.resolve();
+    },
+    deleteStale(before) {
+      const stale = [...rows].filter(
+        ([, { accountId, expiresAt }]) =>
+          expiresAt < before && options.accounts?.peek(accountId)?.kind !== 'guest',
+      );
+      for (const [hash] of stale) rows.delete(hash);
+      return Promise.resolve(stale.length);
     },
     all() {
       return [...rows.values()];

@@ -13,7 +13,7 @@ left: bar quests shield encounters answers worn
 report: inventory events world npc quests chest encounters answers buckles walkers
 ownerState: bar shield answers
 afterStep: inventory events world quests aims encounters answers
-autosave: bar world quests
+autosave: inventory bar world quests
 closing maintenance: events
 closing shutdown: events
 before the last step of a shutdown: inventory

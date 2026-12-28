@@ -20,6 +20,7 @@ import { GAME_MODULES } from '../registry';
 import { Position } from '../spatial';
 import { applyDamage, Dead, Health, isInCombat, setEndless } from '../vitals';
 import { livePatches, patchesByCharacter } from './api';
+import { HazardShelter, HazardTrace } from './components';
 import { crustsByCharacter } from './crusts';
 import { addPatch, burningOn, HAZARDS_COMMANDS, layCrust } from './index';
 
@@ -89,6 +90,28 @@ describe('hazards', () => {
     expect(burns).toHaveLength(1);
     expect(states).toEqual(['ember', null]);
     expect(isInCombat(contextOf(sim), entity)).toBe(false);
+  });
+
+  it('who runs from far on one side to far on the other within one tick has touched it', () => {
+    const { burns, states, step } = world();
+    step(15);
+    step(18.6); // more than a cell before the glow, …
+    step(22.5); // … and more than a cell behind it
+    expect(burns).toHaveLength(1);
+    expect(states).toEqual(['ember']);
+    // Whoever jumps over it has not.
+    const jump = world();
+    jump.step(15);
+    jump.step(30);
+    expect([jump.burns, jump.states]).toEqual([[], []]);
+  });
+
+  it('who is far from every glow still loses the shelter that is over, and leaves a trace', () => {
+    const { sim, entity, step } = world();
+    expect(sim.world.has(entity, HazardShelter)).toBe(true);
+    step(8);
+    expect(sim.world.has(entity, HazardShelter)).toBe(false);
+    expect(sim.world.require(entity, HazardTrace)).toMatchObject({ x: 8, z: 5, hazard: null });
   });
 
   it('standing burns every interval and kills; hopping out and in does not burn sooner', () => {

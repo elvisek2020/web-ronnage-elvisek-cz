@@ -62,6 +62,12 @@ nahoru, nejméně 1 (`countdownOf`).
   pruh nepotká. Skrytý chat (`H`) řádky kanálu Systém nezobrazí a hlášky odznak nezvedají, pruh
   ale zůstává vidět, takže ohlášení hráč nepřehlédne.
 
+**Nová místnost začíná bez pruhu** (i bez stavu na kartě Údržba ve „Správě hry“): okno, které ještě platí, server ohlásí hned po `welcome`,
+a o okně zrušeném během výpadku by klientovi už nikdo nic neřekl. Důvod okna se po návratu neopakuje (`NoticeChat.roomChanged`).
+
+**Po obnovení spojení** (krátký výpadek, stejná místnost) server pošle, co by pruh měl ukazovat: běžící okno, nebo `cancelled`, když se zrušilo
+nejvýš před minutou (`noticeForReturn`, [maintenance.md](maintenance.md)). Pruh by jinak odpočítal zrušené okno až do „Začíná údržba“ a zůstal tak.
+
 ## Řádky do kanálu Systém
 
 Jen přes veřejné `ChatUi.controller.notice(key, params)` (chat UI se v P1.2 nemění).
@@ -71,7 +77,7 @@ Jen přes veřejné `ChatUi.controller.notice(key, params)` (chat UI se v P1.2 n
   (okno = `shutdownAt`; změněný důvod se pošle znovu);
 - připomínky s více než 10 s do konce (minutové a T−30 s), ale ne každou z posledních 10 sekund
   (ty mění jen pruh);
-- `cancelled`, `closing` a `restarting` (stejný druh dvakrát po sobě jen jednou).
+- `cancelled`, `closing` a `restarting` (stejný druh dvakrát po sobě v jedné místnosti jen jednou).
 
 Klíč řádku je vždy z `MAINTENANCE_NOTICE_I18N_KEYS`; neznámý klíč z drátu klient nahradí klíčem
 podle druhu oznámení a z parametrů bere jen čísla (`noticeTextOf`).
@@ -92,7 +98,7 @@ server už místo nedrží, a rovnou přejde na pokusy). V režimu údržby:
   kterou mezitím hraje jiné spojení;
 - každé další selhání (4010, nedostupný server během restartu, 5xx) režim drží se stejnou
   prodlevou; 4001 (nové nasazení s jiným protokolem) končí jako dosud `outdated` (obnovit
-  stránku), 4004 obnoví token, 4005/4006/4007/4008 končí jako dosud;
+  stránku), 4004 obnoví token (a když to zrovna nejde, čeká se dál, nikdo se neodhlásí), 4005/4006/4007/4008 končí jako dosud;
 - `onEnd` se nevolá (údržba není konec spojení jako ban nebo kick); úspěšný vstup režim ukončí
   (`connected`), postava stojí na uložené pozici a server pošle `self`, `vitals` atd. znovu.
 
@@ -136,6 +142,4 @@ světa, `maintenance announce --in 2m`, snímek pruhu, zavření, snímek obrazo
 
 ## Známá omezení
 
-- Pruh se po obnovení spojení přes SDK (krátký výpadek sítě, stejné místo) neobnoví, dokud server
-  nepošle další připomínku (`onJoin` se při reconnectu nevolá).
 - Úvodní obrazovka a lobby se obnoví jen při zobrazení, ne průběžně.

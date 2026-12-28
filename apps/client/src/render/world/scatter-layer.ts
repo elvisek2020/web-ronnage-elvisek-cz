@@ -1452,7 +1452,9 @@ export function createScatterLayer(
   return {
     group,
     setQuality(next) {
-      const rebuild = next.propModels !== quality.propModels;
+      const rebuild =
+        next.propModels !== quality.propModels ||
+        next.vegetationDensity !== quality.vegetationDensity;
       quality = { ...next };
       windSwitch.on.value = quality.vegetationWind ? 1 : 0;
       planX = Number.NaN;

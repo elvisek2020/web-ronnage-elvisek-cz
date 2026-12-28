@@ -33,7 +33,7 @@ import {
   speedFactorOf,
   Steer,
 } from '../movement';
-import { findPlayerEntity, PRESENCE_COMMANDS, presenceModule } from '../presence';
+import { findPlayerEntity, Player, PRESENCE_COMMANDS, presenceModule } from '../presence';
 import { effectiveStatSheetOf, progressionModule, statSheetOf } from '../progression';
 import { REST_COMMANDS, restModule } from '../rest';
 import { spatialModule } from '../spatial';
@@ -47,6 +47,7 @@ import {
   Dead,
   effectiveCombatStats,
   Health,
+  isInCombat,
   regenFactorOf,
   StatModifiers,
   VITALS_COMMANDS,
@@ -419,6 +420,55 @@ describe('effects: damage and heal over time', () => {
     // Sitting is refused in combat.
     const sit = step(sim, { type: REST_COMMANDS.sit, actor: player, payload: { sit: true } });
     expect(sit.commands[0]?.result).toEqual({ ok: false, reason: 'in_combat' });
+  });
+
+  it('a wound that players lay in turn ticks on as if one had laid it, never more often', () => {
+    /** Ticks of 12 s when `count` players take turns, one of them every `everyMs`. */
+    const ticksOf = (count: number, everyMs: number, isPlayer = true): number => {
+      const sim = newSim();
+      const { player, mob } = start(sim);
+      const wound = { index: 0, kind: 'dot' as const, durationMs: 3000, ticks: 3, perTick: 1 };
+      const sources = Array.from({ length: count }, () => (isPlayer ? player : mob));
+      // Everybody but the first is only a name with the component that makes a player.
+      for (let i = 1; i < count; i++) {
+        sources[i] = sim.world.createEntity();
+        if (isPlayer) sim.world.add(sources[i]!, Player, sim.world.require(player, Player));
+      }
+      let ticks = 0;
+      sim.bus.on('effects.ticked', () => ticks++);
+      for (let i = 0; i < 120; i++) {
+        if ((i * 100) % everyMs === 0) {
+          const source = sources[((i * 100) / everyMs) % count]!;
+          const spec = { ...wound, source, skillId: BLEED.id, intervalMs: 1000 };
+          applyEffect(contextOf(sim), mob, { ...spec, modifiers: [], root: false });
+        }
+        sim.step();
+      }
+      return ticks;
+    };
+    expect(ticksOf(1, 3000)).toBe(12);
+    expect(ticksOf(2, 1500)).toBe(12);
+    expect(ticksOf(4, 700)).toBe(12);
+    // One's own refresh starts the interval anew as ever, and so does the poison of creatures.
+    expect(ticksOf(1, 700)).toBe(0);
+    expect(ticksOf(4, 700, false)).toBe(0);
+  });
+
+  it('the wound of a player ends with the player: who wakes in town is not in the fight', () => {
+    const sim = newSim();
+    const { player, mob } = start(sim);
+    const ctx = contextOf(sim);
+    const wound = spec({ skillId: BLEED.id, kind: 'dot', durationMs: 9000, ticks: 9 });
+    applyEffect(ctx, mob, { ...wound, source: player, perTick: 1, intervalMs: 1000 });
+    applyEffect(ctx, mob, spec({ skillId: HARDEN.id, source: player }));
+    runTicks(sim, 15);
+    applyDamage(ctx, player, 5000, mob);
+    expect(effectsOf(sim.world, mob).map(({ skillId }) => skillId)).toEqual([HARDEN.id]);
+    const hp = sim.world.require(mob, Health).hp;
+    step(sim, { type: VITALS_COMMANDS.respawn, actor: player, payload: {} });
+    expect(isInCombat(ctx, player)).toBe(false);
+    runTicks(sim, 20);
+    expect(sim.world.require(mob, Health).hp).toBe(hp);
   });
 
   it('hot heals per tick and emits effects.ticked only when HP was restored', () => {

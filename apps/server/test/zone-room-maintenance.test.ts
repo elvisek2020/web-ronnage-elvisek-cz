@@ -108,6 +108,22 @@ describe('ZoneRoom announced maintenance', () => {
     await player.room.leave();
   });
 
+  it('a cancel during a dropped connection reaches the player with the reconnection', async () => {
+    const player = await joinAt(TOWN.x, TOWN.z);
+    const { reconnection, connection } = player.room;
+    Object.assign(reconnection, { enabled: true, minUptime: 0, minDelay: 500 });
+    monitor.open(Date.now() + 120_000);
+    await eventually(() => expect(notices(player)).toHaveLength(1));
+    connection.close(4010);
+    await sleep(200);
+    monitor.set(null);
+    await eventually(() => expect(player.log.all('self')).toHaveLength(2), 5000);
+    await eventually(() =>
+      expect(notices(player).map(({ kind }) => kind)).toEqual(['scheduled', 'cancelled']),
+    );
+    await player.room.leave();
+  });
+
   it('counts down, closes at T, refuses joins with 4010 and reopens on cancel', async () => {
     const a = await joinAt(TOWN.x, TOWN.z);
     const savesBefore = await shutdownSaves();

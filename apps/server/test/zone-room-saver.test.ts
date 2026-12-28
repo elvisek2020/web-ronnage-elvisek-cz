@@ -138,9 +138,64 @@ describe('CharacterSaver', () => {
     expect(calls).toBe(1);
     down = 99;
     calls = 0;
-    expect(await saver.save(record.id, at(11), 'leave', true)).toBe(6);
+    expect(await saver.save(record.id, at(11), 'shutdown', true)).toBe(6);
     expect(calls).toBe(4);
     expect(await counterValue(metrics.characterSaves, { result: 'error' })).toBe(2);
+  });
+
+  describe('a leave the database does not answer for longer than all the tries', () => {
+    const later = () => new Promise((resolve) => setTimeout(resolve, 40));
+    const away = () => {
+      const { characters, metrics } = setup();
+      const saver = new CharacterSaver(characters, metrics, pino({ level: 'silent' }), [1, 1, 1]);
+      const record = characters.add({ version: 5 });
+      saver.track(record.id, record.version);
+      characters.saveMode = 'throw';
+      let isDone = false;
+      const leaving = saver.save(record.id, at(9), 'leave', true).finally(() => (isDone = true));
+      saver.release(record.id);
+      return { characters, metrics, saver, record, leaving, isDone: () => isDone };
+    };
+
+    it('is stored once the database is back, and counted as failed before that', async () => {
+      const { characters, metrics, record, leaving, isDone } = away();
+      await later();
+      expect(isDone()).toBe(false);
+      expect(characters.saves.length).toBeGreaterThan(4);
+      characters.saveMode = 'ok';
+      expect(await leaving).toBe(6);
+      expect(characters.records.get(record.id)).toMatchObject({ x: 9, version: 6 });
+      const count = (result: string) =>
+        counterValue(metrics.characterSaves, { trigger: 'leave', result });
+      expect([await count('error'), await count('ok')]).toEqual([1, 1]);
+    });
+
+    it('gives way to the character that came back and to the end of the room', async () => {
+      const back = away();
+      await later();
+      back.saver.track(back.record.id, 5);
+      await back.leaving;
+      back.characters.saveMode = 'ok';
+      expect(await back.saver.save(back.record.id, at(12), 'autosave', false)).toBe(6);
+      expect(back.characters.records.get(back.record.id)).toMatchObject({ x: 12, version: 6 });
+
+      const end = away();
+      await later();
+      end.saver.stop();
+      expect(await end.leaving).toBe(5);
+      const tries = end.characters.saves.length;
+      await later();
+      expect(end.characters.saves).toHaveLength(tries);
+    });
+
+    it('ends when somebody else wrote the row', async () => {
+      const { characters, record, leaving } = away();
+      await later();
+      characters.records.set(record.id, { ...record, version: 8 });
+      characters.saveMode = 'ok';
+      await leaving;
+      expect(characters.records.get(record.id)).toMatchObject({ x: record.x, version: 8 });
+    });
   });
 
   it('maps not_found to the error result', async () => {

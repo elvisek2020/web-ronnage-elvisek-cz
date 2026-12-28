@@ -6,6 +6,7 @@ import type {
   QuestObjective,
 } from '@ronnage/content-schema';
 import { InventoryModel } from '../inventory/inventory-model';
+import { followStories } from '../npc/presence';
 import { trackedPlaces } from '../ui/nav/quest-map';
 import { TEST_WORLD_GUIDE } from '../world-guide';
 import { entry, logOf, spell, TEST_NPCS, TEST_QUESTS, testStore, testWords } from './quest-fixture';
@@ -187,6 +188,32 @@ describe('people who walk (M6.5)', () => {
     expect(lead).toMatchObject({ questId: 'quest.hello', kind: 'main' });
     move(50, 5);
     expect(lead!.target(at(0, 0))).toMatchObject({ x: 50, z: 5, npc: 'npc.herbalist' });
+  });
+
+  it('somebody who stands elsewhere after a later quest is not looked for there before it (P4)', () => {
+    const npc = 'npc.herbalist';
+    const row = TEST_NPCS.zones['zone.test']!.find(({ id }) => id === npc)!;
+    const people = [
+      ...TEST_NPCS.zones['zone.test']!.filter(({ id }) => id !== npc),
+      { ...row, x: 338, z: 1948, when: { quest_open: 'quest.word' } },
+      { ...row, x: 571, z: 1402, when: { quest_done: 'quest.row' } },
+    ];
+    const done = new Set<string>();
+    const stop = followStories(people, { isDone: (id) => done.has(id) });
+    const words = new QuestWords({
+      ...{ t: spell, items: null, world: TEST_WORLD_GUIDE, zoneId: () => 'zone.test' },
+      npcs: { zones: { 'zone.test': people } } as unknown as NpcGuide,
+    });
+    const hint = { shape: 'point' as const, zone: 'zone.test', x: 338, z: 1948, npc };
+    const catalog = { ...TEST_QUESTS, hints: { 'quest.hello': { a: [hint] } } };
+    const [shown] = withWalkers(catalog, words).hints['quest.hello']!.a!;
+    expect(shown).toMatchObject({ x: 338, z: 1948 });
+    // Nowhere for a while: where he was.
+    done.add('quest.word');
+    expect(shown).toMatchObject({ x: 338, z: 1948 });
+    done.add('quest.row');
+    expect(shown).toMatchObject({ x: 571, z: 1402 });
+    stop();
   });
 
   it('words name the road, not the village somebody passes just now', () => {

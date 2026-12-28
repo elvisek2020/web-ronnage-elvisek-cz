@@ -1,7 +1,7 @@
-import { and, eq, gt, isNull, lt } from 'drizzle-orm';
+import { and, eq, gt, isNull, lt, notExists } from 'drizzle-orm';
 import type { SessionRecord, SessionRepository } from '../auth/types';
 import type { Db } from './db';
-import { session, type Session } from './schema';
+import { account, session, type Session } from './schema';
 
 function toRecord(row: Session): SessionRecord {
   return {
@@ -97,6 +97,17 @@ export function createSessionRepository(db: Db): SessionRepository {
       await db
         .delete(session)
         .where(and(eq(session.accountId, accountId), lt(session.expiresAt, now)));
+    },
+
+    async deleteStale(before) {
+      const guest = db
+        .select({ id: account.id })
+        .from(account)
+        .where(and(eq(account.id, session.accountId), eq(account.kind, 'guest')));
+      const { rowCount } = await db
+        .delete(session)
+        .where(and(lt(session.expiresAt, before), notExists(guest)));
+      return rowCount ?? 0;
     },
   };
 }

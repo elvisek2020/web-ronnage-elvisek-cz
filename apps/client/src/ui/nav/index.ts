@@ -592,6 +592,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
     const bearing = source.cameraBearing();
     const update = model.tick(pose, time);
     const { entered } = update;
+    if (update.regionFound) regionFound = true;
     if (entered && entered.id !== areaBeforeJump && announcer.enter(entered)) {
       if (veiled) arrived = entered;
       else announce(entered);

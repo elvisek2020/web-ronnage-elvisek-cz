@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createEventBus, type EmittedEvent } from './events';
-import { defineComponent } from './types';
-import { createWorld } from './world';
+import { createRng } from './rng';
+import { defineComponent, type ComponentDef, type EntityId } from './types';
+import { createWorld, type World } from './world';
 
 const Position = defineComponent<{ x: number; z: number }>('test.position');
 const Health = defineComponent<{ hp: number }>('test.health');
@@ -110,5 +111,105 @@ describe('World', () => {
       { type: 'entity.created', payload: { entity: 1 } },
       { type: 'entity.destroyed', payload: { entity: 1 } },
     ]);
+  });
+});
+
+/** The answer without any memory: asked entity by entity. */
+const freshly = (world: World, ...defs: ComponentDef[]): EntityId[] =>
+  world.entities().filter((entity) => defs.every((def) => world.has(entity, def)));
+
+describe('a query that is remembered', () => {
+  it('is the same list until somebody comes or goes', () => {
+    const world = setup();
+    const [a, b] = [world.createEntity(), world.createEntity()];
+    world.add(a, Position, { x: 0, z: 0 });
+    world.add(b, Health, { hp: 1 });
+    const first = world.query(Position);
+    world.add(a, Position, { x: 5, z: 5 }); // replaced, nobody new
+    world.add(a, Health, { hp: 1 }); // not asked about
+    world.remove(b, Position); // had none
+    expect(world.query(Position)).toBe(first);
+    world.add(b, Position, { x: 1, z: 1 });
+    expect(world.query(Position)).toEqual([a, b]);
+    // The snapshot of before is left alone.
+    expect(first).toEqual([a]);
+    world.destroyEntity(a);
+    expect(world.query(Position)).toEqual([b]);
+  });
+
+  it('notices whoever left and came back in between', () => {
+    const world = setup();
+    const a = world.createEntity();
+    world.add(a, Position, { x: 0, z: 0 });
+    const first = world.query(Position);
+    world.remove(a, Position);
+    world.add(a, Position, { x: 9, z: 9 });
+    expect(world.query(Position)).toEqual([a]);
+    expect(world.query(Position)).not.toBe(first);
+  });
+
+  it('keeps the lists of two worlds and of every order of components apart', () => {
+    const [one, two] = [setup(), setup()];
+    one.add(one.createEntity(), Tag, true);
+    expect(one.query(Tag)).toEqual([1]);
+    expect(two.query(Tag)).toEqual([]);
+    expect(one.query(Tag, Health)).toEqual([]);
+    expect(one.query(Health, Tag)).toEqual([]);
+    one.add(1, Health, { hp: 1 });
+    expect(one.query(Tag, Health)).toEqual([1]);
+    expect(one.query(Health, Tag)).toEqual([1]);
+    expect(one.query(Tag, Tag)).toEqual([1]);
+  });
+
+  it('works for a def without a slot too', () => {
+    const world = setup();
+    const Plain: ComponentDef<number> = { name: 'test.plain' };
+    expect(() => world.query(Plain)).toThrow(/not registered/);
+    world.registerComponent(Plain);
+    world.add(world.createEntity(), Plain, 7);
+    expect(world.get(1, Plain)).toBe(7);
+    expect(world.query(Plain)).toEqual([1]);
+    expect(() => world.query(Plain, { name: 'test.plain' })).toThrow(/not registered/);
+  });
+
+  it('answers like a fresh one in a long random life, also while somebody walks through it', () => {
+    const lists: ComponentDef[][] = [
+      [Position],
+      [Health],
+      [Tag],
+      [Position, Health],
+      [Health, Position],
+      [Tag, Position, Health],
+    ];
+    for (let seed = 1; seed <= 5; seed++) {
+      const world = setup();
+      const rng = createRng(seed);
+      const defs = [Position, Health, Tag] as ComponentDef[];
+      for (let i = 0; i < 20; i++) world.createEntity();
+      const anybody = (): EntityId => rng.pick(world.entities());
+      const change = (): void => {
+        const entity = anybody();
+        const def = defs[rng.int(0, 2)] as ComponentDef;
+        const what = rng.int(0, 9);
+        if (what === 0) {
+          world.destroyEntity(entity);
+          world.createEntity();
+        } else if (what <= 4) world.remove(entity, def);
+        else world.add(entity, def, {});
+      };
+      for (let round = 0; round < 400; round++) {
+        change();
+        for (const list of lists) expect(world.query(...list)).toEqual(freshly(world, ...list));
+        const list = lists[rng.int(0, lists.length - 1)] as ComponentDef[];
+        const before = freshly(world, ...list);
+        const walked: EntityId[] = [];
+        for (const entity of world.query(...list)) {
+          walked.push(entity);
+          change();
+          world.query(...list);
+        }
+        expect(walked).toEqual(before);
+      }
+    }
   });
 });

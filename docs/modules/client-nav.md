@@ -118,7 +118,8 @@ poloha, město / žádná oblast), tečky a přiblížení, model HUD s falešn�
   prázdná mlha. Selže-li zápis, HUD dál pokračuje jen v paměti (hráč nic nevidí). Minimapa mlhu
   nepoužívá.
 - **Kraje známých kamenů (M4.17, `known-regions.ts`):** mapy nekreslí uloženou mlhu (`NavModel.fog`, jen vlastní kroky), ale
-  `NavModel.shownFog` = vlastní kroky + všechny buňky krajů (biomů ze scény), ve kterých stojí známý kámen. Je to vždy nová
+  `NavModel.shownFog` = vlastní kroky + všechny buňky krajů (biomů ze scény), ve kterých stojí známý kámen. Od začátku je to jen kraj, kde se začíná (první kámen s `known_by_default`);
+  Kotvín zná kamenem každý, jeho kraj se ale namaluje, až tam postava byla. Je to vždy nová
   mřížka a **nikdy se neukládá**: server si pamatuje kameny, takže odkryté kraje jsou stejné na každém zařízení. Čte ji atlas, mapa zóny,
   názvy, lidé i podíl „prozkoumáno“ (co vidí každý od začátku a nikdo tam nešel, `ShownFog.given`, se do něj nepočítá: nová postava má 0 %). `shownVersion` roste s kroky i s objevem. Tři krajní řady buněk kraje jsou odkryté
   z 35, 70 a 100 % (`paper`), ne však u okraje mapy, u dalšího známého kraje a tam, kudy postava prošla.

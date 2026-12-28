@@ -54,10 +54,10 @@ Interní (neexportuje se): `execute.ts` (`executeSkill`, provedení účinků).
 
 ## Komponenty
 
-| Komponenta (`defineComponent`) | Pole                                                                       | Popis                                                                                                                                                                                                                 |
-| ------------------------------ | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `skills.cooldowns`             | `gcdUntilMs`, `gcdTotalMs`, `bySkill: {readyAtMs, totalMs}`                | Globální cooldown a cooldowny dovedností entity. Prošlé záznamy mohou zůstat (čtenáři porovnávají s `clock.nowMs`). Neukládá se.                                                                                      |
-| `skills.casting`               | `skillId`, `target`, `startedMs`, `endsMs`, `seq`, `resumeAttack`, `mark?` | Přítomná, dokud entita sesílá dovednost s `cast_time_s > 0`. `resumeAttack` = cíl auto-útoku, který sesílání zastavilo (po dokončení se obnoví, je-li dál platný), jinak `null`; `combat.target_cleared` ho vynuluje. |
+| Komponenta (`defineComponent`) | Pole                                                                       | Popis                                                                                                                                                                                                                                                                                |
+| ------------------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `skills.cooldowns`             | `gcdUntilMs`, `gcdTotalMs`, `bySkill: {readyAtMs, totalMs}`                | Globální cooldown a cooldowny dovedností entity. Prošlé záznamy mohou zůstat (čtenáři porovnávají s `clock.nowMs`). Neukládá se.                                                                                                                                                     |
+| `skills.casting`               | `skillId`, `target`, `startedMs`, `endsMs`, `seq`, `resumeAttack`, `mark?` | Přítomná, dokud entita sesílá dovednost s `cast_time_s > 0`. `resumeAttack` = cíl auto-útoku, který sesílání zastavilo (po dokončení se obnoví, je-li dál platný; tvorovi i po `target_lost` a `out_of_range`, `loseCastTarget`), jinak `null`; `combat.target_cleared` ho vynuluje. |
 
 `skills.approach` (M4.16, `SkillApproach`: `skillId`, `target`, `seq`, `untilMs`, `repathAtMs`, `goal`,
 `resumeAttack`) má hráč, dokud jde na dosah dovednosti. Neukládá se.
@@ -194,7 +194,7 @@ Od R2.2 běží k cíli i hráč (Zteč), viz níže.
 
 - Co má dovednost proti cíli právě teď, říká jediná funkce `targetRefusal` (`too_close`, `no_run`, `not_yet`, `null`). Ptá se jí `useSkill`, skript souboje i scénář `skills`.
 - **Rozběh hráče je jeho cesta k cíli.** I když je cíl na dosah, vydá `useSkill` kolem něj `skills.approach_started` a `skills.approach_ended used` (server `skill_approach` před `path` a `null` po ní): číslo dovednosti klient
-  bere jen jako tiché a bez ohlášení by cestu rozběhu zahodil. Auto-útok jde s ním: kdo bil někoho jiného, bije po rozběhu ten cíl, ke kterému doběhl (když ho rána zabila, vrátí se), vždy pod číslem dovednosti. Kdo neútočil, nezačne.
+  bere jen jako tiché a bez ohlášení by cestu rozběhu zahodil. Auto-útok jde s ním: kdo bil někoho jiného, bije po rozběhu ten cíl, ke kterému doběhl (když ho rána zabila, vrátí se), vždy pod číslem dovednosti. Kdo neútočil, tomu ho nezačne server; pošle ho klient, jakmile rána dopadne ([client-mouse.md](client-mouse.md)).
 - Nový druh účinku s vlastním pohybem hráče musí ukončit auto-útok, nebo být označený jako rozběh (`MovePath.dash`).
 
 ## Tlačítko, které je jinou dovedností (R3, [ADR 0093](../adr/0093-a-branch-is-a-changed-button.md), [branches](branches.md))
@@ -258,6 +258,8 @@ Jen když entita sesílá: vlastní `movement.started`, `movement.steer_intent`,
 `combat.target_cleared` (Esc, převzetí, combat-logout linger) sesílání nepřeruší, jen zahodí
 `resumeAttack`, takže se po dokončení auto-útok neobnoví. Usednutí (`rest.sit`)
 sesílání přeruší s `moved` (řeší `rest`). Znehybnění (`root`) sesílání nepřeruší.
+Když sesílání přijde o cíl (`target_lost`, `out_of_range`), tvor hned pokračuje v auto-útoku na `resumeAttack`, jinak by nepřítele
+pokládal za ztraceného a šel domů, silný i s vyléčením. Hráč o dalším rozhoduje sám.
 `progression.leveled_up` → `skills.learned` s dovednostmi známými nyní, ale ne na předchozí
 úrovni (žádné → žádná událost).
 

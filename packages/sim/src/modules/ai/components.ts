@@ -6,6 +6,12 @@ import { defineComponent, type EntityId } from '../../core';
  */
 export type BrainState = 'idle' | 'engaged' | 'returning' | 'fleeing';
 
+/** Somebody who hit a mob, and the `clock.nowMs` of the last hit. */
+export interface Attacker {
+  entity: EntityId;
+  atMs: number;
+}
+
 /** Mob brain, added on `spawn.mob_spawned`. Owned by `ai`. */
 export interface Brain {
   state: BrainState;
@@ -32,13 +38,16 @@ export interface Brain {
    * at full health); −Infinity at spawn. Tells for how long it could not get at its enemy.
    */
   struckAtMs: number;
-  /** M4.13: it gave up on a much weaker enemy it cannot get at: healed, deaf to hits until home. */
+  /**
+   * M4.13: deaf to hits until home: it gave up on a much weaker enemy it cannot get at (and healed), or it is strong and gave up
+   * on a living enemy.
+   */
   evading: boolean;
   /**
-   * M6.4: the last living attacker that is not the current enemy, and when it hit. Whoever fights beside a fallen player is
-   * the next enemy (`nextAttacker`): a strong mob does not go home and heal because one of a group died.
+   * M6.4: who else hit the mob, without its enemy of that moment, and when: newest first, at most `OTHERS_MAX`. Whoever fights
+   * beside a fallen player is the next enemy (`nextAttackers`): a strong mob does not go home and heal because one of a group died.
    */
-  other: { entity: EntityId; atMs: number } | null;
+  others: readonly Attacker[];
 }
 export const Brain = defineComponent<Brain>('ai.brain');
 

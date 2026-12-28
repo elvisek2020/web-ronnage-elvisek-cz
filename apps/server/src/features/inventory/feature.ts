@@ -43,6 +43,7 @@ export const inventoryFeature = defineServerFeature({
       },
       report: (report) => inventory.handleTickReport(report),
       afterStep: () => inventory.afterStep(),
+      autosave: () => inventory.autosave(),
       // A shutdown also drains before its last step (ZoneRoom.onDispose): only a step applies commits.
       settle: () => inventory.drain(),
       dispose: () => inventory.dispose(),

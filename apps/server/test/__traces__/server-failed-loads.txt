@@ -66,11 +66,14 @@ Alfa.1 < quest_rejected {action: "abandon", i18nKey: "error.quest_unavailable", 
 
 === autosave
 db discoveries.load "<Alfa>" "zone.test_meadow"
+db hotbars.load "<Alfa>"
 db discoveries.load -> Error("database unavailable")
 db characters.saveState {characterId: "<Alfa>", expectedVersion: 1, heading: 0.5, hp: 140, leftWorld: false, level: 5, mp: 70, sp: 0, x: 50, xp: 0, z: 78, zoneId: "zone.test_meadow"}
+db hotbars.load -> {offered: 5, rows: []}
 log warn reloading the discoveries failed, retrying on the next autosave: database unavailable
 db quests.load "<Alfa>" {contractsSince: "2026-12-22"}
 db characters.saveState -> {ok: true, version: 2}
+Alfa.1 < hotbar {slots: [{id: "skill.test_strike", type: "skill"}, {id: "skill.test_guard", type: "skill"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]}
 db quests.load -> {active: [{counts: {}, period: "", points: {}, questId: "quest.test_hunt", stage: 0}], contractsDone: [], done: [], unpaid: []}
 cmd quests.restore - {active: [{counts: {}, period: "", points: {}, questId: "quest.test_hunt", stage: 0}], done: [], doneToday: [], entity: 3, unpaid: []}
 

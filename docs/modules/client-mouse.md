@@ -96,6 +96,17 @@ nenašel cestu: `features/combat` řekne `error.target_unreachable`, nejvýš je
 po útoku na jiného tvora i po obyčejných koncích (smrt cíle, vlastní smrt, zmizelý cíl). Útok, který už je na cestě, počká 1 s:
 začátek na jiném tvorovi větu zruší, druhý útok na téhož server nepotvrzuje.
 
+## Boj začatý dovedností (`features/combat/opener.ts`)
+
+Kdo začne boj dovedností na nepřítele, bojuje dál sám (připomínka majitele 28. 12. 2026): jakmile vlastní dovednost cíl zasáhne nebo mine a žádný auto-útok
+neběží, klient pošle jedno `attack` na téhož tvora, jako kdyby hráč stiskl klávesu útoku. Kdo už útočil, nepotřebuje nic, útok po sesílání obnoví server.
+
+- **Nikdo neběží naproti:** útok odejde, až je tvor nejvýš 4 m za dosahem (`STEP_M`, totéž co u dalšího útočníka). Runový mág, který začne z 18 m, počká, až tvor doběhne.
+  Když to tvor vzdá nebo boj skončí dřív, neodejde nic.
+- **Sesílání se nepřeruší:** během vlastního sesílání i sesílání na spojence se čeká, další dovednost na nepřítele začíná čekání znovu.
+- **Klávesy pohybu:** kdo udeří za běhu a do 1,5 s (`KEYS_MS`) klávesy pustí, zůstane v boji. Kdo běží dál nebo ukročí až po ráně, útočit nezačne.
+- Každý jiný vlastní záměr (cesta, `stop`, sednutí, kořist, cestování), `Esc`, jiný cíl, smrt a jiná místnost to zruší. Přepínač to nemá.
+
 ## Další útočník (`features/combat/next-target.ts`)
 
 Padne-li vlastní cíl (ranou, dovedností, jedem nebo cizí ranou) a na postavu útočí někdo další, klient ho sám vybere, a když hráč

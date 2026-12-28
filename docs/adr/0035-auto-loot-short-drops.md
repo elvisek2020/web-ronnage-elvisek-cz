@@ -60,7 +60,7 @@ InventoryService v DB transakci a ledger, jedna čekající změna inventáře n
    `loot.pickup_failed` → `loot_rejected`). Odložení je pravidlo hry, a proto je v simulaci
    (deterministické, testované bez serveru), ne v adaptéru; ruční (ne-pozadí) čekající změna dál
    odpovídá `busy` jako v M5. Selže-li automatický claim v DB (cokoli kromě `already_claimed`),
-   automat tu dvojici (hráč, drop) už nezkusí (`LootState.autoFailed`) a hráč dostane jediné tiché
+   automat tu dvojici (hráč, drop) už nezkusí (`LootState.autoFailed`; po `conflict` až s nově načteným batohem) a hráč dostane jediné tiché
    `loot_rejected {reason: failed, auto: true}`; bez toho by nemocná DB dostávala transakci každý
    tick (10/s na hráče u dropu po celých 15 s) a hráč chybový toast s každou. Ruční sebrání dál jde.
    Odklad bez časového limitu: každá čekající změna skončí (commit, selhání nebo zmizení entity).

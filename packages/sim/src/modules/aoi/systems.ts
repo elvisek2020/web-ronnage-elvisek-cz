@@ -1,57 +1,35 @@
-import type { EntityId, SystemDef, World } from '../../core';
+import type { EntityId, SystemDef } from '../../core';
 import { Private } from '../presence';
-import { Position } from '../spatial';
 import { AoiCell, AoiObserver, cellKey } from './components';
+import { placeEverybody, seesTheSame } from './memory';
 import { hiddenByCharacter } from './queries';
 
-/**
- * Step 1: (re)assigns AoiCell for every entity with a Position. The raw cell is
- * floor(x / size), floor(z / size); an entity that already has a cell switches only after leaving
- * that cell expanded by `hysteresis` on every side. Entities that lost their Position lose
- * their cell. Returns cell -> entities (ascending); R2.4: without the private ones, which hardly anybody may see and
- * nobody has to be asked about for every other pair.
- */
-function assignCells(world: World, size: number, hysteresis: number): Map<number, EntityId[]> {
-  for (const entity of world.query(AoiCell)) {
-    if (!world.has(entity, Position)) world.remove(entity, AoiCell);
+/** More ids than this are left to `sort`: moving them one by one grows with the square of their number. */
+const FEW = 128;
+
+/** Mostly a few dozen ids made of nine ascending pieces: moving each one back to its place is quicker than `sort` then. */
+function sortAscending(ids: EntityId[]): void {
+  if (ids.length > FEW) {
+    ids.sort((a, b) => a - b);
+    return;
   }
-  const index = new Map<number, EntityId[]>();
-  for (const entity of world.query(Position)) {
-    const { x, z } = world.require(entity, Position);
-    let cell = world.get(entity, AoiCell);
-    if (Number.isFinite(x) && Number.isFinite(z)) {
-      const cx = Math.floor(x / size);
-      const cz = Math.floor(z / size);
-      if (!cell) {
-        cell = { cx, cz };
-        world.add(entity, AoiCell, cell);
-      } else if (cx !== cell.cx || cz !== cell.cz) {
-        const outside =
-          x < cell.cx * size - hysteresis ||
-          x >= (cell.cx + 1) * size + hysteresis ||
-          z < cell.cz * size - hysteresis ||
-          z >= (cell.cz + 1) * size + hysteresis;
-        if (outside) {
-          cell = { cx, cz };
-          world.add(entity, AoiCell, cell);
-        }
-      }
+  for (let i = 1; i < ids.length; i++) {
+    const id = ids[i]!;
+    let j = i;
+    while (j > 0 && ids[j - 1]! > id) {
+      ids[j] = ids[j - 1]!;
+      j -= 1;
     }
-    if (!cell) continue; // non-finite position and never placed: not tracked
-    if (world.has(entity, Private)) continue;
-    const key = cellKey(cell.cx, cell.cz);
-    const list = index.get(key);
-    if (list) list.push(entity);
-    else index.set(key, [entity]);
+    ids[j] = id;
   }
-  return index;
 }
 
 /**
  * Once per tick after movement: assigns AoiCell to every entity with Position (hysteresis), then
  * recomputes each observer's visible set (cells within `radius_cells`, incl. itself) and emits
  * `aoi.left` (first) and `aoi.entered`, observers ascending, entities ascending (M2.md §5.4). R2.4: a private entity is seen
- * only by those it belongs to (`mayMeet`, here for all at once).
+ * only by those it belongs to (`mayMeet`, here for all at once). An observer around whom nobody came or went is left at once; whoever has
+ * something private is always looked at in full.
  */
 export const updateSystem: SystemDef = {
   id: 'aoi.update',
@@ -63,28 +41,36 @@ export const updateSystem: SystemDef = {
       radius_cells: radius,
       hysteresis_m: hysteresis,
     } = content.balance.aoi;
-    const index = assignCells(world, size, hysteresis);
+    const memory = placeEverybody(world, size, hysteresis);
+    const { squares, looks } = memory;
     const hiddenOf = hiddenByCharacter(world, world.query(Private, AoiCell));
 
+    // Filled anew for every observer; most of them see what they saw, and nothing of it is kept.
+    const visible: EntityId[] = [];
+    const left: EntityId[] = [];
+    const entered: EntityId[] = [];
+
     for (const observer of world.query(AoiObserver, AoiCell)) {
-      const { cx, cz } = world.require(observer, AoiCell);
-      const visible: EntityId[] = [];
+      const cell = world.require(observer, AoiCell);
+      const seen = world.require(observer, AoiObserver);
+      const own = hiddenOf(observer);
+      if (own.length === 0 && seesTheSame(memory, observer, seen, cell, radius)) continue;
+      const { cx, cz } = cell;
+      visible.length = left.length = entered.length = 0;
       for (let dz = -radius; dz <= radius; dz++) {
         for (let dx = -radius; dx <= radius; dx++) {
-          const list = index.get(cellKey(cx + dx, cz + dz));
-          if (list) for (const entity of list) visible.push(entity);
+          const square = squares.get(cellKey(cx + dx, cz + dz));
+          if (square) for (const entity of square.entities) visible.push(entity);
         }
       }
-      for (const entity of hiddenOf(observer)) {
-        const cell = world.require(entity, AoiCell);
-        const isNear = Math.abs(cell.cx - cx) <= radius && Math.abs(cell.cz - cz) <= radius;
+      for (const entity of own) {
+        const at = world.require(entity, AoiCell);
+        const isNear = Math.abs(at.cx - cx) <= radius && Math.abs(at.cz - cz) <= radius;
         if (isNear) visible.push(entity);
       }
-      visible.sort((a, b) => a - b);
+      sortAscending(visible);
 
-      const previous = world.require(observer, AoiObserver).visible;
-      const left: EntityId[] = [];
-      const entered: EntityId[] = [];
+      const previous = seen.visible;
       let i = 0;
       let j = 0;
       while (i < previous.length || j < visible.length) {
@@ -101,9 +87,14 @@ export const updateSystem: SystemDef = {
           j += 1;
         }
       }
-      if (left.length === 0 && entered.length === 0) continue;
+      const isSame = left.length === 0 && entered.length === 0;
+      const sees = isSame ? seen : { visible: visible.slice() };
+      // Something private moves without a trace in the squares.
+      if (own.length > 0) looks.delete(observer);
+      else looks.set(observer, { cell, observer: sees, at: memory.at });
+      if (isSame) continue;
 
-      world.add(observer, AoiObserver, { visible });
+      world.add(observer, AoiObserver, sees);
       for (const entity of left) bus.emit('aoi.left', { observer, entity });
       for (const entity of entered) bus.emit('aoi.entered', { observer, entity });
     }

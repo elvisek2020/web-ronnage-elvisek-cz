@@ -18,9 +18,15 @@ export interface LootState {
    * M4.10 (review security-1): drops whose AUTOMATIC claim by a player failed in the DB (`failed`:
    * conflict, invalid_state, not_found, db_error). The automatic pickup never claims such a
    * (player, drop) pair again (no retry storm against a struggling DB); a manual pickup still may.
-   * Forgotten on `loot.removed` of the drop and `entity.destroyed` of the player.
+   * Forgotten on `loot.removed` of the drop and `entity.destroyed` of the player; a pair of
+   * `autoConflicts` also once the bag was read again.
    */
   autoFailed: Map<EntityId, Set<EntityId>>;
+  /**
+   * Pairs of `autoFailed` whose claim only met a bag older than the one in the DB (`conflict`): nothing is wrong with
+   * the drop, `inventory.reloaded` of the player lets the automatic pickup try it again.
+   */
+  autoConflicts: Map<EntityId, Set<EntityId>>;
 }
 
 const states = new WeakMap<World, LootState>();
@@ -28,7 +34,12 @@ const states = new WeakMap<World, LootState>();
 export function lootStateOf(world: World): LootState {
   let state = states.get(world);
   if (!state) {
-    state = { lastHp: new Map(), autoFullNotified: new Map(), autoFailed: new Map() };
+    state = {
+      lastHp: new Map(),
+      autoFullNotified: new Map(),
+      autoFailed: new Map(),
+      autoConflicts: new Map(),
+    };
     states.set(world, state);
   }
   return state;

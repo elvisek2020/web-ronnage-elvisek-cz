@@ -5,11 +5,16 @@
  */
 import type { InstancedBufferGeometry, Mesh, Object3D, Points, Scene } from 'three';
 
-const things = new Set<Mesh | Points>();
+/** Each visit of the world makes its own things, so nothing here may keep one whose owner is gone. */
+const things = new Set<WeakRef<Mesh | Points>>();
+const known = new WeakSet<Mesh | Points>();
 
 /** `thing` will be drawn once behind every cover, whatever it shows then. */
 export function drawOnceCovered<T extends Mesh | Points>(thing: T): T {
-  things.add(thing);
+  if (!known.has(thing)) {
+    known.add(thing);
+    things.add(new WeakRef(thing));
+  }
   return thing;
 }
 
@@ -22,8 +27,13 @@ function isIn(scene: Scene, thing: Object3D): boolean {
 /** One covered picture with all of them on it; afterwards everything is as it was. */
 export function drawCovered(scene: Scene, draw: () => void): void {
   const undo: (() => void)[] = [];
-  for (const thing of things) {
-    // Gone for good, or not in the world yet: its owner took it out.
+  for (const ref of things) {
+    const thing = ref.deref();
+    if (!thing) {
+      things.delete(ref);
+      continue;
+    }
+    // Its owner took it out, or it is not in the world yet.
     if (!isIn(scene, thing)) continue;
     for (let node: Object3D | null = thing; node; node = node.parent) {
       if (node.visible) continue;

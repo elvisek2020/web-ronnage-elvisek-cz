@@ -259,6 +259,33 @@ describe('ZoneConnection', () => {
     expect(ends.map((end) => end.reason)).toEqual(['unauthorized']);
   });
 
+  it('a token that cannot be renewed only now is no lost session: it tries again later', async () => {
+    const refreshCredentials = vi
+      .fn<ConnectionOptions['refreshCredentials']>()
+      .mockRejectedValueOnce(new Error('503'))
+      .mockResolvedValue(true);
+    const { connection, joinOrCreate, ends, statuses } = setup(
+      [
+        codeError(ERROR_CODES.unauthorized.code),
+        codeError(ERROR_CODES.unauthorized.code),
+        new FakeRoom(),
+      ],
+      { refreshCredentials },
+    );
+    connection.start();
+    await flush();
+    expect(ends).toEqual([]);
+    expect(statuses.at(-1)).toEqual({
+      kind: 'disconnected',
+      errorKey: SERVER_UNAVAILABLE_KEY,
+      retryInMs: 1_000,
+    });
+    // The next try may renew once more.
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(joinOrCreate).toHaveBeenCalledTimes(3);
+    expect(statuses.at(-1)).toEqual({ kind: 'connected', serverVersion: null });
+  });
+
   it('a password reset elsewhere ends the running game: one try to come back, then the sign-in', async () => {
     const room = new FakeRoom();
     const { connection, ends, joinOrCreate } = setup(

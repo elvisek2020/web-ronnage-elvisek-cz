@@ -1,7 +1,7 @@
 /**
  * The page is used by fingers (docs/modules/client-touch.md): one state for the whole client, `html.is-touch` for the
- * sheets, `isTouchMode()` for the code and the texts (`touch.<key>`, i18n/index.ts). On from the start on a tablet, else
- * from the first finger; then it stays for the life of the page, because a layout that jumps harms more than a few big
+ * sheets, `isTouchMode()` for the code and the texts (`touch.<key>`, i18n/index.ts). On from the start on a tablet, also with
+ * a trackpad or a pencil beside it (its first page jumped at the first touch), else from the first finger; then it stays for the life of the page, because a layout that jumps harms more than a few big
  * buttons beside a mouse. Without it nothing in the client is different.
  */
 
@@ -15,15 +15,18 @@ export interface TouchDevice {
   readonly touchPoints: number;
   /** `(any-pointer: fine)`: a mouse, a trackpad or a pen is there. */
   readonly finePointer: boolean;
+  /** `isTablet` (desktop/client-system.ts): a tablet or a phone, by what the device is. */
+  readonly tablet?: boolean;
   /** Query of the address: `?touch=1|0` decides for tests and pictures. */
   readonly search: string;
 }
 
-/** `on` and `off` for good, `first_finger` = once one comes. An iPad calls itself a Mac, so no name is asked. */
+/** `on` and `off` for good, `first_finger` = once one comes. A notebook with a touch screen waits: most use its mouse. */
 export function touchStart(device: TouchDevice): 'on' | 'off' | 'first_finger' {
   const forced = new URLSearchParams(device.search).get('touch');
   if (forced === '1') return 'on';
   if (forced === '0' || device.touchPoints < 1) return 'off';
+  if (device.tablet === true) return 'on';
   return device.touchPoints > 1 && !device.finePointer ? 'on' : 'first_finger';
 }
 

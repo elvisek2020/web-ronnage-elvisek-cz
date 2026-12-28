@@ -62,7 +62,8 @@ Každý řádek má test místnosti (`zone-room-quests-once.test.ts`), první a 
 | transakce doběhne, až když je postava pryč a zpátky | načtení čeká v řadě za transakcí, najde nezaplacený řádek → XP jednou                                             |
 | odchod ještě zapisuje postup, nový vstup už četl    | řádky ze vstupu se nepoužijí, čte se až za zápisem → žádné počítadlo se nevrátí                                   |
 | zápis postupu při odchodu selže                     | zkusí ho automatické uložení nebo vypnutí; stihne-li to mezi `onAuth` a vstupem, deník se čte znovu               |
-| uložení odchodu selže, návrat za více než 30 s      | `RecentLeave` i značky jsou pryč → úroveň z DB a nezaplacený řádek → XP jednou                                    |
+| odchod se neuloží, protože DB neodpovídá            | ukládá se dál, dokud neodpoví; do té doby drží `RecentLeave` úroveň i značky pro návrat → XP jednou               |
+| server skončí dřív, než se odchod uložil            | úroveň z DB a nezaplacený řádek → XP jednou                                                                       |
 | úroveň 20                                           | XP propadnou jako u zabití, řádek se přesto označí                                                                |
 | dvojí kliknutí, dvě okna, převzetí při odevzdání    | jedno rozpracované odevzdání na postavu, druhé je `busy`; převzetí deník nemění                                   |
 | DB potvrdí, ale odpověď se ztratí                   | hráč dostane `failed`, deník i batoh se hned načtou znovu: úkol je hotový a XP se doplatí bez dalšího kliknutí    |

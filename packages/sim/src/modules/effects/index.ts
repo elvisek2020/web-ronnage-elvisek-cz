@@ -36,7 +36,7 @@ export {
 
 export const effectsModule: GameModule = {
   id: 'effects',
-  dependsOn: ['spatial', 'movement', 'vitals'],
+  dependsOn: ['spatial', 'movement', 'presence', 'vitals'],
   contentSchemas: {
     balance: z.looseObject({ skills: BalanceSchema.shape.skills }),
   },

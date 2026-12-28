@@ -239,69 +239,89 @@ state players 4 {x: 24.188, z: 53.657}
 
 --- step 69
 state players 4 {x: 24.657, z: 53.845}
-state mobs 3 {castMs: 0, casting: "", targetId: 0}
+state mobs 3 {castMs: 0, casting: ""}
 
 --- step 70
 state players 4 {x: 25.094, z: 54.032}
+state mobs 3 {moving: true}
 
 --- step 71
 state players 4 {x: 25.563, z: 54.22}
+state mobs 3 {heading: 0.981, x: 20.157, z: 50.126}
 
 --- step 72
 state players 4 {x: 26.032, z: 54.407}
+state mobs 3 {x: 20.344, z: 50.22}
 
 --- step 73
 state players 4 {x: 26.5, z: 54.595}
+state mobs 3 {x: 20.5, z: 50.345}
 
 --- step 74
 state players 4 {x: 26.969, z: 54.782}
+state mobs 3 {x: 20.657, z: 50.438}
 
 --- step 75
 state players 4 {x: 27.438, z: 54.97}
+state mobs 3 {x: 20.844, z: 50.563}
 
 --- step 76
 state players 4 {x: 27.907, z: 55.157}
+state mobs 3 {x: 21, z: 50.657}
 
 --- step 77
 state players 4 {x: 28.344, z: 55.345}
+state mobs 3 {x: 21.157, z: 50.782}
 
 --- step 78
 state players 4 {x: 28.813, z: 55.532}
+state mobs 3 {heading: 1.047, x: 21.344, z: 50.876}
 
 --- step 79
 state players 4 {x: 29.282, z: 55.72}
+state mobs 3 {x: 21.5, z: 50.97}
 
 --- step 80
 Alfa.2 < vitals {hp: 66, maxHp: 100, maxMp: 50, mp: 50}
 state players 4 {hpPct: 66, x: 29.75, z: 55.907}
+state mobs 3 {x: 21.688, z: 51.063}
 
 --- step 81
 state players 4 {x: 30.219, z: 56.095}
+state mobs 3 {x: 21.844, z: 51.188}
 
 --- step 82
 state players 4 {x: 30.688, z: 56.282}
+state mobs 3 {x: 22.032, z: 51.282}
 
 --- step 83
 state players 4 {x: 31.157, z: 56.47}
+state mobs 3 {x: 22.188, z: 51.376}
 
 --- step 84
 state players 4 {x: 31.594, z: 56.657}
+state mobs 3 {x: 22.375, z: 51.47}
 
 --- step 85
 Alfa.2 < vitals {hp: 67, maxHp: 100, maxMp: 50, mp: 50}
 state players 4 {hpPct: 67, x: 32.063, z: 56.813}
+state mobs 3 {heading: 1.085, x: 22.563, z: 51.563}
 
 --- step 86
 state players 4 {x: 32.532, z: 57.001}
+state mobs 3 {x: 22.719, z: 51.657}
 
 --- step 87
 state players 4 {x: 33.001, z: 57.188}
+state mobs 3 {x: 22.907, z: 51.751}
 
 --- step 88
 state players 4 {x: 33.469, z: 57.376}
+state mobs 3 {x: 23.094, z: 51.845}
 
 --- step 89
 state players 4 {x: 33.938, z: 57.563}
+state mobs 3 {x: 23.25, z: 51.938}
 
 === Alfa.2 > skill_use {skillId: "skill.trace_snare"}
 cmd skills.use 4 {skillId: "skill.trace_snare"}
@@ -312,55 +332,85 @@ Beta.1 < ground_mark {armedInMs: 500, heading: 1.19, id: 7, remainingMs: 1500, s
 Alfa.2 < vitals {hp: 68, maxHp: 100, maxMp: 50, mp: 50}
 Alfa.2 < cooldowns {entries: [{remainingMs: 3000, skillId: "skill.trace_snare", totalMs: 3000}], gcdMs: 1000, gcdTotalMs: 1000}
 state players 4 {hpPct: 68, x: 34.407, z: 57.751}
+state mobs 3 {x: 23.438, z: 52.032}
 view Alfa.2 +mobs 1
 
 --- step 91
 state players 4 {x: 34.844, z: 57.938}
+state mobs 3 {x: 23.625, z: 52.126}
 
 --- step 92
 state players 4 {x: 35.313, z: 58.126}
+state mobs 3 {heading: 1.11, x: 23.782, z: 52.22}
 
 --- step 93
 state players 4 {x: 35.782, z: 58.313}
+state mobs 3 {x: 23.969, z: 52.313}
 
 --- step 94
 state players 4 {x: 36.251, z: 58.501}
+state mobs 3 {x: 24.157, z: 52.407}
 
 --- step 95
 Alfa.2 < vitals {hp: 69, maxHp: 100, maxMp: 50, mp: 50}
 state players 4 {hpPct: 69, x: 36.719, z: 58.688}
+state mobs 3 {x: 24.344, z: 52.501}
 
 --- step 96
 Alfa.2 < run_state {locked: false, run: false}
 state players 4 {x: 37.188, z: 58.876}
+state mobs 3 {x: 24.5, z: 52.563}
 
 --- step 97
 state players 4 {x: 37.626, z: 59.063}
+state mobs 3 {x: 24.688, z: 52.657}
 
 --- step 98
 state players 4 {x: 38.094, z: 59.251}
+state mobs 3 {x: 24.875, z: 52.751}
 
 --- step 99
 state players 4 {x: 38.563, z: 59.438}
+state mobs 3 {heading: 1.124, x: 25.063, z: 52.845}
 
 --- step 100
 Alfa.2 < vitals {hp: 70, maxHp: 100, maxMp: 50, mp: 50}
 state players 4 {hpPct: 70, x: 39.032, z: 59.626}
+state mobs 3 {x: 25.219, z: 52.938}
 
 --- step 101
 state players 4 {x: 39.501, z: 59.813}
+state mobs 3 {x: 25.407, z: 53.001}
 
 --- step 102
 state players 4 {x: 39.969, z: 59.97}
+state mobs 3 {x: 25.594, z: 53.095}
 
 --- step 103
 state players 4 {moving: false, x: 40.001, z: 60.001}
+state mobs 3 {x: 25.782, z: 53.188}
+
+--- step 104
+state mobs 3 {x: 25.938, z: 53.282}
 
 --- step 105
 Alfa.2 < ground_mark_end {id: 7, result: "over"}
 Beta.1 < ground_mark_end {id: 7, result: "over"}
 Alfa.2 < vitals {hp: 71, maxHp: 100, maxMp: 50, mp: 50}
 state players 4 {hpPct: 71}
+state mobs 3 {x: 26.125, z: 53.345}
+
+--- step 106
+state mobs 3 {x: 26.313, z: 53.438}
+
+--- step 107
+state mobs 3 {x: 26.5, z: 53.532}
+
+--- step 108
+state mobs 3 {x: 26.657, z: 53.626}
+
+--- step 109
+state mobs 3 {x: 26.844, z: 53.72}
 
 === stored
 Alfa {hp: 100, level: 1, mp: 50, sp: 0, version: 1, x: 20, xp: 0, z: 52}
@@ -385,11 +435,11 @@ ronnage_loot_on_ground {zone: "zone.test_meadow"} 0
 ronnage_mobs_alive {zone: "zone.test_meadow"} 3
 ronnage_mobs_dormant {zone: "zone.test_meadow"} 0
 ronnage_msgs_in_total {} 6
-ronnage_path_search_duration_ms {zone: "zone.test_meadow"} 1
-ronnage_path_search_nodes {zone: "zone.test_meadow"} 1
+ronnage_path_search_duration_ms {zone: "zone.test_meadow"} 6
+ronnage_path_search_nodes {zone: "zone.test_meadow"} 6
 ronnage_path_search_tick_ms {zone: "zone.test_meadow"} 109
 ronnage_path_searches_total {result: "ok"} 1
-ronnage_path_window_cells {zone: "zone.test_meadow"} 1
+ronnage_path_window_cells {zone: "zone.test_meadow"} 6
 ronnage_run_lockouts_total {} 1
 ronnage_skill_casts_total {result: "interrupted"} 2
 ronnage_skill_uses_total {result: "ok", skill: "skill.trace_slam"} 1

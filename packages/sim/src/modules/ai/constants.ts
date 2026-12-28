@@ -27,3 +27,6 @@ export const AI_MOVE_BY = 'ai';
  * marching and wanders around the goal (docs/milestones/M5.1.md §6.3). Technical, not balance.
  */
 export const MARCH_ARRIVED_M = 3;
+
+/** M6.4: a mob remembers at most this many attackers beside its enemy (`Brain.others`). Technical, not balance. */
+export const OTHERS_MAX = 5;

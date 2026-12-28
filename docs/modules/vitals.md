@@ -149,9 +149,9 @@ Pořadí událostí jedné smrtelné rány: (`combat.attack_resolved`) → `vita
 
 ## Systémy
 
-| Systém         | Fáze          | Pořadí | Co dělá                                                         |
-| -------------- | ------------- | ------ | --------------------------------------------------------------- |
-| `vitals.regen` | `post_update` | −10    | Regenerace živých entit mimo boj (`!isInCombat`), bez událostí. |
+| Systém         | Fáze          | Pořadí | Co dělá                                                                                                                                             |
+| -------------- | ------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vitals.regen` | `post_update` | −10    | Regenerace živých entit mimo boj (`!isInCombat`), bez událostí. Kdo má plno a nemá `RegenCarry` ani `RegenPause`, toho opustí hned (skoro všichni). |
 
 Regenerace: pro entity s `Health` a `CombatClock` vzestupně, mrtvé se přeskočí. Sazba HP =
 `mob_hp_pct_per_s` pro `Faction monster`, jinak `player_hp_pct_per_s`; MP (jen ne-monstra

@@ -90,7 +90,7 @@ const standUps = (world: M5World) =>
   eventsOf(world.log, 'rest.sit_changed').filter((e) => !e.sitting);
 
 /** Kills the rabbit without a killer (no owner, no combat flag) and returns its drops. */
-function dropRabbit(world: M5World): EntityId[] {
+function dropRabbit(world: M5World): readonly EntityId[] {
   const rabbit = world.sim.world.query(Mob)[0];
   if (rabbit === undefined) throw new Error('no rabbit');
   applyDamage(contextOf(world.sim), rabbit, 10_000, null);

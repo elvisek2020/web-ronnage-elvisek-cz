@@ -113,6 +113,8 @@ const KillObjective = z.strictObject({
   /** Any of these templates counts. */
   mobs: z.array(MobId).min(1).max(QUEST_CONTENT_LIMITS.maxKillMobs),
   count: Count,
+  /** A point in the ground the words of the quest mean: the way leads there. Without it many mobs near the giver win. */
+  near: Vec2.optional(),
 });
 /** Real items from the bag, consumed at the hand-in; only in the last stage (content-build). */
 const DeliverObjective = z.strictObject({

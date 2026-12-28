@@ -161,6 +161,20 @@ describe('SessionManager', () => {
     expect(onExpired).not.toHaveBeenCalled();
   });
 
+  it('renew says for sure whether the session is over: a server that is away is no answer', async () => {
+    const { api, manager, onExpired } = setup();
+    await manager.login(CREDENTIALS);
+    api.refresh.mockRejectedValueOnce(offline());
+    await expect(manager.renew()).rejects.toThrow();
+    expect(manager.isAuthenticated).toBe(true);
+    api.refresh.mockResolvedValueOnce(session('later'));
+    await expect(manager.renew()).resolves.toBe(true);
+    expect(onExpired).not.toHaveBeenCalled();
+    api.refresh.mockRejectedValueOnce(expired());
+    await expect(manager.renew()).resolves.toBe(false);
+    expect(onExpired).toHaveBeenCalledTimes(1);
+  });
+
   it('freshAccessToken refreshes a token that is about to expire', async () => {
     const { api, manager } = setup();
     api.login.mockResolvedValueOnce(session('short', 900));

@@ -461,6 +461,7 @@
   send target {"entityId":8}
   world.setTarget(8)
   world.setRooted(21, false)
+  world.showEffects({entity:21,list:[]})
   hud target: Player8 ui.combat.nameplate_level(5) ui.combat.bar_value(50,100) ui.target.of_target(mob.wolf.name)
   = windows: -; target: 8
 > server: the friend is out of sight

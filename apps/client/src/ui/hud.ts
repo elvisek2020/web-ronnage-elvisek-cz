@@ -1,4 +1,5 @@
 import type { Translate } from '../i18n';
+import { isTouchMode } from '../input/touch-mode';
 import { createBackdrop } from './backdrop';
 import { el, type Screen } from './dom';
 import { createOverlayHost, type OverlayHost } from './overlay';
@@ -69,7 +70,12 @@ export function createHud(
       current = screen;
       slot.replaceChildren(screen.element);
       // Move focus into the new screen for keyboard and screen-reader users.
-      screen.element.querySelector<HTMLElement>('[data-autofocus], input')?.focus();
+      // Nobody has pressed a key on a tablet yet: a ring that goes with the first touch would make the page jump. Safari knows
+      // `focusVisible`, elsewhere the ring stays; Enter and Tab work as ever.
+      const quiet: FocusOptions & { focusVisible?: boolean } = isTouchMode()
+        ? { focusVisible: false }
+        : {};
+      screen.element.querySelector<HTMLElement>('[data-autofocus], input')?.focus(quiet);
     },
     showError(key) {
       banner.hidden = false;

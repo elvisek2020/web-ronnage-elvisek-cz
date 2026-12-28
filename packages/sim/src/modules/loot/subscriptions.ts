@@ -20,7 +20,16 @@ import { LOOT_ERRORS, LOOT_MODULE_ID } from './types';
  */
 export function subscribeLoot(bus: EventBus, ctx: SimContext): void {
   const { world, clock } = ctx;
-  const { lastHp, autoFullNotified, autoFailed } = lootStateOf(world);
+  const { lastHp, autoFullNotified, autoFailed, autoConflicts } = lootStateOf(world);
+  const remember = (
+    pairs: Map<EntityId, Set<EntityId>>,
+    player: EntityId,
+    drop: EntityId,
+  ): void => {
+    const drops = pairs.get(player);
+    if (drops) drops.add(drop);
+    else pairs.set(player, new Set([drop]));
+  };
 
   bus.on('vitals.damaged', ({ entity, source, amount, hp, maxHp }) => {
     if (!world.exists(entity) || !world.has(entity, Mob)) return;
@@ -103,12 +112,8 @@ export function subscribeLoot(bus: EventBus, ctx: SimContext): void {
     if (auto && ours) {
       // Review security-1: never claim this drop automatically again for this player (no retry at
       // tick rate against a failing DB); the drop stays for a manual pickup.
-      let failed = autoFailed.get(mutation.entity);
-      if (!failed) {
-        failed = new Set();
-        autoFailed.set(mutation.entity, failed);
-      }
-      failed.add(lootId);
+      remember(autoFailed, mutation.entity, lootId);
+      if (reason === 'conflict') remember(autoConflicts, mutation.entity, lootId);
     }
     bus.emit('loot.pickup_failed', {
       entity: mutation.entity,
@@ -118,16 +123,24 @@ export function subscribeLoot(bus: EventBus, ctx: SimContext): void {
     });
   });
 
+  // A claim against an old bag failed because of the bag: with the fresh one the drop is as good as any.
+  bus.on('inventory.reloaded', ({ entity }) => {
+    for (const drop of autoConflicts.get(entity) ?? []) autoFailed.get(entity)?.delete(drop);
+    autoConflicts.delete(entity);
+  });
+
   bus.on('entity.destroyed', ({ entity }) => {
     lastHp.delete(entity);
     autoFullNotified.delete(entity);
     autoFailed.delete(entity);
+    autoConflicts.delete(entity);
   });
 
   // M4.10: a drop that left the world is forgotten by every player's "bag full" and "failed" memory.
   bus.on('loot.removed', ({ entity }) => {
     for (const notified of autoFullNotified.values()) notified.delete(entity);
     for (const failed of autoFailed.values()) failed.delete(entity);
+    for (const conflicts of autoConflicts.values()) conflicts.delete(entity);
   });
 
   // The owner of a protected drop is a character: keep `ownerEntity` (state `ownerId`) on its

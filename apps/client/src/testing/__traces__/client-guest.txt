@@ -155,13 +155,14 @@
   audio.ui("menu_open")
   world.lookAt({index:0,x:40,z:20})
   the key is taken
+  http GET /api/hall-of-fame?character=00000000-0000-4000-8000-0000000000c1
   key in the world: -
   hud scrim: is-on
   hud chat: chat--covered
   hud room left of a window: 240px raised
   = windows: fame; target: -
 > look at the hall of fame
-  reads: ui.fame.title ui.fame.intro ui.fame.tab_level ui.fame.tab_quests ui.fame.tab_discoveries ui.guest.fame
+  reads: ui.fame.title ui.fame.intro ui.fame.tab_level ui.fame.tab_quests ui.fame.tab_discoveries 1 ui.fame.rank(1) Trace class.trace.name, ui.fame.own ui.fame.xp_value(20) ui.fame.level_value(5) ui.guest.fame ui.fame.updated
   chosen: ui.fame.tab_level
   = windows: fame; target: -
 > key Escape
@@ -1166,6 +1167,51 @@
   reads: ui.title.wordmark ui.title.tagline ui.entry.title ui.guest.lost ui.entry.guest ui.entry.guest_note ui.entry.login ui.entry.register ui.lobby.back_to_title
   = windows: -; target: -
 
+=== his key ended while he played: he may start again
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: error.server_unavailable
+  hud area: -
+  hud status: ui.disconnected HostTichýRys ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  = windows: -; target: -
+> 1500 ms pass
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  http POST /api/auth/refresh
+  world.leave()
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  people.setMarker("npc.reeve", "none")
+  people.setMarker("npc.smith", "none")
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  totems.setRules(null)
+  chests.setRules(null)
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  world.setLootClick(null)
+  world.clearLoot()
+  world.clearPlayers()
+  world.setRendering(false)
+  audio.setScreen("title")
+  hud screen: screen screen--shell title entry
+  hud message: ui.guest.lost
+  hud notice: -
+  hud loading: -
+  hud tracker: -
+  hud status: -
+  = windows: -; target: -
+> look at the choice
+  reads: ui.title.wordmark ui.title.tagline ui.entry.title ui.guest.lost ui.entry.guest ui.entry.guest_note ui.entry.login ui.entry.register ui.lobby.back_to_title
+  = windows: -; target: -
+
 === another tab signed in as somebody else
 > button [data-testid="lobby-register"]
   audio.ui("click")
@@ -1217,6 +1263,40 @@
   hud message: error.banned
   hud loading: -
   hud area: -
+  hud tracker: -
+  hud status: -
+  hud run: -
+  = windows: -; target: -
+
+=== banned after his key was gone: still no form
+> server: error 4008
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  world.leave()
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  people.setMarker("npc.reeve", "none")
+  people.setMarker("npc.smith", "none")
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  totems.setRules(null)
+  chests.setRules(null)
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  world.setLootClick(null)
+  world.clearLoot()
+  world.clearPlayers()
+  world.setRendering(false)
+  audio.setScreen("title")
+  room2 leave consented=true
+  hud screen: screen screen--shell title entry
+  hud message: error.banned
   hud tracker: -
   hud status: -
   hud run: -

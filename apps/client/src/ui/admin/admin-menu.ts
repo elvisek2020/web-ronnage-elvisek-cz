@@ -586,6 +586,7 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
       inboxDisabledText = null;
       announcements = null;
       maintenanceHistory = null;
+      maintenance = HIDDEN_BANNER; // an open window is announced again
       historyAsked.clear();
       bots = null;
       botsWatched = false;

@@ -13,7 +13,7 @@ describeGuestRepository('memory GuestRepository', () => {
   const clock = { now: () => nowMs };
   const accounts = createMemoryAccountRepository(clock);
   const characters = createMemoryCharacterRepository({ ...clock, accounts });
-  const sessions = createMemorySessionRepository(clock);
+  const sessions = createMemorySessionRepository({ ...clock, accounts });
   const links = createMemoryEmailVerificationRepository(accounts, clock);
   const reported = new Set<string>();
   const repo = createMemoryGuestRepository({

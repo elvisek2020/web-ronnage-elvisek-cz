@@ -19,11 +19,8 @@ import {
   type DiedMessage,
   encodeAppearance,
   ERROR_CODES,
-  lootKey,
-  mobKey,
   parseClientMessage,
   parseJoinOptions,
-  playerKey,
   type ProgressMessage,
   PROTOCOL_VERSION,
   type ProtocolError,
@@ -50,14 +47,10 @@ import {
   type EntityId,
   GM_COMMANDS,
   Health,
-  hpPercent,
   isBot, // M4.19
   isAlive,
-  isDormant, // M4.18
   isAutoAttacked,
   isInCombat,
-  isMoving,
-  isSitting, // M4.8
   knownSkillsOf, // M7
   Level,
   LOCOMOTION_COMMANDS,
@@ -147,7 +140,6 @@ import { createZoneProfiler, type ZoneProfiler } from './sim-profiler';
 import {
   castEndMessageOf,
   castMessageOf,
-  castProjectionOf,
   cooldownsMessageOf,
   carriedCooldownsOf,
   type CarriedCooldowns,
@@ -180,6 +172,7 @@ import type { JoinLoads } from './host/join-loads'; // M4.20
 import { type Member, RoomHost, type RoomSurface } from './host/room-host';
 import { EVENTS_RUNNER, INVENTORY, type InventoryService } from './host/tokens';
 import { QuestXpMarks } from './quest-xp-marks'; // M6.1
+import { type RecentLeave, RecentLeaves } from './recent-leaves';
 import {
   checkedStart,
   FEATURES,
@@ -199,7 +192,8 @@ import {
   socialStateOf,
   ZoneSocial,
 } from './zone-social';
-import { type LootState, MobState, PlayerState, ZoneState } from './zone-state';
+import { levelOf, ZoneProjection } from './zone-projection';
+import { ZoneState } from './zone-state';
 import { LAST_FUNNEL_LEVEL } from '../telemetry/types';
 import { type TelemetryPlayer, ZoneTelemetry } from './zone-telemetry';
 
@@ -441,71 +435,6 @@ interface Binding {
   returning: boolean;
 }
 
-/**
- * How long the position of a character that left stays in memory after its leave save finished
- * (M2.md §6.5). Covers a rejoin whose onAuth read the DB record before that save completed.
- */
-const RECENT_LEAVE_TTL_MS = 30_000;
-
-/** Where a character left the world, kept briefly to spawn a quick rejoin there (M2.md §6.5). */
-interface RecentLeave {
-  readonly x: number;
-  readonly z: number;
-  readonly heading: number;
-  /** HP/MP the character left with (M3: a rejoin spawns with them; hp 0 = dead -> town). */
-  readonly hp: number;
-  readonly mp: number;
-  /** M4: level, XP inside the level and SP the character left with. */
-  readonly level: number;
-  readonly xp: number;
-  readonly sp: number;
-  /** M6.1: the marks that belong to these numbers (the same object goes to the next spawn). */
-  readonly questXp: QuestXpMarks;
-  /** Record version after the leave save; null while the save is still running. */
-  version: number | null;
-  /** `Date.now()` when the leave save finished; null while it is still running. */
-  settledAtMs: number | null;
-}
-
-/**
- * Sim values last copied into a PlayerState / MobState (quantised Schema fields never read back
- * exactly, so changes are detected against these).
- */
-interface Projected {
-  x: number;
-  z: number;
-  heading: number;
-  moving: boolean;
-  hpPct: number;
-  dead: boolean;
-}
-
-/** Player projection: also the level (M4.md §3) and the seated state (M4.8, `isSitting`). */
-interface ProjectedPlayer extends Projected {
-  level: number;
-  sitting: boolean;
-  /** M7: running cast (`castingOf`) and selected target (`combat.Target`, 0 = none). */
-  casting: string;
-  castMs: number;
-  targetId: number;
-}
-
-/** Mob projection: also the auto-attack target (M4.5.md §3.3, `MobState.targetId`, 0 = none). */
-interface ProjectedMob extends Projected {
-  targetId: number;
-  /** M7: running cast. */
-  casting: string;
-  castMs: number;
-  /**
-   * M4.18: what a sleeping mob (`isDormant`) looked like when it was projected last. While it sleeps on with the same
-   * components nothing about it can have changed, and most of the 1 200 mobs of the zone sleep.
-   */
-  asleep?: { position: Position | undefined; health: Health | undefined };
-}
-
-/** Common projected fields of `PlayerState` and `MobState`. */
-type ProjectedState = Projected;
-
 type AoiKind = 'entered' | 'left';
 
 type ZoneJoinResult =
@@ -740,14 +669,10 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   private readonly awaitingSpawn = new Map<string, Binding[]>();
   /** Spawned bindings by entity (also those already leaving, until `player_left`). */
   private readonly byEntity = new Map<EntityId, Binding>();
-  /** Last projected sim values per player entity (M2.md §6.4), from `player_entered` to `player_left`. */
-  private readonly projected = new Map<EntityId, ProjectedPlayer>();
-  /** Last projected sim values per mob entity (M3.md §6), from `mob_spawned` to `mob_removed`. */
-  private readonly projectedMobs = new Map<EntityId, ProjectedMob>();
+  /** The sim's players and mobs in `state` (M2.md §6.4, M3.md §6). */
+  private projection!: ZoneProjection;
   /** M4.8: reason of the last `rest.sit_changed` per entity in the current tick (cleared after `sendSitState`). */
   private readonly sitReasons = new Map<EntityId, SitChangeReason>();
-  /** M4.19: entities of bots, from `player_entered` to `player_left` (not in `state.playerCount`). */
-  private readonly botEntities = new Set<EntityId>();
   /** Swings resolved during the current step, sent AOI-filtered after it (`combat_events`). */
   private combatEvents: CombatEventMessage[] = [];
   /** Despawn commands queued per character whose `player_left` has not happened yet. */
@@ -765,7 +690,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
    */
   private readonly spawnAfterLeave = new Map<string, Binding>();
   /** Last leave position per character (in-memory truth while the DB may still be stale). */
-  private readonly recentLeaves = new Map<string, RecentLeave>();
+  private readonly recentLeaves = new RecentLeaves();
   /** Set in onBeforeShutdown: leaving players are saved with trigger `shutdown`, no reconnection. */
   private shuttingDown = false;
   /** M4.7: chat, GM commands, blocks, reports and the moderation poll (zone-social.ts). */
@@ -829,6 +754,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       keyedSeeds: createKeyedSeeds(),
     });
     this.state = new ZoneState({ zoneId, tick: 0, playerCount: 0, characterCount: 0 });
+    this.projection = new ZoneProjection(this.sim.world, content, this.state);
     const pollS = this.deps.moderationPollIntervalS ?? DEFAULT_MODERATION_POLL_INTERVAL_S;
     this.host = new RoomHost(
       FEATURES,
@@ -882,7 +808,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
         isLive: (member) => this.isSocialLive(member),
         players: () => this.state.playerCount,
         positionOf: (entity) => this.sim.world.get(entity, Position),
-        levelOf: (entity) => this.levelOf(entity, 1),
+        levelOf: (entity) => levelOf(this.sim.world, entity, 1),
         place: (entity, x, z) => this.enqueuePlacement(entity, x, z),
         dismiss: (characterId) => this.dismissBot(characterId),
         isClosed: () => this.shuttingDown || this.maintenanceClosed(),
@@ -911,7 +837,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       },
       {
         members: () => this.socialMembers(),
-        levelOf: (entity) => this.levelOf(entity, 1),
+        levelOf: (entity) => levelOf(this.sim.world, entity, 1),
         isDead: (entity) => this.sim.world.has(entity, Dead),
         positionOf: (entity) => this.sim.world.get(entity, Position),
       },
@@ -1046,7 +972,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       this.guard('spawn.mob_spawned', () => this.onMobSpawned(event)),
     );
     this.sim.bus.on('spawn.mob_removed', (event) =>
-      this.guard('spawn.mob_removed', () => this.onMobRemoved(event)),
+      this.guard('spawn.mob_removed', () => this.projection.mobRemoved(event.entity)),
     );
     this.sim.bus.on('combat.attack_resolved', (event) =>
       this.guard('combat.attack_resolved', () => this.onAttackResolved(event)),
@@ -1320,9 +1246,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     }
     binding.client = client;
     if (data.moderated) {
-      // Defence in depth (kickMember rejects a pending reconnection): a reconnection skips onAuth,
-      // so a moderated connection is refused here. Closing the socket makes Colyseus answer
-      // FAILED_TO_RECONNECT and run onLeave for this client, which despawns with `kicked`.
+      // Defence in depth (kickMember rejects a pending reconnection): a reconnection skips onAuth, so a moderated connection is refused
+      // here. Closing the socket makes Colyseus answer FAILED_TO_RECONNECT and run onLeave for this client, which despawns with `kicked`.
       this.log.info(
         { sessionId: client.sessionId, characterId: data.characterId, reason: data.moderated },
         'reconnection of a moderated connection refused',
@@ -1330,6 +1255,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       this.closeWithError(client, this.moderationErrorOf(data.moderated));
       return;
     }
+    const notice = this.maintenance.noticeForReturn(Date.now());
+    if (notice) client.send('server_notice', notice);
     this.resendOwnerState(binding);
     data.entity = binding.entity;
     // Colyseus carries the old StateView over; start from a fresh one built from the sim.
@@ -1346,9 +1273,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       this.host.joinState(member, 'reconnect');
       // The client keeps its UI state across a reconnection, but messages sent while the socket
       // was down are lost: re-announce the current auto-attack and a death.
-      client.send('auto_attack', {
-        target: autoAttackTargetOf(this.sim.world, member.entity),
-      });
+      client.send('auto_attack', { target: autoAttackTargetOf(this.sim.world, member.entity) });
       this.resendDied(binding);
       this.resendCast(binding); // M7
       this.resendSkillApproach(binding); // M4.16
@@ -1528,7 +1453,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     // P1.2: final heat map flush (before index.ts closes the DB pool), then stop listening.
     if (this.telemetry) await this.telemetry.dispose();
     this.maintenance.dispose();
-    // Released only after the final saves: a successor room must load the saved positions.
+    // Released only after the final saves (none may come any more): a successor room must load the saved positions.
+    this.saver.stop();
     if (this.registry.room === this) this.registry.room = null;
     this.log.info('zone room disposed');
   }
@@ -1558,9 +1484,6 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       returning: false, // M6.1
     };
     this.bindings.set(record.id, binding);
-    // `profileReadAtMs` lies before the read of the rows.
-    const { loaded, profileReadAtMs } = authOf(client);
-    this.host.stageJoin(record.id, loaded, profileReadAtMs);
     if ((this.pendingDespawns.get(record.id) ?? 0) > 0) {
       // A quick rejoin: the previous entity of the character is still leaving. Its position and
       // save are only known after `presence.player_left`, which enqueues this spawn.
@@ -1571,16 +1494,16 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   }
 
   /**
-   * Queues the spawn command of a binding. The position is the one the character left at when
-   * that leave is recent (the DB record loaded in onAuth may predate the leave save), else the
-   * saved one.
+   * Queues the spawn command of a binding. The position is the one the character left at when that leave is recent or newer
+   * than the DB record (which was loaded in onAuth and may predate the leave save), else the saved one.
    */
   private enqueueSpawn(binding: Binding): void {
     const { zoneId } = this.deps;
     const { record } = binding;
-    this.pruneRecentLeaves();
-    const left = this.recentLeaves.get(record.id);
-    this.recentLeaves.delete(record.id);
+    // Not before an older entity of the character took its own rows and left.
+    const { loaded, profileReadAtMs } = authOf(binding.client);
+    this.host.stageJoin(record.id, loaded, profileReadAtMs);
+    const left = this.recentLeaves.take(record, Date.now());
     this.saver.track(record.id, Math.max(record.version, left?.version ?? 0));
     // M6.1: the XP marks travel with the numbers below.
     if (left) binding.questXp = left.questXp;
@@ -1640,16 +1563,6 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     if (!deferred) return;
     this.spawnAfterLeave.delete(characterId);
     if (this.bindings.get(characterId) === deferred) this.enqueueSpawn(deferred);
-  }
-
-  /** Drops leave positions whose save finished more than RECENT_LEAVE_TTL_MS ago. */
-  private pruneRecentLeaves(): void {
-    const cutoff = Date.now() - RECENT_LEAVE_TTL_MS;
-    for (const [characterId, left] of this.recentLeaves) {
-      if (left.settledAtMs !== null && left.settledAtMs < cutoff) {
-        this.recentLeaves.delete(characterId);
-      }
-    }
   }
 
   /** The same character joined again: the new connection takes over the entity (ADR 0006 §4). */
@@ -1740,54 +1653,13 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   }
 
   private onPlayerEntered(event: SimEvents['presence.player_entered']): void {
-    const { entity, characterId, name, classId, x, z, heading } = event;
+    const { entity, characterId, classId } = event;
     const binding = this.takeAwaitingSpawn(characterId);
-    // `vitals` subscribed before the room, so Health already exists (absent: full until projected).
-    const { hpPct, dead } = this.vitalsOf(entity, 100);
-    // `progression` subscribed before the room too: Level exists (fallback: the record's level).
-    const level = this.levelOf(entity, binding?.record.level ?? 1);
-    // Invisible to every client until AOI adds it to their views (same tick, post_update).
-    this.state.players.set(
-      playerKey(entity),
-      new PlayerState({
-        id: entity,
-        name,
-        classId,
-        x,
-        z,
-        heading,
-        moving: false,
-        level,
-        hpPct,
-        dead,
-        sitting: false, // M4.8: a spawned character always stands (posture is never persisted)
-        // M4.3 (spec §6.4, ADR 0015 §5): static, never updated afterwards (not in `projected`).
-        appearance: this.appearanceOf(binding?.record.appearance, classId),
-        // M5: set from the spawn inventory / equipment events by zone-inventory.ts (writer W2).
-        weapon: '',
-        offhand: '',
-        // M7 (protocol v9): projected every step (projectPlayers).
-        casting: '',
-        castMs: 0,
-        targetId: 0,
-        bot: binding?.bot === true, // M4.19
-      }),
-    );
-    this.projected.set(entity, {
-      x,
-      z,
-      heading,
-      moving: false,
-      hpPct,
-      dead,
-      level,
-      sitting: false,
-      casting: '',
-      castMs: 0,
-      targetId: 0,
+    this.projection.playerEntered(event, {
+      appearance: this.appearanceOf(binding?.record.appearance, classId),
+      bot: binding?.bot === true, // M4.19
+      level: binding?.record.level ?? 1,
     });
-    if (binding?.bot) this.botEntities.add(entity); // M4.19
-    this.countPlayers();
 
     if (!binding) {
       this.log.error({ characterId, entity }, 'player entered without a pending spawn');
@@ -1822,19 +1694,9 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     }
   }
 
-  /** `state.playerCount`: characters of real players (M4.19: bots do not count); `characterCount`: everybody. */
-  private countPlayers(): void {
-    this.state.characterCount = this.state.players.size;
-    this.state.playerCount = this.state.players.size - this.botEntities.size;
-  }
-
   private onPlayerLeft(event: SimEvents['presence.player_left']): void {
     const { entity, characterId, x, z, heading, reason } = event;
-    // Deleting the entry removes it from every client's view.
-    this.state.players.delete(playerKey(entity));
-    this.projected.delete(entity);
-    this.botEntities.delete(entity); // M4.19
-    this.countPlayers();
+    this.projection.playerLeft(entity);
 
     // Every `player_left` answers one queued despawn of this room (FIFO per character).
     const releaseHold = this.takeLeaveHold(characterId);
@@ -1868,13 +1730,10 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     this.recentLeaves.set(characterId, left);
     const { zoneId } = this.deps;
     const snapshot = { zoneId, x, z, heading, hp, mp, level, xp, sp, ...questXpOf(binding) };
-    void this.save(binding, snapshot, trigger, true)
-      .then((version) => {
-        left.version = version;
-        left.settledAtMs = Date.now();
-      })
-      // The saver never rejects; `finally` keeps the barrier safe even if that changes.
-      .finally(releaseHold);
+    void this.save(binding, snapshot, trigger, true, releaseHold).then((version) => {
+      left.version = version;
+      left.settledAtMs = Date.now();
+    });
     if (!this.bindings.has(characterId)) this.saver.release(characterId);
     this.despawnResolved(characterId);
   }
@@ -1898,20 +1757,11 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     const view = this.currentBindingOf(observer)?.client.view;
     if (!view) return;
     // Players and mobs are projected; other entities have no state here.
-    const projected = this.projectedStateOf(entity);
+    const projected = this.projection.entryOf(entity);
     if (!projected) return;
     if (kind === 'entered') view.add(projected);
     else view.remove(projected);
     this.deps.metrics.aoiEvents.inc({ kind });
-  }
-
-  /** The Schema entry of a player, mob or (M5) ground drop (ids are unique across the maps). */
-  private projectedStateOf(entity: EntityId): PlayerState | MobState | LootState | undefined {
-    return (
-      this.state.players.get(playerKey(entity)) ??
-      this.state.mobs.get(mobKey(entity)) ??
-      this.state.loot.get(lootKey(entity))
-    );
   }
 
   /**
@@ -1924,7 +1774,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     client.view = view;
     if (entity === null) return; // still spawning: AOI fills the view after the spawn
     for (const visible of visibleTo(this.sim.world, entity)) {
-      const projected = this.projectedStateOf(visible);
+      const projected = this.projection.entryOf(visible);
       if (projected) view.add(projected);
     }
   }
@@ -2168,11 +2018,11 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     snapshot: CharacterSnapshot,
     trigger: SaveTrigger,
     leftWorld: boolean,
+    onTried?: () => void,
   ): Promise<number> {
     const { questXp: marks, record } = binding;
-    return this.saver.save(record.id, snapshot, trigger, leftWorld, () =>
-      marks.confirm(snapshot.questXp ?? []),
-    );
+    const onStored = () => marks.confirm(snapshot.questXp ?? []);
+    return this.saver.save(record.id, snapshot, trigger, leftWorld, onStored, onTried);
   }
 
   /**
@@ -2411,8 +2261,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     this.social.handleTickReport(report);
     this.host.report(report);
     this.endLingers();
-    this.projectPlayers();
-    const mobsAlive = this.projectMobs();
+    this.projection.projectPlayers();
+    const mobsAlive = this.projection.projectMobs();
     this.sendVitals();
     this.sendProgress();
     this.sendRunState();
@@ -2441,89 +2291,6 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     this.telemetry?.tick(now);
   }
 
-  /**
-   * Copies `spatial.position` and `isMoving` into `state.players`. A field is assigned only when
-   * the sim value changed since the last projection: quantised fields read back the dequantised
-   * value, so comparing with the Schema field would mark every position dirty every tick.
-   */
-  private projectPlayers(): void {
-    for (const [entity, last] of this.projected) {
-      const player = this.state.players.get(playerKey(entity));
-      if (!player) continue;
-      this.projectEntity(entity, player, last);
-      const level = this.levelOf(entity, last.level);
-      if (last.level !== level) player.level = last.level = level;
-      // M4.8 (M4.8.md §8.4): others see the posture; never true together with `dead`.
-      const sitting = isSitting(this.sim.world, entity);
-      if (last.sitting !== sitting) player.sitting = last.sitting = sitting;
-      // M7 (M7.md §8.2): others see a cast bar and the target of target.
-      const { casting, castMs } = castProjectionOf(castingOf(this.sim.world, entity));
-      if (last.casting !== casting) player.casting = last.casting = casting;
-      if (last.castMs !== castMs) player.castMs = last.castMs = castMs;
-      const targetId = this.selectedTargetOf(entity);
-      if (last.targetId !== targetId) player.targetId = last.targetId = targetId;
-    }
-    // Every player of the zone, also those outside a client's AOI.
-    this.countPlayers();
-  }
-
-  /** Same projection for mobs (M3.md §6); returns the number of living mobs (metric). */
-  private projectMobs(): number {
-    let alive = 0;
-    const { world } = this.sim;
-    for (const [entity, last] of this.projectedMobs) {
-      const position = world.get(entity, Position);
-      const health = world.get(entity, Health);
-      const dormant = isDormant(world, entity);
-      if (dormant && last.asleep?.position === position && last.asleep?.health === health) {
-        if (!last.dead) alive++;
-        continue;
-      }
-      const mob = this.state.mobs.get(mobKey(entity));
-      if (mob) {
-        this.projectEntity(entity, mob, last);
-        // M4.5.md §3.3: whom the mob auto-attacks (target of target, nameplates), 0 = nobody.
-        const targetId = autoAttackTargetOf(world, entity) ?? 0;
-        if (last.targetId !== targetId) mob.targetId = last.targetId = targetId;
-        // M7: mob skills are instant in M7, but the projection is generic.
-        const { casting, castMs } = castProjectionOf(castingOf(world, entity));
-        if (last.casting !== casting) mob.casting = last.casting = casting;
-        if (last.castMs !== castMs) mob.castMs = last.castMs = castMs;
-      }
-      if (dormant && !last.moving) last.asleep = { position, health };
-      else delete last.asleep;
-      if (!last.dead) alive++;
-    }
-    return alive;
-  }
-
-  /**
-   * Copies position, `isMoving`, `hpPercent` and `Dead` of one entity into its Schema entry,
-   * assigning only values that changed since `last`.
-   */
-  private projectEntity(entity: EntityId, state: ProjectedState, last: Projected): void {
-    const { world } = this.sim;
-    const position = world.get(entity, Position);
-    if (!position) return;
-    if (last.x !== position.x) state.x = last.x = position.x;
-    if (last.z !== position.z) state.z = last.z = position.z;
-    if (last.heading !== position.heading) state.heading = last.heading = position.heading;
-    const moving = isMoving(world, entity);
-    if (last.moving !== moving) state.moving = last.moving = moving;
-    const { hpPct, dead } = this.vitalsOf(entity, last.hpPct);
-    if (last.hpPct !== hpPct) state.hpPct = last.hpPct = hpPct;
-    if (last.dead !== dead) state.dead = last.dead = dead;
-  }
-
-  /** `hpPct` / `dead` of an entity; `fallbackPct` when it has no Health (yet). */
-  private vitalsOf(entity: EntityId, fallbackPct: number): { hpPct: number; dead: boolean } {
-    const { world } = this.sim;
-    const health = world.get(entity, Health);
-    const dead = world.has(entity, Dead);
-    if (!health) return { hpPct: dead ? 0 : fallbackPct, dead };
-    return { hpPct: dead ? 0 : hpPercent(health.hp, health.maxHp), dead };
-  }
-
   /** HP/MP to persist: the live sim values (hp 0 when dead), the record's as a fallback. */
   private savedVitalsOf(entity: EntityId, record: CharacterRecord): { hp: number; mp: number } {
     const { world } = this.sim;
@@ -2543,12 +2310,6 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     const progress = progressOf(this.sim.world, this.sim.content, entity);
     if (!progress) return { level: record.level, xp: record.xp, sp: record.sp };
     return { level: progress.level, xp: progress.xp, sp: progress.sp };
-  }
-
-  /** `PlayerState.level` of an entity (uint8): the sim's Level, `fallback` without one. */
-  private levelOf(entity: EntityId, fallback: number): number {
-    const level = this.sim.world.get(entity, Level)?.level ?? fallback;
-    return Math.min(255, Math.max(0, Math.trunc(level)));
   }
 
   /**
@@ -2584,59 +2345,9 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
 
   /** A new mob entity: its Schema entry (static fields from the content template). */
   private onMobSpawned(event: SimEvents['spawn.mob_spawned']): void {
-    const { entity, templateId, x, z, heading } = event;
-    const template = Object.hasOwn(this.deps.content.mobs, templateId)
-      ? this.deps.content.mobs[templateId]
-      : undefined;
-    if (!template) {
-      this.log.error({ entity, templateId }, 'mob spawned with an unknown template');
-      return;
-    }
-    const { hpPct, dead } = this.vitalsOf(entity, 100);
-    // Invisible to every client until AOI adds it to their views (same tick, post_update).
-    this.state.mobs.set(
-      mobKey(entity),
-      new MobState({
-        id: entity,
-        templateId,
-        nameKey: template.name_key,
-        level: Math.min(255, Math.max(0, template.level)),
-        model: template.appearance.model,
-        color: template.appearance.color,
-        scale: template.appearance.scale,
-        x,
-        z,
-        heading,
-        moving: false,
-        hpPct,
-        dead,
-        aggressive: template.ai.type === 'aggressive',
-        targetId: 0,
-        rare: template.rank === 'rare',
-        // M7 (protocol v9).
-        casting: '',
-        castMs: 0,
-        // M5.1: set to true by ZoneEvents on `events.mob_spawned` (same tick).
-        eventMob: false,
-      }),
-    );
-    this.projectedMobs.set(entity, {
-      x,
-      z,
-      heading,
-      moving: false,
-      hpPct,
-      dead,
-      targetId: 0,
-      casting: '',
-      castMs: 0,
-    });
-  }
-
-  /** The corpse is gone: deleting the entry removes it from every client's view. */
-  private onMobRemoved(event: SimEvents['spawn.mob_removed']): void {
-    this.state.mobs.delete(mobKey(event.entity));
-    this.projectedMobs.delete(event.entity);
+    if (this.projection.mobSpawned(event)) return;
+    const { entity, templateId } = event;
+    this.log.error({ entity, templateId }, 'mob spawned with an unknown template');
   }
 
   private onAttackResolved(event: SimEvents['combat.attack_resolved']): void {
@@ -2966,8 +2677,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       if (binding.entity === null || binding.lingerSinceMs !== null) continue;
       const progress = progressOf(world, content, binding.entity);
       if (progress) {
-        const next = progressMessageOf(progress);
-        if (!sameProgress(binding.progressSent, next)) {
+        if (!sameProgress(binding.progressSent, progress)) {
+          const next = progressMessageOf(progress);
           binding.progressSent = next;
           binding.client.send('progress', next);
         }
@@ -2977,8 +2688,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       const sheet = effectiveStatSheetOf({ world, content }, binding.entity);
       if (sheet) {
         const level = progress?.level ?? world.get(binding.entity, Level)?.level ?? 1;
-        const next = statsMessageOf(level, sheet);
-        if (!sameStats(binding.statsSent, next)) {
+        if (!sameStats(binding.statsSent, level, sheet)) {
+          const next = statsMessageOf(level, sheet);
           binding.statsSent = next;
           binding.client.send('stats', next);
         }

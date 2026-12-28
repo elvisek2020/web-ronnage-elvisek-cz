@@ -30,6 +30,20 @@ adaptér `rooms/zone-<id>.ts`, u `bar` a čtyř posledních rovnou v její slož
 **V místnosti záměrně zůstává** vstup a jeho kontroly, přítomnost, převzetí, bojové setrvání, `RecentLeave`, ukládání postavy a
 značky XP, projekce, pohyb, boj, dovednosti, chat, super režim, boti, hosté u dveří (`ZoneSocial.refusalSince`), telemetrie a údržba.
 
+### Projekce hráčů a tvorů (`rooms/zone-projection.ts`)
+
+`ZoneProjection` zakládá a ruší záznamy ve `state.players` a `state.mobs`, po každém kroku do nich píše, co se změnilo, a záznam k entitě
+najde (`entryOf`). Běží desetkrát za vteřinu pro každého tvora zóny, proto platí:
+
+- **Porovnává objekty komponent, ne jejich pole.** `Position`, `Health` a `Casting`, které jsou tentýž objekt jako minule, znamenají beze
+  změny. Modul simulace proto komponentu nikdy nemění na místě, vždy vloží nový objekt (`world.add`, [ADR 0101](../adr/0101-the-same-object-means-no-change.md)).
+- Hodnotu porovnává s tím, co simulace řekla minule, nikdy s polem ve Schema: kvantovaná poloha se čte zaokrouhlená. Proto smí funkce
+  pole přepsat (`features/fights/zone-aims.ts` píše `targetId` tvora, který sesílá) a projekce jí ho nevrátí.
+- Pořadí přiřazení je pořadí bajtů v opravě stavu, nepřehazovat. `zone-projection.test.ts` porovnává náhodný boj bajt po bajtu
+  s projekcí, která se ptá na všechno.
+- Ostatní pole záznamu patří funkcím (`worn`, `answer`, `ride`, `buckles`, `weapon`, `offhand`, `eventMob`).
+- Vlastní práce místnosti (krok bez simulace) stojí na serveru s Linuxem 2,1 ms procesoru na tick s 50 klienty (dřív 3,6) a 2,5 ms se 100 (dřív 4,6). Skoro celá úspora je z projekce.
+
 ## Pořadí
 
 - `after` (id funkcí, které jdou dřív), při shodě id. Pořadí v `features/index.ts` nic neznamená. Neznámé, kruhové nebo dvojité id
@@ -69,7 +83,7 @@ Všechny jsou nepovinné. Funkce si vezme jen ty, které potřebuje.
 | `messages`                            | Zpráva klienta, na kterou funkce odpovídá sama. Prošla limitem a Zodem a její postava stojí ve světě.                                                     | bar, world, worn                                                         |
 | `subscribe()`                         | Jednou při vzniku místnosti, po jejích vlastních odběrech: záznam hráče i moba ve Schema už existuje.                                                     | všichni                                                                  |
 | `idle(postava)`                       | Při vstupu, před `load` téže funkce: skončí, až nic pro tu postavu nezapisuje. Místnost ještě nemusí existovat, pak se nečeká.                            | bar                                                                      |
-| `stageJoin(postava, data, přečteno)`  | Před zařazením spawnu. `data` = co se načetlo při vstupu, `null` = načtení selhalo (vstup kvůli tomu nikdy nepadá).                                       | world, quests                                                            |
+| `stageJoin(postava, data, přečteno)`  | Před zařazením spawnu, vždy až po odchodu předchozí entity postavy. `data` = co se načetlo při vstupu, `null` = načtení selhalo (nic nepadá).             | world, quests                                                            |
 | `spawned(postava, entita, returning)` | Entita vznikla, `self` ještě neodešlo. `returning` = před chvílí z místnosti odešla (`RecentLeave`).                                                      | world, quests                                                            |
 | `joinState(člen, příčina)`            | Hned po každém `self`: `spawn`, `takeover`, `reconnect`.                                                                                                  | inventory, bar, events, world, quests, hazards, fights, buckles, walkers |
 | `release {on, order?, run}`           | Má skončit, co pro postavu běží (cesta kamenem, rozhovor). Jen pro příčiny v `on`, viz níže.                                                              | world, npc, quests, hazards                                              |
@@ -77,7 +91,7 @@ Všechny jsou nepovinné. Funkce si vezme jen ty, které potřebuje.
 | `report(report)`                      | Po `sim.step()`, před projekcí a stavem vlastníka. Tady se odpovídá na odmítnuté příkazy.                                                                 | inventory, events, world, npc, quests, chest, buckles, walkers           |
 | `ownerState(člen)`                    | Po projekci každého kroku pro každou postavu, u které někdo sedí, mezi zprávami vlastníka (za `sit_state`, před `skills`): pošli, co dlužíš, obvykle nic. | bar                                                                      |
 | `afterStep()`                         | Konec kroku, po projekci.                                                                                                                                 | inventory, events, world, quests, fights, answers                        |
-| `autosave()`                          | Pravidelné ukládání, před ukládáním postav. Místo na opakování toho, co selhalo.                                                                          | world, quests                                                            |
+| `autosave()`                          | Pravidelné ukládání, před ukládáním postav. Místo na opakování toho, co selhalo.                                                                          | inventory, bar, world, quests                                            |
 | `closing(důvod)`                      | Zóna se zavírá (`maintenance`, `shutdown`), postavy v ní ještě jsou.                                                                                      | events                                                                   |
 | `settleBeforeSaves()`                 | Zápisy, které musí skončit dřív, než se počká na poslední uložení postav.                                                                                 | quests                                                                   |
 | `settle()`                            | Ostatní zápisy, na které zavření čeká. Volá se až po kroku, ve kterém postavy odešly.                                                                     | inventory, events, world                                                 |

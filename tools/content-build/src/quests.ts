@@ -265,6 +265,8 @@ interface World {
   /** Area id → a reachable cell lies inside. */
   areas: ReadonlyMap<string, boolean>;
   reachable: (point: { x: number; z: number }) => boolean;
+  /** Whether one of the mobs lives at a point. */
+  livesAt: (mobs: readonly string[], point: { x: number; z: number }) => boolean;
   /** Somebody can stand within `radius` metres of it. */
   reachableWithin: (point: { x: number; z: number }, radius: number) => boolean;
 }
@@ -317,6 +319,22 @@ function worldOf(input: QuestCheckInput): World {
     for (const { rewards } of contracts)
       for (const { item } of rewards.items ?? []) obtainable.add(item);
   }
+  const livesAt: World['livesAt'] = (mobs, { x, z }) =>
+    [...input.zones.values()].some(({ value: zone }) => {
+      const map = zone.map === undefined ? undefined : input.maps.get(zone.map);
+      return zone.spawns.some((spawn) => {
+        if (!mobs.includes(spawn.mob) && !(spawn.rare && mobs.includes(spawn.rare.mob)))
+          return false;
+        if (!('area' in spawn)) {
+          return Math.hypot(x - spawn.center.x, z - spawn.center.z) <= spawn.radius;
+        }
+        const area = map?.areas.find(({ name }) => name === spawn.area);
+        // A map or an area that is not there is reported elsewhere.
+        if (!area) return true;
+        const { width, depth } = area;
+        return x >= area.x && x <= area.x + width && z >= area.z && z <= area.z + depth;
+      });
+    });
   const reachable: World['reachable'] = (point) =>
     unknownGround || grounds.some((ground) => ground(point));
   return {
@@ -326,6 +344,7 @@ function worldOf(input: QuestCheckInput): World {
     waystones,
     areas,
     reachable,
+    livesAt,
     reachableWithin: (point, radius) => isNear(point, radius, reachable),
   };
 }
@@ -349,6 +368,9 @@ function checkObjective(
           at(['mobs', i], `${id} does not spawn in any zone`);
         }
       });
+      if (objective.near && !world.livesAt(objective.mobs, objective.near)) {
+        at(['near'], 'none of the mobs lives there');
+      }
       return;
     }
     case 'deliver': {

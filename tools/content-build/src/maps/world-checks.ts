@@ -234,7 +234,8 @@ export const AGGRESSIVE_CIRCLE_START_TOWN_CLEARANCE_M = 80;
  * M4.13 §3.2: living mobs of one zone (sum of `count` over all spawns and one per lair, tick budget §3.5). M4.18 raised it to 1 200, M6.4 to
  * 1 490 for Slaniska and Vraní útesy: idle mobs far from players sleep, so a tick costs the same (measured with
  * `sim:run --scenario world` and 300 walkers, docs/milestones/M6.4.md §8.3). P2 raised it to 1 720 for Odlivové mělčiny (one creature costs about
- * 0.8 µs a tick; docs/milestones/T2.md §8 asks for the measurement on a quiet machine).
+ * 0.8 µs a tick; docs/milestones/T2.md §8). Since the tick got quicker there is room for about 500 more (docs/adr/0101): raise it together with
+ * the creatures and measure again.
  */
 export const MAX_ZONE_MOBS = 1720;
 /**

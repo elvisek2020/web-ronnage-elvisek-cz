@@ -13,12 +13,30 @@ import {
   combatEventOf,
   combatRejectedMessage,
   combatRejectReasonOf,
+  isInSight,
   isStandFirstCombatRefusal,
 } from '../src/rooms/combat-messages';
 
 const swing = { src: 1, dst: 2, dmg: 7, crit: false, miss: false, killed: false };
 
 describe('combat messages', () => {
+  it('finds an entity in an ascending list of what somebody sees', () => {
+    const lists = [
+      [],
+      [4],
+      [4, 9],
+      [1, 2, 5, 8, 13, 21, 34],
+      Array.from({ length: 64 }, (_, i) => i * 3),
+    ];
+    for (const visible of lists) {
+      for (let entity = 0; entity < 200; entity++) {
+        expect(isInSight(visible, entity), `${entity} in ${visible.join()}`).toBe(
+          visible.includes(entity),
+        );
+      }
+    }
+  });
+
   it('M4.9: maps a held (seated, out of reach) attack to out_of_range with the stand-first key', () => {
     expect(combatRejectReasonOf(COMBAT_ERRORS.held)).toBe('out_of_range');
     expect(isStandFirstCombatRefusal(COMBAT_ERRORS.held)).toBe(true);

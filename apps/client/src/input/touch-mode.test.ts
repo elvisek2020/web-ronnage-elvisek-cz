@@ -43,6 +43,9 @@ describe('touch mode (M6.7)', () => {
     expect(touchStart(COMPUTER)).toBe('off');
     expect(touchStart(NOTEBOOK)).toBe('first_finger');
     expect(touchStart({ ...IPAD, finePointer: true })).toBe('first_finger');
+    // An iPad with a trackpad or a pencil: its page must not jump at the first touch.
+    expect(touchStart({ ...IPAD, finePointer: true, tablet: true })).toBe('on');
+    expect(touchStart({ ...IPAD, tablet: true, search: '?touch=0' })).toBe('off');
     // One point of touch is no tablet yet.
     expect(touchStart({ ...IPAD, touchPoints: 1 })).toBe('first_finger');
     expect(touchStart({ ...COMPUTER, search: '?debug=render&touch=1' })).toBe('on');

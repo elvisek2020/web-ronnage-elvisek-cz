@@ -816,6 +816,19 @@ describe('round 3 polish (M4.12 §17)', () => {
     );
   });
 
+  it('a new room has no maintenance until it says so: it can be announced after a restart', () => {
+    const { menu, panel } = setup('admin');
+    const form = find(panel(), byTestId('admin-maintenance-form'));
+    const [announce, cancel] = buttons(find(form, byClass('admin-form__actions')));
+    menu.notice({ kind: 'restarting', i18nKey: 'notice.maintenance.restarting' });
+    expect(announce?.disabled).toBe(true);
+    menu.setRoom(null);
+    menu.setRoom({ onMessage: () => undefined });
+    menu.setRole('admin');
+    expect(announce?.disabled).toBe(false);
+    expect(cancel?.disabled).toBe(true);
+  });
+
   it('state-aware buttons: announcing maintenance again needs the open window cancelled', () => {
     const { menu, panel } = setup('admin');
     const form = find(panel(), byTestId('admin-maintenance-form'));

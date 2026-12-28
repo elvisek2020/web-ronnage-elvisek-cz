@@ -1,12 +1,21 @@
 import type { EffectsMessage } from '@ronnage/protocol';
+import { Scene } from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ShieldView } from '../../fights/shield';
 import type { WorldContext } from '../../host/context';
+import { ActionEffects } from '../../render/fx/action-effects';
+import { looksFixture, person } from '../../render/fx/fx-fixture';
 import { effectsFeature } from './feature';
 
 const say = ({ skillId, remainingMs }: EffectsMessage['list'][number]) =>
   `${skillId.slice(6)}:${remainingMs}`;
 const ME = 1;
+const SLOW = {
+  skillId: 'skill.frost_rune',
+  kind: 'debuff',
+  remainingMs: 6000,
+  totalMs: 6000,
+} as const;
 let shield: Partial<ShieldView> | null = null;
 
 function setup() {
@@ -29,6 +38,7 @@ it('tells the world of blows and effects', () => {
   const { part, told } = setup();
   const blow = { src: 1, dst: 2, dmg: 3, crit: false, miss: false, killed: false };
   part.hears!.combat_events!({ tick: 1, events: [blow, blow] });
+  part.targetChanged!(7);
   part.hears!.effects!({ entity: 7, list: [] });
   expect(told).toEqual(['strikes 2', 'effects 7']);
 });
@@ -64,6 +74,7 @@ it('the own shield is one of the own effects, told when it comes, with every lis
   // The rest of the list is as old as it is.
   expect(heard()).toEqual(['effects 1 haste:3000 shell:8000']);
   part.hears!.effects!({ entity: ME, list: [] });
+  part.targetChanged!(7);
   part.hears!.effects!({ entity: 7, list: [] });
   expect(heard()).toEqual(['effects 1 shell:8000', 'effects 7']);
   shield = { points: 0, skillId: null, remainingMs: 0, totalMs: 0 };
@@ -81,4 +92,77 @@ it('the shell of a shield that broke with the last blow goes with it, it does no
   // The list of the server never had it, so nobody else says that it is over.
   part.frame!(1016);
   expect(told).toEqual(['effects 1']);
+});
+
+it('the server tells only of the target: the signs of the one before go with the choice', () => {
+  const { part, told } = setup();
+  const heard = () => told.splice(0);
+  part.targetChanged!(7);
+  part.hears!.effects!({ entity: 7, list: [SLOW] });
+  part.targetChanged!(7);
+  expect(heard()).toEqual(['effects 7 frost_rune:6000']);
+  part.targetChanged!(8);
+  expect(heard()).toEqual(['effects 7']);
+  // Still on its way when the player chose somebody else, or nobody.
+  part.hears!.effects!({ entity: 7, list: [SLOW] });
+  part.hears!.effects!({ entity: 8, list: [SLOW] });
+  part.targetChanged!(null);
+  part.hears!.effects!({ entity: 8, list: [SLOW] });
+  expect(heard()).toEqual(['effects 8 frost_rune:6000', 'effects 8']);
+  // Whoever carried no sign needs none taken away, and the own ones stay.
+  part.targetChanged!(9);
+  part.hears!.effects!({ entity: 9, list: [] });
+  part.hears!.effects!({ entity: ME, list: [SLOW] });
+  heard();
+  part.targetChanged!(null);
+  expect(heard()).toEqual([]);
+});
+
+it('a sign of a target that was left does not stay on the picture', () => {
+  let nowMs = 1000;
+  const { looks } = looksFixture();
+  const layer = {
+    as: 'motes',
+    draw: 'glint',
+    count: 2,
+    from: 'ground',
+    spread_m: [0.3, 0.7],
+    up_mps: [0.2, 0.6],
+    size_m: [0.22, 0.12],
+    life_s: [0.5, 0.8],
+    every_s: 0.55,
+    solid: 0.4,
+    follow: true,
+  };
+  const visuals = looksFixture({
+    looks: { ...looks, frost_aura: { palette: 'one', layers: [layer] } },
+    skills: { 'skill.frost_rune': { aura: 'frost_aura' } },
+  });
+  const effects = new ActionEffects(
+    new Scene(),
+    visuals,
+    {
+      bodyOf: (id) => person(id),
+      heightAt: () => 0,
+      headingOf: () => 0,
+      isCreature: (id) => id > ME,
+      shoots: () => false,
+      familyOf: () => 'arcane',
+      castOf: () => null,
+      playerNear: () => null,
+    },
+    { now: () => nowMs },
+  );
+  const part = effectsFeature.create({
+    find: () => undefined,
+    me: { id: ME },
+    world: { showEffects: (message: EffectsMessage) => effects.effects(message) },
+  } as unknown as WorldContext);
+  part.targetChanged!(2);
+  part.hears!.effects!({ entity: 2, list: [SLOW] });
+  expect(effects.stage.has('aura:2:skill.frost_rune')).toBe(true);
+  part.targetChanged!(3);
+  for (let i = 0; i < 100; i++) effects.update((nowMs += 100), false);
+  expect(effects.stage.has('aura:2:skill.frost_rune')).toBe(false);
+  expect(effects.stage.counts.motes).toBe(0);
 });

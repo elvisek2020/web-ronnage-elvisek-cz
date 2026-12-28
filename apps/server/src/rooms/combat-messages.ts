@@ -97,6 +97,21 @@ export function combatEventOf(event: SimEvents['combat.attack_resolved']): Comba
 }
 
 /**
+ * Whether a list of `visibleTo` has the entity. The list is ascending, so it is halved: a set of it for every client in every tick
+ * costs more than all the questions together.
+ */
+export function isInSight(visible: readonly EntityId[], entity: EntityId): boolean {
+  let from = 0;
+  let to = visible.length;
+  while (from < to) {
+    const middle = (from + to) >> 1;
+    if ((visible[middle] as EntityId) < entity) from = middle + 1;
+    else to = middle;
+  }
+  return visible[from] === entity;
+}
+
+/**
  * The events a character hears of: one of both sides is in its sight, and R2.4: neither is a private creature of somebody else, or
  * it would show through its victim. A creature that is gone after a fight of its own stays until the next step for this question.
  */
@@ -105,10 +120,10 @@ export function eventsSeenBy(
   viewer: EntityId,
   events: readonly CombatEventMessage[],
 ): CombatEventMessage[] {
-  const visible = new Set(visibleTo(world, viewer));
+  const visible = visibleTo(world, viewer);
   return events.filter(
     ({ src, dst }) =>
-      (visible.has(src) || visible.has(dst)) &&
+      (isInSight(visible, src) || isInSight(visible, dst)) &&
       mayMeet(world, viewer, src) &&
       mayMeet(world, viewer, dst),
   );

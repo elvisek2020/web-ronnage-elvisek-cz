@@ -12,12 +12,14 @@ export type SaveTrigger =
   /** M6.1: a hand-in paid XP; started in `afterStep`, never inside a progression event. */
   | 'quest';
 type SaveResultLabel = 'ok' | 'conflict' | 'error';
+type SaveOutcome = SaveCharacterResult | { ok: false; reason: 'error'; error: unknown };
 
 /**
  * Pauses before the further tries of a save that has no later one (`leave`, `shutdown`): a database that does not
- * answer for some seconds must not cost a leaving player the last minute (24 December: 46 characters). All tries
- * together, each at most the connect and query timeouts of the pool, stay below the 30 s for which `RecentLeave`
- * keeps the state of who left, so a character that comes back never meets its own late save.
+ * answer for some seconds must not cost a leaving player the last minute (24 December: 46 characters). A `shutdown`
+ * ends with them; a `leave` goes on with the last pause until the database answers, the character comes back or the
+ * room ends. The promise of the save waits with it, so `RecentLeave` keeps the state of who left all that time and a
+ * character that comes back never starts from the old row.
  */
 export const SAVE_RETRY_DELAYS_MS: readonly number[] = [500, 1_500, 3_000];
 
@@ -64,13 +66,14 @@ interface SaveSlot {
  * optimistic locking (`expectedVersion`). Saves of one character are serialised, so the version
  * written by one save is the version expected by the next one (leave right after an autosave, a
  * rejoin while the leave save is still running). The last save of a character (leave, shutdown)
- * that failed with an error is tried again (`SAVE_RETRY_DELAYS_MS`); a conflict is not, unless it is our own earlier write whose answer
+ * that failed with an error is tried again (`SAVE_RETRY_DELAYS_MS`, a leave for as long as it takes); a conflict is not, unless it is our own earlier write whose answer
  * was lost (`unanswered`). Never throws: conflicts and repository errors
  * are logged and counted in `characterSaves{trigger,result}`.
  */
 export class CharacterSaver {
   private readonly slots = new Map<string, SaveSlot>();
   private readonly inFlight = new Set<Promise<void>>();
+  private stopped = false;
 
   constructor(
     private readonly repository: CharacterRepository,
@@ -111,7 +114,8 @@ export class CharacterSaver {
    * Queues a save; resolves when it finished (successfully or not) with the character's record
    * version as this room knows it afterwards (the written version, or the expected one on failure).
    * M6.1: `onStored` runs once when the snapshot was committed, before the promise resolves (the
-   * XP marks of the hand-ins it carried).
+   * XP marks of the hand-ins it carried). `onTried` runs once, after the first tries (`SAVE_RETRY_DELAYS_MS`) whatever came of them: a
+   * `leave` may go on much longer, and nobody else should wait for that.
    */
   save(
     characterId: string,
@@ -119,6 +123,7 @@ export class CharacterSaver {
     trigger: SaveTrigger,
     leftWorld: boolean,
     onStored?: () => void,
+    onTried?: () => void,
   ): Promise<number> {
     let slot = this.slots.get(characterId);
     if (!slot) {
@@ -138,23 +143,41 @@ export class CharacterSaver {
         await pause(delayMs);
         outcome = await this.write(characterId, current, snapshot, leftWorld);
       }
-      this.metrics.characterSaves.inc({ trigger, result: resultLabel(outcome) });
-      if (outcome.ok) {
-        current.version = outcome.version;
-        current.unanswered = false;
-        onStored?.();
-        return;
+      const settled = (): void => {
+        this.metrics.characterSaves.inc({ trigger, result: resultLabel(outcome) });
+        if (outcome.ok) {
+          current.version = outcome.version;
+          current.unanswered = false;
+          onStored?.();
+          return;
+        }
+        this.log.error(
+          {
+            characterId,
+            trigger,
+            expectedVersion: current.version,
+            reason: outcome.reason,
+            err: 'error' in outcome ? outcome.error : undefined,
+          },
+          'character save failed',
+        );
+      };
+      try {
+        settled();
+      } finally {
+        onTried?.();
       }
-      this.log.error(
-        {
-          characterId,
-          trigger,
-          expectedVersion: current.version,
-          reason: outcome.reason,
-          err: 'error' in outcome ? outcome.error : undefined,
-        },
-        'character save failed',
-      );
+      const delayMs = this.retryDelaysMs.at(-1);
+      if (trigger !== 'leave' || delayMs === undefined || !isUnanswered(outcome)) return;
+      // Not when the character is (back) in the room, whose next autosave is newer, nor when a later save waits behind this one.
+      const goesOn = (): boolean => !this.stopped && current.released && current.pending === 1;
+      // Told once above; the tries that follow are quiet until one of them is answered.
+      while (goesOn()) {
+        await pause(delayMs);
+        if (!goesOn()) return;
+        outcome = await this.write(characterId, current, snapshot, leftWorld);
+        if (!isUnanswered(outcome)) return settled();
+      }
     };
     const promise: Promise<void> = current.chain.then(run).finally(() => {
       current.pending--;
@@ -176,6 +199,11 @@ export class CharacterSaver {
     if (slot.pending === 0) this.slots.delete(characterId);
   }
 
+  /** The room ends: a leave the database still does not answer is given up, another room may load the character now. */
+  stop(): void {
+    this.stopped = true;
+  }
+
   /** Waits for every queued save (room disposal). */
   async settle(): Promise<void> {
     while (this.inFlight.size > 0) await Promise.allSettled([...this.inFlight]);
@@ -190,7 +218,7 @@ export class CharacterSaver {
     slot: SaveSlot,
     snapshot: CharacterSnapshot,
     leftWorld: boolean,
-  ): ReturnType<CharacterSaver['writeAt']> {
+  ): Promise<SaveOutcome> {
     let outcome = await this.writeAt(characterId, slot.version, snapshot, leftWorld);
     if (!outcome.ok && outcome.reason === 'version_conflict' && slot.unanswered) {
       slot.version++;
@@ -206,7 +234,7 @@ export class CharacterSaver {
     expectedVersion: number,
     snapshot: CharacterSnapshot,
     leftWorld: boolean,
-  ): Promise<SaveCharacterResult | { ok: false; reason: 'error'; error: unknown }> {
+  ): Promise<SaveOutcome> {
     const { questXp: marks = [], ...numbers } = snapshot;
     const answered = marks.find(isAnswerMark);
     const questXp = marks.filter((mark): mark is QuestRowKey => !isAnswerMark(mark));
@@ -225,9 +253,9 @@ export class CharacterSaver {
   }
 }
 
-function resultLabel(
-  outcome: SaveCharacterResult | { ok: false; reason: 'error' },
-): SaveResultLabel {
+const isUnanswered = (outcome: SaveOutcome): boolean => !outcome.ok && outcome.reason === 'error';
+
+function resultLabel(outcome: SaveOutcome): SaveResultLabel {
   if (outcome.ok) return 'ok';
   return outcome.reason === 'version_conflict' ? 'conflict' : 'error';
 }

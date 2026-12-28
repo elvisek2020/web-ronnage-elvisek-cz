@@ -72,13 +72,18 @@ describe('progress messages', () => {
   });
 
   it('detects changed stats, attributes included (null = never sent)', () => {
-    const a: StatsMessage = statsMessageOf(1, SHEET);
-    expect(sameStats(null, a)).toBe(false);
-    expect(sameStats(a, statsMessageOf(1, SHEET))).toBe(true);
-    expect(sameStats(a, { ...a, level: 2 })).toBe(false);
-    expect(sameStats(a, { ...a, maxHp: 143 })).toBe(false);
-    expect(sameStats(a, { ...a, critChance: 0.2 })).toBe(false);
-    expect(sameStats(a, { ...a, attackRange: 2 })).toBe(false);
-    expect(sameStats(a, { ...a, attributes: { ...a.attributes, will: 11 } })).toBe(false);
+    const sent: StatsMessage = statsMessageOf(1, SHEET);
+    expect(sameStats(null, 1, SHEET)).toBe(false);
+    expect(sameStats(sent, 1, SHEET)).toBe(true);
+    expect(sameStats(sent, 2, SHEET)).toBe(false);
+    // Every single number the message carries counts, also one that is added later.
+    const { attributes, level: _, ...numbers } = sent;
+    for (const field of Object.keys(numbers) as (keyof typeof numbers)[]) {
+      expect(sameStats({ ...sent, [field]: sent[field] + 1 }, 1, SHEET), field).toBe(false);
+    }
+    for (const field of Object.keys(attributes) as (keyof typeof attributes)[]) {
+      const other = { ...sent, attributes: { ...attributes, [field]: attributes[field] + 1 } };
+      expect(sameStats(other, 1, SHEET), field).toBe(false);
+    }
   });
 });

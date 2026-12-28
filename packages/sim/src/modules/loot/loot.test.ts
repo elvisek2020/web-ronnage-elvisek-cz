@@ -99,7 +99,7 @@ const nearest = (actor: EntityId | null): Command => ({
   payload: {},
 });
 
-const drops = (world: M5World): EntityId[] => world.sim.world.query(Loot);
+const drops = (world: M5World): readonly EntityId[] => world.sim.world.query(Loot);
 
 const holdings = (world: M5World, entity: EntityId) => {
   const snapshot = inventorySnapshotOf(world.sim.world, entity);

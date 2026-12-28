@@ -366,6 +366,20 @@ export function describeGuestRepository(title: string, fresh: () => Promise<Gues
         expect(await idsAt(60.1)).toContain(novice.id);
       });
 
+      it('the cleaning of old sessions leaves his key, from whose end the thirty days are counted', async () => {
+        const reported = await newGuest(repo);
+        const player = await newGuest(repo);
+        expect(await repo.turn(player.id, newClaim(), later(0.5))).toBe('turned');
+        await stores.report(reported.id, true);
+        // Both keys ran out on day 30.
+        expect(await stores.sessions.deleteStale(later(29))).toBe(0);
+        expect(await stores.sessions.deleteStale(later(40))).toBeGreaterThan(0);
+        expect(await stores.sessions.findByHash(player.key)).toBeNull();
+        expect(await stores.sessions.findByHash(reported.key)).not.toBeNull();
+        expect(await idsAt(59.9)).not.toContain(reported.id);
+        expect(await idsAt(60.1)).toContain(reported.id);
+      });
+
       it('goes with everything he had, and never a player', async () => {
         const { id, key, character, input } = await newGuest(repo);
         const player = await newGuest(repo);

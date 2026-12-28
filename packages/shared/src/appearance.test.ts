@@ -295,3 +295,45 @@ describe('appearance rules on random junk (seeded)', () => {
     }
   });
 });
+
+describe('what goes with one body only', () => {
+  const bearded = appearanceRulesOf({
+    appearance: {
+      ...catalog,
+      slots: [
+        ...catalog.slots,
+        { id: 'beard', kind: 'part', name_key: 'ui.appearance.slot.beard' },
+      ],
+      options: {
+        ...catalog.options,
+        beard: [
+          { id: 'none', name_key: 'a.d.n', deprecated: false },
+          { id: 'full', name_key: 'a.d.f', deprecated: false, bodies: ['sturdy'] },
+        ],
+      },
+    },
+    classes: { 'class.warden': look({ body: 'sturdy', beard: 'full' }) },
+  });
+  const beardOf = (body: string, beard?: string) => {
+    const asked = { body, ...(beard === undefined ? {} : { beard }) };
+    const made = validateAppearance(asked, bearded, 'class.warden');
+    return [
+      made.ok ? made.appearance.beard : 'refused',
+      resolveAppearance(asked, bearded, 'class.warden').beard,
+    ];
+  };
+
+  it('a woman has no beard: not by the default of the class, not by a stored or a sent choice', () => {
+    expect(beardOf('slender')).toEqual(['none', 'none']);
+    expect(beardOf('slender', 'full')).toEqual(['none', 'none']);
+    expect(beardOf('sturdy')).toEqual(['full', 'full']);
+    expect(beardOf('sturdy', 'full')).toEqual(['full', 'full']);
+    expect(beardOf('sturdy', 'none')).toEqual(['none', 'none']);
+  });
+
+  it('an option nobody knows is still refused, whatever the body', () => {
+    expect(validateAppearance({ body: 'slender', beard: 'x' }, bearded, 'class.warden').ok).toBe(
+      false,
+    );
+  });
+});

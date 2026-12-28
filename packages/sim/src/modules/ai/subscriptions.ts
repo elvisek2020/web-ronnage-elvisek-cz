@@ -13,6 +13,8 @@ import {
   shouldScare,
   startEvade,
   startScare,
+  withAttacker,
+  withoutAttacker,
   writeBrain,
 } from './helpers';
 
@@ -32,7 +34,7 @@ import {
  * M4.13: an own swing is remembered (`struckAtMs`); a chase that ends because no way leads to a much
  * weaker enemy makes the mob evade (`shouldEvade`).
  *
- * M6.4: the last attacker beside the current enemy is remembered (`other`) and is the next enemy when that one falls;
+ * M6.4: the last attackers beside the current enemy are remembered (`others`), the next enemy is one of them when that one falls;
  * a player who died is forgotten in the same moment, however fast they respawn.
  */
 export function subscribeAi(bus: EventBus, ctx: SimContext): void {
@@ -55,7 +57,7 @@ export function subscribeAi(bus: EventBus, ctx: SimContext): void {
       provokedAtMs: Number.NEGATIVE_INFINITY,
       struckAtMs: Number.NEGATIVE_INFINITY,
       evading: false,
-      other: null,
+      others: [],
     });
   });
 
@@ -91,10 +93,10 @@ export function subscribeAi(bus: EventBus, ctx: SimContext): void {
         // A scared mob turns back to whoever hit it last.
         enemy: attacker !== null && before.state === 'fleeing' ? attacker : before.enemy,
         // M6.4: who stays when the enemy falls.
-        other:
+        others:
           attacker !== null && attacker !== before.enemy
-            ? { entity: attacker, atMs: clock.nowMs }
-            : before.other,
+            ? withAttacker(before.others, attacker, clock.nowMs)
+            : before.others,
       });
     }
     if (attacker !== null) engage(ctx, entity, attacker, ['idle', 'returning']);
@@ -112,11 +114,12 @@ export function subscribeAi(bus: EventBus, ctx: SimContext): void {
     if (world.has(entity, Mob)) return;
     for (const mob of world.query(Mob, Brain)) {
       const brain = world.require(mob, Brain);
-      if (brain.enemy !== entity && brain.other?.entity !== entity) continue;
+      const others = withoutAttacker(brain.others, entity);
+      if (brain.enemy !== entity && others.length === brain.others.length) continue;
       writeBrain(ctx, mob, {
         ...brain,
         enemy: brain.enemy === entity ? null : brain.enemy,
-        other: brain.other?.entity === entity ? null : brain.other,
+        others,
       });
     }
   });

@@ -60,7 +60,8 @@ uniform float uTime;
 uniform float uGain;
 uniform float uDay;
 float fxPick( float seed, float salt ) { return fract( sin( seed * 127.1 + salt * 311.7 ) * 43758.5453 ); }
-float fxHash( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
+// Time runs along these cells for hours; without the period the 32 bits have no fraction left and every cell is the same.
+float fxHash( vec2 p ) { p = mod( p, 289.0 ); p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
 float fxNoise( vec2 p ) {
   vec2 cell = floor( p );
   vec2 f = fract( p );

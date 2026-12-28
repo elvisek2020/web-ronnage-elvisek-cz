@@ -13,6 +13,7 @@ import {
   type MobPerson,
   type Wardrobe,
 } from '@ronnage/content-schema';
+import { fitsBody } from '@ronnage/shared';
 import type { ContentIssue } from './issues';
 import { issueAt, type Loaded } from './loaded';
 import { drawnBy } from './wardrobe';
@@ -48,8 +49,10 @@ function personIssues(
   for (const slot of ['body', 'hair', 'hair_color', 'beard'] as const) {
     const id = person[slot];
     if (id === undefined || !appearance) continue;
-    if (!appearance.options[slot]?.some((option) => option.id === id)) {
-      at([slot], `unknown option "${id}" of ${slot} (content/appearance.yaml)`);
+    const option = appearance.options[slot]?.find((one) => one.id === id);
+    if (!option) at([slot], `unknown option "${id}" of ${slot} (content/appearance.yaml)`);
+    else if (!fitsBody(option, person.body)) {
+      at([slot], `"${id}" does not go with the body "${person.body}" (content/appearance.yaml)`);
     }
   }
   for (const slot of WEAR_SLOTS) {

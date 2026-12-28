@@ -35,7 +35,7 @@ quest.who_does_not_sleep:
   name: 'Kdo nespí'
   summary: 'Na Dlouhé kose sedí Bdělí. Nepálí nic, jen odmítají usnout. A někomu u Nádechu nosí čaj.'
   offer: 'U ohně se o nich jen šeptalo. Bdělí. Ti už nepálí nic, ti jen nespí. Věří, že kdo neusne, tomu včerejšek neuteče. Sedí u moře a jednomu člověku u Nádechu nosí čaj. Já k nim nechtěla, já se ráda vyspím. Dojdi za ním. A mluv potichu, jsou strašně unavení.'
-  progress: 'Bdělí táboří na Dlouhé kose na západě mělčin a stojí ve dvojicích. Naruby zpívanou ukolébavku jim přeruš. Kašpar sedí u kamene na konci řetězu.'
+  progress: 'Bdělí táboří po dvojicích na Dlouhé kose na západě mělčin. Ti z Velké vody se nepočítají. Naruby zpívanou ukolébavku jim přeruš. Kašpar sedí u kamene na konci řetězu.'
   complete: 'Takže moře neutíká. Ono poslouchá. Každé ráno mu někdo řekne Zpátky a myslí tím něco docela jiného. Tři roky počítám vodu a ani jednou mě nenapadlo zeptat se jí, kdo ji posílá.'
   obj: { a: 'Pošli Bdělé spát' }
   say:
@@ -104,14 +104,14 @@ quest.pearls_for_left_hand:
   summary: 'Háta hlídá bednu po mořské hlídce. Štít nebo runu z ní vymění za dvacet perel ze svých zakázek.'
   offer: 'Mořská hlídka tu nechala bednu a řekla, že je hned zpátky. To bylo za mojí babičky. Je v ní štít a runa do levé ruky. Já je nenosím, já nosím vesla. Dvacet perel z mých zakázek a vyber si, co ti padne. Kdyby se vrátili, řeknu jim, že to hlídáš ty.'
   progress: 'Perly dávají jen Hátiny denní zakázky: Dvorek pana domácího tři, Velká voda dvě, Perlorodky pod vodou dvě. Do odevzdání je měj v batohu.'
-  complete: 'Sluší ti to. Hlídka by tě vzala hned. A já taky, na veslo. Ta bedna ještě prázdná není, ale na dno si netroufám, tam je něco těžkého.'
+  complete: 'Sluší ti to. Hlídka by tě vzala hned. A já taky, na veslo. Ta bedna je zase o kus lehčí. Než se vrátí, uplave mi.'
   obj: { a: 'Mořské perly z Hátiných zakázek' }
 quest.pearls_for_right_hand:
   name: 'Do pravé ruky'
   summary: 'Na dně bedny po mořské hlídce leží palcát a hůl. Háta jedno z toho vymění za třicet pět perel ze svých zakázek.'
   offer: 'Na dně té bedny leží palcát a hůl. Jedno z nich je tvoje za třicet pět perel ze zakázek u mě. Že je to moc? Tahala jsem ji sem z druhého konce mola a u toho se nedá ani zpívat. To mi někdo dluží aspoň tři refrény.'
   progress: 'Perly dávají jen Hátiny denní zakázky: Dvorek pana domácího tři, Velká voda dvě, Perlorodky pod vodou dvě. Do odevzdání je měj v batohu.'
-  complete: 'Vidíš, a bedna je prázdná. Konečně mám kam sednout. Kdyby se hlídka vrátila, budu tvrdit, že to vždycky byla lavice.'
+  complete: 'Vidíš, a s bednou konečně hnu. Dám si ji k zábradlí a budu mít kam sednout. Kdyby se hlídka vrátila, budu tvrdit, že to vždycky byla lavice.'
   obj: { a: 'Mořské perly z Hátiných zakázek' }
 # One song of nine verses, one for each of the Bludice, in the order the lamps hang: five along the chain, then three on the ridge to the east. The ninth verse is Kašpar.
 quest.light_for_vojslav:

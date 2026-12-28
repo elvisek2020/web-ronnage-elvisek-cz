@@ -2,6 +2,7 @@ import type { AutoAttackMessage, CombatEventMessage } from '@ronnage/protocol';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorldContext } from '../../host/context';
 import type { ClientFeaturePart } from '../../host/parts';
+import type { PlayerSnapshot } from '../../net';
 import { AIM, FIRST_STEPS, type Aim } from '../../host/tokens';
 import { setRenderCatalogForTests, type RenderCatalog } from '../../render/assets/catalog';
 import type { TabCandidate } from '../../util/tab-target';
@@ -325,4 +326,30 @@ describe('the next attacker', () => {
     }
     expect(sent).toEqual([]);
   });
+});
+
+it('a fight that began with a skill goes on, near enough, and nobody runs for it', () => {
+  const at = (z: number) => {
+    around = [{ id: WOLF, dead: false, x: 0, z, attacksMe: true } as unknown as TabCandidate];
+  };
+  const casts = (casting: string) => part.selfChanged?.({ casting } as PlayerSnapshot);
+  const blow = { dmg: 5, crit: false, miss: false, killed: false, skill: 'skill.x' };
+  const struck = [{ src: SELF, dst: WOLF, ...blow }];
+  at(9);
+  target = WOLF;
+  part.otherIntent?.('skill');
+  casts('skill.x');
+  part.hears?.combat_events?.({ tick: 1, events: struck });
+  pass(1000);
+  casts('');
+  pass(100);
+  // Nine metres are too far for whoever has not even heard of his reach (`stats`).
+  expect(sent).toEqual([]);
+  at(3);
+  casts('skill.x');
+  pass(100);
+  expect(sent).toEqual([]);
+  casts('');
+  pass(100);
+  expect(sent).toEqual([`attack ${WOLF}`]);
 });

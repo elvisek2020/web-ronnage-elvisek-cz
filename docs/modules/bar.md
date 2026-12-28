@@ -23,7 +23,8 @@ Lišta patří postavě a drží ji server, simulace o ní neví. Do R2.1 žila 
 - Lišta v paměti se mění **až po uložení**. Změny jedné postavy jdou po sobě, každá se ověří proti liště, jaká je, když na ni přijde řada. Odpověď je celá
   `hotbar`, nebo `hotbar_rejected`.
 - Vstup postavy čeká na její běžící zápis (háček `idle`), až pak čte řádky. Údržba i vypnutí čekají na všechny (`settle`).
-- Selhané čtení = výchozí lišta, nikdy odmítnutý vstup.
+- Selhané čtení = výchozí lišta, nikdy odmítnutý vstup. Je jen pro oko (`unread`): nic se přes uložené řádky nezapíše, dokud se nepřečtou. Zkusí to
+  každá změna hráče (nejde-li to, odpověď `unavailable`) a každé automatické ukládání, pak hráč dostane svou lištu.
 - `hotbar_set` od okna, které převzalo jiné, nebo před vznikem postavy se zahodí jako každá jiná zpráva.
 
 ## Nové dovednosti (R2.1)

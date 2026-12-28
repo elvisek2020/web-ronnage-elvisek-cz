@@ -17,8 +17,13 @@ export interface ZoneRegions {
   readonly cells: ArrayLike<number>;
   readonly stones: readonly {
     readonly id: string;
+    /** Where everybody begins: the first stone known by default. Its region is on the map from the start. */
     readonly known: boolean;
+    /** Another stone known by default (Kotvín): one can travel to it, but its region is painted once the character was there. */
+    readonly given: boolean;
     readonly region: number;
+    readonly x: number;
+    readonly z: number;
   }[];
 }
 
@@ -50,27 +55,39 @@ export function zoneRegionsOf(
     const row = Math.floor(z / cellM);
     return col >= 0 && row >= 0 && col < cols && row < rows ? (cells[row * cols + col] ?? -1) : -1;
   };
+  const home = stones.find(({ knownByDefault }) => knownByDefault);
   return {
     cols,
     rows,
     cellM,
     cells,
-    stones: stones.map(({ id, knownByDefault, x, z }) => ({
-      id,
-      known: knownByDefault,
-      region: regionAt(x, z),
+    stones: stones.map((stone) => ({
+      id: stone.id,
+      known: stone === home,
+      given: stone.knownByDefault && stone !== home,
+      region: regionAt(stone.x, stone.z),
+      x: stone.x,
+      z: stone.z,
     })),
   };
 }
 
-/** The regions of the known stones (a stone known by default counts for everybody). */
+/**
+ * The regions of the known stones: the one where everybody begins, those of found stones, and those of stones everybody knows but
+ * only once the character was there (`own` = its steps): a new character of Lipovec does not see the port on its map.
+ */
 export function knownRegions(
   regions: ZoneRegions,
   discovered: ReadonlySet<string>,
+  own: FogGrid | null = null,
 ): ReadonlySet<number> {
   const known = new Set<number>();
-  for (const stone of regions.stones) {
-    if (stone.region >= 0 && (stone.known || discovered.has(stone.id))) known.add(stone.region);
+  const wasAt = (x: number, z: number) =>
+    own !== null && isRevealed(own, Math.floor(x / own.cellM), Math.floor(z / own.cellM));
+  for (const { given, id, known: isHome, region, x, z } of regions.stones) {
+    if (region < 0) continue;
+    // The server lists the given ones among the found ones, so its word says nothing about them.
+    if (isHome || (given ? wasAt(x, z) : discovered.has(id))) known.add(region);
   }
   return known;
 }

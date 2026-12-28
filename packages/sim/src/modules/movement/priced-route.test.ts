@@ -1,5 +1,6 @@
 /** P1: a long walk minds ground with a price as a whole, not only inside its legs. */
 import { describe, expect, it } from 'vitest';
+import { createRng } from '../../core';
 import { createTestContent, createTestMap, createTestZone } from '../../testing';
 import { navGridFor, routeGraph } from '../spatial';
 import { pricedGraph } from './priced-route';
@@ -80,6 +81,67 @@ describe('the coarse graph with a price', () => {
         (z[a] as number) - (z[b] as number),
       );
       expect(metres).toBeGreaterThanOrEqual(length - 1e-9);
+    }
+  });
+
+  it('given random ground and prices, comes to the last bit to what the rule says part by part', () => {
+    const rng = createRng(11);
+    const { graph: open } = field();
+    const { cols, rows, cellSize } = open.grid;
+    const blocked = Uint8Array.from({ length: cols * rows }, () => (rng.next() < 0.3 ? 1 : 0));
+    const graph = routeGraph({ ...open.grid, blocked }, 16);
+    const cells = new Uint8Array(cols * rows);
+    const bounds = { c0: 37, r0: 5, c1: 250, r1: 131 };
+    for (let row = bounds.r0; row <= bounds.r1; row++) {
+      for (let col = bounds.c0; col <= bounds.c1; col++) {
+        if (rng.next() < 0.6) cells[row * cols + col] = rng.int(1, 5);
+      }
+    }
+    const cellsOf = new Map<number, number[]>();
+    graph.nodeOfCell.forEach((node, cell) => {
+      if (node >= 0) cellsOf.set(node, [...(cellsOf.get(node) ?? []), cell]);
+    });
+    for (let i = 0; i < 12; i++) {
+      // Some codes cost nothing at times, as those that are dry; the others a fraction that does not add up evenly.
+      const extra = [
+        7,
+        ...Array.from({ length: 5 }, () => (rng.next() < 0.4 ? 0 : rng.next() * 3)),
+      ];
+      const x = Array.from(graph.x);
+      const z = Array.from(graph.z);
+      const dearer = x.map(() => 0);
+      for (const [node, own] of cellsOf) {
+        const priceOf = (code: number) => (code === 0 ? 0 : (extra[code] as number));
+        const farOf = (cell: number) =>
+          ((cell % cols) + 0.5 - (graph.x[node] as number) / cellSize) ** 2 +
+          (Math.floor(cell / cols) + 0.5 - (graph.z[node] as number) / cellSize) ** 2;
+        let sum = 0;
+        let best: [price: number, far: number, cell: number] = [Infinity, Infinity, -1];
+        for (let code = 0; code <= 5; code++) {
+          const same = own.filter((cell) => cells[cell] === code);
+          sum += priceOf(code) * same.length;
+          for (const cell of same) {
+            const [price, far] = [priceOf(code), farOf(cell)];
+            if (price < best[0] || (price === best[0] && far < best[1])) best = [price, far, cell];
+          }
+        }
+        if (sum === 0) continue;
+        dearer[node] = sum / own.length;
+        x[node] = ((best[2] % cols) + 0.5) * cellSize;
+        z[node] = (Math.floor(best[2] / cols) + 0.5) * cellSize;
+      }
+      const priced = pricedGraph(graph, { cells, bounds }, extra);
+      expect([Array.from(priced.x), Array.from(priced.z)]).toEqual([x, z]);
+      const at = (values: ArrayLike<number>, k: number) => values[k] as number;
+      for (let node = 0; node < graph.size; node++) {
+        for (let e = at(graph.edgeStart, node); e < at(graph.edgeStart, node + 1); e++) {
+          const other = at(graph.edgeTo, e);
+          const [dx, dz] = [at(x, node) - at(x, other), at(z, node) - at(z, other)];
+          const cost =
+            Math.sqrt(dx * dx + dz * dz) * (1 + (at(dearer, node) + at(dearer, other)) / 2);
+          expect(priced.edgeCost[e]).toBe(cost);
+        }
+      }
     }
   });
 

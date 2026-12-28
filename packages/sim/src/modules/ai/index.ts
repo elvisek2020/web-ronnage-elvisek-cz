@@ -21,6 +21,7 @@ export const aiModule: GameModule = {
   // M4.13: `progression` (the level of the enemy decides whether a mob evades).
   dependsOn: [
     'spatial',
+    'presence',
     'movement',
     'vitals',
     'combat',

@@ -11,6 +11,7 @@ import {
   stopMoving,
   stopSteering,
 } from '../movement';
+import { Player } from '../presence';
 import { Health, isAlive, setRegenFactor, setStatModifiers } from '../vitals';
 import { ActiveEffects, StaggerGuard } from './components';
 import { isSpent, withoutHolds } from './holds';
@@ -93,12 +94,31 @@ function validSpec(spec: EffectSpec): boolean {
 }
 
 /**
+ * When a dot/hot put on now ticks first: one interval from now. A wound one player lays over the running wound of another does not
+ * put its next tick off, or several players pressing in turn would do less than one, down to nothing. It is still one instance
+ * with one tick per interval. One's own refresh, and the poison of creatures, start the interval anew.
+ */
+function firstTickMs(
+  { world, clock }: SimContext,
+  entity: EntityId,
+  { source, kind, intervalMs }: EffectSpec,
+  key: string,
+): number {
+  const fresh = clock.nowMs + intervalMs;
+  const running = effectsOf(world, entity).find((effect) => effect.key === key);
+  if (kind !== 'dot' || !running || running.ticksLeft <= 0) return fresh;
+  const isPlayer = (who: EntityId | null): boolean => who !== null && world.has(who, Player);
+  const isOfAnother = running.source !== source && isPlayer(source) && isPlayer(running.source);
+  return isOfAnother ? Math.min(running.nextTickMs, fresh) : fresh;
+}
+
+/**
  * Puts (or refreshes) an effect on a living entity with Health (M7.md §6.2). Same key
  * (`effectKey(skillId, index)`) already present → it is replaced by the new numbers and times
  * (it becomes the newest entry; `effects.applied {refreshed: true}`), whoever the source is. A new
  * key at `balance.skills.max_effects_per_entity` first drops the oldest effects (`capacity`).
  * Then the composed modifiers and a root are re-applied. Dot/hot: first tick one `intervalMs`
- * after application. Returns false (no-op) for dead/unknown entities, a spec with
+ * after application, sooner only when a wound of another player was due sooner (`firstTickMs`). Returns false (no-op) for dead/unknown entities, a spec with
  * `durationMs <= 0` and a dot/hot without a positive interval and tick count. R2.1: also for a debuff of which an `immune`
  * effect of the bearer leaves nothing, and for a stagger too soon after the last one (unless it is `sure`, R3).
  */
@@ -137,7 +157,7 @@ export function applyEffect(ctx: SimContext, entity: EntityId, asked: EffectSpec
     key,
     appliedAtMs: now,
     expiresAtMs: now + spec.durationMs,
-    nextTickMs: periodic ? now + spec.intervalMs : Number.POSITIVE_INFINITY,
+    nextTickMs: periodic ? firstTickMs(ctx, entity, spec, key) : Number.POSITIVE_INFINITY,
     ticksLeft: periodic ? spec.ticks : 0,
   };
   let list = [...effectsOf(world, entity)];

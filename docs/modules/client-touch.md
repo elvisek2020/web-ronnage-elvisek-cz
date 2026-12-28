@@ -14,18 +14,20 @@ s tažením ji nese.** Dva tažené prsty otáčejí kamerou, roztažením a sev
 
 Jeden stav pro celého klienta. Bez něj se na počítači nezmění ani bod obrazu, ani řádek záznamu.
 
-| Kdy                                                             | Co platí                            |
-| --------------------------------------------------------------- | ----------------------------------- |
-| víc než jeden dotykový bod a žádná myš ani trackpad (iPad)      | zapnuto od začátku                  |
-| dotyková obrazovka a vedle ní myš (notebook, iPad s trackpadem) | zapne ho první dotyk prstu          |
-| bez dotykové obrazovky                                          | nikdy, a ani se nic neposlouchá     |
-| `?touch=1`, `?touch=0`                                          | rozhodne adresa (zkoušky a obrázky) |
+| Kdy                                                                   | Co platí                            |
+| --------------------------------------------------------------------- | ----------------------------------- |
+| tablet a telefon (`isTablet`), i s klávesnicí, trackpadem nebo tužkou | zapnuto od začátku                  |
+| víc než jeden dotykový bod a žádná myš ani trackpad                   | zapnuto od začátku                  |
+| notebook s dotykovou obrazovkou a myší                                | zapne ho první dotyk prstu          |
+| bez dotykové obrazovky                                                | nikdy, a ani se nic neposlouchá     |
+| `?touch=1`, `?touch=0`                                                | rozhodne adresa (zkoušky a obrázky) |
 
+- iPad s trackpadem nebo tužkou čekal do 28. 12. 2026 na první dotyk a úvodní stránka při něm poskočila (větší tlačítka, spodní okraj výš).
 - Zapnutý zůstane do zavření stránky. Rozložení, které skáče podle toho, co hráč právě drží, vadí víc než pár velkých tlačítek vedle myši.
 - V kódu `isTouchMode()`; co se má spustit jen pro prsty, jde přes `whenTouch(…)`: hned, nebo až režim přijde. V CSS **vždy**
   `html.is-touch`, nikdy třída na okně (hlídá `ui/touch/touch-css.test.ts`).
 - `html.has-keys` přibude, když hráč na tabletu stiskne klávesu, kterou hra zná: pak se zase ukážou znaky kláves. Psaní do pole se nepočítá.
-- `isTablet` (`desktop/client-system.ts`) je něco jiného: čím zařízení je. Podle něj se volí první kvalita, a na iPadu (`isPad`) chybí přepínač „Celá obrazovka“
+- `isTablet` (`desktop/client-system.ts`) říká, čím zařízení je. Podle něj se zapíná dotykový režim od začátku, volí první kvalita, a na iPadu (`isPad`) chybí přepínač „Celá obrazovka“
   (v Safari ji ukončí tažení dolů i klávesnice, v ikoně neexistuje).
 
 ## Soubory

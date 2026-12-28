@@ -36,6 +36,8 @@ max_leash_factor` (1,5). Pak jde domů zraněný a zásah, provokace nebo oslabe
    vzdá hned za `leash_range`, vyléčí se naplno a cestou domů ignoruje zásahy, provokace
    i oslabení. Označení jsou elity (`ash_foreman`, `ancient_stoneshell`) a útočníci invaze
    (`ashen_whelp`, `cinder_boar`, `ashen_packleader`); silný tvor nemá `ai.flee` (hlídá test).
+   _Doplněno po vydání 20261228.0800:_ hluchý je jen ten, kdo se vzdal živého nepřítele. Kdo jde domů, protože nepřítel padl,
+   vyléčený ještě není, a tak ho zásah do `leash_range` od domova vrátí do boje; jinak by se nechal cestou beztrestně dorazit.
 5. **Druhá půlka téhož pravidla: vyhnutí se slabšímu střelci.** Obyčejný tvor, který je aspoň
    o `chase.evade_level_gap` (3) úrovně výš než nepřítel a `chase.evade_after_s` (4 s) na něj nedosáhl,
    se při konci boje (k nepříteli nevede cesta, nebo vodítko) zachová jako silný. Tvorů blízké úrovně

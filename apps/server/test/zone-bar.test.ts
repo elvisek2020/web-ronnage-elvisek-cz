@@ -349,6 +349,37 @@ describe('trouble with the database', () => {
     expect((await visit(10)).shown()).toBe(`4 3 2 1 0 5 - - - - | ${EMPTY_PAGE}`);
   });
 
+  it('a change of a bar that could not be read goes into the stored one, or nowhere', async () => {
+    await old('4 3 2 1 0 - - - - -');
+    store.failLoads = true;
+    const player = await visit(10);
+    expect(player.shown()).toBe(`0 1 2 3 4 5 h m - - | ${EMPTY_PAGE}`);
+    await player.set(9, 'a');
+    expect(player.shown()).toBe('hotbar_rejected');
+    expect(store.saves).toHaveLength(1);
+    store.failLoads = false;
+    await player.set(9, 'h');
+    expect(player.shown()).toBe(`4 3 2 1 0 5 - - - h | ${EMPTY_PAGE}`);
+    expect((await visit(10)).shown()).toBe(`4 3 2 1 0 5 - - - h | ${EMPTY_PAGE}`);
+  });
+
+  it('the autosave reads it again and shows it, once', async () => {
+    await old('4 3 2 1 0 - - - - -');
+    store.failLoads = true;
+    const player = await visit(10);
+    player.bar.retry();
+    await settle();
+    expect(player.sent).toHaveLength(1);
+    store.failLoads = false;
+    player.bar.retry();
+    await settle();
+    expect(player.shown()).toBe(`4 3 2 1 0 5 - - - - | ${EMPTY_PAGE}`);
+    const seen = player.sent.length;
+    player.bar.retry();
+    await settle();
+    expect(player.sent).toHaveLength(seen);
+  });
+
   it('a new level while a change is being stored loses neither', async () => {
     await old(OLD_BAR);
     const player = await visit(9);

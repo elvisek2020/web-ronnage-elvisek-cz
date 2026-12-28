@@ -18,6 +18,8 @@ three r187, PostgreSQL + Drizzle, Zod 4, pnpm workspaces. Hra je česky, kód an
 - **Herní logika jen v `packages/sim`.** Sim je čistý TS bez I/O: žádné importy colyseus, pg,
   drizzle, pino, three, `fs` ani `node:*`. Čas a náhoda jen přes injektovaný `Clock` a `Rng`
   (`Date`, `Math.random`, `performance`, časovače a `crypto` v sim hlídá `pnpm lint`).
+- **Hodnotu komponenty nikdy neměň uvnitř objektu**, vždy vlož novou přes `world.add`; seznam z `world.query` jen čti. Tentýž objekt a tentýž seznam znamenají „nic se nezměnilo“ (ADR 0101),
+  spoléhá na to `aoi` i `rooms/zone-projection.ts`. Do paměti mezi ticky píše jen její systém, dotaz nikdy, a hlídá ji test proti výpočtu od nuly.
 - **Moduly** (`packages/sim/src/modules/<id>/`) komunikují jen přes `EventBus` a veřejné
   `index.ts`. Nikdy neimportuj interní soubor jiného modulu.
 - **Server je autoritativní:** klient posílá záměry, nikdy výsledky. `ZoneRoom` je tenký
@@ -253,7 +255,7 @@ aggressive, targetId, rare, casting, castMs, eventMob`. `targetId` = cíl auto-�
 ### Pohyb, běh a sezení
 
 Před změnou čti: ADR 0007, 0008, 0012, 0016 (běh), 0022 (WASD), 0025 (sezení a dodatek M4.9),
-`docs/modules/movement.md`, `locomotion.md`, `rest.md`, `client-steer.md`, `client-mouse.md`,
+`docs/modules/movement.md` (rychlé hledání má prosté znění v testu, měň obojí), `locomotion.md`, `rest.md`, `client-steer.md`, `client-mouse.md`,
 `client-host.md` (tabulka vlastních záměrů); milníky M2, M4.2, M4.5, M4.6, M4.8, M4.9.
 
 **Cesty (`move_to`)**
@@ -366,7 +368,7 @@ reason?}`, `combat_rejected {action, reason, i18nKey}` (`invalid`, `not_found`, 
   pak jde domů zraněný a zásah do `leash_range` ho vrátí do boje. `ai.flee` je leknutí: nejvýš jednou za
   boj, `distance_m` ≤ 12, pak se vrátí k útočníkovi; auto-útok hráče se kvůli němu neztratí.
 - Silný mob (`rank: rare` nebo `ai.leash_reset: true`, rozhoduje jen `resetsOnLeash`) se za `leash_range`
-  vzdá, vyléčí naplno a cestou domů ignoruje zásahy. Smrt jednoho ze skupiny boj neruší: mob jde po dalším, kdo do něj bije (`nextAttacker`, M6.4). Nová elita s `rank: normal` **musí** mít
+  vzdá, vyléčí naplno a cestou domů ignoruje zásahy (jde-li domů jen proto, že nepřítel padl, zásah ho vrátí do boje). Smrt jednoho ani dvou ze skupiny boj neruší: mob jde po dalším, kdo do něj bije (`nextAttackers`, M6.4). Nová elita s `rank: normal` **musí** mít
   `leash_reset: true`; silný mob nesmí mít `ai.flee`. Stejně se vyléčí i obyčejný mob, který vzdá boj
   s hráčem aspoň o `chase.evade_level_gap` (3) úrovně slabším, když na něj `evade_after_s` (4 s)
   nedosáhl (střelba z nedostupného místa, vodění pomalého moba; `shouldEvade`). Dohratelnost bojů hlídá `hunt.test.ts`
@@ -443,7 +445,8 @@ patk, pdef, matk, mdef, atkSpeed, critChance, attackRange}` (efektivní čísla 
 - Transakce: `SELECT … FOR UPDATE` řádku postavy, `inventory_version` = očekávaná revize (**nikdy**
   `version`, ta patří ukládání pozice a HP), u kořisti `INSERT loot_claim` (klíč
   `<instance roomu>:<entita>`), přesun přes dočasné sloty `tmp:<id>`, řádky `item_ledger` se společným
-  `tx_id`, `currency`, `inventory_version + 1`. Chyba DB = `db_error`, nikdy výjimka.
+  `tx_id`, `currency`, `inventory_version + 1`. Chyba DB = `db_error`, nikdy výjimka; transakce přesto
+  mohla projít, proto se batoh čte znovu (`ZoneInventory.reload`, nepovedené čtení opakuje automatické ukládání).
 - `item_ledger` je jen pro přidávání (trigger odmítne UPDATE/DELETE/TRUNCATE) a nemaže se; součet
   ledgeru = držené předměty a zlaťáky (`inventory verify`). Přeskládání batohu se nezapisuje.
   `loot_claim` se uklízí po `LOOT_CLAIM_RETENTION_DAYS` (7).
@@ -480,7 +483,7 @@ patk, pdef, matk, mdef, atkSpeed, critChance, attackRange}` (efektivní čísla 
   (`isBackgroundPending`); příkaz hráče, který přijde během něj, se neodmítne `busy`, ale počká
   (`DeferredIntent`, `LootDeferred`, nejvýš jeden, druhý = `busy`) a spustí se dřív než další
   automatické nárokování. Selhání automatu v DB (`LootState.autoFailed`) se pro tu dvojici postava–kořist
-  už automaticky neopakuje; ruční sebrání dál funguje. Selhání i plný batoh (`inventory_full`) se hlásí
+  už automaticky neopakuje (po `conflict` jen do nového načtení batohu); ruční sebrání dál funguje. Selhání i plný batoh (`inventory_full`) se hlásí
   s `auto: true` jen jednou na dvojici.
 - content-build hlídá `pickup_range_m ≤ auto_pickup_radius_m ≤ nearest_radius_m`,
   `expiry_warning_s < despawn_s`, `protect_s < despawn_s`.
@@ -625,7 +628,7 @@ Před změnou čti: ADR 0051, `docs/modules/quests.md`, `client-quests.md`, `cli
   `rules.yaml`, 37 hlavních (7. a 8. kapitola jsou pro úroveň 20, bez XP, 9. vede od 20 do 23) a 72 vedlejších úkolů, 45 zakázek na 9 tabulích, 47 předmětů ve světě. Nový úkol,
   kapitola či tabule = další YAML bez kódu; `checkQuests` hlídá pravidla. Id úkolů se nepřejmenovávají.
   Nové spawny přidávej na konec `zone.spawns`, jinak se posune náhoda všech mobů. Kam úkol ukazuje, říká
-  `hintToward` (`@ronnage/content-schema`): kde postava stojí, jinak první nápověda, nikdy „nejbližší místo“. Cíl za obloukem ukazuje na oblouk (`quests/quest-ways.ts`).
+  `hintToward` (`@ronnage/content-schema`): kde postava stojí, jinak první nápověda, nikdy „nejbližší místo“. Jmenuje-li text úkolu jiné loviště, než je nejblíž zadavateli, dostane cíl `kill` nepovinné `near`. Cíl za obloukem ukazuje na oblouk (`quests/quest-ways.ts`).
 - **Dostupnost je jedna čistá funkce** v `@ronnage/shared` `quests.ts` (`questAvailability`,
   `contractsOfDay`, `npcMark`, `nextMainQuest`): simulace podle ní rozhoduje, klient kreslí. Server posílá jen
   deník, nikdy značky.
@@ -728,7 +731,7 @@ Před změnou čti: ADR 0038–0041, 0052, 0060–0063, `docs/modules/discovery.
   Brod patří pod stejnou hladinu a klient na něj klade kameny (`ford-slabs.ts`). Hlídají `waters.test.ts` a `water-level.test.ts`.
 - Moře za hranou zóny maluje na atlasu i minimapě tentýž malíř jako moře v ní (`ui/atlas/atlas-sea.ts`), pro zónu jakékoli hloubky: změna barev vody patří do `waterPigment`,
   nikdy jen do jedné z obou stran.
-- Známý cestovní kámen odkryje na atlasu celý kraj, ve kterém stojí (`ui/nav/known-regions.ts`). Je to jen obraz:
+- Známý cestovní kámen odkryje na atlasu celý kraj, ve kterém stojí (`ui/nav/known-regions.ts`), Kotvín až po první návštěvě, i když do něj jde cestovat od začátku. Je to jen obraz:
   do uložené mlhy se **nikdy** nezapisuje (`NavModel.fog` se ukládá, `shownFog` se kreslí). Skrytá místa zůstávají skrytá.
   Každý kraj má svůj kámen (v Olšinách `olsiny`), v zóně je jich 17.
 - **Co svítí, to pálí, a co pálí, to svítí:** žár prasklin se kreslí jen z buněk `ember` (`render/world/crack-field.ts`, test nad skutečnou
@@ -1042,7 +1045,7 @@ M4.11.
   (`reserved_beginnings`) ani se tvářit jako cizí (velké I místo malého l); dřívějších postav a botů se to netýká.
 - Vzhled = mapa `slot → možnost` z `content/appearance.yaml`. **Id možností se nikdy nemažou ani
   nepřejmenovávají** (`deprecated: true`); `{}` v DB = výchozí vzhled třídy. Po založení neměnný,
-  simulace o něm neví. Pravidla v `@ronnage/shared` (`resolveAppearance` nikdy nehází), drát
+  simulace o něm neví. Pravidla v `@ronnage/shared` (`resolveAppearance` nikdy nehází; `sturdy` je muž, `slender` žena, co patří jen jednomu z nich, má `bodies`), drát
   `encodeAppearance` / `decodeAppearance` (`body=sturdy;skin=fair;…`, ≤ 12 slotů, id ≤ 32, celek ≤ 400
   znaků).
 - `DELETE` s tělem `{confirmName}` (NFC a oříznutí, jinak přesně) je měkké smazání (`deleted_at`): jméno
@@ -1097,6 +1100,7 @@ M4.13, M4.14.
 - **Další útočník** (`features/combat/next-target.ts`, `controls.nextAttacker`, `client-mouse.md`): když padne vlastní cíl, klient vybere dalšího tvora, který útočí
   na postavu, a pokračuje v útoku. Nikdy toho, kdo na ni neútočí, a nikdy k němu neběží (útok až do 4 m za dosahem); s klávesami pohybu a po konci boje jen výběr;
   každý vlastní záměr a `Esc` to ruší, kořist na dosah ne.
+- **Boj začatý dovedností pokračuje** (`features/combat/opener.ts`): po dopadu vlastní dovednosti pošle klient jedno `attack`, když žádný útok neběží; nikdy k tvorovi neběží ani nepřeruší sesílání.
 - Myš (čistá funkce `input/click-intent.ts`): levé na zem = `move_to`; na živého moba = výběr + `attack`
   hned (`controls.clickAttack` `instant`) nebo až druhým kliknutím; na mrtvého moba a jiného hráče jen
   výběr; na kořist `pickup` (cizí chráněný drop se přeskočí, klik projde na zem); na NPC rozhovor, na předmět úkolu jeho použití. Krátké pravé =
@@ -1242,7 +1246,7 @@ Před změnou čti: `docs/maps.md`, `docs/CONTRACTS.md` (části „Content“),
 - Zóna: spawny `{mob, count, area}` (obdélník `mob_area` z mapy) nebo `{mob, count, center, radius}`,
   `areas`, `waystones`, `respawn_points`, nepovinné `portals`. Kruhové spawny hlídá `checkWorldRules` (průchozí a dosažitelný
   střed, ≥ 60 % průchozí plochy, odstup od měst a kamenů, agresivní mob ≥ 80 m od Lipovce), **nejvýš
-  1 720 mobů na zónu** (`MAX_ZONE_MOBS`, dnes 1 716 i se dvěma doupaty, z toho 438 na pobřeží a 230 na mělčinách, další až po změření tiku); skupiny po 6–8, okraje dvou skupin ≥ 12 m od sebe; hustotu kolem Lipovce i na pobřeží hlídá `density.test.ts` a `coast-regions.test.ts`. Rekvizita `signpost` má povinný `label_key` (jinde zakázaný),
+  1 720 mobů na zónu** (`MAX_ZONE_MOBS`, dnes 1 716 i se dvěma doupaty, z toho 438 na pobřeží a 230 na mělčinách; místo je asi na 500 dalších, strop zvedne až ten, kdo je přidá a tick změří, ADR 0101); skupiny po 6–8, okraje dvou skupin ≥ 12 m od sebe; hustotu kolem Lipovce i na pobřeží hlídá `density.test.ts` a `coast-regions.test.ts`. Rekvizita `signpost` má povinný `label_key` (jinde zakázaný),
   povrch `ford` je průchozí brod a jeho buňky nesmí být blokované.
 - **Lidé stojí u svého domu nebo věci, ne na hromadě** (ADR 0085): dva stojící aspoň 8 m od sebe, k obchodníkovi od kamene nebo návratu nejvýš 60 m chůze (`town-people.test.ts`),
   štít obchodu jde za nimi. Vozy skladu u západní brány tábora U Hlásky staví `camp-store.ts` jako úplně poslední krok generátoru mapy. Stráže (role `guard`) jen mluví, nebojují a žádný text to nesmí slibovat. Kde kdo stojí, říkají i čísla v `tools/e2e` a pár textů.
@@ -1288,7 +1292,7 @@ Před změnou čti: ADR 0003, 0020, README (env tabulka, nasazení), `ops/backup
   jen v log režimu mimo produkci).
 - Server jde ven jen sítí `ronnage_egress`. Vývojový `mailsink` (`tools/mail-sink`): SMTP 127.0.0.1:2525,
   HTTP 127.0.0.1:8025, síť `ronnage_dev_mail`.
-- Úklid (`housekeeping.ts`, každých `HOUSEKEEPING_INTERVAL_S`) maže stará hlášení, prošlé tokeny,
+- Úklid (`housekeeping.ts`, každých `HOUSEKEEPING_INTERVAL_S`) maže stará hlášení, prošlé tokeny i relace (relace hostů nikdy, počítá se od nich jejich odstranění),
   `loot_claim` a teplotní mapu; `item_ledger` a `gm_audit` nikdy.
 - Zálohy: služba `backup` (profil `backup`, uid 70, read-only, jen síť `ronnage_db`), `pg_dump -Fc` každých
   `BACKUP_INTERVAL_S` (6 h), rotace `BACKUP_KEEP` (28), úložiště volume nebo `BACKUP_DIR`

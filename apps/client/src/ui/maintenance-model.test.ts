@@ -11,6 +11,7 @@ import {
   EMPTY_NOTICE_CHAT,
   HIDDEN_BANNER,
   MAINTENANCE_UI_KEYS,
+  NoticeChat,
   bannerAfterNotice,
   bannerTicks,
   bannerView,
@@ -155,6 +156,24 @@ describe('banner', () => {
     const { remainingMs: _ignored, ...bare } = scheduled(60_000);
     expect(bannerAfterNotice(HIDDEN_BANNER, bare, 0)).toEqual(HIDDEN_BANNER);
     expect(bannerView(HIDDEN_BANNER, 0)).toBeNull();
+  });
+});
+
+describe('NoticeChat', () => {
+  it('a new room may close again and is heard; the reason of the same window is not said twice', () => {
+    const chat = new NoticeChat();
+    const lines = (notice: ServerNoticeMessage) => chat.linesFor(notice).length;
+    const closing: ServerNoticeMessage = {
+      kind: 'closing',
+      i18nKey: SERVER_NOTICE_KEYS.closing,
+    };
+    expect(lines(scheduled(600_000, { reason: 'update' }))).toBe(2);
+    chat.roomChanged();
+    expect(lines(scheduled(600_000, { reason: 'update' }))).toBe(1);
+    expect(lines(closing)).toBe(1);
+    expect(lines(closing)).toBe(0);
+    chat.roomChanged();
+    expect(lines(closing)).toBe(1);
   });
 });
 

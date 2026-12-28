@@ -18,6 +18,10 @@ Jednou až dvěma větami: co modul řeší a co záměrně neřeší.
 | ------------------------------ | --------------- | ----- |
 | `<id>.example`                 | `value: number` | …     |
 
+Hodnotu komponenty nikdy neměň uvnitř objektu, vždy zapiš novou přes `world.add`: `aoi` i projekce místnosti podle téhož objektu poznají, že se nic nezměnilo. `world.query` vrací
+tentýž seznam, dokud některou z komponent nikdo nezískal ani neztratil; seznam jen čti (typ je `readonly`). Pamatuje-li si systém něco mezi ticky, píše do paměti jen on, výsledek
+na ní nezávisí a hlídá to test proti výpočtu od nuly ([ADR 0101](../adr/0101-the-same-object-means-no-change.md)).
+
 ## Příkazy
 
 | Typ příkazu | Payload      | Zdroj (C→S zpráva z `@ronnage/protocol`) | Chyby (`reason`)  |

@@ -597,7 +597,7 @@ scéna 167 kB a kolize 40 kB po gzip (cíl ≤ 1,5 MB), lobby je nenačítá.
 Měření (`capture.mjs`, 1920 × 1080, headless Chrome přes ANGLE Metal) ukázalo, že úzké hrdlo je
 vyplňování pixelů, ne geometrie. Opatření: střední kvalita s poměrem pixelů 1 a bez MSAA (FXAA),
 vysoká bez SMAA a s vlastním `SoftBloomPass` (`client-atmosphere.md`), dynamické rozlišení
-0,75–1 s cílem 55 fps (`render/dynamic-resolution.ts`; pod prsty na „Střední“ až 1,25, [client-touch.md](client-touch.md#rychlost)), svět za atlasem nejvýš 5 fps
+0,75–1 s cílem 55 fps (`render/dynamic-resolution.ts`; hustotu obrazovky zkouší každý snímek, protože přesun na jiný monitor ani přiblížení stránky sám nikdo neohlásí; pod prsty na „Střední“ až 1,25, [client-touch.md](client-touch.md#rychlost)), svět za atlasem nejvýš 5 fps
 (`render/world-occlusion.ts`), druhý vzorek textur terénu jen blízko, střední kvalita s plnými
 stromy GLB do 30 m. Vzdálené impostory stromů zatím nejsou (geometrie je v rozpočtu).
 
@@ -617,6 +617,7 @@ prvního Popeláře a každý nový kraj. Řeší to tři věci, od obecné ke k
    Hotové programy se už nezahazují (three je ruší s posledním materiálem, takže druhý vlk, který přišel po odchodu prvního, čekal znovu).
 2. **Co se objeví až v boji, nakreslí se jednou za clonou** (`render/warm-draw.ts`, `drawOnceCovered`): jiskry, znaky a stužky efektů, plochy, sloup, kořist, prameny kolem
    bojujících, kouř a oblouk. Shader sám nestačí, karta dokončuje program až prvním kreslením. Nová věc, která na sebe čeká skrytá, sem patří.
+   Seznam věci nedrží (`WeakRef`): každý vstup do světa si vyrobí vlastní a staré smí zmizet.
 3. **Kdo za chvíli přijde, je připravený** (`render/expected-bodies.ts`, `WorldView.expectPeople(kdo, šablony)`): funkce řekne, které lidské tvory postava za chvíli uvidí. Každý se
    vyrobí jednou mimo obraz: stáhnou se jeho soubory, spojí se oblečení, přeloží shadery, nahrají textury (jedna na snímek) a dvakrát se nakreslí hluboko pod zemí
    a menší než bod. Dnes ho volá `features/encounters` (strážce do 90 m od ohniště, které ho chce, stíny z R3 stejně, jakmile je chce úkol nebo je volné zkoušet je znovu). **Jen pro to, co postava opravdu uvidí:** stahuje

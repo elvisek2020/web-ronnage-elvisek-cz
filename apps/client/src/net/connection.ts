@@ -149,7 +149,8 @@ export interface ConnectionOptions {
   credentials: () => Promise<JoinCredentials | null>;
   /**
    * Called once when a join is rejected with `unauthorized` (4004): renew the access token and
-   * resolve true to retry the join with it, false to give up.
+   * resolve true to retry the join with it, false to give up; a rejection means that nobody could
+   * say (the server is away), so the connection tries again later.
    */
   refreshCredentials: () => Promise<boolean>;
   onStatus: (status: ConnectionStatus) => void;
@@ -509,7 +510,14 @@ export class ZoneConnection {
   ) {
     if (code === ERROR_CODES.unauthorized.code) {
       // The access token expired between credentials() and the join: renew it once.
-      const renewed = !authRetried && (await this.options.refreshCredentials().catch(() => false));
+      let renewed: boolean;
+      try {
+        renewed = !authRetried && (await this.options.refreshCredentials());
+      } catch {
+        // Nobody could say whether the session still holds: no reason to sign anybody out.
+        if (generation === this.generation) this.fail(SERVER_UNAVAILABLE_KEY);
+        return;
+      }
       if (generation !== this.generation) return;
       if (renewed) await this.join(generation, true, resume);
       else this.end('unauthorized', ERROR_CODES.unauthorized.i18nKey);

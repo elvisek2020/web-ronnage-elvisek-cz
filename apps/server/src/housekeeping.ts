@@ -6,10 +6,10 @@
  * (`telemetry_heat`, TELEMETRY_RETENTION_DAYS) and, since M5 (docs/milestones/M5.md §6.8,
  * ADR 0028), loot claims (LOOT_CLAIM_RETENTION_DAYS; the item ledger is never deleted), since M6.1
  * (ADR 0051) paid daily contracts (QUEST_DAILY_RETENTION_DAYS; finished quests stay), since G1 (ADR 0098) guests whose key died
- * (guests/removal.ts) and what a link nobody opened would have confirmed. index.ts
+ * (guests/removal.ts) and what a link nobody opened would have confirmed, and rows of login sessions that expired. index.ts
  * starts it after the database is migrated and stops it on shutdown.
  */
-import type { PasswordResetRepository } from './auth/types';
+import type { PasswordResetRepository, SessionRepository } from './auth/types';
 import type { BugReportRepository } from './bug-reports/types';
 import { type GuestRemovalDeps, removeGuests } from './guests/removal';
 import { GUEST_LIMITS, type GuestRepository } from './guests/types';
@@ -21,6 +21,9 @@ import type { TelemetryHeatRepository } from './telemetry/types';
 
 /** Used/expired reset tokens are kept this long after `used_at`/`expires_at` (debugging), then deleted. */
 export const RESET_TOKEN_GRACE_MS = 24 * 3600 * 1000;
+
+/** Rows of login sessions are kept this long after `expires_at`; an expired key is refused with or without its row. */
+export const SESSION_GRACE_MS = 24 * 3600 * 1000;
 
 const DAY_MS = 24 * 3600 * 1000;
 
@@ -52,6 +55,8 @@ export interface HousekeepingDeps {
   readonly quests?: Pick<QuestRepository, 'deleteContractsBefore'>;
   /** QUEST_DAILY_RETENTION_DAYS (required with `quests`). */
   readonly questDailyRetentionDays?: number;
+  /** Rows of login sessions (never those of a guest). Optional: without it the step is skipped. */
+  readonly sessions?: Pick<SessionRepository, 'deleteStale'>;
   /** G1: guests nobody comes back to. Optional: without it (no `content.guests`) both steps are skipped. */
   readonly guests?: GuestRemovalDeps & {
     readonly repository: Pick<GuestRepository, 'forgetClaims' | 'countKept'>;
@@ -74,6 +79,8 @@ export interface HousekeepingResult {
   readonly lootClaimsDeleted: number;
   /** M6.1: paid contracts older than QUEST_DAILY_RETENTION_DAYS (0 without `quests`). */
   readonly questContractsDeleted: number;
+  /** Rows of login sessions that expired more than `SESSION_GRACE_MS` ago (absent without `sessions`). */
+  readonly sessionsDeleted?: number;
   /** G1: accounts of guests (absent without `guests`). */
   readonly guestsDeleted?: number;
   /** G1: links of guests that expired more than `GUEST_LIMITS.claimHoldMs` ago, with the address and the hash they carried. */
@@ -86,7 +93,8 @@ export interface Housekeeping {
    * RESET_TOKEN_GRACE_MS)`, `playerReports.deleteResolvedReportsBefore(now −
    * playerReportRetentionDays)` and, when configured, `telemetryHeat.deleteOlderThan(now −
    * telemetryRetentionDays)` and `lootClaims.deleteOlderThan(now − lootClaimRetentionDays)`
-   * and `quests.deleteContractsBefore(day of now − questDailyRetentionDays)`, `removeGuests` and `guests.forgetClaims`;
+   * and `quests.deleteContractsBefore(day of now − questDailyRetentionDays)`, `sessions.deleteStale(now − SESSION_GRACE_MS)`,
+   * `removeGuests` and `guests.forgetClaims`;
    * counts `housekeepingDeleted{kind}` and `housekeepingRuns{result}`;
    * logs info with the counts when anything was deleted. A failing step is logged (`error`) and
    * does not stop the other steps; the promise never rejects. A call while a pass is running
@@ -110,6 +118,7 @@ type Step =
   | 'telemetry_heat'
   | 'loot_claim'
   | 'quest_contract'
+  | 'session'
   | 'guest'
   | 'guest_claim';
 
@@ -149,7 +158,7 @@ export function startHousekeeping(deps: HousekeepingDeps): Housekeeping {
   if (lootClaims && !(lootClaimRetentionDays > 0)) {
     throw new RangeError(`loot claim retention must be > 0 days, got ${lootClaimRetentionDays}`);
   }
-  const { guests } = deps;
+  const { guests, sessions } = deps;
   if (guests && !(guests.noviceKeepDays > 0)) {
     throw new RangeError(`guests must be kept for > 0 days, got ${guests.noviceKeepDays}`);
   }
@@ -220,6 +229,9 @@ export function startHousekeeping(deps: HousekeepingDeps): Housekeeping {
             ),
           )
         : 0;
+      const sessionsDeleted = sessions
+        ? await step('session', () => sessions.deleteStale(new Date(nowMs - SESSION_GRACE_MS)))
+        : 0;
       const guestsDeleted = guests ? await step('guest', () => removeGuestsAt(nowMs)) : 0;
       const guestClaims = guests
         ? await step('guest_claim', () =>
@@ -233,6 +245,7 @@ export function startHousekeeping(deps: HousekeepingDeps): Housekeeping {
         heat !== null &&
         lootClaimsDeleted !== null &&
         questContracts !== null &&
+        sessionsDeleted !== null &&
         guestsDeleted !== null &&
         guestClaims !== null;
       metrics.housekeepingRuns.inc({ result: ok ? 'ok' : 'error' });
@@ -243,6 +256,7 @@ export function startHousekeeping(deps: HousekeepingDeps): Housekeeping {
         telemetryHeatDeleted: heat ?? 0,
         lootClaimsDeleted: lootClaimsDeleted ?? 0,
         questContractsDeleted: questContracts ?? 0,
+        ...(sessions ? { sessionsDeleted: sessionsDeleted ?? 0 } : {}),
         ...(guests
           ? { guestsDeleted: guestsDeleted ?? 0, guestClaimsDeleted: guestClaims ?? 0 }
           : {}),

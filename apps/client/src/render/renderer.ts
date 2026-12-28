@@ -166,7 +166,13 @@ export function startRenderer(
   });
   active = renderer;
   const dynamic = new DynamicResolution();
-  dynamic.fit(quality.pixelRatioCap, window.devicePixelRatio, quality.maxFps); // M6.7
+  /** Density of the screen the picture was made for. */
+  let deviceRatio = 0;
+  const fitScreen = (q: RenderQuality) => {
+    deviceRatio = window.devicePixelRatio;
+    dynamic.fit(q.pixelRatioCap, deviceRatio, q.maxFps); // M6.7
+  };
+  fitScreen(quality);
   setFrameCap(quality.maxFps);
   let dynamicEnabled = true;
   const pixelRatioOf = (q: RenderQuality) =>
@@ -255,6 +261,12 @@ export function startRenderer(
       // The world goes on, there is only nothing to draw it with.
       onFrame?.(dtS);
       return;
+    }
+    // Another monitor, or a zoomed page: no `ResizeObserver` tells of the density alone.
+    if (window.devicePixelRatio !== deviceRatio) {
+      fitScreen(current);
+      dynamic.reset();
+      applyPixelRatio();
     }
     // Behind an opaque overlay (the atlas) the world keeps updating but draws at OCCLUDED_FPS.
     const occluded = worldOccluded();
@@ -346,7 +358,7 @@ export function startRenderer(
       if (sameRenderQuality(current, next)) return;
       current = next;
       shaders?.drawWhole();
-      dynamic.fit(next.pixelRatioCap, window.devicePixelRatio, next.maxFps);
+      fitScreen(next);
       setFrameCap(next.maxFps);
       dynamic.reset();
       // setPixelRatio resizes the drawing buffer; resize() keeps CSS size and labels in step.

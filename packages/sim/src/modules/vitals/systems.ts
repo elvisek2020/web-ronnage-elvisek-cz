@@ -20,16 +20,21 @@ export const regenSystem: SystemDef = {
     const rules = content.balance.regen;
     const now = clock.nowMs;
     for (const entity of world.query(Health, CombatClock)) {
+      const health = world.require(entity, Health);
+      const mana = world.get(entity, Mana);
+      const hpMissing = health.hp < health.maxHp;
+      const mpBelow = mana !== undefined && mana.mp < mana.maxMp;
+      // Whoever is whole and has nothing left over is done, dead or alive, fighting or not: nearly everybody in every tick.
+      if (!hpMissing && !mpBelow) {
+        if (!world.has(entity, RegenPause) && !world.has(entity, RegenCarry)) continue;
+      }
+      const monster = world.get(entity, Faction)?.id === 'monster';
+      const mpMissing = !monster && mpBelow;
       if (world.has(entity, Dead)) continue;
       if (isInCombat(ctx, entity)) continue;
       const pause = world.get(entity, RegenPause);
       if (pause && now < pause.untilMs) continue;
       if (pause) world.remove(entity, RegenPause);
-      const health = world.require(entity, Health);
-      const mana = world.get(entity, Mana);
-      const monster = world.get(entity, Faction)?.id === 'monster';
-      const hpMissing = health.hp < health.maxHp;
-      const mpMissing = !monster && mana !== undefined && mana.mp < mana.maxMp;
       if (!hpMissing && !mpMissing) {
         if (world.has(entity, RegenCarry)) world.remove(entity, RegenCarry);
         continue;

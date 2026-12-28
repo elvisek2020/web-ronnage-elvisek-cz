@@ -113,8 +113,7 @@ export const autoPickupSystem: SystemDef = {
         z: position.z,
       };
     });
-    const players = world.query(Player, Position, InZone).sort((a, b) => a - b);
-    for (const entity of players) {
+    for (const entity of world.query(Player, Position, InZone)) {
       if (!autoLootEnabled(world, entity)) continue;
       if (world.has(entity, LootApproach) || world.has(entity, LootDeferred)) continue;
       if (isInventoryBusy(world, entity)) continue;

@@ -135,7 +135,8 @@ no `<tag>`: the client would print the raw key, write the character as `'<'`).
      P1.2: right after it (before the token), a zone closed for maintenance (open window whose
      `shutdownAt` passed, or a drain in progress) → `4010 error.maintenance` (transient for the
      client: maintenance screen + automatic retry).
-  2. Access token invalid/expired → `4004 error.unauthorized` (the client refreshes once and retries).
+  2. Access token invalid/expired → `4004 error.unauthorized` (the client refreshes once and retries; if
+     the refresh gets no answer it waits and joins again, only a refused refresh ends the session).
      M4.1: right after the token, `EmailVerificationGate.status(accountId)` (DB read, only when the
      room has a gate): `unverified` → `4007 error.email_not_verified` (fatal for the client: it shows
      the verify screen, no retry), `unknown_account` → `4004`, gate error → `4500`.
@@ -507,7 +508,7 @@ homeZ, nextThinkMs, nextWanderMs, enemy, fleeUntilMs (M7), scared, provokedAtMs 
 
 - `ZoneRoom.onCreate` enqueues `spawn.populate {zoneId}` with actor null; a failed outcome is
   logged as an error. Mobs are never persisted (a restart repopulates the zone).
-- Projection: `spawn.mob_spawned` creates `MobState` (static fields from the mob template:
+- Projection (`rooms/zone-projection.ts`): `spawn.mob_spawned` creates `MobState` (static fields from the mob template:
   name key, level, appearance model/colour/scale), `spawn.mob_removed` deletes it. Players and
   mobs share one per-tick projection (`x/z/heading/moving/hpPct/dead`, assigned only on change;
   `hpPct` 0 when dead). Both maps use the same `StateView` (AOI).
@@ -1037,7 +1038,7 @@ classes?, deprecated?}]}]` in catalog order, `defaults` per class id). The clien
   `classes[].appearanceDefaults` (built once per process).
 - `ZoneRoom`: rules and slot order built once in `onCreate`; `onPlayerEntered` sets
   `PlayerState.appearance = encodeAppearance(resolveAppearance(record.appearance ?? {}, rules,
-classId), slotOrder)`. Never updated afterwards, not in `projected`; reconnect and
+classId), slotOrder)`. Never updated afterwards; reconnect and
   duplicate-login takeovers keep the entry; a rejoin projects it again from the record.
 
 ### DB (`apps/server/src/persistence/schema.ts`)
@@ -1230,8 +1231,8 @@ open v5 tab gets `4001 error.outdated_client` on join and reloads.
   `MESSAGE_COMMANDS.set_run = LOCOMOTION_COMMANDS.setRun`.
 - `rooms/movement-messages.ts`: `retimedPathMessage(event)`.
 - `ZoneRoom`: `Binding.runSent` cache (reset with vitals/progress/stats in `resendOwnerState` and
-  on `player_entered`), `sendRunState()` after `sendProgress()`, `projectMobs` writes
-  `targetId` from `autoAttackTargetOf`.
+  on `player_entered`), `sendRunState()` after `sendProgress()`, `projectMobs` (`rooms/zone-projection.ts`)
+  writes `targetId` from `AutoAttack`.
 - Metrics (no labels): `ronnage_path_retimes_total` (re-timed paths sent),
   `ronnage_run_lockouts_total` (`locomotion.run_changed` with `lockStarted: true`, i.e. only
   unlocked → locked; an intent change during a lockout does not count).
@@ -1404,7 +1405,7 @@ light`). The token, the link and the address are never logged.
 cooldown|daily_limit|disabled|invalid_request|rate_limited|error`),
 `ronnage_auth_password_resets_total{result}` (`ok|invalid|expired|password_invalid|invalid_request|
 rate_limited|error`), `ronnage_bug_reports_total{result}` (`ok|invalid_request|rate_limited|error`),
-`ronnage_housekeeping_deleted_total{kind}` (`bug_report|password_reset_token`),
+`ronnage_housekeeping_deleted_total{kind}` (`bug_report|password_reset_token`, since 20261228 also `session`: rows of login sessions a day after they expired, `SessionRepository.deleteStale`, never those of guests),
 `ronnage_housekeeping_runs_total{result}` (`ok|error`); new label values
 `ronnage_mails_sent_total{kind="reset_password"}` and
 `ronnage_http_rate_limited_total{route=password_reset_request|password_reset_confirm|bug_report}`.
@@ -3037,7 +3038,7 @@ null`, null for nearest). One deferred intent per entity and module; a second on
 behind a non-background pending mutation, is `busy` (M5 unchanged). A failed background loot
 mutation: `already_claimed` → `loot.pickup_failed {reason: claimed, auto: true}`; any other
 failure → claim released, pair remembered in `LootState.autoFailed` (never claimed automatically
-again; forgotten on `loot.removed` / `entity.destroyed`), `loot.pickup_failed {reason: failed,
+again; forgotten on `loot.removed` / `entity.destroyed`, a `conflict` also on `inventory.reloaded`), `loot.pickup_failed {reason: failed,
 auto: true}` once.
 
 ### Server (`apps/server`)
@@ -3703,7 +3704,8 @@ Specification: `docs/milestones/M6.1.md` (section „Step 0 result“ first). Ad
 - **Protocol** (`packages/protocol/src/quests.ts`): C→S `quest_accept {npcId, questId}` 3/s, `quest_turn_in {npcId, questId, choice?}` 2/s (also from `INVENTORY_MUTATION_RATE_LIMIT`), `quest_abandon {questId}` 2/s, `quest_use {objectId}` 2/s;
   `questId` = `quest.*` or `contract.*`. S→C (owner only) `quest_log`, `quest_update`, `quest_completed`, `quest_rejected` (`QUEST_REJECT_REASONS`, keys `error.quest_*`), `quest_use_state`. The server never sends marks: the client computes them.
 - **Content** (`packages/content-schema/src/quests.ts`): optional `bundle.quests {rules, chapters, quests, boards, objects}` from `content/quests/rules.yaml` and every other file of the folder in name order. Text keys follow from the ids
-  (`questTextKey`, `objectiveTextKey`, `questSayKey`, `chapterNameKey`). `QUEST_CONTENT_LIMITS` = wire `QUEST_LIMITS` (test in `tools/content-build`). Client catalog `questCatalogOf` → `virtual:ronnage-quests`; the hint to point at is `hintToward(hints, from)`.
+  (`questTextKey`, `objectiveTextKey`, `questSayKey`, `chapterNameKey`). `QUEST_CONTENT_LIMITS` = wire `QUEST_LIMITS` (test in `tools/content-build`). Client catalog `questCatalogOf` → `virtual:ronnage-quests`; the hint to point at is `hintToward(hints, from)`. An optional `near {x, z}` of a `kill`
+  objective names the ground its words mean, that one comes first; a person with `route` or `when` has one hint with `npc`.
 - **Catalog files:** content-build merges `content/i18n/<locale>.yaml` with every `<locale>.<part>.yaml` (`cs.quests.yaml`); a key in two files is an error. `DialogueCondition` has `quest_done` and `quest_active`.
 - **Shared** (`packages/shared/src/quests.ts`): `questAvailability`, `contractsOfDay`, `contractAvailability`, `questTaskOf`, `objectiveState`, `isReady`, `rewardChoice`, `nextMainQuest`, `followUpOf`, `npcMark`; one answer for sim and client.
 - **Sim** (`packages/sim/src/modules/quests`): `QUESTS_COMMANDS`, `QUESTS_ERRORS` (= protocol reasons), `QUESTS_SYSTEMS`, components `QuestLog`, `QuestUse`, `PendingTurnIn`, queries `questLogOf`, `questWhoOf`, `questDayOf`, `questUseStateOf`,
@@ -3877,7 +3879,7 @@ Spec [docs/milestones/M4.19.md](milestones/M4.19.md), decisions ADR 0064 (bots),
 Spec `docs/milestones/M6.4.md`, ADRs 0080 and 0081.
 
 - **Protocol, server, schema:** nothing new. `packages/content-schema` changed one comment.
-- **Sim:** `Brain.other` (internal to `ai`): when the enemy of a mob dies or leaves, the mob turns to the last other attacker of the last `chase.provoked_s`
+- **Sim:** `Brain.others` (internal to `ai`, at most five, newest first): when the enemy of a mob dies or leaves, the mob turns to the first other attacker it can get at of the last `chase.provoked_s`
   instead of going home; so a strong mob does not heal because one of a group fell. `ai` listens to `vitals.died`: the fallen player is forgotten at once.
 - **Content rules:** `MAX_ZONE_MOBS` 1 490 (`world-checks.ts`; whoever wants more measures the tick again). Regions `salt_flats` and `crow_cliffs` have a stone
   each, texts in `cs.west.yaml` and `cs.east.yaml`, quests in `coast_west.yaml` and `coast_east.yaml`. New spawns stand at the end of `spawns`.

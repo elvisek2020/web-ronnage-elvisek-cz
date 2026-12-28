@@ -13,6 +13,8 @@ import { safeColor } from '../util/color';
 import {
   appearanceGroups,
   appearanceRows,
+  bodyOf,
+  completeSelection,
   chipColumns,
   defaultSelection,
   randomSelection,
@@ -48,12 +50,16 @@ export function createAppearancePanel(options: AppearancePanelOptions): Appearan
   const id = `appearance-${++panelCounter}`;
   let classId = options.classId;
   let selection: Appearance = defaultSelection(meta, classId);
+  /** What the player picked by hand: the beard is there again when he comes back from the other body. */
+  let picked: Appearance = {};
 
   const rowsBox = el('div', { className: 'appearance__rows' });
   const randomButton = button(t('ui.appearance.random'), () => {
+    picked = {};
     update(randomSelection(meta, classId));
   });
   const resetButton = button(t('ui.appearance.reset'), () => {
+    picked = {};
     update(defaultSelection(meta, classId));
   });
   randomButton.className = 'button appearance__tool';
@@ -104,7 +110,14 @@ export function createAppearancePanel(options: AppearancePanelOptions): Appearan
       });
       radio.checked = option.selected;
       radio.addEventListener('change', () => {
-        if (radio.checked) update(selectOption(meta, classId, selection, row.id, option.id));
+        if (!radio.checked) return;
+        picked = { ...selection, ...picked, [row.id]: option.id };
+        update(
+          completeSelection(meta, classId, {
+            ...selectOption(meta, classId, selection, row.id, option.id),
+            ...picked,
+          }),
+        );
       });
       radios.push(radio);
       let face: HTMLElement;
@@ -186,8 +199,20 @@ export function createAppearancePanel(options: AppearancePanelOptions): Appearan
   }
 
   function update(next: Appearance): void {
+    const otherBody = bodyOf(meta, next) !== bodyOf(meta, selection);
     selection = next;
-    syncRadios();
+    if (otherBody) {
+      // Another body has other rows; the radio in hand keeps the focus.
+      const active = document.activeElement;
+      const held = active instanceof HTMLInputElement && rowsBox.contains(active) ? active : null;
+      renderRows();
+      if (held) {
+        controls
+          .get(held.name.slice(id.length + 1))
+          ?.radios.find(({ value }) => value === held.value)
+          ?.focus();
+      }
+    } else syncRadios();
     options.onChange({ ...selection });
   }
 
@@ -199,6 +224,7 @@ export function createAppearancePanel(options: AppearancePanelOptions): Appearan
     setClass(next) {
       if (next === classId) return;
       classId = next;
+      picked = {};
       selection = defaultSelection(meta, classId);
       renderRows();
       options.onChange({ ...selection });

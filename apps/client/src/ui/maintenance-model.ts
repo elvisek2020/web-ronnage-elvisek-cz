@@ -248,6 +248,22 @@ export function chatLinesForNotice(
   }
 }
 
+/** The lines of one visit of the world. */
+export class NoticeChat {
+  private state = EMPTY_NOTICE_CHAT;
+
+  linesFor(notice: ServerNoticeMessage): readonly MaintenanceText[] {
+    const { lines, state } = chatLinesForNotice(this.state, notice);
+    this.state = state;
+    return lines;
+  }
+
+  /** The next room may close as well; the reason of a window that goes on was said. */
+  roomChanged(): void {
+    this.state = { ...this.state, lastKind: null };
+  }
+}
+
 // --- maintenance screen -------------------------------------------------------------------------
 
 /**

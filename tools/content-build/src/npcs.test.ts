@@ -65,6 +65,9 @@ describe('people, dialogues and shops (M6)', () => {
     expect(await issuesWith(npc, 'hair: long', 'hair: crown')).toEqual([
       `${npc} look.appearance.hair: unknown option "crown" of slot "hair"`,
     ]);
+    expect(await issuesWith(npc, 'beard: none', 'beard: full')).toEqual([
+      `${npc} look.appearance.beard: "full" does not go with the body "slender"`,
+    ]);
     expect(await issuesWith(npc, 'idle: stand', 'idle: lantern')).toEqual([]);
     expect(
       await issuesWith(npc, "color: '#6f9448'", "color: '#6f9448'\n  weapon: asset.stall"),

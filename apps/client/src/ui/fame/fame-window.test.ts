@@ -155,15 +155,17 @@ it('takes its own keys only: the world keeps walking, the bar and the fight', as
   expect(bound()).toBe(false);
 });
 
-it('G1: a guest reads why he is not in it, and nobody is asked', async () => {
-  const load = vi.fn(() => Promise.resolve(ANSWER));
+it('G1: a guest reads the names, and why his own is not among them', async () => {
+  const load = vi.fn(() => Promise.resolve({ ...ANSWER, own: null }));
   const { hud, slot, settle, rows, tab } = setup(load, true);
   hud.open();
   await settle();
-  tab('quests').click();
-  await settle();
-  expect(load).not.toHaveBeenCalled();
-  expect(rows()).toHaveLength(0);
-  expect(slot.textContent).toContain('ui.guest.fame');
-  expect(slot.textContent).not.toContain('ui.fame.loading');
+  expect(load).toHaveBeenCalledTimes(1);
+  expect(rows().length).toBeGreaterThan(0);
+  for (const board of ['level', 'quests', 'discoveries'] as const) {
+    tab(board).click();
+    await settle();
+    expect(slot.textContent).toContain('ui.guest.fame');
+    expect(slot.textContent).not.toContain('ui.fame.own_none');
+  }
 });

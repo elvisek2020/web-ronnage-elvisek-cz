@@ -24,12 +24,12 @@ nabídce i s klíčem `ui.fame.menu_item` zmizela, klávesu okno nemá.
 ## Server
 
 - `GET /api/hall-of-fame?character=<uuid>`: Bearer (token bota = 401), ověřený e-mail (jinak 403 `email_not_verified` jako
-  u postav: jména hráčů vidí jen ten, kdo smí hrát), 20 za minutu na účet, špatné id = 400.
+  u postav: jména hráčů vidí jen ten, kdo smí hrát; host hraje bez e-mailu, proto čte také), 20 za minutu na účet, špatné id = 400.
 - **Jeden dotaz nejvýš za 60 s** pro všechny; kdo přijde během něj, čeká na tentýž. Když selže, platí stará čísla
   (`ageS` roste) a databáze se zkusí znovu nejdřív za 10 s. Bez jediného úspěšného čtení je odpověď 500.
 - Pořadí počítá server v paměti: zkušenost podle úrovně a XP, ostatní podle počtu. **Stejný výsledek = stejné místo**
   (1, 2, 2, 4); mezi stejnými stojí dřív ten s vyšší úrovní. Kdo nemá žádný úkol nebo objev, v té síni není.
-- Chybí boti, zabanované účty a smazané postavy, správci hry ne. `own` dostane jen majitel postavy; id účtu ani postavy
+- Chybí boti, zabanované účty a smazané postavy, správci hry ne. `own` dostane jen majitel postavy, host nikdy (pod seznamem čte, že se zapisují jen hráči s účtem); id účtu ani postavy
   z procesu nikdy neodejde.
 
 ## Okno

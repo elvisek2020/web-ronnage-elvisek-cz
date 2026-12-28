@@ -113,7 +113,10 @@ function clearSettledTallies(ctx: SimContext): void {
   const { lastHp } = lootStateOf(world);
   for (const entity of world.query(Mob, Health)) {
     const { hp, maxHp } = world.require(entity, Health);
-    forgetHealed(world, entity, lastHp.get(entity) ?? maxHp, hp, maxHp);
+    const last = lastHp.get(entity);
+    // Neither struck nor healed since: nearly every creature in every tick.
+    if (last === hp) continue;
+    forgetHealed(world, entity, last ?? maxHp, hp, maxHp);
     lastHp.set(entity, hp);
   }
   for (const entity of world.query(DamageTally, Mob, Health)) {

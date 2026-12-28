@@ -98,7 +98,7 @@ const cmd = (type: string, actor: EntityId, payload: unknown): Command => ({
 });
 
 /** Kills the rabbit without a killer (no owner, anybody may pick up) and returns its drops. */
-function dropRabbit(world: M5World): EntityId[] {
+function dropRabbit(world: M5World): readonly EntityId[] {
   const rabbit = world.sim.world.query(Mob)[0];
   if (rabbit === undefined) throw new Error('no rabbit');
   applyDamage(contextOf(world.sim), rabbit, 10_000, null);

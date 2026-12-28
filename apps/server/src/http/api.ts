@@ -59,6 +59,7 @@ export function appearanceCatalogView(content: ContentBundle): AppearanceCatalog
           nameKey: option.name_key,
           ...(option.color === undefined ? {} : { color: option.color }),
           ...(option.classes === undefined ? {} : { classes: [...option.classes] }),
+          ...(option.bodies === undefined ? {} : { bodies: [...option.bodies] }),
         })),
     })),
   };

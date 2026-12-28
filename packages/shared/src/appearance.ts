@@ -14,6 +14,8 @@ export interface AppearanceRuleOption {
   readonly id: string;
   /** Only these classes may pick it; absent = every class. */
   readonly classes?: readonly string[] | undefined;
+  /** Only these options of the body (the first slot) may have it; absent = every body. */
+  readonly bodies?: readonly string[] | undefined;
   /** Not offered for new characters; still valid when stored. */
   readonly deprecated?: boolean | undefined;
 }
@@ -39,6 +41,7 @@ export function appearanceRulesOf(content: {
       options: (content.appearance.options[slot.id] ?? []).map((option) => ({
         id: option.id,
         classes: option.classes,
+        bodies: option.bodies,
         deprecated: option.deprecated,
       })),
     })),
@@ -60,15 +63,32 @@ function allowedFor(option: AppearanceRuleOption, classId: string): boolean {
   return option.classes === undefined || option.classes.includes(classId);
 }
 
-/** The option a new character of `classId` gets in `slot` (class default, else the first offered one). */
+/** Whether somebody with the body `bodyId` may have the option (`undefined` = no body chosen yet: yes). */
+export function fitsBody(
+  option: Pick<AppearanceRuleOption, 'bodies'>,
+  bodyId: string | undefined,
+): boolean {
+  return option.bodies === undefined || bodyId === undefined || option.bodies.includes(bodyId);
+}
+
+/** The body of a look that is being put together: the first slot of the catalog, decided before all others. */
+const bodyOf = (rules: AppearanceRules, look: Appearance): string | undefined => {
+  const first = rules.slots[0]?.id;
+  return first === undefined ? undefined : look[first];
+};
+
+/**
+ * The option a new character of `classId` with the body `bodyId` gets in `slot` (class default, else the first offered one).
+ */
 function defaultOption(
   rules: AppearanceRules,
   slot: AppearanceRules['slots'][number],
   classId: string,
+  bodyId: string | undefined,
 ): string | undefined {
   const preferred = rules.defaults[classId]?.[slot.id];
   const offered = (option: AppearanceRuleOption) =>
-    !option.deprecated && allowedFor(option, classId);
+    !option.deprecated && allowedFor(option, classId) && fitsBody(option, bodyId);
   if (preferred !== undefined && slot.options.some((o) => o.id === preferred && offered(o))) {
     return preferred;
   }
@@ -79,7 +99,7 @@ function defaultOption(
 export function defaultAppearance(rules: AppearanceRules, classId: string): Appearance {
   const result: Appearance = {};
   for (const slot of rules.slots) {
-    const option = defaultOption(rules, slot, classId);
+    const option = defaultOption(rules, slot, classId, bodyOf(rules, result));
     if (option !== undefined) result[slot.id] = option;
   }
   return result;
@@ -91,7 +111,8 @@ export type ValidateAppearanceResult =
 /**
  * Checks a requested selection for a new character of `classId`: every given slot must exist and
  * name an offered option (not deprecated, allowed for the class). Missing slots take the class
- * defaults. Returns the complete selection in catalog order.
+ * defaults. An option that does not go with the chosen body is no error, the character gets what goes with it. Returns the complete
+ * selection in catalog order.
  */
 export function validateAppearance(
   requested: Readonly<Record<string, string>> | undefined,
@@ -114,7 +135,9 @@ export function validateAppearance(
   for (const slot of rules.slots) {
     const chosen =
       requested !== undefined && Object.hasOwn(requested, slot.id) ? requested[slot.id] : undefined;
-    const option = chosen ?? defaultOption(rules, slot, classId);
+    const body = bodyOf(rules, appearance);
+    const fits = slot.options.some(({ id, bodies }) => id === chosen && fitsBody({ bodies }, body));
+    const option = fits ? chosen : defaultOption(rules, slot, classId, body);
     if (option !== undefined) appearance[slot.id] = option;
   }
   return { ok: true, appearance };
@@ -123,7 +146,8 @@ export function validateAppearance(
 /**
  * Resolves a stored or received selection (DB jsonb, decoded `PlayerState.appearance`, anything)
  * for `classId`. Never throws: unknown slots are dropped, unknown or disallowed options and missing
- * slots fall back to the class default; deprecated options stay (they were valid when chosen).
+ * slots fall back to the class default, so does what does not go with the body; deprecated options stay (they were valid when
+ * chosen).
  */
 export function resolveAppearance(
   stored: unknown,
@@ -137,10 +161,13 @@ export function resolveAppearance(
   const result: Appearance = {};
   for (const slot of rules.slots) {
     const value = Object.hasOwn(source, slot.id) ? source[slot.id] : undefined;
+    const body = bodyOf(rules, result);
     const kept =
       typeof value === 'string' &&
-      slot.options.some((option) => option.id === value && allowedFor(option, classId));
-    const option = kept ? value : defaultOption(rules, slot, classId);
+      slot.options.some(
+        (option) => option.id === value && allowedFor(option, classId) && fitsBody(option, body),
+      );
+    const option = kept ? value : defaultOption(rules, slot, classId, body);
     if (option !== undefined) result[slot.id] = option;
   }
   return result;

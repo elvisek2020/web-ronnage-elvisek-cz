@@ -3,6 +3,7 @@ import type { Skill } from '@ronnage/content-schema';
 import type { EntityId, SimContext, World } from '../../core';
 import { startAutoAttack } from '../combat';
 import { cancelMark } from '../marks';
+import { Mob } from '../spawn';
 import { Casting, SkillCooldowns } from './components';
 import { msOf } from './math';
 import type { CastEndReason, CastState } from './types';
@@ -86,9 +87,34 @@ export function breakCast(ctx: SimContext, entity: EntityId): boolean {
   if (skill?.interruptible !== true) return false;
   startCooldown(ctx, entity, skill, casting.place);
   cancelCast(ctx, entity, 'interrupted');
-  // Without it the creature would take its enemy for lost and go home.
-  if (casting.resumeAttack !== null) {
-    startAutoAttack(ctx, entity, casting.resumeAttack, { seq: casting.seq });
-  }
+  strikeOn(ctx, entity, casting);
   return true;
+}
+
+/**
+ * The auto-attack the cast stopped goes on. Without it a creature would take its enemy for lost and go home. Failure (target
+ * dead, gone, out of reach) is ignored: the attack simply stays off.
+ */
+export function strikeOn(
+  ctx: SimContext,
+  entity: EntityId,
+  { resumeAttack, seq }: Pick<Casting, 'resumeAttack' | 'seq'>,
+): void {
+  if (resumeAttack !== null) startAutoAttack(ctx, entity, resumeAttack, { seq });
+}
+
+/**
+ * The cast of `entity` has nobody to land on any more: its target walked out of range, fell or is gone. A creature strikes on at
+ * whom it would have struck after it; a player decides alone what comes next.
+ */
+export function loseCastTarget(
+  ctx: SimContext,
+  entity: EntityId,
+  reason: Extract<CastEndReason, 'out_of_range' | 'target_lost'>,
+): void {
+  const { world } = ctx;
+  const casting = world.get(entity, Casting);
+  if (!casting) return;
+  cancelCast(ctx, entity, reason);
+  if (world.has(entity, Mob)) strikeOn(ctx, entity, casting);
 }

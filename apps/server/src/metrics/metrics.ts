@@ -142,7 +142,7 @@ export interface ServerMetrics extends GuestMetrics {
   readonly bugReports: Counter<'result'>;
   /**
    * Rows deleted by the housekeeping job; kind: bug_report | password_reset_token | player_report |
-   * telemetry_heat (P1.2) | loot_claim (M5) | quest_contract (M6.1) | guest | guest_claim (G1)
+   * telemetry_heat (P1.2) | loot_claim (M5) | quest_contract (M6.1) | session | guest | guest_claim (G1)
    */
   readonly housekeepingDeleted: Counter<'kind'>;
   /** Housekeeping runs; result: ok | error */

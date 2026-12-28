@@ -195,7 +195,7 @@ quests:
     giver: npc.shepherd_zdena
     stages:
       - objectives:
-          - { id: a, kind: kill, mobs: [mob.heath_viper], count: 8 }
+          - { id: a, kind: kill, mobs: [mob.heath_viper], count: 8, near: { x: 70, z: 405 } }
     rewards:
       xp: 950
       sp: 79

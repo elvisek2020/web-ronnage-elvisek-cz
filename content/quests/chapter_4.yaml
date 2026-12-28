@@ -10,7 +10,7 @@ quests:
     requires: { quests: [quest.drowned_bell], or_level: 12 }
     stages:
       - objectives:
-          - { id: a, kind: kill, mobs: [mob.dusk_wolf], count: 10 }
+          - { id: a, kind: kill, mobs: [mob.dusk_wolf], count: 10, near: { x: 640, z: 70 } }
     rewards:
       xp: 6300
       sp: 525

@@ -219,6 +219,8 @@
   world.showFloatingText(21, "9", "damage")
   = windows: -; target: 21
 > 200 ms pass
+  send attack {"entityId":21,"seq":2}
+  world.expectPath(2)
   = windows: -; target: 21
 > look at the bar
   bar: 1: skill.heavy_blow | 2: skill.heavy_blow | 3: skill.bolt points 0 | 4: skill.ward_rune | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off

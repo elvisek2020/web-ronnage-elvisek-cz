@@ -41,6 +41,14 @@ const STOMP = createTestSkill({
   ground: { shape: { kind: 'circle', r: 3 }, at: 'self' },
   effects: [testEffect.damage(20)],
 });
+/** R2: a cast at somebody, no mark on the ground. */
+const BELL = createTestSkill({
+  id: 'skill.bell',
+  castTimeS: 2,
+  cooldownS: 8,
+  rangeM: 8,
+  effects: [testEffect.damage(20)],
+});
 const TAUNT = createTestSkill({
   id: 'skill.shout',
   target: 'self',
@@ -54,7 +62,14 @@ const LAMPS = {
   quiets: { mob: 'mob.brute' as const, skill: STOMP.id },
 };
 
-function arena(setup: { ai?: Partial<MobTemplate['ai']>; yard?: boolean; chance?: number } = {}) {
+function arena(
+  setup: {
+    ai?: Partial<MobTemplate['ai']>;
+    yard?: boolean;
+    chance?: number;
+    skill?: typeof STOMP;
+  } = {},
+) {
   const wall = (cell: number) => Math.abs((cell + 0.5) / 2 - HOME.x);
   const map = createTestMap(
     'map.arena',
@@ -69,7 +84,7 @@ function arena(setup: { ai?: Partial<MobTemplate['ai']>; yard?: boolean; chance?
     id: 'mob.brute',
     stats: { hp: 1000, patk: 10, move_speed: 4 },
     ai: { type: 'aggressive', aggro_range: 6, leash_range: 10, ...setup.ai },
-    skills: [STOMP.id],
+    skills: [(setup.skill ?? STOMP).id],
   });
   const cls = {
     ...createTestClass({ id: 'class.t', zoneId: ZONE, baseHp: 2000 }),
@@ -89,7 +104,7 @@ function arena(setup: { ai?: Partial<MobTemplate['ai']>; yard?: boolean; chance?
       },
       classes: { [cls.id]: cls },
       mobs: { [template.id]: template },
-      skills: { [STOMP.id]: STOMP, [TAUNT.id]: TAUNT },
+      skills: { [STOMP.id]: STOMP, [BELL.id]: BELL, [TAUNT.id]: TAUNT },
       balance: {
         ...base.balance,
         marks: TEST_MARK_RULES,
@@ -251,5 +266,35 @@ describe('ai: a creature that casts (R2.1)', () => {
       expect(w.of('marks.ended').map(({ result }) => result)).toEqual(['cancelled']);
       expect(w.sim.world.require(w.mob, Health).hp).toBe(strong ? 1000 : 900);
     }
+  });
+
+  it('follows a target that walks out of the range of its cast instead of going home to heal', () => {
+    for (const strong of [false, true]) {
+      const w = arena({ skill: BELL, ai: strong ? { leash_reset: true } : {} });
+      const a = w.join('a', 2, 0);
+      w.until(w.casts);
+      applyDamage(w.ctx, w.mob, 700, a);
+      w.put(a, 12, 0);
+      runTicks(w.sim, 20);
+      expect(w.of('skills.cast_ended').map(({ reason }) => reason)).toEqual(['out_of_range']);
+      expect(autoAttackTargetOf(w.sim.world, w.mob)).toBe(a);
+      runTicks(w.sim, 6);
+      expect(w.brain()).toMatchObject({ state: 'engaged', enemy: a });
+      expect(w.sim.world.require(w.mob, Health).hp).toBe(300);
+    }
+  });
+
+  it('strikes at the taunter at once when the target of its cast falls', () => {
+    const w = arena({ skill: BELL, ai: { leash_reset: true } });
+    const [a, b] = [w.join('a', 2, 0), w.join('b', 0, 5)];
+    w.until(w.casts);
+    applyDamage(w.ctx, w.mob, 700, a);
+    useSkill(w.ctx, b, TAUNT.id);
+    applyDamage(w.ctx, a, 5000, w.mob);
+    expect(w.of('skills.cast_ended').map(({ reason }) => reason)).toEqual(['target_lost']);
+    runTicks(w.sim, 6);
+    expect(w.brain()).toMatchObject({ state: 'engaged', enemy: b });
+    expect(autoAttackTargetOf(w.sim.world, w.mob)).toBe(b);
+    expect(w.sim.world.require(w.mob, Health).hp).toBe(300);
   });
 });

@@ -76,8 +76,8 @@ ui:
     title: Tvoje postava padla
     killed_by: 'Smrtelný úder: {name}.'
     killed: Tvé zdraví kleslo na nulu.
-    hint: Vrátíš se na náměstí ve městě s plným zdravím.
-    respawn: Vrátit se do města
+    hint: Probudíš se s plným zdravím v nejbližší osadě, jejíž kámen znáš.
+    respawn: Probudit se
   progress:
     level: 'Úroveň {level}'
     xp_label: Zkušenosti
@@ -148,7 +148,7 @@ error:
   target_unreachable: K cíli se odtud nedá dojít. Zkus přijít blíž nebo z jiné strany.
   target_not_attackable: Na tohle nemůžeš zaútočit.
   target_dead: Cíl už je poražený.
-  you_are_dead: Tvoje postava je mrtvá. Nejdřív se vrať do města.
+  you_are_dead: Tvoje postava je mrtvá. Nejdřív se probuď v osadě.
   not_dead: Tvoje postava není mrtvá.
   # M4.1: e-mail verification.
   email_not_verified: Nejdřív potvrď svůj e-mail. Odkaz najdeš ve zprávě, kterou jsme ti poslali po registraci.
@@ -310,7 +310,7 @@ ui.controls:
 ui.appearance:
   title: Vzhled
   slot:
-    body: Stavba těla
+    body: Postava
     skin: Pleť
     hair: Účes
     hair_color: Barva vlasů
@@ -597,7 +597,7 @@ ui.chat:
   journal_level_up: 'Nová úroveň: {level}!'
   journal_died: 'Tvoje postava zemřela. Útočník: {killer}.'
   journal_died_unknown: Tvoje postava zemřela.
-  journal_respawned: Tvoje postava se vrátila do města.
+  journal_respawned: Tvoje postava se probudila v osadě.
   # Collapsing the chat panel to a small tab bottom-left (button in the panel header, the tab).
   collapse: Skrýt chat
   collapse_title: 'Skrýt chat ({key})'
@@ -2232,8 +2232,8 @@ ui.credits:
 
 appearance:
   body:
-    sturdy: Mohutná
-    slender: Štíhlá
+    sturdy: Muž
+    slender: Žena
   skin:
     pale: Bledá
     fair: Světlá

@@ -82,6 +82,11 @@ export const AppearanceOptionSchema = z.strictObject({
   name_key: I18nKey,
   /** Only these classes may pick the option; absent = every class. */
   classes: z.array(ClassId).min(1).optional(),
+  /**
+   * Only these body options may have it (a beard belongs to a man); absent = every body. Whoever stored it with another body is
+   * drawn without it (`resolveAppearance`), so old characters need no migration. Not for the `body` slot itself.
+   */
+  bodies: z.array(AppearanceId).min(1).optional(),
   /** Hidden on the creation screen but still valid for stored characters (never delete ids). */
   deprecated: z.boolean().default(false),
   /** `body`: base body GLB (skeleton, head, eyes, eyebrows), an `asset.*` of kind `model`. */

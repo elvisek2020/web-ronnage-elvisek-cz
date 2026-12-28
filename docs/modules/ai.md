@@ -15,7 +15,7 @@ z `combat`; vlastní pohyb ani údery nepočítá. Neřeší tabulku ohrožení,
 
 ## Závislosti
 
-- `dependsOn`: `['spatial', 'movement', 'vitals', 'combat', 'spawn', 'effects', 'progression', 'skills']` (M7
+- `dependsOn`: `['spatial', 'presence', 'movement', 'vitals', 'combat', 'spawn', 'effects', 'progression', 'skills']` (M7
   přidal `effects` a `skills`; vše jen přes `index.ts`: `Position`, `InZone`; `planMove`,
   `stopMoving`, `isMoving`, `MovePath`; `isAlive`, `healFull`, `Faction`, `Health`;
   `startAutoAttack`, `stopAutoAttack`, `autoAttackTargetOf`; `mobTemplateOf`, `Mob` a událost
@@ -34,9 +34,9 @@ flee?}`, `rank`, `stats.move_speed`, `skills`), `skills`, `balance.ai`, `balance
 
 ## Komponenty
 
-| Komponenta (`defineComponent`) | Pole                                                                                                                                                                                              | Popis                                                                                                          |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `ai.brain`                     | `state: 'idle' \| 'engaged' \| 'returning' \| 'fleeing'`, `homeX`, `homeZ`, `nextThinkMs`, `nextWanderMs`, `enemy`, `fleeUntilMs` (M7), `scared`, `provokedAtMs`, `struckAtMs`, `evading` (M4.13) | Mozek moba. Domov = bod spawnu. `nextThinkMs` je rozložené náhodně, aby moby nemyslely všechny v jednom ticku. |
+| Komponenta (`defineComponent`) | Pole                                                                                                                                                                                                               | Popis                                                                                                          |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `ai.brain`                     | `state: 'idle' \| 'engaged' \| 'returning' \| 'fleeing'`, `homeX`, `homeZ`, `nextThinkMs`, `nextWanderMs`, `enemy`, `fleeUntilMs` (M7), `scared`, `provokedAtMs`, `struckAtMs`, `evading` (M4.13), `others` (M6.4) | Mozek moba. Domov = bod spawnu. `nextThinkMs` je rozložené náhodně, aby moby nemyslely všechny v jednom ticku. |
 
 ## Příkazy
 
@@ -69,9 +69,10 @@ Rozhodnutí podle stavu:
   viz M4.13 níže) → `stopAutoAttack('leash')`, silný mob navíc `healFull`, cesta domů (`planMove`
   s `by 'ai'`, `maxPathLengthM = 2·leash_range·max_leash_factor + 10`), stav `returning`,
   `enemy = null`. Jinak když nepřítel umřel nebo zmizel ze světa a do `chase.provoked_s`
-  zasáhl moba i někdo jiný (`Brain.other`, `nextAttacker`, M6.4), pustí se do něj a **neléčí se**: smrt jednoho ze skupiny boj nezruší.
+  zasáhl moba i někdo jiný (`Brain.others`, nejvýš 5 od posledního, `nextAttackers`, M6.4), pustí se do prvního, na koho dosáhne, a **neléčí se**: smrt
+  jednoho ani dvou ze skupiny boj nezruší.
   Padlého hráče mob zapomene hned při `vitals.died`, takže na tom nic nezmění ani okamžité „Oživit“.
-  Když už neútočí a nikdo takový není → cesta domů, `returning`.
+  Když už neútočí a nikdo takový není → cesta domů, `returning` (silný mob, jehož nepřítel žije, hluchý: `evading`).
 - **`returning`**: dokud jde, nic. Stojí-li do 1 m od domova → stav `idle`, nová pauza před
   procházkou (silný mob navíc `healFull`, obyčejný je doma s tím zdravím, které má). Jinak (cesta selhala) nové naplánování cesty domů – nikdy teleport.
 - **`idle`**: agresivní mob hledá nejbližšího živého hráče (`Faction player`) ve stejné zóně do
@@ -184,11 +185,11 @@ a dodrží cooldown, `mob_use_chance` 0 = nikdy.
 ## M6.2 – uspávání mobů (ADR 0038, [M6.2 §7.2](../milestones/M6.2.md))
 
 - Nepovinné `balance.ai.dormancy {radius_m, think_interval_ms}` (obsah: 64 m, 2000 ms). Na začátku
-  každého běhu `ai.think` se z hráčských kandidátů (živí hráči) sestaví množina obsazených buněk
-  AOI (`balance.aoi.cell_size_m`, 32 m) po zónách.
+  každého běhu `ai.think` se z hráčských kandidátů (živí hráči) sestaví mřížka bdělých buněk
+  AOI (`balance.aoi.cell_size_m`, 32 m) po zónách (`players.ts`, `awakeAround`): každý hráč jednou označí buňky kolem sebe a mob se podívá jen na tu svou.
 - Mob, který má myslet a je `idle`, nepochoduje (`ai.march`), nejde (žádná cesta) a nemá cíl
-  auto-útoku, a v jehož okolí `ceil(radius_m / cell_size_m)` buněk (Čebyšev, tedy 2 buňky) žádná
-  obsazená buňka není, přeskočí rozhodnutí: nečerpá z generátoru náhody, nehledá cestu ani
+  auto-útoku, a v jehož okolí `ceil(radius_m / cell_size_m)` buněk (Čebyšev, tedy 2 buňky) žádný
+  hráč není, přeskočí rozhodnutí: nečerpá z generátoru náhody, nehledá cestu ani
   nepřítele, `nextThinkMs = now + dormancy.think_interval_ms` a dostane interní značku `ai.dormant
 {sinceMs}`. Moby v boji, při návratu, útěku a pochodu myslí vždy; časovače respawnu (spawn)
   a regenerace běží dál.
@@ -224,7 +225,8 @@ bez časovače, takže ho nezmešká ani uspaný tvor.
 
 **Silný tvor** (`resetsOnLeash(template)`: `rank === 'rare'` nebo `ai.leash_reset`) se vzdá hned za
 `leash_range`, vyléčí se naplno (tam i doma) a cestou domů ignoruje zásahy, provokace i oslabení,
-takže bosse nejde uvodit k smrti. V obsahu: vzácní tvorové, `ash_foreman`, `ancient_stoneshell`
+takže bosse nejde uvodit k smrti (`Brain.evading`; hluchý, ale až doma vyléčený je i ten, kdo se vzdal živého nepřítele, ke kterému se nedostane).
+Jde-li domů, protože nepřítel **padl** a nikdo další tu není, vyléčený ještě není: zásah, provokace nebo oslabení do `leash_range` ho vrátí do boje. V obsahu: vzácní tvorové, `ash_foreman`, `ancient_stoneshell`
 a útočníci invaze. Pochod (M5.1) se nemění. Nová elita s `rank: normal` musí `leash_reset` dostat.
 
 **Vyhnutí se slabšímu střelci** (`shouldEvade`, `startEvade`): obyčejný tvor, který je aspoň o
@@ -253,6 +255,7 @@ Sesílání zastaví auto-útok. Ve stavu `engaged` to dřív znamenalo ztracen�
 - **Jinak tvor čeká:** žádný hod, žádná cesta, žádné leknutí. Po dokončení obnoví auto-útok `skills` samo. Když první nepřítel mezitím padl, další myšlení
   jde po jiném útočníkovi, nebo domů.
 - **Provokace sesílání nepřeruší**, jen určí, koho tvor bije po něm (`attackAfterCast`). Přeruší ho jen účinek `interrupt`: tvor pak jde dál po svém nepříteli.
+- **Cíl sesílání odešel z dosahu nebo padl** (sesílání bez plochy): boj tím nekončí, `skills` hned obnoví auto-útok na toho, koho by tvor bil po něm.
 - **Leknutí počká** na myšlení po dokončení. Totéž platí pro ochromeného (`isStaggered`) a toho, kdo běží rozběhem dovednosti (`isDashing`).
 - Plochu, ze které by někdo nemohl odejít, `useSkill` odmítne (`no_way_out`) a tvor zkusí další dovednost, nebo bije dál.
 

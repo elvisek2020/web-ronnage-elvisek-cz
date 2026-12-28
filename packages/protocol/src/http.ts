@@ -436,6 +436,8 @@ export const AppearanceOptionViewSchema = z.object({
   color: z.string().optional(),
   /** Only these classes may pick it; absent = all. */
   classes: z.array(z.string()).optional(),
+  /** Only these options of the body slot (the first one) may have it; absent = all. */
+  bodies: z.array(z.string()).optional(),
 });
 export type AppearanceOptionView = z.output<typeof AppearanceOptionViewSchema>;
 

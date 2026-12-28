@@ -129,6 +129,23 @@ describe('ZoneMaintenance', () => {
     expect(host.drains).toEqual([]);
   });
 
+  it('tells who comes back from a dropped connection what the banner has to show', () => {
+    expect(zone.noticeForReturn(T - 10 * MIN)).toBeNull();
+    monitor.open(T);
+    zone.tick(T - 3 * MIN);
+    expect(zone.noticeForReturn(T - 2 * MIN)).toMatchObject({ params: { minutes: 2 } });
+    monitor.set(null);
+    zone.tick(T - 2 * MIN);
+    expect(zone.noticeForReturn(T - 2 * MIN + 30_000)).toMatchObject({ kind: 'cancelled' });
+    // Nobody is away that long, and who was here all the time need not hear it again.
+    expect(zone.noticeForReturn(T)).toBeNull();
+    // A fresh join has no banner.
+    expect(zone.noticeForJoin(T - 2 * MIN)).toBeNull();
+    monitor.open(T + 10 * MIN);
+    zone.tick(T - 2 * MIN + 1000);
+    expect(zone.noticeForReturn(T - 2 * MIN + 2000)).toMatchObject({ kind: 'scheduled' });
+  });
+
   it('closes at T: closing notice, drain, then closed', async () => {
     const window = monitor.open(T, 'fix');
     zone.tick(T - MIN);

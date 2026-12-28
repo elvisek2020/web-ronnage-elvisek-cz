@@ -3,7 +3,7 @@
  * and the choice of the next leg. Pure functions; `planMove` and `movement.route` use them.
  */
 import type { Point2, RouteGraph } from '../spatial';
-import { OpenHeap } from './pathfinding';
+import { OpenHeap } from './open-heap';
 
 export type RouteSearchResult =
   /** `nodes` = start node first, goal node last (one node when both are the same). */

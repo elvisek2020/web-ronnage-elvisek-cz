@@ -41,8 +41,8 @@ Interní soubory: `drops.ts` (`lootSeed`, `lootRollSeed`, `rollDropTable`, `loot
 `evictOverCap`, `removeLoot`), `pickup.ts` (kroky sebrání, společný claim `claimDrop {auto}`),
 `auto-pickup.ts` (M4.10: příkaz `loot.set_auto` a systém `loot.auto_pickup`), `state.ts` (ve
 `WeakMap<World, …>`: poslední známé HP mobů, dvojice hráč–drop, kterým automatické sbírání už
-ohlásilo plný batoh, a od opravy z revize `autoFailed`: dvojice, jejichž automatický claim v DB
-selhal).
+ohlásilo plný batoh, `autoFailed`: dvojice, jejichž automatický claim v DB
+selhal, a `autoConflicts`: ty z nich, u kterých byl jen zastaralý batoh).
 
 ## Komponenty
 
@@ -169,8 +169,9 @@ tiše tytéž události jako `LootApproach` (viz Odběry, „Zrušení cesty k d
 nepřebije pozdější `move_to` vlastní cestou a postavě, která si mezitím sedla, nevrátí hlasité
 `held` (oprava z revize sloučení M4.9 × M4.10). Obdobně čekají hráčské příkazy inventáře (`docs/modules/inventory.md`).
 Selže-li automatický claim v DB (`conflict`, `invalid_state`, `not_found`, `db_error`), claim se
-uvolní, dvojice (hráč, drop) se zapamatuje v `autoFailed` a automat ji už nikdy nezkusí (žádná
-bouře transakcí v tempu ticků proti nemocné DB); hráč dostane jednou `loot.pickup_failed {reason:
+uvolní, dvojice (hráč, drop) se zapamatuje v `autoFailed` a automat ji už sám nezkusí (žádná
+bouře transakcí v tempu ticků proti nemocné DB). Jediná výjimka je `conflict`: s dropem nic není, jen batoh v simulaci byl starší než
+v DB (typicky po ztracené odpovědi), proto takovou dvojici vrátí do hry `inventory.reloaded` hráče. Hráč dostane jednou `loot.pickup_failed {reason:
 'failed', auto: true}` (tichý řádek), ruční sebrání dál funguje. `already_claimed` automatického
 claimu → `claimed` s `auto`. Paměť zmizí s `loot.removed` dropu a `entity.destroyed` hráče.
 
@@ -206,7 +207,7 @@ z `Loot.claimAuto` zabraného dropu.
   mezitím odešel – DB předmět má).
 - `inventory.mutation_failed` změny s `loot` → `already_claimed`: drop pryč (`evicted`) a
   `pickup_failed {claimed}`; jinak uvolnění claimu (`claimAuto` zpět na `false`); byl-li claim automatický, dvojice
-  (hráč, drop) se zapamatuje v `autoFailed` a automatické sbírání ji už nikdy nezkusí (ruční
+  (hráč, drop) se zapamatuje v `autoFailed` a automatické sbírání ji už nezkusí, po `conflict` až do `inventory.reloaded` (ruční
   sebrání dál funguje), pak `pickup_failed {failed}` (u automatického jednou s `auto: true`).
 - M4.10: `loot.removed` → drop zmizí z paměti ohlášených plných batohů; `entity.destroyed` hráče
   → jeho záznam taky.
@@ -223,11 +224,11 @@ z `Loot.claimAuto` zabraného dropu.
 
 ## Systémy
 
-| Systém             | Fáze          | Pořadí | Co dělá                                                                                                                                                                                                                                                                                                                              |
-| ------------------ | ------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `loot.approach`    | `update`      | 20     | Hráči s `LootApproach`: drop zmizel → `pickup_failed not_found`; v dosahu → zastaví cestu a projde kroky 1–7 (chyby jako `pickup_failed`); cesta skončila mimo dosah → `pickup_failed out_of_range`.                                                                                                                                 |
-| `loot.auto_pickup` | `update`      | 21     | M4.10: automatické sbírání (viz výše), nejvýš jeden claim na hráče a tick, plný batoh jednou na drop.                                                                                                                                                                                                                                |
-| `loot.expire`      | `post_update` | 5      | Konec ochrany (`loot.unprotected`, jednou), od M4.10 `loot.expiring` (jednou, `expiry_warning_s` před zmizením, i u zabraného dropu, před případným odstraněním ve stejném ticku), zmizení nezabraných dropů po `despawn_s` (zabraný čeká na commit), úklid a zmenšení `DamageTally` vyléčených mobů, záznam HP mobů na konci ticku. |
+| Systém             | Fáze          | Pořadí | Co dělá                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------ | ------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `loot.approach`    | `update`      | 20     | Hráči s `LootApproach`: drop zmizel → `pickup_failed not_found`; v dosahu → zastaví cestu a projde kroky 1–7 (chyby jako `pickup_failed`); cesta skončila mimo dosah → `pickup_failed out_of_range`.                                                                                                                                                                         |
+| `loot.auto_pickup` | `update`      | 21     | M4.10: automatické sbírání (viz výše), nejvýš jeden claim na hráče a tick, plný batoh jednou na drop.                                                                                                                                                                                                                                                                        |
+| `loot.expire`      | `post_update` | 5      | Konec ochrany (`loot.unprotected`, jednou), od M4.10 `loot.expiring` (jednou, `expiry_warning_s` před zmizením, i u zabraného dropu, před případným odstraněním ve stejném ticku), zmizení nezabraných dropů po `despawn_s` (zabraný čeká na commit), úklid a zmenšení `DamageTally` vyléčených mobů, záznam HP mobů na konci ticku (jen u toho, komu se od minula změnilo). |
 
 ## Data a balanc
 

@@ -2,7 +2,9 @@
 # Slot order = order on the creation screen = canonical order of the wire string
 # (PlayerState.appearance "body=sturdy;skin=fair;..."). Option ids are stored per character in the
 # database: never rename or delete one, set `deprecated: true` instead.
-# Names are neutral (no gendered wording): body types are builds, not genders.
+# The two bodies are a man (`sturdy`) and a woman (`slender`) and say so since 20261228.1200: the owner read „Mohutná“ and „Štíhlá“
+# as builds and found a woman with a beard. What belongs to one of them only has `bodies`. No text ever takes the gender of a player
+# from it: whoever plays is addressed neutrally.
 # Models: asset ids from content/assets.yaml (Quaternius Universal Base Characters, hair rigged to
 # the head bone, Modular Character Outfits; one shared 65-joint skeleton).
 
@@ -49,7 +51,7 @@ options:
 
   beard:
     - { id: none, name_key: appearance.beard.none }
-    - { id: full, name_key: appearance.beard.full, parts: [asset.beard_full] }
+    - { id: full, name_key: appearance.beard.full, parts: [asset.beard_full], bodies: [sturdy] }
 
   # Cloth colour (M4.3.1): GLB outfits are re-coloured in the shader (luminance of the texture ×
   # this colour, content/visuals/characters.yaml `outfit_tint_strength`), so the values are

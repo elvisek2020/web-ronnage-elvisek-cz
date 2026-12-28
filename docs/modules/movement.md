@@ -273,20 +273,28 @@ na `movement.started` s jinou cestou než vlastní a na `stop_requested`). Cesty
   nebo buňka mimo mřížku → `unreachable` bez expanze. `expanded` = počet uzavřených uzlů.
   S `maxCost` se neotevře soused, jehož `g + h` mez přesahuje; vyprázdní-li se pak otevřený
   seznam, výsledek je `too_far` (bez ořezu `unreachable`). Cíl mimo prvních `maxNodes` expanzí →
-  `limit`. Halda je v typovaných polích, která se znovu používají. Pomocná pole (g, rodič, razítka)
+  `limit`. Halda (`open-heap.ts`) je v typovaných polích, která se znovu používají; místo po odebraném vrcholu nechá
+  prázdné pro další vložení, které skoro vždy následuje. Ceny jsou celá čísla (cenu země zaokrouhlí `ground.ts`), proto se
+  f a h řadí jako jedno číslo (`CostHeap`); hrubá trasa má délky v metrech a haldu pro libovolná čísla (`OpenHeap`).
+  Pomocná pole (g, rodič, stav buňky)
   se znovu používají s číslem generace, takže výsledek nikdy nezávisí na předchozím hledání.
   **M6.2 (okénkové A\*, M6.2 §7.1):** hledání běží jen v okně `searchWindow(grid, start, maxCost)`
   (čtverec o poloměru `ceil(maxCost / 1000) + 1` buněk kolem startu, oříznutý mřížkou; bez `maxCost`
   celá mřížka). Každá rozbalená buňka má `g + h ≤ maxCost`, tedy nejvýš `floor(maxCost / 1000)`
   kroků od startu, a její sousedé o krok dál, takže okno obsahuje vše, na co by sáhlo hledání nad
-  celou mřížkou. Pomocná pole (20 B na buňku) jsou jedna sdílená sada indexovaná lokálním indexem
+  celou mřížkou. Pomocná pole (16 B na buňku) jsou jedna sdílená sada indexovaná lokálním indexem
   `(row − r0) · w + (col − c0)` po řádcích, roste na největší okno (s limity M6.2 asi 883² buněk
-  = 15,6 MB místo 84 MB pro 2048²). Lokální index řadí buňky stejně jako globální, halda proto
+  = 12,5 MB místo 67 MB pro 2048²). Lokální index řadí buňky stejně jako globální, halda proto
   vybírá ve stejném pořadí a výsledek (buňky, důvod selhání, `expanded`) je totožný s hledáním nad
   celou mřížkou (testy porovnávají s `findPathFullGrid`). Mřížka nad `WINDOW_REQUIRED_CELLS`
   (1 000 000 buněk) bez `maxCost` vyhodí chybu (programová chyba; `planMove` mez předává vždy).
   `planMove` zaznamená velikost okna každého hledání (`drainPathWindowSamples(world)`, metrika
   serveru `ronnage_path_window_cells`); rozpočty ADR 0008/0012 se nemění.
+- **Paměť neúspěchů** (`failed-searches.ts`): nejdražší je hledání, které nic nenajde (`too_far` honby za cílem přes zeď projde
+  asi 4 000 uzlů), a útočník se na totéž ptá za pár ticků znovu. Mřížka se nemění a hledání je její čistá funkce, proto
+  `findPathOnce` drží posledních 64 neúspěchů (start, cíl, mez ceny) i s počtem uzlů a vrátí tutéž odpověď bez hledání.
+  Kredit, rozpočet zóny i `searchNodes` platí stejně, jako by se hledalo; s menším `maxNodes`, než kolik odpověď stála,
+  je to `limit`. Hledání s cenou země (`avoid`) se nepamatuje.
 - **Line of sight** (`hasLineOfSight`): projde každou buňku, které se úsečka dotkne (supercover
   DDA). Úsečka přesně přes roh buňky potřebuje průchozí obě boční buňky. Koncový bod mimo zónu
   nebo nekonečný → `false`.
@@ -299,6 +307,13 @@ na `movement.started` s jinou cestou než vlastní a na `stop_requested`). Cesty
   přesný cíl (není-li cíl z poslední kotvy vidět, zůstane před ním střed cílové buňky). Když stojí
   start na blokované buňce, krok A\* se vezme i bez viditelnosti, aby cesta vždy postupovala.
   Výsledek má aspoň 2 body a nově vytvořené objekty.
+  Dokud v obdélníku buněk mezi kotvou a středem nic nestojí, úsečky se nezkoušejí (`OpenBox`): žádná z něj nevyjde.
+- **Psané na rychlost:** smyčka hledání, halda, přímá viditelnost a vyhlazení pracují s holými indexy a čísly, bez uzávěrů
+  a bez objektu na buňku. Prostý zápis téhož stojí v `pathfinding-reference.test.ts` a tisíce náhodných mřížek (dražší
+  zem s cenou v celých jednotkách, okno u kraje, blokovaný start) musí dát tytéž buňky, body i počet uzlů. Kdo mění jedno, mění
+  obojí: na počtu uzlů stojí kredit (ADR 0008) a na pořadí sčítání poslední bit rohu cesty.
+- **Naměřeno** (Mac, 20 000 týchž hledání na skutečné mapě, před a po, [ADR 0101](../adr/0101-the-same-object-means-no-change.md)): hledání 602 → 305 ms, vyhlazení 134 → 69 ms. Paměť neúspěchů ušetří
+  v zástupu s dovednostmi 62 % všech uzlů, v obyčejném boji 17 %.
 - **Posun** (`movement.advance`): rozpočet `speed · tickMs / 1000` metrů na tick se přenáší přes
   rohy (entita ujde přesně 0,5 m po lomené čáře za tick při 5 m/s a 10 Hz). Bod blíž než zbytek
   rozpočtu + 1e-9 m se počítá za dosažený (zaokrouhlení nikdy nepřidá tick s mikroskopickým
@@ -637,7 +652,8 @@ táž), `bounds` a `extraMetres(ctx, entity)`: kolik metrů navíc stojí metr v
 (`joinAvoided`). Použije ji `tide` pro zatopené mělčiny.
 
 **Dlouhá cesta tu cenu zná celá** (`priced-route.ts`): `graphFor` dá chodci, kterému teď něco stojí víc, hrubý graf s týmiž díly a hranami, ale úseky končí na nejlevnější buňce dílu a hrana stojí tolik, kolik je v průměru drahá její zem. Bez toho by
-úseky poslušně obcházely vodu kolem bodů, které leží uprostřed ní (Brodec → Konec světa za přílivu 47 s místo 40). Díly jsou stejné, takže cesta smí přejít z jednoho grafu do druhého uprostřed. První takový klik stojí asi 25 ms, další tolik co dřív.
+úseky poslušně obcházely vodu kolem bodů, které leží uprostřed ní (Brodec → Konec světa za přílivu 47 s místo 40). Díly jsou stejné, takže cesta smí přejít z jednoho grafu do druhého uprostřed. První takový klik stojí asi 25 ms, další tolik co dřív. Dokud se voda hýbe, je nová cena
+několikrát za sekundu a s ní nový graf (`withPrice`, asi 0,3 ms v ticku toho, kdo zrovna klikne): co se v něm mění, je proto připravené předem (`Parts`).
 
 ## Rozběh (R2.1)
 

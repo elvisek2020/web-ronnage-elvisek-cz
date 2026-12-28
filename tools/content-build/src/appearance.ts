@@ -131,6 +131,14 @@ export function checkAppearance(input: AppearanceCheckInput): ContentIssue[] {
         checkAssetRef(source, [...path, 'parts', partIndex], assetId);
       });
       if (option.parts_by_body) checkBodyKeys([...path, 'parts_by_body'], option.parts_by_body);
+      if (option.bodies !== undefined && slot.kind === 'body') {
+        at([...path, 'bodies'], 'a body option has no "bodies"');
+      }
+      option.bodies?.forEach((bodyId, bodyIndex) => {
+        if (!bodyIds.has(bodyId)) {
+          at([...path, 'bodies', bodyIndex], `"${bodyId}" is not an option of the body slot`);
+        }
+      });
       option.classes?.forEach((classId, classIndex) => {
         if (!classes.has(classId)) {
           at([...path, 'classes', classIndex], `unknown class "${classId}"`);

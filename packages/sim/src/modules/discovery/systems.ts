@@ -21,11 +21,11 @@ function scan(ctx: SimContext): void {
     const { x, z } = world.require(entity, Position);
     for (const stone of zone.waystones ?? []) {
       if (stone.known_by_default) continue;
-      const found = world.require(entity, Discoveries);
-      if (found.waystones.includes(stone.id)) continue;
       const dx = stone.x - x;
       const dz = stone.z - z;
       if (Math.sqrt(dx * dx + dz * dz) > radius) continue;
+      const found = world.require(entity, Discoveries);
+      if (found.waystones.includes(stone.id)) continue;
       world.add(entity, Discoveries, {
         ...found,
         waystones: insertSorted(found.waystones, stone.id),

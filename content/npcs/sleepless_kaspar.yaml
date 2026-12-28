@@ -10,7 +10,7 @@ look:
   wear:
     - { piece: cloak, color: '#77736b' }
   appearance:
-    { body: slender, skin: pale, hair: parted, hair_color: ash, beard: full, outfit_color: slate }
+    { body: sturdy, skin: pale, hair: parted, hair_color: ash, beard: full, outfit_color: slate }
 idle: stand
 kit: none
 dialogue: dialogue.sleepless_kaspar

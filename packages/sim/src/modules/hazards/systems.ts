@@ -3,7 +3,7 @@ import { carrierOf, hazardBurn, hazardProbes, insideMark } from '@ronnage/shared
 import type { EntityId, SimContext, SystemDef } from '../../core';
 import { Immobile } from '../movement';
 import { Player, Private } from '../presence';
-import { hazardGridFor, InZone, Position } from '../spatial';
+import { hazardGridFor, type HazardGrid, InZone, Position } from '../spatial';
 import { applyDamage, Health, isAlive, isEndless, soakOf } from '../vitals';
 import {
   burningAt as burningIn,
@@ -37,6 +37,25 @@ function touched(burningAt: BurningAt, from: Position, to: Position): Fire | nul
   return hazard;
 }
 
+/**
+ * Does the way of this tick lie wholly outside the part of the map that holds its burning ground (one cell of margin)? The box around both ends
+ * holds every point `touched` would ask about. Hardly anybody is ever near such ground, and the probes of everybody else were a tenth of a tick.
+ */
+function isFarFromGround(
+  grid: HazardGrid | null,
+  from: Position | HazardTrace,
+  to: Position,
+): boolean {
+  if (!grid) return true;
+  const { bounds, cellSize } = grid;
+  return (
+    Math.max(from.x, to.x) < (bounds.c0 - 1) * cellSize ||
+    Math.min(from.x, to.x) > (bounds.c1 + 2) * cellSize ||
+    Math.max(from.z, to.z) < (bounds.r0 - 1) * cellSize ||
+    Math.min(from.z, to.z) > (bounds.r1 + 2) * cellSize
+  );
+}
+
 /** Drops a shelter that is over. */
 function isStillSheltered(ctx: SimContext, entity: EntityId): boolean {
   if (isSheltered(ctx, entity)) return true;
@@ -44,7 +63,13 @@ function isStillSheltered(ctx: SimContext, entity: EntityId): boolean {
   return false;
 }
 
-function burn(ctx: SimContext, rules: HazardRules, burningAt: BurningAt, entity: EntityId): void {
+/** `burningAt` null = nothing burns anywhere near. */
+function burn(
+  ctx: SimContext,
+  rules: HazardRules,
+  burningAt: BurningAt | null,
+  entity: EntityId,
+): void {
   const { world, bus, clock } = ctx;
   const now = clock.nowMs;
   const position = world.require(entity, Position);
@@ -53,9 +78,10 @@ function burn(ctx: SimContext, rules: HazardRules, burningAt: BurningAt, entity:
   const rooted = isAlive(world, entity) && world.has(entity, Immobile);
   const safe =
     rooted || !isAlive(world, entity) || isEndless(world, entity) || isStillSheltered(ctx, entity);
-  const fire = safe
-    ? null
-    : touched(burningAt, last ? { ...position, ...last } : position, position);
+  const fire =
+    safe || !burningAt
+      ? null
+      : touched(burningAt, last ? { ...position, ...last } : position, position);
   const contact = fire?.hazard ?? null;
   // Harmless ground is by far the most common answer: nothing is written until the character moved.
   if (last && !rooted && contact === null && last.hazard === null && last.x === position.x) {
@@ -112,17 +138,26 @@ export const burnSystem: SystemDef = {
       patches.filter(({ isNew }) => !isNew),
     );
     const crustsOfEach = crustsByCharacter(ctx.world);
+    let zone: string | null = null;
+    let grid: HazardGrid | null = null;
     for (const entity of ctx.world.query(Player, Position, InZone, Health)) {
       const { zoneId } = ctx.world.require(entity, InZone);
-      const grid = hazardGridFor(ctx.content, zoneId);
+      if (zoneId !== zone) grid = hazardGridFor(ctx.content, (zone = zoneId));
       // Whoever burned on a patch that is gone has to hear that it is over.
       if (!grid && patches.length === 0 && burningOn(ctx.world, entity) === null) {
         ctx.world.remove(entity, HazardTrace);
         continue;
       }
+      const position = ctx.world.require(entity, Position);
+      const from = ctx.world.get(entity, HazardTrace) ?? position;
+      const mine = patchesOf(entity);
+      if (mine.length === 0 && isFarFromGround(grid, from, position)) {
+        burn(ctx, rules, null, entity);
+        continue;
+      }
       // Whoever walked out just before a patch was laid did not walk through it.
       const crusts = crustsOfEach(entity);
-      const atEnd = burningIn(ctx, zoneId, patchesOf(entity), crusts);
+      const atEnd = burningIn(ctx, zoneId, mine, crusts);
       const onWay = burningIn(ctx, zoneId, olderOf(entity), crusts);
       const burningAt: BurningAt = (x, z, isEnd) => {
         const at = (isEnd ? atEnd : onWay)(x, z);

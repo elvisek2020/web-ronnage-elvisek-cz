@@ -86,6 +86,8 @@ const ALLOWED = new Set([
   `GET ${API_ROUTES.accountSettings}`,
   `PUT ${API_ROUTES.accountSettings}`,
   `POST ${API_ROUTES.guestAccount}`,
+  // He reads the names (without an e-mail); he is never among them.
+  `GET ${API_ROUTES.hallOfFame}`,
 ]);
 
 describe('a guest and the API', () => {

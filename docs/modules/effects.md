@@ -13,7 +13,7 @@ a `movement` (rychlost, znehybnění). Neukládá se: odchod i smrt účinky sma
 
 ## Závislosti
 
-- `dependsOn`: `['spatial', 'movement', 'vitals']` – `stopMoving`, `stopSteering`,
+- `dependsOn`: `['spatial', 'movement', 'presence', 'vitals']` – `stopMoving`, `stopSteering`,
   `setImmobile`, `setSpeedFactor`, `Immobile` (movement); `Health`, `isAlive`, `applyDamage`,
   `applyHeal`, `setStatModifiers`, `setRegenFactor` a událost `vitals.died` (vitals). Pořadí
   rozlišení: hned za `combat`.
@@ -48,6 +48,10 @@ a `movement` (rychlost, znehybnění). Neukládá se: odchod i smrt účinky sma
   (od kohokoli) účinek **obnoví**: nová čísla, `appliedAtMs = now`, `expiresAtMs = now +
 durationMs`, u dot/hot `nextTickMs = now + intervalMs` a `ticksLeft = ticks`; v seznamu se tím
   stane nejnovějším. Událost `effects.applied {refreshed: true}`. Žádné stohování.
+- **Rána, kterou hráč položí přes běžící ránu jiného hráče, její další tik neodloží** (`nextTickMs` = dřívější z obou): víc hráčů dá dohromady tolik
+  jako jeden, nikdy méně. Tik přijde i tak nejvýš jednou za interval. Vlastní obnovení a jed tvorů počítají interval vždy znovu.
+- **Rána (`dot`) hráče končí s ním:** když padne, zmizí ze všech, na které ji položil (`cleared`). Jinak by postavu, která se probudila v osadě,
+  držela v boji a tvora vracela k někomu, kdo je daleko. Jed tvora jeho smrt přežije.
 - **Strop** `balance.skills.max_effects_per_entity` (12): nový klíč na plném seznamu nejdřív
   odebere nejstarší účinek (`capacity`).
 - **Přepočet** (jen když se množina změnila): `composeModifiers` všech modifikátorů →

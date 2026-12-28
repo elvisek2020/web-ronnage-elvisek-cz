@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   HOUSEKEEPING_FIRST_RUN_DELAY_MS,
   RESET_TOKEN_GRACE_MS,
+  SESSION_GRACE_MS,
   startHousekeeping,
   type Housekeeping,
   type HousekeepingDeps,
@@ -540,5 +541,30 @@ describe('housekeeping daily contracts (M6.1)', () => {
     expect(() => start({ quests: { deleteContractsBefore: () => Promise.resolve(0) } })).toThrow(
       RangeError,
     );
+  });
+});
+
+describe('rows of login sessions', () => {
+  it('go a day after they expired, and a failure does not stop the rest', async () => {
+    const calls: Date[] = [];
+    let answer = () => Promise.resolve(12);
+    const { housekeeping, fakes, metrics } = start({
+      sessions: {
+        deleteStale(before) {
+          calls.push(before);
+          return answer();
+        },
+      },
+    });
+    await expect(housekeeping.runOnce()).resolves.toMatchObject({ sessionsDeleted: 12 });
+    expect(calls).toEqual([new Date(TEST_EPOCH_MS - SESSION_GRACE_MS)]);
+    expect(await counterValue(metrics, 'housekeepingDeleted', { kind: 'session' })).toBe(12);
+    answer = () => Promise.reject(new Error('down'));
+    fakes.bugResult = () => Promise.resolve(1);
+    await expect(housekeeping.runOnce()).resolves.toMatchObject({
+      sessionsDeleted: 0,
+      bugReportsDeleted: 1,
+    });
+    expect(await counterValue(metrics, 'housekeepingRuns', { result: 'error' })).toBe(1);
   });
 });

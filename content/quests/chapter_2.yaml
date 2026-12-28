@@ -27,7 +27,7 @@ quests:
     stages:
       - objectives:
           - { id: a, kind: kill, mobs: [mob.glade_boar], count: 8 }
-          - { id: b, kind: kill, mobs: [mob.russet_fox], count: 5 }
+          - { id: b, kind: kill, mobs: [mob.russet_fox], count: 5, near: { x: 415, z: 216 } }
     rewards:
       xp: 1850
       sp: 154
@@ -61,7 +61,7 @@ quests:
     stages:
       - objectives:
           - { id: a, kind: kill, mobs: [mob.heath_hornet], count: 8 }
-          - { id: b, kind: kill, mobs: [mob.heath_viper], count: 6 }
+          - { id: b, kind: kill, mobs: [mob.heath_viper], count: 6, near: { x: 70, z: 405 } }
     rewards:
       xp: 3000
       sp: 250

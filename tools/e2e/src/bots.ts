@@ -37,6 +37,8 @@ const LOAD_MINUTES = BOTS_LIMITS.minLoadMinutes;
 const SERVICE_MS = 20_000;
 /** `life.arrival_s` is at most 40 s between two bots. */
 const LIFE_MS = LIFE_BOTS * 45_000 + 30_000;
+/** The place of a person who left is kept 3 minutes: the players of the scenario before this one hold theirs that long. */
+const KEPT_MS = 3 * 60_000;
 /** A step starts, the service hears of it, a join every 0.7 s. */
 const GATHER_MS = 40_000;
 /** Dismissed at once, told every 2 s. */
@@ -128,7 +130,7 @@ export async function runBotsScenario(options: E2eOptions): Promise<void> {
     });
     await waitFor(
       `${LIFE_BOTS} bots in the game`,
-      LIFE_MS,
+      KEPT_MS + LIFE_MS,
       () => now()?.online === LIFE_BOTS || undefined,
       describe,
     );

@@ -41,7 +41,7 @@ Kdo přijde poprvé, stiskne „Hrát“, vybere povolání a je ve světě. Roz
   „Založit účet“ v takové kartě pak založí účet hostovi, ne nový prázdný, a formulář to od té chvíle říká (`AuthScreenOptions.guest` je dotaz, ne hodnota). Tlačítko, po kterém postava zmizí, je v obou otázkách červené. Špatné heslo nic nestojí, teprve úspěšné přihlášení nahradí cookie.
 - **Karta nikdy tiše nezmění majitele:** přinese-li obnovení jiný účet, relace skončí (`error.session_replaced`). Platí i pro hráče.
 - Mrtvý odkaz otevřený tam, kde nikdo přihlášený není, přidá větu, že nový pošle jen prohlížeč, ve kterém host hraje.
-- Skončí-li klíč hosta, otevře se `entry` s větou `ui.guest.lost`, ne přihlášení: nemá se čím přihlásit.
+- Skončí-li klíč hosta, otevře se `entry` s větou `ui.guest.lost`, ne přihlášení: nemá se čím přihlásit. Platí i pro klíč, který skončil během hry (`showSignIn`).
 - Kódy 4011, 4012 a 4013 končí jako vyhození správcem: lobby s důvodem, žádný návrat sám od sebe.
 
 ## Ve hře
