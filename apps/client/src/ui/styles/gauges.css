@@ -959,7 +959,7 @@ html.is-touch .screen--world {
   --chat-w: var(--chat-w-legacy);
   --chat-line: min(
     var(--chat-w),
-    max(calc(min(213px, var(--cluster-side) - 28px)), calc(100000 * var(--cluster-stacked)))
+    max(calc(var(--cluster-side) - 28px), calc(100000 * var(--cluster-stacked)))
   );
   /* Stacks as long as places of 44 px beside an open chat would not fit. */
   --slot-min: min(calc(44px / var(--ui-scale, 1)), calc((var(--hud-width) - 168px) / 14));

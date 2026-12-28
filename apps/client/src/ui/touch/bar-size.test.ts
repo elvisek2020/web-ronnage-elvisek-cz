@@ -40,11 +40,6 @@ const MENU = rulesOf('styles/hud-layout.css', 'html.is-touch .hud-menu:not(.basi
 /** The four window buttons: where they begin right of the bar, and the gap between their two columns. */
 const MENU_AT = `${/margin-left: ([^;]+);/.exec(MENU)?.[1]}`;
 const MENU_GAP = `${/ gap: var\(--menu-air\) ([^;]+);/.exec(MENU)?.[1]}`;
-/** Px of the screen: what the mark of iPadOS for the swipe home may take in the middle of the lower edge, and the number of the
- *  line of experience with its „XP ×2“ at the size 1. */
-const HOME_MARK = 320;
-const XP_NUMBER = 165;
-
 /** Pages of iPads (docs/milestones/M6.7.md §3) and the place on them before: 10 of 52 px at most, one row of four windows. */
 const PAGES = {
   '13″': [1373, 889, 52],
@@ -142,8 +137,10 @@ describe('the bar for fingers', () => {
       expect(end).toBeCloseTo(width / scale - first, 3);
     } else {
       expect(px('var(--chat-line)')).toBeGreaterThan(150.9);
-      expect(px('var(--chat-line)')).toBeLessThan(213.1);
-      expect(start).toBeGreaterThan(px('12px + var(--chat-line)') + 15.9);
+      // Up to the bar and 16 px of air, never wider than the open chat.
+      const air = start - px('12px + var(--chat-line)');
+      if (px('var(--chat-line)') < px('var(--chat-w)')) expect(air).toBeCloseTo(16, 3);
+      else expect(air).toBeGreaterThan(15.9);
       expect(first).toBeGreaterThan(start + row + 7.9);
       expect(second - first).toBeCloseTo(px('var(--menu-w) + var(--menu-air)'), 3);
       // The corner of iPadOS stays free.
@@ -153,14 +150,13 @@ describe('the bar for fingers', () => {
 
   it.each(ALL)('$name: a slim line of experience, clear of the swipes of iPadOS', (one) => {
     const { page, px } = one;
-    const { height, width, scale = 1, safe = 0 } = page;
+    const { height, scale = 1, safe = 0 } = page;
     const line = rulesOf('hud.css', 'html.is-touch .xpbar');
     const LINE = 14;
     expect(line).toContain(`height: ${LINE}px;`);
-    const number = px(`${/padding-left: ([^;]+);/.exec(line)?.[1]}`) * scale;
-    // Clear of the round corner of the glass.
-    expect(number).toBeGreaterThan(33.9);
-    if (scale <= 1) expect(number + XP_NUMBER * scale).toBeLessThan((width - HOME_MARK) / 2);
+    // Its words stand in the middle of it, as with a mouse (the owner, 28 Dec 2026).
+    expect(line).not.toMatch(/padding|text-align/);
+    expect(rulesOf('hud.css', '.xpbar')).toContain('text-align: center;');
 
     // From the edge of the page. A swipe home begins in its lowest 10 px (measured in the simulator); 20 px are the system's.
     const floor = px('var(--cluster-floor) + var(--safe-b) + var(--cluster-stacked) * 8');

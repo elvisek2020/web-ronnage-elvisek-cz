@@ -35,6 +35,12 @@ export type TrackerPlace =
   | { readonly place: 'list'; readonly height: number | null }
   | { readonly place: 'line' | 'dock' | 'foot' };
 
+/** Windows that can cover the column under the minimap. */
+export const COLUMN_WINDOWS =
+  '.rl-frame:not([hidden]), .character-window:not([hidden]), .hud__skills:not([hidden])';
+/** What stands in that column under the quests carries this attribute. */
+export const UNDER_QUESTS = 'data-under-quests';
+
 /** Height of the header. */
 export const LINE_PX = 28;
 /** Gap under the waystone panel (`.hud__right`) and free space above a window. */

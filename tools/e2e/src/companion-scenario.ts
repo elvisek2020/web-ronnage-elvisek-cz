@@ -25,8 +25,8 @@ import { COMPANION_CONTENT, COMPANION_LIMITS, freshCompanionPlayers, hasHeard } 
 import { e2ePassword, TIMEOUTS } from './config';
 import { E2eHttp, expectOk } from './http';
 import type { E2eOptions } from './m1';
-import { join, ownPosition, prepareActor, type Joined } from './m2';
-import { describeOwn, ownDead, respawnInTown, walkRoute } from './m3';
+import { join, ownPosition, prepareActor, requestMove, type Joined } from './m2';
+import { describeOwn, M3_CONTENT, nearestAlive, ownDead, respawnInTown, walkRoute } from './m3';
 import { distance, type Point } from './movement';
 import { bondOf } from './party';
 import { accept, calmDown, entryOf, handIn, talk } from './quest-scenario';
@@ -79,6 +79,15 @@ const besideA = (a: Joined, what: string, ms: number = COMPANION_LIMITS.comes) =
     },
     () => `${describeOwn(a)}, ${describe(a.zone)()}`,
   );
+/** A wolf notices somebody five metres away: whoever only stands on the meadow may wait for a stroll of one for long. */
+async function meetWolf(a: Joined): Promise<void> {
+  const until = Date.now() + COMPANION_LIMITS.beaten;
+  while (Date.now() < until && !a.zone.mobs().some(({ targetId }) => targetId === a.self)) {
+    const wolf = nearestAlive(a, M3_CONTENT.wolf);
+    if (wolf) await requestMove(a, { x: wolf.x, z: wolf.z });
+    await sleep(1_000);
+  }
+}
 /** Whistles and waits until he goes along and stands there. */
 async function whistleFromAfar(a: Joined): Promise<void> {
   await order(a.zone, 'whistle');
@@ -197,6 +206,7 @@ export async function runCompanion(options: E2eOptions): Promise<void> {
     await whistleFromAfar(a);
     check(!hasHeard(b.zone.companion), `B, who stood there, heard of him: ${describe(b.zone)()}`);
     await walkRoute(a, wolves);
+    await meetWolf(a);
     const { target } = await waitFor(
       'A: a pebble',
       COMPANION_LIMITS.beaten,

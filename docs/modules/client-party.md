@@ -47,7 +47,7 @@ Kdo je vzhůru sám, vidí navíc jediný čtverec: vchod do okna.
 
 ## Rámečky
 
-236 × 52 px, jeden na každého, první v levém sloupci (`placeFriendFrame`, `ui/friends/friend-column.{ts,css}`; pod nimi stojí Toník, když žádný člen není ve hře, [client-companions.md](client-companions.md)). Barva levého okraje a jména je barva člena všude: na mapách, na kompasu i na jmenovce ve světě.
+236 × 52 px, jeden na každého, první v levém sloupci (`placeFriendFrame`, `ui/friends/friend-column.{ts,css}`; na nízké stránce pod nimi stojí Toník, když žádný člen není ve hře, jinde je vpravo pod úkoly, [client-companions.md](client-companions.md)). Barva levého okraje a jména je barva člena všude: na mapách, na kompasu i na jmenovce ve světě.
 
 - Povolání, jméno, úroveň („20 → 4“ ve srovnaném kroku), zdraví, mana, **jedno znamení** na znaku povolání. `away`, `lost` (s vteřinami) a `fell` mají slova místo pruhů.
 - **V dohledu platí stav zóny** (zdraví, pád, sezení), jinak `party_state`. Mimo dohled přibude šipka podle kamery a metry.
@@ -93,5 +93,5 @@ Host zve, je zván, volá i chodí jako každý. Nemá jen „Šeptat“. O tom,
 
 ## Testy a kontrola pohledem
 
-`party/*.test.ts`, `input/party-key.test.ts`, `ui/nav/friend-marks.test.ts`; záznamy klienta `client-companion-party.txt` (s Toníkem v jednom sloupci), `client-party.txt` (rámečky, krok, setkání, restart), `client-party-window.txt` (okno, karta), `client-party-touch.txt` (podržení, nabídka hráče).
+`party/*.test.ts`, `input/party-key.test.ts`, `ui/nav/friend-marks.test.ts`; záznamy klienta `client-companion-party.txt` (s Toníkem), `client-party.txt` (rámečky, krok, setkání, restart), `client-party-window.txt` (okno, karta), `client-party-touch.txt` (podržení, nabídka hráče).
 Obrázky: scény `party…` v `tools/touch-check` nad obsahem, kde je svazek vzhůru ([touch-tools.md](../touch-tools.md)).

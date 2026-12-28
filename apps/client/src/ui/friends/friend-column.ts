@@ -1,6 +1,6 @@
 /**
- * D1 and D2 (docs/milestones/D2.md §4.7): the frames of whoever goes along stand under each other in the left column of the HUD: the friends of a bond, the companion
- * after them. Two features fill it and neither knows the other, so whoever comes first makes the one column. Where it stands, how high a frame is and what the page
+ * D1 and D2 (docs/milestones/D2.md §4.7): the frames of whoever goes along stand under each other in the left column of the HUD: the friends of a bond, and on a low
+ * page the companion after them (elsewhere he stands under the tracked quests, `ui/companion/companion-place.ts`). Two features fill it and neither knows the other, so whoever comes first makes the one column. Where it stands, how high a frame is and what the page
  * gives up for it says its CSS alone.
  */
 import { el } from '../dom';

@@ -12,7 +12,10 @@
   hud party entry: together
   = windows: -; target: -
 > look at his goodbye stands beside his frame
-  reads: Miki 20 ui.party.metres(73) ui.party.carried npc.friend.name ui.companion.mood.home companion_line.friend.company
+  reads: Miki 20 ui.party.metres(73) ui.party.carried
+  = windows: -; target: -
+> look at and his place
+  reads: npc.friend.name ui.companion.mood.home companion_line.friend.company
   = windows: -; target: -
 > 5500 ms pass (it is read)
   http PUT /api/settings tracking
@@ -21,6 +24,9 @@
   = windows: -; target: -
 > look at only the friend
   reads: Miki 20 ui.party.metres(73) ui.party.carried
+  = windows: -; target: -
+> look at and his place
+  reads: -
   = windows: -; target: -
 > key Escape (no menu of his takes the key)
   audio.ui("menu_open")
@@ -40,7 +46,10 @@
 > 300 ms pass
   = windows: -; target: -
 > look at the place that waits, and him
-  reads: Miki 20 ui.party.sign.away npc.friend.name ui.companion.mood.home
+  reads: Miki 20 ui.party.sign.away
+  = windows: -; target: -
+> look at and his place
+  reads: npc.friend.name ui.companion.mood.home
   = windows: -; target: -
 > button [data-testid="companion-frame"]
   audio.ui("click")
@@ -60,6 +69,9 @@
 > look at only the friend
   reads: Miki 20 ui.party.metres(73) ui.party.carried
   = windows: -; target: -
+> look at and his place
+  reads: -
+  = windows: -; target: -
 > server party_state {"own":null,"members":[]}
   hud companion: ui.companion.mood.home
   hud party: -
@@ -69,5 +81,8 @@
 > 300 ms pass
   = windows: -; target: -
 > look at only him
+  reads: -
+  = windows: -; target: -
+> look at and his place
   reads: npc.friend.name ui.companion.mood.home
   = windows: -; target: -

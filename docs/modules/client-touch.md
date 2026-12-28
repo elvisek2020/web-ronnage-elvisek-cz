@@ -325,7 +325,7 @@ klávesy pod obchodem (ukážou se, až když hráč nějakou stiskne) a e-maily
 | `--page-switch`                   | přepínač stránek lišty: 46 až 52 px (nejméně `--tap`) a 4 px mezery                                        |
 | `--menu-w`, `--menu-btn`          | šířka 46 až 64 px (kolik se vejde) a výška tlačítka okna; dvě nad sebou jsou vysoká jako lišta             |
 | `--cluster-top`                   | horní hrana řady životů nad okrajem tabletu: od ní se počítá vše, co stojí nad lištou                      |
-| `--chat-line`                     | složený řádek chatu 151 až 213 px, i šířka „Monitoru výkonu“; na výšku celá šířka chatu                    |
+| `--chat-line`                     | složený řádek chatu: od 151 px až k liště (16 px vzduchu), nejvýš jako otevřený chat; i „Monitor výkonu“   |
 | `--chat-lift`, `--fold-w`         | o kolik stojí otevřený chat výš a jak široké je pod ním tlačítko, které ho složí                           |
 | `--left-floor`, `--cluster-lift`  | chat `--tap` + 26 px nad krajem, pod ním řada levého palce; na výšku obojí nad lištou                      |
 | `--chat-w-legacy`, `--chat-h-max` | chat 360 × 480, na malé stránce 320 × 210, na výšku 328 × 300                                              |
@@ -362,7 +362,7 @@ proto se ve světě neukazuje ani verze.
 #### Spodní kraj
 
 Proužek zkušeností má u prstů stejných 14 px jako na počítači a leží až u kraje stránky, **o okraj tabletu (20 px) už neroste**: ťukat se tam nemá, ale barevný proužek tam ležet smí.
-Číslo nestojí uprostřed, kde iPadOS kreslí svou čárku pro návrat na plochu, ale vlevo, pod levým koncem lišty (nad složenou lištou 34 px od kraje, aby ho neořízl kulatý roh displeje).
+Text v něm stojí uprostřed jako na počítači (rozhodnutí majitele 28. 12. 2026; do té doby stál pod levým koncem lišty kvůli čárce iPadOS pro návrat na plochu, která po chvíli sama zmizí).
 
 **Jak nízko smí stát lišta** (změřeno v simulátoru, `iPad Pro 13″`): systém stránce vezme jen prst, který dosedne do 10 px od kraje **a** táhne nahoru (`pointercancel` u 4 a 8 px, od 12 px už
 ne). Ťuknutí i ťuknutí, které o 6 px ujede, dostane stránka odkudkoli. Lišta je přesto 26 px nad krajem a její pozice začínají 34 px nad ním: mimo celý okraj, který Apple

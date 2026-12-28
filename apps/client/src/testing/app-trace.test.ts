@@ -7984,10 +7984,13 @@ describe('client trace (M4.20)', () => {
     await play.leftovers();
   });
 
-  /** D1 beside D2: one column of frames. With a friend in the game he sits at home and has none; whoever has only left the game is no company. */
+  /** D1 beside D2: the friends on the left, he under the tracked quests. With a friend in the game he sits at home and has none; whoever has only left the game is no company. */
   file('companion-party', async (trace) => {
     const own = (more: object) => ({ own: { id: TEST_COMPANION, mood: 'home' as const, ...more } });
-    const column = (title: string) => play.look(title, '.hud__friends');
+    const column = async (title: string) => {
+      await play.look(title, '.hud__friends');
+      await play.look('and his place', '.companion-frame');
+    };
     const { at: _at, hpPct: _hp, mpPct: _mp, ...gone } = MIKI;
     const play = await world(trace, 'a friend joins while he goes along', {
       ...{ companion: true, party: true },

@@ -8,7 +8,10 @@ Server je autoritativní (Colyseus 0.18, Node 26). Herní logika žije v čisté
 `packages/sim` a obsah (moby, předměty, skilly, dropy) v YAML souborech validovaných schématem.
 Klient je Vite + three s HTML overlay UI.
 
-**Stav:** aktuální vydání je **20261228.1800** (28. 12. 2026, protokol v11, obsah formátu 13, nastavení klienta 8, migrace `0025_p6_ranks` a `0026_kotvin_known`). Přináší
+**Stav:** aktuální vydání je **20261228.1900** (28. 12. 2026, protokol v11, obsah formátu 13, nastavení klienta 8, bez migrace): Toníkův rámeček pod sledovanými úkoly, širší sbalený chat na tabletu a popisek
+zkušeností uprostřed.
+
+Vydání **20261228.1800** (28. 12. 2026, migrace `0025_p6_ranks` a `0026_kotvin_known`) přineslo
 **družinu** pro dva až tři hráče ([D1](docs/milestones/D1.md), [ADR 0099](docs/adr/0099-a-bond-without-a-leader.md)) a **Toníka**, společníka pro toho, kdo hraje sám ([D2](docs/milestones/D2.md),
 [ADR 0100](docs/adr/0100-a-companion-is-nobodys-enemy.md)). Uvnitř spí **hodnosti IV až VI** odpovědí ([P6](docs/milestones/P6.md)).
 
@@ -1548,6 +1551,12 @@ nic navíc.
 - Při výpadku databáze smí údržba i vypnutí čekat na poslední uložení celých `MAINTENANCE_DRAIN_TIMEOUT_S` (20 s).
 - Zkouška po vydání: sledovaný úkol „Kdo nespí“ vede ke Kašparovi, obrazovka smrti neslibuje náměstí, `ronnage_tick_duration_ms` v Grafaně klesne.
 - **Návrat na 20261228.0800** nic nepotřebuje.
+
+**Před nasazením 20261228.1900** (tři úpravy obrazovky; protokol v11, obsah formátu 13, nastavení klienta 8, bez migrace, žádná nová proměnná):
+
+- Přibyly texty Novinek, takže je jiný otisk obsahu: server, klient i boti jen z jednoho commitu (`RONNAGE_TAG`, `check-images.sh`). Soubory `docker-compose*.yml`, `.env` ani skripty v `ops/` se nemění.
+- Zkouška po vydání: na iPadu stojí Toník vpravo pod Úkoly, sbalený chat sahá k liště a popisek zkušeností je uprostřed.
+- **Návrat na 20261228.1800** nic nepotřebuje.
 
 **Před nasazením 20261228.1800** (družina a Toník; hodnosti IV až VI odpovědi spí; protokol v11, obsah formátu 13, nastavení klienta 8, migrace **`0025_p6_ranks`** a **`0026_kotvin_known`**, žádná nová proměnná):
 

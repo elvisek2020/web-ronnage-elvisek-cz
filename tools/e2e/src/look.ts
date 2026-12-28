@@ -57,7 +57,7 @@ export function freshLookPlayer(
 
 /**
  * A complete, explicit appearance for `classId` from the meta catalog: per slot an offered option
- * (no class limit or allowed for the class) that differs from the class default when possible –
+ * (no class limit or allowed for the class, and one that goes with the chosen body) that differs from the class default when possible –
  * the first such option (`pick: 'first'`) or the last (`'last'`), so two players differ.
  */
 export function pickAppearance(
@@ -69,7 +69,9 @@ export function pickAppearance(
   const selection: Record<string, string> = {};
   for (const slot of meta.appearance.slots) {
     const offered = slot.options.filter(
-      (option) => option.classes === undefined || option.classes.includes(classId),
+      ({ classes, bodies }) =>
+        (classes === undefined || classes.includes(classId)) &&
+        (bodies === undefined || bodies.includes(selection.body ?? '')),
     );
     const others = offered.filter((option) => option.id !== defaults[slot.id]);
     const chosen =

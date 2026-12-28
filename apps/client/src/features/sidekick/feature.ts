@@ -30,12 +30,12 @@ import { bakedNpcGuide } from '../../npc/npc-guide';
 import { followCompanion } from '../../npc/presence';
 import { CompanionLayer } from '../../render/companion/companion-layer';
 import { createCompanionFrame } from '../../ui/companion/companion-frame';
+import { placeCompanion, type CompanionPlace } from '../../ui/companion/companion-place';
 import {
   createCompanionMenu,
   wishesOf,
   type CompanionWish,
 } from '../../ui/companion/companion-menu';
-import { COMPANION_ORDER, placeFriendFrame } from '../../ui/friends/friend-column';
 import { zoneGuideOf } from '../../world-guide';
 import { PACE } from '../calm/public';
 import { FIGHTS } from '../fights/public';
@@ -215,7 +215,7 @@ export const sidekickFeature = defineClientFeature({
     });
     const menu = createCompanionMenu({ t, name, run, closed: () => frame.setMenu(false) });
     frame.element.append(menu.element);
-    let takeOut: (() => void) | null = null;
+    let under: CompanionPlace | null = null;
     /** His frame has been on this page. */
     let isKnown = false;
     /** With a friend of the bond here he sits at home and cannot be called: his frame gives its place to theirs. */
@@ -231,15 +231,15 @@ export const sidekickFeature = defineClientFeature({
         menu.close();
         frame.say(null);
         besideMs = 0;
-        takeOut?.();
-        takeOut = null;
+        under?.remove();
+        under = null;
         return;
       }
-      if (!takeOut) {
+      if (!under) {
         // He is what the quest was for, and the frame appears behind the window of the talk.
         if (!isKnown) frame.setNew(nowMs - selfMs > OPENS_MS);
         isKnown = true;
-        takeOut = placeFriendFrame(hud.element, frame.element, COMPANION_ORDER);
+        under = placeCompanion(hud.element, frame.element);
       }
       if (him.keepsake !== undefined) layer?.setKeepsake(friend.isDone(him.keepsake));
       const { mood, refusal } = own;
@@ -251,6 +251,9 @@ export const sidekickFeature = defineClientFeature({
             : `ui.companion.mood.${mood}`,
         pebble: store.hasPebble(nowMs),
       });
+      const covered = under.look();
+      frame.setCovered(covered);
+      if (covered) menu.close();
       menu.update(wishesOf(mood, !wanted()));
     };
 
@@ -390,7 +393,7 @@ export const sidekickFeature = defineClientFeature({
         setHasCompanion(false);
         stopPresence();
         menu.destroy();
-        takeOut?.();
+        under?.remove();
         if (layer) world?.removeLayer(layer);
       },
     };

@@ -16,7 +16,7 @@ Dokud v obsahu spí (`bakedCompanionGuide()` je `null`) nebo postava nemá hotov
 | `companions/surroundings.ts`, `companions/warning.ts` | oblasti a tvorové kolem; kdy zavolat „Uhni!“                                                       |
 | `render/companion/`                                   | vrstva 3D světa: postava, jmenovka se slovy, brašna s koníkem                                      |
 | `render/fx/pebble.ts`                                 | let kamínku (podoby `pebble_fly` a `pebble_hit`, `pebble` v `content/visuals/effects.yaml`)        |
-| `ui/companion/`, `ui/friends/friend-column.{ts,css}`  | rámeček, nabídka, slova vedle rámečku; společný sloupec s družinou                                 |
+| `ui/companion/`, `ui/friends/friend-column.{ts,css}`  | rámeček a jeho místo, nabídka, slova vedle rámečku; levý sloupec s družinou na nízké stránce       |
 | `features/passing/public.ts`                          | `createHush` (kdy nikdo nežertuje) a `SMALL_TALK` (čí slova právě stojí), společné s hláškami lidí |
 | `content/companions/tonik.yaml`, `cs.tonik.yaml`      | 185 hlášek a jejich podmínky, texty rozhraní                                                       |
 
@@ -33,7 +33,12 @@ Dokud v obsahu spí (`bakedCompanionGuide()` je `null`) nebo postava nemá hotov
 
 ## Rámeček
 
-236 × 52 px jako rámeček přítele z družiny, v levém sloupci nahoře (`.hud__left > .hud__friends`), takže karta prvních kroků, chat i páčka ustoupí samy.
+236 × 52 px jako rámeček přítele z družiny, **vpravo pod sledovanými úkoly** (`.hud__right`, `ui/companion/companion-place.ts`; tak si to přál majitel 28. 12. 2026). Seznam úkolů se kvůli němu zkrátí sám, vedle okna Postava
+a knihy dovedností je rámeček široký jako minimapa (184 px). Nabídka i slova se od něj otevírají doleva a nabídka roste nahoru, pod ním jsou tlačítka pravého palce.
+
+- **Nemá kam uhnout:** když jeho místo zakryje okno nebo je na něj sloupec u cestovního kamene moc krátký, stojí tam neviditelný (`is-covered`) a nabídka se zavře.
+- **Na nízké stránce** (sloupec pod 190 px: Safari s kartami na iPadu mini a 11″) by pod ním nezbyl ani jeden úkol, proto tam stojí jako dřív v levém sloupci pod družinou (`placeFriendFrame`). Panel cestovního kamene sloupec
+  na chvíli prodlouží, to ale stranu nemění.
 
 | Kde                                     | Co udělá                                                               |
 | --------------------------------------- | ---------------------------------------------------------------------- |
@@ -45,10 +50,10 @@ Dokud v obsahu spí (`bakedCompanionGuide()` je `null`) nebo postava nemá hotov
 - Druhý řádek říká náladu, u odmítnuté země její důvod (`ui.companion.stays.<refuses[].id>`, hlídá `content:check`): i kdo ho umlčel, ví, proč stojí opodál.
 - Kamínek na jeho znaku: světlý = má ho, prázdný obrys = hledá další.
 - **Slova vedle rámečku** (`.companion-said`) nahrazují bublinu, když ho nikdo nevidí: ještě nedorazil, je za HUD nebo mimo obraz. Přejdou tam i uprostřed věty (`isUnread`), když se s nimi jeho jmenovka mezi ostatní nevešla.
-- iPad mini: s rámečkem je stavový panel jeden řádek (jméno a úroveň). Nad kartou prvních kroků má páčka 167 px, na 11″ 175 px, na 13″ plných 306 px. Dva kamarádi mimo hru, Toník pod nimi a k tomu karta prvních kroků jí nechají jen 96 px na mini a 141 na 11″, bez karty 194 na mini.
+- iPad mini (rámeček vlevo): je s ním stavový panel jeden řádek (jméno a úroveň). Nad kartou prvních kroků má páčka 167 px, na 11″ 175 px, na 13″ plných 306 px. Dva kamarádi mimo hru, Toník pod nimi a k tomu karta prvních kroků jí nechají jen 96 px na mini a 141 na 11″, bez karty 194 na mini.
 - **Poprvé svítí** (`is-new`): kdo ho právě získal úkolem, vidí rámeček zlatě pulzovat, dokud nezapíská. Při vstupu do hry ne.
-- **S kamarádem z družiny ve hře** (`PARTY.hasCompany`) jeho rámeček ze sloupce zmizí: sedí doma a volat ho nejde. Nabídka se zavře hned, rámeček, až dozní jeho rozloučení (`show_s`). Kdo ze hry jen odešel, má rámeček dál, a Toníkův stojí pod ním; vrátí se bez záře nováčka.
-- Sloupec, velikost rámečku a co kvůli nim ustoupí na nízké stránce, drží pro oba jen `ui/friends/friend-column.css` (`--fold-under`: s družinou pod 780 px, s Toníkem samotným pod 660 px).
+- **S kamarádem z družiny ve hře** (`PARTY.hasCompany`) jeho rámeček zmizí: sedí doma a volat ho nejde. Nabídka se zavře hned, rámeček, až dozní jeho rozloučení (`show_s`). Kdo ze hry jen odešel, má rámeček dál, a Toníkův také; vrátí se bez záře nováčka.
+- Levý sloupec, velikost rámečku a co kvůli nim ustoupí na nízké stránce, drží pro oba jen `ui/friends/friend-column.css` (`--fold-under`: s družinou pod 780 px, s Toníkem samotným pod 660 px).
 
 ## Co říká a kdy
 

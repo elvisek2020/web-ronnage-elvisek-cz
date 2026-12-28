@@ -8,6 +8,11 @@ ui.news:
   close: Zavřít
   version: verze {version}
 news:
+  v20261228_1900:
+    title: Toník pod úkoly
+    l1: Rámeček, kterým zavoláš Toníka, stojí nově vpravo pod sledovanými úkoly. Na nízké obrazovce malého tabletu zůstává vlevo.
+    l2: Sbalený chat na tabletu je široký až k liště dovedností, takže se do něj vejde víc textu.
+    l3: Popisek zkušeností na spodním proužku stojí i na tabletu uprostřed.
   v20261228_1800:
     title: Družina a Toník
     l1: Ve dvou nebo ve třech se jde líp, i jako host. Družinu otevřeš tlačítkem vedle zvuku a zveš ťuknutím na jméno, nic se nepíše.

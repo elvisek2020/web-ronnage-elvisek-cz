@@ -50,6 +50,7 @@ const meta: Pick<MetaResponse, 'appearance' | 'classes'> = {
           { id: 'short', nameKey: 'h.s' },
           { id: 'long', nameKey: 'h.l' },
           { id: 'crest', nameKey: 'h.c', classes: ['class.warden'] },
+          { id: 'buns', nameKey: 'h.b', classes: ['class.rune_mage'], bodies: ['slender'] },
         ],
       },
     ],

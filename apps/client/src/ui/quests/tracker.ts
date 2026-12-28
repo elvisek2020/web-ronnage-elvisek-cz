@@ -18,11 +18,13 @@ import { bindShort, h, keyCap, lineIcon, questMark, setKids, setText, setVars } 
 import { goalRow, type GoalRow } from './parts';
 import type { SelfPose } from './quest-map';
 import {
+  COLUMN_WINDOWS,
   keptScroll,
   LINE_PX,
   listWidth,
   NARROW_PX,
   trackerPlace,
+  UNDER_QUESTS,
   wholeRows,
   type Box,
   type TrackerPlace,
@@ -379,14 +381,19 @@ export function createQuestTracker(options: QuestTrackerOptions): QuestTracker {
       list: { width, height: list.hidden ? LINE_PX : least },
       lineWidth: NARROW_PX,
       dock: bar && { ...bar, top: bar.top - LINE_PX, bottom: bar.top },
-      windows: shown(WINDOWS),
+      windows: shown(COLUMN_WINDOWS),
     });
     const wide = stone && !beside ? stone.right - stone.left : NARROW_PX;
     const height = next.place === 'list' ? next.height : null;
     const to = next.place;
     const foot = to === 'foot' ? host.querySelector('.hud__meta') : null;
     const parent = to === 'dock' && chat ? chat.parent : (foot ?? home);
-    const before = to === 'dock' && chat ? chat.before : null;
+    const before =
+      to === 'dock' && chat
+        ? chat.before
+        : parent === home
+          ? home.querySelector(`:scope > [${UNDER_QUESTS}]`)
+          : null;
     const key = [to, height, Math.round(to === 'list' ? width : wide)].join();
     if (key === shape && element.parentElement === parent && element.nextSibling === before) return;
     shape = key;
@@ -422,9 +429,7 @@ export function createQuestTracker(options: QuestTrackerOptions): QuestTracker {
 
 /** Lower padding of the list (quest-hud.css). */
 const LIST_PADDING = 6;
-/** Windows that can cover the column under the minimap, and those that leave it the width of the minimap. */
-const WINDOWS =
-  '.rl-frame:not([hidden]), .character-window:not([hidden]), .hud__skills:not([hidden])';
+/** Windows that leave the column under the minimap its width. */
 const NARROWING = '.character-window:not([hidden]), .hud__skills:not([hidden])';
 
 /** Above the input of the chat, or above the tab of a folded one. */

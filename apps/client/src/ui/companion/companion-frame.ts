@@ -1,5 +1,5 @@
 /**
- * D2 (docs/modules/client-companions.md): the frame of the companion in the left column, of the size of a friend's: his sign, his name, and in one line what he
+ * D2 (docs/modules/client-companions.md): the frame of the companion under the tracked quests (`companion-place.ts`), of the size of a friend's: his sign, his name, and in one line what he
  * does. A tap whistles while he is not here; „⋯“, a finger that rests and the right button open what can be asked of him (`companion-menu.ts`). What he says while
  * nobody can see him stands beside the frame. Thin DOM: only a change is written.
  */
@@ -37,6 +37,8 @@ export interface CompanionFrame {
   setMenu(open: boolean): void;
   /** It lights up for a while: nobody has seen it before. */
   setNew(on: boolean): void;
+  /** Something lies over its place: it stands there unseen. */
+  setCovered(on: boolean): void;
 }
 
 /** A tap calls him: he is somewhere else and would come. */
@@ -102,5 +104,6 @@ export function createCompanionFrame(options: CompanionFrameOptions): CompanionF
     },
     setMenu: (open) => setAttr(menu, 'aria-expanded', String(open)),
     setNew: (on) => void element.classList.toggle('is-new', on),
+    setCovered: (on) => void element.classList.toggle('is-covered', on),
   };
 }
