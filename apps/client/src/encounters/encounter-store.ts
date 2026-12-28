@@ -4,6 +4,8 @@
  */
 import type {
   EncounterFightersMessage,
+  EncounterNews,
+  EncounterNoise,
   EncounterResult,
   EncounterStateMessage,
 } from '@ronnage/protocol';
@@ -22,7 +24,65 @@ export interface OwnEncounter {
   /** Local time at which it begins to strike. */
   readonly fightsAtMs: number;
   readonly hurried: boolean;
+  /** HN, PV1: what only a fight with such rules has; every message says all of it anew. */
+  readonly rules: TrialNow;
 }
+
+/** HN: one thing on a rope. All times are local (`performance.now()`). */
+export interface DropNow {
+  /** From then on its rope can be pulled. */
+  readonly readyAtMs: number;
+  /** It falls and is down then, null = it does not fall. */
+  readonly downAtMs: number | null;
+}
+
+/** PV1: the silence that goes on. */
+export interface HushNow {
+  readonly listensAtMs: number;
+  readonly endsAtMs: number;
+  /** What was loud already, null = nothing so far. */
+  readonly loud: EncounterNoise | null;
+}
+
+/** HN, PV1 (docs/milestones/HN-PV1.md §4): null or empty = this fight has no such thing. */
+export interface TrialNow {
+  readonly draughtsLeft: number | null;
+  /** Every blow counts until then; in the past = the skin is shut. */
+  readonly openUntilMs: number | null;
+  readonly hush: HushNow | null;
+  readonly drops: readonly DropNow[];
+  /** No rope can be held until then. */
+  readonly slippedUntilMs: number;
+}
+
+/** A fight like all those before HN and PV1. */
+export const NO_RULES: TrialNow = {
+  draughtsLeft: null,
+  openUntilMs: null,
+  hush: null,
+  drops: [],
+  slippedUntilMs: 0,
+};
+
+const rulesOf = (message: EncounterStateMessage, nowMs: number): TrialNow => {
+  const { draughtsLeft, drops, hush, openMs, slippedMs } = message;
+  return {
+    draughtsLeft: draughtsLeft ?? null,
+    openUntilMs: openMs === undefined ? null : nowMs + openMs,
+    hush: hush
+      ? {
+          listensAtMs: nowMs + hush.fadeMs,
+          endsAtMs: nowMs + hush.endMs,
+          loud: hush.loud ?? null,
+        }
+      : null,
+    drops: (drops ?? []).map(({ fallMs, readyMs }) => ({
+      readyAtMs: nowMs + readyMs,
+      downAtMs: fallMs === undefined ? null : nowMs + fallMs,
+    })),
+    slippedUntilMs: nowMs + (slippedMs ?? 0),
+  };
+};
 
 /** What the server tells this soon after `self` was so before the character came (ms). */
 export const OLD_NEWS_MS = 2_500;
@@ -38,6 +98,8 @@ export interface EncountersView {
   others(): readonly number[];
   /** `told` = the same once more (after `self`). With an end `own` is null already, `fight` is the last of it. */
   readonly changed: Signal<[change: EncounterChange, fight: OwnEncounter]>['on'];
+  /** HN, PV1: something of its rules has just happened. Behind `changed`, never for what was so before the character came. */
+  readonly happened: Signal<[news: EncounterNews, fight: OwnEncounter]>['on'];
 }
 
 export class EncounterStore implements EncountersView {
@@ -47,6 +109,8 @@ export class EncounterStore implements EncountersView {
   private clearedAtMs = Number.NEGATIVE_INFINITY;
   private readonly change = new Signal<[change: EncounterChange, fight: OwnEncounter]>();
   readonly changed = this.change.on;
+  private readonly news = new Signal<[news: EncounterNews, fight: OwnEncounter]>();
+  readonly happened = this.news.on;
 
   own(): OwnEncounter | null {
     return this.fight;
@@ -68,6 +132,7 @@ export class EncounterStore implements EncountersView {
       endsAtMs: nowMs + remainingMs,
       fightsAtMs: nowMs + preludeMs,
       hurried: message.hurried === true,
+      rules: rulesOf(message, nowMs),
     };
     this.fight = result === undefined ? fight : null;
     if (result !== undefined) this.change.emit(result, fight);
@@ -76,6 +141,7 @@ export class EncounterStore implements EncountersView {
     else if (before.phase !== phase) this.change.emit('phase', fight);
     else if (before.hurried !== fight.hurried) this.change.emit('hurried', fight);
     else this.change.emit('told', fight);
+    if (message.news !== undefined) this.news.emit(message.news, fight);
   }
 
   fighters({ entities }: EncounterFightersMessage): void {

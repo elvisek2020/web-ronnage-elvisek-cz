@@ -406,6 +406,13 @@ reason?}`, `combat_rejected {action, reason, i18nKey}` (`invalid`, `not_found`, 
   spojení do něj nikdo neudeří a útok i sesílání postavy skončí. Než tvor vstane (`prelude_s`), odpovídá útok i dovednost klíčem `error.target_not_risen`. `damage.hp_share` a `ground.at: near` smí jen dovednost souboje. Jestli je to dobrý souboj, říká `guardian.test.ts`: měň obsah, ne pásma.
   C→S `encounter_start {id}` (1/s), S→C `encounter_state`, `encounter_rejected`, `encounter_fighters` (kdo další na dohled bojuje, nikdy s čím). V klientovi má pruh souboje místo událostí
   (`EVENT_BANNER_PLACE`) a bezpečné místo je vidět na každé kvalitě. `defeat: fade` = poklekne a zhasne, žádný text neříká, že umřel.
+- **Kůže, ticho, provazy** (HN a PV1, ADR 0103, `docs/milestones/HN-PV1.md`, obě zkoušky spí): nepovinná slovesa souboje `skin`, `drops`, `special.hush`, `special.from` (plochy ze zdí bez sesílání), `draughts`, `level: caller` s řádkem čísel pro každou úroveň až ke stropu hry.
+  **Hluk je jen nový krok nebo nová dovednost, zatímco tvor poslouchá**: dřívější chůzi zastaví server, útok čeká (`registerAttackHold`). Kdo přidá pohyb, který hráč nechtěl, nebo útok, který se spustí sám, podívá se do `encounters/hush.ts`. Provaz se tahá `quest_use`, jako jediná věc i v boji.
+  Co ublíží, je vždy dovednost, i když ji nikdo nesesílá. Úroveň tvora říká `mobLevelOf`, ne šablona. Soubojů smí být v obsahu 16.
+  **Kde se počítají lektvary (`draughts`), nedorazí k bojujícímu ani cizí léčení, štít a posila:** nová dovednost pro přítele se ptá `mayHelp` (`vitals/aid.ts`). Útok, který se rozjede sám, jde přes `attackOnceClear`: nikdo sám nevejde do plochy, která se plní.
+  Jestli jsou to dobré souboje, říkají `nobody.test.ts` a `listener.test.ts`: měň obsah, ne pásma. **Mága s počítanými lektvary měř i s many**, je pro něj cennější než léčení.
+  **Klient** (`features/trials`, `client-encounters.md` „Zkoušky“): ticho je vidět bez zvuku a na každé kvalitě (rám stránky `ui/trials/silence.ts`), držené klávesy a páčku pustí klient sám o cestu na server dřív (`handsOff`). Před tažením provazu nikdy neposílej `stop`. Žádné slovo, jmenovka ani `F` nesmí volat hráče do ohlášené plochy.
+  Kruh pod lustrem nesmí vypadat jako útok. Těla obou říká `encounters/trial-mobs.ts`, otevřenou kůži `skin-state.ts`.
 
 ### Postup, inventář a kořist
 
@@ -1164,6 +1171,9 @@ M4.13, M4.14.
   `currentPitch` hráče se tím nemění.
 - Lobby má dvě obrazovky kolem jednoho náhledu postavy (`ui/lobby/select-view.ts`, `create-view.ts`). Otevře se s naposledy hranou postavou
   (`lastPlayedAt` ze serveru, `initialSelection`) v tom, co má na sobě; při tvorbě je bez čepice a kápě, aby bylo vidět vlasy.
+- **Tvorba postavy** (`client-shell.md` „Scéna“): plátno je přes celou stránku, postava stojí ve `stageBox`, světlo `render/preview-stage/light.ts` je společné s oknem Postava a kamera jede na
+  obličej jen podle `shotForChange`. Kdo stojí první a co smí „Náhodně“, říká `ui/lobby/people.ts`, co slíbí „Kým se staneš“, katalog předmětů (`promise.ts`). Postavu posuzuj **zepředu, z boku
+  i zezadu**, na všech pletích, v lobby i ve světě: lobby smí mít jen lepší světlo, nikdy jinou postavu.
 - Odhlásit se jde jen z úvodní obrazovky a obrazovky neověřeného e-mailu, vždy s otázkou (`ui/logout-dialog.ts`); herní nabídka má jen „Opustit svět“.
 - **Velké okno** (`WindowPart` se skupinou `large`) hlásí hostiteli `opened`/`closed` a o sobě řekne, co dělá kolem sebe: ztmaví svět, skryje
   jmenovky, zakryje chat, posune obraz. Žádné okno nezavírá jiné jménem. Co v HUD zakrývá jmenovky světa, má atribut `data-hud-solid`.
@@ -1222,6 +1232,7 @@ Před změnou čti: ADR 0014, 0017, 0039, 0041, 0084, `docs/assets.md`, `docs/mo
 `client-atmosphere.md`, `client-photo-mode.md`, `client-shell.md` (části o vykreslování); milníky M4.3,
 M4.3.1, M6.2 (§18 kola vzhledu, §18.7 opravy).
 
+- **Hlavy a vlasy** mají barvu i reliéf (`fine`, `docs/assets.md`): každý bod UV kůže musí mít v obrázku své místo (jinak šíje ukáže ústa), obrázky účesů jsou jen dva a účes je jmenuje v `paint`.
 - GLB (KHR_mesh_quantization, WebP textury, **bez Draco a meshopt**, CSP se nemění) a WebP pod
   `apps/client/public/game/`, URL `<BASE_URL><soubor>?v=<prvních 8 znaků sha256>`
   (`render/assets/catalog.ts`), nginx `/game/` s `immutable` cache. Titulky `/CREDITS.md` se dál doručují.

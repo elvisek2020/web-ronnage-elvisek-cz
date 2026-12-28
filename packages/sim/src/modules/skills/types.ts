@@ -59,6 +59,8 @@ export const SKILLS_ERRORS = {
   invalid_target: 'invalid_target',
   /** An enemy skill on one that is attackable in a moment (`Rising`): `invalid_target` with `NOT_RISEN_I18N_KEY`. */
   not_risen: 'not_risen',
+  /** HN, PV1: an `ally` skill on somebody who has to do without help now (`vitals.mayHelp`): `invalid_target` with `FIGHTS_ALONE_I18N_KEY`. */
+  fights_alone: 'fights_alone',
   /** The target is dead. */
   target_dead: 'target_dead',
   /**

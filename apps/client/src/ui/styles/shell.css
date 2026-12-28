@@ -116,6 +116,10 @@
   opacity: 1;
 }
 
+.backdrop--ready .backdrop__art {
+  transition: none;
+}
+
 .backdrop--art .backdrop__glow,
 .backdrop--art .backdrop__ridges {
   visibility: hidden;

@@ -4,8 +4,9 @@
  */
 import type { EncounterGuide, EncounterObjectModel } from '@ronnage/content-schema';
 import type { EncounterResult } from '@ronnage/protocol';
+import type { TrialBody } from './trial-mobs';
 
-export type FightKind = 'fire' | 'shadow' | 'cabin' | 'stone' | 'dream';
+export type FightKind = 'fire' | 'shadow' | 'cabin' | 'stone' | 'dream' | 'armour' | 'stag';
 
 const KINDS: Readonly<Record<EncounterObjectModel, FightKind>> = {
   fire_bowl: 'fire',
@@ -14,6 +15,9 @@ const KINDS: Readonly<Record<EncounterObjectModel, FightKind>> = {
   word_stone: 'stone',
   // V1: warm ground, and what gets up there.
   warm_ground: 'dream',
+  // HN, PV1 (docs/milestones/HN-PV1.md §11): an empty suit of armour and a stag of stone.
+  armour_stand: 'armour',
+  stone_stag: 'stag',
 };
 
 export const fightKindOf = (guide: Pick<EncounterGuide, 'object'> | undefined): FightKind =>
@@ -45,6 +49,26 @@ export const VOICE_KEY = 'ui.shoals.stone.voice';
 
 /** Pan domácí begins to rise so long before he fights (ms): until then only his cabin shakes. */
 export const CABIN_RISES_MS = 1_700;
+
+const trialKeysOf = (what: TrialBody): ShoalFightKeys => ({
+  start: `ui.trials.${what}.call`,
+  rises: `ui.trials.${what}.rises`,
+  results: {
+    won: `ui.trials.${what}.won`,
+    died: `ui.trials.${what}.died`,
+    left: `ui.trials.${what}.left`,
+    time: `ui.trials.${what}.time`,
+    cancelled: `ui.trials.${what}.cancelled`,
+  },
+});
+/** HN, PV1 (cs.trials-ui.yaml); the rules of both have words of their own (`ui/trials/words.ts`). */
+export const TRIAL_FIGHT_KEYS = {
+  armour: trialKeysOf('armour'),
+  stag: trialKeysOf('stag'),
+} as const;
+
+export const isTrialKind = (kind: FightKind): kind is TrialBody =>
+  kind === 'armour' || kind === 'stag';
 
 /** V1: what counts in a phase of a dream, by its id in the content: the one sentence of the rule first. Another phase has only its name. */
 const DREAM_HINTS: Readonly<Record<string, string>> = {

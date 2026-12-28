@@ -20,6 +20,8 @@ import {
   TEST_DREAMER_ID,
   withTestDream,
   withTestEncounter,
+  TEST_TRIAL_ID,
+  withTestTrial,
   withTestPeople,
   withTestPortals,
   withTestQuestion,
@@ -624,6 +626,17 @@ export function withDream(content: ContentBundle): ContentBundle {
       ...dream.mobs,
       [dreamer.id]: { ...dreamer, stats: { ...dreamer.stats, hp: 400 } },
     },
+  };
+}
+
+/** HN, PV1: the summit whose fire is a stag of stone too, where the trial sleeps (`TEST_TRIAL_ID`): ropes six metres to both sides of it. */
+export function withTrial(content: ContentBundle): ContentBundle {
+  const trial = withTestTrial(withSummit(content), TRACE_ZONE_ID, FIRE);
+  const encounter = trial.encounters![TEST_TRIAL_ID]!;
+  const levels = encounter.levels!.map((row) => ({ ...row, hp: 500 }));
+  return {
+    ...trial,
+    encounters: { ...trial.encounters, [TEST_TRIAL_ID]: { ...encounter, levels } },
   };
 }
 

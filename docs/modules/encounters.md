@@ -15,11 +15,13 @@ smí zavolat i ten, kdo tenhle úkol dohrál nebo v něm k tomu souboji došel, 
 **V1 ([V1 §5](../milestones/V1.md)):** souboj s `asleep: true` smí začít jen správa, kdykoli a bez úkolu, bot nikdy. Roli čte server z databáze při každém `encounter_start` (`ZoneEncounters.ask`, úložiště `MODERATION_STORE`) a příkazu přidá `staff: true`; zpráva klienta takové pole nemá. Ostatním odpoví `unknown`, na stejném místě pořadí jako u souboje, který neexistuje. Klient místo kreslí jen
 správě (`EncounterGuide.asleep`). Úkol ani zakázka na něj čekat nesmí (`content:check`). `object.model: warm_ground` není věc, jen teplá zem; mají ho všechny sny.
 
-Nový souboj téhož druhu = další `content/encounters/<jméno>.yaml` bez kódu.
+Nový souboj téhož druhu = další `content/encounters/<jméno>.yaml` bez kódu, nejvýš 16 (`ENCOUNTER_LIMITS.maxEncounters`, tolik má klient id).
+
+**HN, PV1 ([ADR 0103](../adr/0103-a-skin-that-opens.md), [spec](../milestones/HN-PV1.md)):** souboj smí mít vlastní pravidla, viz [Kůže, ticho, provazy](#kůže-ticho-provazy-hn-pv1). Souboj bez nich se nezměnil ani o událost.
 
 ## Závislosti
 
-- `dependsOn`: `spatial`, `movement`, `presence`, `vitals`, `combat`, `effects`, `spawn`, `hazards`, `marks`, `skills`, `ai`, `rest`, `travel`, `party` (D1: začátek souboje hned ukončí „Srovnat krok“ a po jeho dobu ho nejde začít). Na něm stojí `quests`.
+- `dependsOn`: `spatial`, `movement`, `presence`, `vitals`, `combat`, `effects`, `spawn`, `hazards`, `marks`, `skills`, `ai`, `rest`, `travel`, `progression` a `inventory` (HN, PV1: úroveň volajícího, lektvary), `party` (D1: začátek souboje hned ukončí „Srovnat krok“ a po jeho dobu ho nejde začít). Na něm stojí `quests`.
 - Obsah: nepovinná část `encounters` (schéma `packages/content-schema/src/encounters.ts`, křížové kontroly `tools/content-build/src/encounters.ts`). Bez ní
   modul nic nedělá.
 
@@ -44,7 +46,7 @@ Cizí tvor pro ostatní **není**: `not_found`, ne „nejde na něj útočit“,
 5. `hurry`: po `after_s` trvají **pauzy** mezi tahy jen `factor` svého času. Varování se nezkracuje nikdy.
 6. Přerušený `special` s `broken`: klekne na `kneel_s` (ochromení) a po tu dobu bere `takes`× tolik (`vitals.setExposed`, i jed). Klekne vždycky (`EffectSpec.sure`, R3), i když ho
    krátce předtím ochromila plocha, kterou někdo udržel štítem.
-7. Po celý souboj ani jeden nedostane zdraví zpátky obcházením (`vitals.holdRegen`); lektvary a dovednosti léčí dál, i od druhých.
+7. Po celý souboj ani jeden nedostane zdraví zpátky obcházením (`vitals.holdRegen`); lektvary a dovednosti léčí dál, i od druhých. **Výjimka je souboj, který lektvary počítá** (`draughts`): ten bojuje postava sama, viz „Kůže, ticho, provazy“.
 
 | Konec       | Kdy                                                                                        |
 | ----------- | ------------------------------------------------------------------------------------------ |
@@ -61,22 +63,22 @@ jinak ukázaly ránu od tvora, který už není. Proto ho nikdy neodstraňuj rov
 (`standBack`), jinak by postava bez spojení bila dál do někoho, kdo se nebrání, a vyplatilo by se síť odpojovat. Po návratu pokračuje, kde byl (časy se posunou o dobu
 čekání), útok si hráč spustí sám: do té doby ho před plochami chrání `HazardShelter`.
 **Sesílání, které výpadek zastihl, je pryč i s plochou a nevrací se** (platí i pro zlaté přikládání a poslední výdech, jejich hodiny běží dál od jejich začátku). Je to záměr, stejná ochrana jako u každého tvora od R2.1:
-nikdo se nesmí vrátit do plochy, která za okamžik udeří. Výhoda z toho není, ploše se dá odejít pěšky a `limit_s` běží i během čekání. Jed, který už v tvorovi je, působí dál. Platí to i pro spojení ztracené dřív, než
+nikdo se nesmí vrátit do plochy, která za okamžik udeří. **Výhodu z toho má, kdo umí spadnout přesně před každým dopadem:** plocha i vlna po hlučném tichu jsou pryč. Skript tak vyhrál strážce Hlásky ve dvaceti soubojích z dvaceti bez jediného uhnutí (14 až 20 výpadků po 1,5 s) a obě zkoušky také. Rukou to nikdo nedělá, brzda (konec souboje po několika výpadcích) je rozhodnutí majitele. `limit_s` běží i během čekání. Jed, který už v tvorovi je, působí dál. Platí to i pro spojení ztracené dřív, než
 server start zpracoval (`mayFight`). Převzetí postavy jiným připojením souboj nepřeruší.
 
 ## Komponenty
 
-| Komponenta       | Pole                                                                                                                                                                                | Popis                                                            |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `encounters.run` | `encounterId`, `characterId`, `fighter`, `startedMs`, `preludeEndsMs`, `phase`, `move`, `moveAtMs`, `movedMs`, `specialAtMs`, `turn`, `hurried`, `awaySinceMs`, `result`, `endedMs` | Leží na tvorovi, zanikne s ním. `result` ≠ `null` = už je konec. |
+| Komponenta       | Pole                                                                                                                                                                                                                                                   | Popis                                                            |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| `encounters.run` | `encounterId`, `characterId`, `fighter`, `startedMs`, `preludeEndsMs`, `phase`, `move`, `moveAtMs`, `movedMs`, `specialAtMs`, `turn`, `hurried`, `openUntilMs`, `silence`, `drops`, `slipsUntilMs`, `drunk`, `seq`, `awaySinceMs`, `result`, `endedMs` | Leží na tvorovi, zanikne s ním. `result` ≠ `null` = už je konec. |
 
 ## Příkazy
 
-| Typ příkazu         | Payload                     | Zdroj                        | Chyby (`reason`) v pořadí kontrol                                                                                |
-| ------------------- | --------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `encounters.start`  | `{ id, staff?, siblings? }` | `encounter_start {id}` (1/s) | `invalid`, `unknown`, `dead`, `sitting`, `in_combat`, `too_far`, `running`, `not_needed`, `busy`, `account_busy` |
-| `encounters.away`   | `{ entity, away }`          | jen server (actor `null`)    | `forbidden`, `invalid`                                                                                           |
-| `encounters.cancel` | `{ entity }`                | jen server (actor `null`)    | `forbidden`, `invalid`                                                                                           |
+| Typ příkazu         | Payload                     | Zdroj                        | Chyby (`reason`) v pořadí kontrol                                                                                           |
+| ------------------- | --------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `encounters.start`  | `{ id, staff?, siblings? }` | `encounter_start {id}` (1/s) | `invalid`, `unknown`, `dead`, `sitting`, `in_combat`, `too_far`, `too_low`, `running`, `not_needed`, `busy`, `account_busy` |
+| `encounters.away`   | `{ entity, away }`          | jen server (actor `null`)    | `forbidden`, `invalid`                                                                                                      |
+| `encounters.cancel` | `{ entity }`                | jen server (actor `null`)    | `forbidden`, `invalid`                                                                                                      |
 
 `not_needed` = žádný běžící úkol ani zakázka nemá otevřený cíl `encounter` (říká to `quests` přes `registerEncounterNeed`), a vždy bot serveru. S `free_after` (R3) stačí mít dohraný ten úkol, nebo v něm k souboji dojít. `busy` = bojuje už
 `max_running` postav. `account_busy` = bojují už dvě jiné postavy téhož účtu (`ENCOUNTER_LIMITS.maxPerAccount`, přes všechny souboje dohromady): jinak by jeden člověk
@@ -85,13 +87,14 @@ právě žádají).
 
 ## Události
 
-| Událost              | Payload                                                              | Kdo poslouchá                                         |
-| -------------------- | -------------------------------------------------------------------- | ----------------------------------------------------- |
-| `encounters.started` | `{entity, mob, encounterId}`                                         | server (`encounter_state`, metrika)                   |
-| `encounters.changed` | `{entity, mob, encounterId, phase}` (další fáze, nebo začal spěchat) | server (`encounter_state`)                            |
-| `encounters.ended`   | `{entity, mob, encounterId, characterId, result, phase, ms}`         | `quests` (jen `won`), server; pro souboj právě jednou |
+| Událost              | Payload                                                                  | Kdo poslouchá                                                                  |
+| -------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| `encounters.started` | `{entity, mob, encounterId}`                                             | server (`encounter_state`, metrika)                                            |
+| `encounters.changed` | `{entity, mob, encounterId, phase}` (další fáze, nebo začal spěchat)     | server (`encounter_state`)                                                     |
+| `encounters.told`    | `{entity, mob, encounterId, news}` (HN, PV1: co se stalo uprostřed fáze) | server (`encounter_state` s `news`), `quests` (`slipped` ukončí tah za provaz) |
+| `encounters.ended`   | `{entity, mob, encounterId, characterId, result, phase, ms}`             | `quests` (jen `won`), server; pro souboj právě jednou                          |
 
-Sám poslouchá `vitals.died`, `movement.teleported` (kromě `blink`), `gm.teleported`, `presence.player_left` a `skills.cast_ended` (přerušení).
+Kvůli kůži, tichu a provazům poslouchá i `marks.ended`, `inventory.item_used` a `skills.{cast_started, cast_ended, approach_started, used}`. Sám poslouchá `vitals.died`, `movement.teleported` (kromě `blink`), `gm.teleported`, `presence.player_left` a `skills.cast_ended` (přerušení).
 
 ## Systémy
 
@@ -103,7 +106,7 @@ Náhoda: místo bezpečného kruhu má vlastní proud (seed, tick, id tvora). R�
 
 ## Server (`features/encounters/`)
 
-- Vlastníkovi `encounter_state` na začátku, s každou fází, když začne spěchat, na konci a po každém `self`, dokud souboj běží. `encounter_rejected` na každý odmítnutý start.
+- Vlastníkovi `encounter_state` na začátku, s každou fází, s každou novinkou (`news`), když začne spěchat, na konci a po každém `self`, dokud souboj běží. `encounter_rejected` na každý odmítnutý start.
 - Ostatním na dohled `encounter_fighters {entities}`: celý seznam těch, kdo bojují s něčím, co klient nevidí, při změně a po každém `self` (prázdný ne). Nikdy s čím.
 - `release`: `drop` → čeká, `linger` a `drain` → `cancelled`.
 - Popálení od soukromé země (`hazards.burned {private}`) jde jen vlastníkovi. `PlayerState.targetId` bojujícího ostatní vidí dál jako holé číslo; nic jim neřekne.
@@ -170,9 +173,46 @@ Lucerna projde, i když se na zem nepodívá: od lampy má k stínu daleko a jej
 
 Test `stands.test.ts`.
 
+## Kůže, ticho, provazy (HN, PV1)
+
+Šest sloves v obsahu souboje, každé nepovinné; příklad a pole na drátě: [HN-PV1 §3 a §4](../milestones/HN-PV1.md). Kód `skin.ts`, `hush.ts`, `drops.ts`.
+
+| Pole                                                       | Co dělá                                                                                                                                                                                                                                                                                     |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `skin {takes, opened}`                                     | projde jen `takes` každé rány, i jedu (`registerDamageFactor`). Otevřít ji umí ticho, ve kterém byl hráč tichý, a věc, která na tvora spadne: klekne (`kneel_s`), co sesílal, je pryč, a `opened.s` bere `opened.takes`. S `shuts_on_mark` ji každá plocha, která hráče zasáhne, hned zavře |
+| `special.hush {fade_s, listen_s, forgive_s, rest_s, wave}` | `fade_s` tichne, `listen_s` tvor poslouchá. Od začátku stojí a nebije. Kdo byl tichý, otevře kůži, kdo ne, toho zasáhne `wave` a tvor pak `rest_s` nezačne žádný tah: hráč má čas přečíst si proč                                                                                           |
+| `special.skill` s `from`                                   | plocha vyjde z těchto míst naráz (`strikeFrom` v [skills](skills.md)), bez sesílání. Tvor chodí a bije dál, ale jinou plochu ani ticho do dopadu nezačne. Kdo stojí ve dvou, dostane jednu ránu. Když by jednu nešlo opustit, vynechají se všechny                                          |
+| `drops`                                                    | věci na provazech. Tah je `quest_use` s id provazu ([quests](quests.md)), po něm věc `fall_s` padá; stojí-li pod ní tvor (`r`), otevře se kůže a `skill` mu vezme podíl zdraví. Za `again_s` visí zase. Plocha, která hráče zasáhne, vezme provazy z rukou na `slips_s`                     |
+| `draughts`                                                 | tolik lektvarů smí v souboji dolů, jakýchkoli. Další odmítne `inventory.use` (`draughts_spent`, `registerUseGate`) a zůstane v batohu. **A pomoc druhých nedorazí**, viz níž                                                                                                                |
+| `level: caller`, `levels`                                  | úroveň, zdraví, útok a obrany z řádku úrovně toho, kdo začal; ostatní je ze šablony. Pod prvním řádkem `too_low`                                                                                                                                                                            |
+
+**Co je hluk** (jen dokud `listensMs + forgive_s < teď < endsMs`, první hluk platí): vlastní cesta z kliknutí (`tap`), držená klávesa nebo páčka (`stick`), nová dovednost, i ta, za kterou by se teprve šlo (`skill`). Není to lektvar, jed, sesílání začaté dřív, útok ani ťuknutí na tvora.
+`encounters.lead` běží po příkazech ticku a před pohybem, takže:
+
+- chůzi, která tu už byla nebo přišla během odpuštění, zastaví dřív, než udělá krok; chůzi ke kořisti nebo k člověku zastavuje pořád a nikdy ji nepočítá. Rozběh (`dash`) a proud nechá;
+- útok a chůze na dosah dovednosti čekají (`registerAttackHold` v [combat](combat.md)) a po tichu pokračují samy, i když byl hráč hlučný.
+
+**Sám proti počítaným lektvarům** (`registerLoneGate`, dotaz `mayHelp` ve [vitals](vitals.md)): léčení, štít, posila, mana ani očista od jiné postavy k bojujícímu nedojde. Kdo na něj míří, dostane `fights_alone` (na drátě `invalid_target` s klíčem `error.target_fights_alone`),
+plošná píseň nebo světlo ho jen vynechá. Mág, který jen léčil, by jinak byl tolik lektvarů, kolik je potřeba, a obě zkoušky vyhrál i ten, kdo ani jednou neuhnul. Ostatních šesti soubojů hry se to netýká.
+
+**Po tahu za provaz bije postava dál** (`fightOn`), když má tvora pořád vybraného, ale **sama nikdy nevejde do plochy, která se ještě plní**: na dosah udeří hned, jinak počká jako po každém úkroku (`attackOnceClear` ve [skills](skills.md)). Cesta, která z toho vznikne, má číslo toho `quest_use` (`seq`),
+takže platí i po převzetí jinou stránkou a po odmítnutém kliknutí.
+
+**Výpadek spojení:** ticho a plochy ze zdí zmizí a nic po nich nepřijde, otevřená kůže, provazy i věc, která zrovna padá, počkají.
+
+**„Nikdo“ (HN, spí):** obsah `content/{encounters,mobs}/nobody.yaml` a `skills/nobody_*.yaml`, texty `cs.nobody.yaml`, čísla a jejich důvody [HN-PV1 §9](../milestones/HN-PV1.md). Jestli je to dobrý souboj, říká na každé úrovni 16 až 23 `nobody.test.ts` v `tools/sim-runner`
+(vyhrává jen ten, kdo uhýbá **a** tahá za provazy): měň obsah, ne pásma. Halapartny ze zdí hlídá `marks-fair.test.ts` z rohů sálu i odjinud; kdo změní jejich hloubku, sál nebo arénu, spustí ho.
+
+**„Naslouchač“ (PV1, spí):** obsah `content/{encounters,mobs}/listener.yaml` a `skills/stag_*.yaml`, texty `cs.listener.yaml`, čísla a jejich důvody [HN-PV1 §10](../milestones/HN-PV1.md). Na každé úrovni 8 až 23 ho hlídá `listener.test.ts` v `tools/sim-runner`
+(vyhrává jen ten, kdo uhýbá **a** v tichu dá ruce pryč), i to, že při odezvě do 300 ms není hlučný nikdo, kdo pustil včas. **Mága měř dvakrát, i s lektvary many:** se třemi se uzdraví skoro ze všeho a bez zkoušky vyhraje i ten, kdo neuhne ani jednou. Pomáhá na to jeho magická obrana a délka souboje, ne menší počet lektvarů.
+
+Kdo přidá do souboje další pravidlo: stav do `encounters.run`, pohled do `encounterStateOf`, novinku do `SIM_ENCOUNTER_NEWS` i `ENCOUNTER_NEWS` a případ do `trials.test.ts`.
+
 ## Testy
 
-Oba souboje mělčin (P3, P4) drží v tajnosti `apps/server/test/private-shoals.test.ts` se skutečnými tvory a dovednostmi: každá rána každé fáze, výhra a soused, který neuslyší nic. Přidáš-li další souboj, přidej ho do `PLACES`.
+- `trials.test.ts` (HN, PV1: všech šest sloves ve vymyšleném souboji `withTestTrial`), `tools/content-build/src/trials.test.ts` (oba skutečné souboje jako soubory nad skutečnou mapou a každé pravidlo kontroly jednou porušené), záznamy `server-trial`, `server-trial-away`, invariant `encounter_rules`.
+
+Oba souboje mělčin (P3, P4) drží v tajnosti `apps/server/test/private-shoals.test.ts` se skutečnými tvory a dovednostmi: každá rána každé fáze, výhra a soused, který neuslyší nic. Obě zkoušky (HN, PV1) jsou tam také, s provazem v každé fázi, tichem a halapartnami. Přidáš-li další souboj, přidej ho do `PLACES`.
 
 - `crust.test.ts` (V1: kůry, žár, hroudy a spící souboj ve vymyšleném snu `withTestDream`).
 - `encounters.test.ts` (pořadí kontrol, fáze, tah, přerušení, dech, spěch, všechny konce, výpadek), `aoi/private.test.ts` (kdo koho najde), `travel.test.ts` (portály).

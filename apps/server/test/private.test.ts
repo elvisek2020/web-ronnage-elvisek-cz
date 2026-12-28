@@ -24,8 +24,13 @@ import {
   TEST_ENCOUNTER_ID,
   TEST_ENCOUNTER_SKILLS,
   TEST_GUARDIAN_ID,
+  TEST_LISTENER_ID,
+  TEST_ROPES,
+  TEST_TRIAL_ID,
+  TEST_TRIAL_SKILLS,
   withTestDream,
   withTestEncounter,
+  withTestTrial,
 } from '@ronnage/sim/testing';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createMemoryModerationRepository } from '../src/persistence/memory-moderation';
@@ -71,8 +76,12 @@ describe('a private fight', () => {
         tokens,
         characters,
         zoneId: TRACE_ZONE_ID,
-        content: withTestDream(
-          withTestEncounter(withChanter(TRACE_CONTENT), TRACE_ZONE_ID, FIRE),
+        content: withTestTrial(
+          withTestDream(
+            withTestEncounter(withChanter(TRACE_CONTENT), TRACE_ZONE_ID, FIRE),
+            TRACE_ZONE_ID,
+            FIRE,
+          ),
           TRACE_ZONE_ID,
           FIRE,
         ),
@@ -87,7 +96,10 @@ describe('a private fight', () => {
   /** What a client was told or shown that belongs to the fight, by where it stood. */
   function secretsOf({ room, log }: Player): Set<string> {
     const found = new Set<string>();
-    const words = [TEST_GUARDIAN_ID, 'test_flame', TEST_DREAMER_ID, 'test_dream'];
+    const words = [
+      ...[TEST_GUARDIAN_ID, 'test_flame', TEST_DREAMER_ID, 'test_dream'],
+      ...[TEST_LISTENER_ID, 'test_trial', 'test_rope'],
+    ];
     const look = (where: string, value: unknown) => {
       for (const leaf of leavesOf(value)) {
         const isSecret =
@@ -313,5 +325,88 @@ describe('a private fight', () => {
       expect(player.log.all('ground_mark_end')).toEqual([]);
     }
     expect(new Set(hurt)).toEqual(new Set([alfa.entity]));
+  });
+
+  it('HN, PV1: nor its silence, its wave, its ropes, what falls and what comes out of the walls', async () => {
+    secret.clear();
+    const alfa = await enter('Ealfa', { x: FIRE.x + 1, z: FIRE.z });
+    const beta = await enter('Ebeta', { x: FIRE.x + 0.5, z: FIRE.z - 1.5 });
+    moderation.setRole(alfa.character.accountId, 'gm');
+    const sim = simOf(harness, alfa.player);
+    const { world } = sim;
+    for (let i = 0; i < ID_GAP; i++) world.destroyEntity(world.createEntity());
+    const hurt: EntityId[] = [];
+    sim.bus.on('vitals.damaged', ({ entity }) => hurt.push(entity));
+    const watch = setInterval(() => {
+      for (const entity of world.query(Private)) secret.add(entity);
+      const health = world.get(alfa.entity, Health);
+      if (health && health.hp > 0) world.add(alfa.entity, Health, { ...health, hp: health.maxHp });
+    }, 20);
+    type State = { mob: number; news?: string };
+    const heard = (news: string) =>
+      eventually(
+        () =>
+          expect(
+            alfa.player.log.all<State>('encounter_state').some((one) => one.news === news),
+          ).toBe(true),
+        9000,
+      );
+
+    beta.player.room.send('encounter_start', { id: TEST_TRIAL_ID });
+    const refused = await beta.player.log.next<{ reason: string }>('encounter_rejected');
+    expect(refused.reason).toBe('unknown');
+    // He may not guess a rope either: without a fight there is none.
+    beta.player.room.send('quest_use', { objectId: TEST_ROPES.east });
+    const noRope = await beta.player.log.next<{ reason: string }>('quest_rejected');
+    expect(noRope.reason).toBe('not_needed');
+    beta.player.log.messages.length = 0;
+
+    alfa.player.room.send('encounter_start', { id: TEST_TRIAL_ID });
+    const { mob } = await alfa.player.log.next<State>('encounter_state');
+    world.remove(alfa.entity, HazardShelter);
+    world.remove(beta.entity, HazardShelter);
+    const { x, z } = { x: FIRE.x + 6, z: FIRE.z + 4 };
+    const place = (entity: EntityId, at: { x: number; z: number }) =>
+      world.add(entity, Position, { ...world.require(entity, Position), ...at });
+    // The neighbour stands with him at the rope, under the lamp and in the silence, and walks about in it.
+    await heard('fades');
+    await new Promise((resolve) => setTimeout(resolve, 1600));
+    for (const { player } of [alfa, beta])
+      player.room.send('move_to', { x: FIRE.x + 3, z: FIRE.z, seq: 1 });
+    await heard('wave');
+    place(alfa.entity, { x, z });
+    place(beta.entity, { x, z });
+    alfa.player.room.send('quest_use', { objectId: TEST_ROPES.east });
+    beta.player.room.send('quest_use', { objectId: TEST_ROPES.east });
+    await heard('pulled');
+    place(mob, { x, z: FIRE.z });
+    await heard('hit');
+    world.add(mob, Health, { ...world.require(mob, Health), hp: 100 });
+    place(alfa.entity, { x: FIRE.x, z: FIRE.z + 6 });
+    place(beta.entity, { x: FIRE.x + 1, z: FIRE.z + 6 });
+    const struck = (skill: string) =>
+      alfa.player.log
+        .all<{ events: { skill?: string }[] }>('combat_events')
+        .some(({ events }) => events.some((one) => one.skill === skill));
+    const { wave, walls, fall } = TEST_TRIAL_SKILLS;
+    await eventually(() => expect(struck(walls)).toBe(true), 15_000);
+    expect([struck(wave), struck(fall)]).toEqual([true, true]);
+    const cyril = await enter('Ecyril', { x: FIRE.x - 2, z: FIRE.z + 3 });
+    await cyril.player.log.next('encounter_fighters');
+    clearInterval(watch);
+    void alfa.player.room.leave(true);
+    await eventually(() => expect(world.query(Private)).toEqual([]), 5000);
+    // The counter-proof first.
+    expect([...secretsOf(alfa.player)]).toEqual(
+      expect.arrayContaining(['encounter_state', 'ground_mark', 'combat_events']),
+    );
+    expect(alfa.player.log.all('quest_use_state').length).toBeGreaterThan(0);
+    for (const player of [beta.player, cyril.player]) {
+      expect([...secretsOf(player)]).toEqual([]);
+      expect(player.log.all('encounter_state')).toEqual([]);
+      expect(player.log.all('ground_mark')).toEqual([]);
+      expect(player.log.all('quest_use_state')).toEqual([]);
+    }
+    expect(new Set(hurt)).toEqual(new Set([alfa.entity, mob]));
   });
 });

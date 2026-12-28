@@ -37,7 +37,7 @@ import {
   RepeatWrapping,
   SkinnedMesh,
   SRGBColorSpace,
-  type Texture,
+  Texture,
   TextureLoader,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -197,6 +197,8 @@ export function toLambert(source: MeshStandardMaterial): MeshLambertMaterial {
     depthWrite: source.depthWrite,
   });
   target.userData = { ...source.userData };
+  // Heads and hair: `head-atlas.ts` puts the relief beside the paint (the material itself has no use for it).
+  if (source.normalMap) target.userData.relief = source.normalMap;
   return target;
 }
 
@@ -246,6 +248,44 @@ export function prepareTemplate(scene: Group, maxTexturePx: number): void {
       : convert(mesh.material);
   });
   for (const texture of textures) prepareTexture(texture, maxTexturePx, false);
+  for (const material of converted.values()) {
+    const relief = reliefOf(material);
+    if (relief) limitTextureSize(relief, maxTexturePx);
+  }
+}
+
+/** The normal map a head or hair came with, null = none. */
+export function reliefOf(material: Material): Texture | null {
+  const relief: unknown = material.userData.relief;
+  return relief instanceof Texture ? relief : null;
+}
+
+/** The models whose pictures the materials under `scene` use instead of own ones (`extras.paint`, docs/assets.md). */
+function paintsOf(scene: Object3D): Map<string, MeshLambertMaterial[]> {
+  const users = new Map<string, MeshLambertMaterial[]>();
+  scene.traverse((node) => {
+    for (const material of asMesh(node) ? materialsOf(node as Mesh) : []) {
+      const paint: unknown = material.userData.paint;
+      if (typeof paint !== 'string' || !(material instanceof MeshLambertMaterial)) continue;
+      const known = users.get(paint) ?? [];
+      if (!known.includes(material)) users.set(paint, [...known, material]);
+    }
+  });
+  return users;
+}
+
+/** Gives the materials the pictures of the first material of `paint`. */
+function borrowPictures(materials: readonly MeshLambertMaterial[], paint: Object3D): void {
+  let from: MeshLambertMaterial | undefined;
+  paint.traverse((node) => {
+    const material = asMesh(node) && materialsOf(node as Mesh)[0];
+    if (material instanceof MeshLambertMaterial) from ??= material;
+  });
+  for (const material of materials) {
+    material.map = from?.map ?? null;
+    material.userData.relief = from ? reliefOf(from) : null;
+    material.needsUpdate = true;
+  }
 }
 
 /** Disposes every geometry, material and texture under `scene`. */
@@ -266,6 +306,7 @@ function disposeTree(scene: Object3D): void {
         seen.add(map);
         map.dispose();
       }
+      reliefOf(material)?.dispose();
       material.dispose();
     }
   });
@@ -345,8 +386,13 @@ export function createAssetRegistry(options: AssetRegistryOptions = {}): AssetRe
     let promise: Promise<LoadedModel>;
     try {
       const url = urlOf(assetId, ['model', 'animations']);
-      promise = fetchAsset(url, loadModel).then((parsed) => {
+      promise = fetchAsset(url, loadModel).then(async (parsed) => {
         prepareTemplate(parsed.scene, maxPx());
+        for (const [paint, materials] of paintsOf(parsed.scene)) {
+          // Without its pictures hair still has a colour.
+          const lent = await model(paint).catch(() => null);
+          if (lent) borrowPictures(materials, lent.scene);
+        }
         parsed.scene.updateMatrixWorld(true);
         const loaded: LoadedModel = {
           assetId,
@@ -393,15 +439,17 @@ export function createAssetRegistry(options: AssetRegistryOptions = {}): AssetRe
     return cached;
   };
 
+  const model = (assetId: string): Promise<LoadedModel> => {
+    let promise = models.get(assetId);
+    if (!promise) {
+      promise = startModel(assetId);
+      models.set(assetId, promise);
+    }
+    return promise;
+  };
+
   return {
-    model(assetId) {
-      let promise = models.get(assetId);
-      if (!promise) {
-        promise = startModel(assetId);
-        models.set(assetId, promise);
-      }
-      return promise;
-    },
+    model,
     texture(assetId) {
       let promise = textures.get(assetId);
       if (!promise) {

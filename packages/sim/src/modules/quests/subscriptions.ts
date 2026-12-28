@@ -1,6 +1,6 @@
 import type { EntityId, EventBus, SimContext } from '../../core';
 import { registerDialogueFacts, registerQuestsDone } from '../npc';
-import { registerEncounterNeed } from '../encounters';
+import { fightOn, registerEncounterNeed } from '../encounters';
 import { hastenChain } from '../events';
 import { isBot, Player } from '../presence';
 import { registerPortalGate } from '../travel';
@@ -12,7 +12,7 @@ import { creditEncounter, creditEvent, creditKill, settleAll, waitsForEncounter 
 import { questsStateOf, taskOf } from './state';
 import { turnInCommitted, turnInFailed, turnInReloaded } from './turn-in';
 import type { SimQuestUseEndReason } from './types';
-import { dropUnneededUse, interruptUse } from './use';
+import { dropUnneededUse, interruptUse, isPulling } from './use';
 
 /**
  * M6.1.md §6. A player that enters gets a closed log (`quests.restore` opens it). Kills come from
@@ -81,7 +81,18 @@ export function subscribeQuests(bus: EventBus, ctx: SimContext): void {
   const end = (reason: Exclude<SimQuestUseEndReason, 'done'>) => (event: { entity: EntityId }) => {
     interruptUse(ctx, event.entity, reason);
   };
-  const attacked = end('attacked');
+  const attacked = (event: { entity: EntityId }) => {
+    if (!isPulling(ctx, event.entity)) end('attacked')(event);
+  };
+  // HN: a mark took the rope out of his hands; with the fight the ropes are gone.
+  bus.on('encounters.told', ({ entity, news }) => {
+    if (news !== 'slipped' || !isPulling(ctx, entity)) return;
+    end('attacked')({ entity });
+    fightOn(ctx, entity);
+  });
+  bus.on('encounters.ended', ({ entity }) => {
+    if (isPulling(ctx, entity)) end('cancelled')({ entity });
+  });
   bus.on('movement.started', end('moved'));
   bus.on('movement.steer_intent', end('moved'));
   bus.on('movement.stop_requested', end('moved'));

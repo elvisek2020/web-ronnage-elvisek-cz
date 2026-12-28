@@ -126,6 +126,8 @@ export const INVENTORY_ERRORS = {
   cooldown: 'cooldown',
   not_usable: 'not_usable',
   not_needed: 'not_needed',
+  /** PV1: `encounters` says so (`registerUseGate`): no more draughts in this fight. */
+  draughts_spent: 'draughts_spent',
   /** `grant`: unknown item/currency id. */
   unknown_item: 'unknown_item',
   /** `commit`: no pending mutation with that id (late or duplicate commit; ignored). */

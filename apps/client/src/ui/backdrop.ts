@@ -68,7 +68,9 @@ function ridges(): SVGSVGElement {
 }
 
 export function createBackdrop(baseUrl = defaultBaseUrl()): Backdrop {
-  const art = el('div', { className: 'backdrop__art' });
+  // The runes of the lobby's painted platform, in the colour of the class that stands on them (lobby.css).
+  const runes = el('div', { className: 'backdrop__runes' });
+  const art = el('div', { className: 'backdrop__art' }, runes);
   const element = el(
     'div',
     { className: 'backdrop', attrs: { 'aria-hidden': 'true' } },
@@ -84,6 +86,9 @@ export function createBackdrop(baseUrl = defaultBaseUrl()): Backdrop {
     if (current !== slot) return;
     element.classList.toggle('backdrop--art', found);
     art.style.backgroundImage = found ? `url("${artUrl(baseUrl, slot)}")` : '';
+    runes.style.maskImage =
+      found && slot === 'lobby' ? `url("${artUrl(baseUrl, 'lobbyRunes')}")` : '';
+    runes.hidden = !found || slot !== 'lobby';
   };
 
   return {
@@ -97,6 +102,8 @@ export function createBackdrop(baseUrl = defaultBaseUrl()): Backdrop {
       if (slot === null) return;
       element.classList.add(`backdrop--${slot}`);
       const result = known.get(slot);
+      // A picture that is there already does not have to come up out of the dark.
+      element.classList.toggle('backdrop--ready', result === true);
       if (result !== undefined) showArt(slot, result);
       else void probeArt(slot, baseUrl).then((found) => showArt(slot, found));
     },

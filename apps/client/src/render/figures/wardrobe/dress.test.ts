@@ -14,6 +14,7 @@ import type { LoadedModel } from '../../assets/asset-registry';
 import { OUTFIT_TINT_ATTRIBUTE } from '../outfit-tint';
 import { bodyRig, restMatrix, skinnedMeshesOf } from './body-rig';
 import {
+  BARE_ATTRIBUTE,
   DRESS_ATTRIBUTE,
   DRESS_BIND,
   joinDress,
@@ -22,7 +23,7 @@ import {
   TONE_HEAD,
   type DressPart,
 } from './dress';
-import { HeadPage } from './head-atlas';
+import { WHITE_PLACE } from './head-atlas';
 import { piecesFor } from './piece-store';
 import type { Piece } from './piece';
 import { hasContent, shippedCatalogs, shippedRegistry } from './shipped-fixture';
@@ -38,7 +39,7 @@ function headPart(mesh: SkinnedMesh): DressPart {
     joints: mesh.skeleton.bones.map(({ name }) => name),
     inverses: mesh.skeleton.boneInverses,
     bindMatrix: mesh.bindMatrix,
-    head: { tone: { role, base }, place: HeadPage.white },
+    head: { tone: { role, base }, place: WHITE_PLACE },
   };
 }
 
@@ -153,19 +154,29 @@ describe.skipIf(!hasContent)('joinDress', () => {
     expect(tones.map(({ role }) => role).sort()).toEqual(['eyes', 'hair', 'hair', 'skin']);
     const paint = geometry.getAttribute(DRESS_ATTRIBUTE);
     let at = 0;
+    let fingers = 0;
     for (const part of parts) {
       const dyed = part.geometry.attributes[OUTFIT_TINT_ATTRIBUTE];
+      const bare = part.geometry.attributes[BARE_ATTRIBUTE];
       const own = part.head
         ? tones.findIndex(
             ({ base, role }) => base === part.head!.tone.base && role === part.head!.tone.role,
           ) + TONE_HEAD
         : TONE_CLOTH;
       for (const vertex of drawn(part.geometry)) {
-        const expected = (dyed?.getX(vertex) ?? 0) > 0 ? TONE_DYED : own;
+        const isBare = (bare?.getX(vertex) ?? 0) > 0;
+        const expected = isBare
+          ? TONE_HEAD + tones.findIndex(({ role }) => role === 'skin')
+          : (dyed?.getX(vertex) ?? 0) > 0
+            ? TONE_DYED
+            : own;
+        if (isBare) fingers += 1;
         if (paint.array[at * 4 + 3] !== expected) expect.fail(`vertex ${at}`);
         at += 1;
       }
     }
+    // The gloves of a new mage end at the middle joint.
+    expect(fingers).toBeGreaterThan(50);
     expect(new Set(pieces.map(({ dyed }) => dyed))).toEqual(new Set([true, false]));
   });
 

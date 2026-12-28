@@ -1,0 +1,32 @@
+# HN „Nikdo“ (docs/milestones/HN-PV1.md §9, ADR 0103): names of the fight, its phases, its blows and what he calls. The loader merges this file with cs.yaml.
+# Informal, gender-neutral. „Nikdo“ always with a capital N; in messages he is „Zbroj jménem Nikdo“, so that nobody reads „Nikdo tě porazil“. Nobody dies: an
+# empty suit kneels down. The watchers are „hlídači“, „strážce“ is the class of the player. What the rules say on the screen and what the stand
+# answers: cs.trials-ui.yaml; refusals of ropes and draughts: cs.trials.yaml.
+mob.nobody.name: Zbroj jménem Nikdo
+encounter.nobody:
+  name: Kdo tu velí
+  phase:
+    guards: Na stráži
+    calls: Zbraň ven!
+    gropes: Bez hlavy
+# He knows only the orders of the watch, and in all of them there is a Nikdo. No recording.
+mob_call.nobody:
+  call1: Stůj! Kdo tam?
+  call2: Nikdo tě nepustí!
+  call3: Nikdo neustupuje!
+  end: Střídání… přišlo?
+skill.nobody_sweep:
+  name: Rozmach plechem
+  desc: Široce se rozmáchne před sebe. Za jeho zády jen skřípou panty.
+skill.nobody_thrust:
+  name: Bod přes celý sál
+  desc: Bodne před sebe v jedné dlouhé čáře. Stačí krok stranou.
+skill.nobody_stamp:
+  name: Dupnutí podle předpisu
+  desc: Dupne tam, kde právě stojíš, a hned ještě jednou. Předpis mluví o dvou botách.
+skill.nobody_halberds:
+  name: Zbraň ven!
+  desc: Stojany u obou stěn vystrčí halapartny. Utíkej doprostřed sálu, dál od provazů.
+skill.nobody_lamp:
+  name: Lustr na hlavu
+  desc: Lustr spadne na toho, kdo stojí pod ním. Prázdný plech pod ním klekne a chvíli si nechá líbit všechno.

@@ -150,6 +150,7 @@ interface Extras {
   mirror?: [number, number];
   omit?: number[];
   dye?: number[];
+  bare?: number[];
   hair?: string;
   beard?: boolean;
   cover?: number;
@@ -332,7 +333,7 @@ describe('shipped wardrobe', () => {
       const { pieces } = piecesOf(file);
       for (const { name, extras, indices } of pieces) {
         expect(['armour', 'skin'], name).toContain(extras.role);
-        for (const ranges of [extras.mirror, extras.omit, extras.dye]) {
+        for (const ranges of [extras.mirror, extras.omit, extras.dye, extras.bare]) {
           let last = 0;
           for (const [from, count] of pairsOf(ranges)) {
             expect(from % 3 === 0 && count % 3 === 0 && count > 0, name).toBe(true);

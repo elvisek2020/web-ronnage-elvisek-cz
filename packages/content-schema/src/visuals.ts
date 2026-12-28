@@ -217,10 +217,7 @@ export const FigureRulesSchema = z.strictObject({
   outfit_tint_strength: Probability.optional(),
   /** How somebody sits on the ground (no animation set has it). Absent = nobody shows it, the figure stands. */
   sitting: SittingSchema.optional(),
-  /**
-   * M6.5: per body option, only in the lobby and the character window and only for classes that strike
-   * (`attack_anim: melee`) with something in the right hand. Absent = the plain idle clip.
-   */
+  /** Not read any more: whoever is shown to the player has a stance of its own (client, `figures/stances.ts`). Stays for the format. */
   ready_pose: z.record(z.string(), ReadyPoseSchema).optional(),
 });
 export type FigureRules = z.output<typeof FigureRulesSchema>;

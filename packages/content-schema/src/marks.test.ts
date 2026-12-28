@@ -120,8 +120,10 @@ describe('a skill with a mark', () => {
     expect(refused({ ...sweep, effects: [{ ...share, hp_share: 0.5 }] })).toBe(
       'effects.0.hp_share',
     );
-    const blow = { ...sweep, cast_time_s: 0, ground: undefined, effects: [share] };
-    expect(refused(blow)).toBe('effects.0.hp_share');
+    const blow = { ...sweep, ground: undefined, effects: [share] };
+    expect(refused({ ...blow, cast_time_s: 1.8, interruptible: true })).toBe('effects.0.hp_share');
+    // HN, PV1: an instant one nobody casts; who may have it says content-build.
+    expect(refused({ ...blow, cast_time_s: 0 })).toBe('');
   });
 
   it('hits enemies only, and lies at a target only when it has one', () => {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import type { OwnEncounter } from '../encounters/encounter-store';
+import { NO_RULES, type OwnEncounter } from '../encounters/encounter-store';
 import { TEST_ENCOUNTER, TEST_ENCOUNTERS } from '../encounters/summit-fixture';
 import { installFakeDocument } from './admin/test-dom';
 import { createEncounterBanner } from './encounter-banner';
@@ -11,7 +11,7 @@ afterEach(() => void delete (globalThis as { document?: unknown }).document);
 it('reads its news to whoever cannot see it, but not every second of the last minute', () => {
   const banner = createEncounterBanner((key) => key);
   const own: OwnEncounter = {
-    ...{ id: TEST_ENCOUNTER, mob: 900, phase: 3, phases: 3, hurried: false },
+    ...{ id: TEST_ENCOUNTER, mob: 900, phase: 3, phases: 3, hurried: false, rules: NO_RULES },
     ...{ endsAtMs: 480_000, fightsAtMs: 0 },
   };
   const status = [...(banner.element.children as Iterable<Element>)].at(-1)!;

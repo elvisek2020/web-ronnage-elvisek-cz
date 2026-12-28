@@ -120,7 +120,7 @@ describe('creatures that are people', () => {
     expect(
       await issuesOf(
         [STOKER, 'mob_call.ash_raider_f.call1', 'mob_call.ash_raider_f.flee'],
-        [STOKER, 'mob_call.ash_raider_f.call2', 'mob_call.nobody.call1'],
+        [STOKER, 'mob_call.ash_raider_f.call2', 'mob_call.no_such_voice.call1'],
         [
           STOKER,
           'flee: { text_key: mob_call.ash_raider_f.flee',
@@ -129,7 +129,7 @@ describe('creatures that are people', () => {
       ),
     ).toEqual([
       `${calls}fight.0.text_key: must be mob_call.<voice>.call1 to call4`,
-      `${calls}fight.1.text_key: i18n key "mob_call.nobody.call1" is missing in i18n/cs.yaml`,
+      `${calls}fight.1.text_key: i18n key "mob_call.no_such_voice.call1" is missing in i18n/cs.yaml`,
       `${calls}flee.text_key: must be mob_call.<voice>.flee`,
     ]);
     const other = await issuesOf(['voices.yaml', 'ash_raider_f.call1', 'ash_raider_f.call3']);
@@ -165,9 +165,9 @@ describe('the Popeláři', () => {
       'mob.ash_smoker',
       'mob.ash_stoker',
     ]);
-    // R2.3: and four who carry the fire of the chain „Cizí oheň“, with a band of their own. R2.4: the guardian, who is alone. R3: two shadows.
+    // R2.3: and four who carry the fire of the chain „Cizí oheň“, with a band of their own. R2.4: the guardian, who is alone. R3: two shadows. HN: Nikdo, who is none.
     // P2, P5: the Bdělí, four at home and four of the chain „Velká voda“.
-    expect(Object.keys(mobPeopleOf(mobs))).toHaveLength(band.length + 4 + 1 + 2 + 4 + 4);
+    expect(Object.keys(mobPeopleOf(mobs))).toHaveLength(band.length + 4 + 1 + 2 + 4 + 4 + 1);
     for (const { id, level, appearance, ai, skills: own, drop_table } of band) {
       const { person } = appearance;
       expect([level >= 17 && level <= 19, person?.defeat, ai.wander_m], id).toEqual([

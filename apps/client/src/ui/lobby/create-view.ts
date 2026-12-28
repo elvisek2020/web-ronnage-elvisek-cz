@@ -7,6 +7,7 @@
  * The form is `display: contents`: the areas are items of the lobby grid (lobby.css), their DOM
  * order (class, look, name) is the tab order.
  */
+import type { ItemCatalog } from '@ronnage/content-schema';
 import type { MetaResponse } from '@ronnage/protocol';
 import type { Appearance } from '@ronnage/shared';
 import type { Translate } from '../../i18n/translator';
@@ -14,6 +15,9 @@ import { createAppearancePanel } from '../appearance-panel';
 import { el, errorBox, showError } from '../dom';
 import { errorOf, nameRulesOf, validateCharacterForm, type FormError } from '../forms';
 import { classEmblem } from './class-emblem';
+import { openingClassOf } from './people';
+import type { RoadGear } from './promise';
+import { createRoadView } from './road-view';
 
 export interface CreateViewOptions {
   t: Translate;
@@ -22,6 +26,12 @@ export interface CreateViewOptions {
   create: (name: string, classId: string, appearance: Appearance) => Promise<void>;
   /** The class or the appearance changed (the preview follows it). */
   onLookChange: (classId: string, appearance: Appearance) => void;
+  /** The things of the game for „Kým se staneš“; absent = no such row (nothing could be shown). */
+  items?: ItemCatalog | null;
+  /** Somebody is about to choose this class. */
+  onClassNear?: (classId: string) => void;
+  /** Somebody is about to look at this step of it. */
+  onRoadNear?: (classId: string, appearance: Appearance, gear: RoadGear) => void;
   /** A create request started (true) or ended: meanwhile nobody may leave the view. */
   onBusy: (busy: boolean) => void;
   /** The view is the first thing on screen (no character): the HUD focuses the class radio. */
@@ -38,6 +48,8 @@ export interface CreateView {
   selectedClass(): string | null;
   /** Current appearance selection. */
   appearance(): Appearance;
+  /** What the figure wears ahead of its time, null = today. */
+  road(): RoadGear | null;
   /** Focuses the checked class (the first control in visual order). */
   focus(): void;
 }
@@ -82,6 +94,7 @@ export function createCreateView(options: CreateViewOptions): CreateView {
     className: 'class-cards',
     attrs: { role: 'radiogroup', 'aria-label': classTitle },
   });
+  const openingClass = openingClassOf(meta.classes);
   meta.classes.forEach((playable, index) => {
     const nameId = `lobby-class-${index}-name`;
     const descriptionId = `lobby-class-${index}-description`;
@@ -95,49 +108,63 @@ export function createCreateView(options: CreateViewOptions): CreateView {
         'aria-describedby': descriptionId,
       },
     });
-    radio.checked = index === 0;
+    radio.checked = playable.id === openingClass;
     if (radio.checked && options.autofocus && !guest) radio.setAttribute('data-autofocus', '');
     radio.addEventListener('change', () => {
       if (!radio.checked) return;
-      // Resets the look to the class defaults; the panel reports it through onChange.
+      road?.setClass(playable.id);
+      // Resets the look to the first person of the class; the panel reports it through onChange.
       if (appearance) appearance.setClass(playable.id);
       else options.onLookChange(playable.id, {});
     });
     radios.push(radio);
-    classes.append(
+    const near = () => options.onClassNear?.(playable.id);
+    radio.addEventListener('focus', near);
+    const card = el(
+      'label',
+      { className: 'class-card' },
+      radio,
+      classEmblem(playable.id, playable.color),
       el(
-        'label',
-        { className: 'class-card' },
-        radio,
-        classEmblem(playable.id, playable.color),
-        el(
-          'span',
-          { className: 'class-card__text' },
-          el('strong', {
-            className: 'class-card__name',
-            text: t(playable.nameKey),
-            attrs: { id: nameId },
-          }),
-          el('span', {
-            className: 'class-card__description',
-            text: t(playable.descriptionKey),
-            attrs: { id: descriptionId },
-          }),
-        ),
+        'span',
+        { className: 'class-card__text' },
+        el('strong', {
+          className: 'class-card__name',
+          text: t(playable.nameKey),
+          attrs: { id: nameId },
+        }),
+        el('span', {
+          className: 'class-card__description',
+          text: t(playable.descriptionKey),
+          attrs: { id: descriptionId },
+        }),
       ),
     );
+    card.addEventListener('pointerenter', near);
+    classes.append(card);
   });
   const selectedClass = () => radios.find((radio) => radio.checked)?.value ?? null;
 
+  const lookNow = () => appearance?.selection() ?? {};
+  const road =
+    options.items && openingClass !== null
+      ? createRoadView({
+          t,
+          items: options.items,
+          classId: openingClass,
+          onChange: () => options.onLookChange(selectedClass() ?? openingClass, lookNow()),
+          onNear: (gear) => options.onRoadNear?.(selectedClass() ?? openingClass, lookNow(), gear),
+        })
+      : null;
+
   // --- 2 look ------------------------------------------------------------------------------------
-  const firstClass = meta.classes[0]?.id ?? null;
   const appearance =
-    firstClass === null || meta.appearance.slots.length === 0
+    openingClass === null || meta.appearance.slots.length === 0
       ? null
       : createAppearancePanel({
           t,
           meta,
-          classId: firstClass,
+          classId: openingClass,
           onChange: (selection) => {
             const classId = selectedClass();
             if (classId) options.onLookChange(classId, selection);
@@ -188,7 +215,7 @@ export function createCreateView(options: CreateViewOptions): CreateView {
       className: 'lobby__view',
       attrs: { novalidate: '', 'data-testid': 'lobby-create' },
     },
-    area(1, classTitle, 'lobby-area--class', 'lobby-create-class', classes),
+    area(1, classTitle, 'lobby-area--class', 'lobby-create-class', classes, road?.element ?? null),
     appearance
       ? area(
           2,
@@ -248,7 +275,7 @@ export function createCreateView(options: CreateViewOptions): CreateView {
     options.onBusy(true);
     showMessage(null);
     options
-      .create(result.name, result.classId, appearance?.selection() ?? {})
+      .create(result.name, result.classId, lookNow())
       .catch((failure: unknown) => showMessage(errorOf(failure)))
       .finally(() => {
         busy = false;
@@ -264,7 +291,8 @@ export function createCreateView(options: CreateViewOptions): CreateView {
   return {
     element: form,
     selectedClass,
-    appearance: () => appearance?.selection() ?? {},
+    appearance: lookNow,
+    road: () => road?.gear() ?? null,
     focus: () => (radios.find((radio) => radio.checked) ?? input).focus(),
   };
 }

@@ -1,0 +1,74 @@
+# PV1 „Naslouchač“ (ADR 0103, docs/milestones/HN-PV1.md): the stone stag, everybody's own. His skin lets hardly anything of a blow through. Every twenty
+# seconds the music stops and he listens: whoever takes the hands off cracks the skin, and the next mark that hits closes it again. He sleeps: only staff may
+# wake him, on the top of Hláska until his hall under the tower is there. Three draughts, or neither skill would count. Bands: sim-runner listener.test.ts,
+# every level and both classes. Change numbers here, never the bands there.
+id: encounter.listener
+name_key: encounter.listener.name
+zone: zone.greenhollow
+mob: mob.listener
+arena: { center: { x: 746, z: 604 }, radius: 17 }
+spawn: { at: { x: 757, z: 600 }, face: { x: 746, z: 604 } }
+object: { model: stone_stag, at: { x: 757, z: 600 }, use_radius_m: 3 }
+asleep: true
+draughts: 3
+# The gear of the shops comes in steps, so every level has a row of its own and a test of its own. Magic defence is high because of tonics of mana: with three of
+# them a mage heals herself through nearly everything, unless the fight outlasts them. The armour is thin for the same reason: what costs no mana may hurt him.
+# He kneels for 2.2 s and not longer: that is the only time in which somebody who leaves no mark gets at him.
+level: caller
+levels:
+  - { level: 8, hp: 1590, patk: 12, pdef: 19, mdef: 16 }
+  - { level: 9, hp: 1610, patk: 12, pdef: 18, mdef: 30 }
+  - { level: 10, hp: 1760, patk: 10, pdef: 16, mdef: 58 }
+  - { level: 11, hp: 1800, patk: 10, pdef: 16, mdef: 64 }
+  - { level: 12, hp: 1870, patk: 10, pdef: 16, mdef: 64 }
+  - { level: 13, hp: 1970, patk: 10, pdef: 17, mdef: 67 }
+  - { level: 14, hp: 2430, patk: 20, pdef: 24, mdef: 94 }
+  - { level: 15, hp: 2470, patk: 21, pdef: 24, mdef: 96 }
+  - { level: 16, hp: 2510, patk: 22, pdef: 25, mdef: 98 }
+  - { level: 17, hp: 2560, patk: 23, pdef: 26, mdef: 98 }
+  - { level: 18, hp: 2840, patk: 29, pdef: 27, mdef: 102 }
+  - { level: 19, hp: 2880, patk: 30, pdef: 27, mdef: 104 }
+  - { level: 20, hp: 3080, patk: 30, pdef: 32, mdef: 98 }
+  - { level: 21, hp: 3110, patk: 32, pdef: 33, mdef: 94 }
+  - { level: 22, hp: 3110, patk: 34, pdef: 34, mdef: 96 }
+  - { level: 23, hp: 3110, patk: 35, pdef: 36, mdef: 97 }
+skin: { takes: 0.06, opened: { s: 12, takes: 1.25, kneel_s: 2.2, shuts_on_mark: true } }
+prelude_s: 4
+phases:
+  # One circle and the silence, nothing more, until both are understood.
+  - id: listens
+    name_key: encounter.listener.phase.listens
+    until_hp: 0.7
+    every_s: 7
+    moves: [{ skills: [skill.stag_stomp] }]
+    special:
+      first_s: 6
+      every_s: 20
+      hush: { fade_s: 2, listen_s: 2.5, forgive_s: 0.3, rest_s: 2, wave: skill.stag_wave }
+  - id: repeats
+    name_key: encounter.listener.phase.repeats
+    until_hp: 0.35
+    every_s: 6.5
+    moves:
+      [{ skills: [skill.stag_antlers] }, { skills: [skill.stag_echo, skill.stag_echo], gap_s: 0.4 }]
+    special:
+      first_s: 8
+      every_s: 20
+      hush: { fade_s: 2, listen_s: 2.5, forgive_s: 0.3, rest_s: 2, wave: skill.stag_wave }
+  - id: answers
+    name_key: encounter.listener.phase.answers
+    until_hp: 0
+    every_s: 5.5
+    moves:
+      [
+        { skills: [skill.stag_echo, skill.stag_echo], gap_s: 0.4 },
+        { skills: [skill.stag_antlers] },
+        { skills: [skill.stag_stomp] },
+      ]
+    special:
+      first_s: 5
+      every_s: 20
+      hush: { fade_s: 2, listen_s: 2.5, forgive_s: 0.3, rest_s: 2, wave: skill.stag_wave }
+limit_s: 480
+absent_s: 20
+max_running: 8

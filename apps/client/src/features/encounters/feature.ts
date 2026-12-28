@@ -17,7 +17,9 @@ import {
   CABIN_RISES_MS,
   DREAM_FIGHT_KEYS,
   fightKindOf,
+  isTrialKind,
   SHOAL_FIGHT_KEYS,
+  TRIAL_FIGHT_KEYS,
   VOICE_KEY,
   WORD_SAID_KEY,
   type FightKind,
@@ -51,6 +53,7 @@ import { FINALES } from '../../ui/quests/completion';
 import { FIGHTS } from '../fights/public';
 import { NPC_TALK, QUESTS_IN_TALK } from '../npc/public';
 import { ANSWERS } from '../answers/public';
+import { TRIALS } from '../trials/public';
 import { ENCOUNTERS } from './public';
 
 /** He kneels so long when nobody says how long he is staggered (ms): his broken cast is told by its end alone. */
@@ -74,8 +77,20 @@ const HURRIED: Readonly<Record<FightKind, 'flame_rise' | 'charge' | 'choir'>> = 
     cabin: 'charge',
     stone: 'choir',
     dream: 'flame_rise',
+    armour: 'charge',
+    stag: 'choir',
   },
 };
+
+/**
+ * HN, PV1: what the beginning and every new phase look and sound like. Neither is a fire: tin throws dust and rattles, stone cracks. Beaten both kneel there for as long as the
+ * server keeps them (ms, `balance.spawn.corpse_s`), then they stand on their place again.
+ */
+const TRIAL_NEWS = {
+  armour: { moment: 'skill.nobody_stamp', sound: 'shield_knock', won: 'bell' },
+  stag: { moment: 'skill.stag_stomp', sound: 'stones_land', won: 'choir' },
+} as const;
+const TRIAL_HOME_MS = 3_950;
 
 /** V1: a dream begins, burns and goes out like the fire of the bowl, in words of its own. */
 const fireKeys = (kind: FightKind) => (kind === 'dream' ? DREAM_FIGHT_KEYS : ENCOUNTER_KEYS);
@@ -143,7 +158,8 @@ export const encountersFeature = defineClientFeature({
     const lookOf = (id: string): BowlLook => {
       // He is out there, also while he goes out.
       if (store.own()?.id === id || spark?.id === id) return 'empty';
-      if (asleep.has(id)) return isStaff ? 'calling' : 'low';
+      // HN, PV1: two of them stand on the same ground: while one fights nothing of the other is there.
+      if (asleep.has(id)) return isStaff && !store.own() && !spark ? 'calling' : 'low';
       // A closed log (a quick return, an answer got lost) knows nothing: the bowl stays as it was.
       if (log?.who() === null) return looks.get(id) ?? 'low';
       const look = isWanted(log, id)
@@ -180,6 +196,7 @@ export const encountersFeature = defineClientFeature({
             label(one) {
               const kind = fightKindOf(one);
               if (kind === 'dream') return t(DREAM_FIGHT_KEYS.start);
+              if (isTrialKind(kind)) return t(TRIAL_FIGHT_KEYS[kind].start);
               return t(
                 kind === 'cabin' || kind === 'stone'
                   ? SHOAL_FIGHT_KEYS[kind].start
@@ -189,8 +206,9 @@ export const encountersFeature = defineClientFeature({
             own(nowMs) {
               const own = store.own();
               if (!own) return null;
-              const hpPct = around.mob(own.mob)?.hpPct ?? 100;
-              return { fightInMs: own.fightsAtMs - nowMs, health: hpPct / 100 };
+              const mob = around.mob(own.mob);
+              const health = (mob?.hpPct ?? 100) / 100;
+              return { fightInMs: own.fightsAtMs - nowMs, health, isThere: mob !== null };
             },
             atHand: () => atHand()?.index ?? null,
             fighters: () =>
@@ -272,6 +290,11 @@ export const encountersFeature = defineClientFeature({
     const showAt = (id: number, moment: 'flame_rise' | 'flame_phase') => {
       const body = bodyOf(id);
       const kind = kindOf(store.own()?.id);
+      if (isTrialKind(kind)) {
+        if (body) world?.showMomentAt(TRIAL_NEWS[kind].moment, body.x, body.z, body.heading);
+        audio.soundAt(TRIAL_NEWS[kind].sound, body ? { x: body.x, z: body.z } : null);
+        return;
+      }
       if (kind === 'cabin' || kind === 'stone') {
         if (body) world?.showMomentAt(SHOAL_NEWS[kind].moment, body.x, body.z, body.heading);
         audio.soundAt(SHOAL_NEWS[kind].sound, body ? { x: body.x, z: body.z } : null);
@@ -320,7 +343,21 @@ export const encountersFeature = defineClientFeature({
         default: {
           const body = bodyOf(fight.mob);
           const kind = kindOf(fight.id);
-          if (kind === 'cabin' || kind === 'stone') {
+          if (isTrialKind(kind)) {
+            const { results } = TRIAL_FIGHT_KEYS[kind];
+            const homeMs = nowMs + (change === 'won' && body ? TRIAL_HOME_MS : 0);
+            if (change === 'won') {
+              journal({ i18nKey: results.won });
+              audio.soundAt(TRIAL_NEWS[kind].won, body);
+              if (body) spark = { id: fight.id, x: body.x, z: body.z, atMs: homeMs };
+              else notice(results.won);
+            } else {
+              forgetEmbers();
+              if (body) world?.showMomentAt(TRIAL_NEWS[kind].moment, body.x, body.z);
+              audio.soundAt(TRIAL_NEWS[kind].sound, body);
+              notice(results[change]);
+            }
+          } else if (kind === 'cabin' || kind === 'stone') {
             if (change === 'won') journal({ i18nKey: SHOAL_FIGHT_KEYS[kind].results.won });
             else forgetEmbers();
             if (body) world?.showMomentAt(SHOAL_NEWS[kind].moment, body.x, body.z);
@@ -373,7 +410,8 @@ export const encountersFeature = defineClientFeature({
       const own = store.own();
       const gold = own !== null && find(FIGHTS)?.casts.of(own.mob, nowMs)?.interruptible === true;
       const branch = find(ANSWERS)?.branchNow()?.id ?? null;
-      banner.show(encounterBannerView(own, guide, gold, nowMs, branch));
+      const tips = find(TRIALS)?.tips(nowMs);
+      banner.show(encounterBannerView(own, guide, gold, nowMs, branch, tips));
       if (banner.shown === shown) return;
       shown = banner.shown;
       place?.changed();
@@ -539,8 +577,11 @@ export const encountersFeature = defineClientFeature({
         const { id, x, z } = spark;
         spark = null;
         showBowls();
+        const kind = kindOf(id);
+        // HN, PV1: his last words were read, and he stands on his place again.
+        if (isTrialKind(kind)) return notice(TRIAL_FIGHT_KEYS[kind].results.won);
         world?.showMomentAt('flame_out', x, z);
-        notice(fireKeys(kindOf(id)).results.won);
+        notice(fireKeys(kind).results.won);
       },
       dispose() {
         stopFight();

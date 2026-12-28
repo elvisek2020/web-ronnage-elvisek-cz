@@ -6,6 +6,7 @@
 import { Bone, type BufferGeometry, type Group, Matrix4, Mesh, SkinnedMesh } from 'three';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import type { LoadedModel } from '../../assets/asset-registry';
+import { addEyeJoints } from './eye-joints';
 
 /** Parts bound this far apart (matrix elements, metres) still count as one rest pose. */
 const SAME_POSE = 1e-3;
@@ -52,6 +53,8 @@ function createRig(scene: Group): BodyRig {
   bare.traverse((node) => {
     if (node instanceof Mesh) meshes.push(node as Mesh);
   });
+  bare.updateMatrixWorld(true);
+  addEyeJoints(bare, meshes);
   for (const mesh of meshes) mesh.removeFromParent();
   bare.updateMatrixWorld(true);
   const toRoot = bare.matrixWorld.clone().invert();

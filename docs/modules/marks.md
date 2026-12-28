@@ -50,6 +50,8 @@ nejvýš tak daleko od cíle: střed kruhu je jediné bezpečné místo, `fairWa
 - **Ušetřený** je hráč, kterého kdykoli během plnění drželo znehybnění (`Immobile`), nebo byl v úkrytu (`HazardShelter`: vstup, oživení, přesun, vypadlé
   spojení; po návratu jen do vlastní první rány nebo dovednosti, jinak by každý krátký výpadek dal 30 s bezpečí před všemi plochami). Zapíše se do `GroundMark.spared` a platí do konce, i když pak popojde. Tvory plocha hráče zasáhne vždy.
 - **Tvorové si neubližují**, hráči také ne: zasahuje jen druhou stranu.
+- **Plocha, kterou nikdo nesesílá** (HN, [ADR 0103](../adr/0103-a-skin-that-opens.md)): `GroundMark.loose`. Klade ji `strikeFrom` ([skills](skills.md)), dopadne sama v `landsMs` (`dueLooseMarks`, systém `skills.traps`) a zmizí se smrtí nebo odchodem svého tvora, `cancelLooseMarks` ji vezme dřív.
+  Víc takových najednou se ptá `isFairMark` s `beside`: cesta ven z jedné nesmí vést do druhé.
 - **Soukromá plocha** (R2.4, [ADR 0090](../adr/0090-private-fights.md)): plocha soukromého tvora patří týmž postavám jako on, zasáhne jen je a ostatním v cestě ven
   nepřekáží. Ptá se `mayMeet` podle toho, kdo ji položil.
 - Konec sesílatele plochu zruší: smrt, přerušené sesílání, vodítko, zmizení ze světa.

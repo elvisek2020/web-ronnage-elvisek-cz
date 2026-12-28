@@ -114,10 +114,10 @@
   gap: 8px;
 }
 
-/* A phone held sideways: only the button stays at the lower edge, what a guest is stands under the title. */
-@container lobby (width < 900px) and (height < 560px) {
+/* One column: only the button stays at the lower edge, what a guest is stands once at the end of the page. */
+@container lobby (width < 900px) {
   .screen--lobby[data-view='create'] > .lobby:has(.lobby-area--guest) {
-    grid-template-areas: 'head' 'note' 'guest' 'stage' 'class' 'look' 'name' 'foot';
+    grid-template-areas: 'head' 'note' 'stage' 'class' 'look' 'guest' 'name' 'foot';
   }
 
   .lobby-area--guest {
@@ -139,7 +139,15 @@
     padding: 8px 14px 12px;
     border: 1px solid var(--shell-edge);
     border-radius: 10px;
-    background: rgb(12 15 18 / 97%);
+    background: rgb(12 15 18);
+    box-shadow: 0 0 0 8px var(--lobby-ground);
+  }
+}
+
+/* A phone held sideways: it stands under the title. */
+@container lobby (width < 900px) and (height < 560px) {
+  .screen--lobby[data-view='create'] > .lobby:has(.lobby-area--guest) {
+    grid-template-areas: 'head' 'note' 'guest' 'stage' 'class' 'look' 'name' 'foot';
   }
 }
 

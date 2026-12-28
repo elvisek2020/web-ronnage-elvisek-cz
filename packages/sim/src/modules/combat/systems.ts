@@ -20,7 +20,7 @@ import {
   swallowDamage,
   type CombatStats,
 } from '../vitals';
-import { planApproach } from './approach';
+import { isAttackHeld, planApproach } from './approach';
 import { COMBAT_MODULE_ID, delaySwing, distanceXZ, reachOf, stopAutoAttack } from './api';
 import { AutoAttack, SwingTimer } from './components';
 import { COMBAT_SECTION } from './types';
@@ -112,6 +112,11 @@ function updateAttacker(ctx: SimContext, attacker: EntityId): void {
   }
   // R2.1: it runs past or up to somebody with a skill; the attack goes on where the run ends.
   if (isDashing(world, attacker)) return;
+  // PV1: the attack rests, and only its own walk with it.
+  if (isAttackHeld(ctx, attacker)) {
+    if (world.get(attacker, MovePath)?.by === COMBAT_MODULE_ID) stopMoving(ctx, attacker, 'halted');
+    return;
+  }
   // 2. in reach: halt, face, swing
   const reach = reachOf(stats, ctx);
   if (d <= reach) {

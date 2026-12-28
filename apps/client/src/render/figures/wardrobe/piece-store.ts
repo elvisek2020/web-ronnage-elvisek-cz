@@ -12,19 +12,21 @@ import type { AssetRegistry, LoadedModel } from '../../assets/asset-registry';
 import { OUTFIT_TINT_ATTRIBUTE } from '../outfit-tint';
 import { bodyShape, omitRanges, rangesOf, type IndexRange } from './both-bodies';
 import { coveredPiece } from './cover';
+import { BARE_ATTRIBUTE } from './dress';
 import { FrameQueue } from './frame-queue';
 import { mirrored } from './mirror';
 import type { Piece, PieceSet } from './piece';
 import { WORN_SLOTS, type WornSlot } from './pieces';
 
-/** Marks the vertices of `ranges` as cloth that takes the player's colour. */
-function markDye(geometry: BufferGeometry, ranges: readonly IndexRange[]): void {
+/** Marks the vertices of `ranges`: cloth in the player's colour (`OUTFIT_TINT_ATTRIBUTE`) or skin (`BARE_ATTRIBUTE`). */
+function mark(geometry: BufferGeometry, name: string, ranges: readonly IndexRange[]): void {
+  if (ranges.length === 0) return;
   const mask = new Float32BufferAttribute(geometry.getAttribute('position').count, 1);
   const index = geometry.index!;
   for (const [start, count] of ranges) {
     for (let i = start; i < start + count; i += 1) mask.setX(index.getX(i), 1);
   }
-  geometry.setAttribute(OUTFIT_TINT_ATTRIBUTE, mask);
+  geometry.setAttribute(name, mask);
 }
 
 function finished(mesh: SkinnedMesh, slot: WornSlot): Piece {
@@ -33,7 +35,8 @@ function finished(mesh: SkinnedMesh, slot: WornSlot): Piece {
   // The shape comes from a copy, so marks and cuts never reach the template.
   let geometry = bodyShape(mesh.geometry, mesh.morphTargetInfluences?.[0] ?? 0);
   const dye = rangesOf(extras.dye);
-  if (dye.length > 0) markDye(geometry, dye);
+  mark(geometry, OUTFIT_TINT_ATTRIBUTE, dye);
+  mark(geometry, BARE_ATTRIBUTE, rangesOf(extras.bare));
   const mirror = omitRanges(geometry, rangesOf(extras.omit), rangesOf(extras.mirror)[0] ?? null);
   if (mirror) geometry = mirrored(geometry, mirror, joints);
   const { hair, cover } = extras;

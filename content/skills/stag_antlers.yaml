@@ -1,0 +1,14 @@
+# PV1 (docs/milestones/HN-PV1.md): the stone stag sweeps the ground before him with his antlers, from the second phase on.
+id: skill.stag_antlers
+name_key: skill.stag_antlers.name
+desc_key: skill.stag_antlers.desc
+icon: embers
+vfx: arcane
+level_required: 1
+mp_cost: 0
+cooldown_s: 0
+cast_time_s: 2
+range_m: 40
+target: enemy
+ground: { shape: { kind: cone, r: 8, deg: 100 }, at: self }
+effects: [{ kind: damage, school: physical, power: 0, scaling: 0, hp_share: 0.37 }]

@@ -1,0 +1,14 @@
+# PV1 (ADR 0103, docs/milestones/HN-PV1.md): what comes back to whoever was loud while the stone stag listened. Nobody casts it: it is the end of a silence
+# (`special.hush.wave`), therefore instant, one blow, without a mark. A mark and a wave in a row leave a full character standing.
+id: skill.stag_wave
+name_key: skill.stag_wave.name
+desc_key: skill.stag_wave.desc
+icon: embers
+vfx: arcane
+level_required: 1
+mp_cost: 0
+cooldown_s: 0
+cast_time_s: 0
+range_m: 40
+target: enemy
+effects: [{ kind: damage, school: physical, power: 0, scaling: 0, hp_share: 0.36 }]

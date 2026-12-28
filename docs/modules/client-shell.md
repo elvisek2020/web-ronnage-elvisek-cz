@@ -197,13 +197,39 @@ Pravidla relací na serveru se nezměnila.
   (kontejner `lobby-art`): z nich se počítá posun malby, aby její runová plošina ležela pod postavou
   v obou obrazovkách (měřítko `--art-scale` nechává posunu rezervu a `max()` ho zastaví, takže malba vždy
   kryje celou obrazovku; `translate` a `scale`, protože `transform` používá pomalý pohyb ze `shell.css`;
-  0,4 s, s `prefers-reduced-motion` bez přechodu). Panel vzhledu sahá i vedle pole jména; pod
+  1,05 s jako kamera, s `prefers-reduced-motion` bez přechodu). Při otevření lobby se malba neposouvá (`data-settled` přijde
+  za 250 ms), jinak by ujížděla pod postavou, která už stojí. Panel vzhledu sahá i vedle pole jména; pod
   místní výškou 640 px (1280 × 720 při měřítku 1,4) je úspornější a vejde se celý, pod 500 px se posouvají
   jen jeho řádky a „Náhodně“ s „Výchozí vzhled“ zůstávají. Mřížka má nejvýš 1600 px a od této šířky
-  větší písmo. Nápověda „otoč tažením“ zmizí po prvním tažení nebo po 6 s. Plátno náhledu při zakládání pokračuje pod boční panely. Hlášení (údržba, smazaná
+  větší písmo. Nápověda „otoč tažením“ zmizí po prvním tažení nebo po 6 s. Hlášení (údržba, smazaná
   postava, odmítnutý vstup) leží nad horním okrajem scény a nic neodsouvají; řádek o smazání
   a odmítnutém vstupu při přechodu na novou postavu zmizí. Pod 900 px místní šířky je jeden sloupec
-  (postava 240 px, pak části), stránka se posouvá a lišta s hlavním tlačítkem drží u spodního okraje.
+  (postava, pak části), stránka se posouvá a lišta s hlavním tlačítkem drží u spodního okraje. Při tvorbě zůstává postava nahoře na očích
+  (44 % výšky, `position: sticky`, vlastní výřez malby) a volby jedou pod ní; hostovi drží dole jen tlačítko. Malba je tu jen za postavou, přes celou šířku a dole i nahoře se ztrácí
+  v klidném pozadí (`--lobby-ground`); popisek verze se v jednom sloupci neukazuje, ležel by přes hlavní tlačítko.
+- **Scéna** (`render/character-preview.ts` a `render/preview-stage/`): plátno je v lobby přes celou stránku i pod panely, postava je komponovaná do volného místa
+  mezi nimi (`stageBox`).
+  - **Světlo** (`light.ts`, `PORTRAIT_LIGHT`) je tentýž večer jako na malbě: slunce zezadu, hlavní světlo zepředu, šedozelený stín lesa, nic modrého. Hlavní světlo vrhá stín jen na
+    postavu, na namalovaný kámen jen slunce (`sunOnStone`). Tmavá pleť dostane víc světla zepředu a míň slunce zezadu, nejsvětlejší o něco méně (`lightOnSkin` v `figures/wardrobe/head-surface.ts`): jen
+    pleť, vlasy a látka mají barvu, kterou hráč vybral, a vlasy ji v teplém světle nepřehánějí (`HAIR_KEEPS`). Stíny na postavě nemají zrno (`stillShadows`). Okno Postava má totéž
+    světlo bez kamene, takže je to v obou táž osoba.
+  - **Kamera** (`stage-camera.ts`, `shots.ts`) má dlouhé ohnisko. Volba pleti, účesu, barvy vlasů a vousů s ní dojede na obličej, všechno ostatní zpátky na celou postavu
+    (`shotForChange`), ručně totéž dělá kulaté tlačítko `lobby-shot`. Malba jede s ní a rozostří se (`data-shot`), zbraň, štít i hůl klesnou z obrazu.
+    Na vysoké úzké stránce (tablet nastojato) rozhoduje šířka a postava je menší, ale chodidla zůstávají na namalovaném kameni. Mezi seznamem a tvorbou se malba přesune hned, jako postava.
+  - **Runy** jsou tyrkysové, jak jsou namalované. Když na plošinu vstoupí jiné povolání (až tam opravdu stojí, `onStanding`, ne při stisku), jednou vzplanou v jeho barvě (maska `art/lobby-runes.webp` z
+    `tools/asset-pipeline/scripts/lobby-runes.mjs`, `--lobby-rune`, `data-lobby-flare`) a zvedne se pár jisker (`motes.ts`).
+  - **Postava** se dívá na hráče, dýchá a mrká (`figures/presence.ts`, `stances.ts`, `life.ts`, viz [client-armour.md](client-armour.md)). S omezeným pohybem se nic nehýbe,
+    ale kdo ji otočí, na toho se podívá taky.
+  - **Úspora:** po 8 s bez doteku 30 snímků, se „Šetřit baterii“ vždy 30 a bod na bod; ostrost je jinak 2 body na bod a zařízení, které snímky nestíhá, ji samo sníží
+    (`pace.ts`). Pravidelných 30 snímků za sekundu není pomalost, ale displej v úsporném režimu iPadu: tam ostrost zůstává. Na `low` zůstává procedurální figurka bez přiblížení a bez řádku „Kým se staneš“.
+- **Kdo na scéně stojí první**, říká `ui/lobby/people.ts`: obrazovku otevírá runová mágyně, každé povolání a tělo má svou osobu. Je to jen začátek formuláře; výchozí vzhled třídy
+  v `content/classes` platí dál pro postavy bez vzhledu. „Náhodně“ losuje podle téhož souboru, co k sobě jde (pleť, vlasy, látka), a nikdy nic, co tělo nemá mít.
+  Co hráč vybral rukou, zůstane i po změně těla, povolání začíná znovu.
+- **„Kým se staneš“** (`ui/lobby/road-view.ts`, `promise.ts`): Dnes | Úroveň 10 | Úroveň 20. Postava si oblékne nejlepší celou sadu a zbraně, které na té úrovni hra opravdu má
+  (počítá se z katalogu předmětů, nic není sepsané rukou), bez přilby, aby zůstal vidět vybraný obličej; pod ní stojí `ui.lobby_road.ahead`. Do světa se vstupuje vždy jako dnes.
+  Modely kroku se stáhnou, až když na něj hráč najede nebo ho stiskne.
+- **První osoba se stahuje už na „Jak chceš hrát?“** (`prefetchFirstPerson`, `guest-flow.ts`), malba ještě před ní. Jakmile stojí, stáhne se v klidu i první osoba druhého povolání (asi 1 MB,
+  ne se spořičem dat), aby stisk karty nečekal; nejpozději když na kartu někdo najede.
 - M4.9: na účtu mohou být až 3 postavy (`balance.character.max_per_account`, server vrací
   `maxCharacters` v `GET /api/characters` a hlídá `character_limit_reached`). Počítadlo
   `ui.lobby.slots` = „Postavy: 2 / 3“ (bez předložky z/ze). `lobbyCreateEntry(count, max)`:

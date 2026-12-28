@@ -1,6 +1,13 @@
 import type { EntityId, SimContext, SystemDef } from '../../core';
-import { planApproach } from '../combat';
-import { dueStrikes, GroundMark, landMark, sprungTraps, strikeAgain } from '../marks';
+import { isAttackHeld, planApproach } from '../combat';
+import {
+  dueLooseMarks,
+  dueStrikes,
+  GroundMark,
+  landMark,
+  sprungTraps,
+  strikeAgain,
+} from '../marks';
 import { isWalkingOffGround, MovePath, stopMoving, stopSteering } from '../movement';
 import { Player } from '../presence';
 import { InZone, Position } from '../spatial';
@@ -24,6 +31,11 @@ function walkIntoRange(ctx: SimContext, entity: EntityId): void {
   const skill = skillAt(ctx, entity, skillId);
   if (!skill || world.has(entity, Dead) || !isApproachable(world, entity, target)) {
     endApproach(ctx, entity, 'cancelled');
+    return;
+  }
+  // PV1: neither a step nor the skill, whose key was pressed before; it goes on afterwards.
+  if (isAttackHeld(ctx, entity)) {
+    if (world.get(entity, MovePath)?.by === SKILLS_MODULE_ID) stopMoving(ctx, entity, 'halted');
     return;
   }
   const position = world.require(entity, Position);
@@ -155,7 +167,7 @@ export const castSystem: SystemDef = {
 
 /**
  * R2.1 `skills.traps` (update, order 16 = after everybody has moved and every cast of the tick has landed): a trap somebody
- * stands in does what its skill does, to everybody inside. R2.2: then the marks that strike again.
+ * stands in does what its skill does, to everybody inside. R2.2: then the marks that strike again. HN: then those nobody casts (`strikeFrom`).
  */
 export const trapsSystem: SystemDef = {
   id: 'skills.traps',
@@ -175,6 +187,20 @@ export const trapsSystem: SystemDef = {
       const skill = laid && content.skills[laid.skillId];
       const hit = strikeOf(ctx, mark, strikeAgain);
       if (laid && skill) applySkill(ctx, laid.source, skill, laid.source, hit);
+    }
+    for (const { source, skillId, marks } of dueLooseMarks(ctx)) {
+      // Whoever stands in two of them is struck once.
+      const hit = new Set(marks.flatMap((mark) => landMark(ctx, mark)));
+      const skill = content.skills[skillId];
+      if (skill) {
+        applySkill(
+          ctx,
+          source,
+          skill,
+          source,
+          [...hit].sort((a, b) => a - b),
+        );
+      }
     }
   },
 };

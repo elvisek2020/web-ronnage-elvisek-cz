@@ -38,7 +38,7 @@ import {
 } from '@ronnage/sim';
 import { contextOf, createTestSimulation } from '@ronnage/sim/testing';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { nearestWayOut } from './dodge';
+import { hostileMarks, nearestWayOut } from './dodge';
 import { placesOf } from './party';
 
 const ZONE_ID = 'zone.greenhollow';
@@ -535,5 +535,175 @@ describe('every flood of a dream can be stood (V1, ADR 0096)', () => {
       // The second clod falls beside the first one, now and then over his feet.
       expect(stays.hit / stays.stood).toBeGreaterThan(0.9);
     }
+  });
+});
+
+describe('„Zbraň ven!“ of Nikdo can be left from everywhere (HN, ADR 0103)', () => {
+  const ENCOUNTER = 'encounter.nobody';
+  /** The hall on the open top of Hláska: its corners are the worst places of the real armoury. */
+  const HALL = { x: 734, z: 590.5, width: 24, depth: 14 };
+  const CORNERS: Point2[] = [0, 1].flatMap((i) =>
+    [0, 1].map((j) => ({ x: HALL.x + i * HALL.width, z: HALL.z + j * HALL.depth })),
+  );
+
+  /** Whoever stands at `spots` when the walls are told to strike, one after another. */
+  function speared(spots: readonly Point2[], { hands, reaction, roundTrip }: Player) {
+    const encounter = content.encounters![ENCOUNTER]!;
+    const { arena, object, phases, zone: zoneId } = encounter;
+    const called = phases.findIndex(({ special }) => special?.from);
+    const { skill: skillId, from } = phases[called]!.special!;
+    const zone = content.zones[zoneId]!;
+    const grid = navGridFor(content, zoneId);
+    const sim = createTestSimulation({
+      modules: GAME_MODULES,
+      seed: 1,
+      content: { ...content, zones: { ...content.zones, [zoneId]: { ...zone, spawns: [] } } },
+    });
+    const { world, clock } = sim;
+    sim.enqueue({
+      type: PRESENCE_COMMANDS.spawn,
+      actor: null,
+      payload: {
+        ...{ characterId: 'hero', name: 'Zkouska', classId: 'class.warden', zoneId },
+        position: { ...object.at, heading: 0 },
+        progress: { level: 20, xp: 0, sp: 0 },
+      },
+    });
+    sim.step();
+    const hero = findPlayerEntity(world, 'hero')!;
+    world.remove(hero, HazardShelter);
+    const payload = { id: ENCOUNTER, staff: true };
+    sim.enqueue({ type: ENCOUNTERS_COMMANDS.start, actor: hero, payload });
+    sim.step();
+    const mob = encounterStateOf(sim, hero)!.mob;
+    const write = (change: Partial<EncounterRun>) =>
+      world.add(mob, EncounterRun, { ...world.require(mob, EncounterRun), ...change });
+    // In the phase that has them, and nothing else comes.
+    write({ phase: called, moveAtMs: Infinity, specialAtMs: Infinity });
+    while (encounterStateOf(sim, hero)!.preludeMs !== undefined) sim.step();
+    let struck: boolean[] = [];
+    sim.bus.on('marks.ended', ({ source, hit, result }) => {
+      if (source === mob && result === 'landed') struck.push(hit.includes(hero));
+    });
+    const isInside = ({ x, z }: Point2) =>
+      Math.hypot(x - arena.center.x, z - arena.center.z) <= arena.radius - 0.05;
+    const result = { laid: 0, leftOut: 0, hit: 0, inside: 0 };
+    let seq = 0;
+    for (const spot of spots) {
+      sim.enqueue({ type: MOVEMENT_COMMANDS.stop, actor: hero, payload: {} });
+      sim.step();
+      world.add(hero, Position, { ...spot, heading: 0 });
+      const health = world.require(hero, Health);
+      world.add(hero, Health, { ...health, hp: health.maxHp });
+      struck = [];
+      write({ specialAtMs: clock.nowMs });
+      const startMs = clock.nowMs;
+      sim.step();
+      if (hostileMarks(world).length === 0) {
+        result.leftOut += 1;
+        continue;
+      }
+      expect(hostileMarks(world)).toHaveLength(from!.length);
+      result.laid += 1;
+      result.inside += Number(hostileMarks(world).some(({ hits }) => hits(spot.x, spot.z)));
+      const way = nearestWayOut(sim, hero, undefined, isInside);
+      const isKeys = hands === 'keys' && way !== null && hasLineOfSight(grid, spot, way);
+      let sentMs = -Infinity;
+      while (struck.length === 0) {
+        // The way out of them is no way out of the fight.
+        if (!encounterStateOf(sim, hero)) throw new Error(`left from ${spot.x}, ${spot.z}`);
+        const heardMs = clock.nowMs + TICK_MS;
+        const isFirst = sentMs === -Infinity;
+        const isDue = isFirst || (isKeys && heardMs - sentMs >= HEARTBEAT_MS);
+        if (way && isDue && heardMs >= startMs + roundTrip + reaction) {
+          sentMs = heardMs;
+          if (isFirst) seq += 1;
+          const turn = Math.atan2(way.x - spot.x, way.z - spot.z) / (2 * Math.PI);
+          const angle = Math.round((turn + 1) * 65_536) % 65_536;
+          // He lets go of the key half a metre behind the edge.
+          const own = world.require(hero, Position);
+          const isOut =
+            Math.hypot(own.x - spot.x, own.z - spot.z) >
+            Math.hypot(way.x - spot.x, way.z - spot.z) + 0.5;
+          if (isKeys && isOut) seq += 1;
+          sim.enqueue(
+            isKeys
+              ? {
+                  type: MOVEMENT_COMMANDS.steer,
+                  actor: hero,
+                  payload: { angle: isOut ? null : angle, seq },
+                }
+              : { type: MOVEMENT_COMMANDS.moveTo, actor: hero, payload: { ...way, seq } },
+          );
+        }
+        sim.step();
+      }
+      expect(struck, skillId).toHaveLength(from!.length);
+      result.hit += Number(struck.includes(true));
+    }
+    return result;
+  }
+
+  /** All over the arena, its very edge and the ropes too. */
+  function everywhere(): Point2[] {
+    const { arena, drops, zone } = content.encounters![ENCOUNTER]!;
+    const { center, radius } = arena;
+    const spots: Point2[] = drops!.places.map(({ rope }) => rope);
+    for (let i = 0; i < 36; i++) {
+      const angle = (i * Math.PI) / 18;
+      spots.push({
+        x: center.x + (radius - 0.1) * Math.sin(angle),
+        z: center.z + (radius - 0.1) * Math.cos(angle),
+      });
+    }
+    for (let dx = -radius; dx <= radius; dx += 2) {
+      for (let dz = -radius; dz <= radius; dz += 2) {
+        if (Math.hypot(dx, dz) < radius - 0.1) spots.push({ x: center.x + dx, z: center.z + dz });
+      }
+    }
+    const grid = navGridFor(content, zone);
+    return spots.filter(({ x, z }) => isWalkable(grid, x, z));
+  }
+
+  const ANSWERS = (['click', 'keys'] as const).flatMap((hands) =>
+    [0, 100, 200, 300].flatMap((roundTrip) =>
+      [400, 600].map((reaction): Player => ({ hands, roundTrip, reaction })),
+    ),
+  );
+
+  it.each(ANSWERS)(
+    'from the corners of the hall, $hands, round trip $roundTrip ms, reaction $reaction ms: nobody is hit',
+    (player) => {
+      const { hit, inside, laid } = speared(CORNERS, player);
+      expect({ hit, inside, laid }).toEqual({ hit: 0, inside: 4, laid: 4 });
+    },
+  );
+
+  // A key is let go a step too late. Behind the walls of the real hall nobody stands; on the open top that step may lead out of the arena there.
+  const isInHall = ({ x, z }: Point2): boolean =>
+    x >= HALL.x && x <= HALL.x + HALL.width && z >= HALL.z && z <= HALL.z + HALL.depth;
+
+  it.each(ANSWERS)(
+    'from everywhere, $hands, round trip $roundTrip ms, reaction $reaction ms',
+    (player) => {
+      const spots = everywhere().filter((spot) => player.hands === 'click' || isInHall(spot));
+      const { hit, inside, laid, leftOut } = speared(spots, player);
+      expect(spots.length).toBeGreaterThan(80);
+      expect({ laid, leftOut }, JSON.stringify({ hit, inside })).toEqual({
+        laid: spots.length,
+        leftOut: 0,
+      });
+      expect(inside).toBeGreaterThan(laid / 3);
+      if (player.roundTrip <= 200) expect(hit).toBe(0);
+      else expect(hit / inside).toBeLessThanOrEqual(0.1);
+    },
+  );
+
+  it('they hit whoever stays', () => {
+    const { hit, inside } = speared(everywhere(), {
+      ...{ hands: 'click', roundTrip: Infinity, reaction: 0 },
+    });
+    // The last hand's breadth of a drawn mark is forgiven (`grace_m`).
+    expect(hit).toBeGreaterThan(0.9 * inside);
   });
 });

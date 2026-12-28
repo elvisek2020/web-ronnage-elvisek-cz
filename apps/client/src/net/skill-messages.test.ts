@@ -1,3 +1,4 @@
+import { FIGHTS_ALONE_I18N_KEY } from '@ronnage/protocol';
 import { describe, expect, it } from 'vitest';
 import {
   MAX_DURATION_MS,
@@ -70,6 +71,7 @@ describe('M7 skill message shape checks', () => {
     expect(refused('cooldown', 'error.skill_no_run')).toBe('error.skill_cooldown');
     // A creature of the own private fight that is still getting up.
     expect(refused('invalid_target', 'error.target_not_risen')).toBe('error.target_not_risen');
+    expect(refused('invalid_target', FIGHTS_ALONE_I18N_KEY)).toBe('error.target_fights_alone');
     expect(refused('invalid_target', 'evil')).toBe('error.skill_invalid_target');
     expect(refused('out_of_range', 'error.target_not_risen')).toBe('error.skill_out_of_range');
   });

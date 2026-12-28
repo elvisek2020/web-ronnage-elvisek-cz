@@ -27,6 +27,7 @@ function recorder() {
     clip() {},
     save() {},
     restore() {},
+    setTransform() {},
   };
   const make = vi.fn(() => ({ getContext: () => context }));
   return { drawImage, rect, make: make as unknown as MakeCanvas, pages: make };
@@ -94,16 +95,27 @@ describe('HeadAtlas', () => {
     // The picture itself starts where its first (unshifted) copy was drawn.
     const starts = drawImage.mock.calls.map(([, x, y]) => [x as number, y as number]);
     const [u, v] = [0.25, 0.5];
-    const at = [(u * scale[0] + offset[0]) * 1024, (v * scale[1] + offset[1]) * 1024];
+    const at = [(u * scale[0] + offset[0]) * 2048, (v * scale[1] + offset[1]) * 1024];
     expect(starts).toContainEqual([at[0]! - u * 512, at[1]! - v * 512]);
     // Room all round is filled with the picture repeated: four neighbours at the corner, nine copies in all.
     expect(starts).toHaveLength(9);
+    // The page of the relief stays flat where a picture has none, and is as large.
+    expect(page.relief?.name).toBe('heads_relief');
     // At a multiple of 32 px the smaller mipmaps stay those of the picture.
     for (const value of at) expect((value - 512 * 0.25) % 32).toBe(0);
     expect(page.texture?.flipY).toBe(false);
     // Nothing is drawn outside of the cell and its gutter.
     expect(rect).toHaveBeenCalledWith(0, 0, 576, 576);
     expect(page.texture!.version).toBeGreaterThan(version);
+  });
+
+  it('puts the relief of a picture in the same place on the second page', () => {
+    const { make, drawImage } = recorder();
+    const atlas = new HeadAtlas(make);
+    atlas.place([{ map: picture('face', 512), relief: picture('bumps', 512), uv: whole }]);
+    const starts = drawImage.mock.calls.map(([, x, y]) => `${String(x)}:${String(y)}`);
+    expect(starts).toHaveLength(18);
+    expect(starts.slice(9)).toEqual(starts.slice(0, 9));
   });
 
   it('draws a picture once, whichever file it came from', () => {
@@ -130,6 +142,7 @@ describe('HeadAtlas', () => {
     const { make, pages } = recorder();
     const atlas = new HeadAtlas(make);
     const first = atlas.place([{ map: picture('a', 512), uv: whole }]).page;
+    atlas.place(['x', 'y'].map((name) => ({ map: picture(name, 512), uv: whole })));
     // Two faces, of which the upper two thirds are in use: one page holds both, the first one none.
     const upper = uvOf([0.01, 0.01], [0.99, 0.7]);
     const second = atlas.place([
@@ -137,7 +150,8 @@ describe('HeadAtlas', () => {
       { map: picture('c', 512), uv: upper },
     ]);
     expect(second.page).not.toBe(first);
-    expect(pages).toHaveBeenCalledTimes(2);
+    // Each page is two canvases: paint and relief.
+    expect(pages).toHaveBeenCalledTimes(4);
     expect(() => atlas.place([{ map: picture('d', 2048), uv: whole }])).toThrow(/do not fit/);
   });
 
@@ -146,6 +160,6 @@ describe('HeadAtlas', () => {
       { map: picture('a', 512), uv: whole },
     ]);
     expect(page.texture).toBeNull();
-    expect(places[0]!.scale).toEqual([0.5, 0.5]);
+    expect(places[0]!.scale).toEqual([0.25, 0.5]);
   });
 });

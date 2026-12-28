@@ -1092,6 +1092,12 @@ ui.lobby_card.place: x
 ui.lobby_card.free_slots: x
 ui.lobby_create.back: x
 ui.lobby_create.section: x
+ui.lobby_road.title: x
+ui.lobby_road.now: x
+ui.lobby_road.level: x
+ui.lobby_road.ahead: x
+ui.lobby.shot_face: x
+ui.lobby.shot_whole: x
 
 # M4.12
 ui.admin.bugs.tab: x

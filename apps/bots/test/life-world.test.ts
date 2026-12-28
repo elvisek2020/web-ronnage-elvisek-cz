@@ -72,9 +72,9 @@ describe.skipIf(!existsSync(BUNDLE))('real content', () => {
     const own = Object.values(content.encounters!)
       .map(({ mob }) => mob)
       .filter((mob) => content.mobs[mob]?.appearance.person);
-    expect(own).toHaveLength(3);
+    expect(own).toHaveLength(4);
     expect([...world.creaturePeople].sort()).toEqual(
-      // R2.4, R3: and the creatures of private fights, the guardian of the fire and two shadows.
+      // R2.4, R3: and the creatures of private fights, the guardian of the fire and two shadows, HN: Nikdo.
       [...band.map(({ id }) => id), ...raiders, ...own].sort(),
     );
     const camps = zone.spawns.filter(({ mob }) => world.creaturePeople.has(mob));

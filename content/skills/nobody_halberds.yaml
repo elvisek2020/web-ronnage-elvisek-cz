@@ -1,0 +1,18 @@
+# HN „Nikdo“ (docs/milestones/HN-PV1.md §9), held by content/encounters/nobody.yaml: „Zbraň ven!“, the stands
+# along both walls push their halberds four metres into the hall. Nobody casts it, `cast_time_s` is the warning. The other four metres of each stripe lie
+# behind the wall: the open top of Hláska has none, and whoever runs out there shall not stand in a hiding place beside the rope.
+id: skill.nobody_halberds
+name_key: skill.nobody_halberds.name
+desc_key: skill.nobody_halberds.desc
+icon: burst
+vfx: physical
+level_required: 1
+mp_cost: 0
+cooldown_s: 0
+cast_time_s: 2.4
+range_m: 40
+target: enemy
+ground:
+  shape: { kind: line, len: 28, w: 8 }
+  at: self
+effects: [{ kind: damage, school: physical, power: 0, scaling: 0, hp_share: 0.42 }]

@@ -1,6 +1,6 @@
 import { ShaderChunk } from 'three';
 import { describe, expect, it } from 'vitest';
-import { smoothShadowChunk, smoothShadows } from './soft-shadows';
+import { smoothShadowChunk, smoothShadows, stillShadows } from './soft-shadows';
 
 describe('soft shadows (M6.3): more samples near the camera', () => {
   it('matches the shadow chunk of the installed three', () => {
@@ -19,5 +19,12 @@ describe('soft shadows (M6.3): more samples near the camera', () => {
     expect(smooth.startsWith('a\n')).toBe(true);
     expect(smooth).not.toContain('#include <shadowmap_pars_fragment>');
     expect(smoothShadows('void main() {}', 'defined( RICH )')).toBe('void main() {}');
+  });
+
+  it('takes the same places for every pixel of a portrait: no grain', () => {
+    const still = stillShadows('#include <shadowmap_pars_fragment>');
+    expect(still).toContain('#if ! defined( USE_FOG )');
+    expect(still).toContain('vogelDiskSample( i, 16, 0.0 )');
+    expect(still).toContain('vogelDiskSample( 4, 5, phi )');
   });
 });

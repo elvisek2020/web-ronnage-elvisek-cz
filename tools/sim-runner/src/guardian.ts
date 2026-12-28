@@ -49,6 +49,18 @@ import { GEAR_TIERS, tierSet, type GearTier } from './economy';
 import { createEncounterInvariants } from './encounter-invariants';
 import { createSkillInvariants } from './invariants';
 
+/** What the hands of a fight with rules of its own see (HN, PV1). */
+export interface HandView {
+  sim: Simulation;
+  player: EntityId;
+  guardian: EntityId;
+}
+/**
+ * Before one step: `walks` = they have sent him somewhere, so his attack is over and he begins it anew once they let go of him; `rests` = he does nothing in
+ * this step and his attack stays; false = nothing, he fights as ever.
+ */
+export type Hand = (view: HandView) => 'walks' | 'rests' | false;
+
 const DRAUGHT = 'item.grand_healing_draught';
 /** The mage goes away when he comes nearer than this (m), about so far. */
 const TOO_NEAR_M = 4.5;
@@ -83,6 +95,10 @@ export interface GuardianOptions {
   hopsAfterMs?: number;
   /** R3: the skill whose uses are counted (`GuardianFight.uses`). */
   countsUses?: string;
+  /** HN, PV1: another draught than the grand one, for the lower levels. */
+  draught?: string;
+  /** HN, PV1 (ADR 0103): hands for what this fight has beside marks: `first` come before he leaves a mark, `then` after it, both only once it has begun. */
+  hands?: { first?: Hand; then?: Hand };
   /** Looks on, for a table by hand. */
   watch?: (sim: Simulation, player: EntityId, guardian: EntityId) => void;
 }
@@ -164,7 +180,12 @@ export function guardianFight(options: GuardianOptions): GuardianFight {
             itemId: item.id,
             qty: 1,
           })),
-          { slot: 'bag:0', instanceId: 'draught', itemId: DRAUGHT, qty: Math.max(1, draughts) },
+          {
+            slot: 'bag:0',
+            instanceId: 'draught',
+            itemId: options.draught ?? DRAUGHT,
+            qty: Math.max(1, draughts),
+          },
         ],
       },
     },
@@ -188,7 +209,9 @@ export function guardianFight(options: GuardianOptions): GuardianFight {
   const mob = { ...content.mobs[encounter.mob]!, skills: encounterSkillsOf(encounter) };
   const breaker = buttons
     .map(({ skill }) => content.skills[skill]!)
-    .find(({ effects }) => effects.some(({ kind }) => kind === 'interrupt'))!;
+    .find(({ effects }) => effects.some(({ kind }) => kind === 'interrupt'));
+  // Nobody below level 10 has one, and not every fight has something to break: then he keeps no mana for it.
+  const breaksCost = breaker?.mp_cost ?? 0;
   const stoke = mob.skills.find((id) => content.skills[id]!.interruptible);
 
   const fight: GuardianFight = {
@@ -305,7 +328,18 @@ export function guardianFight(options: GuardianOptions): GuardianFight {
     }
     const isBegun = encounterStateOf(sim, player)?.preludeMs === undefined;
     burntAtMs = burningOn(world, player) === null ? null : (burntAtMs ?? now);
-    if (!isBegun || holdsMark(sim, player, buttons, dodger) || dodger.act()) {
+    const moved = (hand: Hand | undefined): boolean => {
+      const answer = isBegun && hand?.({ sim, player, guardian: target });
+      if (answer === 'walks') isStriking = false;
+      return Boolean(answer);
+    };
+    if (
+      !isBegun ||
+      moved(options.hands?.first) ||
+      holdsMark(sim, player, buttons, dodger) ||
+      dodger.act() ||
+      moved(options.hands?.then)
+    ) {
       step();
       continue;
     }
@@ -361,7 +395,7 @@ export function guardianFight(options: GuardianOptions): GuardianFight {
       const runs = effects.some(({ kind }) => kind === 'dash');
       if (isFenced && on === 'mob' && (runs || away > content.skills[skill]!.range_m)) return false;
       if (runs && dodger.staysPut()) return false;
-      if (skill !== breaker.id && mp - mp_cost < BREAKS_KEPT * breaker.mp_cost) return false;
+      if (skill !== breaker?.id && mp - mp_cost < BREAKS_KEPT * breaksCost) return false;
       if (effects.some(({ kind }) => kind === 'blink'))
         return isWithin(0)(landing) && !dodger.staysPut();
       return !(hasMissedIt && effects.some(({ kind }) => kind === 'interrupt'));

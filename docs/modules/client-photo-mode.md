@@ -61,6 +61,8 @@ verze. Skript smyčky ladění čte příznak připravenosti a ukládá snímky 
   postavy; `share=<0–1>` podrží, co zrovna probíhá.
 - Sen (V1, `photo-dream.ts`): `dream=<věc>,<věc>` kolem bodu (x, z): `crusts`, `melts`, `clod`, `mark`, `struck` (rána na kůru), `cone`, `warns` (žár se blíží), `glows`, `body`, `fades`, `place` (teplá země), `hem`. `share=<0–1>` podrží břeh, tání, pád,
   výplň i zhasínání. Jen `place` a `hem` potřebují obsah se snem. Samotné `body` nebo `fades` stojí přímo v bodě, jinak 5 m za ním.
+- Zkoušky (HN, PV1, `photo-trial.ts`): `trial=<věc>,<věc>`: `places` (obě místa), `armour` nebo `stag` (tělo v bodě x, z), k nim `open`, `listens` (naslouchá), `kneels`, `bare` (bez přilbice), `ends`; `lamps` (stožáry, provazy, kruhy), k nim `under`, `falls`, `rises`, `slips`; `halberds`, `struck`, `sweep`, `hem`.
+  `share=<0–1>` podrží pád, cestu lustru, výplň i konec. Věci stojí tam, kde je má obsah: vrchol Hlásky, třeba `x=746&z=599&dist=24&tilt=48&look=180`.
 - `quest=<objekt>` a `point=<n>` (M6.1): předmět úkolu na všech svých místech, kamera na daném bodě.
 - `people=1` (M6) postaví do scény obyvatele zóny s pracovišti; `npc=<jméno>` (např. `smith_radim`)
   udělá totéž a podívá se na něj zepředu (výchozí `dist=9`, `tilt=20`, `h=1`; `look`, `x`, `z` mají

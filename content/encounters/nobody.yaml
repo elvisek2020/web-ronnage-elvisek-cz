@@ -1,0 +1,81 @@
+# HN „Nikdo“ (ADR 0103, docs/milestones/HN-PV1.md §9): the suit of armour that commands the castle Strážov because nobody else was there. One sentence
+# teaches it: „Proběhni pod lustrem a zatáhni.“ It sleeps: only staff may begin it, on the top of Hláska, until the armoury of the castle stands. The hall
+# is 24 x 14 m from (734, 590.5); the ropes hang at its long walls, one in the middle of the north, two in the south. Bands: sim-runner nobody.test.ts,
+# a hundred fights a cell at every level. Change numbers here, never the bands there.
+id: encounter.nobody
+name_key: encounter.nobody.name
+zone: zone.greenhollow
+mob: mob.nobody
+arena: { center: { x: 746, z: 597.5 }, radius: 14 }
+# Between the rings, not in one: that he has to be led under a lamp must not have happened before the first word of it.
+spawn: { at: { x: 742.2, z: 597.6 }, face: { x: 742.2, z: 602.6 } }
+object: { model: armour_stand, at: { x: 742.2, z: 598.1 }, use_radius_m: 2.5 }
+asleep: true
+# With nine in the bag a warden who never touches a rope only wins slowly.
+draughts: 3
+# Health and defence follow the gear of the shops, each level is measured by itself. The magic defence only says how long a mage needs.
+level: caller
+levels:
+  - { level: 16, hp: 1900, patk: 27, pdef: 58, mdef: 38 }
+  - { level: 17, hp: 1940, patk: 29, pdef: 61, mdef: 38 }
+  - { level: 18, hp: 2040, patk: 31, pdef: 65, mdef: 48 }
+  - { level: 19, hp: 2090, patk: 33, pdef: 68, mdef: 47 }
+  - { level: 20, hp: 1980, patk: 34, pdef: 71, mdef: 62 }
+  - { level: 21, hp: 2010, patk: 36, pdef: 75, mdef: 72 }
+  - { level: 22, hp: 2050, patk: 39, pdef: 78, mdef: 72 }
+  - { level: 23, hp: 2060, patk: 40, pdef: 81, mdef: 76 }
+# An empty suit rings and hardly minds, until something heavy sits on its head.
+skin: { takes: 0.08, opened: { s: 10, takes: 1, kneel_s: 3 } }
+drops:
+  model: chandelier
+  skill: skill.nobody_lamp
+  r: 3
+  use_radius_m: 1
+  pull_s: 0.8
+  fall_s: 0.6
+  again_s: 30
+  slips_s: 8
+  places:
+    - { id: nobody_west, at: { x: 738.5, z: 599.5 }, rope: { x: 738.5, z: 603.7 } }
+    - { id: nobody_middle, at: { x: 746, z: 595.5 }, rope: { x: 746, z: 591.3 } }
+    - { id: nobody_east, at: { x: 753.5, z: 599.5 }, rope: { x: 753.5, z: 603.7 } }
+prelude_s: 4
+phases:
+  - id: guards
+    name_key: encounter.nobody.phase.guards
+    until_hp: 0.65
+    every_s: 6.5
+    moves: [{ skills: [skill.nobody_sweep] }, { skills: [skill.nobody_thrust] }]
+  # „Zbraň ven!“ every 21 s: into the middle, away from the ropes.
+  - id: calls
+    name_key: encounter.nobody.phase.calls
+    until_hp: 0.3
+    every_s: 6.5
+    moves:
+      [
+        { skills: [skill.nobody_stamp, skill.nobody_stamp], gap_s: 0.3 },
+        { skills: [skill.nobody_sweep] },
+        { skills: [skill.nobody_thrust] },
+      ]
+    special: &walls
+      skill: skill.nobody_halberds
+      first_s: 3
+      every_s: 21
+      from:
+        - { at: { x: 732, z: 590.5 }, face: { x: 746, z: 590.5 } }
+        - { at: { x: 732, z: 604.5 }, face: { x: 746, z: 604.5 } }
+  # His helmet has fallen off, there is nothing under it, and he goes on.
+  - id: gropes
+    name_key: encounter.nobody.phase.gropes
+    until_hp: 0
+    every_s: 5.7
+    moves:
+      [
+        { skills: [skill.nobody_thrust] },
+        { skills: [skill.nobody_stamp, skill.nobody_stamp], gap_s: 0.3 },
+        { skills: [skill.nobody_sweep] },
+      ]
+    special: *walls
+limit_s: 480
+absent_s: 20
+max_running: 8

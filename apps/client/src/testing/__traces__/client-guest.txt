@@ -43,6 +43,7 @@
   world.setRendering(false)
   audio.setScreen("lobby")
   figure lobby created
+  figure.lobby.look("whole", true)
   figure.lobby.setLabel("ui.lobby.preview_new")
   figure.lobby.show({classId:"class.trace",color:"#aa7744",worn:""})
   hud screen: screen screen--lobby
@@ -62,6 +63,7 @@
   world.setRendering(false)
   audio.setScreen("lobby")
   figure lobby created
+  figure.lobby.look("whole", true)
   figure.lobby.setLabel("ui.lobby.preview_new")
   figure.lobby.show({classId:"class.trace",color:"#aa7744",worn:""})
   hud screen: screen screen--lobby
@@ -217,6 +219,7 @@
   http GET /api/characters
   http GET /api/meta
   figure lobby created
+  figure.lobby.look("whole", true)
   figure.lobby.setLabel("ui.lobby.preview_label(HostTichýRys)")
   figure.lobby.show({classId:"class.trace",color:"#aa7744"})
   http GET /api/settings
@@ -253,6 +256,7 @@
   world.setRendering(false)
   audio.setScreen("lobby")
   figure lobby created
+  figure.lobby.look("whole", true)
   figure.lobby.setLabel("ui.lobby.preview_new")
   figure.lobby.show({classId:"class.trace",color:"#aa7744",worn:""})
   hud screen: screen screen--lobby
@@ -307,6 +311,7 @@
   world.setRendering(false)
   audio.setScreen("lobby")
   figure lobby created
+  figure.lobby.look("whole", true)
   figure.lobby.setLabel("ui.lobby.preview_new")
   figure.lobby.show({classId:"class.trace",color:"#aa7744",worn:""})
   hud screen: screen screen--lobby
@@ -341,6 +346,7 @@
   world.setRendering(false)
   audio.setScreen("lobby")
   figure lobby created
+  figure.lobby.look("whole", true)
   figure.lobby.setLabel("ui.lobby.preview_new")
   figure.lobby.show({classId:"class.trace",color:"#aa7744",worn:""})
   hud screen: screen screen--lobby
@@ -360,6 +366,7 @@
   world.setRendering(false)
   audio.setScreen("lobby")
   figure lobby created
+  figure.lobby.look("whole", true)
   figure.lobby.setLabel("ui.lobby.preview_new")
   figure.lobby.show({classId:"class.trace",color:"#aa7744",worn:""})
   hud screen: screen screen--lobby
@@ -373,6 +380,7 @@
   http GET /api/characters
   http GET /api/meta
   figure lobby created
+  figure.lobby.look("whole", true)
   figure.lobby.setLabel("ui.lobby.preview_label(Trace)")
   figure.lobby.show({classId:"class.trace",color:"#aa7744"})
   http GET /api/settings
@@ -499,6 +507,7 @@
   http GET /api/characters
   http GET /api/meta
   figure lobby created
+  figure.lobby.look("whole", true)
   figure.lobby.setLabel("ui.lobby.preview_label(HostTichýRys)")
   figure.lobby.show({classId:"class.trace",color:"#aa7744"})
   http GET /api/settings
@@ -601,6 +610,7 @@
   http GET /api/characters
   http GET /api/meta
   figure lobby created
+  figure.lobby.look("whole", true)
   figure.lobby.setLabel("ui.lobby.preview_label(HostTichýRys)")
   figure.lobby.show({classId:"class.trace",color:"#aa7744"})
   http GET /api/settings
@@ -757,6 +767,7 @@
   http GET /api/characters
   http GET /api/meta
   figure lobby created
+  figure.lobby.look("whole", true)
   figure.lobby.setLabel("ui.lobby.preview_label(HostTichýRys)")
   figure.lobby.show({classId:"class.trace",color:"#aa7744"})
   http GET /api/settings
@@ -786,6 +797,7 @@
   http GET /api/characters
   http GET /api/meta
   figure lobby created
+  figure.lobby.look("whole", true)
   figure.lobby.setLabel("ui.lobby.preview_label(HostTichýRys)")
   figure.lobby.show({classId:"class.trace",color:"#aa7744"})
   http GET /api/settings
@@ -820,6 +832,7 @@
   http GET /api/characters
   http GET /api/meta
   figure lobby created
+  figure.lobby.look("whole", true)
   figure.lobby.setLabel("ui.lobby.preview_label(Trace)")
   figure.lobby.show({classId:"class.trace",color:"#aa7744"})
   http GET /api/settings
@@ -948,6 +961,7 @@
   http GET /api/characters
   http GET /api/meta
   figure lobby created
+  figure.lobby.look("whole", true)
   figure.lobby.setLabel("ui.lobby.preview_label(HostTichýRys)")
   figure.lobby.show({classId:"class.trace",color:"#aa7744"})
   http GET /api/settings
@@ -988,6 +1002,7 @@
   http GET /api/characters
   http GET /api/meta
   figure lobby created
+  figure.lobby.look("whole", true)
   figure.lobby.setLabel("ui.lobby.preview_label(HostTichýRys)")
   figure.lobby.show({classId:"class.trace",color:"#aa7744"})
   http GET /api/settings
@@ -1053,6 +1068,7 @@
   http GET /api/characters
   http GET /api/meta
   figure lobby created
+  figure.lobby.look("whole", true)
   figure.lobby.setLabel("ui.lobby.preview_label(HostTichýRys)")
   figure.lobby.show({classId:"class.trace",color:"#aa7744"})
   http GET /api/settings
@@ -1107,6 +1123,7 @@
   http GET /api/characters
   http GET /api/meta
   figure lobby created
+  figure.lobby.look("whole", true)
   figure.lobby.setLabel("ui.lobby.preview_label(HostTichýRys)")
   figure.lobby.show({classId:"class.trace",color:"#aa7744"})
   http GET /api/settings
@@ -1326,6 +1343,7 @@
   http GET /api/characters
   http GET /api/meta
   figure lobby created
+  figure.lobby.look("whole", true)
   figure.lobby.setLabel("ui.lobby.preview_label(HostTichýRys)")
   figure.lobby.show({classId:"class.trace",color:"#aa7744"})
   http GET /api/settings
@@ -1357,6 +1375,7 @@
   http GET /api/characters
   http GET /api/meta
   figure lobby created
+  figure.lobby.look("whole", true)
   figure.lobby.setLabel("ui.lobby.preview_label(HostTichýRys)")
   figure.lobby.show({classId:"class.trace",color:"#aa7744"})
   http GET /api/settings

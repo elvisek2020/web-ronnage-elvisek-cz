@@ -54,13 +54,15 @@ export const QuestAbandonSchema = z.strictObject({ questId: QuestRef });
 /**
  * C->S `quest_use`: channel at the nearest unused point of the object within `rules.use_radius_m` (the
  * client walks there first). Stops the walk, steering and auto-attack; during a cast, a waystone
- * journey or another channel it is refused (`busy`). Answered by `quest_use_state` or `quest_rejected`.
+ * journey or another channel it is refused (`busy`). HN: also a rope of the own private fight (`EncounterGuide.drops`), in the middle of it; then `seq` is
+ * the number of this intent like in `attack`, and the attack that goes on afterwards walks under it. Answered by `quest_use_state` or `quest_rejected`.
  */
 export const QuestUseSchema = z.strictObject({
   objectId: z
     .string()
     .max(QUEST_LIMITS.maxObjectIdLength)
     .regex(new RegExp(`^${SNAKE}$`)),
+  seq: z.number().int().nonnegative().max(0xffff_ffff).optional(),
 });
 
 export type QuestAcceptMessage = z.output<typeof QuestAcceptSchema>;
@@ -196,6 +198,9 @@ export const QUEST_REJECT_REASONS = {
   /** No running stage needs the object, or every near point is used. */
   not_needed: { i18nKey: 'error.quest_not_needed' },
   too_far: { i18nKey: 'error.quest_too_far' },
+  /** HN: a rope of the own fight: a mark has just hit the character, or what hangs on it is not up again. */
+  slipped: { i18nKey: 'error.quest_slipped' },
+  still_down: { i18nKey: 'error.quest_still_down' },
 } as const satisfies Record<string, { i18nKey: string }>;
 export type QuestRejectReason = keyof typeof QUEST_REJECT_REASONS;
 

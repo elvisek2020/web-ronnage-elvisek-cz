@@ -22,6 +22,7 @@ import {
   type AppearanceSlotRow,
 } from './appearance-model';
 import { button, el } from './dom';
+import { isOlder } from './lobby/people';
 
 /** The appearance slot whose colour goes on the cloth of the simple clothes. */
 const DYE_SLOT = 'outfit_color';
@@ -50,13 +51,17 @@ export function createAppearancePanel(options: AppearancePanelOptions): Appearan
   const id = `appearance-${++panelCounter}`;
   let classId = options.classId;
   let selection: Appearance = defaultSelection(meta, classId);
-  /** What the player picked by hand: the beard is there again when he comes back from the other body. */
+  /** What the player picked (or got at random): it stays when the body changes and when it changes back. */
   let picked: Appearance = {};
 
   const rowsBox = el('div', { className: 'appearance__rows' });
   const randomButton = button(t('ui.appearance.random'), () => {
-    picked = {};
-    update(randomSelection(meta, classId));
+    // Never two older people in a row: it would look as if there were no others.
+    let next = randomSelection(meta, classId);
+    for (let again = 0; again < 5 && isOlder(picked) && isOlder(next); again += 1)
+      next = randomSelection(meta, classId);
+    picked = next;
+    update(picked);
   });
   const resetButton = button(t('ui.appearance.reset'), () => {
     picked = {};
@@ -111,12 +116,15 @@ export function createAppearancePanel(options: AppearancePanelOptions): Appearan
       radio.checked = option.selected;
       radio.addEventListener('change', () => {
         if (!radio.checked) return;
-        picked = { ...selection, ...picked, [row.id]: option.id };
+        picked = { ...picked, [row.id]: option.id };
+        // Another body comes with a first look of its own; what the player chose stays chosen.
         update(
-          completeSelection(meta, classId, {
-            ...selectOption(meta, classId, selection, row.id, option.id),
-            ...picked,
-          }),
+          row.kind === 'body'
+            ? completeSelection(meta, classId, {
+                ...defaultSelection(meta, classId, option.id),
+                ...picked,
+              })
+            : selectOption(meta, classId, selection, row.id, option.id),
         );
       });
       radios.push(radio);

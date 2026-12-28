@@ -11,6 +11,7 @@ import {
   isMoving,
   isSitting,
   Level,
+  Mob,
   Position,
   type SimEvents,
   Target,
@@ -151,11 +152,13 @@ export class ZoneProjection {
     if (!template) return false;
     const dead = this.world.has(entity, Dead);
     const hpPct = hpPctOf(this.world.get(entity, Health), dead, 100);
+    // PV1: it may have the level of whoever called it.
+    const own = this.world.get(entity, Mob)?.level;
     const state = new MobState({
       id: entity,
       templateId,
       nameKey: template.name_key,
-      level: Math.min(255, Math.max(0, template.level)),
+      level: Math.min(255, Math.max(0, own ?? template.level)),
       model: template.appearance.model,
       color: template.appearance.color,
       scale: template.appearance.scale,

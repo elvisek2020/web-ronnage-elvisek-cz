@@ -673,6 +673,14 @@ export {
   TEST_HARDENS,
   testDream,
   withTestDream,
+  // HN, PV1: a fight that sleeps, with a skin, a hush, ropes, marks out of the walls, counted draughts and the level of the caller.
+  TEST_LISTENER_ID,
+  TEST_ROPES,
+  TEST_TRIAL_HP,
+  TEST_TRIAL_ID,
+  TEST_TRIAL_SKILLS,
+  testTrial,
+  withTestTrial,
 } from './encounter-fixture';
 // R2.3: a chain of events with a step of every kind.
 export {

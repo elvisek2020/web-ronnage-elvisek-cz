@@ -2,7 +2,7 @@ import type { ContentBundle, Mob as MobTemplate } from '@ronnage/content-schema'
 import type { EntityId, SimContext, World } from '../../core';
 import { navGridFor, nearestWalkable } from '../spatial';
 import { Mob } from './components';
-import { createMobEntity, livingMobOf } from './slots';
+import { createMobEntity, livingMobOf, type OwnStrength } from './slots';
 import { isRareComing, LOOSE_SLOT, spawnStateOf } from './state';
 
 /** Content template of a mob entity, or undefined for non-mobs / unknown templates. */
@@ -14,6 +14,12 @@ export function mobTemplateOf(
   const mob = world.exists(entity) ? world.get(entity, Mob) : undefined;
   if (!mob || !Object.hasOwn(content.mobs, mob.templateId)) return undefined;
   return content.mobs[mob.templateId];
+}
+
+/** PV1: the level of a creature: its own one, else that of its template; 1 for anything else. */
+export function mobLevelOf(world: World, content: ContentBundle, entity: EntityId): number {
+  const own = world.exists(entity) ? world.get(entity, Mob)?.level : undefined;
+  return own ?? mobTemplateOf(world, content, entity)?.level ?? 1;
 }
 
 /** Number of mob entities currently alive or lying as corpses (metrics, invariants). */
@@ -33,6 +39,8 @@ export interface SpawnMobAtOptions {
   heading?: number;
   /** P4: exactly there, also on closed ground: it is `Planted` and needs none to walk on. */
   exact?: true;
+  /** PV1: another level and other numbers than those of the template; what is not named stays. */
+  own?: OwnStrength;
 }
 
 /**
@@ -51,13 +59,13 @@ export function spawnMobAt(ctx: SimContext, options: SpawnMobAtOptions): EntityI
     : undefined;
   if (!template) throw new Error(`spawn: unknown mob "${options.templateId}"`);
   const grid = navGridFor(content, options.zoneId);
-  const { x, z, exact } = options;
+  const { x, z, exact, own } = options;
   const point = exact
     ? { x, z }
     : nearestWalkable(grid, x, z, content.balance.movement.snap_radius_m);
   if (!point) return null;
   const heading = options.heading ?? 0;
-  const entity = createMobEntity(ctx, template, options.zoneId, LOOSE_SLOT, point, heading);
+  const entity = createMobEntity(ctx, template, options.zoneId, LOOSE_SLOT, point, heading, own);
   ctx.bus.emit('spawn.mob_spawned', {
     entity,
     templateId: template.id,

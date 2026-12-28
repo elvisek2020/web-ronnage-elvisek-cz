@@ -21,6 +21,7 @@ import {
   isAlive,
   lethalHit,
   markInCombat,
+  mayHelp,
   restoreVitals,
   setExposed,
   setShield,
@@ -48,6 +49,16 @@ import { distanceXZ, msOf } from './math';
 import { rememberRune, runesOn, takeAbsorbed } from './memory';
 import { applyPeriodic, fighterOf, timed } from './periodic';
 import { SKILLS_MODULE_ID } from './types';
+
+/** What somebody else may not do for whoever has to fight alone (`vitals.mayHelp`). */
+const HELPS: ReadonlySet<SkillEffect['kind']> = new Set([
+  'heal',
+  'hot',
+  'buff',
+  'shield',
+  'mana',
+  'cleanse',
+]);
 
 /** What one use of a skill knows of its own effects. */
 interface Use {
@@ -178,6 +189,8 @@ function applySkillEffect(
   }
   const recipient = effect.on === 'self' ? caster : target;
   if (!isAlive(world, recipient)) return;
+  // A cast that began before his fight, too.
+  if (HELPS.has(effect.kind) && !mayHelp(world, caster, recipient)) return;
   const rules = content.balance;
   switch (effect.kind) {
     case 'damage': {

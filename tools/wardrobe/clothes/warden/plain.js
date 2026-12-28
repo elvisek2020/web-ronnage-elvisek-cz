@@ -4,7 +4,11 @@
  */
 import {
   backplate,
+  bridged,
   cos,
+  cuirassChart,
+  drape,
+  drawnIn,
   emblem,
   flank,
   glove,
@@ -13,6 +17,8 @@ import {
   legCloth,
   lerp,
   limbStrap,
+  loose,
+  mantleChart,
   neckCloth,
   onChart,
   paintedBreast,
@@ -49,8 +55,24 @@ const palette = {
   steel: '#8a7a5c',
 };
 
+/** The vest under the kerchief: its corners on the shoulders come in towards the neck. */
+function narrowed(kit, vest) {
+  const out = vest.clone();
+  const edge = kit.at('upperarm_l').x * 0.76;
+  const { shoulder } = kit.y;
+  for (let c = 0; c < out.zone.length; c += 1) {
+    const [x, y] = [out.pos[c * 3], out.pos[c * 3 + 1]];
+    const over = Math.abs(x) - edge;
+    const share = smooth(shoulder - 0.09, shoulder - 0.02, y);
+    if (over <= 0 || share === 0) continue;
+    out.pos[c * 3] = Math.sign(x) * (edge + over * lerp(1, 0.1, share));
+    out.pos[c * 3 + 1] = y - 0.03 * share * Math.min(over / 0.03, 1);
+  }
+  return out;
+}
+
 /** Linen shirt: tight on the trunk, long sleeves of the pack, gathered under the glove. `over` hides what it covers. */
-export async function shirtOf(kit, over, { zone = 'linen', cowl = true } = {}) {
+export async function shirtOf(kit, over, { zone = 'linen', cowl = true, drawn = false } = {}) {
   const trunk = (await kit.skinTight((j) => /^(spine|clavicle|pelvis)/.test(j), 0.002, 420)).paint({
     zone,
   });
@@ -58,22 +80,22 @@ export async function shirtOf(kit, over, { zone = 'linen', cowl = true } = {}) {
     return tuck(kit, trunk.stay(flank(kit)), over).add(
       tuck(kit, await sleeves(kit, { zone, triangles: 340 }), over, 0.01),
     );
+  // `drawn`: under a cloth over the shoulders the sleeve ends drawn in, and the trunk lies deeper than that cloth.
+  const own = await sleeves(kit, { zone, triangles: 340 });
+  const arms = drawn ? drawnIn(kit, own) : own;
   // A folded linen band ends the shirt at the neck.
   const band = neckCloth(kit, {
     zone,
     cell: 'cloth',
     repeat: [1, 1],
     h: [kit.y.neck - 0.05, (u) => kit.y.neck + 0.034 - 0.03 * Math.max(0, cos(u * 360)) ** 2],
-    gap: 0.012,
-    thick: 0.008,
+    gap: drawn ? 0.003 : 0.012,
+    thick: drawn ? 0.005 : 0.008,
     relief: (u, v) => 0.004 * Math.sin(v * Math.PI),
   });
-  return tuck(
-    kit,
-    trunk.filter(([, cy]) => cy < kit.y.neck + 0.005),
-    over,
-  )
-    .add(tuck(kit, await sleeves(kit, { zone, triangles: 340 }), over, 0.01))
+  const under = trunk.filter(([, cy]) => cy < kit.y.neck + (drawn ? -0.005 : 0.005));
+  return (drawn ? tuck(kit, under, over, 0.028, { whole: true }) : tuck(kit, under, over))
+    .add(tuck(kit, arms, over, 0.01, { whole: drawn }))
     .add(band);
 }
 
@@ -93,14 +115,18 @@ async function chest(kit) {
   // The vest with its three toggles is the painting of the item; back and skirt are quilted to match.
   out.add(
     paintedBreast(kit, 'plain', {
+      chart: loose(kit, cuirassChart(kit)),
       side: VEST,
       ends: 0.035,
+      nu: 13,
+      nv: 8,
       keel: 0,
-      swell: 0.012,
+      swell: 0.004,
       drop: 0,
       low: y.waist - 0.06,
-      neckDrop: 0.045,
-      top: y.shoulder + 0.045,
+      neckDrop: 0.02,
+      // It ends under the kerchief: nothing of it at the neck.
+      top: y.shoulder + 0.004,
       gap: 0.022,
       crease: 60,
       skin: { near: true, stiff: 0.25 },
@@ -109,19 +135,27 @@ async function chest(kit) {
     }),
   );
   out.add(
-    backplate(kit, { ...quilt, side: VEST, keel: 0, low: y.waist - 0.05, gap: 0.02, edge: seam }),
+    backplate(kit, {
+      ...quilt,
+      side: VEST,
+      keel: 0,
+      low: y.waist - 0.05,
+      top: y.shoulder + 0.015,
+      gap: 0.02,
+      edge: seam,
+    }),
   );
-  const hang = legCloth(kit, { ...SHORT_SKIRT, follow: 0.9, calf: 0, blend: 0.13 });
+  const hang = legCloth(kit, { ...SHORT_SKIRT, follow: 0.9, calf: 0, blend: 0.13, hold: 0.13 });
   // The skirt of the vest: one side over the other, a straight hem.
   const low = y.hip - 0.19;
   const flare = (h) => 0.045 * (1 - (h - low) / (y.waist - 0.03 - low));
   out.add(
     plate(kit, {
-      chart: seat(kit),
+      chart: bridged(seat(kit)),
       closed: true,
       a: [0, 360],
       h: [low, y.waist - 0.03],
-      nu: 18,
+      nu: 20,
       nv: 3,
       gap: 0.02,
       flare: (u, v, a, h) => flare(h) + 0.005 * (1 - v) * cos(u * 360 * 7),
@@ -202,20 +236,83 @@ async function chest(kit) {
   out.add(
     plate(kit, {
       chart: hip,
-      a: [44, 78],
+      // On the side of the weapon: the shield hangs over the other hip.
+      a: [-80, -46],
       h: [y.waist - 0.15, y.waist - 0.055],
-      uLines: [0.25, 0.75],
-      vLines: [0.3, 0.75],
-      gap: 0.034,
-      relief: (u, v) => 0.036 * Math.min(tent(u) * 3, 1) * Math.min(tent(v) * 2.6, 1),
+      nu: 6,
+      nv: 5,
+      gap: 0.03,
+      // A soft bag, fuller below, its flap a little proud.
+      relief: (u, v) =>
+        0.036 *
+          Math.sin(Math.PI * u) ** 0.55 *
+          Math.sin(Math.PI * Math.min(0.1 + v * 0.8, 1)) ** 0.6 +
+        (v > 0.55 ? 0.004 : 0),
       zone: 'leather',
       cell: 'leather',
-      skin: { pelvis: 0.75, thigh_l: 0.25 },
-      crease: 40,
+      skin: { pelvis: 0.75, thigh_r: 0.25 },
+      crease: 70,
       wall: false,
     }),
   );
-  return (await shirtOf(kit, out)).add(out);
+  const linen = kerchief(kit);
+  // What lies under the kerchief is drawn in, or it would stand out of it.
+  const under = tuck(kit, narrowed(kit, out), linen, 0.02, { whole: true });
+  const all = under.add(linen);
+  return (await shirtOf(kit, all, { drawn: true })).add(all);
+}
+
+/** A linen kerchief laid round the neck and over both shoulders, its point on the breast. */
+function kerchief(kit) {
+  const { y } = kit;
+  const { chart: wide, skin: lie } = mantleChart(kit, { out: 0.056, rise: 0.036 });
+  // It lies on the shoulders and is not sewn to the sleeves: a turned arm takes it along only a little.
+  const skin = (p) => {
+    const mix = lie(p);
+    for (const side of ['l', 'r']) {
+      const arm = mix[`upperarm_${side}`];
+      if (arm === undefined) continue;
+      mix[`upperarm_${side}`] = arm * 0.32;
+      mix[`clavicle_${side}`] = (mix[`clavicle_${side}`] ?? 0) + arm * 0.36;
+      mix.spine_03 = (mix.spine_03 ?? 0) + arm * 0.32;
+    }
+    return mix;
+  };
+  const side = (a) => Math.abs(Math.sin((a * Math.PI) / 180));
+  const front = (a) => Math.max(0, cos(a));
+  const low = (a) =>
+    y.neck - 0.066 - 0.056 * side(a) ** 3 - 0.062 * front(a) ** 5 - 0.03 * front(a + 180) ** 3;
+  const laid = drape(kit, {
+    top: (a) => y.neck + 0.04 - 0.034 * front(a) ** 2,
+    low,
+    // Close round the neck above, or one would look into it.
+    inner: (a, h) => kit.charts.neck.r(a, h) + 0.013,
+    outer: (a, h) => wide.r(a, h) + 0.02,
+    clear: 0.024,
+  });
+  // Folds run round the neck and die out towards the hem, where it falls in a few soft waves.
+  const folds = (u, v, a) =>
+    0.0052 *
+      Math.sin(v * 11 + 1.7 * Math.sin(u * 2 * Math.PI) + 0.6 * cos(a * 3)) *
+      smooth(0.25, 0.7, v) +
+    0.0045 * cos(a * 9 + 40) * (1 - v) ** 1.5;
+  return plate(kit, {
+    ...laid,
+    closed: true,
+    nu: 30,
+    nv: 6,
+    gap: 0,
+    relief: folds,
+    zone: 'linen',
+    cell: 'cloth',
+    repeat: [3, 1],
+    skin,
+    thick: 0.008,
+    lining: 'linen',
+    edge: { bottom: { w: 0.009, h: 0.0025, zone: 'cloth2' } },
+    wall: ['bottom', 'top'],
+    crease: 80,
+  });
 }
 
 function hands(kit) {
@@ -229,8 +326,8 @@ function hands(kit) {
       h: [L * 0.6, L * 1.07],
       nu: 10,
       nv: 2,
-      gap: 0.012,
-      flare: (u, v) => 0.012 * (1 - v),
+      gap: 0.019,
+      flare: (u, v) => 0.01 * (1 - v),
       thick: 0.006,
       zone: 'glove',
       cell: 'leather',
@@ -245,7 +342,7 @@ function hands(kit) {
 }
 
 async function feet(kit) {
-  const boots = (await kit.simplify(kit.leftOf(await kit.vendor('Peasant_Feet')), 660)).paint({
+  const boots = (await kit.simplify(kit.leftOf(await kit.vendor('Peasant_Feet')), 600)).paint({
     zone: 'leather',
   });
   const S = kit.len.shin;
@@ -253,9 +350,9 @@ async function feet(kit) {
   for (const f of [0.5, 0.72])
     own.add(
       limbStrap(kit, kit.charts.shin, S * f, [0, 360], {
-        gap: 0.026,
+        gap: 0.017,
         skin: { calf_l: 1 },
-        nu: 9,
+        nu: 12,
         width: 0.022,
         buckle: f > 0.6 ? undefined : 0.18,
         zone: 'capDark',
@@ -373,9 +470,9 @@ export default {
       head: { soup: head(kit), hair: 'cap' },
       chest: { soup: await chest(kit) },
       legs: {
-        soup: (await kit.simplify(await kit.vendor('Peasant_Legs'), 860)).paint({ zone: 'wool' }),
+        soup: (await kit.simplify(await kit.vendor('Peasant_Legs'), 780)).paint({ zone: 'wool' }),
       },
-      hands: { soup: (await glove(kit, { zone: 'glove', triangles: 340 })).add(hands(kit)) },
+      hands: { soup: (await glove(kit, { zone: 'glove', triangles: 300 })).add(hands(kit)) },
       feet: { soup: await feet(kit) },
     };
   },

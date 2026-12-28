@@ -79,7 +79,7 @@ Příkaz nejdřív ověří payload (`z.strictObject`, `targetId` celé ≥ 0, `
 5. hráč: `Mana.mp ≥ mp_cost` → jinak `no_mana` (moby manu neplatí);
 6. cíl: `self` = sesilatel. `enemy`: bez `targetId` → `no_target`; neexistuje, nemá `Health`
    nebo `Position` nebo je v jiné zóně → `not_found`; je to sesilatel nebo má stejnou (či žádnou)
-   frakci → `invalid_target` (tvor vlastního souboje, který teprve vstává, → `not_risen`, viz [combat](combat.md)); `Dead` → `target_dead`. `ally`: bez cíle nebo sesilatel = sesilatel;
+   frakci → `invalid_target` (tvor vlastního souboje, který teprve vstává, → `not_risen`, viz [combat](combat.md); spojenec, který teď smí bojovat jen sám, → `fights_alone`, viz [vitals](vitals.md)); `Dead` → `target_dead`. `ally`: bez cíle nebo sesilatel = sesilatel;
    jinak nenalezen → `not_found`; jiná frakce nebo ne-hráč → `invalid_target`; `Dead` →
    `target_dead`;
 7. cíl ≠ sesilatel a vzdálenost v XZ > `range_m + balance.skills.range_tolerance_m` →
@@ -157,9 +157,13 @@ a nic se neobnoví.
 - V žáru (V1, [marks.md](marks.md)) je úkrokem každý vlastní krok, i z kůry na kůru, a obnovený útok na kůře čeká (`isOnIsland`). Vzdálenost se tam nepočítá.
 - Nový modul s vlastním záměrem hráče přidá svou událost i do `subscribeStepAside`. Ten musí být přihlášený před pravidlem, podle kterého chůze ruší sesílání.
 
+**`attackOnceClear(ctx, entity, target, seq)`** (HN) je pro útok, který se rozjede něčím jiným než kliknutím (po tahu za provaz): bez ohlášené plochy nebo na dosah začne hned, jinak si cíl zapamatuje stejně jako úkrok (`StepAside`) a počká, až všechny plochy, které se teď plní (`marksAgainst`), dopadnou. Kdo přidá další, použije ji.
+
 ## Past (R2.1, `ground.arm_s`, `wait_s`)
 
 Dovednost hráče bez sesílání. Zaplatí se při položení (`paySkill`), účinky přijdou až s prvním nepřítelem (`applySkill`). `arm_s` je neškodná, pak `wait_s` čeká.
+**`strikeFrom(ctx, source, skillId, places)`** (HN) položí plochu dovednosti na několik míst naráz a bez sesílání, `cast_time_s` je varování; dopadnou samy tamtéž, kde pasti, a kdo stojí ve dvou, dostane jednu ránu. `applySkill` zvenku volá jen `encounters`, pro ránu, kterou nikdo nesesílá.
+
 Systém `skills.traps` (`update` 16, po pohybu i po dopadu sesílání) se ptá `sprungTraps`: stojí-li v ní kdokoli, `landMark` řekne, koho zasáhla, a účinky
 dostanou všichni uvnitř. Stačí v ní stát, když se natáhne. Nová past téže dovednosti nahradí starou, smrt nebo odchod majitele ji zruší. Vlastní plocha hráče je přesně tak velká, jak
 se kreslí (milost `grace_m` platí jen pro hráče).

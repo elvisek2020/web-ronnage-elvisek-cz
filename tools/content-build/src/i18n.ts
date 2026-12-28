@@ -93,6 +93,7 @@ import { ANSWERS_UI_I18N_KEYS } from './answers-ui-i18n-keys'; // R3
 import { RANKS_I18N_KEYS } from './ranks-i18n-keys'; // P6
 import { DREAMS_I18N_KEYS } from './dreams-i18n-keys'; // V1
 import { DREAMS_UI_I18N_KEYS } from './dreams-ui-i18n-keys'; // V1
+import { TRIALS_UI_I18N_KEYS } from './trials-ui-i18n-keys'; // HN, PV1
 import { BUCKLES_I18N_KEYS } from './buckles-i18n-keys'; // V3
 import { GUEST_I18N_KEYS } from './guest-i18n-keys'; // G1
 import { PARTY_I18N_KEYS } from './party-i18n-keys'; // D1
@@ -293,6 +294,8 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     ...DREAMS_I18N_KEYS,
     // V1 (dreams-ui-i18n-keys.ts).
     ...DREAMS_UI_I18N_KEYS,
+    // HN, PV1 (trials-ui-i18n-keys.ts).
+    ...TRIALS_UI_I18N_KEYS,
     ...Object.values(BRANCH_REJECT_REASONS).map((reason) => reason.i18nKey),
     // V3 (buckles-i18n-keys.ts).
     ...BUCKLES_I18N_KEYS,

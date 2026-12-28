@@ -21,6 +21,7 @@ import { ShoutBubbles } from '../../render/shout-bubbles';
 import { bakedVoiceCatalog } from '../../voice/catalog';
 import { callOfFight, Shouts, type Calls, type Shout } from '../../voice/shouts';
 import type { OwnEncounter } from '../../encounters/encounter-store';
+import { trialBodyOf } from '../../encounters/trial-mobs';
 import { ENCOUNTERS } from '../encounters/public';
 import { FIGHTS } from '../fights/public';
 import { NPC_TALK } from '../npc/public';
@@ -117,8 +118,9 @@ export const peopleFeature = defineClientFeature({
       change: Parameters<typeof callOfFight>[0],
       fight: { readonly mob: number; readonly phase: number; readonly phases: number },
     ) => {
-      const call = callOfFight(change, fight);
-      const person = mobPersonOf(catalog, around.mob(fight.mob)?.templateId ?? '');
+      const templateId = around.mob(fight.mob)?.templateId ?? '';
+      const call = callOfFight(change, fight, trialBodyOf(templateId) === 'armour');
+      const person = mobPersonOf(catalog, templateId);
       if (call && person)
         say(fight.mob, shouts?.says(person.calls, call, performance.now(), talking));
     };

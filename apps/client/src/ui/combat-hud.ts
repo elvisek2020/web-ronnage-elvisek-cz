@@ -120,6 +120,8 @@ const GONE = {
   lies: 'ui.lamp.fight.target_lies',
   stills: 'ui.shoals.stone.target',
   sleeps: 'ui.dream.target',
+  kneels: 'ui.trials.armour.target',
+  listens: 'ui.trials.stag.target',
 } as const;
 
 /** M7: time-dependent skill state, read by the HUD while it animates. */
@@ -161,6 +163,8 @@ export interface CombatHud {
    */
   setLevel(level: number, xp?: { xp: number; xpToNext: number }): void;
   setTarget(target: TargetInfo | null): void;
+  /** HN, PV1: the target is shown somewhere else (the banner of its fight), so its panel is away. */
+  setTargetElsewhere(away: boolean): void;
   /** R3: „Strážce · Hradba“ of the selected player, null = nothing to say. */
   setTargetBranch(text: string | null): void;
   /** P4: what the bar of the target counts when it is no health (the voice of a stone), null = nothing to say. */
@@ -354,6 +358,8 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
   target.hidden = true;
   /** Somebody he aims at, or the sign of a bot. */
   let ofShown = false;
+  let hasTarget = false;
+  let elsewhere = false;
   const showBranch = () => {
     targetBranch.textContent = branchText ?? '';
     targetBranch.hidden = branchText === null || ofShown;
@@ -456,7 +462,8 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
       slots.attackable = info !== null && info.kind === 'mob' && !info.dead;
       slots.targetDead = info?.dead === true;
       render();
-      target.hidden = info === null;
+      hasTarget = info !== null;
+      target.hidden = !hasTarget || elsewhere;
       if (!info) return;
       if (options.actions && isTouchMode()) {
         targetButtons ??= createTargetButtons(t, options.actions, target);
@@ -496,6 +503,11 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
         targetDead.textContent = t(how ? GONE[how] : 'ui.combat.target_dead');
       }
       targetBar.element.hidden = info.dead;
+    },
+    setTargetElsewhere(away) {
+      if (elsewhere === away) return;
+      elsewhere = away;
+      target.hidden = !hasTarget || elsewhere;
     },
     setTargetBranch(text) {
       if (branchText === text) return;

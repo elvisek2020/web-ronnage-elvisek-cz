@@ -2,7 +2,8 @@
  * `encounters` (R2.4, ADR 0090, docs/modules/encounters.md): a fight that belongs to one character. Whoever has a quest or a contract for
  * it calls its creature at a place of the world; nobody else sees it, is struck by it or can strike it (`presence.Private`, `mayMeet` of
  * `aoi`). The creature has no brain of `ai`: the phases of `content/encounters/*.yaml` say what it does and when. Nothing is
- * stored. Without the bundle part `encounters` the module does nothing.
+ * stored. HN, PV1 (ADR 0103): it may have a skin that opens for a while, listen for noise, let things fall on ropes, count the draughts and take the level
+ * of its caller. Without the bundle part `encounters` the module does nothing.
  */
 import { BalanceSchema, MobSchema, SkillSchema, ZoneSchema } from '@ronnage/content-schema';
 import { z } from 'zod';
@@ -15,19 +16,30 @@ import { subscribeEncounters } from './subscriptions';
 import { ENCOUNTERS_MODULE_ID } from './types';
 
 export { encounterFighters, encounterStateOf } from './api';
-export { EncounterRun, type EncounterTurn } from './components';
+export {
+  type EncounterDrop,
+  EncounterRun,
+  type EncounterSilence,
+  type EncounterTurn,
+} from './components';
+export { beginPull, fightOn, isRope, pullRope, ropeToPull } from './drops';
 export { registerEncounterNeed, type EncounterNeed } from './needs';
 export {
   ENCOUNTERS_COMMANDS,
   ENCOUNTERS_ERRORS,
   ENCOUNTERS_MODULE_ID,
   ENCOUNTERS_SYSTEMS,
+  SIM_ENCOUNTER_NEWS,
+  SIM_ENCOUNTER_NOISES,
   SIM_ENCOUNTER_RESULTS,
   type EncounterAwayPayload,
   type EncounterCancelPayload,
+  type EncounterNoise,
   type EncountersError,
   type EncounterStartPayload,
   type EncounterView,
+  type RopeAnswer,
+  type SimEncounterNews,
   type SimEncounterResult,
 } from './types';
 
@@ -50,6 +62,8 @@ export const encountersModule: GameModule = {
     'travel',
     'branches', // R3: a fight lends an answer
     'party', // D1: nobody is in step in a fight of his own
+    'progression', // PV1: the level of the caller
+    'inventory', // PV1: how many draughts go down
   ],
   // `content.encounters` is optional like `content.quests`: read it from the context, never require it.
   contentSchemas: {

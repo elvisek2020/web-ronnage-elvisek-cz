@@ -1,0 +1,70 @@
+# HN „Nikdo“ and PV1 „Naslouchač“ (docs/milestones/HN-PV1.md §11, ADR 0103): what the client itself says in the two trials: the plate over the stand and over the
+# stag, the banner, the words across the screen, how it ended, and what a hand on them answers. The loader merges this file with cs.yaml. Names of the fights,
+# their phases, blows and shouts: cs.nobody.yaml, cs.listener.yaml; refusals of ropes and draughts: cs.trials.yaml. Informal, gender-neutral, nobody dies: an empty
+# suit kneels down, a statue is a statue again. „Nikdo“ always with a capital N. No text here names a key or a click, so none needs a twin in cs.touch.yaml.
+# Required keys: tools/content-build/src/trials-ui-i18n-keys.ts.
+ui.trials:
+  # Read to whoever does not see the three drops on the banner.
+  draughts: '{count, plural, =0 {V tomhle souboji už žádný lektvar nepomůže} one {V tomhle souboji zbývá # lektvar} few {V tomhle souboji zbývají # lektvary} other {V tomhle souboji zbývá # lektvarů}}'
+  # Lines of the diary after a fight, for staff: what broke each silence.
+  silence_kept: 'Ticho vydrželo {count}krát z {all}.'
+  silence_broken: '{n}. ticho přerušil {noise, select, stick {krok (páčka nebo držený směr)} tap {krok (nový cíl na zemi)} other {nová dovednost}}'
+  armour:
+    call: Polož ruku na zbroj
+    rises: Zbroj vstává ze stojanu…
+    # The one sentence of the fight; it stands on the banner in the first three fights of a character.
+    rule: Proběhni pod lustrem a zatáhni
+    # Once, when the first blows only ring.
+    tin: Do prázdného plechu se buší dlouho.
+    pull: Zatáhni!
+    open: Plech povolil. Teď platí každá rána
+    slipped: Provaz ti vyklouzl z rukou
+    # The halberds are out: from the walls into the hall.
+    walls: Doprostřed! Dál od provazů
+    gropes: Bez hlavy mu to jde rychleji
+    won: Nikdo si klekl. Střídání přišlo.
+    died: Zbroj se vrátila na stojan. Počká na tebe.
+    left: Souboj skončil. Zbroj se vrátila na stojan.
+    time: Zbroj se vrátila na stojan. Zkus to znovu.
+    cancelled: Souboj skončil. Zbroj jde hned vyzvat znovu.
+    # What the frame of the target calls him when he is beaten.
+    target: Klečí a čeká na střídání
+  rope:
+    # The plate over a rope and the bar while it is pulled.
+    pull: Zatáhni za provaz
+    pulling: Tahání za provaz
+  stag:
+    call: Polož ruku na jelena
+    rises: Kámen se probouzí…
+    # The banner until the skin has cracked for the first time; later only the name of the phase.
+    rule: Kámen tě přes ten hluk neslyší. Počkej na ticho
+    # Across the screen in the first three silences of a character.
+    hands_off: Ruce pryč.
+    fades: Hudba utichá…
+    listens: Naslouchá
+    # Across the screen when it is over.
+    heard: Slyší tě.
+    noise: Zase jen rámus.
+    open: Kámen praskl. Teď platí každá rána
+    shut: Praskliny se zavřely. Příště uhni
+    # The last draught went down; the fourth one stays in the bag.
+    full: Dost lektvarů. Kručí ti v břiše a on to slyší.
+    won: Naslouchač tě vyslechl. Zase je z něj socha.
+    died: Naslouchač zase ztichl. Počká na tebe.
+    left: Souboj skončil. Naslouchač zase ztichl.
+    time: Naslouchač zase ztichl. Zkus to znovu.
+    cancelled: Souboj skončil. Naslouchače jde hned oslovit znovu.
+    target: Už zase jen naslouchá
+# What a hand on them answers instead of the fire of the bowl.
+error.encounter_unknown.armour_stand: Na tomhle stojanu nikdo nestojí.
+error.encounter_in_combat.armour_stand: Uprostřed boje zbroj ani neskřípne. Počkej, až boj utichne.
+error.encounter_too_far.armour_stand: Postav se blíž ke zbroji.
+error.encounter_too_low.armour_stand: Dorost do brnění.
+error.encounter_not_needed.armour_stand: Zbroj jen stojí. Teď od tebe nic nechce.
+error.encounter_busy.armour_stand: Zbroj má právě plné rukavice. Zkus to za chvilku.
+error.encounter_unknown.stone_stag: Žádný kamenný jelen tu není.
+error.encounter_in_combat.stone_stag: Přes boj tě kámen neuslyší. Počkej, až boj utichne.
+error.encounter_too_far.stone_stag: Postav se blíž k jelenovi.
+error.encounter_too_low.stone_stag: Na tebe je zatím moc starý. Vrať se o pár úrovní výš.
+error.encounter_not_needed.stone_stag: Kámen mlčí. Teď od tebe nic nechce.
+error.encounter_busy.stone_stag: Jelen právě poslouchá jiné. Zkus to za chvilku.

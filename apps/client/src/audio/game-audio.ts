@@ -153,6 +153,8 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
   let listener: Point2 | null = null;
   /** P1: level of the surf, null = no tide where the character stands. */
   let surf: number | null = null;
+  /** PV1: somebody listens. */
+  let silent = false;
   /** H1: the character is in a room. */
   let indoors = false;
   let cancelLinger: (() => void) | null = null;
@@ -287,8 +289,8 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
     const place = surf !== null && decision.ambient !== null ? 'port' : decision.ambient;
     const ambient = place === 'port' && !manifest.ambient.port ? 'town' : place;
     const level = place === 'port' ? (surf ?? 1) : 1;
-    engine.setLoopLevel('ambient', level * (indoors ? INDOOR_AMBIENT : 1));
-    engine.setLoopLevel('music', indoors ? INDOOR_MUSIC : 1);
+    engine.setLoopLevel('ambient', silent ? 0 : level * (indoors ? INDOOR_AMBIENT : 1));
+    engine.setLoopLevel('music', silent ? 0 : indoors ? INDOOR_MUSIC : 1);
     engine.playLoop('music', music, (music && manifest.music[music]) || null, fade);
     engine.playLoop('ambient', ambient, (ambient && manifest.ambient[ambient]) || null, fade);
     cancelLinger?.();
@@ -344,7 +346,7 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
       director.setScreen(screen);
       if (screen !== 'world') {
         listener = surf = null;
-        indoors = false;
+        indoors = silent = false;
       }
       refresh();
     },
@@ -387,6 +389,11 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
       if (sound !== undefined) soundAt(sound, at);
     },
     soundAt,
+    setSilence(next) {
+      if (next === silent) return;
+      silent = next;
+      refresh();
+    },
     setSurf(level) {
       surf = level;
       refresh();

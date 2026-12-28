@@ -125,6 +125,16 @@ skills:
   skill.dream_fall: { lay: mark_warn, land: stones_land }
   skill.dream_glow: { lay: flame_rise, land: flame_roar }
   skill.dream_glow_long: { lay: flame_rise, land: flame_roar }
+  # HN, PV1: the recordings there are: tin and iron for Nikdo, stone for the stag. What a rope and a silence sound like says `features/trials`.
+  skill.nobody_sweep: { lay: mark_warn, land: sweep }
+  skill.nobody_thrust: { lay: mark_warn, land: charge }
+  skill.nobody_stamp: { lay: mark_warn, land: shield_knock }
+  skill.nobody_halberds: { lay: trap_lay, land: trap_snap }
+  skill.nobody_lamp: { hit: shield_knock, land: stones_land }
+  skill.stag_stomp: { lay: mark_warn, land: stones_land }
+  skill.stag_antlers: { lay: mark_warn, land: sweep }
+  skill.stag_echo: { lay: mark_warn, land: step }
+  skill.stag_wave: { hit: charge, land: choir }
   # P2 to P4: the recordings there are, chosen by what they are made of: wood and sand for Pan domácí, water without any fire for the stone.
   skill.vigil_beam: { lay: mark_warn, land: hush }
   skill.vigil_pole: { lay: mark_warn, land: sweep }
@@ -199,6 +209,8 @@ creatures:
     - mob.dream_hlaska
     # Zpátky is a stone. It answers with the sounds of `skill.word_*`.
     - mob.word_stone
+    # Naslouchač is a statue that listens: in his silence nothing may sound, and stone does not bleat.
+    - mob.listener
   kinds:
     wolf:
       notice:

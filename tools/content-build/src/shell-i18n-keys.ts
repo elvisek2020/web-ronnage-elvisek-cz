@@ -55,6 +55,12 @@ export const SHELL_I18N_KEYS = [
   'ui.lobby.back_to_title',
   'ui.lobby.preview_label',
   'ui.lobby.preview_new',
+  'ui.lobby.shot_face',
+  'ui.lobby.shot_whole',
+  'ui.lobby_road.title',
+  'ui.lobby_road.now',
+  'ui.lobby_road.level',
+  'ui.lobby_road.ahead',
   'ui.lobby.preview_unavailable',
   // M4.9: the account has the maximum number of characters.
   'ui.lobby.slots_full',

@@ -124,13 +124,13 @@ pnpm assets:wardrobe --check                          # jen porovná s tím, co 
 | `<třída>.webp` (2)              | `asset.tex_wear_<třída>`                                                                               | atlas 2048 px, alfa = povrch (0,6 mat, výš lesk, níž záře)                          |
 | `shields/` (12)                 | `asset.shield_<rodina>` (`plain` = `buckler`), `asset.shield_stoneshell`, `_ninth_voice`, `_sea_watch` | štíty s atlasem strážce; krunýřový, devátého hlasu a mořské hlídky s atlasem zbraní |
 | `weapons/`, `staffs/` (13 + 24) | `asset.weapon_<předmět>`, `asset.<předmět>` u holí a run                                               | textury `asset.tex_wear_weapons` a `asset.tex_wear_staffs`, 1024 px                 |
-| `hair/` (10)                    | `asset.hair_<účes>_hood`, `asset.hair_<účes>_cap`                                                      | účes sestřižený pod kápi a pod čepici, bez textury: klient mu dá materiál účesu     |
+| `hair/` (10)                    | `asset.hair_<účes>_hood`, `asset.hair_<účes>_cap`                                                      | účes sestřižený pod kápi a pod čepici, bez textury: jmenuje `paint` svého účesu     |
 
 - Skupina `wear` se stahuje jen pro lidi, kteří jsou opravdu vidět, a nikdy do zásoby (`lazy` a `region` ano). Do prvního vstupu se nepočítá.
 - Manifest u sady říká, které sloty kreslí a pro která těla (`pieces`), aby `content:check` nemusel otvírat soubory. Píše ho pipeline z `extras`, `assets:check` ho porovná.
 - Staré čtyři oděvy, obušek, kulatý štít a hůl zůstaly jen lidem ve světě, proto jsou ve skupině `region`.
 - `extras` uzlu sady: `role` (`armour` = atlas třídy, `skin` = holá kůže), `slot`, `body`, rozsahy trojúhelníků `[první index, počet, …]`
-  `omit` (ukazuje je jen druhé tělo), `mirror` (levá půlka, pravou dodělá klient) a `dye` (látka v barvě hráče, jen rodina `plain`), dál
+  `omit` (ukazuje je jen druhé tělo), `mirror` (levá půlka, pravou dodělá klient), `dye` (látka v barvě hráče) a `bare` (kůže, která z kusu vykukuje: prsty rukavic; obojí jen rodina `plain`), dál
   `hair` (`none`, `hood`, `cap`; bez něj celý účes), `beard: false` a `cover` (v metrech: nad ním se nohavice a boty nekreslí). Pořadí v
   klientovi: označit `dye` → tvar těla → `omit` → `mirror`, protože všechny rozsahy platí pro index v souboru.
 - **Vzhled schválil majitel.** Jeho podobu drží `tools/wardrobe/approved.json` (SHA-256) a test `wardrobe.test.ts`; ten také hlídá, že žádný
@@ -139,6 +139,9 @@ pnpm assets:wardrobe --check                          # jen porovná s tím, co 
 - **Nový kus do ruky bez nové malby** (štít a runa devátého hlasu, 26. 12. 2026): model si bere výřezy (`cells.js`) jiných kusů téhož atlasu. Atlas a všechny ostatní soubory
   zůstanou na bajt stejné, takže se nemusí znovu schvalovat; ze kterých maleb výřezy jsou, říká `BORROWS` a `SHIELDS` v `build.js`. Tyto dva kusy majitel ještě neviděl,
   proto v `approved.json` nejsou.
+- **Prosté oblečení obou tříd majitel schválil** (28. 12. 2026): strážce má šátek přes ramena a sukni, která se vzadu nevtahuje, mág límec až ke krku, celé rukávy, užší kalhoty a rukavice bez
+  prstů. Nové otisky jsou čtyři: `warden/plain.glb`, `mage/plain.glb` a oba atlasy `warden.webp` a `mage.webp`; v atlasech
+  se změnila jen výplň míst, na která žádný trojúhelník nesahá (`atlas.js`), malba je táž (pod ostatními sadami jen šum komprese). Skupina `wear` je těsně pod svým rozpočtem 8,4 MB.
 - **Výzbroj mořské hlídky** (T2, 26. 12. 2026) stejnou cestou: `weapons/sea-watch.js` (lodní kladka se čtyřmi háky kotvy, poklop s okénkem) a `staffs/sea-watch.js` (bidlo s plovákem, plovák
   v síti). Mokré dřevo je obušek a hůl devátého hlasu ztmavené odstínem, sklo koule hřebenové runy v tyrkysové. Úchyty jsou ty od devátého hlasu. I ony čekají na majitele. Rozpočet skupiny
   `wear` je kvůli nim 8,4 MB, štít smí mít 42 kB.
@@ -188,31 +191,46 @@ střihy, zapsat je, spustit příkaz a **dát klipy poslechnout majiteli**: špa
 
 ## Typy receptů (`process.type`)
 
-| Typ             | Co dělá                                                                                                                                                                      |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `body`          | základní tělo: z kůže zůstane hlava a krk (`keep_joints`, trojúhelníky podle vah kloubů), oči (`eyes`), obočí (role `hair`, bez textury, šedá `eyebrow_grey`)                |
-| `part`          | skinovaná část postavy (vlasy, vous, oblečení): role podle názvu uzlu (`roles`), `exclude`, sloučení podle materiálu, volitelně `body_skin` (kus těla)                       |
-| `animations`    | jen klipy (`clips`) bez meshe na sdílené kostře; převzorkování, rotace jako int16                                                                                            |
-| `static`        | výbava, příroda, rekvizity (glTF, GLB, OBJ+MTL, FBX): zapečené transformace, `scale`, `rotate_deg`, `height_m`/`length_m`, `origin` po osách                                 |
-| `creature`      | skinovaný tvor s klipy, zmenšený na `height_m`, jeden mesh (barvy jako vertex colors); od M4.3.1 i přestavba (`rename_clips`, `drop_joints`, `shell`, `cones`, `synthesize`) |
-| `assembly`      | několik dílů FBX složených do jednoho statického modelu (zřícená věž)                                                                                                        |
-| `assembly_gltf` | (M4.3.1) díly glTF jednoho balíčku (`pieces`, kruhy `rings`) složené do jednoho texturovaného modelu, textury v jednom atlasu (studna)                                       |
-| `far_tree`      | (M4.3.1) vzdálená verze stromu: koruna z elipsoidů podle k-means listů (`shape: blobs`) nebo z kuželů (`cones`), kmen jako zúžená trubka, vertex colors                      |
-| `planned`       | (M4.3.1) plánovaný soubor bez dat: záznam manifestu `planned: true`, 0 B, nulové SHA-256, žádný soubor                                                                       |
-| `texture`       | obrázek → WebP (`image.px`, `quality`)                                                                                                                                       |
-| `existing`      | soubor už je v `apps/client/public/` (zvuky M4.4, ikony M4.15, výbava M6.5) – jen se eviduje                                                                                 |
-| `sound`         | (R2.1) krátký zvuk složený z kusů nahrávek balíčků (`src/sounds.ts`, viz „Zvuky boje“); jen macOS                                                                            |
-| `font`          | písmo → podmnožina WOFF2 (latinka + čeština), u proměnných písem `axes`                                                                                                      |
-| `copy`          | kopie bajt po bajtu (licenční texty OFL)                                                                                                                                     |
+| Typ             | Co dělá                                                                                                                                                                         |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `body`          | základní tělo: z kůže zůstane hlava a krk (`keep_joints`, trojúhelníky podle vah kloubů), oči (`eyes`), obočí (role `hair`, bez textury, šedá `eyebrow_grey`)                   |
+| `part`          | skinovaná část postavy (vlasy, vous, oblečení): role podle názvu uzlu (`roles`), `exclude`, sloučení podle materiálu, volitelně `body_skin` (kus těla) a `paint` (cizí obrázky) |
+| `paint`         | dva obrázky (barva a reliéf), které sdílí víc modelů; model o jednom trojúhelníku, protože jinak by je nic neneslo                                                              |
+| `animations`    | jen klipy (`clips`) bez meshe na sdílené kostře; převzorkování, rotace jako int16                                                                                               |
+| `static`        | výbava, příroda, rekvizity (glTF, GLB, OBJ+MTL, FBX): zapečené transformace, `scale`, `rotate_deg`, `height_m`/`length_m`, `origin` po osách                                    |
+| `creature`      | skinovaný tvor s klipy, zmenšený na `height_m`, jeden mesh (barvy jako vertex colors); od M4.3.1 i přestavba (`rename_clips`, `drop_joints`, `shell`, `cones`, `synthesize`)    |
+| `assembly`      | několik dílů FBX složených do jednoho statického modelu (zřícená věž)                                                                                                           |
+| `assembly_gltf` | (M4.3.1) díly glTF jednoho balíčku (`pieces`, kruhy `rings`) složené do jednoho texturovaného modelu, textury v jednom atlasu (studna)                                          |
+| `far_tree`      | (M4.3.1) vzdálená verze stromu: koruna z elipsoidů podle k-means listů (`shape: blobs`) nebo z kuželů (`cones`), kmen jako zúžená trubka, vertex colors                         |
+| `planned`       | (M4.3.1) plánovaný soubor bez dat: záznam manifestu `planned: true`, 0 B, nulové SHA-256, žádný soubor                                                                          |
+| `texture`       | obrázek → WebP (`image.px`, `quality`)                                                                                                                                          |
+| `existing`      | soubor už je v `apps/client/public/` (zvuky M4.4, ikony M4.15, výbava M6.5) – jen se eviduje                                                                                    |
+| `sound`         | (R2.1) krátký zvuk složený z kusů nahrávek balíčků (`src/sounds.ts`, viz „Zvuky boje“); jen macOS                                                                               |
+| `font`          | písmo → podmnožina WOFF2 (latinka + čeština), u proměnných písem `axes`                                                                                                         |
+| `copy`          | kopie bajt po bajtu (licenční texty OFL)                                                                                                                                        |
 
 Společná pravidla pro GLB: `dedup`, `prune`, `weld`, `join`, kvantizace `KHR_mesh_quantization`
 (pozice 14 bitů, normály 10, UV 12), textury WebP (`EXT_texture_webp`) 256–1024 px, bez normal/ORM
-map (klient kreslí Lambertem), bez Draco/meshopt (CSP), metry, +Y nahoru, čelem k +Z. Volitelně:
+map (klient kreslí Lambertem; výjimka jsou hlavy a vlasy, níž), bez Draco/meshopt (CSP), metry, +Y nahoru, čelem k +Z. Volitelně:
 `simplify` (+ `simplify_error`) zjednoduší síť; `flat_simplify` (+ `flat_error`) pro plošně
 stínované modely s modelovanými cihlami (hrubé „sloppy“ zjednodušení, pak plošné normály);
 `vertex_colors: true` převede barvy materiálů bez textury do vertex colors a sloučí vše do
 jednoho draw callu; `colors` přebarví materiály podle názvu (sRGB hex); `drop_materials` zahodí
 primitivy (např. sklo oken).
+
+**Hlavy a vlasy zblízka** (`fine`, `src/fine-picture.ts`, 28. 12. 2026):
+
+- Malba kůže se nešedí, dělí se vlastní průměrnou barvou: rty, tváře a uši zůstanou, a přesto se do ní dá vynásobit kterákoli pleť. K ní patří reliéf balíčku (normálová mapa).
+- Z mapy kůže se bere jen výřez s obličejem (`crop`), dvakrát jemnější. Krk a šíje leží v mapě jinde, proto mají vedle obličeje vlastní místo v poloviční hustotě
+  (`patches`). **Bod UV, který nemá místo, build odmítne:** první verze ho nechala být, obrázek se opakoval a žena měla na šíji ústa.
+- Účesy nenesou obrázky v každém souboru. Jejich materiál jmenuje `paint` (`asset.hair_paint_1` krátké vlasy a vous, `asset.hair_paint_2` dlouhé a drdoly) a klient je při načtení půjčí
+  (`asset-registry.ts`); totéž platí pro střihy pod kápi a čepici.
+- **Obličej se dokresluje na kůži samu** (`face`, `src/face.ts`): víčka se pootevřou, obočí a linka řas jsou nové tenké plátky, které sledují skutečnou kůži a skutečný okraj víčka.
+  Obočí balíčku jsou silné desky se zubatým koncem, řasy visely nad víčkem nebo vězely v hlavě. `mouth` zvedá koutky úst.
+- **Vlasy a vous nekončí řezem** (`hairline`, `src/hairline.ts`): skořápky balíčku se noří do hlavy a vidět byla cikcaková čára průniku. Teď končí na kůži, kde bylo vidět, že končí, a alfa
+  jejich barvy říká, kolik je z nich ještě vlas (0 = kůže). Totéž mají obočí a řasy. Přechod kreslí klient (`head-fade.ts`). Vlasy visí na týchž kloubech jako kůže pod nimi (hlava a krk), jinak by šíje při sklonění hlavy vykoukla. Dlouhé vlasy a drdoly visí volně, ty ho nemají.
+- **Holá hlava** (`fine.scalp`): balíček má každou hlavu namalovanou vyholenou, chladnější a s tvrdou hranou na čele a na šíji. Hrana je rozetřená přes několik centimetrů a odstín zeslabený.
+- Obyvatelé (`*_lite`) mají touž barvu kůže v poloviční velikosti a bez reliéfu, aby vedle hráčů nešedli.
 
 Doplňky M4.3.1 (ADR 0017, `docs/milestones/M4.3.1.md` §3):
 
@@ -334,7 +352,7 @@ Id a jméno souboru plynou z místa. Vyrobí je `pnpm assets:build` (jen macOS).
 
 `budget` v `recipes/assets.yaml` (přenáší se do manifestu): všechny doručené soubory ≤ 128 MB (do 26. 12. 2026 40 MB, rozhodnutí vlastníka),
 první vstup (skupiny `lobby` + `world`) ≤ 5 MB, `content:check` k nim přičítá startovní oblečení a zbraně nejdražší třídy (M6.5:
-2 792 624 + 1 105 942 B); každý soubor má `max_bytes`. Skupina `detail`
+2 883 952 + 1 009 030 B, 28. 12. 2026); každý soubor má `max_bytes`. Skupina `detail`
 (M4.3.1: porost, vzdálené stromy, drobné dekorace) se stahuje po vstupu do světa jen na
 předvolbách, které ji používají, a do prvního vstupu se nepočítá. Skupina `lazy` (tvorové, zvuky,
 licenční texty) se stahuje až podle potřeby. `content:check` i `assets:check`

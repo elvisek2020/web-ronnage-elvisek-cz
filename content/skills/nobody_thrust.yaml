@@ -1,0 +1,16 @@
+# HN „Nikdo“ (docs/milestones/HN-PV1.md §9), held by content/encounters/nobody.yaml: a thrust across the whole hall, to the side is the way.
+id: skill.nobody_thrust
+name_key: skill.nobody_thrust.name
+desc_key: skill.nobody_thrust.desc
+icon: strike
+vfx: physical
+level_required: 1
+mp_cost: 0
+cooldown_s: 0
+cast_time_s: 1.9
+range_m: 40
+target: enemy
+ground:
+  shape: { kind: line, len: 20, w: 3 }
+  at: self
+effects: [{ kind: damage, school: physical, power: 0, scaling: 0, hp_share: 0.36 }]

@@ -23,7 +23,10 @@ import { FX_RUNE } from '../fx/shared';
 import { mustBeSeen } from '../patient-shaders';
 
 export interface MarkUniforms {
-  /** Kind (0 circle, 1 cone, 2 line, 3 ring), reach (m), half opening (rad) | half width | inner radius (m). */
+  /**
+   * Kind (0 circle, 1 cone, 2 line, 3 ring), reach (m), half opening (rad) | half width | inner radius (m). HN: 1 in the last place = a line that comes out of a wall: its
+   * stripes and its front run from its middle to both sides, not along it.
+   */
   readonly uShape: IUniform<Vector4>;
   /** 0-1 from the source outwards. */
   readonly uFilled: IUniform<number>;
@@ -148,6 +151,12 @@ void main() {
     reach = uShape.y;
     along = vAt.y + vAt.x;
     bend = abs( vAt.x ) * 0.7;
+    if ( uShape.w > 0.5 ) {
+      // Teeth instead of arrowheads: one for each blade that comes.
+      from = abs( vAt.x );
+      reach = uShape.z;
+      bend = abs( fract( vAt.y / 1.3 ) - 0.5 ) * 0.9;
+    }
   } else {
     inside = min( uShape.y - away, away - uShape.z );
     reach = uShape.y - uShape.z;

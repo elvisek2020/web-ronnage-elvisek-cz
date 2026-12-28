@@ -302,12 +302,12 @@ describe('pearls', () => {
   });
 });
 
-it('a refusal at a cabin, at a stone (§3.7) and at warm ground (V1) does not speak of a fire', () => {
+it('a refusal at a cabin, at a stone (§3.7), at warm ground (V1), at a suit of armour and at a statue (HN, PV1) does not speak of a fire', () => {
   const own = Object.keys(bundle.i18n.cs).filter((key) => /^error\.encounter_\w+\.\w+$/.test(key));
   const models = new Set<string>(
     Object.values(bundle.encounters ?? {}).map(({ object }) => object.model),
   );
-  expect(own).toHaveLength(15);
+  expect(own).toHaveLength(15 + 12);
   for (const key of own) {
     const [reason, model] = key.slice('error.'.length).split('.');
     expect(say(`error.${reason!}`)).toBeTruthy();

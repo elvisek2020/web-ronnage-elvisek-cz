@@ -1,0 +1,14 @@
+# PV1 (ADR 0103, docs/milestones/HN-PV1.md): the first blow of the stone stag (content/encounters/listener.yaml): a hoof comes down under the player.
+id: skill.stag_stomp
+name_key: skill.stag_stomp.name
+desc_key: skill.stag_stomp.desc
+icon: embers
+vfx: arcane
+level_required: 1
+mp_cost: 0
+cooldown_s: 0
+cast_time_s: 2
+range_m: 40
+target: enemy
+ground: { shape: { kind: circle, r: 3.5 }, at: target }
+effects: [{ kind: damage, school: physical, power: 0, scaling: 0, hp_share: 0.37 }]

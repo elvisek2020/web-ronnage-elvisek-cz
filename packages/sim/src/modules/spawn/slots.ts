@@ -117,6 +117,12 @@ function lairIn(world: World, zoneId: string, templateId: string): SpawnArea | n
   return own?.rare?.lair ?? null;
 }
 
+/** PV1: a creature that is not as strong as its template says. */
+export interface OwnStrength {
+  level: number;
+  stats: Partial<Pick<MobTemplate['stats'], 'hp' | 'patk' | 'pdef' | 'mdef'>>;
+}
+
 /**
  * Creates one mob entity with every component of a living mob (M3.md §5.5): Mob (home = `point`),
  * Position, InZone, Health, CombatStats, Faction, CombatClock and MoveSpeed. Emits nothing; the
@@ -130,11 +136,15 @@ export function createMobEntity(
   slot: number,
   point: Point2,
   heading: number,
+  own?: OwnStrength,
 ): EntityId {
   const { world } = ctx;
-  const { stats } = template;
+  const stats = { ...template.stats, ...own?.stats };
   const entity = world.createEntity();
-  world.add(entity, Mob, { templateId: template.id, slot, homeX: point.x, homeZ: point.z });
+  world.add(entity, Mob, {
+    ...{ templateId: template.id, slot, homeX: point.x, homeZ: point.z },
+    ...(own ? { level: own.level } : {}),
+  });
   world.add(entity, Position, { x: point.x, z: point.z, heading });
   world.add(entity, InZone, { zoneId });
   world.add(entity, Health, { hp: stats.hp, maxHp: stats.hp });

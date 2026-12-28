@@ -10,11 +10,15 @@ import {
   Skeleton,
   SkinnedMesh,
 } from 'three';
-import type { LoadedModel } from '../../assets/asset-registry';
+import { reliefOf, type LoadedModel } from '../../assets/asset-registry';
 import { multiplyColors } from '../appearance-render';
-import { bodyRig, skinnedMeshesOf } from './body-rig';
+import { bodyRig, restMatrix, skinnedMeshesOf } from './body-rig';
 import { DRESS_BIND, joinDress, type Dress, type DressPart, type HeadTone } from './dress';
+import type { HeadPage } from './head-atlas';
 import type { DressCache, DressedShape, DressLayer } from './dress-cache';
+import { kindOfRole } from './head-surface';
+import { eyesAndLids } from './eyes';
+import { faded } from './head-fade';
 import { createPersonMaterial, type PersonMaterial } from './person-material';
 import type { DressedPiece } from './worn-parts';
 
@@ -24,12 +28,14 @@ export interface DressedParts {
   /** Hair, beard and whatever else belongs to the head. */
   readonly parts: readonly LoadedModel[];
   readonly pieces: readonly DressedPiece[];
+  /** HN: only the clothes; of the body there is the skeleton. */
+  readonly headless?: true;
 }
 
 /** Identity of the shape; colours are not in it. How low a robe covers the legs follows from the chest. */
-export function dressKey({ body, parts, pieces }: DressedParts): string {
+export function dressKey({ body, headless, parts, pieces }: DressedParts): string {
   return [
-    body.assetId,
+    headless ? `${body.assetId}!` : body.assetId,
     ...parts.map(({ assetId }) => assetId),
     ...pieces.map(({ piece, asset, dye = '' }) => `${piece.slot}:${asset}${dye}`),
   ].join('|');
@@ -37,28 +43,35 @@ export function dressKey({ body, parts, pieces }: DressedParts): string {
 
 /** The meshes of head, hair and beard with their places in the head atlas. */
 function headParts(
-  { body, parts }: DressedParts,
+  { body, headless, parts }: DressedParts,
   cache: DressCache,
-): { parts: DressPart[]; heads: DressedShape['heads'] } {
-  const meshes = [body, ...parts].flatMap(skinnedMeshesOf);
+): { parts: DressPart[]; heads: HeadPage } {
+  const meshes = headless ? [] : [body, ...parts].flatMap(skinnedMeshesOf);
   const materials = meshes.map(
     ({ material }) => (Array.isArray(material) ? material[0] : material) as MeshLambertMaterial,
   );
   const { page, places } = cache.heads.place(
     meshes.map(({ geometry }, i) => ({
       map: materials[i]!.map,
+      relief: reliefOf(materials[i]!),
       uv: geometry.attributes.uv ?? null,
     })),
   );
   return {
-    heads: page.texture,
-    parts: meshes.map((mesh, i) => ({
-      geometry: mesh.geometry,
-      joints: mesh.skeleton.bones.map(({ name }) => name),
-      inverses: mesh.skeleton.boneInverses,
-      bindMatrix: mesh.bindMatrix,
-      head: { tone: toneOf(mesh, materials[i]!), place: places[i]! },
-    })),
+    heads: page,
+    parts: eyesAndLids(
+      meshes.map((mesh, i) =>
+        faded({
+          geometry: mesh.geometry,
+          joints: mesh.skeleton.bones.map(({ name }) => name),
+          inverses: mesh.skeleton.boneInverses,
+          bindMatrix: mesh.bindMatrix,
+          head: { tone: toneOf(mesh, materials[i]!), place: places[i]! },
+        }),
+      ),
+      bodyRig(body),
+      restMatrix,
+    ),
   };
 }
 
@@ -83,7 +96,7 @@ function shapeOf(person: DressedParts, cache: DressCache): DressedShape {
     ];
     return { atlas, dress: joinDress(parts, rig) };
   });
-  return { layers, heads: head.heads };
+  return { layers, heads: head.heads.texture, relief: head.heads.relief };
 }
 
 /** The atlas most of the pieces need. */
@@ -119,7 +132,8 @@ export function buildDressedBody(person: DressedParts, cache: DressCache): Dress
   const skeleton = new Skeleton(bones, rig.inverses);
   const looks: { dress: Dress; paint: PersonMaterial }[] = [];
   for (const { dress, atlas } of shape.layers) {
-    const paint = createPersonMaterial(atlas, shape.heads);
+    const paint = createPersonMaterial(atlas, shape.heads, shape.relief);
+    paint.setKinds(dress.tones.map(({ role }) => kindOfRole(role)));
     const mesh = new SkinnedMesh(dress.geometry, paint.material);
     mesh.name = looks.length === 0 ? 'person' : 'person_other_class';
     mesh.userData = { role: 'person' };
@@ -138,6 +152,8 @@ export function buildDressedBody(person: DressedParts, cache: DressCache): Dress
           return tint === undefined ? base : multiplyColors(base, tint);
         });
         paint.setColors(head, tints.outfit ?? '#ffffff', dyeStrength);
+        const skin = dress.tones.findIndex(({ role }) => role === 'skin');
+        if (skin !== -1) paint.setSkin(head[skin]!);
       }
     },
     setGlow(light) {

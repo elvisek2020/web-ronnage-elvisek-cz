@@ -241,3 +241,5 @@ snovačkami úrovně 2. Nepovinné `rare.lair { center, radius }` ji dá do vlas
 Obsah bez `phase` si netáhne ani o číslo náhody víc: otisky simulace se nezměnily. Testy `phases.test.ts`, scény `tide-visitor*` záznamu serveru.
 
 **`spawnMobAt(…, { exact: true })`** (P4) postaví tvora přesně tam, i na zavřenou zem. Smí to jen ten, kdo nechodí (`Planted`, viz [encounters](encounters.md#tvor-který-jen-stojí-p4)).
+
+**`spawnMobAt(…, { own: {level, stats} })`** (PV1) dá tvorovi jinou úroveň a čísla než šablona; co v `stats` není, zůstává. Úroveň nese `Mob.level`, ptej se `mobLevelOf`: `template.level` u takového tvora neplatí (stav na drátě i zkušenosti ji berou odtud).

@@ -40,6 +40,7 @@ export {
   useCooldownLeftMs,
   type InventoryDraft,
 } from './api';
+export { registerUseGate, type UseGate } from './use-gate'; // PV1
 export { applyOptionsOf, changedSlots, chestPlacesOf, itemsBySlot } from './rules'; // M6.5: for `chest`
 export {
   bagCountOf,

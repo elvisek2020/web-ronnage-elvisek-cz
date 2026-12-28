@@ -35,6 +35,7 @@ import { Group, type Scene } from 'three';
 import type { MobSnapshot } from '../net';
 import type { Translate } from '../i18n/translator';
 import { bakedItemCatalog } from '../inventory/item-catalog';
+import { trialBodyOf } from '../encounters/trial-mobs';
 import { conLevel } from '../party/own-body';
 import { bakedSkillCatalog, skillOf } from '../skills/catalog';
 import { safeColor } from '../util/color';
@@ -52,6 +53,7 @@ import { dreamOf } from './figures/mob-dream';
 import { mobPersonOf } from './figures/mob-person';
 import { mobTenantOf } from './figures/mob-tenant';
 import { STONE_MODEL, StoneBody } from './figures/stone-body';
+import { StoneStag } from './figures/stone-stag';
 import { TenantFigure } from './figures/tenant-figure';
 import { PersonMobFigure } from './figures/person-mob-figure';
 import type { Body } from './fx/fx-stage';
@@ -559,6 +561,9 @@ export class MobFigures {
     // P4: the stone stands there anyway.
     if (model === STONE_MODEL) return new StoneBody();
     const options = { registry, catalog, models };
+    // PV1: a statue that walks.
+    if (trialBodyOf(templateId) === 'stag')
+      return new StoneStag(model, safeColor(color), { ...options, id });
     // V1: cinder with the glow in its seams.
     const dream = dreamOf(templateId);
     if (dream) return new DreamFigure(model, safeColor(color), { ...options, look: dream, id });

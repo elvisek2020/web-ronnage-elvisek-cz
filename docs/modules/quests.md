@@ -187,6 +187,7 @@ srážky za rozdíl úrovní, na stropu propadne jako u zabití, ale dokončení
   Moře nikomu nic neposílá, proto se na něj `features/tide/quests.ts` dvakrát za vteřinu podívá (`lookAtSea`).
 - **Zakázka s `use`** patří dni: její použité body žijí v jejím postupu, takže s další zakázkou jsou zase volné.
 - **Lampy** (`zone.lamps`) nejsou úkol: `quest_use` je vezme bez deníku, viz [lamps.md](lamps.md). Kdo jen svítil, dostane poděkování, když tvor padne (`lamp-thanks.ts`, událost `quests.lamps_thanked`).
+- **Provaz ve vlastním souboji** (HN, `isRope`, `ropeToPull`, `pullRope` z `encounters`) také ne: je tu jen pro toho, kdo zrovna bojuje, a jako jediná věc jde použít v boji. Obyčejná rána ho nepřeruší, krok a zásah plochou (`encounters.told slipped`) ano. Navíc odpovídá `slipped` a `still_down` a `use` smí nést `seq`: číslo, pod kterým pak pokračuje útok. Viz [encounters.md](encounters.md#kůže-ticho-provazy-hn-pv1).
 
 ## Testy
 

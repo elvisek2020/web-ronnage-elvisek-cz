@@ -25,14 +25,21 @@ import {
 export const ENCOUNTER_LIMITS = {
   maxIdLength: 64,
   maxPhases: 5,
-  /** Creatures of encounters never sleep and stand outside the places `MAX_ZONE_MOBS` counts. */
-  maxRunning: 8,
+  /** So many encounters in the content: each has an id of its own in the client (`PICK_IDS.encounter`, a test of the client keeps both in step). */
+  maxEncounters: 16,
+  /** Creatures of encounters never sleep and stand outside the places `MAX_ZONE_MOBS` counts. Raised with HN and PV1, the tick was measured. */
+  maxRunning: 16,
   /** So many of all fights together belong to the characters of one account, or one person would hold every place of a story fight. */
   maxPerAccount: 2,
   /** Most of the maximum health one mark takes (`damage.hp_share`): two in a row must never be the end. */
   maxHpShare: 0.49,
   /** V1: most a whole flood takes from somebody who stands in it from the blow to its last moment (`hp_share` and its glow). */
   maxFloodShare: 0.5,
+  /** HN: most ropes in one arena, and most places marks come out of at once. */
+  maxDrops: 6,
+  /** The id of a rope goes over the wire as the object of a `quest_use`. */
+  maxDropIdLength: 32,
+  maxPlaces: 8,
 } as const;
 
 export const EncounterId = contentId('encounter').refine(
@@ -50,6 +57,9 @@ export const ENCOUNTER_OBJECT_MODELS = [
   'word_stone',
   // V1: no thing at all, only warm ground that breathes light. One of them for every dream.
   'warm_ground',
+  // HN: the ninth stand of armour, one lays a hand on it. PV1: the stag of stone.
+  'armour_stand',
+  'stone_stag',
 ] as const;
 export type EncounterObjectModel = (typeof ENCOUNTER_OBJECT_MODELS)[number];
 
@@ -61,16 +71,124 @@ export const EncounterMoveSchema = z.strictObject({
 });
 export type EncounterMove = z.output<typeof EncounterMoveSchema>;
 
-/** Something bigger that comes by its own clock and goes before the moves. */
-export const EncounterSpecialSchema = z.strictObject({
-  skill: SkillId,
-  /** From the beginning of the phase to the first one, then from one to the next (s). */
-  first_s: NonNegative,
-  every_s: Positive,
-  /** Only for an `interruptible` skill: broken, it kneels so long and takes so much more damage meanwhile. */
-  broken: z.strictObject({ kneel_s: Positive.max(10), takes: z.number().gt(1).max(2) }).optional(),
+/** HN: a place and where whoever stands there looks: the origin and the heading of a mark that no hand of the creature lays. */
+export const MarkPlaceSchema = z
+  .strictObject({ at: Vec2, face: Vec2 })
+  .refine(({ at, face }) => at.x !== face.x || at.z !== face.z, {
+    path: ['face'],
+    error: 'must be another place than at',
+  });
+export type MarkPlace = z.output<typeof MarkPlaceSchema>;
+
+/**
+ * PV1 (ADR 0103): „Ruce pryč.“ For `fade_s` it grows quiet, for `listen_s` the creature listens, stands and strikes nobody. Noise is a new step or a new
+ * skill while it listens (docs/modules/encounters.md). Who was quiet opens its skin, who was not is struck by the wave.
+ */
+export const EncounterHushSchema = z.strictObject({
+  fade_s: Positive.min(1).max(5),
+  listen_s: Positive.min(1).max(6),
+  /** Noise at the beginning of the listening that does not count yet (s): what was on its way already. At least a step of the server. */
+  forgive_s: z.number().min(0.1).max(1),
+  /** After the wave he begins no move for so long (s). */
+  rest_s: NonNegative.max(5).default(0),
+  /** The blow for whoever was loud: an instant skill that takes a share of the health and nothing else. */
+  wave: SkillId,
 });
+export type EncounterHush = z.output<typeof EncounterHushSchema>;
+
+/** Something bigger that comes by its own clock and goes before the moves: a skill of the creature or a hush. */
+export const EncounterSpecialSchema = z
+  .strictObject({
+    skill: SkillId.optional(),
+    /** PV1: instead of a skill. */
+    hush: EncounterHushSchema.optional(),
+    /** From the beginning of the phase to the first one, then from one to the next (s). */
+    first_s: NonNegative,
+    every_s: Positive,
+    /** Only for an `interruptible` skill: broken, it kneels so long and takes so much more damage meanwhile. */
+    broken: z
+      .strictObject({ kneel_s: Positive.max(10), takes: z.number().gt(1).max(2) })
+      .optional(),
+    /**
+     * HN: the mark of the skill comes out of these places, all at once, and not from the hands of the creature: it casts nothing and goes on walking and
+     * striking plainly, but begins no other mark until they have struck.
+     */
+    from: z.array(MarkPlaceSchema).min(1).max(ENCOUNTER_LIMITS.maxPlaces).optional(),
+  })
+  .superRefine(({ broken, every_s, from, hush, skill }, ctx) => {
+    const issue = (path: string, message: string) =>
+      ctx.addIssue({ code: 'custom', path: [path], message });
+    if ((skill === undefined) === (hush === undefined)) issue('skill', 'needs a skill or a hush');
+    if (hush && (broken ?? from)) issue('hush', 'nothing of a hush can be broken or has a place');
+    if (broken && from) issue('from', 'nobody casts it, so nobody can break it');
+    if (hush && every_s <= hush.fade_s + hush.listen_s)
+      issue('every_s', 'must be longer than the hush itself');
+  });
 export type EncounterSpecial = z.output<typeof EncounterSpecialSchema>;
+
+/** HN, PV1: only a part of every blow goes through the creature, until a hush or a drop opens it for a while. */
+export const EncounterSkinSchema = z.strictObject({
+  /** Share of every blow while it is shut, poison too. */
+  takes: z.number().gt(0).lt(1),
+  opened: z.strictObject({
+    s: Positive.max(60),
+    /** Share of every blow while it is open. */
+    takes: z.number().min(1).max(2),
+    /** First it kneels so long and does nothing. */
+    kneel_s: NonNegative.max(10),
+    /** A mark that hits the character shuts it at once. */
+    shuts_on_mark: z.literal(true).optional(),
+  }),
+});
+export type EncounterSkin = z.output<typeof EncounterSkinSchema>;
+
+/**
+ * HN: something hangs over the arena, each on a rope of its own. A pull (`quest_use` with the id of the place, like every other thing one works at) lets it
+ * fall; when the creature stands under it, its skin opens.
+ */
+export const EncounterDropsSchema = z.strictObject({
+  /** The client draws it. */
+  model: z.enum(['chandelier']),
+  /** What the fall does to the creature: an instant skill with a share of its health, and nothing else. */
+  skill: SkillId,
+  /** Round its place (m): whoever has the middle of his feet in there is under it. */
+  r: Positive.max(10),
+  use_radius_m: Positive.max(5),
+  /** The character pulls so long by itself; a step breaks it, a plain blow does not. */
+  pull_s: Positive.max(5),
+  /** From the end of the pull to the ground (s). */
+  fall_s: NonNegative.max(3),
+  /** From the end of the pull until it hangs there again (s). */
+  again_s: Positive.max(120),
+  /** A mark that hits the character takes every rope from its hands for so long (s). */
+  slips_s: NonNegative.max(30),
+  places: z
+    .array(
+      z.strictObject({
+        /** snake_case, unlike every object of a quest, lamp or other rope of the game. */
+        id: z
+          .string()
+          .max(ENCOUNTER_LIMITS.maxDropIdLength)
+          .regex(/^[a-z0-9]+(?:_[a-z0-9]+)*$/, 'must be snake_case'),
+        /** The middle of the place it falls on, and where one stands to pull. */
+        at: Vec2,
+        rope: Vec2,
+      }),
+    )
+    .min(1)
+    .max(ENCOUNTER_LIMITS.maxDrops),
+});
+export type EncounterDrops = z.output<typeof EncounterDropsSchema>;
+
+/** PV1: how strong the creature is against a caller of this level. */
+export const EncounterLevelSchema = z.strictObject({
+  level: PositiveInt,
+  hp: PositiveInt,
+  patk: NonNegative,
+  pdef: NonNegative,
+  mdef: NonNegative,
+});
+export type EncounterLevel = z.output<typeof EncounterLevelSchema>;
 
 export const EncounterPhaseSchema = z.strictObject({
   /** snake_case, unique in the encounter. */
@@ -126,6 +244,17 @@ export const EncounterSchema = z
     /** So many at the same time in the zone, whoever comes next is asked to wait. */
     max_running: PositiveInt.max(ENCOUNTER_LIMITS.maxRunning),
     /**
+     * PV1: the creature has the level of whoever begins the fight and the numbers of that row; everything else is the template's. Nobody below the
+     * first row may begin it (`too_low`). Absent = the template, for everybody.
+     */
+    level: z.literal('caller').optional(),
+    /** One row for each level, without a gap up to the highest of the game: between two measured ones a fight is another one. */
+    levels: z.array(EncounterLevelSchema).min(1).max(100).optional(),
+    /** PV1: so many draughts go down in one fight, whatever they restore. Absent = as many as the bag holds. */
+    draughts: z.number().int().min(0).max(20).optional(),
+    skin: EncounterSkinSchema.optional(),
+    drops: EncounterDropsSchema.optional(),
+    /**
      * R3: while it runs the character has this answer with its first rank (`branches`, `lent.by: trial`), whatever its own one is. Only with
      * content/branches.yaml.
      */
@@ -138,7 +267,8 @@ export const EncounterSchema = z
     /** R3: whoever finished this quest may begin it whenever it likes, without an open objective. */
     free_after: QuestId.optional(),
   })
-  .superRefine(({ asleep, free_after, hurry, limit_s, phases }, ctx) => {
+  .superRefine((encounter, ctx) => {
+    const { asleep, drops, free_after, hurry, level, levels, limit_s, phases, skin } = encounter;
     const issue = (path: PropertyKey[], message: string) =>
       ctx.addIssue({ code: 'custom', path, message });
     phases.forEach(({ id, until_hp }, i) => {
@@ -154,15 +284,52 @@ export const EncounterSchema = z
       issue(['hurry', 'after_s'], `must be below limit_s (${limit_s})`);
     if (asleep && free_after !== undefined)
       issue(['asleep'], 'free_after would open it to players');
+    if ((level === undefined) !== (levels === undefined))
+      issue(['levels'], 'belongs to level: caller');
+    levels?.forEach((row, i) => {
+      const before = levels[i - 1]?.level;
+      if (before !== undefined && row.level !== before + 1)
+        issue(['levels', i, 'level'], `must be ${before + 1}, one row for each level`);
+    });
+    const opens = drops !== undefined || phases.some(({ special }) => special?.hush);
+    if (opens && !skin) issue(['skin'], 'a hush and a drop open a skin, there is none');
+    if (skin && !opens) issue(['skin'], 'nothing opens it: neither a hush nor a drop');
+    if (skin && !drops)
+      phases.forEach(({ special }, i) => {
+        if (!special?.hush) issue(['phases', i, 'special'], 'nothing opens the skin here');
+      });
+    drops?.places.forEach(({ id }, i) => {
+      if (drops.places.findIndex((other) => other.id === id) !== i)
+        issue(['drops', 'places', i, 'id'], `duplicate place "${id}"`);
+    });
   });
 export type Encounter = z.output<typeof EncounterSchema>;
 
-/** Every skill the encounter uses, each once, in the order of its phases. */
-export const encounterSkillsOf = ({ phases }: Pick<Encounter, 'phases'>): SkillId[] => [
-  ...new Set(
-    phases.flatMap(({ moves, special }) => [
+/** Every skill the encounter uses, each once, in the order of its phases; the blow of a thing that falls comes last. */
+export const encounterSkillsOf = ({
+  drops,
+  phases,
+}: Pick<Encounter, 'phases' | 'drops'>): SkillId[] => [
+  ...new Set([
+    ...phases.flatMap(({ moves, special }) => [
       ...moves.flatMap(({ skills }) => skills),
-      ...(special ? [special.skill] : []),
+      ...(special?.skill === undefined ? [] : [special.skill]),
+      ...(special?.hush ? [special.hush.wave] : []),
     ]),
-  ),
+    ...(drops ? [drops.skill] : []),
+  ]),
 ];
+
+/** HN, PV1: those of them nobody casts: the wave of a hush and the blow of a thing that falls. */
+export const encounterBlowsOf = ({ drops, phases }: Pick<Encounter, 'phases' | 'drops'>) => [
+  ...new Set([
+    ...phases.flatMap(({ special }) => (special?.hush ? [special.hush.wave] : [])),
+    ...(drops ? [drops.skill] : []),
+  ]),
+];
+
+/** PV1: the row of a caller; above the last one that one, null below the first or without rows. */
+export const encounterLevelOf = (
+  { levels = [] }: Pick<Encounter, 'levels'>,
+  level: number,
+): EncounterLevel | null => levels.findLast((row) => row.level <= level) ?? null;

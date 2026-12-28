@@ -27,7 +27,7 @@ import {
 import { Immobile } from '../movement';
 import { isBot, Player, Private } from '../presence';
 import { InZone, isWalkable, navGridFor, type Point2, Position } from '../spatial';
-import { Faction, Health, isAlive, isFoughtOver } from '../vitals';
+import { Faction, Health, isAlive, isFoughtOver, mayHelp } from '../vitals';
 import { GroundMark } from './components';
 import type { MarkEnd, MarkLimit, MarkSide, MarkSpec } from './types';
 
@@ -116,7 +116,7 @@ function insideOf(
  * May `source` lay this mark? A creature may not when some player inside could not leave it in time: walls close every way, or
  * another mark that fills up holds him too. The way has to end outside all of them, on ground that does not hurt, and crosses
  * none he does not stand in. Players may always: creatures get no promise. V1: out of a flood leads the way to a crust; `clods` = those that
- * would fall for it.
+ * would fall for it. HN: `beside` = other marks that would be laid together with this one: they close the way like those that lie there.
  */
 export function isFairMark(
   ctx: SimContext,
@@ -124,6 +124,7 @@ export function isFairMark(
   mark: PlacedMark,
   warnMs: number,
   clods: readonly Crust[] = [],
+  beside: readonly PlacedMark[] = [],
 ): boolean {
   const { world, content, clock } = ctx;
   const rules = content.balance.marks;
@@ -146,16 +147,20 @@ export function isFairMark(
   const grid = navGridFor(content, zoneId);
   return players.every((player) => {
     const from = world.require(player, Position);
-    const isIn = ({ strikes }: (typeof others)[number]) => strikes(from.x, from.z);
+    const isIn = ({ strikes }: Pick<(typeof others)[number], 'strikes'>) => strikes(from.x, from.z);
     const own = others.filter(({ entity }) => mayMeet(world, player, entity));
-    const around = own.filter(isIn);
-    const beside = own.filter((other) => !isIn(other));
+    const together = beside.map((other) => ({
+      strikes: (x: number, z: number) => strikesAt(other, [], x, z, graceM),
+      leftMs: warnMs,
+    }));
+    const around = [...own, ...together].filter(isIn);
+    const near = [...own, ...together].filter((other) => !isIn(other));
     const leftMs = Math.min(warnMs, ...around.map((other) => other.leftMs));
     const isFree = (x: number, z: number) => !around.some(({ strikes }) => strikes(x, z));
     const options = {
       // Another mark may land on whoever crosses it: only one he stands in already is walked through, in the time it has left.
       walkable: (x: number, z: number) =>
-        isWalkable(grid, x, z) && !beside.some(({ strikes }) => strikes(x, z)),
+        isWalkable(grid, x, z) && !near.some(({ strikes }) => strikes(x, z)),
       maxM: Math.min(
         rules.max_way_out_m,
         walkBeforeHitM(leftMs, rules, content.balance.movement.player_speed_mps),
@@ -192,6 +197,20 @@ export function marksAround(
     const crusts = crustsUnder(world, laid.source, place);
     return strikesAt(place, crusts, x, z, 0) && mayMeet(world, entity, mark);
   });
+}
+
+/** HN: the marks of the other side that fill up now and could hit `entity` wherever it goes, ascending. */
+export function marksAgainst({ world }: Pick<SimContext, 'world'>, entity: EntityId): EntityId[] {
+  const zoneId = world.get(entity, InZone)?.zoneId;
+  const side = sideOf(world, entity);
+  return world
+    .query(GroundMark, InZone)
+    .filter(
+      (mark) =>
+        world.require(mark, GroundMark).side !== side &&
+        world.require(mark, InZone).zoneId === zoneId &&
+        mayMeet(world, entity, mark),
+    );
 }
 
 /**
@@ -269,7 +288,7 @@ export function layMark(ctx: SimContext, spec: MarkSpec): EntityId | null {
   const { world, clock } = ctx;
   const { source, skillId, shape, x, z, heading, warnMs, waitMs, leaves, pulses, limit, friends } =
     spec;
-  const { hardens, feet, glow, clods } = spec;
+  const { hardens, feet, glow, clods, loose } = spec;
   const zoneId = world.get(source, InZone)?.zoneId;
   if (zoneId === undefined) return null;
   const mark = world.createEntity();
@@ -293,6 +312,7 @@ export function layMark(ctx: SimContext, spec: MarkSpec): EntityId | null {
     ...(friends === undefined ? {} : { friends }),
     ...(hardens && spot ? { hardens: { ...hardens, ...spot } } : {}),
     ...(glow ? { glow } : {}),
+    ...(loose ? { loose } : {}),
     spared: [],
   });
   if (glow) {
@@ -325,7 +345,7 @@ function chosenOf(
 }
 
 /**
- * R3: whom a light reaches, ascending: its owner when he stands in it, and the nearest of his people, bots of the server last. P6: with `litWithinM`
+ * R3: whom a light reaches, ascending: its owner when he stands in it, and the nearest of his people who may be helped, bots of the server last. P6: with `litWithinM`
  * also whoever it has reached before and who is no farther than that from its owner now; of people they go first.
  */
 function friendsIn(
@@ -351,7 +371,8 @@ function friendsIn(
       (insideMark(place, x, z, 0) || isLit(entity)) &&
       isAlive(world, entity) &&
       world.require(entity, InZone).zoneId === zoneId &&
-      mayMeet(world, source, entity)
+      mayMeet(world, source, entity) &&
+      mayHelp(world, source, entity)
     );
   });
   const others = inside
@@ -442,6 +463,37 @@ export function landMark(ctx: SimContext, mark: EntityId, litWithinM?: number): 
     layCrust(ctx, crust, most, crusts);
   }
   return hit;
+}
+
+/** HN: does something `source` laid without a cast still fill up? */
+export const hasLooseMarks = (world: World, source: EntityId): boolean =>
+  world.query(GroundMark).some((mark) => {
+    const laid = world.require(mark, GroundMark);
+    return laid.loose === true && laid.source === source;
+  });
+
+/** HN: whatever `source` laid without a cast is gone and strikes nobody. */
+export function cancelLooseMarks(ctx: SimContext, source: EntityId): void {
+  for (const mark of ctx.world.query(GroundMark)) {
+    const laid = ctx.world.get(mark, GroundMark);
+    if (laid?.loose && laid.source === source) cancelMark(ctx, mark);
+  }
+}
+
+/** HN: the marks nobody casts whose warning is over now, by who laid them and with what, ascending. */
+export function dueLooseMarks({
+  world,
+  clock,
+}: SimContext): { source: EntityId; skillId: string; marks: EntityId[] }[] {
+  const due: { source: EntityId; skillId: string; marks: EntityId[] }[] = [];
+  for (const mark of world.query(GroundMark, InZone)) {
+    const { source, skillId, loose, landsMs } = world.require(mark, GroundMark);
+    if (!loose || clock.nowMs < landsMs) continue;
+    const own = due.find((one) => one.source === source && one.skillId === skillId);
+    if (own) own.marks.push(mark);
+    else due.push({ source, skillId, marks: [mark] });
+  }
+  return due;
 }
 
 /** R2.2: the warning has struck once; a mark of its own lies on for the strikes that follow. */

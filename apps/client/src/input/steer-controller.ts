@@ -21,10 +21,13 @@
  * - M6.7: the stick of a finger (`axes.run` is there) is never quite still. Its direction always counts from the camera of
  *   now, the camera does not follow it (the other hand turns it), and after a click it counts again once it is let go,
  *   back in its middle or turned by `STICK_TURN`, or once what the click ordered is over (`obeying`, `STICK_REST_MS`): the
- *   creature is dead, the drop is taken, and the thumb still pushes.
+ *   creature is dead, the drop is taken, and the thumb still pushes;
+ * - PV1: in a silence (`hands-off.ts`) lifting one of the held keys does not make the others count again: only a new direction does, and time makes
+ *   no stick count.
  */
 import { steerAngleOfHeading } from '@ronnage/shared';
 import { STEER_HEARTBEAT_MS } from '@ronnage/protocol';
+import { handsOff, type HandsOff } from './hands-off';
 import {
   NO_MOVE_AXES,
   axesKey,
@@ -71,9 +74,17 @@ export interface SteerSend {
 const turned = (a: number | null, b: number | null): number =>
   a === null || b === null ? 0 : Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
+/** Nothing is held in `now` that was not held in `before`. */
+const onlyLifted = (now: MoveAxes, before: MoveAxes): boolean =>
+  (now.forward === 0 || now.forward === before.forward) &&
+  (now.right === 0 || now.right === before.right);
+
 export class SteerController {
+  constructor(private readonly silence: HandsOff = handsOff) {}
+
   /** Held direction set of the previous update (`axesKey`). */
   private heldKey = axesKey(NO_MOVE_AXES);
+  private heldAxes: MoveAxes = NO_MOVE_AXES;
   private latchedYaw = 0;
   /** Last sent intent (angle null = standing / not steering, as far as the server knows). */
   private sentAngle: number | null = null;
@@ -113,13 +124,15 @@ export class SteerController {
     if (key !== this.heldKey) {
       this.heldKey = key;
       this.latchedYaw = frame.cameraYaw;
-      this.suppressed = false;
+      const isQuiet = this.silence.now && !stick && onlyLifted(axes, this.heldAxes);
+      if (!isQuiet) this.suppressed = false;
+      this.heldAxes = axes;
     } else if (frame.userRotating || stick) {
       this.latchedYaw = frame.cameraYaw;
     }
     this.stickAngle = stick ? local : null;
     if (turned(this.stickAngle, this.suppressedAngle) >= STICK_TURN) this.suppressed = false;
-    if (this.suppressed && stick) {
+    if (this.suppressed && stick && !this.silence.now) {
       if (frame.obeying || this.obeyedAtMs === null) this.obeyedAtMs = frame.nowMs;
       else if (frame.nowMs - this.obeyedAtMs >= STICK_REST_MS) this.suppressed = false;
     }

@@ -5,9 +5,16 @@
 import type { EncounterGuide } from '@ronnage/content-schema';
 import type { EncounterRejectedMessage } from '@ronnage/protocol';
 import { isLampFight } from '../answers/lamp';
-import { DREAM_FIGHT_KEYS, fightKindOf, SHOAL_FIGHT_KEYS } from '../encounters/fight-kind';
+import {
+  DREAM_FIGHT_KEYS,
+  fightKindOf,
+  isTrialKind,
+  SHOAL_FIGHT_KEYS,
+  TRIAL_FIGHT_KEYS,
+} from '../encounters/fight-kind';
 import type { OwnEncounter } from '../encounters/encounter-store';
 import { formatClock, type EventText } from './event-banner-model';
+import { NO_TIPS, trialBannerOf, type TrialBanner, type TrialTips } from './trials/banner';
 
 /** Client texts of the encounters and portals (tools/content-build/src/summit-ui-i18n-keys.ts, content/i18n/cs.summit-ui.yaml). */
 export const ENCOUNTER_KEYS = {
@@ -83,7 +90,15 @@ export function encounterRefusalKey(
 export const LAST_MS = 60_000;
 
 /** `break` = the cast runs that somebody has to break: it wins over everything. */
-export type EncounterBannerTone = 'plain' | 'rises' | 'break' | 'time';
+export type EncounterBannerTone =
+  | 'plain'
+  | 'rises'
+  | 'break'
+  | 'time'
+  /** HN, PV1: every blow counts now; the silence; the rope slipped or the skin was shut. */
+  | 'open'
+  | 'hush'
+  | 'slipped';
 
 export interface EncounterBannerView {
   readonly label: EventText;
@@ -93,6 +108,8 @@ export interface EncounterBannerView {
   readonly tone: EncounterBannerTone;
   /** Null = the name of the phase says enough. */
   readonly status: EventText | null;
+  /** HN, PV1: draughts that still go down, how long the skin is open, and the health of the creature. */
+  readonly trial?: Pick<TrialBanner, 'draughts' | 'open' | 'body'>;
 }
 
 export function encounterBannerView(
@@ -103,16 +120,20 @@ export function encounterBannerView(
   nowMs: number,
   /** R3: the branch whose button counts now, null = none. */
   branchId: string | null = null,
+  /** HN, PV1. */
+  tips: TrialTips = NO_TIPS,
 ): EncounterBannerView | null {
   const encounter = own && guide.find(({ id }) => id === own.id);
   if (!own || !encounter) return null;
   const { endsAtMs, fightsAtMs, hurried, phase, phases } = own;
   const here = encounter.phases[phase - 1];
+  const trial = trialBannerOf(own, encounter, tips, nowMs);
   const base = {
     label: { key: encounter.nameKey },
     title: { key: here?.nameKey ?? encounter.nameKey },
     phase,
     phases,
+    ...(trial ? { trial: { draughts: trial.draughts, open: trial.open, body: trial.body } } : {}),
   };
   const isLamp = isLampFight(encounter);
   const kind = fightKindOf(encounter);
@@ -124,15 +145,20 @@ export function encounterBannerView(
           ? LAMP_FIGHT_KEYS.rises
           : kind === 'dream'
             ? DREAM_FIGHT_KEYS.rises
-            : ENCOUNTER_KEYS.rises;
+            : isTrialKind(kind)
+              ? TRIAL_FIGHT_KEYS[kind].rises
+              : ENCOUNTER_KEYS.rises;
     return { ...base, tone: 'rises', status: { key } };
   }
   if (gold) return { ...base, tone: 'break', status: { key: ENCOUNTER_KEYS.break } };
+  // What a hand has to do now goes before the clock, the rule itself behind it.
+  if (trial && trial.tone !== 'plain') return { ...base, tone: trial.tone, status: trial.status };
   const leftMs = endsAtMs - nowMs;
   if (leftMs <= LAST_MS) {
     const status = { key: ENCOUNTER_KEYS.timeLeft, params: { time: formatClock(leftMs) } };
     return { ...base, tone: 'time', status };
   }
+  if (trial) return { ...base, tone: 'plain', status: trial.status };
   if (isLamp) {
     const hint = branchId === null ? undefined : LAMP_FIGHT_KEYS.hints[branchId];
     return { ...base, tone: 'plain', status: hint === undefined ? null : { key: hint } };

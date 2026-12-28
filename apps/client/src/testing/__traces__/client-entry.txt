@@ -20,6 +20,7 @@
   http GET /api/characters
   http GET /api/meta
   figure lobby created
+  figure.lobby.look("whole", true)
   figure.lobby.setLabel("ui.lobby.preview_label(Trace)")
   figure.lobby.show({classId:"class.trace",color:"#aa7744"})
   http GET /api/settings
@@ -28,7 +29,7 @@
 > listeners and timers of the page
   window: blur contextmenu error focusin focusin* keydown keydown keydown keydown keydown* keydown* keyup mousedown online pagehide pageshow pointerdown pointerdown* resize storage unhandledrejection wheel
   document: fullscreenchange fullscreenchange visibilitychange visibilitychange
-  timers: 3, frames: 0
+  timers: 4, frames: 0
   listeners of the sound: 0
   = windows: -; target: -
 > button [data-testid="lobby-enter"]
@@ -152,6 +153,7 @@
   http GET /api/characters
   http GET /api/meta
   figure lobby created
+  figure.lobby.look("whole", true)
   figure.lobby.setLabel("ui.lobby.preview_label(Trace)")
   figure.lobby.show({classId:"class.trace",color:"#aa7744"})
   http GET /api/settings
@@ -266,6 +268,7 @@
   http GET /api/characters
   http GET /api/meta
   figure lobby created
+  figure.lobby.look("whole", true)
   figure.lobby.setLabel("ui.lobby.preview_label(Trace)")
   figure.lobby.show({classId:"class.trace",color:"#aa7744"})
   http GET /api/settings
@@ -420,6 +423,7 @@
   http GET /api/characters
   http GET /api/meta
   figure lobby created
+  figure.lobby.look("whole", true)
   figure.lobby.setLabel("ui.lobby.preview_label(Trace)")
   figure.lobby.show({classId:"class.trace",color:"#aa7744"})
   http GET /api/settings

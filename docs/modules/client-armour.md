@@ -13,27 +13,30 @@ nasazené předměty + třída ─► pieces.ts ─► piece-store.ts ─► wor
                                          pro jedno tělo     nohy pod róbou   geometrie    věci v rukou, klipy
 ```
 
-| Soubor (`render/figures/wardrobe/`) | Co dělá                                                                                        |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `pieces.ts`                         | čistá funkce `piecesOf(wardrobe, třída, předměty)`: který soubor kreslí který slot             |
-| `piece-store.ts`                    | převede sadu jednou na hotové geometrie, drží je pro všechny; `pieceStoreOf(registry)`         |
-| `piece.ts`                          | typ hotového kusu a jeho pravidel pro sousedy                                                  |
-| `both-bodies.ts`                    | tvar těla z cíle morfování, světlo štíhlého těla, vynechání trojúhelníků druhého těla (`omit`) |
-| `mirror.ts`                         | pravá půlka z levé                                                                             |
-| `cover.ts`                          | nohavice a boty pod dlouhou róbou                                                              |
-| `worn-parts.ts`                     | načte kusy a uplatní pravidla `extras` na sousedy                                              |
-| `body-rig.ts`                       | kostra těla bez sítí, klidová póza a jedny inverzní matice pro všechny části                   |
-| `head-atlas.ts`                     | obličeje, oči a vlasy obou těl na jedné textuře (canvas 1024 px)                               |
-| `dress.ts`                          | `joinDress`: všechny části jedné postavy v jedné geometrii, 28 bajtů na vrchol                 |
-| `dress-cache.ts`                    | hotové geometrie sdílené a počítané, fronta spojování; `dressCacheOf(registry)`                |
-| `person-material.ts`                | jeden Lambert se dvěma texturami, barva kůže, vlasů a látky v uniformách                       |
-| `dressed-body.ts`                   | kostra a síť oblečené postavy, klíč tvaru `dressKey`                                           |
-| `dressed-character.ts`              | celá postava: síť, věci v rukou, stíny, klipy                                                  |
-| `armour-material.ts`                | lesk, odraz oblohy a záře z alfy atlasu (zbroje i zbraně)                                      |
-| `breath.ts`                         | dýchání linek na postavě s celou sadou (R2.4), čistý výpočet jasu                              |
-| `gear-skin.ts`                      | model zbraně s atlasem ze svého úchytu a lineárními barvami                                    |
-| `frame-queue.ts`                    | jedna úloha za snímek, pod načítací obrazovkou všechny naráz                                   |
-| `shipped-fixture.ts`                | jen pro testy: skutečné soubory z `public/` a obsah z `content/dist`                           |
+| Soubor (`render/figures/wardrobe/`) | Co dělá                                                                                                    |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `pieces.ts`                         | čistá funkce `piecesOf(wardrobe, třída, předměty)`: který soubor kreslí který slot                         |
+| `piece-store.ts`                    | převede sadu jednou na hotové geometrie, drží je pro všechny; `pieceStoreOf(registry)`                     |
+| `piece.ts`                          | typ hotového kusu a jeho pravidel pro sousedy                                                              |
+| `both-bodies.ts`                    | tvar těla z cíle morfování, světlo štíhlého těla, vynechání trojúhelníků druhého těla (`omit`)             |
+| `mirror.ts`                         | pravá půlka z levé                                                                                         |
+| `cover.ts`                          | nohavice a boty pod dlouhou róbou                                                                          |
+| `worn-parts.ts`                     | načte kusy a uplatní pravidla `extras` na sousedy                                                          |
+| `body-rig.ts`                       | kostra těla bez sítí, klidová póza a jedny inverzní matice pro všechny části                               |
+| `head-atlas.ts`                     | obličeje, oči a vlasy obou těl na jedné textuře (canvas 2048 × 1024 px), jejich reliéf na druhé, poloviční |
+| `head-surface.ts`                   | jak hlava odpovídá na světlo: reliéf, pleť, matný lesk vlasů, oči; mimo svět i tkanina látky               |
+| `eyes.ts`, `eye-joints.ts`          | oči na kloubech a víčka; hýbe jimi jen lobby a okno Postava                                                |
+| `head-fade.ts`                      | kde vlas přechází v kůži (alfa barvy vlasů ze souboru)                                                     |
+| `dress.ts`                          | `joinDress`: všechny části jedné postavy v jedné geometrii, 28 bajtů na vrchol                             |
+| `dress-cache.ts`                    | hotové geometrie sdílené a počítané, fronta spojování; `dressCacheOf(registry)`                            |
+| `person-material.ts`                | jeden Lambert se dvěma texturami, barva kůže, vlasů a látky v uniformách                                   |
+| `dressed-body.ts`                   | kostra a síť oblečené postavy, klíč tvaru `dressKey`                                                       |
+| `dressed-character.ts`              | celá postava: síť, věci v rukou, stíny, klipy                                                              |
+| `armour-material.ts`                | lesk, odraz oblohy a záře z alfy atlasu (zbroje i zbraně)                                                  |
+| `breath.ts`                         | dýchání linek na postavě s celou sadou (R2.4), čistý výpočet jasu                                          |
+| `gear-skin.ts`                      | model zbraně s atlasem ze svého úchytu a lineárními barvami                                                |
+| `frame-queue.ts`                    | jedna úloha za snímek, pod načítací obrazovkou všechny naráz                                               |
+| `shipped-fixture.ts`                | jen pro testy: skutečné soubory z `public/` a obsah z `content/dist`                                       |
 
 Obsah: předmět nese rodinu (`look` u 68 kusů pěti slotů) nebo vlastní model (`visual` u 43 věcí do rukou),
 `content/visuals/wardrobe.yaml` (`visuals.wardrobe`, nepovinná část, schéma `packages/content-schema/src/wardrobe.ts`) říká, který soubor a atlas
@@ -79,7 +82,9 @@ nejdražší třídy do rozpočtu. Třída bez šatníku (nová, jen z YAML) nos
 - **Okno Postava** (`inventory/figure-subject.ts`) skládá všech sedm míst z batohu, nikdy z třídy. Kus z batohu, který je vybraný, si postava v okně
   **zkouší** (řádek „Zkoušíš: …“): i kus vyšší úrovně a přilbu i při skrytých přilbách, nikdy kus jiného povolání (na téhle třídě obrázek nemá). Nic se neposílá a s výběrem to končí.
   Co hráč právě sundal, je vybrané dál, ale postava to nezkouší, jinak by sundaná přilba na hlavě zůstala; zkusí ho až po novém kliknutí v batohu.
-- **Postoj se zbraní** (`rules.ready_pose` v `characters.yaml`, `figures/ready-pose.ts`): v lobby a v okně Postava drží strážce zbraň vedle hlavy; klidový klip ji míří do obrazu.
+- **Postoj** (`figures/stances.ts`, řeší ho `presence.ts` pro kyčle, nohy, ruce, prsty, hlavu a oči): kdo stojí před hráčem v lobby a v okně Postava, má váhu na jedné noze, štít nízko, zbraň vedle ramene
+  a dost daleko od obličeje, mág má hůl opřenou o zem a drží ji. Chodidla se nikdy nehnou, hlava a oči najdou hráče i při otáčení. V úzkém okně drží dlouhou zbraň blíž (`slim`), při pohledu
+  na obličej ruce klesnou (`near`) a hůl v ruce sjede (`slips`), aby její hlava nestála za nadpisem ani před obličejem. Nahradil `rules.ready_pose`, které z formátu obsahu nezmizelo, ale nikdo ho nečte.
   Ve světě se nepoužívá. Že se do okna vejde každá zbraň, štít a hůl na obou tělech, měří `character-preview-reach.test.ts` na skutečných modelech.
 - **Lobby:** vybraná postava má na sobě své věci (`characterSubjectOf`), i se skrytou přilbou, i když nastavení z účtu dorazí až po otevření lobby (obrazovka sleduje `settings`). **Nová postava** (`newCharacterSubject`) má prosté oblečení a zbraň třídy, ale nikdy
   čepici ani kápi: zakryly by účes, který se právě vybírá. Že jinak ukazuje přesně to, s čím třída začíná, hlídá `lobby-model.test.ts` nad skutečným obsahem.
@@ -218,11 +223,21 @@ jen klidová póza nebo vlastní boty, generátor nesmí vyhodit):
 - tmavá skvrna na sukni uprostřed úderu u `plain`, `ringmail`, `guild`, `glade` a `highland`: bok nohy, která zůstala vzadu, procházel sukní půl švihu a na světlé
   látce byl vidět i ze 17 m. Sukně teď jde se stehny už těsně pod opaskem (`SHORT_SKIRT`), tvar v klidu se nemění. Hlídá `short-skirt.test.ts`.
 
+Opravené 28. 12. 2026 na prostém oblečení (`warden/plain.js`, `mage/plain.js`), protože ho nováček vidí v lobby zblízka a ze všech stran:
+
+- šátek strážce je látka napnutá přes ramena (`drape`), ne plášť počítaný po výškách: ten dělal z každého ramene polici a trhal se. Vesta, košile i rukávy pod ním končí
+  stažené dovnitř (`drawnIn`, `tuck` s `whole`), takže nic nevykukuje ani pod lemem, ani u krku,
+- límec mága dosedá kolem krku (`collarTo`) a rukáv vychází z ramene košile bez schodu (`shirtSleeve` `set`); vesta obou tříd visí přes hrudník volně, bez hrotu (`loose`),
+- rukavice mága nemají prsty: prsty jsou kůže hráče (`cutFingers`, zóna `bare`, `BARE_ATTRIBUTE`). Dřív vypadala rukavice jako holá ruka v jiné pleti,
+- sukně strážce se vzadu nevtahuje mezi nohy: střed drží boky (`legCloth` `hold`) a látka leží přes záda rovně (`bridged`),
+- váček strážce visí na boku zbraně, štít ho neprotíná; mágova ruka navazuje na manžetu a kalhoty mu neobepínají stehna.
+
 Zůstávají:
 
 - V nápřahu, když je trup v předklonu, je mezi ramenem a zádovým dílem vidět skrz (prošívaná vesta, `ringmail`, `guild`, `lakeside`, `ridge`), jen zblízka.
 - Nohavice a rukavice mága jsou prosté: `guild`, `ridge`, `highland`, `ashen` a `beacon` mají místo plátů z ikony hladkou látku, `highland` rukavice hnědou manžetu
   s kožešinou. Pod dlouhou róbou nohavice vidět nejsou, s prošívanou vestou ano.
 - Tmavé tečky v kožešině `highland`: mezi chomáči je vidět rukáv a stín pod límcem, v okně 2–4 body.
-- Strážce s mohutným tělem: při ohnutém zápěstí prosvítá obarvený rukáv manžetou rukavic (`work`, `hide`, tkalcovo hedvábí), jen zblízka.
-- Prosté kalhoty strážce přepadávají zezadu přes kožešinu bot `ridge` a `hide`; košile mága drobně prosvítá vestou pod paží.
+- Strážce s mohutným tělem: při ohnutém zápěstí prosvítá obarvený rukáv manžetou rukavic (`hide`, tkalcovo hedvábí), jen zblízka.
+- Šátek strážce (`plain`) se v běhu zvedá s rameny a na zádech je pak vidět víc prošívané vesty.
+- Prosté kalhoty strážce přepadávají zezadu přes kožešinu bot `ridge` a `hide`.

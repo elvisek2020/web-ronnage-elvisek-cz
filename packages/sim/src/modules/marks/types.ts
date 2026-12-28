@@ -39,4 +39,6 @@ export interface MarkSpec extends PlacedMark {
   /** V1: a flood: how it glows, and the clods that fall when it is announced. */
   glow?: FloodGlow;
   clods?: readonly Crust[];
+  /** HN: nobody casts it, it lands by itself when the warning is over. */
+  loose?: true;
 }

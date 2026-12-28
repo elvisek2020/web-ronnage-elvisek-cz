@@ -922,6 +922,15 @@ export const seat = (kit, room = 0.022) =>
         smooth(kit.y.waist, kit.y.hip, h) *
         (0.45 * Math.abs(sin(a)) + smooth(0.3, -0.5, cos(a))),
   );
+/** Cloth that hangs from the hips behind: it lies over the cleft like a sheet instead of following it. */
+export const bridged = (chart) =>
+  shape(chart, (r, a, h) => {
+    if (cos(a) > -0.3) return r;
+    let out = r;
+    for (const d of [10, 18, 26, 34])
+      out = Math.max(out, ((chart.r(a - d, h) + chart.r(a + d, h)) / 2) * cos(d));
+    return out;
+  });
 /** Torso chart that widens over the hips, for tassets and belts. */
 export const hipChart = (kit, wide = 0.03) =>
   shape(seat(kit), (r, a, h) => r + wide * smooth(kit.y.waist, kit.y.hip - 0.08, h));
@@ -1029,6 +1038,41 @@ export async function glove(kit, { zone = 'leather', triangles = 260 } = {}) {
       .paint({ zone }),
     triangles,
   );
+}
+/**
+ * A glove whose fingers are cut off halfway: what comes out of them is skin (zone `bare`, `family-file.js`), with a dark hem in between. Every finger
+ * hangs on one joint, so the place along it decides.
+ */
+export function cutFingers(kit, soup, { at = 0.4, hem = 'dark' } = {}) {
+  const out = soup.clone();
+  const { joints } = kit.rig;
+  const name = (t) => {
+    const sum = new Map();
+    for (let k = t * 12; k < t * 12 + 12; k += 1)
+      sum.set(out.joint[k], (sum.get(out.joint[k]) ?? 0) + out.weight[k]);
+    return joints[[...sum].sort((a, b) => b[1] - a[1])[0][0]];
+  };
+  const names = Array.from({ length: out.triangles }, (_, t) => name(t));
+  for (const finger of new Set(
+    names.filter((n) => /^(index|middle|ring|pinky)_01|^thumb_02/.test(n)),
+  )) {
+    const own = names.flatMap((n, t) => (n === finger ? [t] : []));
+    const from = kit.at(finger);
+    const corner = (c) => new Vector3(...out.pos.slice(c * 3, c * 3 + 3)).sub(from);
+    let tip = new Vector3();
+    for (const t of own)
+      for (const c of [0, 1, 2])
+        if (corner(t * 3 + c).lengthSq() > tip.lengthSq()) tip = corner(t * 3 + c);
+    const far = tip.length();
+    const along = tip.normalize();
+    const start = finger.startsWith('thumb') ? at * 0.6 : at;
+    for (const t of own) {
+      const share = [0, 1, 2].reduce((sum, c) => sum + corner(t * 3 + c).dot(along), 0) / 3 / far;
+      if (share > start) out.zone.fill(zoneId('bare'), t * 3, t * 3 + 3);
+      else if (share > start - 0.13) out.zone.fill(zoneId(hem), t * 3, t * 3 + 3);
+    }
+  }
+  return out;
 }
 /** Long sleeves of the pack. */
 export async function sleeves(kit, { zone = 'cloth', triangles = 150 } = {}) {
@@ -1379,9 +1423,10 @@ export const flank =
  * Cloth under plates: what the plates hide is dropped, what they half cover is pushed `by` metres inwards, so a stretched
  * shoulder never comes out through a stiff plate.
  */
-export function tuck(kit, under, over, by = 0.016) {
+export function tuck(kit, under, over, by = 0.016, { whole = false } = {}) {
   const cover = kit.vendorTree(kit.expand(over));
-  const out = kit.cull(under, over);
+  // `whole`: nothing is left out, for a cloth whose edge can be looked under.
+  const out = whole ? under.clone() : kit.cull(under, over);
   const sum = new Map();
   const key = (c) => [0, 1, 2].map((k) => Math.round(out.pos[c * 3 + k] * 1e4)).join();
   // Triangles this body does not show have no say, but follow.
@@ -1853,6 +1898,105 @@ export function mantleChart(kit, { out = 0.085, rise = 0.052, gap = 0.0 } = {}) 
   };
   return { chart, skin };
 }
+/**
+ * A cloth laid over the shoulders: from its `top` edge round the neck it is drawn tight to its hem and lies on whatever is in between, like
+ * cloth and not like a chart (radius over height), which makes a shelf of every shoulder. `top(a)`, `low(a)` heights, `inner(a, h)`, `outer(a, h)` radius
+ * at both ends, `clear` m above the body. Returns `chart` and `map` of a `plate`.
+ */
+export function drape(kit, { top, low, inner, outer, clear = 0.02 }) {
+  const { y } = kit;
+  const upper = kit.vendorTree(
+    kit.byJoint(kit.naked, (j) => /^(spine|clavicle|neck|upperarm)/.test(j)),
+  );
+  const body = kit.field(upper, kit.frames.neck, {
+    h: [y.neck - 0.2, y.neck + 0.05],
+    reach: 0.4,
+    nh: 48,
+    rounds: 2,
+  });
+  const [turns, steps, rounds] = [60, 24, 260];
+  const lines = Array.from({ length: turns }, (_, i) => {
+    const a = (i / turns) * 360;
+    const [from, to] = [
+      [outer(a, low(a)), low(a)],
+      [Math.max(inner(a, top(a)), body.r(a, top(a)) + 0.011), top(a)],
+    ];
+    return Array.from({ length: steps + 1 }, (__, k) => [
+      lerp(from[0], to[0], k / steps),
+      lerp(from[1], to[1], k / steps),
+    ]);
+  });
+  // The neck is skin and stands out of the top edge: there the cloth keeps a finger's breadth of it.
+  const least = (a, h, k) => body.r(a, h) + lerp(0.011, clear, smooth(1, 0.75, k / steps));
+  for (let round = 0; round < rounds; round += 1) {
+    for (let i = 0; i < turns; i += 1) {
+      const line = lines[i];
+      const sides = [lines[(i + 1) % turns], lines[(i + turns - 1) % turns]];
+      for (let k = 1; k < steps; k += 1) {
+        for (const c of [0, 1]) {
+          const along = (line[k - 1][c] + line[k + 1][c]) / 2;
+          const across = (sides[0][k][c] + sides[1][k][c]) / 2;
+          line[k][c] = lerp(line[k][c], lerp(along, across, 0.35), 0.8);
+        }
+        line[k][0] = Math.max(line[k][0], least((i / turns) * 360, line[k][1], k));
+      }
+    }
+  }
+  /** Radius and height at an angle, `v` = 0 the hem. */
+  const at = (a, v) => {
+    const x = ((((a % 360) + 360) % 360) / 360) * turns;
+    const z = clamp(v) * steps;
+    const [i, k] = [Math.floor(x) % turns, Math.min(Math.floor(z), steps - 1)];
+    const mix = (c) =>
+      lerp(
+        lerp(lines[i][k][c], lines[(i + 1) % turns][k][c], x - Math.floor(x)),
+        lerp(lines[i][k + 1][c], lines[(i + 1) % turns][k + 1][c], x - Math.floor(x)),
+        z - k,
+      );
+    return [mix(0), mix(1)];
+  };
+  const chart = {
+    ...body,
+    r: (a, h) => {
+      // Heights grow from the hem to the neck.
+      let [from, to] = [0, 1];
+      for (let i = 0; i < 18; i += 1) {
+        const middle = (from + to) / 2;
+        if (at(a, middle)[1] < h) from = middle;
+        else to = middle;
+      }
+      return at(a, (from + to) / 2)[0];
+    },
+  };
+  return { chart, map: (u, v) => [u * 360, at(u * 360, v)[1]] };
+}
+/** The end of a sleeve at the shoulder drawn in under the cloth that lies there: closed, and nothing comes out of it when the arm moves. */
+export function drawnIn(kit, sleeve, { from = -0.045, to = 0.07, least = 0.45 } = {}) {
+  const { o, up } = kit.frames.upperarm;
+  const down = (p) => p.clone().sub(o).dot(up);
+  const out = sleeve.filter((c) => down(new Vector3(...c)) > from);
+  for (let c = 0; c < out.zone.length; c += 1) {
+    const p = new Vector3(...out.pos.slice(c * 3, c * 3 + 3));
+    const d = down(p);
+    if (d >= to) continue;
+    const axis = o.clone().addScaledVector(up, d);
+    p.sub(axis)
+      .multiplyScalar(lerp(least, 1, smooth(from, to, d)))
+      .add(axis);
+    for (const [i, v] of p.toArray().entries()) out.pos[c * 3 + i] = v;
+  }
+  return out;
+}
+/** A garment hangs over the chest instead of clinging to it: in front a wide round form without a point, above it and behind as the body is. */
+export const loose = (kit, chart, room = 0.012) =>
+  shape(chart, (r, a, h) => {
+    const share = smooth(-0.1, 0.5, cos(a)) * smooth(kit.y.chest + 0.09, kit.y.chest + 0.01, h);
+    if (share === 0) return r;
+    let sum = 0;
+    for (const da of [-18, -9, 0, 9, 18])
+      for (const dh of [-0.06, -0.03, 0, 0.03, 0.06]) sum += chart.r(a + da, h + dh);
+    return lerp(r, Math.max(r, sum / 25 + room), share);
+  });
 /** Pulls the front edge of a hood down over the forehead by `by` metres: no bald brow under it. */
 export function brow(kit, hood, by = 0.024) {
   const { min, max } = kit.headBox;

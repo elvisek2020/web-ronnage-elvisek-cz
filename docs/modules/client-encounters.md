@@ -111,12 +111,44 @@ proto ho vrstva souboje nekreslí, jen říká jeho kruhům, jak mají svítit, 
 - Lem arény je ohnivý jako u strážce, ne tyrkysový: tyrkys znamená bezpečí. Pruh říká v první fázi pravidlo („Kam to udeří, tam je pak bezpečno“), ve druhé, kdy přejít na další kůru: až ta pod nohama praskne potřetí (`CRACK_STEPS`). Slova a kresba musí mluvit o téže chvíli, kdo přejde při prvním prasknutí, stojí na konci žáru bez kůry.
 - Kůry, žár a slovo „Na kůru!“ jsou v [client-effects.md](client-effects.md#kůra-hrouda-a-žár-v1).
 
+## Zkoušky (HN, PV1)
+
+„Nikdo“ a „Naslouchač“ ([HN-PV1.md](../milestones/HN-PV1.md) §11, [ADR 0103](../adr/0103-a-skin-that-opens.md)). Souboj, pruh i konec dál drží funkce `encounters` (druhy `armour` a `stag`), **pravidla pro ruce** funkce `features/trials`, která jde za jejím stavem
+(`OwnEncounter.rules`, `ENCOUNTERS.happened`). Obě spí, takže místo, jmenovku, `F` i klik má jen správa; dokud jeden souboj běží, z druhého místa není vidět nic (stojí na témže vrcholu).
+
+| Co                                 | Kde (`apps/client/src/`)                                                                                               |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| stav pravidel a co se právě stalo  | `encounters/encounter-store.ts` (`TrialNow`, `happened`), kdo je kdo `encounters/trial-mobs.ts`                        |
+| ticho, provazy, slova              | `features/trials/{feature,record,rope-visit}.ts`, `ui/trials/{silence,banner}.ts`, `silence.css`, `input/hands-off.ts` |
+| těla                               | `render/figures/{tin-suit,stone-stag,skin-state}.ts`, na svém místě `render/trials/statue.ts`                          |
+| lustry, provazy, kruhy, halapartny | `render/trials/{layer,things,ring,motion}.ts`                                                                          |
+
+- **Ticho („Ruce pryč.“).** Kolem celého obrazu se za dvě vteřiny zavře kamenný rám a s ním ztichne hudba (`GameAudio.setSilence`); dokud jelen poslouchá, stojí, a horní linka ukazuje, jak dlouho ještě. Kdo je hlučný, tomu se linka hned rozláme na kusy.
+  Rám je část stránky, takže je na každé kvalitě stejný a zvuk nepotřebuje; horní polovinu žádný palec nezakryje. Začíná o jednu změřenou cestu tam a zpět dřív (`FIGHTS.roundTripMs`), končí, až to řekne server.
+- **Ruce sundá klient sám:** o tutéž dobu dřív pustí držené klávesy i páčku (`STEERING.release`, `worldStick.release`). Klávesy, které zůstaly držené, platí po tichu zase, páčka musí dosednout znovu. Zvednout z kláves další prst je tiché, hluk je až **nový** směr (`handsOff`).
+  Ťuknutí na zem v tichu se pošle jako vždy: je to hluk, který hráč udělal. Ťuknutí na jelena, „Útok“ a lektvar hluk nejsou.
+- **Slova mizí:** „Ruce pryč.“ stojí v prvních třech tichách postavy pod jejíma nohama (nahoře se má dívat na jelena), jen dokud ticho přichází a první okamžik poslechu. Slovo o tom, jak ticho dopadlo, zmizí, jakmile leží další plocha. Věta „Proběhni pod lustrem a zatáhni“ stojí na pruhu v prvních třech soubojích,
+  **ve kterých lustr aspoň jednou zasáhl** (jiný nic nenaučil a nepočítá se), a v každém jen do prvního zásahu, „Do prázdného plechu se buší dlouho.“ jednou (`ronnage.hands.v1`, `ronnage.lamp.v1`, `ronnage.tin.v1`, `.<id postavy>`).
+  „Zatáhni!“ se ukáže, až když Nikdo byl aspoň jednou mimo všechny kruhy, tedy když ho pod lustr někdo dovedl. „Provaz ti vyklouzl z rukou“ jen tomu, kdo táhl nebo stojí u provazu.
+  Čtvrtý souboj je beze slov schválně: to je zkouška, kterou má majitel udělat. Pravidlo jelena stojí na pruhu, dokud v tomhle souboji poprvé nepraskne.
+- **Po souboji čte správa v Deníku,** co přerušilo které ticho: páčka nebo klávesy, ťuknutí, dovednost.
+- **Provaz** je věc jako lampa: jedno ťuknutí odkudkoli, nebo jedno `F` ze 7 m, odkud je vidět jeho jmenovka (v boji jediná věc, ke které klávesa postavu odvede: souboj to chce). Postava doběhne a zatáhne sama; u provazu, který ještě není po ruce nebo klouže, počká (`RopeVisit`). Tah je vlastní záměr s číslem (`intents.start('approach')`, `quest_use {seq}`), pod kterým pak pokračuje útok; **`stop` před ním nikdy neposílej.** U provazu, který teď zatáhnout nejde, je `F` jen otázka bez čísla.
+- **Nikdy nevolej hráče do rány:** nad provazem, přes který leží ohlášená plocha (`marks.warningAt`), není jmenovka, tlačítko ani `F`, a dokud jsou venku halapartny, říká pruh jen „Doprostřed! Dál od provazů“.
+- **Tvora vybere klient sám** (`AIM.select`), jakmile vstane a nic živého vybrané není: je tu jediný nepřítel a „Nejdřív vyber cíl“ stálo první příležitosti. Jeho jméno a zdraví nese **pruh souboje** a panel cíle je zatím pryč (`CombatHud.setTargetElsewhere`): stál by přes lustr, prostřední kruh i přes něj samého.
+- **Kruh pod lustrem není útok** a nesmí tak vypadat: studeně bílý, přerušovaný, čtyři šipky míří dovnitř a stojí. Když pod ním stojí Nikdo, čára se spojí a šipky se sevřou: teď. Dokud lustr jede nahoru, je z kruhu jen tolik, kolik je z cesty hotovo.
+  Provaz, za který teď vzít nejde, visí výš, než je ruka. Stožár stojí stranou cesty od provazu k lustru, mimo každý kruh (nohy za provazem křížily postavu právě ve chvíli tahu); je jen obraz, projde se jím. Padající lustr se zhoupne na hlavu toho, kdo v kruhu stojí.
+- **Halapartny** vyrostou podél čáry, zakloní se a v okamžiku rány leží; plocha se plní od zdi na obě strany, ne podél ní (`GroundMarksOptions.fromWall`).
+- **Nikdo** je obyčejná oblečená postava bez hlavy a vlasů (`CharacterLook.headless`, rodina `highland`) s vlastní přilbicí. Ta v poslední fázi spadne a zůstane ležet, kde dopadla; pod ní je tma. **Jelen** je tělo tvora `stag` s povrchem z kamene; dokud poslouchá, zvedne hlavu, svítí bledým obrysem a jinak se na něm nepohne nic. Trochu vlastního světla má pořád (`uStoneOwn`), v noci by na kameni nebyl vidět.
+- **Otevřená kůže svítí spárami** tyrkysově u obou (`skin-state.ts`), poslední vteřiny bliká, a spodní hrana pruhu ukazuje, kolik zbývá. Dovětek: tyrkysová tu neznamená bezpečí, ale „teď“.
+- **Tři lahvičky** na pruhu jsou lektvary, které v tomhle souboji ještě jdou vypít. Nedají se splést s fázemi, prázdná má jen obrys.
+- Pohledem `trial=` v [režimu fotografie](client-photo-mode.md).
+
 ## Cena
 
-Ohniště i teplá země 2 volání, během souboje a při utišení + 1 lem, + 1 prameny kolem strážce, + 1 sloup při posledním výdechu, ostatní bojující + 1. Bez souborů obrázků, jediný nový model je klip pokleku (45 kB).
+Zkoušky během souboje: stožáry 1, každý lustr 5 (kolo, jeho lano, provaz, madlo, kruh), halapartny 1, dokud stojí; mimo souboj jen tělo na svém místě a jen správě. Ohniště i teplá země 2 volání, během souboje a při utišení + 1 lem, + 1 prameny kolem strážce, + 1 sloup při posledním výdechu, ostatní bojující + 1. Bez souborů obrázků, jediný nový model je klip pokleku (45 kB).
 Zvuky `gate_wake`, `gate_open`, `flame_rise`, `flame_roar`, `flame_out` (105 kB) jsou `late`, stáhnou se až po vstupu.
 
 ## Testy
 
 `features/encounters/feature.test.ts` (předstírané zprávy), `encounters/*.test.ts`, `ui/encounter-banner{,-model}.test.ts`, `render/encounters/layer.test.ts`, `render/figures/{ember-state,person-mob-figure}.test.ts`,
-`render/ground-marks/layer.test.ts`, `voice/shouts.test.ts`, celý souboj v záznamu `client-summit`. Pohledem: `guardian=`, `mark=`, `bowl=`, `arena=`, `shimmer=` v [režimu fotografie](client-photo-mode.md).
+`render/ground-marks/layer.test.ts`, `voice/shouts.test.ts`, celý souboj v záznamu `client-summit`, obě zkoušky v `client-trials` (`features/trials/*.test.ts`, `ui/trials/*.test.ts`, `render/trials/motion.test.ts`). Pohledem: `guardian=`, `mark=`, `bowl=`, `arena=`, `shimmer=` v [režimu fotografie](client-photo-mode.md).

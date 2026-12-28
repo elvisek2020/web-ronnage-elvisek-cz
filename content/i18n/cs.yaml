@@ -255,6 +255,8 @@ ui.lobby:
   back_to_title: Hlavní nabídka
   preview_label: 'Náhled postavy {name}'
   preview_new: Náhled nové postavy
+  shot_face: Podívat se zblízka
+  shot_whole: Ukázat celou postavu
   preview_unavailable: Náhled postavy teď není k dispozici.
 
 ui.menu:
@@ -1479,6 +1481,12 @@ ui.lobby_create:
   back: Zpět na výběr
   # Spoken heading of a numbered section ("1. Povolání"); the number is decorative on screen.
   section: '{number}. {title}'
+# The same person at level 10 and 20 on the creation screen (`ui/lobby/road-view.ts`).
+ui.lobby_road:
+  title: Kým se staneš
+  now: Dnes
+  level: 'Úroveň {level}'
+  ahead: 'Tak může tvoje postava vypadat na úrovni {level}.'
 
 # --- M4.12 (docs/milestones/M4.12.md §9): „Správa hry“ 2 – bug report inbox, in-game ban and unban,
 # account lookup (also offline), duration presets. Own dotted blocks right before ui.credits so the

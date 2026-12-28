@@ -4,8 +4,7 @@
  * cap, and may hide the beard; a long robe covers trousers and boots. The rules come from the files, so they hold
  * for any mix of families and classes.
  */
-import { type Group, type Material, Mesh, type Texture } from 'three';
-import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
+import type { Texture } from 'three';
 import type { AssetRegistry, LoadedModel } from '../../assets/asset-registry';
 import type { WornPiece, WornPieces } from './pieces';
 import type { Piece } from './piece';
@@ -36,23 +35,17 @@ export interface WornParts {
   readonly parts: readonly LoadedModel[];
 }
 
-/** A part to load; `paint` = the haircut that lends its material (a cut has no texture of its own). */
-export interface PartRef {
-  readonly id: string;
-  readonly paint?: string;
-}
-
 /** The parts of a look that show beside the piece on its head (null = bare head). Pure. */
 export function partsBeside(
   worn: Pick<WornLook, 'hair' | 'beard'>,
   parts: readonly string[],
   head: Pick<Piece, 'hair' | 'beard'> | null,
-): PartRef[] {
+): string[] {
   const rule = head?.hair ?? 'whole';
-  return parts.flatMap((id): PartRef[] => {
-    if (worn.beard.includes(id)) return head?.beard === false ? [] : [{ id }];
-    if (!worn.hair.includes(id) || rule === 'whole') return [{ id }];
-    return rule === 'none' ? [] : [{ id: `${id}_${rule}`, paint: id }];
+  return parts.flatMap((id): string[] => {
+    if (worn.beard.includes(id)) return head?.beard === false ? [] : [id];
+    if (!worn.hair.includes(id) || rule === 'whole') return [id];
+    return rule === 'none' ? [] : [`${id}_${rule}`];
   });
 }
 
@@ -66,27 +59,6 @@ const isCovered = ({ piece }: DressedPiece): boolean =>
 
 const headOf = (pieces: readonly DressedPiece[]): Piece | null =>
   pieces.find(({ piece }) => piece.slot === 'head')?.piece ?? null;
-
-const painted = new WeakMap<LoadedModel, LoadedModel>();
-
-/** A hair cut with the material of the haircut it was made from; both files stay as loaded. */
-function paintedCut(cut: LoadedModel, whole: LoadedModel): LoadedModel {
-  let model = painted.get(cut);
-  if (!model) {
-    const materials: (Material | Material[])[] = [];
-    whole.scene.traverse((node) => {
-      if (node instanceof Mesh) materials.push((node as Mesh).material);
-    });
-    const scene = cloneSkeleton(cut.scene) as Group;
-    scene.traverse((node) => {
-      if (node instanceof Mesh && materials[0]) (node as Mesh).material = materials[0];
-    });
-    scene.updateMatrixWorld(true);
-    model = { ...cut, scene };
-    painted.set(cut, model);
-  }
-  return model;
-}
 
 /**
  * Loads what a character wears. A piece whose file is missing or broken is replaced by simple clothes; rejects
@@ -124,12 +96,7 @@ export async function loadWorn(
       ),
     ),
     Promise.all(
-      partsBeside(worn, parts, headOf(pieces)).map(({ id, paint }) =>
-        Promise.all([registry.model(id), paint ? registry.model(paint) : null]).then(
-          ([model, whole]) => (whole ? paintedCut(model, whole) : model),
-          () => null,
-        ),
-      ),
+      partsBeside(worn, parts, headOf(pieces)).map((id) => registry.model(id).catch(() => null)),
     ),
   ]);
   return { pieces: covered, parts: shown.filter((part) => part !== null) };
@@ -158,11 +125,10 @@ export function peekWorn(
     pieces[i] = { ...entry, piece };
   }
   const shown: LoadedModel[] = [];
-  for (const { id, paint } of partsBeside(worn, parts, headOf(pieces))) {
+  for (const id of partsBeside(worn, parts, headOf(pieces))) {
     const model = registry.peekModel(id);
-    const whole = paint ? registry.peekModel(paint) : null;
-    if (!model || (paint && !whole)) return null;
-    shown.push(whole ? paintedCut(model, whole) : model);
+    if (!model) return null;
+    shown.push(model);
   }
   return { pieces, parts: shown };
 }

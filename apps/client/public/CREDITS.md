@@ -274,18 +274,20 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Licence: CC0-1.0 („Creative Commons Zero v1.0 Universal“)
 - Staženo: 2026-12-21, důkaz: `content/licenses/quaternius-universal-base-characters.txt`
 - Soubory:
-  - `game/characters/beard_full.glb` (model) – hair texture desaturated for tinting
+  - `game/characters/beard_full.glb` (model) – pictures of asset.hair_paint_*
   - `game/characters/body_slender_lite.glb` (model) – head and neck as asset.body_slender, a third of the triangles, textures 256 and 64 px
   - `game/characters/body_slender.glb` (model) – head and neck of the base body (outfits supply the rest); skeleton kept; skin texture neutralised for tinting
   - `game/characters/body_sturdy_lite.glb` (model) – head and neck as asset.body_sturdy, a third of the triangles, textures 256 and 64 px
   - `game/characters/body_sturdy.glb` (model) – head and neck of the base body (outfits supply the rest); skeleton kept; skin texture neutralised for tinting
   - `game/characters/hair_buns_lite.glb` (model) – as asset.hair_buns, simplified further, texture 128 px
-  - `game/characters/hair_buns.glb` (model) – hair texture desaturated for tinting, simplified
+  - `game/characters/hair_buns.glb` (model) – pictures of asset.hair_paint_*, simplified
   - `game/characters/hair_long_lite.glb` (model) – as asset.hair_long, simplified further, texture 128 px
-  - `game/characters/hair_long.glb` (model) – hair texture desaturated for tinting, simplified
-  - `game/characters/hair_parted.glb` (model) – hair texture desaturated for tinting
-  - `game/characters/hair_short_slender.glb` (model) – hair texture desaturated for tinting
-  - `game/characters/hair_short_sturdy.glb` (model) – hair texture desaturated for tinting
+  - `game/characters/hair_long.glb` (model) – pictures of asset.hair_paint_*, simplified
+  - `game/characters/hair_paint_1.glb` (model) – colour without a hue and relief of short hair and beard, shared by the models that name it
+  - `game/characters/hair_paint_2.glb` (model) – as asset.hair_paint_1 for long hair and buns
+  - `game/characters/hair_parted.glb` (model) – pictures of asset.hair_paint_*
+  - `game/characters/hair_short_slender.glb` (model) – pictures of asset.hair_paint_*
+  - `game/characters/hair_short_sturdy.glb` (model) – pictures of asset.hair_paint_*
   - `game/wear/hair/buns_cap.glb` (model) – haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
   - `game/wear/hair/buns_hood.glb` (model) – haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
   - `game/wear/hair/long_cap.glb` (model) – haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from

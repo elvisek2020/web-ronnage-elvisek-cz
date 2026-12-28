@@ -3,6 +3,7 @@ import { FIND_OBJECT_ID, type QuestObject } from '@ronnage/content-schema';
 import { objectiveState } from '@ronnage/shared';
 import type { EntityId, SimContext } from '../../core';
 import { addFind, openFindOf } from '../discovery';
+import { isRope, pullRope, ropeToPull } from '../encounters';
 import { isEventObject, isEventPointOpen, useEventObject } from '../events';
 import { isLamp, lampToLight, lightLamp } from '../lamps';
 import { isBot } from '../presence';
@@ -108,12 +109,24 @@ export function interruptUse(
   return true;
 }
 
+/** HN: a rope is pulled in the middle of a fight: a blow does not end that, only a mark that hits (`encounters.told` `slipped`). */
+export const isPulling = ({ world, content }: SimContext, entity: EntityId): boolean => {
+  const use = world.exists(entity) ? world.get(entity, QuestUse) : undefined;
+  return use !== undefined && isRope({ content }, use.objectId);
+};
+
 /** After the log changed under a channel (abandon, restore, resync), or the water left its point (P3): nobody needs it, it ends. */
 export function dropUnneededUse(ctx: SimContext, entity: EntityId): void {
   const use = ctx.world.get(entity, QuestUse);
   if (!use) return;
   if (isEventObject(ctx, use.objectId)) {
     if (!isEventPointOpen(ctx, use.objectId, use.point)) interruptUse(ctx, entity, 'cancelled');
+    return;
+  }
+  if (isRope(ctx, use.objectId)) {
+    if (typeof ropeToPull(ctx, entity, use.objectId) === 'string') {
+      interruptUse(ctx, entity, 'cancelled');
+    }
     return;
   }
   if (use.objectId === FIND_OBJECT_ID || isLamp(ctx, use.objectId)) return;
@@ -148,6 +161,12 @@ export function completeUse(ctx: SimContext, entity: EntityId): void {
     const lit = lightLamp(ctx, zoneId, objectId, point);
     if (lit) rememberHelper(ctx, entity, zoneId, objectId);
     bus.emit('quests.use_ended', { entity, objectId, reason: lit ? 'done' : 'cancelled' });
+    return;
+  }
+  if (isRope(ctx, objectId)) {
+    world.remove(entity, QuestUse);
+    const reason = pullRope(ctx, entity, objectId) ? 'done' : 'cancelled';
+    bus.emit('quests.use_ended', { entity, objectId, reason });
     return;
   }
   const object = content.quests?.objects.find((entry) => entry.id === objectId);

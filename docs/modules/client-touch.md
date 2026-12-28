@@ -138,6 +138,8 @@ něco řeklo nebo vybralo, páčka už z prstu nebude.
   které ztmaví svět (`stick.ts`, žádné okno se nejmenuje). Pojistka: `touchend` posledního prstu, kdyby Safari zvednutí neohlásilo. Prst, který
   zůstal ležet, musí dosednout znovu. Vsedě platí totéž co u kláves: „Nejdřív vstaň“,
   jen v útoku ohlášeném na zemi páčka i ťuknutí postavu samy zvednou ([R2 §6.1](../milestones/R2.md)).
+- **V tichu jelena (PV1)** ji klient pustí sám o jednu cestu na server dřív, než začne poslouchat (`features/trials`): kruh zmizí, palec může zůstat ležet a ticho neporuší. Znovu platí, až dosedne znovu
+  ([client-encounters.md](client-encounters.md#zkoušky-hn-pv1)).
 - **Plocha** (`.stick-area`) je díl levého sloupce hned nad řádkem chatu: 313 × 313 px na stránce 13″ iPadu, na menší méně, nejméně 200 na šířku a 160 na výšku
   (s průvodcem prvními kroky 96, jeho text má přednost).
   Průvodce prvními kroky stojí ve sloupci nad ní. Pod otevřeným chatem a za oknem, které ztmaví svět, není.

@@ -12,6 +12,8 @@ export interface CharacterAssets {
   readonly parts: readonly LoadedModel[];
   /** M6.5: the pieces of its clothes (`CharacterLook.worn`); hair and beard are in `parts`. */
   readonly worn?: readonly DressedPiece[];
+  /** HN: `CharacterLook.headless`. */
+  readonly headless?: true;
   readonly gear: readonly LoadedGear[];
   /** Animation asset id -> loaded animation set. */
   readonly animations: ReadonlyMap<string, LoadedModel>;

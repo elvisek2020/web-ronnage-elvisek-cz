@@ -1,0 +1,54 @@
+# HN „Nikdo“ (ADR 0103, docs/milestones/HN-PV1.md §9): the suit of armour from the head of the table at Strážov, everybody's own. He lives in no zone:
+# content/encounters/nobody.yaml calls him, holds his skills and says when they come. The numbers here are the row of level 20 there; whoever begins the
+# fight meets those of his own level. There is nobody in the tin: what is under the helmet belongs to the client (`mob.nobody`), the fields of the person
+# are what it draws him from. No experience and no drop. In messages he is „Zbroj jménem Nikdo“, so nobody reads „Nikdo tě porazil“.
+id: mob.nobody
+name_key: mob.nobody.name
+level: 20
+appearance:
+  model: person
+  color: '#8a8f94'
+  scale: 1.8
+  person:
+    class: class.warden
+    body: sturdy
+    hair: short
+    hair_color: ash
+    skin_color: '#0c1114'
+    worn:
+      {
+        head: item.highland_helm,
+        chest: item.highland_armor,
+        legs: item.highland_leggings,
+        hands: item.highland_gloves,
+        feet: item.highland_boots,
+      }
+    weapon: asset.weapon_spear
+    defeat: fade
+    calls:
+      {
+        fight:
+          [
+            { text_key: mob_call.nobody.call1 },
+            { text_key: mob_call.nobody.call2 },
+            { text_key: mob_call.nobody.call3 },
+          ],
+        end: { text_key: mob_call.nobody.end },
+      }
+stats:
+  {
+    hp: 1980,
+    mp: 0,
+    patk: 34,
+    pdef: 71,
+    matk: 0,
+    mdef: 62,
+    atk_speed: 0.7,
+    move_speed: 4,
+    attack_range: 2.4,
+  }
+ai: { type: passive, aggro_range: 0, leash_range: 40, leash_reset: true }
+xp: 0
+sp: 0
+# Nobody brings him back, the schema wants a number.
+respawn_s: 60

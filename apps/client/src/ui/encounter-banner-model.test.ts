@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { OwnEncounter } from '../encounters/encounter-store';
+import { NO_RULES, type OwnEncounter } from '../encounters/encounter-store';
 import { TEST_ENCOUNTER, TEST_ENCOUNTERS } from '../encounters/summit-fixture';
 import {
   ENCOUNTER_KEYS,
@@ -12,7 +12,7 @@ import {
 
 const NOW = 100_000;
 const own = (over: Partial<OwnEncounter> = {}): OwnEncounter => ({
-  ...{ id: TEST_ENCOUNTER, mob: 900, phase: 1, phases: 3, hurried: false },
+  ...{ id: TEST_ENCOUNTER, mob: 900, phase: 1, phases: 3, hurried: false, rules: NO_RULES },
   ...{ endsAtMs: NOW + 480_000, fightsAtMs: 0 },
   ...over,
 });

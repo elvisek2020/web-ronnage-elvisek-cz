@@ -15,6 +15,7 @@ import {
   trousers,
 } from './helpers.js';
 import { furBand, strap } from '../../lib/plate.js';
+import { cutFingers } from '../warden/helpers.js';
 
 /** Glove with a cuff. `cuff`: [from, to] share of the forearm. */
 export async function gloves(
@@ -35,6 +36,7 @@ export async function gloves(
     triangles = 230,
     lining = 'dark',
     point = 0,
+    fingers = false,
   },
 ) {
   const { both, len, charts } = kit;
@@ -97,7 +99,8 @@ export async function gloves(
       }),
     );
   if (extra) own.add(extra(L));
-  return (await glove(kit, zone, triangles)).add(both(own));
+  const hand = await glove(kit, zone, triangles);
+  return (fingers ? cutFingers(kit, hand, { zone }) : hand).add(both(own));
 }
 /** Boot with a turned cuff on the shin. `cuff`: [from, to] share of the shin (0 = knee). */
 export async function boots(
@@ -222,10 +225,10 @@ export function laces(
   }
   return out;
 }
-/** Tight sleeve from the shoulder to the wrist: the shirt of sets with short or no sleeves. */
+/** Tight sleeve from the shoulder to the wrist: the shirt of sets with short or no sleeves. `set`: it comes out of the shoulder of the shirt itself, no step. */
 export function shirtSleeve(
   kit,
-  { zone = 'shirt', cell = 'linen', to = 0.98, puff = 0.014, gap = 0.011, cuff },
+  { zone = 'shirt', cell = 'linen', to = 0.98, puff = 0.014, gap = 0.011, cuff, set = false },
 ) {
   const { arm } = mageCharts(kit);
   const L = arm.length;
@@ -233,11 +236,13 @@ export function shirtSleeve(
     chart: arm,
     closed: true,
     a: [0, 360],
-    h: [0.02, L * to],
-    nu: 9,
-    nv: 7,
+    h: [set ? -0.045 : 0.02, L * to],
+    nu: set ? 12 : 9,
+    nv: set ? 11 : 7,
     gap,
-    flare: (u, v) => puff * Math.sin(Math.PI * clamp(v * 1.02)) * (0.8 + 0.3 * Math.cos(v * 26)),
+    flare: (u, v) =>
+      puff * Math.sin(Math.PI * clamp(v * 1.02)) * (0.8 + 0.3 * Math.cos(v * 26)) -
+      (set ? 0.03 * smooth(0.13, 0, v) : 0),
     zone,
     cell,
     scale: 0.6,

@@ -13,6 +13,8 @@ export interface Fights {
   shield(): ShieldView;
   /** The own figure is drawn inside a mark that hits or burns players. */
   inDanger(): boolean;
+  /** How long a word takes to the server and back now (ms), at most `MAX_ROUND_TRIP_MS`. */
+  roundTripMs(): number;
   /** The word that stands over the bar now: „Uhni!“, V1 „Na kůru!“; null = none. */
   word(): FightWord | null;
   /** R2.2: somebody, maybe the own character, is suddenly elsewhere by its own skill. Returns the end of listening. */

@@ -15,6 +15,10 @@ import {
   createCharactersScreen,
   type CharactersScreenOptions,
 } from '../ui/screens/characters-screen';
+import { prefetchFirstPerson } from '../render/assets/preload';
+import { defaultSelection } from '../ui/appearance-model';
+import { openingClassOf } from '../ui/lobby/people';
+import { probeArt } from '../ui/backdrop';
 import { createEntryScreen } from '../ui/screens/entry-screen';
 import { openNameCharacterDialog } from '../ui/screens/name-character-dialog';
 import '../ui/screens/guest.css';
@@ -147,6 +151,19 @@ export class GuestFlow {
         back: () => shell.showTitle(),
       }),
     );
+    if (door.open) this.prefetchPerson();
+  }
+
+  /** Whoever chooses to play as a guest finds somebody on the stage already. */
+  private prefetchPerson(): void {
+    const meta = this.shell.meta();
+    const settings = this.shell.lobby().settings?.get();
+    const classId = meta && openingClassOf(meta.classes);
+    // The painting before the person: nobody stands in the dark.
+    void probeArt('lobby');
+    void probeArt('lobbyRunes');
+    if (!meta || !settings || !classId) return;
+    prefetchFirstPerson(settings, { classId, appearance: defaultSelection(meta, classId) });
   }
 
   /** Class and look; one press more and he is in the world. */

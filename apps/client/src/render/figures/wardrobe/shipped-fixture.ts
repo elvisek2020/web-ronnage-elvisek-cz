@@ -28,7 +28,7 @@ const BUNDLE_URL = new URL('../../../../../../content/dist/content.bundle.json',
 export const hasContent = existsSync(BUNDLE_URL);
 
 type Json = Record<string, unknown> & {
-  materials?: { pbrMetallicRoughness?: { baseColorTexture?: unknown } }[];
+  materials?: { normalTexture?: unknown; pbrMetallicRoughness?: { baseColorTexture?: unknown } }[];
 };
 
 /** Parses a shipped GLB (`game/wear/mage/plain.glb`) without its pictures. */
@@ -38,8 +38,9 @@ export async function shippedModel(file: string): Promise<ParsedModel> {
   const json = JSON.parse(bytes.toString('utf8', 20, 20 + jsonLength)) as Json;
   delete json.images;
   delete json.textures;
-  for (const { pbrMetallicRoughness: surface } of json.materials ?? []) {
-    delete surface?.baseColorTexture;
+  for (const material of json.materials ?? []) {
+    delete material.normalTexture;
+    delete material.pbrMetallicRoughness?.baseColorTexture;
   }
   // Same length, so the offsets of the binary part stay.
   const text = Buffer.from(JSON.stringify(json).padEnd(jsonLength, ' '));

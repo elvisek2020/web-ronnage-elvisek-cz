@@ -15,12 +15,15 @@ import {
   mageCharts,
   mantle,
   plate,
+  shape,
   skirt,
+  smooth,
   Soup,
   spot,
   tassel,
 } from './helpers.js';
 import { zoneId } from '../../lib/geo.js';
+import { loose, neckCloth, tuck } from '../warden/helpers.js';
 import { boots, gloves, laces, shirtSleeve, trousers } from './parts.js';
 
 const palette = {
@@ -32,7 +35,9 @@ const palette = {
   quilt: '#a99f86',
   lining: '#4a4234',
   leather: '#5b4030',
-  glove: '#7d6247',
+  glove: '#5b4230',
+  bag: '#7d6247',
+  bare: '#949494',
   dark: '#3f2d21',
   strap: '#4a3526',
   trousers: '#5f4d3b',
@@ -45,6 +50,31 @@ const palette = {
   paint: '#c4c4c4',
 };
 const SEAM = { w: 0.01, h: 0.003, zone: 'trim' };
+
+/** The upper end of the mantle, as an elevation: it closes round the neck (`gap` as in the mantle), so that nobody looks in behind it. */
+function collarTo(kit, gap) {
+  const { cape } = mageCharts(kit);
+  const { neck } = kit.charts;
+  const { o } = kit.frames.neck;
+  const steps = 48;
+  let ends = Array.from({ length: steps }, (_, i) => {
+    const a = (i / steps) * 360;
+    for (let e = 44; e < 86; e += 0.5) {
+      const { p } = spot(cape, a, e, gap);
+      const [x, z] = [p.x - o.x, p.z - o.z];
+      const around = (Math.atan2(x, z) * 180) / Math.PI;
+      if (Math.hypot(x, z) <= neck.r(around, p.y) + 0.02 || p.y > kit.y.neck + 0.034) return e;
+    }
+    return 86;
+  });
+  for (let round = 0; round < 3; round += 1)
+    ends = ends.map((e, i) => (ends[(i + 1) % steps] + ends[(i + steps - 1) % steps] + 2 * e) / 4);
+  return (ang) => {
+    const x = ((((ang % 360) + 360) % 360) / 360) * steps;
+    const i = Math.floor(x) % steps;
+    return lerp(ends[i], ends[(i + 1) % steps], x - Math.floor(x));
+  };
+}
 
 async function chest(kit) {
   const { y, both, charts } = kit;
@@ -87,16 +117,18 @@ async function chest(kit) {
   const side = (ang) => Math.abs(Math.sin((ang * Math.PI) / 180)) ** 3;
   out.add(
     plate(kit, {
-      chart: charts.torso,
+      // Loose over the chest, not a second skin.
+      chart: loose(kit, charts.torso),
       a: [5, 355],
       h: [y.waist, (u) => y.shoulder + 0.02 - 0.105 * side(lerp(5, 355, u))],
       nu: 24,
-      nv: 4,
-      gap: 0.022,
+      nv: 6,
+      gap: 0.02,
       zone: 'quilt',
       cell: 'quilt',
       repeat: [2, 1],
-      edge: { left: SEAM, right: SEAM, top: SEAM },
+      // The mantle hides its upper end, so no seam there: it would draw a line on the back.
+      edge: { left: SEAM, right: SEAM },
       skin: 'near',
       wall: ['left', 'right', 'top'],
       thick: 0.01,
@@ -106,17 +138,17 @@ async function chest(kit) {
     mantle(kit, {
       a: [9, 351],
       low: (ang) => 36 - 6 * Math.max(0, cosd(ang)) ** 2 - 6 * Math.max(0, -cosd(ang)) ** 2,
-      high: 66,
+      high: collarTo(kit, 0.026),
       gap: 0.026,
       flare: 0.004,
-      nu: 24,
-      nv: 2,
+      nu: 26,
+      nv: 3,
       zone: 'quilt',
       cell: 'quilt',
       repeat: [3, 1],
       edge: { bottom: SEAM, top: SEAM, left: SEAM, right: SEAM },
       arm: 0.35,
-      lining: undefined,
+      lining: 'inside',
     }),
   );
   for (const h of [y.chest + 0.02, y.belly + 0.03, y.waist + 0.045]) {
@@ -140,7 +172,7 @@ async function chest(kit) {
     );
   }
   const arm = new Soup().add(
-    shirtSleeve(kit, { puff: 0.022, cuff: { w: 0.02, h: 0.003, zone: 'shirt' } }),
+    shirtSleeve(kit, { set: true, puff: 0.022, cuff: { w: 0.02, h: 0.003, zone: 'shirt' } }),
   );
   out.add(both(arm));
   // Rope twice around the waist, a knot, two ends; a bundle and a water gourd.
@@ -181,7 +213,7 @@ async function chest(kit) {
       gap: 0.03,
       relief: (u, v) =>
         0.05 * Math.sin(Math.PI * u) ** 0.6 * Math.sin(Math.PI * clamp(0.08 + v * 0.75)) ** 0.7,
-      zone: 'glove',
+      zone: 'bag',
       cell: 'leather',
       scale: 0.25,
       skin: bag,
@@ -197,7 +229,33 @@ async function chest(kit) {
       skin: bag,
     }),
   );
-  return kit.cull(tight, out).add(out);
+  // The shirt ends in a folded band round the neck, and what the vest covers is drawn in under it.
+  const band = neckCloth(kit, {
+    zone: 'shirt',
+    cell: 'linen',
+    repeat: [2, 1],
+    h: [
+      y.neck - 0.05,
+      (u) => y.neck + 0.035 * kit.big ** 3 - 0.03 * Math.max(0, cosd(u * 360)) ** 2,
+    ],
+    gap: 0.005,
+    thick: 0.007,
+    relief: (u, v) => 0.004 * Math.sin(v * Math.PI),
+  });
+  // On the shoulders all of it stays: a raised arm lets one look under the edge of the mantle.
+  const split = y.chest + 0.04;
+  const above = tight.filter(([, cy]) => cy >= split && cy < y.neck + 0.005);
+  return tuck(kit, above, out, 0.02, { whole: true })
+    .add(
+      tuck(
+        kit,
+        tight.filter(([, cy]) => cy < split),
+        out,
+        0.03,
+      ),
+    )
+    .add(band)
+    .add(out);
 }
 function head(kit) {
   const out = hood(kit, {
@@ -232,14 +290,15 @@ async function legs(kit) {
   // Wide knees gathered under the knee.
   own.add(
     plate(kit, {
-      chart: charts.thigh,
+      // Wool on a slim leg, not a second skin over a strong one.
+      chart: shape(charts.thigh, (r, a, h) => r * lerp(1, 0.86, smooth(0.25, 0.5, h / len.thigh))),
       closed: true,
       a: [0, 360],
       h: [len.thigh * 0.3, len.thigh * 1.06],
       nu: 10,
       nv: 4,
-      gap: 0.016,
-      flare: (u, v) => 0.022 * Math.sin(Math.PI * v * 0.92),
+      gap: 0.013,
+      flare: (u, v) => 0.014 * Math.sin(Math.PI * v * 0.92),
       zone: 'trousers',
       cell: 'wool',
       scale: 0.7,
@@ -257,11 +316,34 @@ async function legs(kit) {
   return out;
 }
 const hands = (kit) =>
-  gloves(kit, { cuff: [0.72, 1], edge: { w: 0.01, h: 0.003, zone: 'dark' }, wrap: [0.94] });
+  gloves(kit, {
+    cuff: [0.72, 1],
+    triangles: 340,
+    fingers: true,
+    edge: { w: 0.01, h: 0.003, zone: 'dark' },
+    wrap: [0.94],
+    // The end of the glove inside of the cuff: a bent wrist would leave the hand in the air.
+    extra: (L) =>
+      plate(kit, {
+        chart: kit.charts.forearm,
+        closed: true,
+        a: [0, 360],
+        h: [L * 0.86, L * 1.09],
+        nu: 8,
+        nv: 2,
+        gap: 0.003,
+        zone: 'glove',
+        cell: 'leather',
+        scale: 0.3,
+        skin: 'near',
+        wall: false,
+        crease: 70,
+      }),
+  });
 const feet = (kit) =>
   boots(kit, {
     cuff: [0.44, 0.6],
-    cuffZone: 'glove',
+    cuffZone: 'bag',
     edge: { w: 0.008, h: 0.002, zone: 'dark' },
     straps: [0.74],
     extra: (S) => {

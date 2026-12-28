@@ -8,7 +8,7 @@ import { BufferAttribute, BufferGeometry, Matrix4, Vector3 } from 'three';
 import { OUTFIT_TINT_ATTRIBUTE } from '../outfit-tint';
 import { restMatrix, type BodyRig, type BoundPart } from './body-rig';
 import { srgbToLinear } from './both-bodies';
-import type { AtlasPlace } from './head-atlas';
+import { WHITE_PLACE as BARE_PLACE, type AtlasPlace } from './head-atlas';
 
 /** Clothes in their painted colours. */
 export const TONE_CLOTH = 0;
@@ -19,8 +19,17 @@ export const TONE_HEAD = 2;
 /** Length of the colour table in the shader. */
 export const MAX_TONES = 8;
 
-/** Vertex attribute: sRGB colour painted on the vertex and the tone. */
+/** Steps of the way from hair to skin; they share the byte of the tone: `tone + MAX_TONES * step`. */
+export const FADE_STEPS = 31;
+
+/** Vertex attribute: sRGB colour painted on the vertex, and one byte of tone and fade. */
 export const DRESS_ATTRIBUTE = 'aDress';
+
+/** How far a vertex of the hair is on its way into the skin (`head-fade.ts`), 0 hair … 1 skin. */
+export const FADE_ATTRIBUTE = 'aFade';
+/** Marks skin that looks out of a piece of clothing (fingers of a cut glove): it takes the colour of the player's skin. */
+export const BARE_ATTRIBUTE = '_bare';
+const BARE_SKIN: HeadTone = { role: 'skin', base: '#ffffff' };
 
 /** Positions are stored as 16-bit steps in a cube of this half size around this height (m): 0.04 mm a step. */
 const CUBE_HALF_M = 1.3;
@@ -115,6 +124,8 @@ export function joinDress(parts: readonly DressPart[], rig: BodyRig): Dress {
     const [offsetU, offsetV] = part.head?.place.offset ?? [0, 0];
     const { position: at, normal: up, uv: st, color, skinIndex, skinWeight } = attributes;
     const dyed = part.head ? undefined : attributes[OUTFIT_TINT_ATTRIBUTE];
+    const fade = attributes[FADE_ATTRIBUTE];
+    const bare = part.head ? undefined : attributes[BARE_ATTRIBUTE];
     const over = part.dye === undefined ? null : channelsOf(part.dye);
     for (const corn of corners) index[corner++] = vertex + corn;
     for (const from of vertices) {
@@ -139,7 +150,16 @@ export function joinDress(parts: readonly DressPart[], rig: BodyRig): Dress {
       if (over)
         for (let c = 0; c < 3; c += 1)
           dress[o + c] = byte(dyedChannel(dress[o + c]! / 255, over[c]!));
-      dress[o + 3] = dyed && dyed.getX(from) > 0 ? TONE_DYED : tone;
+      if (bare && bare.getX(from) > 0) {
+        // No picture of its own: the white spot of the page of the heads, the shade is on the vertex.
+        uv[vertex * 2] = Math.round(BARE_PLACE.offset[0] * 65535);
+        uv[vertex * 2 + 1] = Math.round(BARE_PLACE.offset[1] * 65535);
+        dress[o + 3] = toneOf(tones, BARE_SKIN);
+      } else
+        dress[o + 3] =
+          dyed && dyed.getX(from) > 0
+            ? TONE_DYED
+            : tone + (fade ? MAX_TONES * Math.round(fade.getX(from) * FADE_STEPS) : 0);
       for (let k = 0; k < 4; k += 1) {
         const weight = byte(skinWeight?.getComponent(from, k) ?? 0);
         weights[o + k] = weight;

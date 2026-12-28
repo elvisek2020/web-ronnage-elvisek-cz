@@ -95,7 +95,8 @@ describe('appearance rules from meta', () => {
 });
 
 describe('selections', () => {
-  it('starts with the class defaults in every slot', () => {
+  it('starts with the first person of the class, the class defaults where the catalog has not got theirs', () => {
+    // This catalog knows neither the parting nor wine.
     expect(defaultSelection(META, WARDEN)).toEqual({
       body: 'sturdy',
       skin: 'fair',
@@ -104,9 +105,16 @@ describe('selections', () => {
     });
     expect(defaultSelection(META, MAGE)).toEqual({
       body: 'slender',
-      skin: 'olive',
+      skin: 'fair',
       hair: 'long',
       outfit_color: 'sky',
+    });
+    // A class without people of its own starts with its defaults, the other body with its own person.
+    const other = { ...META, classes: [{ ...META.classes[1]!, id: 'class.other' }] };
+    expect(defaultSelection(other, 'class.other').skin).toBe('olive');
+    expect(defaultSelection(META, WARDEN, 'slender')).toMatchObject({
+      body: 'slender',
+      skin: 'olive',
     });
   });
 
@@ -131,32 +139,21 @@ describe('selections', () => {
       hair: 'long',
       outfit_color: 'natural',
     });
-    expect(completeSelection(META, MAGE, {})).toEqual(defaultSelection(META, MAGE));
+    expect(completeSelection(META, MAGE, {})).toEqual(META.classes[1]!.appearanceDefaults);
   });
 
-  it('picks a random offered option per slot (Náhodně)', () => {
-    const rolls = [0, 0.99, 0.6, 0.5];
-    let i = 0;
-    const random = () => rolls[i++ % rolls.length] ?? 0;
-    expect(randomSelection(META, WARDEN, random)).toEqual({
-      body: 'sturdy',
-      skin: 'olive',
-      hair: 'long',
-      outfit_color: 'sky',
-    });
+  it('draws only what the class may have (Náhodně)', () => {
     for (let seed = 0; seed < 50; seed++) {
-      const look = randomSelection(META, MAGE, () => (seed * 0.137) % 1);
+      let n = seed;
+      const look = randomSelection(META, MAGE, () => (n++ * 0.137) % 1);
       expect(look.hair).not.toBe('crest');
       expect(completeSelection(META, MAGE, look)).toEqual(look);
     }
     // A broken random source never yields an invalid choice.
-    expect(randomSelection(META, WARDEN, () => Number.NaN)).toEqual({
-      body: 'sturdy',
-      skin: 'pale',
-      hair: 'none',
-      outfit_color: 'natural',
-    });
-    expect(randomSelection(META, WARDEN, () => 1).hair).toBe('crest');
+    for (const broken of [Number.NaN, 1, -3]) {
+      const look = randomSelection(META, WARDEN, () => broken);
+      expect(completeSelection(META, WARDEN, look)).toEqual(look);
+    }
   });
 
   it('compares selections slot by slot', () => {
@@ -269,15 +266,12 @@ describe('the beard belongs to one of the bodies', () => {
   });
 
   it('chance never draws one either', () => {
-    // The first roll is the body, the last one the beard.
-    const roll = (body: number) => {
-      let n = 0;
-      return () => (n++ === 0 ? body : 0.99);
-    };
-    expect(randomSelection(meta, WARDEN, roll(0.99))).toMatchObject({
-      body: 'slender',
-      beard: 'none',
-    });
-    expect(randomSelection(meta, WARDEN, roll(0))).toMatchObject({ body: 'sturdy', beard: 'full' });
+    let seed = 7;
+    const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    const drawn = Array.from({ length: 300 }, () => randomSelection(meta, WARDEN, random));
+    const beards = (body: string) =>
+      new Set(drawn.filter((look) => look.body === body).map((look) => look.beard));
+    expect([...beards('slender')]).toEqual(['none']);
+    expect([...beards('sturdy')].sort()).toEqual(['full', 'none']);
   });
 });

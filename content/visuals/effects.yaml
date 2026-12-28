@@ -87,6 +87,9 @@ palettes:
   stave: { light: '#ffe2a8', deep: '#b9793a', matter: '#8a5f38' }
   # R2.4
   pyre: { light: '#ffeab0', deep: '#ff7422', matter: '#3a3230' }
+  # HN, PV1: old polished tin, and grey stone with a breath of moss that gives a noise back.
+  tin: { light: '#f4f8fb', deep: '#9fb6c8', matter: '#7c848b' }
+  hollow: { light: '#eef6ee', deep: '#8fb79f', matter: '#838a86' }
 
 # One layer a line reads like a table.
 # prettier-ignore
@@ -1267,6 +1270,93 @@ looks:
       - { as: motes, draw: glint, count: 1, size_m: [0.9, 0.4], life_s: [0.14, 0.2], solid: 0.3 }
       - { as: motes, draw: spark, tint: light, count: 12, spread_m: [0, 0.3], speed_mps: [1.4, 3.6], up_mps: [1, 3.4], gravity: 10, size_m: [0.07, 0.03], life_s: [0.3, 0.6], strength: 1.2, solid: 0.7 }
 
+  # --- Nikdo (HN) ---------------------------------------------------------------------------------------------
+  # There is nobody in the tin: it rattles, throws sparks and dust, and no fire anywhere.
+  tin_gather:
+    palette: tin
+    layers:
+      - { as: motes, draw: spark, tint: light, count: 2, from: hand, spread_m: [0.2, 0.7], up_mps: [0.2, 1.2], gravity: 5, size_m: [0.07, 0.03], life_s: [0.35, 0.6], every_s: 0.13, strength: 1.2, solid: 0.7 }
+      - { as: motes, draw: smoke, tint: matter, count: 1, from: ground, spread_m: [0.4, 1.1], speed_mps: [0.2, 0.7], up_mps: [0.1, 0.5], drag: 2, size_m: [0.4, 1.1], life_s: [0.5, 0.8], every_s: 0.16, solid: 0.55 }
+  tin_swept:
+    palette: tin
+    layers:
+      - { as: ribbon, draw: slash, radius_m: 6.7, width_m: 2.2, sweep_deg: 112, tilt_deg: 3, life_s: 0.42, strength: 0.95, solid: 0.55 }
+      - { as: motes, draw: smoke, tint: matter, count: 22, from: ground, way: front, spread_m: [1.2, 6.7], speed_mps: [1, 2.6], up_mps: [0.4, 1.2], drag: 2, size_m: [0.9, 2.2], life_s: [0.5, 1.1], strength: 0.75, solid: 0.6 }
+      - { as: motes, draw: spark, tint: light, count: 20, from: ground, way: front, spread_m: [1, 6.9], speed_mps: [1, 3.2], up_mps: [1, 3], gravity: 8, size_m: [0.08, 0.02], life_s: [0.35, 0.7], strength: 1.4, solid: 0.7 }
+  tin_thrust:
+    palette: tin
+    layers:
+      - { as: motes, draw: glow, tint: light, count: 34, from: ground, way: along, spread_m: [0.6, 19.6], aside_m: 0.5, along_mps: 90, up_mps: [0.6, 1.6], size_m: [0.6, 0.14], life_s: [0.25, 0.5], strength: 1.3, solid: 0.5 }
+      - { as: motes, draw: smoke, tint: matter, count: 22, from: ground, way: along, spread_m: [0.6, 19.4], aside_m: 1.4, along_mps: 90, up_mps: [0.4, 1.1], drag: 1.6, size_m: [0.8, 1.9], life_s: [0.5, 1], strength: 0.7, solid: 0.55 }
+      - { as: motes, draw: spark, tint: light, count: 22, from: ground, way: along, spread_m: [0.4, 19.8], aside_m: 1.3, along_mps: 90, up_mps: [1.4, 3.4], gravity: 9, size_m: [0.08, 0.02], life_s: [0.35, 0.7], strength: 1.4, solid: 0.7, rich: true }
+  tin_stamped:
+    palette: tin
+    layers:
+      - { as: mark, draw: wave, tint: matter, radius_m: 3.2, life_s: 0.45, strength: 0.9, solid: 0.5 }
+      - { as: mark, draw: cracks, tint: matter, radius_m: 1.9, life_s: 1, out_s: 0.6, strength: 0.7, solid: 0.5 }
+      - { as: motes, draw: chip, tint: matter, count: 12, from: ground, spread_m: [0.3, 1.8], speed_mps: [1, 2.8], up_mps: [2, 4.4], gravity: 12, size_m: [0.14, 0.08], life_s: [0.45, 0.85], solid: 1 }
+      - { as: motes, draw: smoke, tint: matter, count: 12, from: ground, spread_m: [0.6, 2.6], speed_mps: [0.8, 2], up_mps: [0.3, 0.9], drag: 2.2, size_m: [0.7, 1.7], life_s: [0.5, 1], strength: 0.75, solid: 0.6 }
+  # The poles themselves are drawn by `render/trials`; here is what they throw up.
+  tin_halberds:
+    palette: tin
+    layers:
+      - { as: motes, draw: glint, tint: light, count: 14, from: ground, way: along, spread_m: [1, 27], aside_m: 3.6, along_mps: 200, up_mps: [0.6, 1.2], size_m: [0.9, 0.3], life_s: [0.18, 0.3], strength: 1.2, solid: 0.4 }
+      - { as: motes, draw: smoke, tint: matter, count: 30, from: ground, way: along, spread_m: [1, 27], aside_m: 3.6, along_mps: 200, up_mps: [0.3, 1], drag: 1.8, size_m: [0.9, 2.1], life_s: [0.5, 1], strength: 0.7, solid: 0.55 }
+  # A chandelier comes down, on somebody or on the bare floor: candles, wax, dust.
+  chandelier_crash:
+    palette: brass
+    layers:
+      - { as: mark, draw: wave, radius_m: 3.6, life_s: 0.55, strength: 1.1, solid: 0.5 }
+      - { as: motes, draw: spark, tint: deep, count: 44, from: ground, spread_m: [0.4, 2.2], speed_mps: [1.6, 4.6], up_mps: [1.8, 5], gravity: 9, size_m: [0.1, 0.03], life_s: [0.5, 1.1], strength: 1.8, solid: 0.6 }
+      - { as: motes, draw: chip, tint: matter, count: 14, from: ground, spread_m: [0.3, 1.8], speed_mps: [1.4, 3.8], up_mps: [2, 4.6], gravity: 12, size_m: [0.16, 0.09], life_s: [0.5, 1], solid: 1 }
+      - { as: motes, draw: smoke, tint: matter, count: 14, from: ground, spread_m: [0.6, 2.8], speed_mps: [0.8, 2.2], up_mps: [0.4, 1.2], drag: 2, size_m: [0.8, 2], life_s: [0.6, 1.1], strength: 0.7, solid: 0.55 }
+      - { as: light, intensity: 14, height_m: 1.2, life_s: 0.5 }
+  struck_tin:
+    palette: tin
+    layers:
+      - { as: motes, draw: glint, count: 1, size_m: [0.9, 0.4], life_s: [0.14, 0.2], solid: 0.3 }
+      - { as: motes, draw: spark, tint: light, count: 12, spread_m: [0, 0.3], speed_mps: [1.6, 4], up_mps: [0.6, 3], gravity: 9, size_m: [0.07, 0.02], life_s: [0.25, 0.5], strength: 1.4, solid: 0.7 }
+
+  # --- Naslouchač (PV1) ---------------------------------------------------------------------------------------
+  stag_draws:
+    palette: hollow
+    layers:
+      - { as: motes, draw: chip, tint: matter, count: 1, from: body, spread_m: [0.5, 1.2], up_mps: [-0.6, 0.2], gravity: 6, size_m: [0.09, 0.05], life_s: [0.5, 0.8], every_s: 0.14, solid: 1 }
+      - { as: motes, draw: smoke, tint: matter, count: 1, way: in, from: ground, spread_m: [1.2, 2.4], up_mps: [0, 0.4], size_m: [0.4, 1.1], life_s: [0.5, 0.9], every_s: 0.14, strength: 0.8, solid: 0.55 }
+  stag_stamped:
+    palette: hollow
+    layers:
+      - { as: mark, draw: wave, tint: matter, radius_m: 3.7, life_s: 0.5, strength: 0.9, solid: 0.5 }
+      - { as: mark, draw: cracks, tint: matter, radius_m: 2.4, life_s: 1.1, out_s: 0.7, strength: 0.8, solid: 0.5 }
+      - { as: motes, draw: chip, tint: matter, count: 18, from: ground, spread_m: [0.4, 2.4], speed_mps: [1, 3], up_mps: [2.4, 5], gravity: 12, size_m: [0.2, 0.1], life_s: [0.5, 1], solid: 1 }
+      - { as: motes, draw: smoke, tint: matter, count: 14, from: ground, spread_m: [0.8, 3.2], speed_mps: [0.8, 2.2], up_mps: [0.3, 1], drag: 2.2, size_m: [0.8, 1.9], life_s: [0.5, 1.1], strength: 0.75, solid: 0.6 }
+  stag_tossed:
+    palette: hollow
+    layers:
+      - { as: ribbon, draw: slash, tint: matter, radius_m: 7.6, width_m: 2.6, sweep_deg: 102, tilt_deg: 5, life_s: 0.44, strength: 0.9, solid: 0.55 }
+      - { as: motes, draw: smoke, tint: matter, count: 26, from: ground, way: front, spread_m: [1.4, 7.7], speed_mps: [1.2, 3], up_mps: [0.4, 1.4], drag: 1.9, size_m: [1, 2.4], life_s: [0.6, 1.1], strength: 0.8, solid: 0.6 }
+      - { as: motes, draw: chip, tint: matter, count: 20, from: ground, way: front, spread_m: [1.4, 7.6], speed_mps: [1, 3], up_mps: [1.4, 3.6], gravity: 11, size_m: [0.14, 0.07], life_s: [0.4, 0.8], solid: 1 }
+  # One's own step comes back: rings, the second one a moment later.
+  stag_echoed:
+    palette: hollow
+    layers:
+      - { as: mark, draw: wave, radius_m: 3.1, life_s: 0.5, strength: 1.1, solid: 0.55 }
+      - { as: mark, draw: wave, radius_m: 2.2, life_s: 0.55, delay_s: 0.14, strength: 0.8, solid: 0.45 }
+      - { as: motes, draw: smoke, tint: matter, count: 12, from: ground, spread_m: [0.4, 2.7], up_mps: [0.4, 1.1], drag: 2, size_m: [0.7, 1.6], life_s: [0.5, 0.9], strength: 0.7, solid: 0.55 }
+  # Everything he heard at once, over the whole hall.
+  stag_wave:
+    palette: hollow
+    layers:
+      - { as: mark, draw: wave, radius_m: 17, life_s: 0.8, strength: 1.2, solid: 0.55 }
+      - { as: mark, draw: wave, radius_m: 12, life_s: 0.8, delay_s: 0.12, strength: 0.8, solid: 0.45 }
+      - { as: mark, draw: wave, radius_m: 7, life_s: 0.7, delay_s: 0.22, strength: 0.6, solid: 0.4, rich: true }
+      - { as: motes, draw: smoke, tint: matter, count: 36, from: ground, spread_m: [2, 14], speed_mps: [2, 4], up_mps: [0.3, 1], drag: 1.6, size_m: [1, 2.4], life_s: [0.6, 1.1], strength: 0.6, solid: 0.5 }
+  struck_noise:
+    palette: hollow
+    layers:
+      - { as: motes, draw: glint, count: 1, size_m: [1, 0.4], life_s: [0.14, 0.22], solid: 0.3 }
+      - { as: motes, draw: chip, tint: matter, count: 8, spread_m: [0, 0.3], speed_mps: [1.4, 3.4], up_mps: [0.6, 2.8], gravity: 11, size_m: [0.09, 0.05], life_s: [0.3, 0.55], solid: 1 }
+
 families:
   physical: { release: strike, hit: hit }
   arcane:
@@ -1327,6 +1417,16 @@ skills:
   skill.dream_fall: { cast: dream_gather, land: dream_falls, hit: struck_ash }
   skill.dream_glow: { cast: dream_draws, land: dream_glows, hit: struck_ash }
   skill.dream_glow_long: { cast: dream_draws, land: dream_glows, hit: struck_ash }
+  # HN, PV1: the two trials. A chandelier comes down also where nobody stands, the wave over all of the hall.
+  skill.nobody_sweep: { cast: tin_gather, land: tin_swept, hit: struck_tin }
+  skill.nobody_thrust: { cast: tin_gather, land: tin_thrust, hit: struck_tin }
+  skill.nobody_stamp: { cast: tin_gather, land: tin_stamped, hit: struck_tin }
+  skill.nobody_halberds: { land: tin_halberds, hit: struck_tin }
+  skill.nobody_lamp: { land: chandelier_crash, hit: struck_tin }
+  skill.stag_stomp: { cast: stag_draws, land: stag_stamped, hit: struck_stone }
+  skill.stag_antlers: { cast: stag_draws, land: stag_tossed, hit: struck_stone }
+  skill.stag_echo: { cast: stag_draws, land: stag_echoed, hit: struck_noise }
+  skill.stag_wave: { land: stag_wave, hit: struck_noise }
   # P2 to P4: borrowed from others until lane PICTURE makes their own (docs/milestones/T2.md §7.4).
   skill.vigil_beam: { cast: pale_aim, land: pale_beam, hit: hit }
   skill.vigil_pole: { cast: pole_gather, land: pole_swept, hit: hit }

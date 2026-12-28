@@ -8,6 +8,7 @@ import {
   CAST_INTERRUPT_REASONS,
   EFFECT_KINDS,
   HOTBAR_REJECT_REASONS,
+  FIGHTS_ALONE_I18N_KEY,
   HotbarEntrySchema,
   NOT_RISEN_I18N_KEY,
   SIT_STAND_FIRST_I18N_KEY,
@@ -96,11 +97,11 @@ export function toSkillApproach(value: unknown): SkillApproachMessage | null {
 
 /**
  * Reasons that may say why in words of their own: M4.16 seated („stand up first“), R2.2 no straight way for a run, a creature of
- * the own private fight that is still getting up.
+ * the own private fight that is still getting up, HN: somebody who has to fight alone.
  */
 const OWN_WORDS: Partial<Record<SkillRejectReason, readonly unknown[]>> = {
   out_of_range: [SIT_STAND_FIRST_I18N_KEY, SKILL_NO_RUN_I18N_KEY],
-  invalid_target: [NOT_RISEN_I18N_KEY],
+  invalid_target: [NOT_RISEN_I18N_KEY, FIGHTS_ALONE_I18N_KEY],
 };
 
 /** `skill_rejected`: unknown reasons fall back to `invalid`; the key from the protocol table. */

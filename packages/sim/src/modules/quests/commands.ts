@@ -9,6 +9,7 @@ import { z } from 'zod';
 import type { CommandHandler, CommandResult, EntityId, SimContext } from '../../core';
 import { stopAutoAttack } from '../combat';
 import { areFindsKnown, learnWaystone } from '../discovery';
+import { beginPull, isRope, ropeToPull } from '../encounters';
 import { eventObjectFor, isEventObject } from '../events';
 import { bagCountOf } from '../inventory';
 import { isLamp } from '../lamps';
@@ -55,7 +56,10 @@ const Period = z.string().regex(/^(?:\d{4}-\d{2}-\d{2})?$/);
 const AcceptSchema = z.strictObject({ npcId: Id, questId: Id });
 const TurnInSchema = z.strictObject({ npcId: Id, questId: Id, choice: Id.optional() });
 const AbandonSchema = z.strictObject({ questId: Id });
-const UseSchema = z.strictObject({ objectId: Id });
+const UseSchema = z.strictObject({
+  objectId: Id,
+  seq: z.number().int().min(0).max(0xffffffff).optional(),
+});
 const DaySchema = z.strictObject({ day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) });
 const CancelUseSchema = z.strictObject({ entity: EntityIdSchema });
 const RestoreSchema = z.strictObject({
@@ -208,15 +212,17 @@ export const useCommand: CommandHandler<QuestUsePayload> = {
     const ofFind = objectId === FIND_OBJECT_ID;
     // P3: nor a lamp, which anybody may light at any level.
     const ofLamp = isLamp(ctx, objectId);
+    // HN: nor a rope, which is there only in a fight of one's own.
+    const ofRope = isRope(ctx, objectId);
     const known = ofFind
       ? areFindsKnown(ctx, entity)
-      : ofEvent || ofLamp || openLogOf(world, entity);
-    if (!quests || !known) {
+      : ofEvent || ofLamp || ofRope || openLogOf(world, entity);
+    if (!(quests || ofRope) || !known) {
       return reject(QUESTS_ERRORS.unavailable);
     }
     if (world.has(entity, Dead)) return reject(QUESTS_ERRORS.dead);
     if (isSitting(world, entity)) return reject(QUESTS_ERRORS.sitting);
-    if (isInCombat(ctx, entity)) return reject(QUESTS_ERRORS.in_combat);
+    if (!ofRope && isInCombat(ctx, entity)) return reject(QUESTS_ERRORS.in_combat);
     if (world.has(entity, QuestUse) || isTravelling(world, entity) || castingOf(world, entity)) {
       return reject(QUESTS_ERRORS.busy);
     }
@@ -226,11 +232,14 @@ export const useCommand: CommandHandler<QuestUsePayload> = {
         ? eventObjectFor(ctx, entity, objectId)
         : ofLamp
           ? lampToUse(ctx, entity, objectId)
-          : pointToUse(ctx, entity, objectId);
+          : ofRope
+            ? ropeToPull(ctx, entity, objectId)
+            : pointToUse(ctx, entity, objectId);
     if (use === null) return reject(QUESTS_ERRORS.not_needed);
     if (typeof use === 'string') return reject(use);
     const { point, useMs } = use;
 
+    if (ofRope) beginPull(ctx, entity, parsed.data.seq ?? 0);
     // A walk to a drop or a person ends silently, like behind any other own intent.
     for (const walk of [LootApproach, LootDeferred, NpcApproach]) world.remove(entity, walk);
     stopAutoAttack(ctx, entity, 'command');

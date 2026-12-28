@@ -361,6 +361,10 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
       maps,
       balance: balance?.value,
       invalidIds,
+      thingIds: new Set([
+        ...(quests.content?.objects ?? []).map(({ id }) => id),
+        ...[...loaded.zones.values()].flatMap(({ value }) => (value.lamps ?? []).map((l) => l.id)),
+      ]),
     }),
     ...checkPortals({
       zones: loaded.zones,

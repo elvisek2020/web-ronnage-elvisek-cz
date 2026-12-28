@@ -10,7 +10,7 @@ import { Target } from '../combat';
 import { isBot, Player } from '../presence';
 import { InZone, Position } from '../spatial';
 import { isSameBand, mobTemplateOf } from '../spawn';
-import { Faction, Health, isAlive, isFoughtOver, isInCombat } from '../vitals';
+import { Faction, Health, isAlive, isFoughtOver, isInCombat, mayHelp } from '../vitals';
 import { distanceXZ } from './math';
 
 /** A living enemy of the caster in its zone; R2.4: never a private one of somebody else. */
@@ -130,7 +130,8 @@ export function friendsInArea(
         world.get(entity, InZone)?.zoneId === zoneId &&
         isAlive(world, entity) &&
         isFriend(entity) &&
-        mayMeet(world, caster, entity),
+        mayMeet(world, caster, entity) &&
+        mayHelp(world, caster, entity),
     )
     .sort(
       (a, b) =>
@@ -164,7 +165,8 @@ export function weakestFriend(ctx: SimContext, caster: EntityId, rangeM: number)
         isAlive(world, entity) &&
         !isBot(world, entity) &&
         isInCombat(ctx, entity) &&
-        mayMeet(world, caster, entity),
+        mayMeet(world, caster, entity) &&
+        mayHelp(world, caster, entity),
     )
     .sort((a, b) => share(a) - share(b) || Number(b === caster) - Number(a === caster) || a - b);
   return weakest;

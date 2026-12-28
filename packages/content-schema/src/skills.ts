@@ -493,7 +493,10 @@ export const SkillSchema = z
         issue(['effects', i, 'jump'], 'a jump begins at the target: target enemy, no ground');
       }
       if (effect.kind === 'damage' && effect.hp_share !== undefined) {
-        if (!ground) issue(['effects', i, 'hp_share'], 'only a mark on the ground takes a share');
+        // HN, PV1: or an instant blow nobody casts (a wave, a thing that falls), which only an encounter has (content-build).
+        if (!ground && skill.cast_time_s > 0) {
+          issue(['effects', i, 'hp_share'], 'only a mark on the ground takes a share');
+        }
         if (effect.power > 0 || effect.scaling > 0) {
           issue(['effects', i, 'hp_share'], 'replaces power and scaling: both must be 0');
         }

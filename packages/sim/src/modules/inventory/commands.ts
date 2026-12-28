@@ -35,6 +35,7 @@ import {
   maxStackOf,
 } from './rules';
 import { inventoryStateOf } from './state';
+import { useRefusal } from './use-gate';
 import {
   COMMIT_FAILURES,
   INVENTORY_COMMANDS,
@@ -292,6 +293,8 @@ export const useCommand: CommandHandler<UsePayload> = {
       const mana = world.get(entity, Mana);
       if (!mana || mana.mp >= mana.maxMp) return fail(INVENTORY_ERRORS.not_needed);
     }
+    const refusal = useRefusal(ctx, entity);
+    if (refusal !== null) return fail(refusal);
     const result = request(ctx, entity, {
       reason: 'use',
       ops: [{ op: 'remove', instanceId: item.instanceId, qty: 1 }],

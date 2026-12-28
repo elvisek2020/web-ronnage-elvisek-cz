@@ -1,11 +1,12 @@
 /**
  * M4.14, M6.5: nothing of a character leaves its canvas in the lobby and the character window. Measured on the shipped models,
- * not on numbers written down once: every weapon, staff, shield and focus with both bodies, over the idle clip and the sway.
+ * not on numbers written down once: every weapon, staff, shield and focus with both bodies, over the idle clip.
  */
 import { Mesh, PerspectiveCamera, SkinnedMesh, Vector3 } from 'three';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { installFakeDocument } from '../ui/admin/test-dom';
-import { placePreviewCamera, PREVIEW_FOV_DEG, PREVIEW_POSES } from './character-preview';
+import { placeWindowCamera, PREVIEW_FOV_DEG, PREVIEW_POSES } from './character-preview';
+import { StageCamera } from './preview-stage/stage-camera';
 import { equippedGearOf, resolveLook } from './figures/appearance-render';
 import { CharacterFigure } from './figures/character-figure';
 import { dressCacheOf } from './figures/wardrobe/dress-cache';
@@ -37,7 +38,13 @@ describe.skipIf(!hasContent)('the figure inside its canvas', () => {
   });
 
   /** The outermost points of the figure (m, feet at 0, facing +Z), 24 directions around it in slices of 10 cm. */
-  async function reachOf(classId: string, body: string, weapon: string, offhand: string) {
+  async function reachOf(
+    classId: string,
+    body: string,
+    weapon: string,
+    offhand: string,
+    slim: boolean,
+  ) {
     installFakeDocument();
     setWorldCover('build');
     const family =
@@ -59,6 +66,7 @@ describe.skipIf(!hasContent)('the figure inside its canvas', () => {
       catalog: render,
       models: true,
       showWeapon: true,
+      slim,
     });
     await vi.waitFor(() => expect(figure.modelShown).toBe(true));
     const outer = new Map<string, Vector3>();
@@ -107,7 +115,10 @@ describe.skipIf(!hasContent)('the figure inside its canvas', () => {
   });
 
   it.each(cases)('$weapon with $offhand ($body)', async ({ classId, body, weapon, offhand }) => {
-    const { points, pose } = await reachOf(classId, body, weapon, offhand);
+    const reaches = {
+      window: await reachOf(classId, body, weapon, offhand, true),
+      lobby: await reachOf(classId, body, weapon, offhand, false),
+    };
     // The canvas of the window at place 48, 36 and 32, and the lobby stage at 1024 and 1280 px.
     for (const [place, width, height] of [
       ['window', 187, 355],
@@ -116,21 +127,22 @@ describe.skipIf(!hasContent)('the figure inside its canvas', () => {
       ['lobby', 420, 560],
       ['lobby', 640, 560],
     ] as const) {
+      const { points, pose } = reaches[place];
       const camera = new PerspectiveCamera(PREVIEW_FOV_DEG, 1, 0.1, 50);
-      placePreviewCamera(camera, width, height, place, pose.middleX);
+      if (place === 'window') placeWindowCamera(camera, width, height, pose.middleX);
+      else {
+        const stage = new StageCamera(camera);
+        stage.resize(width, height, { x: 0, y: 0, width, height });
+        stage.step(null);
+      }
       camera.updateMatrixWorld();
       const edge = { left: Infinity, right: -Infinity, bottom: Infinity, top: -Infinity };
-      for (let i = -4; i <= 4; i += 1) {
-        for (const point of points) {
-          const at = point
-            .clone()
-            .applyAxisAngle(UP, pose.yaw + (pose.sway * i) / 4)
-            .project(camera);
-          edge.left = Math.min(edge.left, at.x);
-          edge.right = Math.max(edge.right, at.x);
-          edge.bottom = Math.min(edge.bottom, at.y);
-          edge.top = Math.max(edge.top, at.y);
-        }
+      for (const point of points) {
+        const at = point.clone().applyAxisAngle(UP, pose.yaw).project(camera);
+        edge.left = Math.min(edge.left, at.x);
+        edge.right = Math.max(edge.right, at.x);
+        edge.bottom = Math.min(edge.bottom, at.y);
+        edge.top = Math.max(edge.top, at.y);
       }
       const said = `${place} ${width} × ${height}: ${JSON.stringify(edge)}`;
       expect(edge.left, said).toBeGreaterThan(-1);

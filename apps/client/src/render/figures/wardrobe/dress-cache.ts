@@ -23,6 +23,8 @@ export interface DressedShape {
   /** The first one holds the head and most of the clothes. */
   readonly layers: readonly DressLayer[];
   readonly heads: Texture | null;
+  /** Normal maps of the heads, in the same places. */
+  readonly relief?: Texture | null;
 }
 
 interface Entry {

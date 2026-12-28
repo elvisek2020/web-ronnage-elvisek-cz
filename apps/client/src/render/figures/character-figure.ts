@@ -69,7 +69,9 @@ import {
   type OutfitTintUniforms,
 } from './outfit-tint';
 import { patchShadeFill } from './shade-fill';
-import { ReadyPoseApplier } from './ready-pose';
+import { Life, STILL } from './life';
+import { Presence } from './presence';
+import { slimmer, STANCES } from './stances';
 import {
   type GroundSlope,
   type SitRules,
@@ -282,6 +284,7 @@ export async function loadCharacterAssets(
     worn: clothes.pieces,
     gear: gear.filter((entry) => entry !== null),
     animations: sets,
+    ...(look.headless ? { headless: true } : {}),
   };
 }
 
@@ -314,7 +317,9 @@ function peekCharacterAssets(
     if (!model) return null;
     animations.set(id, model);
   }
-  return { body, parts: worn?.parts ?? parts, worn: worn?.pieces ?? [], gear, animations };
+  const headless = look.headless ? { headless: true as const } : {};
+  const clothes = { parts: worn?.parts ?? parts, worn: worn?.pieces ?? [] };
+  return { body, ...clothes, gear, animations, ...headless };
 }
 
 /** M6.5: whoever wears pieces is one mesh; the first one in those clothes joins it, which takes a while. */
@@ -342,8 +347,10 @@ export interface CharacterFigureOptions {
   readonly shadows?: boolean;
   /** Called when the GLB model was swapped in (or out), M4.15: also when the fallback appears. */
   readonly onModelChange?: () => void;
-  /** M6.5: a class that strikes holds its weapon up for the viewer (`rules.ready_pose`; lobby, character window). */
+  /** Somebody shown to the player (lobby, character window): stands in a stance of its own and looks at the viewer (`presence.ts`). */
   readonly showWeapon?: boolean;
+  /** The picture is narrow: a long weapon is held closer (`stances.ts`). */
+  readonly slim?: boolean;
   /** R2.2: whoever falls fades away like a creature (`defeat: fall`); a player lies there until it gets up. */
   readonly corpseFades?: boolean;
   /** R2.4: a fire glows in this one (`ember-body.ts`); the caller moves its numbers. */
@@ -375,6 +382,8 @@ export class CharacterFigure {
   private animator: Animator | null = null;
   private look: CharacterLook;
   private modelKey: string;
+  /** Of the model that is drawn. */
+  private shownKey: string | null = null;
   private models: boolean;
   private loading = 0;
   private dead = false;
@@ -395,7 +404,12 @@ export class CharacterFigure {
   private sitRules: SitRules;
   private sitName: SitPoseName | undefined;
   private sitPose: SitPoseApplier | null = null;
-  private readyPose: ReadyPoseApplier | null = null;
+  /** Lobby and window „Postava“ (`showWeapon`): a stance of its own that looks at the viewer. */
+  private presence: Presence | null = null;
+  private readonly life = new Life();
+  private viewer = { yaw: 0, calm: false, near: 0 };
+  /** Class and body somebody was already greeted by. */
+  private greeted = '';
   /**
    * M6.5: the model that was just replaced and the updates it has left. Its materials go only after the new ones were
    * drawn: a material nobody uses takes its shader along, and the only person around would compile it again.
@@ -432,6 +446,13 @@ export class CharacterFigure {
   /** M4.15: true when a body is drawn (false while the model of a new figure loads). */
   get bodyShown(): boolean {
     return !this.waiting;
+  }
+
+  /** True when what is drawn is the look it was given last: no model of it is on its way. */
+  get settled(): boolean {
+    return (
+      !this.waiting && (!this.models || this.look.body === null || this.shownKey === this.modelKey)
+    );
   }
 
   /** Height of the head top (m): nameplate, picking, preview framing (M4.8: lower when seated). */
@@ -562,7 +583,7 @@ export class CharacterFigure {
       const full = frame.full || wasSeated || this.sitWeight > 0;
       this.animator.update(dtS, nowMs, speed, this.dead, full);
       this.applySeat(nowMs, frame.slope);
-      this.readyPose?.apply();
+      this.attend(dtS);
       this.model.steady();
       this.modelFx.apply(nowMs);
       return;
@@ -661,6 +682,7 @@ export class CharacterFigure {
     model.setTints(this.look.tints);
     if (this.options.ember) patchEmberBody(model.materials, this.options.ember);
     this.model = model;
+    this.shownKey = lookModelKey(this.look);
     this.animator = new Animator(model.object, model.clips, animRulesOf(this.rules), {
       deadElapsedS: this.deadElapsedS(),
     });
@@ -671,7 +693,10 @@ export class CharacterFigure {
     if (this.vanishing) this.modelFx.vanish(...this.vanishing);
     const { sitting } = this.rules;
     this.sitPose = sitting ? new SitPoseApplier(model.object, sitting) : null;
-    this.readyPose = this.readyPoseOf(model.object);
+    this.presence = this.presenceOf(model.object);
+    const who = `${this.look.classId}|${this.look.appearance.body ?? ''}`;
+    if (who !== this.greeted && !this.viewer.calm) this.presence?.arrive();
+    this.greeted = who;
     this.modelFx.setDead(this.dead, 0, this.proceduralFx.deadSinceMs);
     this.root.add(model.object);
     this.setWaiting(false);
@@ -680,17 +705,29 @@ export class CharacterFigure {
     // First pose right away (no T-pose frame), seated when the figure already sits.
     this.animator.update(0, 0, 0, this.dead, true);
     this.applySeat(this.lastNowMs ?? 0);
-    this.readyPose?.apply();
+    this.attend(0);
     model.steady();
     this.options.onModelChange?.();
   }
 
-  private readyPoseOf(object: Object3D): ReadyPoseApplier | null {
-    const { appearance, attackClip, gear } = this.look;
-    const pose = this.rules.ready_pose?.[appearance.body ?? ''];
-    const strikes =
-      attackClip === 'attack_melee' && gear.some(({ mount }) => mount.socket === 'hand_r');
-    return this.options.showWeapon && pose && strikes ? new ReadyPoseApplier(object, pose) : null;
+  /**
+   * Where the viewer stands from the chest of the figure (rad, positive to its left); `calm` = nothing moves by itself, `near`
+   * (0–1) = how close to the face: what the hands hold sinks out of the picture.
+   */
+  setViewer(yaw: number, calm: boolean, near = 0): void {
+    this.viewer = { yaw, calm, near };
+  }
+
+  private attend(dtS: number): void {
+    if (this.dead || this.sitWeight > 0) return;
+    const { yaw, calm, near } = this.viewer;
+    this.presence?.apply(dtS, yaw, calm ? STILL : this.life.step(dtS), near);
+  }
+
+  private presenceOf(object: Object3D): Presence | null {
+    const stance = STANCES[this.look.attackClip][this.look.appearance.body ?? ''];
+    if (!this.options.showWeapon || !stance) return null;
+    return new Presence(object, this.options.slim ? slimmer(stance) : stance);
   }
 
   /** Seconds since death for a model swapped in now (null alive, Infinity when unknown). */
@@ -727,7 +764,7 @@ export class CharacterFigure {
     this.animator = null;
     this.modelFx = null;
     this.sitPose = null;
-    this.readyPose = null;
+    this.presence = null;
     this.setWaiting(false);
     if (!replaced) this.options.onModelChange?.();
   }
@@ -741,5 +778,6 @@ export function proceduralColorsOf(look: CharacterLook): ProceduralColors {
     skin: look.tints.skin,
     hair: look.hasHair ? look.tints.hair : null,
     ...(look.worn ? { armour: look.worn.low } : {}),
+    ...(look.headless ? { headless: true } : {}),
   };
 }

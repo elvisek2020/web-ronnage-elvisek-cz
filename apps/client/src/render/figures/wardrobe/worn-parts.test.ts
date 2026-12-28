@@ -40,11 +40,10 @@ function topOf(piece: Piece, body: LoadedModel): number {
 describe('partsBeside', () => {
   const look = { hair: ['asset.hair_long'], beard: ['asset.beard_full'] };
   const parts = ['asset.hair_long', 'asset.beard_full', 'asset.earring'];
-  const ids = (hair: Piece['hair'], beard = true) =>
-    partsBeside(look, parts, { hair, beard }).map(({ id }) => id);
+  const ids = (hair: Piece['hair'], beard = true) => partsBeside(look, parts, { hair, beard });
 
   it('keeps, cuts or takes away the hair and the beard, nothing else', () => {
-    expect(partsBeside(look, parts, null).map(({ id }) => id)).toEqual(parts);
+    expect(partsBeside(look, parts, null)).toEqual(parts);
     expect(ids('whole')).toEqual(parts);
     expect(ids('hood')).toEqual(['asset.hair_long_hood', 'asset.beard_full', 'asset.earring']);
     expect(ids('cap', false)).toEqual(['asset.hair_long_cap', 'asset.earring']);
@@ -53,7 +52,7 @@ describe('partsBeside', () => {
 
   it('names the haircut that lends its material to a cut', () => {
     expect(partsBeside(look, ['asset.hair_long'], { hair: 'cap', beard: true })).toEqual([
-      { id: 'asset.hair_long_cap', paint: 'asset.hair_long' },
+      'asset.hair_long_cap',
     ]);
   });
 });
@@ -131,7 +130,7 @@ describe.skipIf(!hasContent)('the shipped sets', () => {
       for (const style of styles) {
         const look = lookOf(WARDEN, {}, { body, hair: style });
         for (const rule of ['hood', 'cap'] as const) {
-          for (const { id } of partsBeside(look.worn!, look.parts, { hair: rule, beard: false })) {
+          for (const id of partsBeside(look.worn!, look.parts, { hair: rule, beard: false })) {
             expect(render.assets[id]?.group, id).toBe('wear');
           }
         }

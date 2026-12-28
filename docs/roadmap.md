@@ -608,6 +608,7 @@ nové se vloží v tomto pořadí.
 | D1 | družina: dva nebo tři spolu bez vůdce, „Srovnat krok“, „Sejít se“ a pokřiky | postavy na úrovni 20, 14 a 4 hrají spolu tentýž souboj (E2E `party`) | hotovo, vydáno ve verzi 20261228.1800, [spec](milestones/D1.md); další: zvednout kamaráda a psaní v družině (D3), společný souboj (D4) |
 | D2 | Toník, společník pro toho, kdo hraje sám: nebije, mluví, varuje, hodí kamínek, přinese kořist | nejvýš + 15 % k hodině lovu (`companion-gate.test.ts`) | hotovo (E2E `companion`), vydáno ve verzi 20261228.1800, [spec](milestones/D2.md) |
 | H1 | hrad Strážov nad Pobořenou branou: celý se projde, nikdo v něm neútočí, čtyři úkoly | kamarád na úrovni 1 dojde pěšky na věž | hotovo, vydáno ve verzi 20261228.2100, [spec](milestones/H1.md) |
+| HN, PV1 | zkoušky „Nikdo“ (hrad Strážov) a „Naslouchač“ (Podvěží), jen pro správu | pět soubojů majitele s každým na iPadu | hotovo, vydáno ve verzi 20261228.2300, spí, čeká na hru majitele ([jak si to zkusí](milestones/HN-PV1.md#13-jak-si-to-majitel-zkusí)), [spec](milestones/HN-PV1.md) |
 | M8 | party, přátelé, enchant (F2) | testy šancí se seedem | plán |
 | M8.1 | světový boss, podíl na boji, sezónní akce | scénář `boss` v `sim:run`, kořist podle podílu | plán |
 | M9 | trade, craft, klany (F3), žebříčky, kosmetika | trade bez duplikace (test souběhu) | plán |

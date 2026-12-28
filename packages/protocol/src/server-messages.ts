@@ -147,6 +147,9 @@ export type CombatRejectReason = keyof typeof COMBAT_REJECT_REASONS;
  */
 export const NOT_RISEN_I18N_KEY = 'error.target_not_risen';
 
+/** HN, PV1: a heal, a shield or a buff for somebody whose own fight counts the draughts: `skill_rejected invalid_target`. */
+export const FIGHTS_ALONE_I18N_KEY = 'error.target_fights_alone';
+
 /** A `target`, `attack` or `respawn` of this client was refused. Sent to the owner only. */
 export interface CombatRejectedMessage {
   action: 'target' | 'attack' | 'respawn';

@@ -1135,8 +1135,8 @@ files:
     sources:
       - Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
       - Universal Base Characters[Standard]/Base Characters/Textures/T_Superhero_Male_Ligh.png
-    sha256: 7ac123fb96c7a6d13f3313d715b93bed797d44654811937146a5bc340ad723f6
-    bytes: 141468
+    sha256: 563e302c76a2497da3befa2ce1a28d9782f9e6937dc89bf36229c06139edacf3
+    bytes: 145764
     max_bytes: 450000
     group: lobby
     notes: head and neck of the base body (outfits supply the rest); skeleton kept; skin texture neutralised for tinting
@@ -1147,77 +1147,101 @@ files:
     sources:
       - Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
       - Universal Base Characters[Standard]/Base Characters/Textures/T_Superhero_Female_Light_BaseColor.png
-    sha256: 4df7dd832f62876bc4f9a01ab9c11c656227b8aa52f964f78cf5bb7a212fd314
-    bytes: 148440
+    sha256: 75beff364a8105d7ad77e7c554d54285694a3b7f00f49510ecc7968f6e604867
+    bytes: 145780
     max_bytes: 450000
     group: lobby
     notes: head and neck of the base body (outfits supply the rest); skeleton kept; skin texture neutralised for tinting
+  asset.hair_paint_1:
+    file: game/characters/hair_paint_1.glb
+    kind: model
+    pack: quaternius_base_characters
+    sources:
+      - Universal Base Characters[Standard]/Hairstyles/Textures/T_Hair_1_BaseColor.png
+      - Universal Base Characters[Standard]/Hairstyles/Textures/Normals Unity - Godot/T_Hair_1_Normal.png
+    sha256: 2ae46defc5fd25dac5a92f2f496f0754bb26c4d55d46f4a762693a4041dc7574
+    bytes: 48112
+    max_bytes: 70000
+    group: lobby
+    notes: colour without a hue and relief of short hair and beard, shared by the models that name it
+  asset.hair_paint_2:
+    file: game/characters/hair_paint_2.glb
+    kind: model
+    pack: quaternius_base_characters
+    sources:
+      - Universal Base Characters[Standard]/Hairstyles/Textures/T_Hair_2_BaseColor.png
+      - Universal Base Characters[Standard]/Hairstyles/Textures/Normals Unity - Godot/T_Hair_2_Normal.png
+    sha256: 8531f11be59fbf9cec1c026cfea96218d53330ca3b1847c5341abc2a44f2ff70
+    bytes: 61512
+    max_bytes: 70000
+    group: lobby
+    notes: as asset.hair_paint_1 for long hair and buns
   asset.hair_short_sturdy:
     file: game/characters/hair_short_sturdy.glb
     kind: model
     pack: quaternius_base_characters
     sources:
       - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Buzzed.gltf
-    sha256: 6c0e25ba4a632d54b9b67c8e294ee745564dc92ddf3167ff840c34c93e80e9e6
-    bytes: 43084
+    sha256: 0743b86142e289c48b3d875c083b1fa1ea0560f359dbc2462b894ff516e56b05
+    bytes: 38620
     max_bytes: 200000
     group: lobby
-    notes: hair texture desaturated for tinting
+    notes: pictures of asset.hair_paint_*
   asset.hair_short_slender:
     file: game/characters/hair_short_slender.glb
     kind: model
     pack: quaternius_base_characters
     sources:
       - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_BuzzedFemale.gltf
-    sha256: ad23d92fa2de70239d654dfe2e33492911f6903dc3915a028ca55039296c9d69
-    bytes: 43608
+    sha256: 842e6a3e8b5846826f854f7e4204a644c963c44f2e6b51982508186f8a3f7d5b
+    bytes: 39148
     max_bytes: 200000
     group: lobby
-    notes: hair texture desaturated for tinting
+    notes: pictures of asset.hair_paint_*
   asset.hair_parted:
     file: game/characters/hair_parted.glb
     kind: model
     pack: quaternius_base_characters
     sources:
       - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_SimpleParted.gltf
-    sha256: 46058ca71a114e72a8834ec953576f89cea77b12ebc64082c2e06a189b922374
-    bytes: 54064
+    sha256: 0dc3b33f6d23774382f1221174a51a32384d66ece2c3dbc0ab222590b0a7db1f
+    bytes: 50764
     max_bytes: 200000
     group: lobby
-    notes: hair texture desaturated for tinting
+    notes: pictures of asset.hair_paint_*
   asset.hair_long:
     file: game/characters/hair_long.glb
     kind: model
     pack: quaternius_base_characters
     sources:
       - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Long.gltf
-    sha256: de39b55222b03d57fbabd8f22a88f5efed07d77cf23d4056dbf030eef5aaeb7d
-    bytes: 112864
+    sha256: 6a42a650bf67a85972fbd319faf3aaf8933f294c18d69a5260e09ee04bc91ef1
+    bytes: 105108
     max_bytes: 200000
     group: lobby
-    notes: hair texture desaturated for tinting, simplified
+    notes: pictures of asset.hair_paint_*, simplified
   asset.hair_buns:
     file: game/characters/hair_buns.glb
     kind: model
     pack: quaternius_base_characters
     sources:
       - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Buns.gltf
-    sha256: 5f41b6f5d3c6f8eea7a4a37dfc76f36988011ec3474ce09f4303c94f24f69c92
-    bytes: 121888
+    sha256: 6431adb8e065d3f64bcd419458e954fc7aa1ada80fefd42acf8c28da0d3bd96f
+    bytes: 114132
     max_bytes: 200000
     group: lobby
-    notes: hair texture desaturated for tinting, simplified
+    notes: pictures of asset.hair_paint_*, simplified
   asset.beard_full:
     file: game/characters/beard_full.glb
     kind: model
     pack: quaternius_base_characters
     sources:
       - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Beard.gltf
-    sha256: 30f231e05a35a3348feee72505654dd5224a508f486b11d39fbcdea2bafbb018
-    bytes: 47944
+    sha256: e1825e7fb5d855314a48f7ddd9850f5534aa0a10e8cfca4094ed029f17d6655b
+    bytes: 44000
     max_bytes: 200000
     group: lobby
-    notes: hair texture desaturated for tinting
+    notes: pictures of asset.hair_paint_*
   asset.outfit_ranger_sturdy:
     file: game/characters/outfit_ranger_sturdy.glb
     kind: model
@@ -2803,8 +2827,8 @@ files:
     sources:
       - Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
       - Universal Base Characters[Standard]/Base Characters/Textures/T_Superhero_Male_Ligh.png
-    sha256: 19abc3297a4e230ac3f14b4d8a3c523efeedb24d395df8ab74daf1a02159d7af
-    bytes: 68828
+    sha256: 5371a9279ed758535ecc7991c6d50b99f445fbb8bf49ea8c615ce16aa2b409bc
+    bytes: 68304
     max_bytes: 90000
     group: region
     notes: head and neck as asset.body_sturdy, a third of the triangles, textures 256 and 64 px
@@ -2815,8 +2839,8 @@ files:
     sources:
       - Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
       - Universal Base Characters[Standard]/Base Characters/Textures/T_Superhero_Female_Light_BaseColor.png
-    sha256: 1c32f1a8da558bd8dbb084f6d47d1e9dbde0f1ed9084b366e1b4a047b07a413f
-    bytes: 69412
+    sha256: 16b18d183fd7307def586dbedaf886d1373cebcb2d63658e41f20b0cb5b5d0df
+    bytes: 68920
     max_bytes: 90000
     group: region
     notes: head and neck as asset.body_slender, a third of the triangles, textures 256 and 64 px
@@ -7816,8 +7840,8 @@ files:
       - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Peasant_Feet.gltf
       - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Peasant_Legs.gltf
       - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
-    sha256: 86bc009ce6ab8ff0d1dc2b07d82bc3ba4c5060e3b0273a9e082129612e174c5d
-    bytes: 202320
+    sha256: 4f2b58a0e4de3667f32b7032287093d1bb8fccce20637f5cccc243c3a45f02fa
+    bytes: 228236
     max_bytes: 350000
     group: wear
     pieces:
@@ -8261,8 +8285,8 @@ files:
       - icons-2026-12-22/raw/weapons.png
       - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/T_Peasant_BaseColor.png
       - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/T_Ranger_BaseColor.png
-    sha256: ff658aa0869049d4f59c1553dab7cc9a5508acd5489d5d0dfe98e2b917863a1d
-    bytes: 529120
+    sha256: 6738e4feaeef47f5a6f5e809b9ab99084abd10714180a9cd452bf8ee8feefa2f
+    bytes: 529276
     max_bytes: 600000
     group: wear
     notes: cloth and leather of the parts taken from quaternius_outfits_fantasy (CC0) in own colours, the rest own work
@@ -8277,8 +8301,8 @@ files:
       - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
       - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
       - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
-    sha256: 71e3807de95db85973c95fbe2c816c14351ebf2e2f8fdc3aeadef471b5a105ac
-    bytes: 224444
+    sha256: e63647101296e821119a12a97780fbee3ad995589a26f70f8bb09fba6ffc414e
+    bytes: 244536
     max_bytes: 350000
     group: wear
     pieces:
@@ -8613,8 +8637,8 @@ files:
     pack: ronnage_wardrobe
     sources:
       - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/T_Ranger_BaseColor.png
-    sha256: ec97c2c6074aa5091b278922fd38fa1e15598a1b6024fedb6ef709e1eb4d9fcb
-    bytes: 326624
+    sha256: cd79de772832dbf3c073bb6c3e77c66a748784935db5a25a437dcaefa104dc89
+    bytes: 328746
     max_bytes: 600000
     group: wear
     notes: cloth and leather of the parts taken from quaternius_outfits_fantasy (CC0) in own colours, the rest own work
@@ -8624,8 +8648,8 @@ files:
     pack: quaternius_base_characters
     sources:
       - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Long.gltf
-    sha256: f7286d35489031c75dcde0047fee0c2146810b6cd3a944ad226265e8b9e33e2e
-    bytes: 37760
+    sha256: 1aa901e1f3be0cd040ceaaa2015e047fab9b697e0ac9799c98febafb24a7cd0c
+    bytes: 37776
     max_bytes: 130000
     group: wear
     notes: haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
@@ -8635,8 +8659,8 @@ files:
     pack: quaternius_base_characters
     sources:
       - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Buns.gltf
-    sha256: 07938a20c06ec1ca10c7b937105dc6cdfaf1cb9919baf7444a6d7f291f2e6b15
-    bytes: 38824
+    sha256: 1ac1da84c1f7d6eeb5070c5496a7570052fe4c48a725ce4554df7085efbdc4a2
+    bytes: 38840
     max_bytes: 130000
     group: wear
     notes: haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
@@ -8646,8 +8670,8 @@ files:
     pack: quaternius_base_characters
     sources:
       - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_SimpleParted.gltf
-    sha256: 873568eb1e56f7a8452a9711678af92619840624c8febb6486c4cc39a1b35020
-    bytes: 30504
+    sha256: 14a024ac17e9d14b6d945a9f139e18a7cbc61449c7e45d3f192b8ac2d47ea341
+    bytes: 31932
     max_bytes: 130000
     group: wear
     notes: haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
@@ -8657,8 +8681,8 @@ files:
     pack: quaternius_base_characters
     sources:
       - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Buzzed.gltf
-    sha256: 4286ff8f1efea1b57d168553bd9744b626683c36e58cb5e6893f894e8d1cf47a
-    bytes: 26708
+    sha256: 86e729c0b6ec8ba15d3d454a5204d27f34b79c2769eb31d59ebe223bdf022ff7
+    bytes: 27792
     max_bytes: 130000
     group: wear
     notes: haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
@@ -8668,8 +8692,8 @@ files:
     pack: quaternius_base_characters
     sources:
       - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_BuzzedFemale.gltf
-    sha256: a65d876c52e8c45c374a97f4b3e7b3f48512a7f85114bd35aded91cc21b91eb3
-    bytes: 27124
+    sha256: c0c48188ddf006c9682a2de5a31c9cb98b12aba5f1cf2606d26c71b0205aadbf
+    bytes: 28064
     max_bytes: 130000
     group: wear
     notes: haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
@@ -8679,8 +8703,8 @@ files:
     pack: quaternius_base_characters
     sources:
       - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Long.gltf
-    sha256: 3b258becfcc3ee5f6ced31c46dcafe8589969c25c87fdbf94bfe647629894866
-    bytes: 105092
+    sha256: 4dd48b9cf63ea8cd64479ec1c1f32ac8116ae8a7a46a49ae28db0c21e00cdc76
+    bytes: 105108
     max_bytes: 130000
     group: wear
     notes: haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
@@ -8690,8 +8714,8 @@ files:
     pack: quaternius_base_characters
     sources:
       - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Buns.gltf
-    sha256: e23c21b195470d2c07d81adcb79e48e9d6c8d773619383fddf9dabb540ed7c86
-    bytes: 114116
+    sha256: ad8e706bfd6fe1cc6d994c9e6301ada02304d0c73c2c6fc1691c8ff5c2e42c90
+    bytes: 114132
     max_bytes: 130000
     group: wear
     notes: haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
@@ -8701,8 +8725,8 @@ files:
     pack: quaternius_base_characters
     sources:
       - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_SimpleParted.gltf
-    sha256: dd198a3ef6e5b0e051edd09fb5553673cd8877cdc893f93a25a5e6fd0210e8c7
-    bytes: 47612
+    sha256: 3958bd04cf252975472cc76b0c50d61277bc83bc208d6528899bc90310778c5a
+    bytes: 50764
     max_bytes: 130000
     group: wear
     notes: haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
@@ -8712,8 +8736,8 @@ files:
     pack: quaternius_base_characters
     sources:
       - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Buzzed.gltf
-    sha256: c1585c9f6bb5d23a83e863428a1d34bd567d674bf99c1c3f148ecd99c738a38d
-    bytes: 36632
+    sha256: 077a53a34eea3e6cdebd78911616c9d2787c460fcdb73e18d9f954daf45077c5
+    bytes: 38620
     max_bytes: 130000
     group: wear
     notes: haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
@@ -8723,8 +8747,8 @@ files:
     pack: quaternius_base_characters
     sources:
       - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_BuzzedFemale.gltf
-    sha256: 45ba96ae61736da926894cf6b87537d735eff65ada93539357ddcd76e6f985e4
-    bytes: 37160
+    sha256: 278e5ba4d380b9a7c5707e215f7ede2d46497df351989da2bb4604acc004a7ba
+    bytes: 39148
     max_bytes: 130000
     group: wear
     notes: haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from

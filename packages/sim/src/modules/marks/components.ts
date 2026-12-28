@@ -33,6 +33,8 @@ export interface GroundMark {
   hardens?: GroundHardens & { x: number; z: number };
   /** V1: a flood: how it glows once it has struck. */
   glow?: FloodGlow;
+  /** HN: nobody casts it (`strikeFrom` of `skills`): it lands by itself at `landsMs`. */
+  loose?: true;
   /** Players who could not act at some moment while it was filling: it does not hit them. */
   spared: readonly EntityId[];
 }

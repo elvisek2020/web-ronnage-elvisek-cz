@@ -3,6 +3,7 @@ import type { CharacterSummary, MetaResponse } from '@ronnage/protocol';
 import type { MessageParams, Translate } from '../../i18n/translator';
 import { createCharacterPreview, type CharacterPreview } from '../../render/character-preview';
 import { qualityProfile, type SettingsStore } from '../../settings';
+import { SAVING_FPS } from '../../settings/quality';
 import { el, errorBox, showError, type Screen } from '../dom';
 import type { FormError } from '../forms';
 import { icon } from '../icons';
@@ -20,6 +21,11 @@ import {
   type LobbySelectionHint,
   type LobbyView,
 } from '../lobby-model';
+import { lightOf } from '../../render/preview-stage/motes';
+import { shotForChange, type PreviewShot } from '../../render/preview-stage/shots';
+import { savesData, whenIdle } from '../../render/assets/preload';
+import { defaultSelection } from '../appearance-model';
+import { onTheRoad } from '../lobby/promise';
 import type { OverlayHandle, OverlayHost } from '../overlay';
 import { openDeleteCharacterDialog } from './delete-character-dialog';
 
@@ -80,8 +86,15 @@ export interface CharactersScreenOptions {
  */
 const selectionHint: LobbySelectionHint = { id: null, createdName: null };
 
+/** Pixels of the screen per CSS pixel on the stage, at most. */
+const STAGE_PIXEL_RATIO_CAP = 2;
+/** So much of the free page above the stage belongs to the picture of the figure (px): a staff is taller than its owner. */
+const ABOVE_STAGE_PX = 72;
+
 /** M4.14: the line "drag to turn" leaves the platform after this long, or after the first drag. */
 const ROTATE_HINT_MS = 6000;
+/** The painting has its place by then (the first pictures of the opened screen). */
+const SETTLED_MS = 250;
 
 /**
  * Lobby (M4.4 §3.4, M4.14 docs/milestones/M4.14.md §5): two visibly different screens around one live
@@ -114,13 +127,47 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
   // --- stage: the figure ---------------------------------------------------------------------
   const previewBox = el('div', { className: 'lobby__preview' });
   const rotateHint = el('p', { className: 'lobby__hint', text: t('ui.appearance.rotate_hint') });
-  const stage = el('div', { className: 'lobby__stage' }, previewBox, rotateHint);
+  /** The way to the face and back by hand. */
+  const shotButton = el('button', {
+    className: 'lobby__shot',
+    attrs: { type: 'button', 'data-testid': 'lobby-shot' },
+  });
+  /** What the figure wears ahead of its time, in words; spoken when it changes. */
+  const ahead = el('p', { className: 'lobby__ahead', attrs: { role: 'status' } });
+  const stage = el('div', { className: 'lobby__stage' }, previewBox, rotateHint, ahead, shotButton);
   const quality = options.settings && qualityProfile(options.settings.get().graphics.quality);
+  const savesBattery = options.settings?.get().graphics.saveBattery === true;
   const preview: CharacterPreview | null = createCharacterPreview({
     container: previewBox,
     label: t('ui.lobby.preview_new'),
     framing: 'lobby',
-    ...(quality ? { pixelRatioCap: quality.pixelRatioCap, models: quality.models } : {}),
+    // lobby.css lets the canvas fill the page; the figure stands in the stage between the panels.
+    stageBox: () => {
+      const [page, place] = [previewBox.getBoundingClientRect(), stage.getBoundingClientRect()];
+      // The canvas is measured in the pixels inside of the zoomed HUD.
+      const local = page.width > 0 ? previewBox.clientWidth / page.width : 1;
+      const free = page.height > place.height + 1;
+      const above = free ? Math.min(ABOVE_STAGE_PX, (place.top - page.top) * local) : 0;
+      return {
+        x: (place.left - page.left) * local,
+        y: (place.top - page.top) * local - above,
+        width: place.width * local,
+        height: place.height * local + above,
+      };
+    },
+    onStanding: () => {
+      if (steppingOn !== null) flareRunes(steppingOn);
+      steppingOn = null;
+      if (currentView() !== 'list') prepareOthers();
+    },
+    // One figure on an empty stage: it gets every pixel of the screen, unlike the world (`pixelRatioCap` of the quality).
+    ...(quality
+      ? {
+          pixelRatioCap: quality.models && !savesBattery ? STAGE_PIXEL_RATIO_CAP : 1,
+          models: quality.models,
+          ...(savesBattery ? { maxFps: SAVING_FPS } : {}),
+        }
+      : {}),
   });
   if (!preview) {
     rotateHint.hidden = true;
@@ -130,12 +177,80 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
     );
   }
 
+  const hasModels = preview !== null && quality?.models !== false;
+  shotButton.hidden = !hasModels;
+  shotButton.addEventListener('click', () => lookAt(shot === 'face' ? 'whole' : 'face'));
+
   // The hint shows once per visit: it covers the runes of the platform.
   const hideRotateHint = () => rotateHint.classList.add('lobby__hint--gone');
   const rotateHintTimer = window.setTimeout(hideRotateHint, ROTATE_HINT_MS);
   previewBox.addEventListener('pointerdown', () => {
     window.addEventListener('pointerup', hideRotateHint, { once: true });
   });
+
+  /** What the camera shows; lobby.css moves the painting with it. */
+  let shot: PreviewShot = 'whole';
+  const lookAt = (next: PreviewShot, now = false): void => {
+    shot = next;
+    if (hasModels) element.dataset.shot = next;
+    preview?.look(next, now);
+    shotButton.setAttribute('aria-pressed', String(next === 'face'));
+    shotButton.title = t(next === 'face' ? 'ui.lobby.shot_whole' : 'ui.lobby.shot_face');
+    shotButton.setAttribute('aria-label', shotButton.title);
+    shotButton.replaceChildren(icon(next === 'face' ? 'person' : 'eye'));
+  };
+  /** The painted runes flare once in the colour of another class that steps on them (lobby.css, `--lobby-rune`). */
+  let classOnStage: string | null = null;
+  /** Its clothes may still be on their way: the runes answer to the step, not to the press. */
+  let steppingOn: string | null = null;
+  const flareRunes = (classId: string): void => {
+    const before = classOnStage;
+    classOnStage = classId;
+    const playable = classById.get(classId);
+    if (before === null || before === classId || !playable) return;
+    const root = document.documentElement;
+    root.style.setProperty('--lobby-rune', lightOf(playable.color).getStyle());
+    // Two names of one animation, so that it starts again.
+    root.dataset.lobbyFlare = root.dataset.lobbyFlare === 'a' ? 'b' : 'a';
+  };
+
+  /** The first person of a class, fetched before somebody asks for it: a press on the other class then changes the figure at once. */
+  const prepareClass = (classId: string): void => {
+    const look = defaultSelection(meta, classId);
+    preview?.prepare(newCharacterSubject(classId, meta.classes, look));
+  };
+  let othersPrepared = false;
+  const prepareOthers = (): void => {
+    if (othersPrepared || savesData()) return;
+    othersPrepared = true;
+    whenIdle(() => meta.classes.forEach(({ id }) => prepareClass(id)));
+  };
+
+  /** What the creation showed last: class, look and level of the clothes. */
+  let made: { classId: string; look: Readonly<Record<string, string>>; level: number } | null =
+    null;
+  const showNew = (): void => {
+    const classId = createView?.selectedClass() ?? null;
+    preview?.setLabel(t('ui.lobby.preview_new'));
+    if (classId === null) {
+      preview?.show(null);
+      return;
+    }
+    const look = createView?.appearance() ?? {};
+    const gear = createView?.road() ?? null;
+    const level = gear?.level ?? 0;
+    const same = made?.classId === classId && made.level === level;
+    const next = shotForChange(same ? (made?.look ?? null) : null, look, shot);
+    if (hasModels && next !== shot) lookAt(next);
+    // On a phone the choice may lie below the figure: whoever asks for other clothes sees them.
+    if (made !== null && made.level !== level && frame.scrollTop > 0) frame.scrollTop = 0;
+    made = { classId, look, level };
+    steppingOn = classId;
+    ahead.textContent = gear ? t('ui.lobby_road.ahead', { level }) : '';
+    if (gear) hideRotateHint();
+    const now = newCharacterSubject(classId, meta.classes, look);
+    preview?.show(gear ? onTheRoad(now, gear, options.items ?? null) : now);
+  };
 
   /** The figure of the current view: the selected character, or the look being created. */
   let headHidden = options.settings?.get().interface.hideHead === true;
@@ -144,17 +259,12 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
       const character = characters[selectView?.selected ?? -1];
       if (!character) return;
       preview?.setLabel(t('ui.lobby.preview_label', { name: character.name }));
+      steppingOn = character.classId;
       preview?.show(characterSubjectOf(character, meta.classes, options.items ?? null, headHidden));
       options.onShown?.(character);
       return;
     }
-    const classId = createView?.selectedClass() ?? null;
-    preview?.setLabel(t('ui.lobby.preview_new'));
-    preview?.show(
-      classId === null
-        ? null
-        : newCharacterSubject(classId, meta.classes, createView?.appearance()),
-    );
+    showNew();
   };
 
   // --- the two views ---------------------------------------------------------------------------
@@ -193,6 +303,17 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
           );
         },
         onLookChange: showFigure,
+        // The pawn of the preset `low` has no clothes to look forward to.
+        items: hasModels ? (options.items ?? null) : null,
+        onClassNear: prepareClass,
+        onRoadNear: (classId, look, gear) =>
+          preview?.prepare(
+            onTheRoad(
+              newCharacterSubject(classId, meta.classes, look),
+              gear,
+              options.items ?? null,
+            ),
+          ),
         onBusy: (busy) => {
           creatingBusy = busy;
           backButton.disabled = busy;
@@ -284,10 +405,23 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
     : null;
   const footer = el('footer', { className: 'lobby__footer' }, backButton, menuButton);
 
+  let settleTimer = 0;
+  /** Nothing glides behind a figure that has just appeared; a moment later the painting moves with the camera. */
+  function settle(): void {
+    window.clearTimeout(settleTimer);
+    delete element.dataset.settled;
+    settleTimer = window.setTimeout(() => (element.dataset.settled = ''), SETTLED_MS);
+  }
+
   function render(): void {
     const view = currentView();
     const which = lobbyScreenOf(view);
+    // Another view: the figure is in its new place at once, and so is the painting under its feet.
+    settle();
     element.dataset.view = which;
+    made = null;
+    ahead.textContent = '';
+    lookAt('whole', true);
     title.textContent = t(
       leaveGuest
         ? 'ui.guest.create_title'
@@ -360,10 +494,13 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('pointerup', hideRotateHint);
       window.clearTimeout(rotateHintTimer);
+      window.clearTimeout(settleTimer);
       if (statusTimer !== null) window.clearTimeout(statusTimer);
       selectView?.destroy();
       deleteDialog?.close();
       preview?.dispose();
+      document.documentElement.style.removeProperty('--lobby-rune');
+      delete document.documentElement.dataset.lobbyFlare;
     },
   };
 }

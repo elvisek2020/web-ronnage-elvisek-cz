@@ -2,14 +2,18 @@
  * Recipe processors: one pack source → one shipped file (docs/milestones/M4.3.md §4.2). Every
  * processor is deterministic for equal input bytes and recipe options.
  */
+import { basename, extname } from 'node:path';
 import {
   type Animation,
   type Accessor,
   Document,
+  type Material,
   type Mesh,
   type Node,
   type mat4,
+  type Primitive,
 } from '@gltf-transform/core';
+import { EXTTextureWebP } from '@gltf-transform/extensions';
 import {
   copyToDocument,
   dedup,
@@ -64,9 +68,12 @@ import {
   translation,
 } from './matrix';
 import type { MeshRole } from '@ronnage/content-schema';
-import type { ProcessOf, TextureRecipe } from './recipes';
+import type { FineRecipe, ProcessOf, TextureRecipe } from './recipes';
 import { dominantJoints, insetAlongNormals, keepTrianglesByJoints } from './skin-filter';
 import { addTintMask } from './tint-mask';
+import { finePicture, type FinePicture, placeUv } from './fine-picture';
+import { browSheet, lashSheet, openLids, replaceWith, trianglesOf, type FaceRecipe } from './face';
+import { layHair } from './hairline';
 import { parseFbx, parseObj, threeToDocument } from './three-convert';
 
 export interface ProcessResult {
@@ -114,6 +121,115 @@ function clipNames(doc: Document): string[] {
 // ---------------------------------------------------------------------------------------------
 // Characters
 
+/** Paints the skin of a head with colour and relief of its own; `webpTextures` leaves them alone afterwards. */
+async function paintFine(
+  doc: Document,
+  source: PackSource,
+  colour: Uint8Array,
+  recipe: FineRecipe,
+): Promise<void> {
+  const prims = meshNodes(doc)
+    .filter((node) => (node.getExtras() as { role?: string }).role === 'skin')
+    .flatMap((node) => node.getMesh()?.listPrimitives() ?? [])
+    .filter((prim) => prim.getMaterial()?.getBaseColorTexture());
+  const at = [0, 0];
+  for (const uv of new Set(prims.map((prim) => prim.getAttribute('TEXCOORD_0')))) {
+    for (let i = 0; uv && i < uv.getCount(); i++) {
+      uv.getElement(i, at);
+      uv.setElement(i, placeUv(at as [number, number], recipe));
+    }
+  }
+  const relief = recipe.relief ? new Uint8Array(await source.read(recipe.relief)) : null;
+  const picture = await finePicture(colour, relief, prims, recipe);
+  for (const material of new Set(prims.map((prim) => prim.getMaterial()!))) {
+    const old = material.getBaseColorTexture();
+    setPictures(doc, material, old?.getName() || 'skin', picture);
+    old?.dispose();
+  }
+}
+
+function setPictures(doc: Document, material: Material, name: string, picture: FinePicture): void {
+  const made = (suffix: string, image: Uint8Array) =>
+    doc.createTexture(`${name}${suffix}`).setImage(image).setMimeType('image/webp');
+  material.setBaseColorTexture(made('_fine', picture.colour));
+  if (picture.relief) material.setNormalTexture(made('_relief', picture.relief));
+}
+
+/** The pictures of the hair, once for all haircuts: a model needs a mesh, so this one has a single triangle. */
+export async function processPaint(
+  source: PackSource,
+  p: ProcessOf<'paint'>,
+): Promise<ProcessResult> {
+  const read = async (path: string) => new Uint8Array(await source.read(path));
+  const relief = p.fine.relief ? await read(p.fine.relief) : null;
+  const picture = await finePicture(await read(p.source), relief, null, p.fine);
+  const doc = new Document();
+  const buffer = doc.createBuffer();
+  const material = doc.createMaterial('paint').setMetallicFactor(0).setRoughnessFactor(1);
+  setPictures(doc, material, basename(p.source, extname(p.source)), picture);
+  const accessor = (type: 'VEC2' | 'VEC3', values: number[]) =>
+    doc.createAccessor().setType(type).setArray(new Float32Array(values)).setBuffer(buffer);
+  const prim = doc
+    .createPrimitive()
+    .setAttribute('POSITION', accessor('VEC3', [0, 0, 0, 1, 0, 0, 0, 1, 0]))
+    .setAttribute('NORMAL', accessor('VEC3', [0, 0, 1, 0, 0, 1, 0, 0, 1]))
+    .setAttribute('TEXCOORD_0', accessor('VEC2', [0, 0, 1, 0, 0, 1]))
+    .setMaterial(material);
+  const node = doc.createNode('paint').setMesh(doc.createMesh('paint').addPrimitive(prim));
+  doc.getRoot().setDefaultScene(doc.createScene('paint').addChild(node));
+  doc.createExtension(EXTTextureWebP).setRequired(true);
+  return { bytes: await writeGlb(doc) };
+}
+
+/** How far round a corner of the mouth its lift reaches (share of the half width). */
+const CORNER_REACH = 0.62;
+
+/** Another expression: lifts the corners of the mouth, softly into the cheeks. */
+function liftMouth(
+  prim: Primitive,
+  mouth: NonNullable<ProcessOf<'body'>['mouth']>,
+  crop = 1,
+): void {
+  const [position, uv] = [prim.getAttribute('POSITION'), prim.getAttribute('TEXCOORD_0')];
+  if (!position || !uv) return;
+  const [at, st] = [
+    [0, 0, 0],
+    [0, 0],
+  ];
+  const reach = mouth.half * CORNER_REACH;
+  for (let i = 0; i < position.getCount(); i++) {
+    uv.getElement(i, st);
+    const dx = Math.abs(st[0]! / crop - mouth.at[0]) - mouth.half;
+    const dy = st[1]! / crop - mouth.at[1];
+    const share = Math.exp(-(dx * dx + dy * dy) / (2 * reach * reach));
+    if (share < 0.02) continue;
+    position.getElement(i, at);
+    position.setElement(i, [
+      at[0]!,
+      at[1]! + mouth.up_m * share,
+      at[2]! - mouth.up_m * 0.25 * share,
+    ]);
+  }
+}
+
+/** Opens the eyes and lays brows and lashes onto the skin (`face.ts`). */
+function drawFace(doc: Document, face: FaceRecipe): void {
+  const [skin, eyes, brows] = (['skin', 'eyes', 'hair'] as const).map((role) =>
+    meshNodes(doc)
+      .filter((node) => (node.getExtras() as { role?: string }).role === role)
+      .flatMap((node) => node.getMesh()?.listPrimitives() ?? []),
+  ) as [Primitive[], Primitive[], Primitive[]];
+  const [ball, hair] = [eyes[0], brows[0]];
+  if (!ball || !hair) throw new Error('a face needs eyes and brows');
+  for (const prim of skin) openLids(prim, ball, face);
+  const surface = skin.flatMap(trianglesOf);
+  const eye = trianglesOf(ball);
+  replaceWith(doc, hair, [
+    browSheet(surface, trianglesOf(hair), eye, face),
+    lashSheet(surface, eye, face),
+  ]);
+}
+
 export async function processBody(
   source: PackSource,
   p: ProcessOf<'body'>,
@@ -151,6 +267,12 @@ export async function processBody(
       }
     }
   }
+  if (p.fine) await paintFine(doc, source, skinImage, p.fine);
+  for (const node of meshNodes(doc)) {
+    if (!p.mouth || (node.getExtras() as { role?: string }).role !== 'skin') continue;
+    for (const prim of node.getMesh()?.listPrimitives() ?? []) liftMouth(prim, p.mouth);
+  }
+  if (p.face) drawFace(doc, p.face);
   await webpTextures(doc, (_texture, materials) => {
     const roles = materials.map((m) => (m.getExtras() as { role?: string }).role);
     if (roles.includes('eyes')) return imageOptions(p.eyes);
@@ -217,6 +339,22 @@ export async function processPart(
       .flatMap((node) => node.getMesh()?.listPrimitives() ?? []);
     await addTintMask(doc, outfit, p.tint_mask.cloth);
   }
+  if (p.hairline) {
+    const skin = await skinOf(source, p.hairline, doc);
+    const wanted = new Set(p.hairline.joints);
+    const joints = doc.getRoot().listSkins()[0]?.listJoints() ?? [];
+    const on = new Set(joints.flatMap((joint, i) => (wanted.has(joint.getName()) ? [i] : [])));
+    const buffer = doc.getRoot().listBuffers()[0]!;
+    for (const prim of meshNodes(doc).flatMap((node) => node.getMesh()?.listPrimitives() ?? []))
+      layHair(prim, skin, { ...p.hairline, on }, (colours) =>
+        doc
+          .createAccessor()
+          .setType('VEC4')
+          .setArray(colours)
+          .setNormalized(true)
+          .setBuffer(buffer),
+      );
+  }
   await webpTextures(doc, (_texture, materials) =>
     materials.some((m) => m.getName() === 'skin') && p.body_skin
       ? imageOptions(p.body_skin.skin)
@@ -227,7 +365,42 @@ export async function processPart(
     simplifyError: p.simplify_error,
     ...(p.simplify !== undefined ? { simplifyRatio: p.simplify } : {}),
   });
+  if (p.paint) paintedElsewhere(doc, p.paint);
   return { bytes: await writeGlb(doc) };
+}
+
+const jointNames = (doc: Document): string =>
+  (doc.getRoot().listSkins()[0]?.listJoints() ?? []).map((joint) => joint.getName()).join();
+
+/** The skin of a body in its rest pose, only what hangs on `joints`; `hair` must hang on the same skeleton. */
+async function skinOf(
+  source: PackSource,
+  line: NonNullable<ProcessOf<'part'>['hairline']>,
+  hair: Document,
+) {
+  const doc = await readGltf(source, line.body);
+  if (jointNames(doc) !== jointNames(hair)) throw new Error(`${line.body}: another skeleton`);
+  const keep = new Set(line.joints);
+  return meshNodes(doc)
+    .filter((node) => !/eye/iu.test(node.getName()))
+    .flatMap((node) => {
+      const prims = node.getMesh()?.listPrimitives() ?? [];
+      for (const prim of prims) {
+        keepTrianglesByJoints(prim, node.getSkin()!, keep);
+        if (line.mouth) liftMouth(prim, line.mouth, line.crop);
+      }
+      return prims;
+    });
+}
+
+/** Last step, because `optimize` drops the UVs of whatever has no picture. */
+function paintedElsewhere(doc: Document, paint: string): void {
+  const root = doc.getRoot();
+  for (const texture of root.listTextures()) texture.dispose();
+  for (const extension of root.listExtensionsUsed()) {
+    if (extension instanceof EXTTextureWebP) extension.dispose();
+  }
+  for (const material of root.listMaterials()) material.setExtras({ paint });
 }
 
 function srgbToLinear(value: number): number {

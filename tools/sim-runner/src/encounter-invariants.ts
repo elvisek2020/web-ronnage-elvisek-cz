@@ -5,6 +5,8 @@
 import type { ContentBundle } from '@ronnage/content-schema';
 import {
   AoiObserver,
+  autoAttackTargetOf,
+  castingOf,
   companionsOut,
   Dead,
   EncounterRun,
@@ -150,6 +152,36 @@ function crustsBounded(content: ContentBundle): Invariant {
   };
 }
 
+/**
+ * `encounter_rules` (HN, PV1, ADR 0103): no more draughts go down than the fight allows; while the creature listens (or it grows quiet) nothing of it lies on the
+ * ground and it neither casts nor strikes; while marks come out of the walls it casts none of its own.
+ */
+function encounterRules(content: ContentBundle): Invariant {
+  return {
+    id: 'encounter_rules',
+    check({ world }) {
+      const offenders: string[] = [];
+      for (const mob of world.query(EncounterRun)) {
+        const { drunk, encounterId, result, silence } = world.require(mob, EncounterRun);
+        if (result !== null) continue;
+        const { draughts } = content.encounters?.[encounterId] ?? {};
+        if (draughts !== undefined && drunk > draughts)
+          offenders.push(`${drunk} draughts in the fight of #${mob}`);
+        const own = world
+          .query(GroundMark)
+          .map((id) => world.require(id, GroundMark))
+          .filter(({ source }) => source === mob);
+        const casts = castingOf(world, mob) !== null;
+        if (silence && (casts || own.length > 0 || autoAttackTargetOf(world, mob) !== null))
+          offenders.push(`#${mob} strikes in a silence`);
+        if (casts && own.some(({ loose }) => loose))
+          offenders.push(`#${mob} casts beside its walls`);
+      }
+      return listed(offenders);
+    },
+  };
+}
+
 /** Fresh instances of the encounter invariants. */
 export function createEncounterInvariants(content: ContentBundle): Invariant[] {
   return [
@@ -157,5 +189,6 @@ export function createEncounterInvariants(content: ContentBundle): Invariant[] {
     privateUnseen(),
     encounterBounded(content),
     crustsBounded(content),
+    encounterRules(content),
   ];
 }

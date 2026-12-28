@@ -12,6 +12,8 @@ vi.mock('../../render/character-preview', () => ({
     show: (subject: CharacterPreviewSubject | null) => shown.push(subject),
     setLabel: () => {},
     faceFront: () => {},
+    look: () => {},
+    prepare: () => {},
     dispose: () => {},
   }),
 }));
@@ -19,7 +21,10 @@ vi.mock('../../render/character-preview', () => ({
 beforeEach(() => {
   shown.length = 0;
   installFakeDocument();
-  Object.assign(document, { createTextNode: (text: string) => text });
+  Object.assign(document, {
+    createTextNode: (text: string) => text,
+    documentElement: document.createElement('html'),
+  });
   vi.stubGlobal('window', {
     addEventListener: () => {},
     removeEventListener: () => {},

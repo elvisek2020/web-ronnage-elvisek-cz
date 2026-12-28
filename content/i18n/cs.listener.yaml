@@ -1,0 +1,22 @@
+# PV1 „Naslouchač“ (docs/milestones/HN-PV1.md, ADR 0103): names of the stone stag, his fight, its phases and what he does. The loader merges this file with
+# cs.yaml. Informal, gender-neutral. Nobody dies: he kneels and is a statue again. What the screen says about the silence and what the stag answers to a hand
+# (`error.encounter_*.stone_stag`): cs.trials-ui.yaml.
+mob.listener.name: Naslouchač
+encounter.listener:
+  name: Naslouchač
+  phase:
+    listens: Poslouchá
+    repeats: Opakuje
+    answers: Odpovídá
+skill.stag_stomp:
+  name: Dupnutí
+  desc: Kopyto dopadne tam, kde právě stojíš. Stačí pár kroků.
+skill.stag_antlers:
+  name: Paroží
+  desc: Široké máchnutí před sebe. Uhni do strany nebo za něj.
+skill.stag_echo:
+  name: Ozvěna
+  desc: Tvoje kroky se vrátí, a hned dvakrát za sebou. Odejdi z prvního kruhu a pak i z druhého.
+skill.stag_wave:
+  name: Rámus zpátky
+  desc: Co při naslouchání slyší, to ti najednou vrátí. Až ztichne hudba, ruce pryč a chvíli nic nedělej.

@@ -23,6 +23,7 @@ import {
   createAssetRegistry,
   disposeClone,
   downscaledSize,
+  reliefOf,
   type AssetRegistryInternals,
   type ParsedModel,
 } from './asset-registry';
@@ -185,6 +186,31 @@ describe('createAssetRegistry', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('gives a model the pictures of the paint it names, and leaves it plain when they do not come', async () => {
+    const [map, normalMap] = [new Texture(), new Texture()];
+    const painted = (material: MeshStandardMaterial): ParsedModel => ({
+      scene: new Group().add(new Mesh(new BoxGeometry(), material)),
+      animations: [],
+    });
+    const hair = new MeshStandardMaterial();
+    hair.userData.paint = 'asset.hair_short_sturdy';
+    const surface = async (broken: boolean) => {
+      const { registry: assets } = registry({
+        loadModel: (url) => {
+          if (url.includes('hair_long')) return Promise.resolve(painted(hair.clone()));
+          if (broken) return Promise.reject(new Error('gone'));
+          return Promise.resolve(painted(new MeshStandardMaterial({ map, normalMap })));
+        },
+      });
+      const { scene } = await assets.model('asset.hair_long');
+      return (scene.children[0] as Mesh).material as MeshLambertMaterial;
+    };
+    const lent = await surface(false);
+    expect(lent.map).toBe(map);
+    expect(reliefOf(lent)).toBe(normalMap);
+    expect((await surface(true)).map).toBeNull();
   });
 
   it('prefetches every model, animation set and texture of a group', async () => {

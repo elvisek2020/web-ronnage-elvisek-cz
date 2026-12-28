@@ -1,11 +1,18 @@
-import { ENCOUNTER_LIMITS, type Encounter } from '@ronnage/content-schema';
+import {
+  ENCOUNTER_LIMITS,
+  type Encounter,
+  type EncounterLevel,
+  encounterLevelOf,
+} from '@ronnage/content-schema';
 import { z } from 'zod';
 import type { CommandHandler, CommandResult, EntityId, SimContext } from '../../core';
 import { letGoOf } from '../ai';
 import { lendForTrial } from '../branches';
 import { stopAutoAttack } from '../combat';
+import { cancelLooseMarks } from '../marks';
 import { Planted } from '../movement';
 import { isBot, Player, Private } from '../presence';
+import { Level } from '../progression';
 import { isSitting } from '../rest';
 import { cancelCast } from '../skills';
 import { InZone, Position } from '../spatial';
@@ -35,10 +42,27 @@ const StartSchema = z.strictObject({
 const AwaySchema = z.strictObject({ entity: EntitySchema, away: z.boolean() });
 const CancelSchema = z.strictObject({ entity: EntitySchema });
 
+/** PV1: the numbers of the creature against this caller, null = it has none for somebody of so low a level. Undefined = those of its template. */
+function strengthFor(
+  { world }: SimContext,
+  fighter: EntityId,
+  encounter: Encounter,
+): EncounterLevel | null | undefined {
+  if (encounter.level !== 'caller') return undefined;
+  return encounterLevelOf(encounter, world.get(fighter, Level)?.level ?? 1);
+}
+
+const ownOf = ({ level, ...stats }: EncounterLevel) => ({ level, stats });
+
 /** The creature stands up; nobody can strike before the prelude is over. False = there is no ground for it (broken content). */
-function begin(ctx: SimContext, fighter: EntityId, encounter: Encounter): boolean {
+function begin(
+  ctx: SimContext,
+  fighter: EntityId,
+  encounter: Encounter,
+  strength: EncounterLevel | undefined,
+): boolean {
   const { world, bus, clock } = ctx;
-  const { spawn, prelude_s, phases, stands } = encounter;
+  const { drops, spawn, prelude_s, phases, stands } = encounter;
   const { at, face } = spawn;
   const mob = spawnMobAt(ctx, {
     templateId: encounter.mob,
@@ -46,6 +70,7 @@ function begin(ctx: SimContext, fighter: EntityId, encounter: Encounter): boolea
     ...at,
     heading: Math.atan2(face.x - at.x, face.z - at.z),
     ...(stands ? { exact: true as const } : {}),
+    ...(strength ? { own: ownOf(strength) } : {}),
   });
   if (mob === null) return false;
   const { characterId } = world.require(fighter, Player);
@@ -68,6 +93,12 @@ function begin(ctx: SimContext, fighter: EntityId, encounter: Encounter): boolea
     specialAtMs: preludeEndsMs + (phases[0]?.special?.first_s ?? Infinity) * 1000,
     turn: null,
     hurried: false,
+    openUntilMs: 0,
+    silence: null,
+    drops: (drops?.places ?? []).map(() => ({ readyAtMs: preludeEndsMs, downAtMs: null })),
+    slipsUntilMs: 0,
+    drunk: 0,
+    seq: 0,
     awaySinceMs: null,
     result: null,
     endedMs: null,
@@ -103,6 +134,8 @@ export const startCommand: CommandHandler<EncounterStartPayload> = {
     const { x, z } = world.require(actor, Position);
     const { at, use_radius_m } = encounter.object;
     if (Math.hypot(at.x - x, at.z - z) > use_radius_m) return reject(ENCOUNTERS_ERRORS.too_far);
+    const strength = strengthFor(ctx, actor, encounter);
+    if (strength === null) return reject(ENCOUNTERS_ERRORS.too_low);
     if (mobOf(world, actor) !== null) return reject(ENCOUNTERS_ERRORS.running);
     // A bot of the server never fights here, whatever its log says.
     if (isBot(world, actor) || !(asleep || isNeeded(ctx, actor, encounter.id))) {
@@ -115,7 +148,7 @@ export const startCommand: CommandHandler<EncounterStartPayload> = {
     if ((parsed.data.siblings ?? 0) >= ENCOUNTER_LIMITS.maxPerAccount) {
       return reject(ENCOUNTERS_ERRORS.account_busy);
     }
-    return begin(ctx, actor, encounter) ? OK : reject(ENCOUNTERS_ERRORS.unknown);
+    return begin(ctx, actor, encounter, strength) ? OK : reject(ENCOUNTERS_ERRORS.unknown);
   },
 };
 
@@ -132,13 +165,17 @@ export const awayCommand: CommandHandler<EncounterAwayPayload> = {
     const run = world.require(mob, EncounterRun);
     if (parsed.data.away) {
       if (run.awaySinceMs !== null) return OK;
-      writeRun(world, mob, { awaySinceMs: clock.nowMs, turn: null });
+      writeRun(world, mob, { awaySinceMs: clock.nowMs, turn: null, silence: null });
       cancelCast(ctx, mob, 'moved');
+      cancelLooseMarks(ctx, mob);
       stopAutoAttack(ctx, mob, 'command');
       // Else the blows of a character without a connection would go on, and nobody would answer them. `lead` lets him back in.
       standBack(ctx, mob, run.fighter);
     } else if (run.awaySinceMs !== null) {
-      const goneMs = clock.nowMs - run.awaySinceMs;
+      const { awaySinceMs } = run;
+      const goneMs = clock.nowMs - awaySinceMs;
+      // HN, PV1: what was still to come or to end when he left waits as well.
+      const later = (atMs: number) => (atMs > awaySinceMs ? atMs + goneMs : atMs);
       // `standBack` made him one who fights nobody; the rest of the prelude is still to come.
       if (run.awaySinceMs < run.preludeEndsMs) joinFaction(world, mob, null, { rising: true });
       writeRun(world, mob, {
@@ -147,6 +184,12 @@ export const awayCommand: CommandHandler<EncounterAwayPayload> = {
         moveAtMs: run.moveAtMs + goneMs,
         movedMs: run.movedMs === null ? null : run.movedMs + goneMs,
         specialAtMs: run.specialAtMs + goneMs,
+        openUntilMs: later(run.openUntilMs),
+        slipsUntilMs: later(run.slipsUntilMs),
+        drops: run.drops.map(({ readyAtMs, downAtMs }) => ({
+          readyAtMs: later(readyAtMs),
+          downAtMs: downAtMs === null ? null : later(downAtMs),
+        })),
       });
     }
     return OK;

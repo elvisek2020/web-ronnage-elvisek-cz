@@ -8,6 +8,14 @@ ui.news:
   close: Zavřít
   version: verze {version}
 news:
+  v20261228_2300:
+    title: Nová podoba postav
+    l1: Tvorba postavy má novou scénu ve večerním světle. Postava stojí blíž, dívá se na tebe, mrká a u obličeje a vlasů si ji uvidíš zblízka.
+    l2: Obličeje, vlasy i vousy jsou překreslené a pleť má v každém odstínu vlastní barvu. Uvidíš to i ve hře, na sobě i na ostatních.
+    l3: Prosté oblečení obou povolání je opravené, strážci přibyl plášť přes ramena.
+    l4: Kým se staneš ukáže, jak může tvoje postava vypadat na úrovni 10 a 20.
+    l5: Tlačítko Náhodně vybírá pleť, vlasy a oděv tak, aby k sobě ladily.
+    l6: Měděná a kaštanová barva vlasů mají trochu jiný odstín než dřív.
   v20261228_2100:
     title: Hrad Strážov
     l1: Na skále nad Pobořenou branou stojí hrad a dá se projít celý. Most, nádvoří, síň, kuchyně, knihovna, ložnice i zahrada v příkopu.

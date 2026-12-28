@@ -214,7 +214,7 @@ describe.skipIf(!hasContent)('a figure in worn pieces', () => {
     expect(colors(mine)).toContain(tints.skin.slice(1));
     expect(colors(mine)).toContain(tints.hair.slice(1));
     // Eyebrows are grey under the colour of the hair.
-    expect(colors(mine)).toContain(multiplyColors('#cbcbcb', tints.hair).slice(1));
+    expect(colors(mine)).toContain(multiplyColors('#c4c4c4', tints.hair).slice(1));
     // Another haircut is another shape.
     const short = figureOf(look({ hair: 'short' }), registry);
     await shown(short);

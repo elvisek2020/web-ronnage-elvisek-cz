@@ -4,6 +4,8 @@
  * its blows are shown to is no matter of this file: `aoi` and `sendCombatEvents` ask `mayMeet`.
  */
 import {
+  type ENCOUNTER_NEWS,
+  type ENCOUNTER_NOISES,
   ENCOUNTER_REJECT_REASONS,
   type ENCOUNTER_RESULTS,
   type EncounterRejectReason,
@@ -21,7 +23,10 @@ import {
   type EncounterStartPayload,
   type EntityId,
   mayMeet,
+  type SIM_ENCOUNTER_NEWS,
+  type SIM_ENCOUNTER_NOISES,
   type SIM_ENCOUNTER_RESULTS,
+  type SimEncounterNews,
   type SimEvents,
   type TickReport,
   visibleTo,
@@ -34,7 +39,9 @@ import type { RoomSurface } from '../../rooms/host/room-host';
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 const REASONS_MATCH: Same<EncountersError, EncounterRejectReason> = true;
 const RESULTS_MATCH: Same<typeof SIM_ENCOUNTER_RESULTS, typeof ENCOUNTER_RESULTS> = true;
-void [REASONS_MATCH, RESULTS_MATCH];
+const NEWS_MATCH: Same<typeof SIM_ENCOUNTER_NEWS, typeof ENCOUNTER_NEWS> = true;
+const NOISES_MATCH: Same<typeof SIM_ENCOUNTER_NOISES, typeof ENCOUNTER_NOISES> = true;
+void [REASONS_MATCH, RESULTS_MATCH, NEWS_MATCH, NOISES_MATCH];
 
 const isReason = (code: string): code is EncounterRejectReason =>
   Object.hasOwn(ENCOUNTERS_ERRORS, code);
@@ -71,6 +78,8 @@ export class ZoneEncounters {
       this.sendState(entity);
     });
     bus.on('encounters.changed', ({ entity }) => this.sendState(entity));
+    // HN, PV1: what happens in the middle of a phase.
+    bus.on('encounters.told', ({ entity, news }) => this.sendState(entity, news));
     bus.on('encounters.ended', (event) => {
       const { encounterId, result, ms } = event;
       metrics.ended.inc({ encounter: encounterId, result });
@@ -220,9 +229,10 @@ export class ZoneEncounters {
     else this.told.set(entity, list);
   }
 
-  private sendState(entity: EntityId): void {
+  private sendState(entity: EntityId, news?: SimEncounterNews): void {
     const state = encounterStateOf(this.room.sim, entity);
-    if (state) this.room.sendToEntity(entity, 'encounter_state', state);
+    if (!state) return;
+    this.room.sendToEntity(entity, 'encounter_state', { ...state, ...(news ? { news } : {}) });
   }
 
   private sendEnd(event: SimEvents['encounters.ended']): void {

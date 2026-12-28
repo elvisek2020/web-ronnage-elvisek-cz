@@ -35,7 +35,36 @@ assets:
       keep_joints: &head [Head, neck_01]
       skin: { px: 512, quality: 80, desaturate: true, target_mean: 222 }
       eyes: { px: 128, quality: 85 }
-      eyebrow_grey: 0.6
+      eyebrow_grey: 0.55
+      mouth: &mouth_sturdy { at: [0.3577, 0.5144], half: 0.0625, up_m: 0.0048 }
+      face:
+        lid_up_m: 0.0012
+        lower_up_m: 0.0004
+        lash: { high_m: 0.0009, wing_m: 0.0005, wing_up_m: 0, paint: 0.3 }
+        brow: { high_m: 0.0072, up_m: 0.0008, inner_up_m: 0.001 }
+      fine:
+        relief: 'Universal Base Characters[Standard]/Base Characters/Textures/Normals Unity - Godot/T_Superhero_Male_Normal.png'
+        px: 512
+        # The left ear reaches a little past the first quarter of the map.
+        crop: 0.52
+        # Neck and nape lie elsewhere: they come beside the face at half its density.
+        patches:
+          - { from: [0.69, 0, 0.31, 0.29], to: [0.004, 0.7], scale: 0.5 }
+          - { from: [0.084, 0.692, 0.115, 0.035], to: [0.32, 0.7], scale: 0.5 }
+          - { from: [0.103, 0.667, 0.044, 0.045], to: [0.32, 0.74] }
+          - { from: [0.121, 0.634, 0.035, 0.026], to: [0.32, 0.84] }
+        hue: 0.7
+        contrast: 1
+        scalp:
+          {
+            brow: [0.13, 0.13, 0.59, 0.42],
+            back: [0.43, 0.7, 0.715, 0.515],
+            ears: [[0.65, 0.89, 0.075], [0.74, 0.81, 0.07]],
+            nape: [0.97, 0.9],
+            soft: 0.13,
+            clear: 0.55,
+          }
+        mean: 206
   asset.body_slender:
     file: game/characters/body_slender.glb
     kind: model
@@ -50,17 +79,80 @@ assets:
       keep_joints: *head
       skin: { px: 512, quality: 80, desaturate: true, target_mean: 222 }
       eyes: { px: 128, quality: 85 }
-      eyebrow_grey: 0.6
+      eyebrow_grey: 0.55
+      mouth: &mouth_slender { at: [0.366, 0.53], half: 0.06, up_m: 0.0052 }
+      face:
+        lid_up_m: 0.0021
+        lower_up_m: 0.0005
+        lash: { high_m: 0.0013, wing_m: 0.0028, wing_up_m: 0.0016, paint: 0.3 }
+        brow: { high_m: 0.0048, up_m: 0, inner_up_m: 0.0014 }
+      fine:
+        relief: 'Universal Base Characters[Standard]/Base Characters/Textures/Normals Unity - Godot/T_Superhero_Female_Normal.png'
+        px: 512
+        crop: 0.5
+        patches:
+          - { from: [0.69, 0.113, 0.31, 0.132], to: [0.004, 0.82], scale: 0.5 }
+          - { from: [0.115, 0.612, 0.06, 0.06], to: [0.33, 0.85] }
+        hue: 0.7
+        contrast: 1
+        scalp:
+          {
+            brow: [0.13, 0.13, 0.62, 0.32],
+            back: [0.47, 0.705, 0.72, 0.525],
+            ears: [[0.68, 0.865, 0.06], [0.76, 0.77, 0.06]],
+            nape: [0.945, 0.84],
+            soft: 0.13,
+            clear: 0.6,
+          }
+        mean: 206
+  # The two pictures all haircuts are painted with, once for all of them.
+  asset.hair_paint_1:
+    file: game/characters/hair_paint_1.glb
+    kind: model
+    pack: quaternius_base_characters
+    group: lobby
+    max_bytes: 70000
+    notes: 'colour without a hue and relief of short hair and beard, shared by the models that name it'
+    process:
+      type: paint
+      source: 'Universal Base Characters[Standard]/Hairstyles/Textures/T_Hair_1_BaseColor.png'
+      fine: &hair_paint
+        relief: 'Universal Base Characters[Standard]/Hairstyles/Textures/Normals Unity - Godot/T_Hair_1_Normal.png'
+        px: 512
+        mean: 200
+        contrast: 1.4
+        quality: 78
+        relief_quality: 78
+  asset.hair_paint_2:
+    file: game/characters/hair_paint_2.glb
+    kind: model
+    pack: quaternius_base_characters
+    group: lobby
+    max_bytes: 70000
+    notes: 'as asset.hair_paint_1 for long hair and buns'
+    process:
+      type: paint
+      source: 'Universal Base Characters[Standard]/Hairstyles/Textures/T_Hair_2_BaseColor.png'
+      fine:
+        <<: *hair_paint
+        relief: 'Universal Base Characters[Standard]/Hairstyles/Textures/Normals Unity - Godot/T_Hair_2_Normal.png'
   asset.hair_short_sturdy:
     file: game/characters/hair_short_sturdy.glb
     kind: model
     pack: quaternius_base_characters
     group: lobby
     max_bytes: 200000
-    notes: 'hair texture desaturated for tinting'
+    notes: 'pictures of asset.hair_paint_*'
     process: &hair
       type: part
       source: 'Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Buzzed.gltf'
+      paint: asset.hair_paint_1
+      hairline:
+        body: 'Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf'
+        full_m: 0.014
+        keep: 0.8
+        even: 1
+        straight: 8
       role: hair
       texture: { px: 256, quality: 80, desaturate: true, target_mean: 200 }
   asset.hair_short_slender:
@@ -69,30 +161,45 @@ assets:
     pack: quaternius_base_characters
     group: lobby
     max_bytes: 200000
-    notes: 'hair texture desaturated for tinting'
+    notes: 'pictures of asset.hair_paint_*'
     process:
       <<: *hair
       source: 'Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_BuzzedFemale.gltf'
+      paint: asset.hair_paint_1
+      hairline:
+        body: 'Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf'
+        full_m: 0.014
+        keep: 0.8
+        even: 1
+        straight: 8
   asset.hair_parted:
     file: game/characters/hair_parted.glb
     kind: model
     pack: quaternius_base_characters
     group: lobby
     max_bytes: 200000
-    notes: 'hair texture desaturated for tinting'
+    notes: 'pictures of asset.hair_paint_*'
     process:
       <<: *hair
       source: 'Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_SimpleParted.gltf'
+      paint: asset.hair_paint_1
+      hairline:
+        body: 'Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf'
+        full_m: 0.012
+        straight: 4
+        free_m: 0.01
   asset.hair_long:
     file: game/characters/hair_long.glb
     kind: model
     pack: quaternius_base_characters
     group: lobby
     max_bytes: 200000
-    notes: 'hair texture desaturated for tinting, simplified'
+    notes: 'pictures of asset.hair_paint_*, simplified'
     process:
       <<: *hair
+      hairline: null
       source: 'Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Long.gltf'
+      paint: asset.hair_paint_2
       simplify: 0.6
   asset.hair_buns:
     file: game/characters/hair_buns.glb
@@ -100,10 +207,12 @@ assets:
     pack: quaternius_base_characters
     group: lobby
     max_bytes: 200000
-    notes: 'hair texture desaturated for tinting, simplified'
+    notes: 'pictures of asset.hair_paint_*, simplified'
     process:
       <<: *hair
+      hairline: null
       source: 'Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Buns.gltf'
+      paint: asset.hair_paint_2
       simplify: 0.6
   asset.beard_full:
     file: game/characters/beard_full.glb
@@ -111,10 +220,19 @@ assets:
     pack: quaternius_base_characters
     group: lobby
     max_bytes: 200000
-    notes: 'hair texture desaturated for tinting'
+    notes: 'pictures of asset.hair_paint_*'
     process:
       <<: *hair
       source: 'Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Beard.gltf'
+      paint: asset.hair_paint_1
+      hairline:
+        body: 'Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf'
+        mouth: *mouth_sturdy
+        crop: 0.52
+        full_m: 0.009
+        keep: 0.8
+        even: 3
+        straight: 6
   # M6.5: players wear the sets of recipes/wardrobe.yaml; the outfits stay for the people of the world (group region).
   asset.outfit_ranger_sturdy:
     file: game/characters/outfit_ranger_sturdy.glb
@@ -2126,6 +2244,19 @@ assets:
       skin: { px: 256, quality: 82, desaturate: true, target_mean: 222 }
       eyes: { px: 64, quality: 85 }
       eyebrow_grey: 0.6
+      # The colour of the players' heads (no relief): beside them the old grey skin looked ill.
+      fine:
+        px: 256
+        crop: 0.52
+        patches:
+          - { from: [0.69, 0, 0.31, 0.29], to: [0.004, 0.7], scale: 0.5 }
+          - { from: [0.084, 0.692, 0.115, 0.035], to: [0.32, 0.7], scale: 0.5 }
+          - { from: [0.103, 0.667, 0.044, 0.045], to: [0.32, 0.74] }
+          - { from: [0.121, 0.634, 0.035, 0.026], to: [0.32, 0.84] }
+        hue: 0.7
+        contrast: 1
+        mean: 206
+        quality: 82
       simplify: 0.3
       simplify_error: 0.02
   asset.body_slender_lite:
@@ -2143,6 +2274,17 @@ assets:
       skin: { px: 256, quality: 82, desaturate: true, target_mean: 222 }
       eyes: { px: 64, quality: 85 }
       eyebrow_grey: 0.6
+      # The colour of the players' heads (no relief): beside them the old grey skin looked ill.
+      fine:
+        px: 256
+        crop: 0.5
+        patches:
+          - { from: [0.69, 0.113, 0.31, 0.132], to: [0.004, 0.82], scale: 0.5 }
+          - { from: [0.115, 0.612, 0.06, 0.06], to: [0.33, 0.85] }
+        hue: 0.7
+        contrast: 1
+        mean: 206
+        quality: 82
       simplify: 0.3
       simplify_error: 0.02
   asset.hair_long_lite:
@@ -2154,6 +2296,8 @@ assets:
     notes: 'as asset.hair_long, simplified further, texture 128 px'
     process:
       <<: *hair
+      hairline: null
+      paint: null
       source: 'Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Long.gltf'
       texture: { px: 128, quality: 80, desaturate: true, target_mean: 200 }
       simplify: 0.28
@@ -2167,6 +2311,8 @@ assets:
     notes: 'as asset.hair_buns, simplified further, texture 128 px'
     process:
       <<: *hair
+      hairline: null
+      paint: null
       source: 'Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Buns.gltf'
       texture: { px: 128, quality: 80, desaturate: true, target_mean: 200 }
       simplify: 0.28

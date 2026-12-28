@@ -1,7 +1,7 @@
 /**
  * M7 public API of `skills` (docs/milestones/M7.md §6.1, ADR 0031 §10–§12).
  */
-import type { Skill } from '@ronnage/content-schema';
+import type { MarkPlace, Skill } from '@ronnage/content-schema';
 import type { CommandResult, EntityId, SimContext, World } from '../../core';
 import { mayMeet } from '../aoi';
 import { autoAttackTargetOf, startAutoAttack, stopAutoAttack } from '../combat';
@@ -12,7 +12,7 @@ import { Player } from '../presence';
 import { Level } from '../progression';
 import { InZone, navGridFor, Position } from '../spatial';
 import { mobTemplateOf } from '../spawn';
-import { CombatStats, Dead, Faction, Health, Mana, Rising } from '../vitals';
+import { CombatStats, Dead, Faction, Health, Mana, mayHelp, Rising } from '../vitals';
 import { endApproach, startApproach } from './approach';
 import { areaAim, weakestFriend } from './area';
 import { Casting, SkillApproach, SkillCooldowns } from './components';
@@ -152,6 +152,8 @@ function resolveTarget(
     return SKILLS_ERRORS.invalid_target;
   }
   if (world.has(targetId, Dead)) return SKILLS_ERRORS.target_dead;
+  if (skill.target === 'ally' && !mayHelp(world, caster, targetId))
+    return SKILLS_ERRORS.fights_alone;
   return targetId;
 }
 
@@ -416,5 +418,40 @@ export function useSkill(
     castMs: takesMs,
     seq,
   });
+  return { ok: true };
+}
+
+/**
+ * HN (ADR 0103, `encounter` specials with `from`): the mark of a skill comes out of several places at once and not from the hands of `source`: no cast,
+ * no pause between its blows, nothing it does ends them but its own end (`cancelLooseMarks`). `cast_time_s` is the warning as ever; when it is over the
+ * skill does what it does, to everybody inside, once. Trusted: only from whoever leads the creature. `no_way_out` like `useSkill`.
+ */
+export function strikeFrom(
+  ctx: SimContext,
+  source: EntityId,
+  skillId: string,
+  places: readonly MarkPlace[],
+): CommandResult {
+  const { content } = ctx;
+  const skill = Object.hasOwn(content.skills, skillId) ? content.skills[skillId] : undefined;
+  if (!skill?.ground) return reject(SKILLS_ERRORS.unknown_skill);
+  const { shape, leaves } = skill.ground;
+  const warnMs = msOf(skill.cast_time_s);
+  const marks = places.map(({ at, face }) => ({
+    ...{ shape, x: at.x, z: at.z },
+    heading: Math.atan2(face.x - at.x, face.z - at.z),
+  }));
+  const isFair = marks.every((mark, i) =>
+    isFairMark(
+      ctx,
+      source,
+      mark,
+      warnMs,
+      [],
+      marks.filter((_, other) => other !== i),
+    ),
+  );
+  if (!isFair) return reject(SKILLS_ERRORS.no_way_out);
+  for (const mark of marks) layMark(ctx, { ...mark, source, skillId, warnMs, leaves, loose: true });
   return { ok: true };
 }

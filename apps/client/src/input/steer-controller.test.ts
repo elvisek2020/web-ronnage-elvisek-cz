@@ -302,3 +302,44 @@ describe('the stick of a finger (M6.7)', () => {
     expect(c.update(frame(3 * GAP, W))?.angle).toBe(ANGLE_W_YAW0);
   });
 });
+
+describe('PV1: hands off while somebody listens', () => {
+  const quiet = () => {
+    const silence = { now: false };
+    const c = new SteerController(silence);
+    c.update(frame(0, WD));
+    silence.now = true;
+    // The client lets go for the player.
+    c.suppressUntilKeysChange();
+    return { c, silence };
+  };
+
+  it('taking off one key after the other is no step, a new direction is one', () => {
+    const { c } = quiet();
+    expect(c.update(frame(100, W))).toBeNull();
+    expect(c.update(frame(400, NONE))).toBeNull();
+    expect(c.update(frame(700, W))?.angle).toBe(ANGLE_W_YAW0);
+  });
+
+  it('a key more is one, too, and afterwards everything is as always', () => {
+    const { c } = quiet();
+    expect(c.update(frame(100, W))).toBeNull();
+    expect(c.update(frame(400, WD))).not.toBeNull();
+    const later = quiet();
+    later.silence.now = false;
+    expect(later.c.update(frame(400, W))?.angle).toBe(ANGLE_W_YAW0);
+  });
+
+  it('a held stick does not begin to count by itself', () => {
+    const silence = { now: true };
+    const c = new SteerController(silence);
+    const stick: MoveAxes = { forward: 1, right: 0, run: true };
+    c.update(frame(0, stick));
+    c.suppressUntilKeysChange();
+    expect(c.update(frame(100, stick))).toBeNull();
+    expect(c.update(frame(100 + 3 * STICK_REST_MS, stick))).toBeNull();
+    silence.now = false;
+    c.update(frame(110 + 3 * STICK_REST_MS, stick));
+    expect(c.update(frame(110 + 5 * STICK_REST_MS, stick))?.angle).toBe(ANGLE_W_YAW0);
+  });
+});

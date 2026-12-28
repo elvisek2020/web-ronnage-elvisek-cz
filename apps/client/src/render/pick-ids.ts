@@ -2,7 +2,7 @@
  * M4.20 (docs/modules/client-host.md): the numbers below zero. Entities of the server are positive; whatever the client
  * draws itself and a click, a hover or the layout of the plates has to name takes its id from a range of its own here.
  * An id has one owner (`golden-pick-ids.test.ts`) and never goes to the server.
- * Free: -923 … -926 (four fights of R2.4 and R3, too few since P3) and -963 … -995.
+ * Free: -923 … -926 (four fights of R2.4 and R3, too few since P3), -929 … -936 (eight, too few since HN and PV1) and -971 … -979.
  */
 export interface PickIds {
   /** Id of the thing at `index` (from 0). */
@@ -41,7 +41,7 @@ export const PICK_IDS = {
   /** R2.4: the plates over them; only laid out. */
   portalPlate: range(-921, 2),
   /** R2.4: objects that begin a private fight, in the order of `__ENCOUNTER_GUIDE__`. */
-  encounter: range(-929, 8),
+  encounter: range(-980, 16),
   /** R2.4: the plates over them; only laid out. */
   encounterPlate: range(-927, 2),
   /** P3: lamps anybody may light (`zone.lamps`), all points of the first group, then of the next. */
@@ -54,6 +54,10 @@ export const PICK_IDS = {
   castle: range(-949, 12),
   /** H1: the plates over them; only laid out. */
   castlePlate: range(-961, 2),
+  /** HN: ropes over the arena of the own fight, in the order of the guide (`EncounterGuide.drops`). */
+  rope: range(-963, 6),
+  /** HN: the plates over them; only laid out. */
+  ropePlate: range(-969, 2),
   /** P1: what the ebb left for the own character (0) and the shelf in Brodec (1). */
   find: range(-996, 2),
   /** P1: the plates over them; only laid out. */

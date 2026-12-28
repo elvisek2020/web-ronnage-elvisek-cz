@@ -238,14 +238,14 @@ describe('a fight of one character alone', () => {
           'moves: [{ skills: [skill.test_spark] }]',
           'moves: [{ skills: [skill.test_stoke] }]',
         ],
-        [BOARD, 'encounter: encounter.test_flame', 'encounter: encounter.nobody'],
+        [BOARD, 'encounter: encounter.test_flame', 'encounter: encounter.nowhere'],
       ),
     ).toEqual([
       `${FIGHT} spawn.at: is not walkable or not reachable`,
       `${FIGHT} spawn.at: lies outside of the arena`,
       `${FIGHT} object.at: nobody can stand at it inside of the arena`,
       `${FIGHT} phases.1.moves.0.skills.0: "skill.test_stoke" is no mark on the ground`,
-      `${BOARD} boards.0.contracts.0.objective.encounter: unknown encounter "encounter.nobody"`,
+      `${BOARD} boards.0.contracts.0.objective.encounter: unknown encounter "encounter.nowhere"`,
     ]);
   });
 

@@ -5,7 +5,8 @@
  * (`flight.ts`), or falls like every creature. The server says `dead` and nothing else; the body, the loot and their times are its own.
  *
  * R2.4 `defeat: fade` (docs/modules/client-encounters.md): somebody who is a fire that remembers. Embers glow in him (`ember-body.ts`), he
- * comes out of the fire from the feet up, kneels while he is broken, and beaten he kneels and goes out the way he came.
+ * comes out of the fire from the feet up, kneels while he is broken, and beaten he kneels and goes out the way he came. HN: an empty suit of
+ * armour is one of those without any fire (`tin-suit.ts`): it steps down from its stand, and beaten it kneels there until it is gone.
  */
 import { voiceCallOf, type ItemCatalog, type MobPerson } from '@ronnage/content-schema';
 import { Color, Group, Vector3 } from 'three';
@@ -31,6 +32,8 @@ import {
 import { mirroredNow } from './mirror-state';
 import { Scarf, SCARF_BONE } from './scarf';
 import { Carried, carriedBy, POLE_SCALE } from './carried';
+import { trialBodyOf } from '../../encounters/trial-mobs';
+import { FEELS_ACT, TinSuit } from './tin-suit';
 
 /** Picking and selection radius of a person (m). */
 const RADIUS_M = 0.5;
@@ -59,6 +62,8 @@ const RESTS_AFTER_MS = 1_800;
 const SHADE = 'second_shadow';
 /** The heat of the embers follows a new phase (1/s). */
 const HEAT_RATE = 0.8;
+/** HN: beaten, the suit kneels this long and is gone in this time (s), all within the 4 s of the server (`balance.spawn.corpse_s`). */
+const TIN_LEAVES = { kneel_s: 3.1, out_s: 0.8 } as const;
 /** So much of the way out of the fire he is still on his knees. */
 const RISES_KNEELING = 0.45;
 
@@ -100,6 +105,8 @@ export class PersonMobFigure implements MobBody {
   private readonly tired: boolean;
   private readonly carried: Carried | null;
   private restsFromMs = 0;
+  /** HN: nobody is in there. */
+  private readonly tin: TinSuit | null;
 
   constructor(
     person: MobPerson,
@@ -122,7 +129,11 @@ export class PersonMobFigure implements MobBody {
       ...piece,
       mount: { ...piece.mount, scale: piece.mount.scale * longer },
     }));
-    const look = longer === 1 ? own : { ...own, gear };
+    const isTin = trialBodyOf(options.templateId ?? '') === 'armour';
+    this.tin = isTin ? new TinSuit(options.id, this.ground) : null;
+    const plainLook = longer === 1 ? own : { ...own, gear };
+    const hand = catalog.visuals.characters.people?.flight.tear;
+    const look = isTin ? TinSuit.dress(plainLook, hand) : plainLook;
     this.tired = voiceCallOf(person.calls?.fight[0]?.text_key ?? '')?.voice === TIRED_VOICE;
     this.acts = look.acts ?? {};
     const { fade } = catalog.visuals.characters.people ?? {};
@@ -268,6 +279,9 @@ export class PersonMobFigure implements MobBody {
       }
     }
     if (this.ember && !this.burn(this.ember, dtS, nowMs, scale)) return;
+    // The next blow cuts it short.
+    const idle = !moving && this.casting === '' && !this.kneeling;
+    if (this.tin?.feels(idle, nowMs)) this.character.act(FEELS_ACT, nowMs);
     const rests =
       this.tired && !moving && !flight && this.casting === '' && nowMs >= this.restsFromMs;
     this.character.update(rests ? dtS * TIRED_PACE : dtS, nowMs, {
@@ -275,15 +289,24 @@ export class PersonMobFigure implements MobBody {
       moving: moving || this.running,
       full,
     });
-    this.carry(nowMs, this.bodyShown);
+    this.carry(nowMs, this.bodyShown, scale);
   }
 
-  private carry(nowMs: number, shown: boolean): void {
+  private carry(nowMs: number, shown: boolean, scale = 1): void {
+    this.tin?.update(
+      (bone) => this.character.carrierOf(bone),
+      this.modelShown,
+      shown,
+      scale,
+      nowMs,
+      this.height,
+    );
     this.carried?.update((bone) => this.character.carrierOf(bone), this.modelShown, shown, nowMs);
   }
 
   dispose(): void {
     this.carried?.dispose();
+    this.tin?.dispose();
     this.scarf?.dispose();
     this.character.dispose();
     this.root.removeFromParent();
@@ -309,7 +332,7 @@ export class PersonMobFigure implements MobBody {
 
   /** The fire of this frame; false = nothing of him is left to draw. */
   private burn(ember: EmberUniforms, dtS: number, nowMs: number, scale: number): boolean {
-    const rules = this.fadeRules;
+    const rules = this.tin ? { ...this.fadeRules!, ...TIN_LEAVES } : this.fadeRules;
     if (!rules) return true;
     const { fading } = this;
     const { heat, kneelsUntilMs, risesAtMs } = emberOf(this.options.id ?? 0);
@@ -324,7 +347,9 @@ export class PersonMobFigure implements MobBody {
       ember.uEmberVein.value.set(this.shade.deep);
       ember.uEmberHem.value.set(this.shade.light);
     }
-    const comes = risesAtMs === null ? 1 : (nowMs - risesAtMs) / (rules.rise_s * 1000);
+    // HN: a suit has nothing to come out of.
+    this.tin?.shine(ember, dtS, nowMs);
+    const comes = risesAtMs === null || this.tin ? 1 : (nowMs - risesAtMs) / (rules.rise_s * 1000);
     const goes = fading ? ((nowMs - fading.atMs) / 1000 - rules.kneel_s) / rules.out_s : 0;
     const rises = comes < 1 && !fading;
     ember.uEmberRises.value = rises ? 1 : 0;

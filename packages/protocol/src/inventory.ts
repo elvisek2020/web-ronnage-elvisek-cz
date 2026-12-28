@@ -271,6 +271,8 @@ export const INVENTORY_REJECT_REASONS = {
   not_needed: { i18nKey: 'error.inventory.not_needed' },
   /** `params.seconds` = whole seconds until the next use. */
   cooldown: { i18nKey: 'error.inventory.cooldown' },
+  /** PV1: the fight of one's own allows no more of them (`encounter.draughts`); the draught stays in the bag. */
+  draughts_spent: { i18nKey: 'error.inventory.draughts_spent' },
   dead: { i18nKey: 'error.you_are_dead' },
   busy: { i18nKey: 'error.inventory.busy' },
   failed: { i18nKey: 'error.inventory.failed' },

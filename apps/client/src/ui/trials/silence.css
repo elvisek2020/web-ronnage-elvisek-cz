@@ -1,0 +1,275 @@
+/*
+ * PV1 „Ruce pryč.“ (docs/modules/client-encounters.md): the frame of the silence and the word across the screen. Shape says it: slabs of stone come in from all four edges with one
+ * pale line along their inner side; they stand still while he listens, and the line breaks into pieces when somebody was loud. Only `transform` and `opacity`
+ * move, so it costs nothing on a tablet.
+ */
+.silence {
+  --silence-w: 40px;
+  --silence-line: #dff7ea;
+  position: absolute;
+  inset: var(--whole-page, 0);
+  z-index: 40;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.silence__frame,
+.silence__shade {
+  position: absolute;
+  inset: 0;
+}
+
+.silence__frame[hidden],
+.silence__word[hidden] {
+  display: none;
+}
+
+/* The colours go with the music: the edges darken, the middle stays clear. */
+.silence__shade {
+  background: radial-gradient(
+    ellipse 64% 62% at 50% 46%,
+    transparent 48%,
+    rgb(8 13 13 / 34%) 76%,
+    rgb(8 13 13 / 72%) 100%
+  );
+}
+
+.silence__bar {
+  position: absolute;
+  background:
+    repeating-linear-gradient(100deg, rgb(255 255 255 / 4%) 0 9px, transparent 9px 31px),
+    linear-gradient(180deg, #2a3231, #1a201f);
+  opacity: 0.93;
+}
+
+.silence__bar--top,
+.silence__bar--bottom {
+  right: 0;
+  left: 0;
+  height: var(--silence-w);
+}
+
+.silence__bar--left,
+.silence__bar--right {
+  top: 0;
+  bottom: 0;
+  width: var(--silence-w);
+}
+
+.silence__bar--top {
+  --out: translateY(-101%);
+  top: 0;
+  border-bottom: 3px solid var(--silence-line);
+}
+
+/* The lower edge is that of the bar: what lies there is not wanted now, and still can be read through it. */
+.silence__bar--bottom {
+  --out: translateY(101%);
+  bottom: 0;
+  border-top: 3px solid var(--silence-line);
+  opacity: 0.8;
+}
+
+.silence__bar--left {
+  --out: translateX(-101%);
+  left: 0;
+  border-right: 3px solid var(--silence-line);
+}
+
+.silence__bar--right {
+  --out: translateX(101%);
+  right: 0;
+  border-left: 3px solid var(--silence-line);
+}
+
+/* How long he still listens: a thick line under the upper slab that runs out towards its middle. */
+.silence__left {
+  position: absolute;
+  top: calc(var(--silence-w) + 6px);
+  right: var(--silence-w);
+  left: var(--silence-w);
+  height: 6px;
+  background: var(--silence-line);
+  opacity: 0;
+}
+
+.silence__frame.is-closes .silence__bar {
+  animation: silence-closes var(--silence-of) linear var(--silence-past) both;
+}
+
+.silence__frame.is-closes .silence__shade {
+  animation: silence-shade var(--silence-of) ease-in var(--silence-past) both;
+}
+
+.silence__frame.is-listens .silence__left {
+  opacity: 1;
+  animation: silence-left var(--silence-of) linear var(--silence-past) both;
+}
+
+.silence__frame.is-listens .silence__bar {
+  box-shadow: 0 0 22px rgb(223 247 234 / 45%);
+}
+
+/* Somebody was loud: the line lies there in pieces, in the colour of an attack. */
+.silence__frame.is-loud {
+  --silence-line: transparent;
+}
+
+.silence__frame.is-loud .silence__bar::after {
+  position: absolute;
+  content: '';
+}
+
+.silence__frame.is-loud .silence__bar--top::after,
+.silence__frame.is-loud .silence__bar--bottom::after {
+  right: 0;
+  left: 0;
+  height: 7px;
+  background: repeating-linear-gradient(112deg, #ff8a3c 0 46px, transparent 46px 74px);
+}
+
+.silence__frame.is-loud .silence__bar--top::after {
+  bottom: -5px;
+}
+
+.silence__frame.is-loud .silence__bar--bottom::after {
+  top: -5px;
+}
+
+.silence__frame.is-loud .silence__bar--left::after,
+.silence__frame.is-loud .silence__bar--right::after {
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  background: repeating-linear-gradient(158deg, #ff8a3c 0 46px, transparent 46px 74px);
+}
+
+.silence__frame.is-loud .silence__bar--left::after {
+  right: -5px;
+}
+
+.silence__frame.is-loud .silence__bar--right::after {
+  left: -5px;
+}
+
+.silence__frame.is-opens .silence__bar {
+  animation: silence-opens 0.38s ease-in both;
+}
+
+.silence__frame.is-opens .silence__shade {
+  opacity: 0;
+  transition: opacity 0.38s ease-out;
+}
+
+/* Under the feet of the character and over the bar: he who listens stands in the upper half, and there one has to look. */
+.silence__word {
+  position: absolute;
+  top: 64%;
+  left: 50%;
+  padding: 2px 64px 8px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(9 14 14 / 82%) 20%,
+    rgb(9 14 14 / 82%) 80%,
+    transparent
+  );
+  color: #f1fbf5;
+  font-family: var(--shell-serif);
+  font-size: 46px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  white-space: nowrap;
+  text-shadow:
+    0 2px 3px rgb(0 0 0 / 90%),
+    0 0 22px rgb(180 255 226 / 55%);
+  transform: translateX(-50%);
+  animation: silence-word 1.9s ease-out both;
+}
+
+.silence__word.is-kept {
+  animation: silence-word-in 0.25s ease-out both;
+}
+
+.silence__word.is-long {
+  font-family: inherit;
+  font-size: 25px;
+  line-height: 1.4;
+  animation-duration: 3.2s;
+}
+
+.silence__word.is-loud {
+  color: #ffd2a6;
+  text-shadow:
+    0 2px 3px rgb(0 0 0 / 90%),
+    0 0 20px rgb(255 122 36 / 70%);
+}
+
+@media (max-width: 760px) {
+  .silence__word {
+    padding: 2px 34px 6px;
+    font-size: 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* It still closes, that is what it says; only the word stands still. */
+  .silence__word,
+  .silence__word.is-kept {
+    animation: none;
+  }
+}
+
+@keyframes silence-closes {
+  from {
+    transform: var(--out);
+  }
+
+  to {
+    transform: none;
+  }
+}
+
+@keyframes silence-opens {
+  to {
+    transform: var(--out);
+  }
+}
+
+@keyframes silence-shade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes silence-left {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes silence-word-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+
+@keyframes silence-word {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+
+  12%,
+  78% {
+    opacity: 1;
+    transform: translateX(-50%);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateX(-50%);
+  }
+}

@@ -223,12 +223,12 @@ describe.skipIf(!content?.audio?.creatures)('the creatures of the content', () =
     return played[0]!;
   };
 
-  it('everybody sounds like its shape, but the people, who have words, and two who are silent', () => {
+  it('everybody sounds like its shape, but the people, who have words, and three who are silent', () => {
     const others = Object.entries(content!.mobs).filter(
       ([, { appearance }]) => appearance.model !== 'person',
     );
     const silent = others.filter(([id]) => !voiceOf(id)).map(([id]) => id);
-    expect(silent).toEqual(['mob.dream_hlaska', 'mob.word_stone']);
+    expect(silent).toEqual(['mob.dream_hlaska', 'mob.listener', 'mob.word_stone']);
     for (const [id, { appearance }] of others)
       if (!silent.includes(id)) expect(voiceOf(id)!.kind, id).toBe(appearance.model);
     for (const [id, { appearance }] of Object.entries(content!.mobs))

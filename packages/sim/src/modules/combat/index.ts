@@ -22,8 +22,10 @@ export {
   stopAutoAttack,
 } from './api';
 export {
+  isAttackHeld,
   planApproach,
   registerApproachHold,
+  registerAttackHold,
   type ApproachHold,
   type ApproachOptions,
   type ApproachPlan,

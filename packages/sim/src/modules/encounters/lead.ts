@@ -2,18 +2,26 @@
  * What the creature of a private fight does (R2.4, docs/modules/encounters.md): it has no brain of `ai`, this system leads it by the
  * phases of the content. It strikes plainly whenever it does nothing else.
  */
-import type { Encounter, EncounterPhase, SkillGround } from '@ronnage/content-schema';
+import type {
+  Encounter,
+  EncounterPhase,
+  EncounterSpecial,
+  SkillGround,
+} from '@ronnage/content-schema';
 import { clodPlaces, type Crust, needsHop, wayToCrust } from '@ronnage/shared';
 import { createRng, type EntityId, type Rng, type SimContext, type SystemDef } from '../../core';
 import { autoAttackTargetOf, startAutoAttack } from '../combat';
 import { isStaggered } from '../effects';
 import { crustsOf } from '../hazards';
-import { castingOf, SKILLS_ERRORS, useSkill, type UseSkillOptions } from '../skills';
+import { hasLooseMarks } from '../marks';
+import { castingOf, SKILLS_ERRORS, strikeFrom, useSkill, type UseSkillOptions } from '../skills';
 import { isWalkable, navGridFor, Position } from '../spatial';
 import { removeMob } from '../spawn';
 import { Dead, Faction, Health, holdRegen, joinFaction } from '../vitals';
 import { endRun } from './api';
 import { EncounterRun } from './components';
+import { landDrops } from './drops';
+import { beginHush, listen } from './hush';
 import { encounterOf, writeRun } from './state';
 import { ENCOUNTERS_SYSTEMS } from './types';
 
@@ -173,18 +181,39 @@ function goOn(ctx: SimContext, mob: EntityId, encounter: Encounter): void {
   writeRun(world, mob, { turn: next < turn.skills.length ? { ...turn, next, atMs } : null });
 }
 
+/** The something bigger of a phase. False = not in this tick. */
+function useSpecial(
+  ctx: SimContext,
+  mob: EntityId,
+  encounter: Encounter,
+  fighter: EntityId,
+  { from, hush, skill }: EncounterSpecial,
+): boolean {
+  if (hush) {
+    beginHush(ctx, mob, hush);
+    return true;
+  }
+  if (skill === undefined) return true;
+  if (!from) return use(ctx, mob, encounter, fighter, skill) !== 'wait';
+  // Refused = somebody could not leave them, so they are left out this time like every other mark.
+  strikeFrom(ctx, mob, skill, from);
+  return true;
+}
+
 /** What he does now when he is free: the rest of a move, something bigger, the next move, a plain blow. */
 function act(ctx: SimContext, mob: EntityId, encounter: Encounter): void {
   const { world, clock } = ctx;
-  if (castingOf(world, mob) || isStaggered(world, mob)) return;
-  const now = clock.nowMs;
   const run = world.require(mob, EncounterRun);
+  if (castingOf(world, mob) || isStaggered(world, mob) || run.silence) return;
+  const now = clock.nowMs;
   const phase = encounter.phases[run.phase]!;
   const { special, moves } = phase;
-  if (run.turn) {
+  if (hasLooseMarks(world, mob)) {
+    // HN: while something comes out of the walls he only walks and strikes.
+  } else if (run.turn) {
     goOn(ctx, mob, encounter);
   } else if (special && now >= run.specialAtMs) {
-    if (use(ctx, mob, encounter, run.fighter, special.skill) !== 'wait') {
+    if (useSpecial(ctx, mob, encounter, run.fighter, special)) {
       writeRun(world, mob, { specialAtMs: now + msOf(special.every_s) });
     }
   } else if (now >= run.moveAtMs) {
@@ -199,6 +228,8 @@ function act(ctx: SimContext, mob: EntityId, encounter: Encounter): void {
     });
     goOn(ctx, mob, encounter);
   }
+  // PV1: a silence that has just begun ended his attack.
+  if (world.require(mob, EncounterRun).silence) return;
   if (!castingOf(world, mob) && autoAttackTargetOf(world, mob) !== run.fighter) {
     startAutoAttack(ctx, mob, run.fighter);
   }
@@ -234,6 +265,11 @@ function lead(ctx: SimContext, mob: EntityId): void {
     const { phase } = world.require(mob, EncounterRun);
     bus.emit('encounters.changed', { entity: fighter, mob, encounterId, phase: phase + 1 });
   }
+  // HN, PV1: a thing that falls, or the end of a silence, may end the fight.
+  landDrops(ctx, mob, encounter);
+  if (world.require(mob, EncounterRun).result !== null) return;
+  listen(ctx, mob, encounter);
+  if (world.require(mob, EncounterRun).result !== null) return;
   act(ctx, mob, encounter);
 }
 

@@ -136,6 +136,132 @@
   color: #ffc9a0;
 }
 
+/* HN, PV1: the health of the creature with its name, instead of the panel of the target under the banner. */
+.encounter-banner__body {
+  position: relative;
+  width: min(300px, 74%);
+  height: 15px;
+  overflow: hidden;
+  border: 1px solid rgb(233 217 196 / 45%);
+  border-radius: 3px;
+  background: rgb(12 9 8 / 80%);
+  color: #fff4e4;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 14px;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 90%);
+  white-space: nowrap;
+}
+
+.encounter-banner__body span {
+  position: relative;
+}
+
+.encounter-banner__body[hidden] {
+  display: none;
+}
+
+.encounter-banner__health {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(180deg, #b8433b, #7d211f);
+  transition: width 0.18s linear;
+}
+
+/* HN, PV1: neither of them is a fire: cold metal and stone, and turquoise only while every blow counts. */
+.encounter-banner__draughts {
+  position: absolute;
+  top: 50%;
+  right: 15%;
+  display: inline-flex;
+  gap: 5px;
+  transform: translateY(-50%);
+}
+
+.encounter-banner__draughts[hidden],
+.encounter-banner__open[hidden] {
+  display: none;
+}
+
+/* A bottle: a neck and a belly. */
+.encounter-banner__draughts i {
+  position: relative;
+  box-sizing: border-box;
+  width: 13px;
+  height: 15px;
+  margin-top: 6px;
+  border: 1.5px solid #e9d9c4;
+  border-radius: 3px 3px 6px 6px;
+}
+
+.encounter-banner__draughts i::before {
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  width: 5px;
+  height: 6px;
+  border: solid #e9d9c4;
+  border-width: 1.5px 1.5px 0;
+  content: '';
+  transform: translateX(-50%);
+}
+
+.encounter-banner__draughts .is-full {
+  background: linear-gradient(180deg, transparent 22%, #ff6b6b 22%, #d12f3a);
+}
+
+.encounter-banner__draughts .is-empty {
+  opacity: 0.45;
+}
+
+/* The lower edge runs out with the time the skin is open. */
+.encounter-banner.is-open::after {
+  opacity: 0;
+}
+
+.encounter-banner__open {
+  position: absolute;
+  right: 12%;
+  bottom: 0;
+  left: 12%;
+  height: 4px;
+  background: #7ff3e2;
+  box-shadow: 0 0 10px rgb(127 243 226 / 80%);
+  animation: encounter-open var(--open-of) linear var(--open-past) both;
+}
+
+.encounter-banner__open.is-again {
+  animation-name: encounter-open-again;
+}
+
+.encounter-banner--open .encounter-banner__status {
+  color: #9ffbee;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.encounter-banner--hush .encounter-banner__status {
+  color: #e6fbf0;
+  font-size: 15px;
+  letter-spacing: 0.06em;
+}
+
+.encounter-banner--slipped .encounter-banner__status {
+  color: #ffc9a0;
+}
+
+@keyframes encounter-open {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes encounter-open-again {
+  to {
+    transform: scaleX(0);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .encounter-banner--break .encounter-banner__status {
     animation: encounter-break 0.55s ease-in-out infinite alternate;

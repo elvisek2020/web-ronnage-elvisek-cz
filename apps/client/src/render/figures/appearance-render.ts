@@ -61,6 +61,8 @@ export interface CharacterLook {
   readonly acts?: Readonly<Record<string, ClipRef>>;
   /** The procedural fallback draws a hair cap (a hair part is chosen). */
   readonly hasHair: boolean;
+  /** HN: nobody is in the clothes: no head, no hair, only what is worn. Needs `worn`. */
+  readonly headless?: true;
 }
 
 const rulesCache = new WeakMap<RenderCatalog, AppearanceRules>();
@@ -256,6 +258,7 @@ export function lookModelKey(look: CharacterLook): string {
     '|',
     ...look.gear.map((g) => g.assetId + (g.dye ?? '')),
     ...worn,
+    ...(look.headless ? ['headless'] : []),
   ].join(',');
 }
 

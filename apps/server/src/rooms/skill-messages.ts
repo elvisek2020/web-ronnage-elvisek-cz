@@ -1,6 +1,7 @@
 import type { ContentBundle } from '@ronnage/content-schema';
 import {
   CAST_INTERRUPT_REASONS,
+  FIGHTS_ALONE_I18N_KEY,
   NOT_RISEN_I18N_KEY,
   SIT_STAND_FIRST_I18N_KEY,
   SKILL_NO_RUN_I18N_KEY,
@@ -57,6 +58,7 @@ const OWN_WORDS: Readonly<Record<string, { reason: SkillRejectReason; i18nKey: s
   [SKILLS_ERRORS.held]: { reason: 'out_of_range', i18nKey: SIT_STAND_FIRST_I18N_KEY },
   [SKILLS_ERRORS.no_run]: { reason: 'out_of_range', i18nKey: SKILL_NO_RUN_I18N_KEY },
   [SKILLS_ERRORS.not_risen]: { reason: 'invalid_target', i18nKey: NOT_RISEN_I18N_KEY },
+  [SKILLS_ERRORS.fights_alone]: { reason: 'invalid_target', i18nKey: FIGHTS_ALONE_I18N_KEY },
 };
 
 /** `skill_rejected {skillId, reason, i18nKey, seq?}` for a refused `skill_use`. */

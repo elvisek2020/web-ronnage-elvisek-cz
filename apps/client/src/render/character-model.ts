@@ -83,6 +83,8 @@ export interface ProceduralColors {
   readonly hair: string | null;
   /** M6.5: absent = clothes unknown, only the class colour. */
   readonly armour?: ProceduralArmour;
+  /** HN: nobody is in the clothes. */
+  readonly headless?: true;
 }
 
 export interface CharacterModel {
@@ -210,6 +212,7 @@ export function buildCharacterModel(
     const top = cap ?? next.hair;
     hair.visible = top !== null;
     if (top !== null) hairMaterial.color.set(safeHex(top, '#4b3526'));
+    if (next.headless) for (const part of [head, nose, hair]) part.visible = false;
   };
   if (typeof colors === 'string') setColor(colors);
   else setColors(colors);

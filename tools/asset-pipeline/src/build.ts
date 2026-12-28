@@ -34,6 +34,7 @@ import {
   processCreature,
   processFarTree,
   processFont,
+  processPaint,
   processPart,
   type ProcessResult,
   type SourceResolver,
@@ -80,6 +81,8 @@ async function runRecipe(
       return processBody(source, p);
     case 'part':
       return processPart(source, p, resolve);
+    case 'paint':
+      return processPaint(source, p);
     case 'animations':
       return processAnimations(source, p);
     case 'static':

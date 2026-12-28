@@ -92,6 +92,12 @@ describe('skill_rejected', () => {
       i18nKey: 'error.target_not_risen',
       seq: 4,
     });
+    // A heal for somebody who has to fight alone.
+    expect(skillRejectedMessage('skill.mend', SKILLS_ERRORS.fights_alone)).toEqual({
+      skillId: 'skill.mend',
+      reason: 'invalid_target',
+      i18nKey: 'error.target_fights_alone',
+    });
     for (const reason of ['too_close', 'not_yet'] as const) {
       expect(skillRejectedMessage('skill.x', SKILLS_ERRORS[reason])).toMatchObject({
         reason,

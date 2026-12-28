@@ -27,6 +27,7 @@ import { GroundMarksLayer, markLook } from '../../render/ground-marks';
 import { classSkillIds, skillOf } from '../../skills/catalog';
 import { formsForFriends } from '../../answers/branch-guide';
 import { bakedEncounterGuide } from '../../encounters/encounter-guide';
+import { WALL_SKILL } from '../../encounters/trial-mobs';
 import { ANSWERS } from '../answers/public';
 import { ENCOUNTERS } from '../encounters/public';
 import { SKILLS } from '../skills/public';
@@ -89,7 +90,8 @@ export const fightsFeature = defineClientFeature({
       lantern && skillOf(catalog, skillId)?.ground?.friends === true
         ? { fill: lantern.deep, edge: lantern.light }
         : null;
-    const options = { classColor, dead: () => me.dead, arenaOf, calm, lightOf };
+    const fromWall = (skillId: string) => skillId === WALL_SKILL;
+    const options = { classColor, dead: () => me.dead, arenaOf, calm, lightOf, fromWall };
     const layer =
       (look && world?.addLayer((ctx) => new GroundMarksLayer(ctx, look, marks, options))) ?? null;
     provide(FIGHTS, {
@@ -100,6 +102,7 @@ export const fightsFeature = defineClientFeature({
         const at = me.pose();
         return at !== null && marks.hostileAt(at.x, at.z, performance.now()) !== null;
       },
+      roundTripMs: () => roundTrip.ms,
       word: () => word,
       blinked(heard) {
         blinks.add(heard);

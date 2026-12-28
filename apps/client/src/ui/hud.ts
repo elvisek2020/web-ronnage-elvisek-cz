@@ -75,7 +75,10 @@ export function createHud(
       const quiet: FocusOptions & { focusVisible?: boolean } = isTouchMode()
         ? { focusVisible: false }
         : {};
-      screen.element.querySelector<HTMLElement>('[data-autofocus], input')?.focus(quiet);
+      const { element } = screen;
+      const first =
+        element.querySelector<HTMLElement>('[data-autofocus]') ?? element.querySelector('input');
+      first?.focus(quiet);
     },
     showError(key) {
       banner.hidden = false;

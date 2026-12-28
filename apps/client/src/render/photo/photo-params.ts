@@ -71,6 +71,7 @@ import { decodeBuckles, encodeBuckles, encodeWorn, WORN_SLOTS } from '@ronnage/p
 import type { RenderQuality } from '../render-quality';
 import { photoModeRequested } from './photo-flag';
 import { PHOTO_DREAM_THINGS, type PhotoDream } from './photo-dream';
+import { PHOTO_TRIAL_THINGS, type PhotoTrial } from './photo-trial';
 import { PHOTO_WORDS, type PhotoShoals } from './photo-shoals';
 import type { PhotoSummit } from './photo-summit';
 import type { PhotoTide } from './photo-tide';
@@ -147,6 +148,8 @@ export interface PhotoParams {
   summit: PhotoSummit | null;
   /** V1: crusts, clods, the glow and the body of a dream; null = none of them is asked for. */
   dream: PhotoDream | null;
+  /** HN, PV1: the two trials on the top of Hláska; null = nothing of them is asked for. */
+  trial: PhotoTrial | null;
   /** P1: the hour of the sea. */
   tide: PhotoTide;
   /** P5: the boat west of Brodec is loaded. */
@@ -264,6 +267,13 @@ function dreamOf(params: URLSearchParams): PhotoDream | null {
   return things.size === 0 ? null : { things, share: num(params.get('share'), 0, 1, 1) };
 }
 
+/** HN, PV1: `trial=armour,open,lamps&share=0.4`. */
+function trialOf(params: URLSearchParams): PhotoTrial | null {
+  const asked = (params.get('trial') ?? '').split(',');
+  const things = new Set(PHOTO_TRIAL_THINGS.filter((thing) => asked.includes(thing)));
+  return things.size === 0 ? null : { things, share: num(params.get('share'), 0, 1, 1) };
+}
+
 const SHOAL_PARAMS = ['cabin', 'word', 'lamps', 'lights', 'far'] as const;
 
 /** P2 to P5. */
@@ -352,6 +362,7 @@ export function parsePhotoParams(search: string): PhotoParams | null {
     air: AFTERMATH_LOOKS.find((look) => look === (params.get('air') ?? preset.air)) ?? null,
     summit: summitOf(params),
     dream: dreamOf(params),
+    trial: trialOf(params),
     tide: tideOf(params, preset),
     load: params.get('load') === '1',
     carry: params.has('carry') ? (num(params.get('carry'), -360, 360, 0) * Math.PI) / 180 : null,

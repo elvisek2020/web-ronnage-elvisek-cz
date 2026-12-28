@@ -1,7 +1,9 @@
+import type { Encounter } from '@ronnage/content-schema';
 import type { EntityId, SimContext, World } from '../../core';
 import { lendForTrial } from '../branches';
 import { autoAttackTargetOf, stopAutoAttack } from '../combat';
 import { endCrustsOf, endPatchesOf } from '../hazards';
+import { cancelLooseMarks } from '../marks';
 import { cancelCast, castingOf } from '../skills';
 import { joinFaction } from '../vitals';
 import { EncounterRun } from './components';
@@ -31,6 +33,38 @@ export function encounterStateOf(
     remainingMs: left(run.startedMs + encounter.limit_s * 1000),
     ...(preludeMs > 0 ? { preludeMs } : {}),
     ...(run.hurried ? { hurried: true } : {}),
+    ...rulesViewOf(encounter, run, (untilMs) => (untilMs > 0 ? left(untilMs + waitedMs) : 0)),
+  };
+}
+
+/** HN, PV1: what the rules of this encounter say now; nothing for one that has none of them. */
+function rulesViewOf(
+  { draughts, drops, skin }: Encounter,
+  run: EncounterRun,
+  left: (untilMs: number) => number,
+): Partial<EncounterView> {
+  const { silence } = run;
+  return {
+    ...(draughts === undefined ? {} : { draughtsLeft: Math.max(0, draughts - run.drunk) }),
+    ...(skin ? { openMs: left(run.openUntilMs) } : {}),
+    ...(silence
+      ? {
+          hush: {
+            fadeMs: left(silence.listensMs),
+            endMs: left(silence.endsMs),
+            ...(silence.loud === null ? {} : { loud: silence.loud }),
+          },
+        }
+      : {}),
+    ...(drops
+      ? {
+          drops: run.drops.map(({ readyAtMs, downAtMs }) => ({
+            readyMs: left(readyAtMs),
+            ...(downAtMs === null ? {} : { fallMs: left(downAtMs) }),
+          })),
+          slippedMs: left(run.slipsUntilMs),
+        }
+      : {}),
   };
 }
 
@@ -59,8 +93,9 @@ export function endRun(ctx: SimContext, mob: EntityId, result: SimEncounterResul
   const { world, bus, clock } = ctx;
   const run = world.exists(mob) ? world.get(mob, EncounterRun) : undefined;
   if (!run || run.result !== null) return;
-  writeRun(world, mob, { result, turn: null, endedMs: clock.nowMs });
+  writeRun(world, mob, { result, turn: null, silence: null, endedMs: clock.nowMs });
   cancelCast(ctx, mob, 'died');
+  cancelLooseMarks(ctx, mob);
   stopAutoAttack(ctx, mob, 'command');
   endPatchesOf(ctx, mob);
   endCrustsOf(ctx, mob);

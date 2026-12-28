@@ -136,7 +136,8 @@ R.max_chase_path_m })`; u řízeného cíle se při `blocked`, `out_of_bounds` n
    (bod ve zdi, za okrajem zóny, za vodou) zkusí jednou znovu se stojícím cílem. Úspěch → `repathAtMs = now + R.repath_interval_ms`,
    uloží `goal`; `busy` nebo `immobile` → `repathAtMs` totéž a `goal = null` (zkusí znovu); jiná chyba → jeden
    další pokus přímo na pozici cíle (M4.13), teprve potom `target_lost`.
-   Od V1 se může přiblížení **zadržet** (`registerApproachHold`): útočník stojí a zkouší to dál, útok nekončí. Říká to jen `skills` o postavě, která stojí na kůře a kolem je žár ([marks.md](marks.md)).
+   Od V1 se může přiblížení **zadržet** (`registerApproachHold`): útočník stojí a zkouší to dál, útok nekončí. Říká to jen `skills` o postavě, která stojí na kůře a kolem je žár ([marks.md](marks.md)); od HN a PV1 je to seznam a stačí jeden.
+   Od PV1 se útok může **zadržet celý** (`registerAttackHold`, dotaz `isAttackHeld`): nejde ani nebije, ale nekončí, a čeká i chůze na dosah dovednosti (`skills.approach`). Říká to `encounters`, dokud tvor poslouchá ([encounters.md](encounters.md)).
 
 **Úder:** `rolls = { miss: rng.next(), crit: rng.next(), variance: rng.next() }` (vždy tři
 hodnoty v tomto pořadí, determinismus nezávisí na výsledku); `outcome = resolveAttack({ patk },

@@ -157,6 +157,13 @@ html.saves-battery .screen--world .hud__panel {
   visibility: hidden;
 }
 
+/* One column in the lobby: its main button sticks to the lower edge, right where the label is. */
+@media (width < 900px) {
+  .hud:has(.screen--lobby) .hud__version {
+    visibility: hidden;
+  }
+}
+
 /* M6.7: on a tablet the corner belongs to the system (its handle for the size of the window); the title says the version. */
 html.is-touch .hud:has(.screen--world) .hud__version {
   visibility: hidden;

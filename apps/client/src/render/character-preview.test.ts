@@ -1,24 +1,9 @@
-import type { EnvironmentVisuals } from '@ronnage/content-schema';
-import {
-  ACESFilmicToneMapping,
-  DirectionalLight,
-  HemisphereLight,
-  NoToneMapping,
-  Scene,
-  SRGBColorSpace,
-  type WebGLRenderer,
-} from 'three';
 import { describe, expect, it } from 'vitest';
 import {
-  PREVIEW_LIGHTS_UNTONED,
-  previewLights,
-  setupPreviewLighting,
   PREVIEW_DEFAULT_PIXEL_RATIO_CAP,
   PREVIEW_FOV_DEG,
-  PREVIEW_FRAMINGS,
   PREVIEW_MAX_FRAME_S,
   PREVIEW_POSES,
-  PREVIEW_SWAY_PERIOD_S,
   changeFront,
   contactAlpha,
   dragAngle,
@@ -31,7 +16,6 @@ import {
   wrapAngle,
   type TurnState,
 } from './character-preview';
-import { CHARACTER_MODEL_HEIGHT } from './character-model';
 
 describe('wrapAngle', () => {
   it('wraps into [-π, π)', () => {
@@ -44,11 +28,9 @@ describe('wrapAngle', () => {
   });
 });
 
-describe('turn of the figure (M4.14: a sway around the front, never the back)', () => {
+describe('turn of the figure', () => {
   const turn = (over: Partial<TurnState> = {}): TurnState => ({
     front: 0.3,
-    sway: 0.4,
-    swayS: 0,
     offset: 0,
     held: false,
     ...over,
@@ -60,27 +42,16 @@ describe('turn of the figure (M4.14: a sway around the front, never the back)', 
     }
   };
 
-  it('starts at the front view and stays within the sway on both sides', () => {
-    const state = turn();
-    expect(turnYaw(state)).toBeCloseTo(0.3);
-    let low = Infinity;
-    let high = -Infinity;
-    run(state, 2 * PREVIEW_SWAY_PERIOD_S, (yaw) => {
-      low = Math.min(low, yaw);
-      high = Math.max(high, yaw);
-    });
-    expect(high).toBeCloseTo(0.3 + 0.4, 2);
-    expect(low).toBeCloseTo(0.3 - 0.4, 2);
-  });
-
-  it('shows the face of every class over the whole sway', () => {
-    for (const pose of Object.values(PREVIEW_POSES)) {
-      expect(Math.abs(pose.yaw) + pose.sway).toBeLessThan((65 * Math.PI) / 180);
+  it('stands still at the front view of every class, its face towards the viewer', () => {
+    for (const { yaw } of Object.values(PREVIEW_POSES)) {
+      const state = turn({ front: yaw });
+      run(state, 20, (now) => expect(now).toBeCloseTo(yaw));
+      expect(Math.abs(yaw)).toBeLessThan(0.5);
     }
   });
 
   it('keeps the view the player turned it to, then eases back without a jump', () => {
-    const state = turn({ swayS: 2, offset: 2.5, held: true });
+    const state = turn({ offset: 2.5, held: true });
     const yaw = turnYaw(state);
     run(state, 5);
     expect(turnYaw(state)).toBe(yaw);
@@ -94,23 +65,24 @@ describe('turn of the figure (M4.14: a sway around the front, never the back)', 
   });
 
   it('changes to the front view of another class without a jump', () => {
-    const state = turn({ swayS: 1, offset: 0.2 });
+    const state = turn({ offset: 0.2 });
     const yaw = turnYaw(state);
-    changeFront(state, { yaw: -0.5, sway: 0.1 });
+    changeFront(state, -0.5);
     expect(turnYaw(state)).toBeCloseTo(yaw);
     run(state, 3);
     expect(state.offset).toBe(0);
   });
 
   it('clamps long, negative and broken frame steps', () => {
-    for (const [dt, moved] of [
+    for (const [dt, taken] of [
       [10, PREVIEW_MAX_FRAME_S],
       [-1, 0],
       [Number.NaN, 0],
     ] as const) {
-      const state = turn();
+      const [state, same] = [turn({ offset: 1 }), turn({ offset: 1 })];
       stepTurn(state, dt);
-      expect(state.swayS).toBeCloseTo(moved);
+      stepTurn(same, taken);
+      expect(state.offset).toBe(same.offset);
     }
   });
 });
@@ -208,59 +180,5 @@ describe('haloAlpha', () => {
     expect(haloAlpha(1)).toBe(0);
     expect(haloAlpha(1.4)).toBe(0);
     expect(haloAlpha(Number.NaN)).toBe(0);
-  });
-});
-
-describe('preview lighting (M4.3.1 §6.6)', () => {
-  const environment = {
-    lighting: {
-      tone_mapping: 'aces',
-      exposure: 1.05,
-      sun: { color: '#fff0d6', intensity: 3.2, elevation_deg: 46, azimuth_deg: 225 },
-      hemisphere: { sky: '#cfe3ff', ground: '#5f5a3e', intensity: 1.1 },
-      ambient: { color: '#ffffff', intensity: 0.15 },
-      shadow: { bias: -0.0004, normal_bias: 0.03, radius: 2, extent_m: 45 },
-    },
-  } as unknown as EnvironmentVisuals;
-
-  it('derives a warm key, sky fill and cool rim from the world lighting', () => {
-    expect(previewLights(null)).toBe(PREVIEW_LIGHTS_UNTONED);
-    const lights = previewLights(environment);
-    expect(lights.key.color).toBe('#fff0d6');
-    expect(lights.key.intensity).toBeGreaterThan(2);
-    expect(lights.hemisphere.sky).toBe('#cfe3ff');
-    expect(lights.rim.intensity).toBeLessThan(lights.key.intensity);
-    expect(lights.rim.color).not.toBe(lights.key.color);
-    // M4.14: a low front fill, so black cloth keeps its folds; clearly weaker than the key.
-    expect(lights.fill.intensity).toBeGreaterThan(0);
-    expect(lights.fill.intensity).toBeLessThan(lights.key.intensity / 2);
-  });
-
-  it('applies the world colour pipeline and adds the lights', () => {
-    const renderer = {} as WebGLRenderer;
-    const scene = new Scene();
-    const { hemisphere, key, rim, fill } = setupPreviewLighting(renderer, scene, environment);
-    expect(renderer.outputColorSpace).toBe(SRGBColorSpace);
-    expect(renderer.toneMapping).toBe(ACESFilmicToneMapping);
-    expect(renderer.toneMappingExposure).toBe(1.05);
-    expect(scene.children).toEqual([hemisphere, key, rim, fill]);
-    expect(hemisphere).toBeInstanceOf(HemisphereLight);
-    expect(key).toBeInstanceOf(DirectionalLight);
-    expect(key.color.getHexString()).toBe('fff0d6');
-
-    const untoned = {} as WebGLRenderer;
-    setupPreviewLighting(untoned, new Scene(), null);
-    expect(untoned.toneMapping).toBe(NoToneMapping);
-    expect(untoned.toneMappingExposure).toBe(1);
-  });
-});
-
-describe('lobby framing (M4.14 §5.4)', () => {
-  it('shows the figure on about two thirds of the stage with the feet near its bottom', () => {
-    const { frameHeight, targetY } = PREVIEW_FRAMINGS.lobby;
-    expect(CHARACTER_MODEL_HEIGHT / frameHeight).toBeGreaterThan(0.6);
-    expect(CHARACTER_MODEL_HEIGHT / frameHeight).toBeLessThan(0.7);
-    // Feet (y = 0) from the top of the canvas, as a share of its height (lobby.css aims for 85 %).
-    expect(0.5 + targetY / frameHeight).toBeCloseTo(0.85, 1);
   });
 });

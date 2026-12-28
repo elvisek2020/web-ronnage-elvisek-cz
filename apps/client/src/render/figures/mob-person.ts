@@ -6,6 +6,7 @@ import type { ClipRef, ItemCatalog, MobPerson, PeopleVisuals } from '@ronnage/co
 import type { RenderCatalog } from '../assets/catalog';
 import { equippedGearOf, resolveLook, type CharacterLook } from './appearance-render';
 import type { Mirrored } from './mirror-state';
+import { trialBodyOf } from '../../encounters/trial-mobs';
 import { dreamOf } from './mob-dream';
 import { movesOutWhenBeaten } from './mob-tenant';
 import { piecesOf, piecesOfWorn, WORN_SLOTS, wornItemsOf } from './wardrobe/pieces';
@@ -23,12 +24,14 @@ export const fleesWhenBeaten = (catalog: RenderCatalog | null, templateId: strin
 
 /**
  * R2.4: how it goes when it is beaten, for the words of the target frame; null = it lies there like every creature. P4: a stone was never alive, it only falls silent.
- * V1: a dream sleeps on.
+ * V1: a dream sleeps on. HN, PV1: an empty suit kneels and waits, a statue is a statue again.
  */
 export const goesHow = (
   catalog: RenderCatalog | null,
   { model, templateId }: { readonly model?: string; readonly templateId: string },
-): 'flees' | 'fades' | 'sleeps' | 'stills' | null => {
+): 'flees' | 'fades' | 'sleeps' | 'stills' | 'kneels' | 'listens' | null => {
+  const trial = trialBodyOf(templateId);
+  if (trial) return trial === 'armour' ? 'kneels' : 'listens';
   if (model === 'stone') return 'stills';
   if (dreamOf(templateId)) return 'sleeps';
   if (fleesWhenBeaten(catalog, templateId)) return 'flees';

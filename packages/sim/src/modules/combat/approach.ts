@@ -124,15 +124,32 @@ function standOffPoint(
 /** Does something keep `walker` where it stands, so that no attack may lead it away? Asked in every tick of a chase. */
 export type ApproachHold = (ctx: SimContext, walker: EntityId) => boolean;
 
-const holds = new WeakMap<World, ApproachHold>();
+const approachHolds = new WeakMap<World, ApproachHold[]>();
+const attackHolds = new WeakMap<World, ApproachHold[]>();
+
+function add(holds: WeakMap<World, ApproachHold[]>, world: World, hold: ApproachHold): void {
+  const list = holds.get(world);
+  if (list) list.push(hold);
+  else holds.set(world, [hold]);
+}
 
 /**
  * V1: who says that an attack waits instead of walking: `skills`, for whoever stands on a crust while the ground glows (step-aside.ts); `combat`
- * stands below the modules that know it. One per world, the last one counts.
+ * stands below the modules that know it. Several may, one is enough.
  */
-export function registerApproachHold(world: World, hold: ApproachHold): void {
-  holds.set(world, hold);
-}
+export const registerApproachHold = (world: World, hold: ApproachHold): void =>
+  add(approachHolds, world, hold);
+
+/**
+ * PV1: who says that an attack does nothing at all now, neither a step nor a blow: `encounters`, while a creature listens. The attack stays, and so does
+ * a walk into the range of a skill; both go on by themselves once nobody holds them. Several may, one is enough.
+ */
+export const registerAttackHold = (world: World, hold: ApproachHold): void =>
+  add(attackHolds, world, hold);
+
+/** PV1: does the attack of `walker` rest now (`registerAttackHold`)? */
+export const isAttackHeld = (ctx: SimContext, walker: EntityId): boolean =>
+  attackHolds.get(ctx.world)?.some((hold) => hold(ctx, walker)) === true;
 
 /**
  * One tick of the walk of `walker` to `target`, called only while the target is out of reach (both
@@ -152,7 +169,7 @@ export function planApproach(
   const now = clock.nowMs;
   const position = world.require(walker, Position);
   const targetPosition = world.require(target, Position);
-  if (holds.get(world)?.(ctx, walker)) {
+  if (approachHolds.get(world)?.some((hold) => hold(ctx, walker))) {
     if (world.get(walker, MovePath)?.by === options.by) stopMoving(ctx, walker, 'halted');
     return { kind: 'keep' };
   }

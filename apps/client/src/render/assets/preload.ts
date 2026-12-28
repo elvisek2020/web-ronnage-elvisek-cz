@@ -137,7 +137,7 @@ export function preloadFirstEntry(
 }
 
 /** Runs `job` when the page is idle (Safari has no `requestIdleCallback`). */
-function whenIdle(job: () => void): () => void {
+export function whenIdle(job: () => void): () => void {
   if (typeof requestIdleCallback === 'function') {
     const handle = requestIdleCallback(job, { timeout: 2000 });
     return () => cancelIdleCallback(handle);
@@ -183,9 +183,28 @@ export function prefetchQuietly(
 }
 
 /** The player asked the browser to save data (Chrome's Data Saver): fetch only what is needed. */
-function savesData(): boolean {
+export function savesData(): boolean {
   if (typeof navigator === 'undefined') return false;
   return (navigator as { connection?: { saveData?: boolean } }).connection?.saveData === true;
+}
+
+/**
+ * „Jak chceš hrát?“: fetches the person that opens the creation screen while the player reads, so somebody stands there when it
+ * opens. `character` = class and look, in the clothes and with the weapon of the first day.
+ */
+export function prefetchFirstPerson(
+  settings: ClientSettings,
+  { classId, appearance }: Pick<OwnCharacter, 'classId' | 'appearance'>,
+): void {
+  const catalog = renderCatalog();
+  if (!catalog || !qualityProfile(settings.graphics.quality).models || savesData()) return;
+  whenIdle(() => {
+    const worn = piecesOfWorn('', classId, catalog.visuals.wardrobe, bakedItemCatalog());
+    const look = resolveLook(catalog, classId, '#ffffff', appearance, undefined, worn);
+    const registry = sharedAssetRegistry();
+    if (look.body !== null) loadCharacterAssets(look, registry, catalog).catch(() => {});
+    registry.prefetch('lobby');
+  });
 }
 
 /** Lobby: fetches the first picture of the world while the player looks at the characters. */

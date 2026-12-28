@@ -1,27 +1,27 @@
 /**
- * Live 3D preview of a character in the lobby (M4.4 §3.4): its own small WebGLRenderer and
- * transparent canvas inside `container`, a lit pedestal with a soft glow, the character model
- * gently swaying around a front three-quarter view (the player turns it all the way by dragging). M4.3: the model is the same `CharacterFigure` as in
- * the world (procedural first, the rigged GLB swapped in when loaded) with the subject's
- * appearance, playing its idle clip; changing the appearance re-tints or swaps parts in place. The loop runs only while the canvas is attached, on
- * screen and the tab is visible; with prefers-reduced-motion there is no sway or bob and
- * frames are drawn on demand only. `dispose()` frees the renderer, its WebGL context, the
- * observers and listeners (the lobby calls it when the screen is left).
+ * Live 3D picture of one character: the stage of the lobby and the figure of the window „Postava“. Its own small WebGLRenderer
+ * with a transparent canvas inside `container`; the figure is the same `CharacterFigure` as in the world, only in better light
+ * (`preview-stage/light.ts`) and in a stance that looks at the viewer (`figures/presence.ts`). The player turns it by dragging.
  *
- * The pure helpers (`stepTurn`, `dragAngle`, …) carry the logic and are unit-tested; the
- * WebGL/DOM glue stays thin (Vitest runs in node without WebGL).
+ * In the lobby the canvas is the whole page and a camera with a long lens glides between the figure and its face
+ * (`preview-stage/stage-camera.ts`); in the window it is a box with a fixed camera.
+ *
+ * The loop runs only while the canvas is attached, on screen and the tab is visible, and draws half of the pictures after a while
+ * without a touch; with prefers-reduced-motion nothing moves by itself and pictures are drawn on demand only. `dispose()` frees the
+ * renderer, its WebGL context, the observers and listeners (the lobby calls it when the screen is left).
+ *
+ * The pure helpers (`stepTurn`, `dragAngle`, …) carry the logic and are unit-tested; the WebGL/DOM glue stays thin (Vitest runs in
+ * node without WebGL).
  */
 import {
   AdditiveBlending,
   CircleGeometry,
-  CylinderGeometry,
   DataTexture,
-  DirectionalLight,
   Group,
-  HemisphereLight,
+  LinearFilter,
   Mesh,
   MeshBasicMaterial,
-  MeshLambertMaterial,
+  PCFShadowMap,
   PerspectiveCamera,
   RingGeometry,
   Scene,
@@ -29,15 +29,20 @@ import {
   WebGLRenderer,
   type Object3D,
 } from 'three';
-import type { EnvironmentVisuals, ItemCatalog } from '@ronnage/content-schema';
+import type { ItemCatalog } from '@ronnage/content-schema';
 import { bakedItemCatalog } from '../inventory/item-catalog';
 import { sharedAssetRegistry, type AssetRegistry } from './assets/asset-registry';
 import { renderCatalog, type RenderCatalog } from './assets/catalog';
 import { CHARACTER_MODEL_HEIGHT } from './character-model';
-import { resolveLook, type EquippedGear } from './figures/appearance-render';
-import { CharacterFigure } from './figures/character-figure';
+import { resolveLook, type CharacterLook, type EquippedGear } from './figures/appearance-render';
+import { CharacterFigure, loadCharacterAssets } from './figures/character-figure';
 import { piecesOfWorn } from './figures/wardrobe/pieces';
 import { applyColorPipeline, defaultEnvironment } from './lighting';
+import { PortraitLight } from './preview-stage/light';
+import { FLARE_S, RuneMotes } from './preview-stage/motes';
+import { Pace } from './preview-stage/pace';
+import type { PreviewShot } from './preview-stage/shots';
+import { StageCamera, type Box } from './preview-stage/stage-camera';
 
 export interface CharacterPreviewOptions {
   /** Element the canvas is appended to (sized by CSS; the preview follows its size). */
@@ -53,6 +58,8 @@ export interface CharacterPreviewOptions {
   models?: boolean;
   /** M4.14: camera framing row of `PREVIEW_FRAMINGS` (default `lobby`). */
   framing?: PreviewFraming;
+  /** Lobby: the free place in the canvas the picture is composed for (px), absent = all of it. */
+  stageBox?: () => Box;
   /** M4.14: frame rate cap of the loop (absent = every display frame). */
   maxFps?: number;
   /**
@@ -65,6 +72,8 @@ export interface CharacterPreviewOptions {
    * drawn again by itself.
    */
   onContext?: (available: boolean) => void;
+  /** The character of the last `show` stands there now (also when it only changed its colours). */
+  onStanding?: () => void;
   /** Tests / special cases: defaults to the shared registry and the baked catalog. */
   registry?: AssetRegistry;
   catalog?: RenderCatalog | null;
@@ -98,6 +107,10 @@ export interface CharacterPreview {
    * is shown.
    */
   faceFront(now?: boolean): void;
+  /** Lobby: the whole figure or its face; the camera glides there, `now` = at once. */
+  look(shot: PreviewShot, now?: boolean): void;
+  /** Loads what this character needs, so it can stand there without waiting. Shows nothing. */
+  prepare(subject: CharacterPreviewSubject): void;
   /**
    * M4.14: false parks the preview (no loop, no draw; the context stays). Starts active; becoming
    * active again starts from the front view.
@@ -109,11 +122,6 @@ export interface CharacterPreview {
 
 // --- tuning (presentation only, not game content) ---------------------------------------------
 
-/**
- * M4.14: the figure sways to both sides of its front view, one full swing per period (s). It never
- * turns its back by itself: hair, skin and beard are chosen on the face.
- */
-export const PREVIEW_SWAY_PERIOD_S = 12;
 /** M4.14: how fast (1/s) a turned figure comes back to the front. */
 export const PREVIEW_RETURN_RATE = 5;
 /** Longest frame step (s): a stalled tab must not make the figure jump. */
@@ -122,75 +130,55 @@ export const PREVIEW_MAX_FRAME_S = 0.1;
 export interface PreviewPose {
   /** Front three-quarter yaw (rad; 0 = facing the camera, positive = towards the right). */
   readonly yaw: number;
-  /** How far (rad) it sways to both sides of that view. */
-  readonly sway: number;
-  /** Middle of body, weapon and off-hand over the sway (m, right of the feet): `window` aims there. */
+  /** Middle of body, weapon and off-hand (m, right of the feet): `window` aims there. */
   readonly middleX: number;
 }
 
-/**
- * Staff: the raised head stays beside the face over a wide sway. Weapon and shield (M6.5): the weapon stands beside
- * the head (`rules.ready_pose`), the shield covers one side of the body; a small sway keeps both beside the armour.
- * `character-preview-reach.test.ts` checks that nothing leaves the canvas.
- */
+/** `character-preview-reach.test.ts` checks that no weapon, staff or shield leaves the canvas. */
 export const PREVIEW_POSES: Readonly<Record<'attack_melee' | 'attack_cast', PreviewPose>> = {
-  attack_melee: { yaw: 0.63, sway: (10 * Math.PI) / 180, middleX: -0.14 },
-  attack_cast: { yaw: 0.3, sway: (25 * Math.PI) / 180, middleX: -0.04 },
+  attack_melee: { yaw: 0.34, middleX: -0.07 },
+  attack_cast: { yaw: 0.3, middleX: -0.04 },
 };
 /** Default pixel ratio cap when the caller passes none (= the "high" preset). */
 export const PREVIEW_DEFAULT_PIXEL_RATIO_CAP = 2;
-/** Vertical field of view of the preview camera (degrees). */
+/** Vertical field of view of the camera of the window „Postava“ (degrees). */
 export const PREVIEW_FOV_DEG = 30;
 /** Dragging across this many CSS pixels turns the figure once (container narrower → clamped). */
 const MIN_DRAG_WIDTH_PX = 240;
 
-/** The figure stands on the ground plane (no pedestal disc in the scene, see below). */
-const PEDESTAL_HEIGHT = 0;
-const PEDESTAL_RADIUS = 0.95;
-const GLOW_RING_INNER = 1.0;
-const GLOW_RING_OUTER = 1.16;
-const HALO_RADIUS = 1.9;
+/** Golden light on the dark ground of the window „Postava“ (m); the lobby has a painted circle of runes there. */
+const RING_M = [1, 1.16] as const;
+const HALO_RADIUS_M = 1.3;
 const ACCENT = 0xd9b45a;
-/**
- * Area the camera keeps in view on the lobby stage (m). M4.14: the figure takes about two thirds of the
- * height (free air above for the notices); the width covers the glow ring with its perspective.
- */
-const FRAME_HEIGHT = PEDESTAL_HEIGHT + CHARACTER_MODEL_HEIGHT * 1.5;
-const FRAME_WIDTH = 2 * GLOW_RING_OUTER + 0.4;
-/** Camera looks slightly down at the figure (rad). */
+/** Camera of the window looks slightly down at the figure (rad). */
 const CAMERA_ELEVATION = 0.12;
-/**
- * Aim above the middle of the figure so it stands in the lower part of the canvas (feet at ~85 % of
- * its height): lobby.css puts the painted rune platform of the key art there.
- */
-const TARGET_Y = PEDESTAL_HEIGHT + CHARACTER_MODEL_HEIGHT * 0.53;
 
 /** M4.14: joints of the GLB bodies the foot shadows follow. */
 const FOOT_JOINTS = ['foot_l', 'foot_r'] as const;
-/** M4.14: opacity of the contact shadows; weaker on the dark stage of the character window. */
+/** M4.14: opacity of the soft contact shadows. */
 const CONTACT_STRENGTH = {
-  lobby: { body: 0.62, foot: 0.55 },
+  lobby: { body: 0.25, foot: 0.4 },
   window: { body: 0.4, foot: 0.4 },
 } as const;
+
+/** The shades of the figure are there after this long (s), as long as the figure itself fades in. */
+const SHADE_IN_S = 0.35;
+/** Rest of the loop: so long after the last touch, so many frames a second. */
+const REST_AFTER_MS = 8000;
+const REST_FPS = 30;
 
 /** M4.14: who shows the figure: the lobby stage or the character window (portrait canvas). */
 export type PreviewFraming = 'lobby' | 'window';
 
 /**
- * M4.14 (docs/milestones/M4.14.md §5.4, §6.5): the area kept in view and the height the camera aims
- * at (m) per place. The `lobby` row belongs to the lobby writer (W2), `window` to W3.
+ * What the window „Postava“ keeps in view and the height it aims at (m): head to feet with a small margin, wide enough for the
+ * largest weapon and shield (M6.5).
  */
-export const PREVIEW_FRAMINGS: Readonly<
-  Record<PreviewFraming, { frameHeight: number; frameWidth: number; targetY: number }>
-> = {
-  lobby: { frameHeight: FRAME_HEIGHT, frameWidth: FRAME_WIDTH, targetY: TARGET_Y },
-  // Tight: head to feet with a small margin, wide enough for the largest weapon and shield (M6.5).
-  window: {
-    frameHeight: CHARACTER_MODEL_HEIGHT * 1.25,
-    frameWidth: 1.45,
-    targetY: CHARACTER_MODEL_HEIGHT * 0.52,
-  },
-};
+export const WINDOW_FRAMING = {
+  frameHeight: CHARACTER_MODEL_HEIGHT * 1.25,
+  frameWidth: 1.45,
+  targetY: CHARACTER_MODEL_HEIGHT * 0.52,
+} as const;
 
 // --- pure helpers (tested) ---------------------------------------------------------------------
 
@@ -202,17 +190,13 @@ export function wrapAngle(angle: number): number {
   return wrapped - Math.PI;
 }
 
-/** M4.14: how the figure is turned: the sway around `front` plus what the player added. */
+/** M4.14: how the figure is turned: its front view plus what the player added. */
 export interface TurnState {
   /** Front view of the shown class (rad). */
   front: number;
-  /** Its sway to both sides (rad). */
-  sway: number;
-  /** Phase of the sway (s). */
-  swayS: number;
   /** The player's own turn on top (rad), eased back to 0 unless `held`. */
   offset: number;
-  /** The player turned the figure: it stays as they left it (no sway). */
+  /** The player turned the figure: it stays as they left it. */
   held: boolean;
 }
 
@@ -227,29 +211,25 @@ export function frameDue(nowMs: number, lastMs: number | null, maxFps?: number):
 
 /** Yaw of the figure (rad, wrapped). */
 export function turnYaw(turn: TurnState): number {
-  const sway = turn.sway * Math.sin((turn.swayS / PREVIEW_SWAY_PERIOD_S) * 2 * Math.PI);
-  return wrapAngle(turn.front + sway + turn.offset);
+  return wrapAngle(turn.front + turn.offset);
 }
 
 /**
- * One frame of the turn: nothing while the player holds or has turned the figure; else the sway
- * goes on and a remaining turn eases back to the front. `dtS` is clamped to 0…PREVIEW_MAX_FRAME_S.
+ * One frame of the turn: nothing while the player holds or has turned the figure, else a remaining turn eases back to the
+ * front. `dtS` is clamped to 0…PREVIEW_MAX_FRAME_S.
  */
 export function stepTurn(turn: TurnState, dtS: number): void {
   if (turn.held) return;
   const step = Number.isFinite(dtS) ? Math.min(Math.max(dtS, 0), PREVIEW_MAX_FRAME_S) : 0;
-  turn.swayS = (turn.swayS + step) % PREVIEW_SWAY_PERIOD_S;
   turn.offset *= Math.exp(-PREVIEW_RETURN_RATE * step);
   if (Math.abs(turn.offset) < 1e-4) turn.offset = 0;
 }
 
 /** Another class has another front view: the drawn yaw stays, the difference eases away. */
-export function changeFront(turn: TurnState, pose: Pick<PreviewPose, 'yaw' | 'sway'>): void {
+export function changeFront(turn: TurnState, yaw: number): void {
   const drawn = turnYaw(turn);
-  turn.front = pose.yaw;
-  turn.sway = pose.sway;
-  turn.offset = 0;
-  turn.offset = wrapAngle(drawn - turnYaw(turn));
+  turn.front = yaw;
+  turn.offset = wrapAngle(drawn - yaw);
 }
 
 /** Yaw while dragging: one full turn per container width (at least MIN_DRAG_WIDTH_PX). */
@@ -271,8 +251,8 @@ export function previewPixelRatio(devicePixelRatio: number, cap?: number): numbe
 export function previewCameraDistance(
   aspect: number,
   fovDeg: number = PREVIEW_FOV_DEG,
-  frameHeight: number = FRAME_HEIGHT,
-  frameWidth: number = FRAME_WIDTH,
+  frameHeight: number = WINDOW_FRAMING.frameHeight,
+  frameWidth: number = WINDOW_FRAMING.frameWidth,
 ): number {
   const safeAspect = Number.isFinite(aspect) && aspect > 0 ? aspect : 1;
   const halfTan = Math.tan((fovDeg * Math.PI) / 180 / 2);
@@ -281,32 +261,22 @@ export function previewCameraDistance(
   return Math.max(forHeight, forWidth);
 }
 
-/**
- * M4.14: sets the preview camera for a canvas of `width` × `height` px; `middleX` (m) is what it
- * aims at sideways (only the narrow window canvas needs it).
- */
-export function placePreviewCamera(
+/** M4.14: sets the camera of the window for a canvas of `width` × `height` px; `middleX` (m) is what it aims at sideways. */
+export function placeWindowCamera(
   camera: PerspectiveCamera,
   width: number,
   height: number,
-  place: PreviewFraming,
-  middleX = 0,
+  middleX: number,
 ): void {
-  const framing = PREVIEW_FRAMINGS[place];
-  const x = place === 'window' ? middleX : 0;
+  const { targetY } = WINDOW_FRAMING;
   camera.aspect = width / height;
-  const distance = previewCameraDistance(
-    camera.aspect,
-    PREVIEW_FOV_DEG,
-    framing.frameHeight,
-    framing.frameWidth,
-  );
+  const distance = previewCameraDistance(camera.aspect);
   camera.position.set(
-    x,
-    framing.targetY + distance * Math.sin(CAMERA_ELEVATION),
+    middleX,
+    targetY + distance * Math.sin(CAMERA_ELEVATION),
     distance * Math.cos(CAMERA_ELEVATION),
   );
-  camera.lookAt(x, framing.targetY, 0);
+  camera.lookAt(middleX, targetY, 0);
   camera.updateProjectionMatrix();
 }
 
@@ -322,100 +292,6 @@ export function contactAlpha(r: number): number {
   if (!(r < 1)) return 0;
   const t = 1 - Math.max(r, 0);
   return Math.round(255 * t * t * (3 - 2 * t));
-}
-
-/** One light of the preview rig (`#rrggbb`, three.js intensity). */
-export interface PreviewLight {
-  readonly color: string;
-  readonly intensity: number;
-}
-
-/**
- * The preview's lights: sky/ground fill, warm key from the front left, cool rim behind and (M4.14)
- * a low warm fill from the front right, so black cloth keeps its folds.
- */
-export interface PreviewLights {
-  readonly hemisphere: {
-    readonly sky: string;
-    readonly ground: string;
-    readonly intensity: number;
-  };
-  readonly key: PreviewLight;
-  readonly rim: PreviewLight;
-  readonly fill: PreviewLight;
-}
-
-/** The M4.3 rig (no tone mapping): used without an environment. */
-export const PREVIEW_LIGHTS_UNTONED: PreviewLights = {
-  hemisphere: { sky: '#dfe8ff', ground: '#5a4a38', intensity: 1.3 },
-  key: { color: '#fff1d6', intensity: 2.4 },
-  rim: { color: '#9fc4ff', intensity: 1.4 },
-  fill: { color: '#ffd9a8', intensity: 0.8 },
-};
-
-/** Cool rim colour of the tone-mapped rig (the world has no rim light). */
-const PREVIEW_RIM_COLOR = '#a9c8ff';
-/** Key = the world sun scaled by this (the figure is lit closer and from the front). */
-const PREVIEW_KEY_FACTOR = 0.9;
-/** Rim intensity relative to the key. */
-const PREVIEW_RIM_FACTOR = 0.55;
-/** Hemisphere fill relative to the world's (the lobby art is darker than the open world). */
-const PREVIEW_FILL_FACTOR = 1.15;
-/** Ground bounce colour of the fill: the lit, warm stone of the platform. */
-const PREVIEW_FILL_GROUND = '#8a7658';
-/** M4.14: the low front fill, colour and intensity relative to the key. */
-const PREVIEW_FRONT_FILL_COLOR = '#ffd9a8';
-const PREVIEW_FRONT_FILL_FACTOR = 0.4;
-
-/**
- * Lights matching the world's tone (M4.3.1 §6.6): warm key = the world sun, sky fill = the world
- * hemisphere sky, a cool rim; the untoned M4.3 rig without an environment. Pure.
- */
-export function previewLights(environment: EnvironmentVisuals | null): PreviewLights {
-  if (!environment) return PREVIEW_LIGHTS_UNTONED;
-  const { sun, hemisphere } = environment.lighting;
-  const key = sun.intensity * PREVIEW_KEY_FACTOR;
-  return {
-    hemisphere: {
-      sky: hemisphere.sky,
-      ground: PREVIEW_FILL_GROUND,
-      intensity: hemisphere.intensity * PREVIEW_FILL_FACTOR,
-    },
-    key: { color: sun.color, intensity: key },
-    rim: { color: PREVIEW_RIM_COLOR, intensity: key * PREVIEW_RIM_FACTOR },
-    fill: { color: PREVIEW_FRONT_FILL_COLOR, intensity: key * PREVIEW_FRONT_FILL_FACTOR },
-  };
-}
-
-/**
- * Colour pipeline (sRGB, tone mapping and exposure of the world) and the light rig of the preview
- * scene. Returns the added lights. Works with any renderer-like object (tests pass a stub).
- */
-export function setupPreviewLighting(
-  renderer: WebGLRenderer,
-  scene: Scene,
-  environment: EnvironmentVisuals | null,
-): {
-  hemisphere: HemisphereLight;
-  key: DirectionalLight;
-  rim: DirectionalLight;
-  fill: DirectionalLight;
-} {
-  applyColorPipeline(renderer, environment);
-  const lights = previewLights(environment);
-  const hemisphere = new HemisphereLight(
-    lights.hemisphere.sky,
-    lights.hemisphere.ground,
-    lights.hemisphere.intensity,
-  );
-  const key = new DirectionalLight(lights.key.color, lights.key.intensity);
-  key.position.set(-2.5, 4, 3.5);
-  const rim = new DirectionalLight(lights.rim.color, lights.rim.intensity);
-  rim.position.set(2.5, 2.5, -3.5);
-  const fill = new DirectionalLight(lights.fill.color, lights.fill.intensity);
-  fill.position.set(1.6, 0.5, 3);
-  scene.add(hemisphere, key, rim, fill);
-  return { hemisphere, key, rim, fill };
 }
 
 // --- WebGL glue --------------------------------------------------------------------------------
@@ -435,6 +311,9 @@ function radialTexture(alphaOf: (r: number) => number, size = 64): DataTexture {
     }
   }
   const texture = new DataTexture(data, size, size);
+  // A data texture is not smoothed by itself: the shade under the feet was made of squares.
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearFilter;
   texture.needsUpdate = true;
   return texture;
 }
@@ -452,6 +331,8 @@ export function createCharacterPreview(options: CharacterPreviewOptions): Charac
   const { container } = options;
   const place = options.framing ?? 'lobby';
   renderer.setClearColor(0x000000, 0);
+  renderer.shadowMap.enabled = options.models ?? true;
+  renderer.shadowMap.type = PCFShadowMap;
   renderer.setPixelRatio(previewPixelRatio(window.devicePixelRatio, options.pixelRatioCap));
 
   const canvas = renderer.domElement;
@@ -460,55 +341,53 @@ export function createCharacterPreview(options: CharacterPreviewOptions): Charac
   canvas.setAttribute('aria-label', options.label);
   container.append(canvas);
 
-  // Scene: lights, pedestal (disc + glow ring + floor halo), turntable with the figure.
   const scene = new Scene();
   const camera = new PerspectiveCamera(PREVIEW_FOV_DEG, 1, 0.1, 50);
-  // Same colour pipeline and light tone as the world (M4.3.1 §6.6), set before the first frame.
-  setupPreviewLighting(renderer, scene, defaultEnvironment());
-
-  const pedestalGeometry = new CylinderGeometry(
-    PEDESTAL_RADIUS,
-    PEDESTAL_RADIUS + 0.08,
-    PEDESTAL_HEIGHT,
-    48,
-  );
-  const pedestalMaterial = new MeshLambertMaterial({ color: 0x2c3036 });
-  const pedestal = new Mesh(pedestalGeometry, pedestalMaterial);
-  pedestal.position.y = PEDESTAL_HEIGHT / 2;
-
-  const ringGeometry = new RingGeometry(GLOW_RING_INNER, GLOW_RING_OUTER, 64);
-  const ringMaterial = new MeshBasicMaterial({
-    color: ACCENT,
-    transparent: true,
-    // M4.14: faint in the lobby, where the key art already paints a rune ring under the figure.
-    opacity: place === 'lobby' ? 0.14 : 0.6,
-    blending: AdditiveBlending,
-    depthWrite: false,
+  // Same colour pipeline as the world (M4.3.1 §6.6), set before the first frame.
+  applyColorPipeline(renderer, defaultEnvironment());
+  const light = new PortraitLight(scene, {
+    onStone: place === 'lobby' && renderer.shadowMap.enabled,
   });
-  const ring = new Mesh(ringGeometry, ringMaterial);
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.y = 0.01;
-
-  const halo = radialTexture(haloAlpha);
-  const haloGeometry = new CircleGeometry(HALO_RADIUS, 48);
-  const haloMaterial = new MeshBasicMaterial({
-    color: ACCENT,
-    map: halo,
-    transparent: true,
-    opacity: 0.45,
-    blending: AdditiveBlending,
-    depthWrite: false,
-  });
-  const haloMesh = new Mesh(haloGeometry, haloMaterial);
-  haloMesh.rotation.x = -Math.PI / 2;
-  haloMesh.position.y = 0.005;
+  const stage = place === 'lobby' ? new StageCamera(camera) : null;
+  const motes = stage && new RuneMotes();
+  if (motes) scene.add(motes.points);
 
   const turntable = new Group();
-  turntable.position.y = PEDESTAL_HEIGHT;
+  scene.add(turntable);
+  const freed: { dispose(): void }[] = [light, ...(motes ? [motes] : [])];
+  /** A flat thing on the ground. */
+  const flat = (
+    geometry: RingGeometry | CircleGeometry,
+    material: MeshBasicMaterial,
+    y: number,
+  ) => {
+    freed.push(geometry, material);
+    const mesh = new Mesh(geometry, material);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.y = y;
+    return mesh;
+  };
+  if (!stage) {
+    const glow = {
+      color: ACCENT,
+      transparent: true,
+      blending: AdditiveBlending,
+      depthWrite: false,
+    };
+    const halo = radialTexture(haloAlpha);
+    freed.push(halo);
+    scene.add(
+      flat(
+        new CircleGeometry(HALO_RADIUS_M, 48),
+        new MeshBasicMaterial({ ...glow, map: halo, opacity: 0.45 }),
+        0.005,
+      ),
+      flat(new RingGeometry(...RING_M, 64), new MeshBasicMaterial({ ...glow, opacity: 0.6 }), 0.01),
+    );
+  }
   // M4.14: soft contact shadow under the figure and a darker one under each foot (GLB foot joints).
   const shade = radialTexture(contactAlpha);
-  const shadeGeometry = new CircleGeometry(1, 32);
-  shadeGeometry.rotateX(-Math.PI / 2);
+  freed.push(shade);
   const strength = CONTACT_STRENGTH[place];
   const shadeMaterial = (opacity: number) =>
     new MeshBasicMaterial({
@@ -521,28 +400,16 @@ export function createCharacterPreview(options: CharacterPreviewOptions): Charac
   const bodyShadeMaterial = shadeMaterial(strength.body);
   const footShadeMaterial = shadeMaterial(strength.foot);
   const blob = (material: MeshBasicMaterial, radiusX: number, radiusZ: number, y: number) => {
-    const mesh = new Mesh(shadeGeometry, material);
-    mesh.scale.set(radiusX, 1, radiusZ);
-    mesh.position.y = y;
+    const mesh = flat(new CircleGeometry(1, 32), material, y);
+    mesh.scale.set(radiusX, radiusZ, 1);
     // After the additive ring and halo: it darkens them too.
     mesh.renderOrder = 1;
+    mesh.visible = false;
     return mesh;
   };
   const bodyShade = blob(bodyShadeMaterial, 0.62, 0.5, 0.012);
   const footShades = FOOT_JOINTS.map(() => blob(footShadeMaterial, 0.2, 0.22, 0.014));
-  for (const mesh of [bodyShade, ...footShades]) mesh.visible = false;
   turntable.add(bodyShade, ...footShades);
-  // The lobby art paints a rune platform under the figure, so the dark pedestal disc stays out
-  // of the scene (it covered the platform); only the glow ring and the soft halo are drawn.
-  scene.add(haloMesh, ring, turntable);
-  const ownGeometries = [pedestalGeometry, ringGeometry, haloGeometry, shadeGeometry];
-  const ownMaterials = [
-    pedestalMaterial,
-    ringMaterial,
-    haloMaterial,
-    bodyShadeMaterial,
-    footShadeMaterial,
-  ];
 
   const catalog = options.catalog === undefined ? renderCatalog() : options.catalog;
   const registry = options.registry ?? sharedAssetRegistry();
@@ -553,12 +420,15 @@ export function createCharacterPreview(options: CharacterPreviewOptions): Charac
   let pose = PREVIEW_POSES.attack_melee;
   const turn: TurnState = {
     front: pose.yaw,
-    sway: pose.sway,
-    swayS: 0,
     offset: 0,
     held: false,
   };
   let elapsedS = 0;
+  /** Nobody turned or changed the figure for a while: breathing needs no more than `REST_FPS`. */
+  let restsAtMs = 0;
+  const wake = (): void => {
+    restsAtMs = performance.now() + REST_AFTER_MS;
+  };
   let lastFrameMs: number | null = null;
   let looping = false;
   let disposed = false;
@@ -583,9 +453,16 @@ export function createCharacterPreview(options: CharacterPreviewOptions): Charac
   /** Foot joints of the shown model (none on the procedural figure). */
   let feet: (Object3D | undefined)[] = [];
   const footAt = new Vector3();
+  /** The shades come with the figure as it fades in, or its shadow would stand there first. */
+  let shadeS = 0;
   const placeShades = (): void => {
     // M4.15: no shadow under the empty pedestal while the first model loads.
     bodyShade.visible = figureShown && model?.bodyShown === true;
+    if (!bodyShade.visible) shadeS = 0;
+    const share = reducedMotion || still ? 1 : Math.min(shadeS / SHADE_IN_S, 1);
+    bodyShadeMaterial.opacity = strength.body * share;
+    footShadeMaterial.opacity = strength.foot * share;
+    light.setFloor(bodyShade.visible ? share : 0);
     turntable.updateMatrixWorld();
     footShades.forEach((mesh, i) => {
       const foot = feet[i];
@@ -598,29 +475,66 @@ export function createCharacterPreview(options: CharacterPreviewOptions): Charac
     });
   };
 
-  const draw = (): void => {
+  /** `dtS` null = a picture outside of the loop. */
+  const draw = (dtS: number | null = null): void => {
     turntable.rotation.y = turnYaw(turn);
+    const moves = !reducedMotion && !still;
+    if (stage && motes) {
+      stage.step(moves ? dtS : null);
+      const { fov } = camera;
+      const lens = (camera.view?.fullHeight ?? height) / (2 * Math.tan((fov * Math.PI) / 360));
+      motes.step(moves ? (dtS ?? 0) : FLARE_S, lens * renderer.getPixelRatio());
+    }
+    model?.setViewer(viewerYaw(), !moves, stage?.share ?? 0);
+    if (dtS !== null && moves) {
+      model?.update(dtS, lastFrameMs ?? 0, {
+        walkedM: 0,
+        moving: false,
+        full: true,
+        idleTimeS: elapsedS,
+      });
+    } else if (!moves) {
+      // Nothing moves by itself, but whoever is turned round still looks at you.
+      model?.update(0, 0, { walkedM: 0, moving: false, full: true, idleTimeS: 0 });
+    }
     placeShades();
     renderer.render(scene, camera);
   };
+
+  /** The camera from the chest of the figure. */
+  const viewerYaw = (): number =>
+    wrapAngle(Math.atan2(camera.position.x, camera.position.z) - turnYaw(turn));
 
   const frame = (nowMs: number): void => {
     if (!canvas.isConnected) {
       update();
       return;
     }
-    if (!frameDue(nowMs, lastFrameMs, options.maxFps)) return;
-    const dtS =
-      lastFrameMs === null
-        ? 0
-        : Math.min(Math.max((nowMs - lastFrameMs) / 1000, 0), PREVIEW_MAX_FRAME_S);
+    const rests = nowMs > restsAtMs && stage?.still !== false && motes?.rising !== true;
+    if (!frameDue(nowMs, lastFrameMs, options.maxFps ?? (rests ? REST_FPS : undefined))) return;
+    const frameMs = lastFrameMs === null ? 0 : nowMs - lastFrameMs;
+    const dtS = Math.min(Math.max(frameMs / 1000, 0), PREVIEW_MAX_FRAME_S);
+    if (stage && !rests && options.maxFps === undefined && frameMs > 0) keepPace(frameMs);
     lastFrameMs = nowMs;
     elapsedS += dtS;
+    shadeS += dtS;
     if (!reducedMotion && !still) stepTurn(turn, dtS);
-    if (!reducedMotion && !still) {
-      model?.update(dtS, nowMs, { walkedM: 0, moving: false, full: true, idleTimeS: elapsedS });
-    }
-    draw();
+    draw(dtS);
+  };
+
+  const pace = new Pace();
+  const keepPace = (frameMs: number): void => {
+    const ratio = renderer.getPixelRatio();
+    if (!pace.slower(frameMs) || ratio <= 1) return;
+    renderer.setPixelRatio(Math.max(1, ratio * 0.75));
+    renderer.setSize(width, height, false);
+  };
+
+  /** The place of the figure on the page may have moved (another view of the lobby). */
+  const compose = (): void => {
+    if (!(width > 0 && height > 0)) return;
+    if (stage) stage.resize(width, height, options.stageBox?.() ?? { x: 0, y: 0, width, height });
+    else placeWindowCamera(camera, width, height, pose.middleX);
   };
 
   /** Starts/stops the loop for the current visibility; draws one frame when idle but visible. */
@@ -661,7 +575,7 @@ export function createCharacterPreview(options: CharacterPreviewOptions): Charac
       );
     }
     renderer.setSize(width, height, false);
-    placePreviewCamera(camera, width, height, place, pose.middleX);
+    compose();
     update();
   };
 
@@ -717,6 +631,7 @@ export function createCharacterPreview(options: CharacterPreviewOptions): Charac
   const onPointerDown = (event: PointerEvent): void => {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     event.preventDefault();
+    wake();
     canvas.setPointerCapture(event.pointerId);
     drag = { pointerId: event.pointerId, startX: event.clientX, startOffset: turn.offset };
     turn.held = true;
@@ -725,13 +640,18 @@ export function createCharacterPreview(options: CharacterPreviewOptions): Charac
   };
   const onPointerMove = (event: PointerEvent): void => {
     if (drag === null || event.pointerId !== drag.pointerId) return;
-    turn.offset = dragAngle(drag.startOffset, event.clientX - drag.startX, canvas.clientWidth);
+    turn.offset = dragAngle(
+      drag.startOffset,
+      event.clientX - drag.startX,
+      options.stageBox?.().width ?? canvas.clientWidth,
+    );
     if (!looping) draw();
   };
   const onPointerEnd = (event: PointerEvent): void => {
     if (drag === null || event.pointerId !== drag.pointerId) return;
     if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
     drag = null;
+    wake();
     canvas.classList.remove('character-preview__canvas--dragging');
     update();
   };
@@ -743,41 +663,61 @@ export function createCharacterPreview(options: CharacterPreviewOptions): Charac
 
   if (!resizeObserver) onWindowResize();
 
-  const findFeet = (): void => {
+  /** Another class waits for its clothes: the circle lights up when it steps on, not when the button is pressed. */
+  let steppingOn: string | null = null;
+  const standing = (): void => {
+    if (!model?.settled) return;
+    if (steppingOn !== null) motes?.flare(steppingOn);
+    steppingOn = null;
+    options.onStanding?.();
+  };
+
+  const modelChanged = (): void => {
+    if (!model) return;
+    model.root.traverse((node) => {
+      if (node instanceof Mesh) node.receiveShadow = true;
+    });
     feet = FOOT_JOINTS.map((name) => model?.root.getObjectByName(name));
+    const head = model.root.getObjectByName('Head');
+    model.root.updateWorldMatrix(true, true);
+    if (head) stage?.setHead(head.getWorldPosition(new Vector3()).y);
   };
 
   /** See `CharacterPreview.faceFront`. */
   const faceFront = (now: boolean): void => {
     if (drag !== null) return;
     turn.held = false;
-    if (now) turn.swayS = 0;
     // Without a loop there is nothing to ease.
     if (now || reducedMotion || still) turn.offset = 0;
   };
   /** The shown character and look: another one is looked at from the front. */
   let shown = '';
+  let shownClass = '';
+  const lookOf = (subject: CharacterPreviewSubject): CharacterLook =>
+    resolveLook(
+      catalog,
+      subject.classId,
+      subject.color,
+      subject.appearance ?? {},
+      subject.equipped,
+      piecesOfWorn(subject.worn, subject.classId, catalog?.visuals.wardrobe, items),
+    );
 
   return {
     show(subject) {
       if (disposed) return;
+      wake();
       figureShown = subject !== null;
       if (subject === null) {
         if (model) model.root.visible = false;
       } else {
-        const look = resolveLook(
-          catalog,
-          subject.classId,
-          subject.color,
-          subject.appearance ?? {},
-          subject.equipped,
-          piecesOfWorn(subject.worn, subject.classId, catalog?.visuals.wardrobe, items),
-        );
+        const look = lookOf(subject);
         pose = PREVIEW_POSES[look.attackClip];
-        changeFront(turn, pose);
-        if (width > 0 && height > 0) {
-          placePreviewCamera(camera, width, height, place, pose.middleX);
-        }
+        changeFront(turn, pose.yaw);
+        compose();
+        // Whoever opens the lobby finds a quiet circle; the next class that steps on it lights it up.
+        if (shownClass !== '' && shownClass !== subject.classId) steppingOn = subject.color;
+        shownClass = subject.classId;
         // Another weapon or other clothes (character window) leave the view as the player turned it.
         const next = JSON.stringify([subject.classId, look.appearance]);
         if (next !== shown) faceFront(shown === '');
@@ -785,28 +725,43 @@ export function createCharacterPreview(options: CharacterPreviewOptions): Charac
         if (model) {
           model.setLook(look);
           model.root.visible = true;
+          standing();
         } else {
           model = new CharacterFigure(look, {
             registry,
             catalog,
             models,
             showWeapon: true,
+            slim: place === 'window',
             // M4.15: the first model fades in (the pawn is never drawn); a still picture shows it at once.
             fade: () => !reducedMotion && !still,
             // The GLB swapped in: redraw (the loop may be stopped with reduced motion).
             onModelChange: () => {
-              findFeet();
+              modelChanged();
+              standing();
               update();
             },
           });
-          findFeet();
+          model.setViewer(viewerYaw(), reducedMotion || still);
           turntable.add(model.root);
+          modelChanged();
+          standing();
         }
       }
       update();
     },
     setLabel(label) {
       if (!disposed) canvas.setAttribute('aria-label', label);
+    },
+    look(shot, now = false) {
+      if (disposed || !stage) return;
+      wake();
+      stage.look(models ? shot : 'whole', now || reducedMotion || still);
+      update();
+    },
+    prepare(subject) {
+      if (disposed || !models || !catalog) return;
+      loadCharacterAssets(lookOf(subject), registry, catalog).catch(() => {});
     },
     faceFront(now = false) {
       if (disposed) return;
@@ -838,10 +793,7 @@ export function createCharacterPreview(options: CharacterPreviewOptions): Charac
       canvas.removeEventListener('lostpointercapture', onPointerEnd);
       model?.dispose();
       model = null;
-      for (const geometry of ownGeometries) geometry.dispose();
-      for (const material of ownMaterials) material.dispose();
-      halo.dispose();
-      shade.dispose();
+      for (const thing of freed) thing.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       canvas.remove();

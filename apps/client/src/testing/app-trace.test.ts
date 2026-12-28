@@ -52,6 +52,7 @@ import {
   TEST_LAST_QUEST,
   TEST_PORTALS,
 } from '../encounters/summit-fixture';
+import { TEST_ARMOUR, TEST_STAG } from '../encounters/trials-fixture';
 import type * as Features from '../features';
 import { NPC_TALK } from '../features/npc/public';
 import { WALKERS } from '../features/walkers/public';
@@ -725,6 +726,8 @@ interface Visit {
   readonly ranks?: boolean;
   /** V1: the content has a private fight that sleeps. */
   readonly dream?: boolean;
+  /** HN, PV1: and two that sleep and have rules for the hands. */
+  readonly trials?: boolean;
   /** D1: the bond is awake. */
   readonly party?: boolean;
   /** D2: somebody goes with whoever is alone; he sits at home beside the smith. */
@@ -774,6 +777,7 @@ class Play {
       shore,
       tide,
       trial,
+      trials,
       walks = {},
     }: Visit = {},
   ) {
@@ -822,7 +826,7 @@ class Play {
       trace,
       world: this.world,
       audio: createAudioDouble(trace, this.soundListeners),
-      marks: fights || late || summit || dream ? MARK_LOOK : null,
+      marks: fights || late || summit || dream || trials ? MARK_LOOK : null,
       quests: summit ? [TEST_LAST_QUEST] : trial ? [TRIAL] : shore ? SHORE_QUESTS : [],
     });
     let skills = SKILLS;
@@ -841,6 +845,7 @@ class Play {
         ? { __VOICE_CATALOG__: GUARDIAN_VOICES, __ENCOUNTER_GUIDE__: TEST_ENCOUNTERS }
         : {}),
       ...(dream ? { __ENCOUNTER_GUIDE__: [DREAM_FIGHT] } : {}),
+      ...(trials ? { __ENCOUNTER_GUIDE__: [TEST_ARMOUR, TEST_STAG] } : {}),
       ...(chain ? { __EVENT_GUIDE__: TEST_GUIDE } : {}),
       ...(companion ? { __COMPANION_GUIDE__: TEST_COMPANIONS } : {}),
       ...(tide ? { __TIDE_GUIDE__: TIDE } : {}),
@@ -7728,6 +7733,127 @@ describe('client trace (M4.20)', () => {
     await play.wait(3500, 'it goes out');
     await play.stand('on the spot', { x, z: z + 2 });
     await play.press('KeyF', 'it can be woken again');
+  });
+
+  /**
+   * HN, PV1 (docs/milestones/HN-PV1.md §11): a rope pulled by key and by click, a lamp on Nikdo and one beside him, a rope that slips, halberds; the silence of the stag: keys that
+   * are taken off before it, a step that is loud, the skin that opens and shuts, the word for three silences only, a lost connection in the middle of one.
+   */
+  file('trials', async (trace) => {
+    const play = await world(trace, 'the suit of armour', { trials: true, quests: [] });
+    await play.wait(3000, 'what comes now is news');
+    const { arena, id } = TEST_ARMOUR;
+    await play.stand('at the stand', { x: arena.x, z: arena.z + 1 });
+    await play.press('KeyF', 'there is nothing for a player');
+    await play.say('chat_status', { role: 'gm', mutedUntil: null });
+    await play.press('KeyF', 'a hand on it');
+    type State = ServerMessages['encounter_state'];
+    const up = { readyMs: 0 };
+    const own = (over: Partial<State> = {}): State =>
+      encounterState({
+        ...{ id, draughtsLeft: 3, openMs: 0, slippedMs: 0, drops: [up, up], ...over },
+      });
+    await play.say('encounter_state', own({ preludeMs: 4000 }));
+    const body = { templateId: 'mob.nobody', x: arena.x, z: arena.z, hpPct: 100 };
+    await play.act('the state has it', () => play.room.state.add('mobs', mob(900, body)));
+    await play.wait(4100, 'it can strike');
+    await play.look('the rule', '.encounter-banner');
+
+    trace.scene('a rope');
+    const [west, east] = TEST_ARMOUR.drops!.places;
+    await play.stand('some steps from the western rope', { x: west!.rope.x + 4, z: west!.rope.z });
+    await play.press('KeyF', 'he runs to it');
+    await play.stand('at the western rope', west!.rope);
+    await play.wait(100, 'and pulls: no stop goes before it');
+    await play.say('quest_use_state', {
+      ...{ objectId: west!.id, castMs: 800, remainingMs: 800 },
+    });
+    await play.press('KeyF', 'once more is nothing');
+    await play.wait(800);
+    await play.sayAll('it falls', (room) => {
+      room.emit('quest_use_state', { objectId: null, castMs: 0, remainingMs: 0, reason: 'done' });
+      room.emit(
+        'encounter_state',
+        own({ news: 'pulled', drops: [{ readyMs: 20_000, fallMs: 600 }, up] }),
+      );
+    });
+    await play.wait(600);
+    await play.say(
+      'encounter_state',
+      own({ news: 'hit', openMs: 10_000, drops: [{ readyMs: 19_400 }, up] }),
+    );
+    await play.look('every blow counts', '.encounter-banner');
+    await play.press('KeyF', 'this rope is not there yet');
+    await play.say(
+      'encounter_state',
+      own({ news: 'slipped', slippedMs: 6000, drops: [{ readyMs: 9000 }, up] }),
+    );
+    await play.stand('at the eastern rope', east!.rope);
+    await play.wait(700);
+    await play.press('KeyF', 'it slips from the hands');
+    await play.look('and the banner says so', '.encounter-banner');
+    await play.wait(6000);
+    await play.press('KeyF', 'now it holds');
+
+    trace.scene('out of the walls, and without a helmet');
+    await play.say('encounter_state', own({ phase: 3, draughtsLeft: 1 }));
+    const wall = {
+      ...{ id: 700, source: 900, skillId: 'skill.nobody_halberds', side: 'mob' as const },
+      ...{ shape: { kind: 'line' as const, len: 28, w: 8 }, x: arena.x - 14, z: arena.z - 7 },
+      ...{ heading: 16_384, remainingMs: 2400, totalMs: 2400 },
+    };
+    await play.say('ground_mark', wall);
+    await play.wait(2400);
+    await play.say('ground_mark_end', { id: 700, result: 'landed' });
+    await play.sayAll('he kneels', (room) => {
+      room.state.change('mobs', 900, { dead: true, hpPct: 0 });
+      room.emit('encounter_state', own({ phase: 3, remainingMs: 0, result: 'won' }));
+    });
+    await play.wait(4000, 'and stands on his place again');
+
+    trace.scene('the stag listens');
+    const { x, z } = TEST_STAG.arena;
+    await play.stand('in the arena', { x, z });
+    const stag = (over: Partial<State> = {}): State =>
+      encounterState({ id: TEST_STAG.id, mob: 901, draughtsLeft: 3, openMs: 0, ...over });
+    await play.say('encounter_state', stag());
+    const deer = { templateId: 'mob.listener', x: x + 5, z, hpPct: 100 };
+    await play.act('the state has it', () => play.room.state.add('mobs', mob(901, deer)));
+    await play.hold('KeyW');
+    await play.say('encounter_state', stag({ news: 'fades', hush: { fadeMs: 2000, endMs: 4500 } }));
+    await play.look('three times it is said', '.silence__word');
+    await play.wait(2100, 'the key was let go for him before it begins');
+    await play.release('KeyW');
+    await play.wait(2400);
+    await play.say('encounter_state', stag({ news: 'quiet', openMs: 12_000 }));
+    await play.look('he heard', '.silence__word');
+    await play.look('the banner', '.encounter-banner');
+    await play.say('encounter_state', stag({ news: 'shut' }));
+    await play.look('a mark shut it', '.encounter-banner');
+
+    trace.scene('and somebody is loud');
+    await play.say('encounter_state', stag({ news: 'fades', hush: { fadeMs: 2000, endMs: 4500 } }));
+    await play.wait(2500);
+    await play.click('the ground', { x: x - 6, z });
+    const loud = { fadeMs: 0, endMs: 1900, loud: 'tap' as const };
+    await play.say('encounter_state', stag({ news: 'loud', hush: loud }));
+    await play.wait(1900);
+    await play.say('encounter_state', stag({ news: 'wave' }));
+    await play.look('only noise', '.silence__word');
+    await play.say('encounter_state', stag({ news: 'drank', draughtsLeft: 0 }));
+
+    trace.scene('a lost connection in the middle of one');
+    await play.say('encounter_state', stag({ news: 'fades', hush: { fadeMs: 2000, endMs: 4500 } }));
+    await play.wait(500);
+    await play.sayAll('the same room', (room) => {
+      room.emit('self', { entityId: SELF });
+      room.emit('encounter_state', stag({ openMs: 3000 }));
+    });
+    await play.wait(3000, 'what comes now is news');
+    await play.say('encounter_state', stag({ news: 'fades', hush: { fadeMs: 2000, endMs: 4500 } }));
+    await play.look('the fourth one is without the word', '.silence__word');
+    await play.wait(6000, 'nobody says how it ended');
+    await play.say('encounter_state', stag({ remainingMs: 0, result: 'left' }));
   });
 
   /** D1 (docs/modules/client-party.md): the window and the card, by mouse, finger and key. While the bond sleeps every other file shows that nothing exists. */

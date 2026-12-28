@@ -15,6 +15,7 @@ export function createNullGameAudio(): GameAudio {
     combatEvents: noop,
     skillSound: noop,
     soundAt: noop,
+    setSilence: noop,
     setSurf: noop,
     setIndoors: noop,
     seaTone: noop,

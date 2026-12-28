@@ -15,14 +15,18 @@ import { MARKS_MODULE_ID } from './types';
 
 export {
   aimMark,
+  cancelLooseMarks,
   cancelMark,
+  dueLooseMarks,
   dueStrikes,
   endTraps,
   floodsAround,
+  hasLooseMarks,
   isFairMark,
   isOnIsland,
   landMark,
   layMark,
+  marksAgainst,
   marksAround,
   sprungTraps,
   strikeAgain,

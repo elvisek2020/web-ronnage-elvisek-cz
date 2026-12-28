@@ -9,5 +9,7 @@ export interface Mob {
   /** Spawn point = home of the mob (ai wanders around it and returns to it). */
   homeX: number;
   homeZ: number;
+  /** PV1: its own level, when it is not the one of its template (`mobLevelOf`). */
+  level?: number;
 }
 export const Mob = defineComponent<Mob>('spawn.mob');

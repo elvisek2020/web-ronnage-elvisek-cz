@@ -17,8 +17,8 @@ export function isDressed(assets: CharacterAssets): boolean {
   return (assets.worn?.length ?? 0) > 0;
 }
 
-export function dressedParts({ body, parts, worn }: CharacterAssets): DressedParts {
-  return { body, parts, pieces: worn ?? [] };
+export function dressedParts({ body, headless, parts, worn }: CharacterAssets): DressedParts {
+  return { body, parts, pieces: worn ?? [], ...(headless ? { headless } : {}) };
 }
 
 /** Builds the model of a look that wears pieces. */

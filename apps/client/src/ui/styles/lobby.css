@@ -14,6 +14,8 @@
   --lobby-list: clamp(300px, 30cqw, 400px);
   --lobby-class: clamp(230px, 24cqw, 360px);
   --lobby-look: clamp(270px, 26cqw, 390px);
+  /* What lies under the choices where the painting is only behind the figure. */
+  --lobby-ground: #101416;
 }
 
 /* --- key art: its rune platform follows the figure ---------------------------------------------- */
@@ -32,10 +34,17 @@
   translate: max(calc(var(--stage-x) - 68cqw), calc(-32cqw * (var(--art-scale) - 1)))
     clamp(-9cqh, calc(16cqh - 128px), 6cqh);
   scale: var(--art-scale);
+}
+
+/* Only between the views of the lobby (characters-screen.ts, `data-settled`): when it opens, the painting is where it belongs at
+   once, or it would slide away under the feet of a figure that stands already. The time and the curve are those of the camera
+   (`preview-stage/shots.ts`). */
+.hud:has(.screen--lobby[data-settled]) .backdrop--lobby .backdrop__art {
   transition:
     opacity 0.6s ease,
-    translate 0.4s ease,
-    scale 0.4s ease;
+    translate 1.05s cubic-bezier(0.65, 0, 0.35, 1),
+    scale 1.05s cubic-bezier(0.65, 0, 0.35, 1),
+    filter 1.05s cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 .hud:has(.screen--lobby[data-view='create']) .backdrop--lobby .backdrop__art {
@@ -47,6 +56,67 @@
 @container lobby-art (width >= 2400px) {
   .hud:has(.screen--lobby[data-view='select']) .backdrop--lobby .backdrop__art {
     --art-scale: 1.5;
+  }
+}
+
+/* The camera is at the face: the painting comes nearer too, but it is far behind the figure, so it moves less and falls out of focus. */
+.hud:has(.screen--lobby[data-shot='face']) .backdrop--lobby .backdrop__art {
+  --art-scale: 2.05;
+
+  translate: max(calc(var(--stage-x) - 68cqw), calc(-32cqw * (var(--art-scale) - 1))) 15cqh;
+  filter: blur(5px) brightness(0.92);
+  animation-play-state: paused;
+}
+
+/* The painted runes are teal. When another class steps on them they flare once in its colour: a mask of the strokes, exactly over
+   them (two names for one animation, so that it starts again). */
+.backdrop__runes {
+  position: absolute;
+  inset: 0;
+  background: var(--lobby-rune, transparent);
+  opacity: 0;
+  mask-position: 70% center;
+  mask-repeat: no-repeat;
+  mask-size: cover;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-lobby-flare='a'] :is(.backdrop__runes, .lobby__stage::after) {
+    animation: lobby-runes-a 2.6s ease-out;
+  }
+
+  :root[data-lobby-flare='b'] :is(.backdrop__runes, .lobby__stage::after) {
+    animation: lobby-runes-b 2.6s ease-out;
+  }
+}
+
+@keyframes lobby-runes-a {
+  from {
+    opacity: 0;
+  }
+
+  12% {
+    opacity: 1;
+    filter: brightness(1.35);
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes lobby-runes-b {
+  from {
+    opacity: 0;
+  }
+
+  12% {
+    opacity: 1;
+    filter: brightness(1.35);
+  }
+
+  to {
+    opacity: 0;
   }
 }
 
@@ -209,14 +279,71 @@
   min-height: 0;
 }
 
+/* The canvas is the whole page, under the panels (the screen is a size container, so `fixed` means the screen): neither shoulders nor
+   shadow end at the edge of a column. The figure is composed for the stage (`stageBox` in characters-screen.ts). */
 .lobby__preview {
-  position: absolute;
+  position: fixed;
   inset: 0;
 }
 
-/* The canvas runs on under the side panels, so the glow ring is not cut at the narrow column. */
-.screen--lobby[data-view='create'] .lobby__preview {
-  inset-inline: -140px;
+/* The way to the face and back by hand. */
+.lobby__shot {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgb(217 180 90 / 30%);
+  border-radius: 50%;
+  background: rgb(12 15 18 / 55%);
+  color: rgb(240 223 180 / 85%);
+  cursor: pointer;
+}
+
+.lobby__shot[hidden],
+.screen--lobby[data-view='select'] .lobby__shot {
+  display: none;
+}
+
+.lobby__shot:hover {
+  border-color: var(--hud-accent);
+  color: #f0dfb4;
+}
+
+.lobby__shot:focus-visible {
+  outline: 2px solid #ffe7a8;
+  outline-offset: 2px;
+}
+
+/* Close by, the head of a staff reaches behind the title. */
+.screen--lobby[data-shot='face'] .lobby__title {
+  text-shadow:
+    0 0 3px rgb(0 0 0 / 95%),
+    0 0 10px rgb(0 0 0 / 90%),
+    0 0 22px rgb(0 0 0 / 80%);
+}
+
+/* „Kým se staneš“ (ui/lobby/road-view.ts): what the figure wears ahead of its time, in words. */
+.lobby__ahead {
+  position: absolute;
+  inset: auto 0 4px;
+  width: fit-content;
+  max-width: calc(100% - 132px);
+  margin: 0 auto;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: rgb(8 11 14 / 62%);
+  color: #ded7c7;
+  font-size: 13px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.lobby__ahead:empty {
+  visibility: hidden;
 }
 
 .character-preview__canvas {
@@ -724,6 +851,21 @@
   gap: 8px;
 }
 
+/* „Dnes“ is a short word: the two levels get the room, also in bold in the narrow column of an upright tablet. */
+.road .appearance__options {
+  grid-template-columns: minmax(0, 0.72fr) repeat(2, minmax(0, 1fr));
+}
+
+.road .appearance__chip {
+  padding-inline: 2px;
+}
+
+.road {
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 13px;
+}
+
 .class-card {
   position: relative;
   display: flex;
@@ -1194,8 +1336,49 @@
     height: 240px;
   }
 
-  .screen--lobby[data-view='create'] .lobby__preview {
-    inset-inline: 0;
+  .lobby__preview {
+    position: absolute;
+  }
+
+  /* Who is being made stays in sight: the figure keeps its place at the top and the choices pass under it. The stage brings its own
+     piece of the painting, so nothing shows through. */
+  .screen--lobby[data-view='create'] .lobby__stage {
+    position: sticky;
+    top: -14px;
+    z-index: 2;
+    height: clamp(240px, 44cqh, 440px);
+    /* As wide as the page, on the quiet ground of the page (`.backdrop__shade` below): no edges anywhere. */
+    margin-inline: calc(50% - 50cqw);
+    overflow: hidden;
+    background: var(--lobby-ground);
+  }
+
+  .screen--lobby[data-view='create'] .lobby__stage::before,
+  .screen--lobby[data-view='create'] .lobby__stage::after {
+    position: absolute;
+    /* The painting ends softly above and below, not in a hard band. */
+    mask-image: linear-gradient(
+      180deg,
+      transparent 12px,
+      #000 52px calc(100% - 52px),
+      transparent calc(100% - 12px)
+    );
+    /* Beyond the edge, so that the blur does not darken it. */
+    inset: -12px;
+    z-index: -1;
+    background: url('/art/lobby.webp') 74.8% 55% / auto 215%;
+    transition: filter 1.05s cubic-bezier(0.65, 0, 0.35, 1);
+    content: '';
+  }
+
+  .screen--lobby[data-view='create'] .lobby__stage::after {
+    background: var(--lobby-rune, transparent);
+    opacity: 0;
+    mask: url('/art/lobby-runes.webp') 74.8% 55% / auto 215% no-repeat;
+  }
+
+  .screen--lobby[data-shot='face'] .lobby__stage::before {
+    filter: blur(5px);
   }
 
   .lobby__characters {
@@ -1227,8 +1410,21 @@
   }
 }
 
+/* A phone held sideways has no room for both: there the figure scrolls away with the page. */
+@container lobby (width < 900px) and (height < 560px) {
+  .screen--lobby[data-view='create'] .lobby__stage {
+    position: relative;
+    top: 0;
+    z-index: 0;
+  }
+}
+
 /* One column in both views. */
 @container lobby-art (width < 900px) {
+  .hud:has(.screen--lobby[data-view='create']) .backdrop--lobby .backdrop__shade {
+    background: var(--lobby-ground);
+  }
+
   .hud:has(.screen--lobby[data-view]) .backdrop--lobby .backdrop__art {
     --stage-x: 50cqw;
     --art-scale: 1.6;
@@ -1373,6 +1569,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .hud:has(.screen--lobby) .backdrop--lobby .backdrop__art,
+  .hud:has(.screen--lobby[data-settled]) .backdrop--lobby .backdrop__art,
+  .screen--lobby[data-view='create'] .lobby__stage::before,
   .lobby__hint,
   .lobby-list__delete,
   .lobby-list__delete-tip,

@@ -1,0 +1,297 @@
+=== the suit of armour
+> 3000 ms pass (what comes now is news)
+  http PUT /api/settings tracking
+  hud area: -
+  = windows: -; target: -
+> the character stands at the stand
+  world.upsert player 7 {x:90,z:61}
+  audio.setSelfPosition(90, 61)
+  = windows: -; target: -
+> key KeyF (there is nothing for a player)
+  send loot_pickup_nearest {"seq":1}
+  world.expectPath(1)
+  the key is taken
+  = windows: -; target: -
+> server chat_status {"role":"gm","mutedUntil":null}
+  world.expectPeople("encounters", ["mob.nobody"])
+  hud super: off
+  = windows: -; target: -
+> key KeyF (a hand on it)
+  send encounter_start {"id":"encounter.armour"}
+  the key is taken
+  = windows: -; target: -
+> server encounter_state {"id":"encounter.armour","mob":900,"phase":1,"phases":3,"remainingMs":480000,"draughtsLeft":3,"openMs":0,"slippedMs":0,"drops":[{"readyMs":0},{"readyMs":0}],"preludeMs":4000}
+  hud encounter: encounter.armour.name encounter.test.phase.guards ui.trials.armour.rises
+  = windows: -; target: -
+> the state has it
+  world.upsert mob 900 {id:900,templateId:"mob.nobody",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:90,z:60,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false}
+  world.showMomentAt("skill.nobody_stamp", 90, 60, 0)
+  audio.soundAt("shield_knock", {x:90,z:60})
+  send target {"entityId":900}
+  world.setTarget(900)
+  hud encounter: mob.wolf.name · ui.combat.bar_value(100,100) encounter.test.phase.guards ui.trials.armour.rises
+  = windows: -; target: 900
+> 4100 ms pass (it can strike)
+  hud encounter: mob.wolf.name · ui.combat.bar_value(100,100) encounter.test.phase.guards ui.trials.armour.rule
+  hud area: area.trace.wood ui.nav.area_levels_label(2,4)
+  hud tracker: ui.quests.title ui.quests.talk(npc.reeve.name) ui.quests.distance(80) J quest.herbs.name ui.quests.talk(npc.reeve.name)
+  = windows: -; target: 900
+> look at the rule
+  reads: mob.wolf.name · ui.combat.bar_value(100,100) encounter.test.phase.guards ui.trials.armour.rule
+  = windows: -; target: 900
+
+=== a rope
+> the character stands some steps from the western rope
+  world.upsert player 7 {x:86,z:66}
+  audio.setSelfPosition(86, 66)
+  = windows: -; target: 900
+> key KeyF (he runs to it)
+  send move_to {"x":82,"z":66,"seq":2,"run":true}
+  world.moveIntent(82, 66, 2)
+  the key is taken
+  = windows: -; target: 900
+> the character stands at the western rope
+  world.upsert player 7 {x:82}
+  audio.setSelfPosition(82, 66)
+  send quest_use {"objectId":"rope_west","seq":3}
+  world.expectPath(3)
+  = windows: -; target: 900
+> 100 ms pass (and pulls: no stop goes before it)
+  hud area: -
+  hud tracker: ui.quests.title ui.quests.talk(npc.reeve.name) ui.quests.distance(75) J quest.herbs.name ui.quests.talk(npc.reeve.name)
+  = windows: -; target: 900
+> server quest_use_state {"objectId":"rope_west","castMs":800,"remainingMs":800}
+  world.setUsing(true, null)
+  objects.setActive("rope_west", {x:82,z:66,heading:0})
+  = windows: -; target: 900
+> key KeyF (once more is nothing)
+  the key is taken
+  = windows: -; target: 900
+> 800 ms pass
+  = windows: -; target: 900
+> server: it falls
+  objects.used("rope_west", 0, 9000)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  audio.soundAt("chain", {x:82,z:62})
+  = windows: -; target: 900
+> 600 ms pass
+  = windows: -; target: 900
+> server encounter_state {"id":"encounter.armour","mob":900,"phase":1,"phases":3,"remainingMs":480000,"draughtsLeft":3,"openMs":10000,"slippedMs":0,"drops":[{"readyMs":19400},{"readyMs":0}],"news":"hit"}
+  world.showMomentAt("skill.nobody_lamp", 82, 62)
+  audio.skillSound("skill.nobody_lamp", "land", {x:82,z:62})
+  hud encounter: mob.wolf.name · ui.combat.bar_value(100,100) encounter.test.phase.guards ui.trials.armour.open
+  = windows: -; target: 900
+> look at every blow counts
+  reads: mob.wolf.name · ui.combat.bar_value(100,100) encounter.test.phase.guards ui.trials.armour.open
+  = windows: -; target: 900
+> key KeyF (this rope is not there yet)
+  send quest_use {"objectId":"rope_west"}
+  the key is taken
+  = windows: -; target: 900
+> server encounter_state {"id":"encounter.armour","mob":900,"phase":1,"phases":3,"remainingMs":480000,"draughtsLeft":3,"openMs":0,"slippedMs":6000,"drops":[{"readyMs":9000},{"readyMs":0}],"news":"slipped"}
+  audio.soundAt("trap_lay", null)
+  hud encounter: mob.wolf.name · ui.combat.bar_value(100,100) encounter.test.phase.guards ui.trials.armour.slipped
+  = windows: -; target: 900
+> the character stands at the eastern rope
+  world.upsert player 7 {x:98}
+  audio.setSelfPosition(98, 66)
+  = windows: -; target: 900
+> 700 ms pass
+  hud tracker: ui.quests.title ui.quests.talk(npc.reeve.name) ui.quests.distance(90) J quest.herbs.name ui.quests.talk(npc.reeve.name)
+  = windows: -; target: 900
+> key KeyF (it slips from the hands)
+  send quest_use {"objectId":"rope_east"}
+  the key is taken
+  = windows: -; target: 900
+> look at and the banner says so
+  reads: mob.wolf.name · ui.combat.bar_value(100,100) encounter.test.phase.guards ui.trials.armour.slipped
+  = windows: -; target: 900
+> 6000 ms pass
+  hud encounter: mob.wolf.name · ui.combat.bar_value(100,100) encounter.test.phase.guards
+  = windows: -; target: 900
+> key KeyF (now it holds)
+  send quest_use {"objectId":"rope_east","seq":4}
+  world.expectPath(4)
+  the key is taken
+  = windows: -; target: 900
+
+=== out of the walls, and without a helmet
+> server encounter_state {"id":"encounter.armour","mob":900,"phase":3,"phases":3,"remainingMs":480000,"draughtsLeft":1,"openMs":0,"slippedMs":0,"drops":[{"readyMs":0},{"readyMs":0}]}
+  world.showMomentAt("skill.nobody_stamp", 90, 60, 0)
+  audio.soundAt("shield_knock", {x:90,z:60})
+  hud encounter: mob.wolf.name · ui.combat.bar_value(100,100) encounter.test.phase.gropes ui.trials.armour.gropes
+  = windows: -; target: 900
+> server ground_mark {"id":700,"source":900,"skillId":"skill.nobody_halberds","side":"mob","shape":{"kind":"line","len":28,"w":8},"x":76,"z":53,"heading":16384,"remainingMs":2400,"totalMs":2400}
+  audio.skillSound("skill.nobody_halberds", "lay", {x:76,z:53})
+  on the ground: 700
+  hud encounter: mob.wolf.name · ui.combat.bar_value(100,100) encounter.test.phase.gropes ui.trials.armour.walls
+  = windows: -; target: 900
+> 2400 ms pass
+  on the ground: 700 0 %
+  on the ground: 700 25 %
+  on the ground: 700 50 %
+  on the ground: 700 75 %
+  on the ground: 700 100 %
+  = windows: -; target: 900
+> server ground_mark_end {"id":700,"result":"landed"}
+  world.showMomentAt("skill.nobody_halberds", 76, 53, 16384)
+  audio.skillSound("skill.nobody_halberds", "land", {x:76,z:53})
+  world.showSwing(900, 900, true)
+  on the ground: -
+  hud encounter: mob.wolf.name · ui.combat.bar_value(100,100) encounter.test.phase.gropes ui.trials.armour.gropes
+  = windows: -; target: 900
+> server: he kneels
+  world.upsert mob 900 {hpPct:0,dead:true}
+  audio.soundAt("bell", {id:900,templateId:"mob.nobody",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:90,z:60,heading:0,moving:false,hpPct:0,dead:true,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false})
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.trials.armour.target
+  hud encounter: -
+  = windows: -; target: 900
+> 4000 ms pass (and stands on his place again)
+  notice ui.trials.armour.won
+  hud toast: ui.trials.armour.won
+  = windows: -; target: 900
+
+=== the stag listens
+> the character stands in the arena
+  world.upsert player 7 {x:110,z:160}
+  audio.setSelfPosition(110, 160)
+  world.expectPeople("encounters", ["mob.listener"])
+  = windows: -; target: 900
+> server encounter_state {"id":"encounter.stag","mob":901,"phase":1,"phases":3,"remainingMs":480000,"draughtsLeft":3,"openMs":0}
+  hud encounter: encounter.stag.name encounter.test.phase.listens ui.trials.stag.rule
+  = windows: -; target: 900
+> the state has it
+  world.upsert mob 901 {id:901,templateId:"mob.listener",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:115,z:160,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false}
+  send target {"entityId":901}
+  world.setTarget(901)
+  hud target: -
+  hud encounter: mob.wolf.name · ui.combat.bar_value(100,100) encounter.test.phase.listens ui.trials.stag.rule
+  = windows: -; target: 901
+> hold KeyW
+  world.setCameraFollow({heading:3.142,forward:true})
+  send steer {"angle":32768,"seq":5,"run":true}
+  world.steerIntent(5, 32768, 9)
+  = windows: -; target: 901
+> server encounter_state {"id":"encounter.stag","mob":901,"phase":1,"phases":3,"remainingMs":480000,"draughtsLeft":3,"openMs":0,"news":"fades","hush":{"fadeMs":2000,"endMs":4500}}
+  audio.setSilence(true)
+  hud encounter: mob.wolf.name · ui.combat.bar_value(100,100) encounter.test.phase.listens ui.trials.stag.fades
+  = windows: -; target: 901
+> look at three times it is said
+  reads: ui.trials.stag.hands_off
+  = windows: -; target: 901
+> 2100 ms pass (the key was let go for him before it begins)
+  send steer {"angle":32768,"seq":5,"run":true}
+  send steer {"angle":32768,"seq":5,"run":true}
+  send steer {"angle":32768,"seq":5,"run":true}
+  send steer {"angle":32768,"seq":5,"run":true}
+  send steer {"angle":32768,"seq":5,"run":true}
+  send steer {"angle":32768,"seq":5,"run":true}
+  send steer {"angle":32768,"seq":5,"run":true}
+  send steer {"angle":32768,"seq":5,"run":true}
+  send steer {"angle":32768,"seq":5,"run":true}
+  send steer {"angle":null,"seq":6,"run":true}
+  world.steerIntent(6, null, 9)
+  world.setCameraFollow(null)
+  hud encounter: mob.wolf.name · ui.combat.bar_value(100,100) encounter.test.phase.listens ui.trials.stag.listens
+  hud tracker: ui.quests.title ui.quests.talk(npc.reeve.name) ui.quests.distance(165) J quest.herbs.name ui.quests.talk(npc.reeve.name)
+  = windows: -; target: 901
+> let go of KeyW
+  = windows: -; target: 901
+> 2400 ms pass
+  hud toast: -
+  = windows: -; target: 901
+> server encounter_state {"id":"encounter.stag","mob":901,"phase":1,"phases":3,"remainingMs":480000,"draughtsLeft":3,"openMs":12000,"news":"quiet"}
+  audio.setSilence(false)
+  audio.soundAt("gate_wake", {x:115,z:160})
+  hud encounter: mob.wolf.name · ui.combat.bar_value(100,100) encounter.test.phase.listens ui.trials.stag.open
+  = windows: -; target: 901
+> look at he heard
+  reads: ui.trials.stag.heard
+  = windows: -; target: 901
+> look at the banner
+  reads: mob.wolf.name · ui.combat.bar_value(100,100) encounter.test.phase.listens ui.trials.stag.open
+  = windows: -; target: 901
+> server encounter_state {"id":"encounter.stag","mob":901,"phase":1,"phases":3,"remainingMs":480000,"draughtsLeft":3,"openMs":0,"news":"shut"}
+  audio.soundAt("stance", {x:115,z:160})
+  hud encounter: mob.wolf.name · ui.combat.bar_value(100,100) encounter.test.phase.listens ui.trials.stag.shut
+  = windows: -; target: 901
+> look at a mark shut it
+  reads: mob.wolf.name · ui.combat.bar_value(100,100) encounter.test.phase.listens ui.trials.stag.shut
+  = windows: -; target: 901
+
+=== and somebody is loud
+> server encounter_state {"id":"encounter.stag","mob":901,"phase":1,"phases":3,"remainingMs":480000,"draughtsLeft":3,"openMs":0,"news":"fades","hush":{"fadeMs":2000,"endMs":4500}}
+  audio.setSilence(true)
+  hud encounter: mob.wolf.name · ui.combat.bar_value(100,100) encounter.test.phase.listens ui.trials.stag.fades
+  = windows: -; target: 901
+> 2500 ms pass
+  hud encounter: mob.wolf.name · ui.combat.bar_value(100,100) encounter.test.phase.listens ui.trials.stag.listens
+  = windows: -; target: 901
+> click the ground
+  send move_to {"x":104,"z":160,"seq":7,"run":true}
+  world.moveIntent(104, 160, 7)
+  = windows: -; target: 901
+> server encounter_state {"id":"encounter.stag","mob":901,"phase":1,"phases":3,"remainingMs":480000,"draughtsLeft":3,"openMs":0,"news":"loud","hush":{"fadeMs":0,"endMs":1900,"loud":"tap"}}
+  audio.soundAt("cast_broken", null)
+  = windows: -; target: 901
+> 1900 ms pass
+  = windows: -; target: 901
+> server encounter_state {"id":"encounter.stag","mob":901,"phase":1,"phases":3,"remainingMs":480000,"draughtsLeft":3,"openMs":0,"news":"wave"}
+  audio.setSilence(false)
+  world.showMomentAt("skill.stag_wave", 115, 160)
+  audio.skillSound("skill.stag_wave", "land", {x:115,z:160})
+  hud encounter: mob.wolf.name · ui.combat.bar_value(100,100) encounter.test.phase.listens
+  = windows: -; target: 901
+> look at only noise
+  reads: ui.trials.stag.noise
+  = windows: -; target: 901
+> server encounter_state {"id":"encounter.stag","mob":901,"phase":1,"phases":3,"remainingMs":480000,"draughtsLeft":0,"openMs":0,"news":"drank"}
+  notice ui.trials.stag.full
+  hud toast: ui.trials.stag.full
+  = windows: -; target: 901
+
+=== a lost connection in the middle of one
+> server encounter_state {"id":"encounter.stag","mob":901,"phase":1,"phases":3,"remainingMs":480000,"draughtsLeft":3,"openMs":0,"news":"fades","hush":{"fadeMs":2000,"endMs":4500}}
+  audio.setSilence(true)
+  hud encounter: mob.wolf.name · ui.combat.bar_value(100,100) encounter.test.phase.listens ui.trials.stag.fades
+  = windows: -; target: 901
+> 500 ms pass
+  = windows: -; target: 901
+> server: the same room
+  world.setUsing(false)
+  objects.setActive(null, null)
+  send set_look {"hideHead":false}
+  audio.setSilence(false)
+  world.setSelf(7)
+  audio.setSelfPosition(110, 160)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  world.expectPeople("encounters", ["mob.listener"])
+  hud encounter: mob.wolf.name · ui.combat.bar_value(100,100) encounter.test.phase.listens ui.trials.stag.open
+  = windows: -; target: 901
+> 3000 ms pass (what comes now is news)
+  http PUT /api/settings fog
+  hud toast: -
+  hud encounter: mob.wolf.name · ui.combat.bar_value(100,100) encounter.test.phase.listens
+  = windows: -; target: 901
+> server encounter_state {"id":"encounter.stag","mob":901,"phase":1,"phases":3,"remainingMs":480000,"draughtsLeft":3,"openMs":0,"news":"fades","hush":{"fadeMs":2000,"endMs":4500}}
+  audio.setSilence(true)
+  hud encounter: mob.wolf.name · ui.combat.bar_value(100,100) encounter.test.phase.listens ui.trials.stag.fades
+  = windows: -; target: 901
+> look at the fourth one is without the word
+  reads: -
+  = windows: -; target: 901
+> 6000 ms pass (nobody says how it ended)
+  audio.setSilence(false)
+  hud encounter: mob.wolf.name · ui.combat.bar_value(100,100) encounter.test.phase.listens ui.trials.stag.listens
+  = windows: -; target: 901
+> server encounter_state {"id":"encounter.stag","mob":901,"phase":1,"phases":3,"remainingMs":0,"draughtsLeft":3,"openMs":0,"result":"left"}
+  world.showMomentAt("skill.stag_stomp", 115, 160)
+  audio.soundAt("stones_land", {id:901,templateId:"mob.listener",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:115,z:160,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false})
+  notice ui.trials.stag.left
+  hud toast: ui.trials.stag.left
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  hud encounter: -
+  = windows: -; target: 901

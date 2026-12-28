@@ -246,3 +246,65 @@ export async function rgbaToPng(
     image.delete();
   }
 }
+
+export interface RawPicture {
+  /** RGBA8 */
+  readonly data: Uint8Array;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** The part `[x, y, width, height]` (shares of the edges) of a picture, `width` × `height` px, as RGBA. */
+export async function rawPixels(
+  input: Uint8Array,
+  width: number,
+  height: number,
+  [left, top, wide, high]: readonly [number, number, number, number],
+): Promise<RawPicture> {
+  const v = await vips();
+  const steps = [v.Image.newFromBuffer(input)];
+  const next = (image: Vips.Image) => {
+    steps.push(image);
+    return image;
+  };
+  try {
+    let image = steps[0]!;
+    if (image.interpretation !== 'srgb') image = next(image.colourspace('srgb'));
+    if (image.hasAlpha()) image = next(image.extractBand(0, { n: 3 }));
+    const [x, y, w, h] = [
+      left * image.width,
+      top * image.height,
+      wide * image.width,
+      high * image.height,
+    ].map(Math.round) as [number, number, number, number];
+    if (w !== image.width || h !== image.height) image = next(image.crop(x, y, w, h));
+    if (w !== width || h !== height) {
+      image = next(image.resize(width / w, { vscale: height / h, kernel: 'lanczos3' }));
+    }
+    image = next(image.cast('uchar'));
+    image = next(image.bandjoin([255]));
+    if (image.width !== width || image.height !== height) {
+      throw new Error(
+        `picture of ${image.width} x ${image.height} px instead of ${width} x ${height}`,
+      );
+    }
+    return { data: new Uint8Array(image.writeToMemory()), width, height };
+  } finally {
+    for (const step of steps) step.delete();
+  }
+}
+
+/** Opaque WebP of raw pixels. */
+export async function encodeWebp({ data, width, height }: RawPicture, quality: number) {
+  const v = await vips();
+  const raw = v.Image.newFromMemory(data, width, height, 4, v.BandFormat.uchar);
+  const rgb = raw.extractBand(0, { n: 3 });
+  const image = rgb.copy({ interpretation: 'srgb' });
+  try {
+    return new Uint8Array(
+      image.webpsaveBuffer({ Q: quality, keep: 0, effort: 6, smart_subsample: true }),
+    );
+  } finally {
+    for (const step of [image, rgb, raw]) step.delete();
+  }
+}

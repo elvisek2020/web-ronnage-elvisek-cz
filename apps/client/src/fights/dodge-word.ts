@@ -22,6 +22,11 @@ export class DodgeWord {
     this.left = Math.max(most - (Number.isFinite(seen) ? seen : 0), 0);
   }
 
+  /** Is there a word left for it? Uses none up. */
+  wouldShow({ id }: Pick<GroundMark, 'id'>): boolean {
+    return id === this.said || this.left > 0;
+  }
+
   /** Every frame: the announced attack he stands in, null = none. Is the word shown now? `id` = what counts as one. */
   shows(mark: Pick<GroundMark, 'id'> | null): boolean {
     if (!mark) return false;

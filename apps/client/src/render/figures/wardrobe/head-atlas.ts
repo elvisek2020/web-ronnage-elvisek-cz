@@ -7,13 +7,19 @@
  * picture repeated (they wrap), so the smaller mipmaps come out as those of the single pictures. A picture is
  * known by its name: the files of the haircuts carry copies of the same two.
  */
-import { CanvasTexture, SRGBColorSpace, type Texture } from 'three';
+import { CanvasTexture, NoColorSpace, SRGBColorSpace, type Texture } from 'three';
 
-const WIDTH_PX = 1024;
+/** Two heads side by side with the hair of both; the page of the relief is as large. */
+const WIDTH_PX = 2048;
 const HEIGHT_PX = 1024;
 /** Cells and what is cut out of a picture are multiples of this. */
 const GRID_PX = 64;
 const GUTTER_PX = GRID_PX / 2;
+/** Edge of the page of the relief beside that of the colours: a face shows no difference and it needs a quarter of the memory. */
+export const RELIEF_SHARE = 0.5;
+/** A normal map without any relief. */
+const FLAT = '#8080ff';
+const ANISOTROPY = 4;
 
 /** Part of a picture in its own pixels; it may run past the edge (eyes of the sturdy body). */
 export interface PixelRect {
@@ -28,6 +34,9 @@ export interface AtlasPlace {
   readonly scale: readonly [number, number];
   readonly offset: readonly [number, number];
 }
+
+/** The last row of a page is white: parts without a picture (eyebrows, bare fingers) sample its middle. */
+export const WHITE_PLACE: AtlasPlace = { scale: [0, 0], offset: [0.5, 1 - GUTTER_PX / HEIGHT_PX] };
 
 interface Cell {
   readonly rect: PixelRect;
@@ -107,17 +116,15 @@ export class Shelves {
   }
 }
 
-/** One page. The last row of the grid is white: parts without a picture (eyebrows) sample its middle. */
+/** One page. The last row of the grid is white (`WHITE_PLACE`). */
 export class HeadPage {
   readonly texture: Texture | null;
+  /** Normal maps in the same places (R, G, B as painted); flat where a picture has none. */
+  readonly relief: Texture | null;
   private readonly context: CanvasRenderingContext2D | null;
+  private readonly bumps: CanvasRenderingContext2D | null;
   private readonly shelves = new Shelves(WIDTH_PX, HEIGHT_PX - GRID_PX);
   private readonly cells = new Map<string, Cell[]>();
-
-  static readonly white: AtlasPlace = {
-    scale: [0, 0],
-    offset: [0.5, 1 - GUTTER_PX / HEIGHT_PX],
-  };
 
   constructor(makeCanvas: MakeCanvas = domCanvas) {
     const canvas = makeCanvas(WIDTH_PX, HEIGHT_PX);
@@ -127,13 +134,33 @@ export class HeadPage {
       this.texture.name = 'heads';
       this.texture.colorSpace = SRGBColorSpace;
       this.texture.flipY = false; // glTF UVs, like the pictures it is made of
+      this.texture.anisotropy = ANISOTROPY;
       this.context.fillStyle = '#ffffff';
       this.context.fillRect(0, 0, WIDTH_PX, HEIGHT_PX);
+    }
+    const second = this.texture
+      ? makeCanvas(WIDTH_PX * RELIEF_SHARE, HEIGHT_PX * RELIEF_SHARE)
+      : null;
+    this.bumps = second?.getContext('2d') ?? null;
+    this.relief = second && this.bumps ? new CanvasTexture(second as HTMLCanvasElement) : null;
+    if (this.relief && this.bumps) {
+      this.relief.name = 'heads_relief';
+      this.relief.colorSpace = NoColorSpace;
+      this.relief.flipY = false;
+      this.relief.anisotropy = ANISOTROPY;
+      this.bumps.fillStyle = FLAT;
+      this.bumps.fillRect(0, 0, WIDTH_PX, HEIGHT_PX);
+      this.bumps.setTransform(RELIEF_SHARE, 0, 0, RELIEF_SHARE, 0, 0);
     }
   }
 
   /** The place of the pixels `rect` of a picture; null = the page is full. */
-  find(texture: Texture, picture: Picture, rect: PixelRect): AtlasPlace | null {
+  find(
+    texture: Texture,
+    picture: Picture,
+    rect: PixelRect,
+    relief: Picture | null = null,
+  ): AtlasPlace | null {
     const name = `${texture.name || texture.uuid}|${picture.width}x${picture.height}`;
     const known = this.cells.get(name) ?? [];
     const found = known.find((cell) => holds(cell.rect, rect));
@@ -141,7 +168,10 @@ export class HeadPage {
     const at = this.shelves.place(rect.width + GRID_PX, rect.height + GRID_PX);
     if (!at) return null;
     const [x, y] = [at.x + GUTTER_PX, at.y + GUTTER_PX];
-    this.draw(picture, rect, x, y);
+    this.draw(this.context, picture, rect, x, y);
+    if (relief) this.draw(this.bumps, { ...picture, source: relief.source }, rect, x, y);
+    if (this.texture) this.texture.needsUpdate = true;
+    if (this.relief) this.relief.needsUpdate = true;
     const place: AtlasPlace = {
       scale: [picture.width / WIDTH_PX, picture.height / HEIGHT_PX],
       offset: [(x - rect.x) / WIDTH_PX, (y - rect.y) / HEIGHT_PX],
@@ -151,31 +181,38 @@ export class HeadPage {
   }
 
   /** The picture repeated over the cell and its gutter. */
-  private draw({ source, width, height }: Picture, rect: PixelRect, x: number, y: number): void {
-    if (!this.context || !this.texture || !source) return;
-    this.context.save();
-    this.context.beginPath();
-    this.context.rect(
+  private draw(
+    context: CanvasRenderingContext2D | null,
+    { source, width, height }: Picture,
+    rect: PixelRect,
+    x: number,
+    y: number,
+  ): void {
+    if (!context || !source) return;
+    context.save();
+    context.beginPath();
+    context.rect(
       x - GUTTER_PX,
       y - GUTTER_PX,
       rect.width + 2 * GUTTER_PX,
       rect.height + 2 * GUTTER_PX,
     );
-    this.context.clip();
+    context.clip();
     const first = (from: number, size: number) => Math.floor((from - GUTTER_PX) / size) * size;
     for (let u = first(rect.x, width); u < rect.x + rect.width + GUTTER_PX; u += width) {
       for (let v = first(rect.y, height); v < rect.y + rect.height + GUTTER_PX; v += height) {
-        this.context.drawImage(source, x + u - rect.x, y + v - rect.y);
+        context.drawImage(source, x + u - rect.x, y + v - rect.y, width, height);
       }
     }
-    this.context.restore();
-    this.texture.needsUpdate = true;
+    context.restore();
   }
 }
 
 /** What a head part looks like in the file: its picture and the UVs that use it. */
 export interface PicturedPart {
   readonly map: Texture | null;
+  /** Normal map with the same UVs. */
+  readonly relief?: Texture | null;
   readonly uv: { readonly count: number; getX(i: number): number; getY(i: number): number } | null;
 }
 
@@ -191,10 +228,10 @@ export class HeadAtlas {
   place(parts: readonly PicturedPart[]): { page: HeadPage; places: AtlasPlace[] } {
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const page = this.page;
-      const places = parts.map(({ map, uv }) => {
+      const places = parts.map(({ map, relief, uv }) => {
         const picture = map && pictureOf(map);
-        if (!picture || !uv) return HeadPage.white;
-        return page.find(map, picture, usedRect(uv, picture));
+        if (!picture || !uv) return WHITE_PLACE;
+        return page.find(map, picture, usedRect(uv, picture), relief ? pictureOf(relief) : null);
       });
       if (places.every((place) => place !== null)) return { page, places };
       this.page = new HeadPage(this.makeCanvas);

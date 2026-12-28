@@ -7,6 +7,7 @@
 //   omit   [first index, count, ...] triangles that only the other body shows
 //   mirror [first index, count]      left halves, the client makes the right ones
 //   dye    [first index, count, ...] cloth that takes the colour the player chose (family `plain`)
+//   bare   [first index, count, ...] skin that looks out of the cloth (zone `bare`): takes the colour of the player's skin
 //   hair   'none' | 'hood' | 'cap'   which cut of the hair goes under a head piece (absent = the whole hair), beard: false
 //   cover  metres                    nothing of legs and feet is drawn above this height (long robes)
 import { readFileSync } from 'node:fs';
@@ -207,7 +208,7 @@ export async function writeFamily({ name: title, cls, rigs, slots: both, palette
     const index = [];
     const data = { pos: [], nrm: [], uv: [], joint: [], weight: [], color: [], move: [], nrmB: [] };
     let count = 0;
-    // Dyed and undyed cloth never share a vertex (the client marks the dyed ones): the second one gets an exact copy.
+    // Dyed cloth, undyed cloth and bare skin never share a vertex (the client marks them): the second one gets an exact copy.
     const isDyed = [];
     const twins = new Map();
     for (let c = 0; c < n; c += 1) {
@@ -264,7 +265,7 @@ export async function writeFamily({ name: title, cls, rigs, slots: both, palette
         data.weight.push(...w);
         data.color.push(...color);
       }
-      const takesDye = !bare && dyed.has(A.zone[c]);
+      const takesDye = !bare && (A.zone[c] === zoneId('bare') ? 'bare' : dyed.has(A.zone[c]));
       isDyed[id] ??= takesDye;
       if (isDyed[id] !== takesDye) {
         if (!twins.has(id)) {
@@ -314,6 +315,7 @@ export async function writeFamily({ name: title, cls, rigs, slots: both, palette
       return out.flat();
     };
     const dyes = bare ? [] : ranges((_, t) => dyed.has(A.zone[t * 3]));
+    const skinned = bare ? [] : ranges((_, t) => A.zone[t * 3] === zoneId('bare'));
     for (const body of ['sturdy', 'slender']) {
       const omit = ranges(({ only }) => only === (body === 'sturdy' ? 'slender' : 'sturdy'));
       const { hair, beard, cover } = piece;
@@ -324,6 +326,7 @@ export async function writeFamily({ name: title, cls, rigs, slots: both, palette
         ...(single < list.length ? { mirror: [single * 3, (list.length - single) * 3] } : {}),
         ...(omit.length ? { omit } : {}),
         ...(dyes.length ? { dye: dyes } : {}),
+        ...(skinned.length ? { bare: skinned } : {}),
         ...(!bare && hair ? { hair } : {}),
         ...(!bare && beard === false ? { beard } : {}),
         ...(!bare && cover ? { cover } : {}),

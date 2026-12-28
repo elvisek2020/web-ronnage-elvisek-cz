@@ -97,6 +97,8 @@ export interface GroundMarksOptions {
   readonly arenaOf?: (source: number) => MarkArena | null;
   /** R3: colours of a skill that is a light for its own people (`ground.friends`), null = an ordinary mark. */
   readonly lightOf?: (skillId: string) => { readonly fill: string; readonly edge: string } | null;
+  /** HN: this line comes out of a wall in its middle (`skill.nobody_halberds`), nobody sends it along. */
+  readonly fromWall?: (skillId: string) => boolean;
   /** `prefers-reduced-motion`: the edge under the own feet does not beat. */
   readonly calm?: boolean;
 }
@@ -274,7 +276,7 @@ export class GroundMarksLayer implements WorldLayer {
     const material = createMarkMaterial(look, this.runes);
     const { uArena, uBurns, uEdge, uFill, uInward, uIsLight, uSafeM, uShape } = material.uniforms;
     const friendly = mark.side === 'player' ? (this.options.lightOf?.(mark.skillId) ?? null) : null;
-    shapeVector(shape, uShape.value);
+    shapeVector(shape, uShape.value).w = Number(this.options.fromWall?.(mark.skillId) === true);
     if (arena) {
       const [dx, dz] = [arena.x - mark.x, arena.z - mark.z];
       const [sin, cos] = [Math.sin(mark.heading), Math.cos(mark.heading)];

@@ -24,10 +24,14 @@ export {
   isSkillReady,
   knownSkillsOf,
   restoreCooldowns,
+  strikeFrom,
   targetRefusal,
   useSkill,
 } from './api';
+/** HN, PV1: a blow nobody casts (a thing that falls, the wave after a noise); for whoever leads a creature. */
+export { applySkill } from './execute';
 export { skillApproachOf } from './approach';
+export { attackOnceClear } from './step-aside';
 export {
   SKILLS_COMMANDS,
   SKILLS_ERRORS,

@@ -241,7 +241,7 @@ dispose: () => layer && world?.removeLayer(layer),
 - **Přednost kliku** (`picks.rank`): `object` jako předmět úkolu (`preferObjectHit`: tvor, člověk a vlastní kořist u věci vyhrají, mrtvola ne), `last` jen tam,
   kde nic ze hry není (`lastTakesClick`: před mrtvolou a před hráčem, který stojí za věcí). Vrstva říká, **kde** věc je, co klik udělá, říká `picks` funkce.
 - **Id** jsou v jediné tabulce `render/pick-ids.ts` (`PICK_IDS`): záporná, každý druh má svůj rozsah a na server nikdy nejdou. −100 … −299 patří
-  truhlám správců (`render/chests.ts`), −903 … −912 ohňům události a jejich jmenovce (R2.3), −913 … −922 portálům a −923 … −928 vlastním soubojům i se jmenovkami (R2.4), −996 … −999 nálezům odlivu, polici a jejich jmenovkám (P1), volné je −929 … −995. Nová věc = řádek v tabulce, `golden-pick-ids.test.ts` hlídá, že se rozsahy nepotkají.
+  truhlám správců (`render/chests.ts`), −903 … −912 ohňům události a jejich jmenovce (R2.3), −913 … −922 portálům, −927 a −928 jmenovkám vlastních soubojů a −980 … −995 tomu, čím začínají (R2.4, od HN 16), −996 … −999 nálezům odlivu, polici a jejich jmenovkám (P1), volné je −923 … −926, −929 … −936 a −971 … −979 (−947 … −962 má Toníkova jmenovka a hrad, −963 … −970 provazy zkoušek). Nová věc = řádek v tabulce, `golden-pick-ids.test.ts` hlídá, že se rozsahy nepotkají.
 - `setHovered` dostane i id cizí věci; kdo ho nezná, prostě nic nerozsvítí.
 - Dvě vrstvy se stejným `id` naráz jsou chyba. Zapomenuté `removeLayer` se proto ukáže při druhé návštěvě světa.
 - **Vrstva, která vyhodí chybu** (v kterémkoli háčku), se ohlásí jednou, uklidí se (`dispose`) a do konce návštěvy chybí; svět se kreslí dál a její funkce běží bez ní.

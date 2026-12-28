@@ -1,0 +1,7 @@
+# HN, PV1 (docs/milestones/HN-PV1.md, ADR 0103): co odpoví pravidla obou zkoušek. Povinné jsou přes důvody protokolu (ENCOUNTER_, INVENTORY_
+# a QUEST_REJECT_REASONS). Slova obou soubojů patří do cs.nobody.yaml a cs.listener.yaml, slova klienta do cs.trials-ui.yaml.
+error.encounter_too_low: Na tenhle souboj je ještě brzy. Vrať se o pár úrovní výš.
+error.target_fights_alone: Tenhle souboj musí každý zvládnout bez cizí pomoci.
+error.inventory.draughts_spent: Víc lektvarů už v tomhle souboji nepomůže.
+error.quest_slipped: Provaz klouže z rukou. Zkus to za chvilku.
+error.quest_still_down: Tohle ještě nevisí nahoře. Chvilku počkej.

@@ -11,6 +11,8 @@ export const ART_FILES = {
   title: 'art/title.webp',
   /** Lobby (character select) background. 16:9, ≥ 2560×1440, WebP. */
   lobby: 'art/lobby.webp',
+  /** The runes of its platform as a mask (`tools/asset-pipeline/scripts/lobby-runes.mjs`), the same size. */
+  lobbyRunes: 'art/lobby-runes.webp',
   /** Logo (word mark) on the title screen; transparent SVG. */
   logo: 'art/logo-wordmark.svg',
 } as const;

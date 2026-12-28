@@ -192,8 +192,8 @@ Logika je v čistých modulech bez DOM (`inventory/*`, `net/inventory-messages.t
 - **Vrstvy:** cestování 4–5 < okno 6 < hlášky (jen s otevřeným oknem) 7 < panel smrti 8 < údržba 10.
 - **Postava** (`render/character-preview.ts`) je malý druhý WebGL kontext: vzniká až při prvním
   otevření (dva snímky po zobrazení okna), kreslí nejvýš 30 snímků za sekundu s poměrem pixelů ≤ 1,5,
-  pohupuje se kolem pohledu zepředu (`PREVIEW_POSES` podle stylu útoku, zbraň i štít zůstanou po celou
-  dobu v plátně; celé otočení tažením, každé otevření začíná zepředu) a se
+  stojí stejně jako v lobby a dívá se na hráče (`PREVIEW_POSES` podle stylu útoku, zbraň i štít zůstanou
+  v plátně; celé otočení tažením, každé otevření začíná zepředu) a se
   zavřeným oknem nekreslí nic. Kvalita `low` má procedurální
   postavu, která se překreslí jen při změně nebo tažení. Změna kvality ji postaví znovu
   (`resetFigure`), bez WebGL je místo ní `ui.character_window.figure_unavailable`. Stejný text ji zastoupí,

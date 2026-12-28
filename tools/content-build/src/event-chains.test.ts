@@ -177,7 +177,7 @@ describe('chains of events in the content', () => {
           'mob: mob.ash_stoker, count: 5 }], radius: 2',
         ],
         ['after: 2', 'after: 3'],
-        ['target: mob.ashen_packleader', 'target: mob.nobody'],
+        ['target: mob.ashen_packleader', 'target: mob.no_such_mob'],
         ['breach: { mobs: 3', 'breach: { mobs: 4'],
         ['band: ash_people', 'band: nobody'],
         ['duration_s: 1800', 'duration_s: 5401'],
@@ -191,7 +191,7 @@ describe('chains of events in the content', () => {
     expect(at('steps.smoke.guards.mobs.0.mob')).toContain('must not have a drop_table');
     expect(at('steps.smoke.guards.mobs')).toContain('15 at once, more than max_alive (12)');
     expect(at('steps.smoke.relief.after')).toContain('must be below the 3 points');
-    expect(at('steps.trail.target')).toContain('unknown mobs reference "mob.nobody"');
+    expect(at('steps.trail.target')).toContain('unknown mobs reference "mob.no_such_mob"');
     expect(at('steps.store.breach.mobs')).toContain('more than any wave');
     expect(at('aftermaths.quiet.respawn.band')).toContain('"nobody"');
     expect(at('aftermaths.smother.duration_s')).toContain('lasts longer than pause_s');

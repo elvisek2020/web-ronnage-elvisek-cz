@@ -87,6 +87,62 @@ const OriginAxis = z.union([z.enum(['keep', 'min', 'center', 'max']), z.number()
 
 const RoleRule = z.strictObject({ match: Regex, role: z.enum(MESH_ROLES) });
 
+/** Colour and relief of heads and hair for a close look (src/fine-picture.ts); replaces `skin` / `texture`. */
+const FineOptions = z.strictObject({
+  /** Normal map with the same UVs; absent = colour only. */
+  relief: z.string().min(1).optional(),
+  px: z.number().int().min(64).max(2048),
+  relief_px: z.number().int().min(64).max(2048).default(512),
+  /** Share of the edge of the source that is used, from its top left corner; UVs are moved along. */
+  crop: z.number().positive().max(1).default(1),
+  /** Parts of the source outside of the crop: `from` x, y, width, height there, `to` x, y in the shipped picture. */
+  patches: z
+    .array(
+      z.strictObject({
+        from: z.tuple([z.number(), z.number(), z.number(), z.number()]),
+        to: z.tuple([z.number(), z.number()]),
+        /** Density beside that of the crop. */
+        scale: z.number().positive().max(1).default(1),
+      }),
+    )
+    .default([]),
+  /** How much of the painted hue stays (0 grey … 1 all). */
+  hue: z.number().min(0).max(1.5).default(0),
+  contrast: z.number().min(0.2).max(2).default(1),
+  /**
+   * The pack paints every head shaved: cooler and darker, with a hard edge on the brow and on the nape. That edge is drawn out over
+   * `soft` and the shade weakened by `clear` (shares; places are shares of the shipped picture).
+   */
+  scalp: z
+    .strictObject({
+      /** Left, top, right of the brow that stays as painted, and how far down the temples the shade reaches. */
+      brow: z.tuple([z.number(), z.number(), z.number(), z.number()]),
+      /** The line (x, y to x, y) under which the pieces with the back of the head lie, and the ears there: x, y, radius. */
+      back: z.tuple([z.number(), z.number(), z.number(), z.number()]),
+      ears: z.tuple([
+        z.tuple([z.number(), z.number(), z.number()]),
+        z.tuple([z.number(), z.number(), z.number()]),
+      ]),
+      /** Where the neck begins on the left and on the right piece (y). */
+      nape: z.tuple([z.number(), z.number()]),
+      soft: z.number().positive().max(0.3),
+      clear: z.number().min(0).max(1),
+    })
+    .optional(),
+  /** Mean of the used texels (0–255). */
+  mean: z.number().min(1).max(255),
+  quality: z.number().int().min(1).max(100).default(85),
+  relief_quality: z.number().int().min(1).max(100).default(85),
+});
+export type FineRecipe = z.output<typeof FineOptions>;
+
+/** Corners of the mouth: place of its middle and half its width in the UVs of the (cropped) skin, how far they go up (m). */
+const MouthOptions = z.strictObject({
+  at: z.tuple([z.number(), z.number()]),
+  half: z.number().positive(),
+  up_m: z.number().min(-0.01).max(0.01),
+});
+
 const BodyProcess = z.strictObject({
   type: z.literal('body'),
   source: z.string().min(1),
@@ -98,6 +154,26 @@ const BodyProcess = z.strictObject({
   eyes: TextureOptions,
   /** Eyebrows: texture dropped, this grey multiplies the hair tint. */
   eyebrow_grey: z.number().min(0).max(1),
+  fine: FineOptions.optional(),
+  /** Open lids, brows and lashes laid onto the skin (src/face.ts, metres). */
+  face: z
+    .strictObject({
+      lid_up_m: z.number().min(0).max(0.004),
+      lower_up_m: z.number().min(0).max(0.002),
+      lash: z.strictObject({
+        high_m: z.number().positive().max(0.004),
+        wing_m: z.number().min(0).max(0.006),
+        wing_up_m: z.number().min(0).max(0.006),
+        paint: z.number().min(0).max(1),
+      }),
+      brow: z.strictObject({
+        high_m: z.number().positive().max(0.012),
+        up_m: z.number().min(-0.01).max(0.01),
+        inner_up_m: z.number().min(-0.01).max(0.01),
+      }),
+    })
+    .optional(),
+  mouth: MouthOptions.optional(),
   simplify: z.number().min(0.05).max(1).optional(),
   /** Max error of `simplify` (fraction of the model extent). */
   simplify_error: z.number().positive().max(0.2).default(0.002),
@@ -122,9 +198,37 @@ const TintMaskOptions = z.strictObject({
     .min(1),
 });
 
+/** Colour and relief several models share, as a model of one triangle with that material. */
+const PaintProcess = z.strictObject({
+  type: z.literal('paint'),
+  /** The colour picture. */
+  source: z.string().min(1),
+  fine: FineOptions,
+});
+
 const PartProcess = z.strictObject({
   type: z.literal('part'),
   source: z.string().min(1),
+  /**
+   * The pictures come from another asset (`paint` below) and not in every file again: the material only names it
+   * (`extras.paint`) and the client puts them together (`asset-registry.ts`).
+   */
+  paint: z.string().startsWith('asset.').nullish(),
+  /** Short hair and beard laid down onto the skin of `body` (a body of the same pack; src/hairline.ts, metres). */
+  hairline: z
+    .strictObject({
+      body: z.string().min(1),
+      joints: z.array(z.string()).min(1).default(['Head', 'neck_01']),
+      /** The mouth of that body (`mouth` and `fine.crop` there): the beard goes along. */
+      mouth: MouthOptions.optional(),
+      crop: z.number().positive().max(1).default(1),
+      full_m: z.number().positive().max(0.03),
+      keep: z.number().positive().max(1).default(1),
+      even: z.number().int().min(0).max(20).default(0),
+      straight: z.number().int().min(0).max(40).default(0),
+      free_m: z.number().positive().max(0.1).default(0.03),
+    })
+    .nullish(),
   /** Default role of every mesh node. */
   role: z.enum(MESH_ROLES),
   /** Node-name regex → role overrides (first match wins). */
@@ -528,6 +632,7 @@ const PlannedProcess = z.strictObject({
 export const ProcessSchema = z.discriminatedUnion('type', [
   BodyProcess,
   PartProcess,
+  PaintProcess,
   AnimationsProcess,
   StaticProcess,
   CreatureProcess,
@@ -765,6 +870,8 @@ export function recipeSources(process: Process): string[] {
   switch (process.type) {
     case 'body':
       return [process.source, process.skin_texture];
+    case 'paint':
+      return [process.source, ...(process.fine.relief ? [process.fine.relief] : [])];
     case 'part':
       return process.body_skin
         ? [

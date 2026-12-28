@@ -9,6 +9,7 @@ import {
 import type { EntityId, EventBus, SimContext, SimEvents } from '../../core';
 import { stepsWith, withAHand } from '../party';
 import { Player } from '../presence';
+import { Mob } from '../spawn';
 import { gearBonusOfEntity } from '../vitals';
 import { bodyLevelOf, grantXp, xpFactorOf } from './api';
 import { Experience, Level, StatSheet } from './components';
@@ -95,9 +96,10 @@ export function subscribeProgression(bus: EventBus, ctx: SimContext): void {
     if (killer === null || !world.exists(killer)) return;
     const level = world.get(killer, Level);
     if (!level) return;
-    const mobLevel = Object.hasOwn(content.mobs, templateId)
-      ? (content.mobs[templateId]?.level ?? 1)
-      : 1;
+    // PV1: a creature may have the level of whoever called it.
+    const own = world.exists(entity) ? world.get(entity, Mob)?.level : undefined;
+    const mobLevel =
+      own ?? (Object.hasOwn(content.mobs, templateId) ? (content.mobs[templateId]?.level ?? 1) : 1);
     const shares = groupShares(ctx, { entity, killer, xp, sp }, mobLevel);
     if (shares) {
       for (const one of shares) grantXp(ctx, one.entity, one.xp, one.sp, entity);

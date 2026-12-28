@@ -503,6 +503,10 @@ people:
         cast: { asset: asset.anim_fight_2, clip: Idle_Rail_Call },
         strike: { asset: asset.anim_fight_2, clip: Sword_Heavy_Combo },
       }
+    # HN: Nikdo. Every order of the watch has one blow: round, straight ahead, down.
+    skill.nobody_sweep: { strike: { asset: asset.anim_ual2, clip: Sword_Regular_B } }
+    skill.nobody_thrust: { strike: { asset: asset.anim_fight_2, clip: OverhandThrow } }
+    skill.nobody_stamp: { strike: { asset: asset.anim_fight_2, clip: Sword_Heavy_Combo } }
   # Beaten: a hand at the scarf, off with it, round and away, smoke. The body of the server is there for 4 s (balance.spawn.corpse_s).
   flight:
     tear: { asset: asset.anim_fight_2, clip: Idle_Shield_Break }
@@ -612,16 +616,6 @@ rules:
           thigh_r: [-0.03, -0.02, 1]
           calf_r: [-0.02, -0.22, 0.97]
           foot_r: [-0.1, 0.55, 0.83]
-  # M6.5: lobby and window „Postava“ only: the forearm raised, the weapon upright beside the head. Made for the grips of `gear`.
-  ready_pose:
-    sturdy:
-      upperarm_r: [-0.1792, -0.6068, 0.5490, 0.5461]
-      lowerarm_r: [0.6769, 0.3134, -0.3358, 0.5752]
-      hand_r: [0.1289, 0.1551, -0.0204, 0.9792]
-    slender:
-      upperarm_r: [-0.1764, -0.5899, 0.5688, 0.5453]
-      lowerarm_r: [0.6772, 0.3220, -0.3351, 0.5705]
-      hand_r: [0.1288, 0.1625, -0.0214, 0.9780]
 
 # M4.3.1 (§6.2): per-class clip replacements (both clips ship in the animation sets already).
 # The rune mage keeps Idle_Loop: Spell_Simple_Idle_Loop holds the left arm stretched forward all

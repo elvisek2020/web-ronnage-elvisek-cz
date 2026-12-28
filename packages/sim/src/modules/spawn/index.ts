@@ -18,6 +18,7 @@ export {
   isSameBand,
   isStrongMob,
   mobCount,
+  mobLevelOf,
   mobTemplateOf,
   removeMob,
   slotsOfBand,

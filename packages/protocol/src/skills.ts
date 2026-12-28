@@ -132,7 +132,7 @@ export interface CooldownsMessage {
  * - `no_target`: an `enemy` skill without `targetId`
  * - `not_found`: the target does not exist (any more) or is in another zone
  * - `invalid_target`: wrong kind of target (an ally skill on a mob, an enemy skill on a player), or not yet
- *   (`NOT_RISEN_I18N_KEY`)
+ *   (`NOT_RISEN_I18N_KEY`), or somebody who has to fight alone (`FIGHTS_ALONE_I18N_KEY`)
  * - `target_dead`: the target is dead
  * - `out_of_range`: farther than `range_m + balance.skills.range_tolerance_m`; M4.16: for an `enemy`
  *   skill only when walking there is not possible (too far, no way, seated: then with `i18nKey` =

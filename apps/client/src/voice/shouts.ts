@@ -101,12 +101,17 @@ export class Shouts {
 
 /**
  * R2.4: what the creature of a private fight says and when: at its beginning, with every phase, when the pauses get shorter or its cast
- * was broken, and as its last words. Null = nothing.
+ * was broken, and as its last words. Null = nothing. `byPhase` (HN) = one call for each phase in their order: he knows only the orders of the watch, one after the other.
  */
 export function callOfFight(
   change: EncounterChange | 'broken',
   { phase, phases }: { readonly phase: number; readonly phases: number },
+  byPhase = false,
 ): VoiceCall | null {
+  if (byPhase && change !== 'won') {
+    if (change === 'began') return 'call1';
+    return change === 'phase' ? (phase === 2 ? 'call2' : 'call3') : null;
+  }
   switch (change) {
     case 'began':
       return 'call2';

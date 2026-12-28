@@ -96,6 +96,8 @@ export interface GameAudio {
   skillSound(skillId: string, part: SkillSoundPart, at: Point2 | null): void;
   /** R2.1: one sound of a fight at a place, null = the own character. */
   soundAt(sound: SfxId, at: Point2 | null): void;
+  /** PV1: the music and the sounds of the land fade away, or come back. What a fight sounds like stays. */
+  setSilence(silent: boolean): void;
   /**
    * P1: how loud the surf is where the character stands (1 = as the river of the port), null = no tide here. The surf takes the
    * place of the birds.

@@ -1,0 +1,25 @@
+# PV1 „Naslouchač“ (ADR 0103, docs/milestones/HN-PV1.md): the stone stag, everybody's own. He lives in no zone: content/encounters/listener.yaml calls him,
+# holds his skills and says when they come. No experience and no drop. He is as strong as whoever wakes him: health, attack and both defences come from the row
+# of that level in the encounter, these here are its row of level 20 (`content:check` compares them). One swing in 1.4 s. The numbers are measured:
+# sim-runner listener.test.ts.
+id: mob.listener
+name_key: mob.listener.name
+level: 20
+appearance: { model: stag, color: '#8b9091', scale: 2.2 }
+stats:
+  {
+    hp: 3080,
+    mp: 0,
+    patk: 30,
+    pdef: 32,
+    matk: 0,
+    mdef: 98,
+    atk_speed: 0.7,
+    move_speed: 3.6,
+    attack_range: 2.6,
+  }
+ai: { type: passive, aggro_range: 0, leash_range: 40, leash_reset: true }
+xp: 0
+sp: 0
+# Nobody brings him back, the schema wants a number.
+respawn_s: 60

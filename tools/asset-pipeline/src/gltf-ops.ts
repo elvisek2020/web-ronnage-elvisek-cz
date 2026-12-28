@@ -99,6 +99,8 @@ export async function webpTextures(
     users.set(texture, [...(users.get(texture) ?? []), material]);
   }
   for (const texture of root.listTextures()) {
+    // Made by src/fine-picture.ts.
+    if (texture.getMimeType() === 'image/webp') continue;
     const materials = users.get(texture) ?? [];
     const image = texture.getImage();
     const opts = options(texture, materials);

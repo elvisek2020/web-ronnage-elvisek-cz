@@ -6,7 +6,7 @@
  */
 import type { EntityId, EventBus, SimContext, SystemDef, World } from '../../core';
 import { isInReach, registerApproachHold, startAutoAttack } from '../combat';
-import { floodsAround, GroundMark, isOnIsland, marksAround } from '../marks';
+import { floodsAround, GroundMark, isOnIsland, marksAgainst, marksAround } from '../marks';
 import { MovePath, Steer } from '../movement';
 import { Player } from '../presence';
 import { Position } from '../spatial';
@@ -37,6 +37,27 @@ function remember(ctx: SimContext, entity: EntityId, target: EntityId): void {
   if (marks.length === 0) return;
   const { x, z } = world.require(entity, Position);
   const seq = world.get(entity, MovePath)?.seq ?? world.get(entity, Steer)?.seq ?? 0;
+  world.add(entity, StepAside, { target, marks, seq, from: { x, z } });
+}
+
+/**
+ * HN: an attack that something else than a click begins again (a rope was pulled): at once when nothing threatens or the target is in reach from here, else it
+ * waits like after a step aside until every mark that fills up now is over. Nobody walks into one by himself.
+ */
+export function attackOnceClear(
+  ctx: SimContext,
+  entity: EntityId,
+  target: EntityId,
+  seq: number,
+): void {
+  const { world } = ctx;
+  const marks = marksAgainst(ctx, entity);
+  if (marks.length === 0 || isInReach(ctx, entity, target)) {
+    // Refused (dead, gone) = it stays off.
+    startAutoAttack(ctx, entity, target, { seq });
+    return;
+  }
+  const { x, z } = world.require(entity, Position);
   world.add(entity, StepAside, { target, marks, seq, from: { x, z } });
 }
 

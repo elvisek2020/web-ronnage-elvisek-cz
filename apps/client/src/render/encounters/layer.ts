@@ -25,6 +25,7 @@ import { SpotPlate } from '../spot-plate';
 import { floatAt } from '../tide/surface';
 import type { LayerContext, LayerFrame, LayerPicks, WorldLayer } from '../world-layer';
 import { drawOnceCovered } from '../warm-draw';
+import { Statue } from '../trials/statue';
 import { setWordRings, QUIET_RINGS, ringsOfHealth, SPENT_RINGS } from '../tide/word-rings';
 import { CABIN_TOP_M, CabinInSand } from './cabin';
 import { ArenaHem, BowlFire } from './flames';
@@ -88,7 +89,12 @@ export interface EncounterStageOptions {
   /** What the plate over a thing that calls says. */
   label(guide: EncounterGuide): string;
   /** P3, P4: until the creature of the own fight strikes (ms), null = no fight; and its health (0–1). */
-  own(nowMs: number): { readonly fightInMs: number; readonly health: number } | null;
+  own(nowMs: number): {
+    readonly fightInMs: number;
+    readonly health: number;
+    /** HN, PV1: the state has its creature. */
+    readonly isThere?: boolean;
+  } | null;
   /** The bowl the key would take now. */
   atHand(): number | null;
   /** Others who fight, and where the state has them. */
@@ -120,6 +126,11 @@ interface Dream extends Thing {
 }
 /** How much of the warm ground is there. In the fight none: its warmth got up, and cracks that glow are what a crust has when it gives way. */
 const WARMTH: Readonly<Record<BowlLook, number>> = { low: 0, calling: 1, empty: 0, quiet: 0 };
+
+/** HN, PV1: who stands on his place until somebody lays a hand on him. */
+interface Stood extends Thing {
+  readonly statue: Statue;
+}
 
 interface Bowl extends Thing {
   readonly mesh: Mesh<BufferGeometry, MeshLambertMaterial>;
@@ -154,6 +165,8 @@ export class EncounterStage implements WorldLayer {
   private bowls: Bowl[] = [];
   private shoals: Shoal[] = [];
   private dreams: Dream[] = [];
+  private statues: Stood[] = [];
+  private models: boolean;
   private water: WordWater | null = null;
   private pebbles: Mesh | null = null;
   private comes = false;
@@ -185,6 +198,7 @@ export class EncounterStage implements WorldLayer {
     this.group.name = 'encounters';
     this.scene = ctx.scene;
     this.gain = fxGainOf(ctx.quality());
+    this.models = ctx.quality().models;
     this.atmosphere = atmosphereOf(ctx.scene);
     this.plate = new SpotPlate({
       id: PICK_IDS.encounterPlate.id(0),
@@ -214,6 +228,11 @@ export class EncounterStage implements WorldLayer {
         const ground = new WarmGround(guide.object.x, guide.object.z);
         this.group.add(...ground.meshes);
         this.dreams.push({ guide, index, ground, look: 'low', y: 0 });
+      }
+      if (kind === 'armour' || kind === 'stag') {
+        const statue = new Statue(kind, guide.object.x, guide.object.z, this.models);
+        this.group.add(statue.group);
+        this.statues.push({ guide, index, statue, look: 'low', y: 0 });
       }
       if (kind !== 'fire') continue;
       this.geometry ??= questModelGeometry('keepers_bowl');
@@ -285,6 +304,8 @@ export class EncounterStage implements WorldLayer {
 
   applyQuality(quality: RenderQuality): void {
     this.gain = fxGainOf(quality);
+    this.models = quality.models;
+    for (const { statue } of this.statues) statue.setModels(quality.models);
   }
 
   setScene(): void {
@@ -314,6 +335,13 @@ export class EncounterStage implements WorldLayer {
       const near = Math.hypot(x - focus.x, z - focus.z) <= VIEW_M;
       // Its breath is that of the mountain, so it goes by the same clock.
       ground.update(WARMTH[look], near, nowMs / 1000, dtS, now);
+    }
+    for (const { guide, look, statue } of this.statues) {
+      const { x, z } = guide.object;
+      const isNear = Math.hypot(x - focus.x, z - focus.z) <= VIEW_M;
+      // He is home until his body is out there, so nobody sees an empty place in between.
+      const isOut = look === 'empty' && this.options.own(nowMs)?.isThere !== false;
+      statue.update(isNear && look !== 'low', !isOut, nowMs);
     }
     this.showHem(dtS, gain, self, heightAt);
     this.shine(dtS, gain, heightAt);
@@ -351,7 +379,7 @@ export class EncounterStage implements WorldLayer {
 
   /** Whatever one begins a fight at, but the lamp. */
   private get things(): readonly Thing[] {
-    return [...this.bowls, ...this.shoals, ...this.dreams];
+    return [...this.bowls, ...this.shoals, ...this.dreams, ...this.statues];
   }
 
   // --- parts -------------------------------------------------------------------------------------
@@ -367,6 +395,8 @@ export class EncounterStage implements WorldLayer {
     this.shoals = [];
     for (const { ground } of this.dreams) ground.dispose();
     this.dreams = [];
+    for (const { statue } of this.statues) statue.dispose();
+    this.statues = [];
     this.water?.dispose();
     this.water = null;
     this.dropPebbles();
@@ -466,6 +496,10 @@ export class EncounterStage implements WorldLayer {
     for (const shoal of this.shoals) {
       shoal.y = heightAt(shoal.guide.object.x, shoal.guide.object.z);
       shoal.cabin?.place(shoal.y);
+    }
+    for (const one of this.statues) {
+      one.y = heightAt(one.guide.object.x, one.guide.object.z);
+      one.statue.place(one.y);
     }
     for (const dream of this.dreams) dream.y = dream.ground.place(heightAt);
     for (const bowl of this.bowls) {
@@ -578,13 +612,21 @@ export class EncounterStage implements WorldLayer {
     this.glow.light.move(him.x, y, him.z);
   }
 
+  private statueOf(thing: Thing): Statue | undefined {
+    return this.statues.find((one) => one === thing)?.statue;
+  }
+
   private callingNear(self: LayerFrame['self']): Thing | undefined {
-    return this.things.find(
-      ({ guide: { object }, look }) =>
-        look === 'calling' &&
-        self !== null &&
-        Math.hypot(object.x - self.x, object.z - self.z) <= BOWL_LABEL_M,
-    );
+    if (!self) return undefined;
+    let best: Thing | undefined;
+    let bestM = BOWL_LABEL_M;
+    // The nearest one: the two trials stand on the same ground.
+    for (const thing of this.things) {
+      const { object } = thing.guide;
+      const metres = Math.hypot(object.x - self.x, object.z - self.z);
+      if (thing.look === 'calling' && metres <= bestM) [best, bestM] = [thing, metres];
+    }
+    return best;
   }
 
   private callingAt(pickId: number): Thing | undefined {
@@ -619,7 +661,9 @@ export class EncounterStage implements WorldLayer {
     const isDream = this.dreams.some((one) => one === best);
     const highM = isDream
       ? WARM_PLATE_M
-      : (this.shoals.find((one) => one === best)?.plateM ?? BOWL_RIM_M + 1.5);
+      : (this.shoals.find((one) => one === best)?.plateM ??
+        this.statueOf(best)?.topM ??
+        BOWL_RIM_M + 1.5);
     this.plate.show({ index, x, y: y + highM, z }, key, best === under, this.options.label(guide));
   }
 }

@@ -1,7 +1,9 @@
 import {
   AoiObserver,
+  Casting,
   EncounterRun,
   GAME_MODULES,
+  GroundMark,
   HazardCrust,
   HazardPatch,
   Position,
@@ -15,8 +17,10 @@ import {
   TEST_ENCOUNTER_ID,
   TEST_HARDENS,
   TEST_MARK_RULES,
+  TEST_TRIAL_ID,
   withTestDream,
   withTestEncounter,
+  withTestTrial,
 } from '@ronnage/sim/testing';
 import { expect, it } from 'vitest';
 import { createEncounterInvariants } from './encounter-invariants';
@@ -115,4 +119,44 @@ it('V1: tells crusts that are too many, over or without their flood', () => {
   expect(check()).toBe(`#${own[0]!} is over since 100; #${own[0]!} goes too soon`);
   change({ untilMs: 9000, carries: { sinceMs: 0, ms: 4000 } });
   expect(check()).toBe(`#${own[0]!} lasts`);
+});
+
+it('HN, PV1: tells blows in a silence, casts beside the walls and one draught too many', () => {
+  const content = withTestTrial(testContent(), OPEN_ZONE.id, { x: 20, z: 20 });
+  const sim = createTestSimulation({ modules: GAME_MODULES, content });
+  const { world } = sim;
+  const rules = createEncounterInvariants(content).find(({ id }) => id === 'encounter_rules')!;
+  const check = () => rules.check(sim, report());
+  const mob = world.createEntity();
+  const run = (changes: Partial<EncounterRun>) =>
+    world.add(mob, EncounterRun, {
+      ...{ encounterId: TEST_TRIAL_ID, characterId: 'char-900', fighter: 900 },
+      ...{ startedMs: 0, preludeEndsMs: 0, phase: 0, move: 0, moveAtMs: 0, movedMs: null },
+      ...{ specialAtMs: 0, turn: null, hurried: false, awaySinceMs: null, result: null },
+      ...{ endedMs: null, openUntilMs: 0, silence: null, drops: [], slipsUntilMs: 0, seq: 0 },
+      drunk: 2,
+      ...changes,
+    });
+  const mark = world.createEntity();
+  const lay = (changes: Partial<GroundMark>) =>
+    world.add(mark, GroundMark, {
+      ...{ source: mob, skillId: 'skill.t', side: 'mob', shape: { kind: 'circle', r: 3 } },
+      ...{ heading: 0, fromMs: 0, landsMs: 9000, spared: [] },
+      ...changes,
+    });
+  run({});
+  lay({ loose: true });
+  expect(check()).toBeNull();
+  world.add(mob, Casting, {
+    ...{ skillId: 'skill.t', place: 'skill.t', target: 900, startedMs: 0, endsMs: 9000 },
+    ...{ seq: 0, resumeAttack: null },
+  });
+  expect(check()).toBe(`#${mob} casts beside its walls`);
+  world.remove(mob, Casting);
+  lay({ source: 901 });
+  run({ drunk: 3, silence: { phase: 0, listensMs: 0, endsMs: 9000, loud: null } });
+  expect(check()).toBe(`3 draughts in the fight of #${mob}`);
+  lay({});
+  run({ silence: { phase: 0, listensMs: 0, endsMs: 9000, loud: null } });
+  expect(check()).toBe(`#${mob} strikes in a silence`);
 });

@@ -33,6 +33,7 @@ import { smithFeature } from './smith/feature';
 import { strikesFeature } from './strikes/feature';
 import { tideFeature } from './tide/feature';
 import { touchFeature } from './touch/feature';
+import { trialsFeature } from './trials/feature';
 import { travelFeature } from './travel/feature';
 import { voicesFeature } from './voices/feature';
 import { walkersFeature } from './walkers/feature';
@@ -72,6 +73,7 @@ export const CLIENT_FEATURES: readonly ClientFeature[] = [
   tideFeature,
   touchFeature,
   travelFeature,
+  trialsFeature,
   voicesFeature,
   walkersFeature,
 ];

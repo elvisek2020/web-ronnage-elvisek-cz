@@ -13,6 +13,7 @@ import {
   type Appearance,
   type AppearanceRules,
 } from '@ronnage/shared';
+import { drawnPerson, firstPerson, pick } from './lobby/people';
 
 type MetaAppearance = Pick<MetaResponse, 'appearance' | 'classes'>;
 type SlotView = MetaResponse['appearance']['slots'][number];
@@ -52,9 +53,19 @@ export function bodyOf(
   return first?.kind === 'body' ? selection[first.id] : undefined;
 }
 
-/** The look of a new character of `classId` (every slot, class defaults). */
-export function defaultSelection(meta: MetaAppearance, classId: string): Appearance {
-  return defaultAppearance(appearanceRulesFromMeta(meta), classId);
+/**
+ * The look the form starts with for `classId` (every slot): the first person of the class and body (`lobby/people.ts`) over the
+ * class defaults.
+ */
+export function defaultSelection(
+  meta: MetaAppearance,
+  classId: string,
+  bodyId?: string,
+): Appearance {
+  const rules = appearanceRulesFromMeta(meta);
+  const start = defaultAppearance(rules, classId);
+  const body = bodyId ?? bodyOf(meta, start) ?? '';
+  return resolveAppearance({ ...start, ...firstPerson(classId, body) }, rules, classId);
 }
 
 /**
@@ -88,23 +99,26 @@ export function selectOption(
   return completeSelection(meta, classId, { ...next, [slotId]: optionId });
 }
 
-/** A random offered option in every slot ("Náhodně"); `random` returns [0, 1). */
+/**
+ * Somebody by chance ("Náhodně"): a body, then a person whose skin, hair and cloth go together (`lobby/people.ts`). What the
+ * class, the body or the catalog does not offer is drawn from what they do. `random` returns [0, 1).
+ */
 export function randomSelection(
   meta: MetaAppearance,
   classId: string,
   random: () => number = Math.random,
 ): Appearance {
   const result = defaultSelection(meta, classId);
+  let person: Appearance = {};
   // Catalog order: the body comes first and says what goes with it.
   for (const [index, slot] of meta.appearance.slots.entries()) {
-    const options = offeredOptions(slot, classId, index === 0 ? undefined : bodyOf(meta, result));
-    if (options.length === 0) continue;
-    const roll = random();
-    const pick = Math.min(
-      options.length - 1,
-      Math.max(0, Math.floor((Number.isFinite(roll) ? roll : 0) * options.length)),
+    const ids = offeredOptions(slot, classId, index === 0 ? undefined : bodyOf(meta, result)).map(
+      ({ id }) => id,
     );
-    result[slot.id] = (options[pick] as AppearanceOptionView).id;
+    const wanted = person[slot.id];
+    const id = wanted !== undefined && ids.includes(wanted) ? wanted : pick(ids, random);
+    if (id !== undefined) result[slot.id] = id;
+    if (index === 0) person = drawnPerson(bodyOf(meta, result) ?? '', random);
   }
   return result;
 }

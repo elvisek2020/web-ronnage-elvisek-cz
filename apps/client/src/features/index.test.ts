@@ -43,6 +43,7 @@ it('in this order the features hear everything (M4.20): a changed line is a chan
     'tide', // P1: after `skills`, which knows the speed; only for a content with a tide
     'touch',
     'travel',
+    'trials', // HN, PV1: follows the store of `encounters`; nobody but its banner asks it
     'voices',
     'walkers',
   ]);

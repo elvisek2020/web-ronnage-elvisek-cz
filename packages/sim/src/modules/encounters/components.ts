@@ -1,5 +1,5 @@
 import { defineComponent, type EntityId } from '../../core';
-import type { SimEncounterResult } from './types';
+import type { EncounterNoise, SimEncounterResult } from './types';
 
 /** Skills one after another; `next` = index of the one that comes at `atMs`. */
 export interface EncounterTurn {
@@ -7,6 +7,24 @@ export interface EncounterTurn {
   next: number;
   atMs: number;
   gapMs: number;
+}
+
+/** PV1: a silence that goes on: it grows quiet until `listensMs`, then the creature listens until `endsMs`. */
+export interface EncounterSilence {
+  /** Index of the phase whose hush it is: the fight may come into the next one meanwhile. */
+  phase: number;
+  listensMs: number;
+  endsMs: number;
+  /** The first noise that counted, null = he is quiet so far. */
+  loud: EncounterNoise | null;
+}
+
+/** HN: one thing that hangs over the arena. */
+export interface EncounterDrop {
+  /** It may be pulled from then on. */
+  readyAtMs: number;
+  /** It falls and is down then, null = it does not fall. */
+  downAtMs: number | null;
 }
 
 /**
@@ -33,6 +51,17 @@ export interface EncounterRun {
   /** The move that is going on. */
   readonly turn: EncounterTurn | null;
   readonly hurried: boolean;
+  /** HN, PV1: until then the skin is open (`encounter.skin`), 0 = shut. Without a skin it stays 0. */
+  readonly openUntilMs: number;
+  readonly silence: EncounterSilence | null;
+  /** In the order of `encounter.drops.places`, empty without them. */
+  readonly drops: readonly EncounterDrop[];
+  /** Every rope slips from his hands until then. */
+  readonly slipsUntilMs: number;
+  /** Draughts that went down since the fight began. */
+  readonly drunk: number;
+  /** Number of the last `quest_use` of a rope: the attack that goes on afterwards walks under it. */
+  readonly seq: number;
   /** Nobody is connected to the character since then. */
   readonly awaySinceMs: number | null;
   /** It is over; the creature goes with the next tick, a beaten one lies as long as every other. */

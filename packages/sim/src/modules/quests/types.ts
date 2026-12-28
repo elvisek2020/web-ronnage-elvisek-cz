@@ -49,6 +49,8 @@ export interface QuestAbandonPayload {
 }
 export interface QuestUsePayload {
   objectId: string;
+  /** HN: a rope: the number of this intent. */
+  seq?: number;
 }
 export interface QuestDayChangedPayload {
   /** `YYYY-MM-DD` in the time zone of `rules.daily`. */
@@ -133,6 +135,9 @@ export const QUESTS_ERRORS = {
   in_combat: 'in_combat',
   not_needed: 'not_needed',
   too_far: 'too_far',
+  /** HN: a rope of the own fight (`RopeAnswer` of `encounters`). */
+  slipped: 'slipped',
+  still_down: 'still_down',
 } as const;
 export type QuestsError = (typeof QUESTS_ERRORS)[keyof typeof QUESTS_ERRORS];
 

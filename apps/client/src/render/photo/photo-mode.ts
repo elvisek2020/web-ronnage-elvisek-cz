@@ -39,6 +39,7 @@ import type { PhotoParams, PhotoReadiness } from './photo-params';
 import { photoShoals } from './photo-shoals';
 import { photoDream } from './photo-dream';
 import { photoSummit } from './photo-summit';
+import { photoTrial } from './photo-trial';
 import { photoTide } from './photo-tide';
 import { FpsWindow, PhotoReadinessTracker } from './photo-readiness';
 
@@ -296,15 +297,24 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
       { scene: world.scene, t, container, quality: () => quality },
       t,
     );
+  // HN, PV1: Nikdo, the stag, their lamps and halberds.
+  const trial =
+    params.trial &&
+    photoTrial(
+      params.trial,
+      { x: params.x, z: params.z },
+      { scene: world.scene, t, container, quality: () => quality },
+      t,
+    );
+  const held = [...(summit?.foes ?? []), ...(dream?.foes ?? []), ...(trial?.foes ?? [])];
   const foes =
-    params.foes.length > 0 || summit?.foes.length || dream?.foes.length
+    params.foes.length > 0 || held.length > 0
       ? new MobFigures(world.scene, t, { models: quality.models })
       : null;
   for (const foe of rowOfFoes(params.foes, params, MathUtils.degToRad(params.look)))
     foes?.upsert(foe, performance.now());
   // R2.4: whoever goes out was there first.
-  for (const foe of [...(summit?.foes ?? []), ...(dream?.foes ?? [])])
-    foes?.upsert(foe, performance.now());
+  for (const foe of held) foes?.upsert(foe, performance.now());
 
   // P1: the sea over the shoals belongs to the land, so it is on every picture.
   const tide = photoTide(params.tide, PHOTO_ZONE_ID, {
@@ -415,7 +425,7 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
       }
       foes?.update(
         dtS,
-        (dream ?? summit)?.foeTime(performance.now()) ?? performance.now(),
+        (trial ?? dream ?? summit)?.foeTime(performance.now()) ?? performance.now(),
         (x, z) => world.heightAt(x, z),
         null,
       );
@@ -443,6 +453,8 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
         summit?.update({ dtS, nowMs, heightAt, self: null, focus: lookAt, keyText: () => null });
       if (sceneReady)
         dream?.update({ dtS, nowMs, heightAt, self: null, focus: lookAt, keyText: () => null });
+      if (sceneReady)
+        trial?.update({ dtS, nowMs, heightAt, self: null, focus: lookAt, keyText: () => null });
       if (sceneReady)
         tide?.update({
           ...{ dtS, nowMs, heightAt, focus: lookAt, keyText: () => null },
@@ -494,7 +506,11 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
   // The world scene hands the zone's biome grid to the atmosphere itself (region moods).
   world.setZoneScene(zoneScene, zoneCollision);
   fires?.setScene();
-  for (const layer of [...(summit?.layers ?? []), ...(dream?.layers ?? [])])
+  for (const layer of [
+    ...(summit?.layers ?? []),
+    ...(dream?.layers ?? []),
+    ...(trial?.layers ?? []),
+  ])
     layer.setScene?.(zoneScene, zoneCollision);
   tide?.setScene(zoneScene);
   // P1: a ring that stays half full.

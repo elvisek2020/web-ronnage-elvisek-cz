@@ -97,12 +97,12 @@ interface Rest {
   readonly at: Vector3;
 }
 
-function perpendicular(v: Vector3, to: Vector3): Vector3 {
+export function perpendicular(v: Vector3, to: Vector3): Vector3 {
   return v.clone().addScaledVector(to, -v.dot(to) / to.lengthSq());
 }
 
 /** The rotation that takes direction `a` to `b` and, as near as it goes, `up` (about `a`) to `upTo`. */
-function turnOf(a: Vector3, up: Vector3, b: Vector3, upTo: Vector3): Quaternion {
+export function turnOf(a: Vector3, up: Vector3, b: Vector3, upTo: Vector3): Quaternion {
   const frame = (along: Vector3, side: Vector3) => {
     const y = along.clone().normalize();
     let z = perpendicular(side, y);

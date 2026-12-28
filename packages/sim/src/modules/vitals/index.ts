@@ -32,6 +32,7 @@ import { subscribeVitals } from './subscriptions';
 import { shieldSystem } from './shield';
 import { regenSystem } from './systems';
 
+export { mayHelp, registerLoneGate, type LoneGate } from './aid';
 export {
   CombatClock,
   CombatStats,

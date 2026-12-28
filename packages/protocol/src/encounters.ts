@@ -10,6 +10,8 @@ export const ENCOUNTER_WIRE_LIMITS = {
   /** `encounter.*` ids. */
   maxIdLength: 64,
   maxPhases: 5,
+  /** HN: things that hang over an arena. */
+  maxDrops: 6,
 } as const;
 
 const EncounterRef = z
@@ -38,6 +40,8 @@ export const ENCOUNTER_REJECT_REASONS = {
   in_combat: { i18nKey: 'error.encounter_in_combat' },
   /** Farther from the object than its `use_radius_m`. */
   too_far: { i18nKey: 'error.encounter_too_far' },
+  /** PV1: the character is below the first level the creature has numbers for. */
+  too_low: { i18nKey: 'error.encounter_too_low' },
   /** One of the character runs already. */
   running: { i18nKey: 'error.encounter_running' },
   /** No quest and no contract of the character waits for it now. */
@@ -63,9 +67,35 @@ export interface EncounterRejectedMessage {
 export const ENCOUNTER_RESULTS = ['won', 'died', 'left', 'time', 'cancelled'] as const;
 export type EncounterResult = (typeof ENCOUNTER_RESULTS)[number];
 
+/** HN, PV1: what broke a silence: keys or the stick, an own click on the ground (or whatever else begins a walk), a skill. */
+export const ENCOUNTER_NOISES = ['stick', 'tap', 'skill'] as const;
+export type EncounterNoise = (typeof ENCOUNTER_NOISES)[number];
+
 /**
- * S->C `encounter_state` (owner only): when it begins, with every phase, when the pauses get shorter, when it ends, and after every
- * `self` while it runs. After an end nothing more comes; without one after `self` there is none.
+ * HN, PV1: why an `encounter_state` comes in the middle of a phase. Hush: `fades` = it begins, `loud` (`by`) = noise that counts, at once,
+ * `quiet` = it is over and he was quiet (the skin opens with it), `wave` = it is over and he was not (the blow follows).
+ * Drops: `pulled` = one falls, `hit` = on the creature (the skin opens with it), `missed`, `slipped` = a mark hit the character. `shut` = a mark shut the
+ * open skin. `drank` = a draught went down.
+ */
+export const ENCOUNTER_NEWS = [
+  'fades',
+  'loud',
+  'quiet',
+  'wave',
+  'pulled',
+  'hit',
+  'missed',
+  'slipped',
+  'shut',
+  'drank',
+] as const;
+export type EncounterNews = (typeof ENCOUNTER_NEWS)[number];
+
+const Ms = z.number().int().nonnegative();
+
+/**
+ * S->C `encounter_state` (owner only): when it begins, with every phase, when the pauses get shorter, when it ends, with every `news`, and after every
+ * `self` while it runs. After an end nothing more comes; without one after `self` there is none. Each message says all of it anew: what is absent is not so.
  */
 export const EncounterStateSchema = z.strictObject({
   id: EncounterRef,
@@ -82,6 +112,24 @@ export const EncounterStateSchema = z.strictObject({
   hurried: z.literal(true).optional(),
   /** It is over. */
   result: z.enum(ENCOUNTER_RESULTS).optional(),
+  /** HN, PV1: only in a fight that has such a thing. All times run from the sending. */
+  /** Draughts that still go down. */
+  draughtsLeft: Ms.max(20).optional(),
+  /** Every blow counts for so long, 0 = the skin is shut. */
+  openMs: Ms.optional(),
+  /** Only during a hush: until it listens (0 = it does), until it is over, and what was loud already. */
+  hush: z
+    .strictObject({ fadeMs: Ms, endMs: Ms, loud: z.enum(ENCOUNTER_NOISES).optional() })
+    .optional(),
+  /** In the order of the guide: until it may be pulled again (0 = now), and only while it falls until it is down. */
+  drops: z
+    .array(z.strictObject({ readyMs: Ms, fallMs: Ms.optional() }))
+    .max(ENCOUNTER_WIRE_LIMITS.maxDrops)
+    .optional(),
+  /** Every rope slips from the hands for so long. */
+  slippedMs: Ms.optional(),
+  /** What has just happened; absent = nothing new, or what the other fields say by themselves (a phase, the end). */
+  news: z.enum(ENCOUNTER_NEWS).optional(),
 });
 export type EncounterStateMessage = z.output<typeof EncounterStateSchema>;
 

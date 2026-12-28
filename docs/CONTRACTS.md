@@ -982,7 +982,7 @@ Applied at runtime (`WorldView.applyQuality`, `RenderView.setQuality`) except `a
 - Art slots (`ui/art.ts`, URLs from `import.meta.env.BASE_URL`): `art/title.webp`,
   `art/lobby.webp`, `art/logo-wordmark.svg` under `apps/client/public/`; probed at runtime with an
   `Image`, fallback CSS gradient / text wordmark.
-- Lobby preview (`render/character-preview.ts`): own `WebGLRenderer` (alpha), loop only while
+- Lobby preview (`render/character-preview.ts`, stage of the lobby `render/preview-stage/`, `docs/modules/client-shell.md`): own `WebGLRenderer` (alpha), loop only while
   attached, on screen and the tab is visible, disposed with the lobby screen; `null` without
   WebGL (text fallback). The world renderer is paused outside the world (`WorldView.setRendering`).
 
@@ -4314,7 +4314,7 @@ Spec: [`docs/milestones/V1.md`](milestones/V1.md) §3 to §5 and §9, ADR 0096.
 - **Wire:** shape `flood` and field `crust {carriesMs?, clod?}` of `ground_mark`; the same id again is news about the same crust. No new message.
 - **Content, optional:** `skill.ground.{hardens, glow}`, `balance.marks.crusts`, `encounter.asleep`, model `warm_ground`.
 - **Simulation:** component `HazardCrust`, `HazardPatch.glow`, events `hazards.crust_changed {crust}` and `hazards.crust_ended {crust, result}`, system `hazards.crusts` (`update` 31); `crustsOf`, `crustsFor`, `layCrust`, `holdCrusts`, `releaseCrusts`, `endCrustsOf` (`hazards`), `floodsAround`, `isOnIsland` (`marks`),
-  `registerApproachHold` (`combat`), `UseSkillOptions.clods`; `encounters.start {id, staff?}`, `staff` only from server code. Tests: `withTestDream` of `@ronnage/sim/testing`.
+  `registerApproachHold` (`combat`, a list since HN), `UseSkillOptions.clods`; `encounters.start {id, staff?}`, `staff` only from server code. Tests: `withTestDream` of `@ronnage/sim/testing`.
 - **Server:** token `MODERATION_STORE` (`Pick<ModerationRepository, 'staffStatusOf'>`), filled from `ZoneRoomDeps.moderation`; the feature `encounters` reads the role for every start of a fight that sleeps.
 
 ## 20261228.1800: a waystone taught by a quest
@@ -4324,3 +4324,13 @@ Spec: [`docs/milestones/V1.md`](milestones/V1.md) §3 to §5 and §9, ADR 0096.
 - `waystone.kotvin` is no longer `known_by_default`: `discoveries` of a new character is `['lipovec']`. Migration `0026_kotvin_known` (data only) writes it down for every character
   that existed before; an older server ignores the row.
 - Appearance: `hair.parted` has `bodies: [sturdy]`, `hair.buns` `bodies: [slender]`, as `beard.full` since 1200.
+
+## HN and PV1 contracts: a skin that opens (additive in v11, content format 13, asleep)
+
+Spec: [`docs/milestones/HN-PV1.md`](milestones/HN-PV1.md) §3 to §6, ADR 0103.
+
+- **Wire:** `encounter_state` + `draughtsLeft?`, `openMs?`, `hush?`, `drops?`, `slippedMs?`, `news?` (`ENCOUNTER_NEWS`, `ENCOUNTER_NOISES`); a rope is pulled with `quest_use {objectId, seq?}` (`seq` like in `attack`: the attack that goes on walks under it). A heal, shield or buff for somebody in a fight that counts draughts: `skill_rejected invalid_target` with `error.target_fights_alone` (`FIGHTS_ALONE_I18N_KEY`). New reasons: `encounter_rejected too_low`, `quest_rejected slipped | still_down`, `inventory_rejected draughts_spent`. No new message.
+- **Content, optional:** `encounter.{skin, drops, draughts, level, levels}`, `special.{hush, from}` (`hush.rest_s`, default 0: no move so long after a wave) (`special.skill` is optional beside a hush), models `armour_stand`, `stone_stag`; `damage.hp_share` also in an instant skill, only for a blow of an encounter. `ENCOUNTER_LIMITS.maxEncounters` 16, `maxRunning` 16.
+- **Simulation:** event `encounters.told`, `isRope`, `ropeToPull`, `beginPull`, `pullRope`, `fightOn` (`encounters`); `strikeFrom`, `applySkill` (`skills`); `GroundMark.loose`, `hasLooseMarks`, `cancelLooseMarks`, `dueLooseMarks` (`marks`); `registerAttackHold`, `isAttackHeld` (`combat`); `registerUseGate` (`inventory`); `registerLoneGate`, `mayHelp` (`vitals`, asked by `skills` and `marks`); `attackOnceClear` (`skills`), `marksAgainst` (`marks`); `spawnMobAt … own`, `mobLevelOf` (`spawn`).
+  Tests: `withTestTrial` of `@ronnage/sim/testing`, invariant `encounter_rules`, `GuardianOptions.{hands, draught}`.
+- **Client:** `EncounterGuide.{draughts, skin, drops, hush}`, `PICK_IDS.encounter` −980 … −995 (16); −963 … −970 are the ropes and their plates; `CombatHud.setTargetElsewhere`, `EncounterBannerView.trial.body`.

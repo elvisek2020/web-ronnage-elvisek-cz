@@ -47,8 +47,8 @@ options:
   hair_color:
     - { id: black, name_key: appearance.hair_color.black, color: '#2b2522' }
     - { id: dark_brown, name_key: appearance.hair_color.dark_brown, color: '#4b3526' }
-    - { id: chestnut, name_key: appearance.hair_color.chestnut, color: '#7b4b2d' }
-    - { id: copper, name_key: appearance.hair_color.copper, color: '#a4532c' }
+    - { id: chestnut, name_key: appearance.hair_color.chestnut, color: '#704830' }
+    - { id: copper, name_key: appearance.hair_color.copper, color: '#9a4e2b' }
     - { id: blond, name_key: appearance.hair_color.blond, color: '#cfac68' }
     - { id: ash, name_key: appearance.hair_color.ash, color: '#9d978f' }
     - { id: white, name_key: appearance.hair_color.white, color: '#e7e3dc' }
