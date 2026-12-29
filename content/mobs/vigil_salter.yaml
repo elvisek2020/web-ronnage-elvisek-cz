@@ -20,6 +20,7 @@ appearance:
         hands: item.work_gloves,
         feet: item.worn_boots,
       }
+    simple: workday
     weapon: asset.weapon_iron_studded_club
     offhand: asset.shield_hide
     scarf: '#e6e0d2'

@@ -60,6 +60,14 @@ const isCovered = ({ piece }: DressedPiece): boolean =>
 const headOf = (pieces: readonly DressedPiece[]): Piece | null =>
   pieces.find(({ piece }) => piece.slot === 'head')?.piece ?? null;
 
+/** Nobody has two hoods: with one on the head the one of the clothes does not lie on the back (it would come through a ragged collar). */
+function withOneHood(pieces: readonly DressedPiece[]): DressedPiece[] {
+  const hooded = headOf(pieces)?.hair === 'hood';
+  return pieces.map((entry) =>
+    hooded && entry.piece.unhooded ? { ...entry, piece: entry.piece.unhooded } : entry,
+  );
+}
+
 /**
  * Loads what a character wears. A piece whose file is missing or broken is replaced by simple clothes; rejects
  * when those fail, too. Hair and beard are optional, as for every other look.
@@ -99,7 +107,7 @@ export async function loadWorn(
       partsBeside(worn, parts, headOf(pieces)).map((id) => registry.model(id).catch(() => null)),
     ),
   ]);
-  return { pieces: covered, parts: shown.filter((part) => part !== null) };
+  return { pieces: withOneHood(covered), parts: shown.filter((part) => part !== null) };
 }
 
 /** The same when everything is ready already (a figure then appears at once), else null. */
@@ -130,5 +138,5 @@ export function peekWorn(
     if (!model) return null;
     shown.push(model);
   }
-  return { pieces, parts: shown };
+  return { pieces: withOneHood(pieces), parts: shown };
 }

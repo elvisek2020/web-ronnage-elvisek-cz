@@ -10,6 +10,7 @@ import { defineClientFeature } from '../../host/context';
 import { endsWalk } from '../../host/intents';
 import { KEY_ORDER } from '../../host/parts';
 import { on } from '../../host/messages';
+import { Signal } from '../../host/signal';
 import { PEOPLE } from '../../host/tokens';
 import { QuestUseIntent, type UsePoint } from '../../input/quest-use-intent';
 import { toQuestUseState } from '../../net/quest-messages';
@@ -81,7 +82,9 @@ export const eventChainsFeature = defineClientFeature({
           }),
       ) ?? null;
     const freePeople = people.addThingAtHand(() => working() || atHand() !== null);
+    const doused = new Signal<[]>();
     provide(EVENT_WORK, {
+      doused: doused.on,
       label: () =>
         working() ? t(isLamps() ? EVENT_LAMP_KEYS.lighting : EVENT_CHAIN_KEYS.dousing) : '',
     });
@@ -202,8 +205,10 @@ export const eventChainsFeature = defineClientFeature({
     return {
       messages: {
         // The core has read it first: the bar of the channel and the light round the figure are there.
-        quest_use_state: on(toQuestUseState, ({ objectId }) => {
+        quest_use_state: on(toQuestUseState, ({ objectId, reason }) => {
+          const isOut = objectId === null && reason === 'done' && working() && !isLamps();
           using = objectId;
+          if (isOut) doused.emit();
           if (objectId !== null) intent.cancel();
           const self = me.pose();
           if (!working() || !self || !now) return;

@@ -121,6 +121,11 @@ Vrcholové barvy se násobí v lineárním světle (`dyedChannel`), na `low` se 
   nositele, pak kterákoli třída, která rodinu má. Takový kus má atlas své třídy.
 - **Kusy říkají samy, co mění na sousedech** (`extras`): `hair` (`none`, `hood`, `cap`), `beard: false`, `cover` (výška v metrech). Střih
   vlasů je hotový soubor bez textury, dostane materiál účesu, ze kterého vznikl. Tabulka směsí proto neexistuje a nepřidávej ji.
+- **Jedna kápě stačí:** kdo má na hlavě kápi (`hair: 'hood'`), nemá na zádech druhou. Trojúhelníky složené kápě vyjmenovává `extras.laid`, kus bez nich je `Piece.unhooded` a volí ho `worn-parts.ts`. Pod čepicí a s holou
+  hlavou kápě na zádech zůstává.
+- **Lidé z krajiny nejsou hrdinové** (`person.simple` v `content/mobs`): první oblečení hráče by z Popeláře nebo Bdělého udělalo hrdinu z balady. Rodina `workday` proto u nich zastupuje `plain` od krku dolů, v prázdném slotu i jako předmět
+  (čtvrtý parametr `piecesOf`). Hlídá `person-mob-figure.test.ts` nad skutečným obsahem: nový člověk mezi tvory potřebuje `simple`, nebo celou vlastní zbroj. Výjimky: stín (`mirror`) vypadá jako hráč schválně, kalhoty pod dlouhou
+  róbou nejsou vidět. Obyvatelé (`content/npcs`), Toník ani strážní mají své oděvy (`outfits`) a téhle změny se netýkali; boti jsou postavy a nosí totéž co hráči.
 - **Pořadí převodu:** tvar těla a stavba ([client-figure.md](client-figure.md)) → označit `dye` → `omit` → `mirror`. Rozsahy v `extras` platí pro index tak, jak je v souboru.
 - **Šablona z registru, hotový kus ani spojená geometrie se s postavou nikdy nemění ani neruší.** Postavě patří jen materiály a textura kostí;
   geometrii vrací přes `release()` a `DressCache` drží nejvýš `UNUSED_DRESSES` (24) geometrií, které nikdo nenosí.
@@ -224,21 +229,32 @@ jen klidová póza nebo vlastní boty, generátor nesmí vyhodit):
 - tmavá skvrna na sukni uprostřed úderu u `plain`, `ringmail`, `guild`, `glade` a `highland`: bok nohy, která zůstala vzadu, procházel sukní půl švihu a na světlé
   látce byl vidět i ze 17 m. Sukně teď jde se stehny už těsně pod opaskem (`SHORT_SKIRT`), tvar v klidu se nemění. Hlídá `short-skirt.test.ts`.
 
-Opravené 28. 12. 2026 na prostém oblečení (`warden/plain.js`, `mage/plain.js`), protože ho nováček vidí v lobby zblízka a ze všech stran:
+Prosté oblečení (`warden/plain.js`, `mage/plain.js`) vidí nováček v lobby zblízka a ze všech stran, od 29. 12. 2026 proto platí:
 
-- šátek strážce je látka napnutá přes ramena (`drape`), ne plášť počítaný po výškách: ten dělal z každého ramene polici a trhal se. Vesta, košile i rukávy pod ním končí
-  stažené dovnitř (`drawnIn`, `tuck` s `whole`), takže nic nevykukuje ani pod lemem, ani u krku,
-- límec mága dosedá kolem krku (`collarTo`) a rukáv vychází z ramene košile bez schodu (`shirtSleeve` `set`); vesta obou tříd visí přes hrudník volně, bez hrotu (`loose`),
-- rukavice mága nemají prsty: prsty jsou kůže hráče (`cutFingers`, zóna `bare`, `BARE_ATTRIBUTE`). Dřív vypadala rukavice jako holá ruka v jiné pleti,
-- sukně strážce se vzadu nevtahuje mezi nohy: střed drží boky (`legCloth` `hold`) a látka leží přes záda rovně (`bridged`),
-- váček strážce visí na boku zbraně, štít ho neprotíná; mágova ruka navazuje na manžetu a kalhoty mu neobepínají stehna.
+- Trup, ramena i začátek rukávů jsou jedna vrstva z povrchu těla (`fitted`): vpředu vyhlazená (`loose`), u krku a na paži s rovným okrajem. Přes ni leží jen to, co ji nikde neprotíná;
+  pod pláštěm a pláštíkem je o 14 mm hlouběji (`tuck` s `whole`). Vrstva se od těla odsazuje **celá** (`skinTight` s `whole: true`): jinak má v podpaží vlasové trhliny, které se s pohybem paže otevřou.
+  **U krku končí jen uvnitř límce** (`outside`): ramena obou těl stoupají nad kloub krku daleko za límcem a rovný řez v jedné výšce v nich nechal díru, kterou bylo shora vidět na zem. Dál od krku je táž výška jen
+  poklička, která svah ramene zmírní, trojúhelník tam nikdy nechybí. Límec strážce
+  jde po stranách a vzadu celý dovnitř ramen: napůl venku měl zubatou patu. Hlídá `whole-shoulders.test.ts` (pohled shora na obě ramena vestoje, v běhu a v úderu).
+  Co konec rukávu stáhne zpátky po paži, patří už jen nadloktí: s vahou předloktí by v ohnutém lokti trčelo ven.
+  Kolem ramene má vyhlazené váhy (`softFold`) a paže v rukávu je o kousek štíhlejší než tělo (`slimArm`). Konec rukávu je vždy celý prstenec, nikdy půlměsíc.
+- Opasek i šerpa sedí v nejužším místě těla (`waistOf`), ne na bocích.
+- Sukně tuniky mága jsou čtyři šosy (`tail`). Přední dva končí u kolen, leží na stehnech (`lapChart`) a jdou celé se svým stehnem (`onThigh`): široký díl přes obě nohy v běhu trčel jako prkno. Zadní dva
+  drží přes sedací část kyčle (`behindLeg`), padají rovně z nejširšího místa (`backFall`) a uprostřed drží spolu až pod kolena: v širokém bojovém postoji by se jinak rozevřely do obráceného V. Širší nebo delší spojení už v běhu
+  prorazí zadní noha. Konce šerpy nesou kyčle. Rub (`facing`) má barvu hráče, nikdy černou.
+  Běh hlídá `short-skirt.test.ts`. Sukně kabátu strážce je vpředu otevřená.
+- Kalhoty jsou obepnuté a u boků o kousek užší než tělo oblečení (`booted`): v úderu je nesmí prorazit žádná krátká sukně (`short-skirt.test.ts`). V botě mají barvu kůže, nikdy barvu hráče.
+- Látka pod opaskem a šerpou je o 7 mm blíž k tělu (`girded`), plátno košile pod širokým rukávem mága také (`inSleeve`): v ohbí lokte by jinak prolezlo.
+- Rukáv a podpaží mají nejmenší jas (`ao.least`, `brightSleeve`): stín spočítaný v klidové póze by na spuštěné paži ležel jako tmavý klín a kapky nad lemem.
+- Předloktí strážce i prsty obou jsou kůže hráče (zóna `bare`). Pod manžetou je paže tenčí než plátno (`inSleeve`) a prsty rukavic z balíčku, které na konci žádnou plochu nemají, zavírá `fingertip`.
+- Věc položená na látku (`emblem` s `on`) potřebuje **obě půlky** (`kit.expand`): `fitted` je jen levá a nad pravou by konec olivky visel ve vzduchu.
+- Vsedě se přední šosy lámou v kyčli: mají tam řádky blízko u sebe (`LAP_ROWS`) a kryté kusy pod nimi drží u těla, jinak se vrstvy v lomu prostřídají. Zadní šosy se uprostřed o prst překrývají.
 
 Zůstávají:
 
-- V nápřahu, když je trup v předklonu, je mezi ramenem a zádovým dílem vidět skrz (prošívaná vesta, `ringmail`, `guild`, `lakeside`, `ridge`), jen zblízka.
+- Proužek tuniky u ramene pod kápí `ridge` mohutného mága zezadu, 2–3 body v okně.
+- V nápřahu, když je trup v předklonu, je mezi ramenem a zádovým dílem vidět skrz (`ringmail`, `guild`, `lakeside`, `ridge`), jen zblízka.
 - Nohavice a rukavice mága jsou prosté: `guild`, `ridge`, `highland`, `ashen` a `beacon` mají místo plátů z ikony hladkou látku, `highland` rukavice hnědou manžetu
-  s kožešinou. Pod dlouhou róbou nohavice vidět nejsou, s prošívanou vestou ano.
+  s kožešinou. Pod dlouhou róbou nohavice vidět nejsou, s lemovaným kabátem (`quilted_vest`, u mága tunika) ano.
 - Tmavé tečky v kožešině `highland`: mezi chomáči je vidět rukáv a stín pod límcem, v okně 2–4 body.
 - Strážce s mohutným tělem: při ohnutém zápěstí prosvítá obarvený rukáv manžetou rukavic (`hide`, tkalcovo hedvábí), jen zblízka.
-- Šátek strážce (`plain`) se v běhu zvedá s rameny a na zádech je pak vidět víc prošívané vesty.
-- Prosté kalhoty strážce přepadávají zezadu přes kožešinu bot `ridge` a `hide`.

@@ -29,6 +29,8 @@ mob_call.ember_guardian.call2: Kdo je tam dole?
 mob_call.ember_guardian.call3: Nesmí zhasnout.
 mob_call.ember_guardian.call4: Zůstaň. Je tu teplo.
 mob_call.ember_guardian.end: Už neunesu dříví.
+# To whoever fell in his fight, as gently as it stands here.
+mob_call.ember_guardian.won: Odpočiň si. Já počkám.
 
 # The guardian, his fight and what he does.
 mob.kept_flame.name: Strážce, který zůstal

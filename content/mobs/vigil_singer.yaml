@@ -13,6 +13,7 @@ appearance:
     hair_color: ash
     skin_color: '#b3a698'
     worn: { chest: item.rune_stitched_robe, feet: item.worn_boots }
+    simple: workday
     weapon: asset.apprentice_staff
     scarf: '#d9d2c2'
     defeat: flee

@@ -425,6 +425,7 @@ soubory, jedna síť. Drát o tom neví: klient ho pozná podle `templateId` v `
 - **`low`:** procedurální postava v barvách `wardrobe.low` se šátkem, uteče stejně a vybledne.
 - **Pokřiky** (`voices.calls`): jeden z `fight`, když si najde nepřítele (`targetId` z 0), s pravděpodobností `chance`, do `radius_m`, a pak je `gap_s` ticho; `flee` po porážce vždycky.
   Hlas nepřeruší jiný pokřik ani člověka, který s hráčem mluví, slova se ukážou i tak. Kdo přišel do dohledu uprostřed boje, nic neříká.
+  Věty, když postavu ztratí z očí, porazí, nebo jim uhasí oheň: [client-voice.md](client-voice.md#slova-vedle-boje).
 - **Kontrola pohledem:** `?debug=photo&foes=ash_stoker,ash_master` ([client-photo-mode.md](client-photo-mode.md)).
 - Testy: `figures/{flight,person-mob-figure}.test.ts`, `voice/shouts.test.ts`, `features/people/feature.test.ts`, scéna `client-popelari`.
 

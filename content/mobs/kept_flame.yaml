@@ -35,6 +35,7 @@ appearance:
             { text_key: mob_call.ember_guardian.call4 },
           ],
         end: { text_key: mob_call.ember_guardian.end },
+        won: { text_key: mob_call.ember_guardian.won },
       }
 stats:
   {

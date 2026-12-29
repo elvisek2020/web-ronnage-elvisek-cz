@@ -4,6 +4,8 @@
 # `low` = colours of the procedural figure of the preset `low`: `cloth` is mixed into the class colour of the body,
 # `trim` = shoulders, `head` = cap of whoever wears something on the head. The simple clothes have no `cloth`: they
 # keep the class colour and the cloth colour the player chose.
+# `workday` belongs to people of the land, never to an item: creatures in the simple clothes name it (`person.simple`), so that nobody of them
+# looks like a new player. It has nothing for the head.
 # `breath` (R2.4, ADR 0092): on whoever wears all five pieces of the family its glowing lines slowly swell and fade: brightness from `low`
 # to `high` and back in `period_s`, 1 = as painted. With reduced motion the light stands still in the middle.
 
@@ -45,6 +47,9 @@ classes:
         asset: asset.wear_warden_keeper
         low: { cloth: '#4c5364', trim: '#2fb9c6', head: '#5d6678' }
         breath: { period_s: 5, low: 0.9, high: 1.7 }
+      workday:
+        asset: asset.wear_folk_workday
+        low: { cloth: '#9a8b70', trim: '#7d7466' }
   class.rune_mage:
     atlas: asset.tex_wear_mage
     families:

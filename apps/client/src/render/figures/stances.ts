@@ -89,11 +89,11 @@ const LOOSE: Point = [16, 26, 18];
 
 /** Weight on the right leg, the shield low at the left thigh, the weapon raised beside the shoulder and well away from the face. */
 const WARDEN: Stance = {
-  hips: [-0.035, -0.01],
-  low: 0.018,
-  pelvis: [-2, -8, 3.2],
-  chest: [-3, 5, -3],
-  legs: { l: { at: [0.19, 0.1], toes: 30 }, r: { at: [-0.12, -0.07], toes: -20 } },
+  hips: [-0.042, -0.01],
+  low: 0.012,
+  pelvis: [-2, -8, 4.2],
+  chest: [-5.5, 5, -4],
+  legs: { l: { at: [0.155, 0.1], toes: 27 }, r: { at: [-0.12, -0.07], toes: -20 } },
   arms: {
     l: {
       wrist: [0.2, -0.44, 0.13],
@@ -119,10 +119,10 @@ const WARDEN: Stance = {
 
 /** Weight on the left leg, one hand on the staff that stands on the ground, the other one free. */
 const MAGE: Stance = {
-  hips: [0.035, 0.012],
-  low: 0.012,
-  pelvis: [-1, 6, -3.4],
-  chest: [-1, -6, 2.6],
+  hips: [0.038, 0.012],
+  low: 0.01,
+  pelvis: [-1, 6, -4],
+  chest: [-4.5, -6, 3],
   legs: { l: { at: [0.1, -0.02], toes: 14 }, r: { at: [-0.14, 0.035], toes: -26 } },
   arms: {
     l: {

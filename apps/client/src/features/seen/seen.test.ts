@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import type { WorldContext } from '../../host/context';
+import { seenFeature } from './feature';
 import { seenKeys, usedSince, usesNow } from './model';
 
 type Log = Parameters<typeof usesNow>[0];
@@ -42,4 +44,32 @@ describe('what one sees at an object of a quest', () => {
     expect(usedSince([], usesNow(logOf(1, { b: 2 }))!)).toEqual([]);
     expect(usesNow({ who: () => null, task: () => null })).toBeNull();
   });
+});
+
+it('tells whoever asks which object was used, also one without words, never what was so before', () => {
+  const told: string[] = [];
+  let log = logOf(1, { b: 1 });
+  let change = () => {};
+  const store = {
+    who: () => log.who(),
+    task: (id: string) => log.task(id),
+    subscribe: (listener: () => void) => {
+      change = listener;
+      return () => {};
+    },
+  };
+  const part = seenFeature.create({
+    find: () => ({ store }),
+    journal: () => {},
+    notice: () => told.push('notice'),
+    provide: (_: unknown, { used }: { used: (heard: (objectId: string) => void) => () => void }) =>
+      used((objectId) => told.push(objectId)),
+    t: (key: string) => key,
+  } as unknown as WorldContext);
+  part.selfReady!();
+  change();
+  expect(told).toEqual([]);
+  log = logOf(1, { b: 2 });
+  change();
+  expect(told).toEqual(['lantern']);
 });

@@ -1,17 +1,24 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { VoicePassingRules } from '@ronnage/content-schema';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EventStore } from '../../events/event-store';
 import type { WorldContext } from '../../host/context';
 import type { ClientFeaturePart } from '../../host/parts';
 import { PEOPLE } from '../../host/tokens';
 import { DEFAULT_SETTINGS } from '../../settings';
 import { EVENTS } from '../events/public';
-import { NPC_TALK } from '../npc/public';
+import { INDOORS } from '../indoors/public';
+import { NPC_TALK, QUESTS_IN_TALK } from '../npc/public';
 import { passingFeature } from './feature';
 
-const catalog = vi.hoisted(() => ({
+const catalog = vi.hoisted((): { rules: VoicePassingRules; people: object } => ({
   rules: {
     ...{ radius_m: 6, again_m: 14, chance: 1, show_s: 4 },
     ...{ gap_s: 25, person_s: 300, words_s: 1800, calm_s: 12 },
+    evening: { from: 18, to: 5 },
+    when: {
+      'npc_text.bara.event_won': { event: { id: 'event.fire', aftermath: 'then' } },
+      'npc_text.bara.event_lost': { event: { id: 'event.fire', aftermath: 'lost' } },
+    },
   },
   people: { 'npc.bara': { 'npc_text.bara.pass1': 'voices/bara_pass1.m4a' } },
 }));
@@ -25,13 +32,19 @@ let part: ClientFeaturePart;
 let begins: () => void;
 let begin: () => void;
 let events: EventStore;
-let me: { dead: boolean; fighting: boolean };
+let me: { dead: boolean; fighting: boolean; level: number };
+let sky: { timeOfDay: number; weather: string };
+let room: string | null;
+let done: string[];
+let quality: 'low' | 'high';
 let passing: boolean;
 let reads: boolean;
 
 beforeEach(() => {
   [nowMs, x, told, passing, reads] = [1000, 60, [], true, false];
-  me = { dead: false, fighting: false };
+  me = { dead: false, fighting: false, level: 15 };
+  sky = { timeOfDay: 0.5, weather: 'clear' };
+  [room, done, quality] = [null, [], 'high'];
   events = new EventStore();
   voices.value = { passing: catalog };
   vi.spyOn(performance, 'now').mockImplementation(() => nowMs);
@@ -44,6 +57,8 @@ beforeEach(() => {
   const services = new Map<unknown, unknown>([
     [PEOPLE, { layer }],
     [EVENTS, events],
+    [INDOORS, { room: () => room }],
+    [QUESTS_IN_TALK, { store: { isDone: (id: string) => done.includes(id) } }],
     [NPC_TALK, { onGreeting: (greets: () => void) => ((begins = greets), () => told.push('off')) }],
   ]);
   begin = () =>
@@ -54,13 +69,15 @@ beforeEach(() => {
         speak: (file: string) => Promise.resolve(told.push(`speak ${file}`) > 0),
         hush: () => told.push('hush'),
       },
-      find: () => null,
+      find: (token: unknown) => services.get(token),
+      world: { world: { atmosphere: { state: () => sky } } },
       me: Object.assign(me, { pose: () => ({ x, z: 0, heading: 0 }) }),
       provide: () => undefined,
       ready: () => true,
       settings: {
         get: () => ({
           ...DEFAULT_SETTINGS,
+          graphics: { ...DEFAULT_SETTINGS.graphics, quality },
           interface: { ...DEFAULT_SETTINGS.interface, passingWords: passing },
         }),
       },
@@ -129,6 +146,110 @@ it.each([
   told.length = 0;
   events.applyAftermath({ id: 'event.fire', aftermath: 'then', remainingMs: 9e5 }, 0);
   expect(run(98).filter((line) => !line.startsWith('prepare'))).toEqual(heard);
+});
+
+/** Bára knows these lines beside her ordinary one; what she says to whoever comes. */
+const hears = (kinds: string[], make: () => void, before?: () => void) => {
+  const lines = ['pass1', ...kinds].map((kind) => [
+    `npc_text.bara.${kind}`,
+    `voices/bara_${kind}.m4a`,
+  ]);
+  const people = { 'npc.bara': Object.fromEntries(lines) as object };
+  voices.value = { passing: { ...catalog, people } };
+  before?.();
+  part.dispose!();
+  begin();
+  make();
+  told.length = 0;
+  return run(98).flatMap((line) => /^speak voices\/bara_(\w+)\.m4a$/.exec(line)?.[1] ?? []);
+};
+const won = { id: 'event.raid', kind: 'invasion', nameKey: 'raid' } as const;
+
+it.each([
+  ['in the evening', 'evening', () => (sky.timeOfDay = 0.8), ['evening']],
+  ['at noon', 'evening', () => undefined, ['pass1']],
+  ['in the rain', 'rain', () => (sky.weather = 'rain'), ['rain']],
+  ['in fog', 'fog', () => (sky.weather = 'fog'), ['fog']],
+  [
+    'in the rain nobody sees without its drops',
+    'rain',
+    () => ([sky.weather, quality] = ['rain', 'low']),
+    ['pass1'],
+  ],
+  [
+    'under a roof while it rains',
+    'rain',
+    () => ([sky.weather, room] = ['rain', 'kitchen']),
+    ['pass1'],
+  ],
+])('the line for the moment %s', (_when, kind, make, heard) => {
+  expect(hears([kind], make)).toEqual(heard);
+});
+
+describe('after „Cizí oheň“', () => {
+  const kinds = ['event_won', 'event_lost', 'evening'];
+  const after = (aftermath: string, level = 15) =>
+    hears(
+      kinds,
+      () => {
+        me.level = level;
+        sky.timeOfDay = 0.8;
+        events.applyAftermath({ id: 'event.fire', aftermath, remainingMs: 9e5 }, 0);
+      },
+      () =>
+        vi.stubGlobal('__EVENT_GUIDE__', [
+          {
+            ...{ id: 'event.fire', minLevel: 15 },
+            aftermaths: [
+              { id: 'then', look: 'calm', places: [] },
+              { id: 'lost', look: 'smoke', places: [{ x: 90, z: 0, radius: 70 }] },
+            ],
+          },
+        ]),
+    );
+  it('it was put out: words for it, before those for the evening', () => {
+    expect(after('then')).toEqual(['event_won']);
+  });
+  it('it was lost: in the smoke only the words for it', () => {
+    expect(after('lost')).toEqual(['event_lost']);
+  });
+  it('whoever is too weak for the chain hears nothing of it', () => {
+    expect(after('then', 14)).toEqual(['evening']);
+    expect(after('lost', 14)).toEqual([]);
+  });
+});
+
+describe('after a raid', () => {
+  const raid = (...phases: ('running' | 'success' | 'failure' | 'ended')[]) =>
+    hears(['event_won'], () => {
+      for (const phase of phases) events.applyState({ ...won, phase }, 0);
+      // The connection was gone for a moment.
+      events.sameRoomAgain();
+      nowMs += 13_000;
+    });
+  beforeEach(() => {
+    catalog.rules.when = {
+      'npc_text.bara.event_won': { event: { id: 'event.raid', outcome: 'success', for_s: 1800 } },
+    };
+  });
+  it.each([
+    [['running', 'success', 'ended'], ['event_won']],
+    [['running', 'failure', 'ended'], ['pass1']],
+    // Stopped by staff or by the server: nobody won.
+    [['running', 'ended'], ['pass1']],
+    [['success', 'ended', 'running', 'ended'], ['pass1']],
+  ] as const)('that went %s', (phases, heard) => {
+    expect(raid(...phases)).toEqual(heard);
+  });
+});
+
+it('a line of the own story waits for its quest', () => {
+  catalog.rules.when = { 'npc_text.bara.evening': { quest_done: 'quest.story' } };
+  const evening = () => (sky.timeOfDay = 0.1);
+  expect(hears(['evening'], evening)).toEqual(['pass1']);
+  run(60);
+  x = 60;
+  expect(hears(['evening'], () => (evening(), done.push('quest.story')))).toEqual(['evening']);
 });
 
 it('a build without such lines has nothing to do', () => {

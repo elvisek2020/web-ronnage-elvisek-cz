@@ -61,6 +61,11 @@ const LAST_EMBER = 'ce277313da884298ce42c03f78120409a30c1a55d1fcf3fd1b0349473364
 const PASSING = '438807930912d3cf818b3ec7bf6e77b084df5f040221d0314aca776f96a99f83';
 /** 29 December 2026: the 83 clips made directly at ElevenLabs (`2026-12-29/`, pack `ronnage_voices_own`), heard and approved by the owner that evening. */
 const OWN_RECORDINGS = '394335638e8b8d793c8fd193c6185659ffc7637c3071b7ee358909f9eb2e7cb7';
+/**
+ * The same evening: the 41 clips that waited for their moment in the client. 24 of people (rain, fog, the evening, after an event, Kašpar) and
+ * 17 of a fight (the Popeláři, the guardian, the stone Zpátky and the donkey Soumar).
+ */
+const OWN_MOMENTS = '2471cdf98a58e0877ac311b10057c4e5dad37daca3aed1f3330638bea3ab3762';
 /** The sound alone (`mdat`) of the 162 clips of `APPROVED` and `CHAPTER_7`, taken before anything was cut out of the files. */
 const HEARD = 'cad878c39c6ff4fd2128788141dd18cc320f1749a990be1968fef56a68d2c116';
 const RATE = 8000;
@@ -294,11 +299,13 @@ describe('assets:voices', () => {
       'asset.voice_ash_raider_f_call1',
       'asset.voice_ash_master_flee',
     ]);
-    // What somebody says in passing.
-    await writeScript([first!, { ...again, of: 'smith_radim.pass1' }]);
-    expect(Object.keys(voiceRecipes(await loadVoiceScript(paths.recipesDir)))).toContain(
-      'asset.voice_smith_radim_pass1',
-    );
+    // What somebody says in passing, always or only after an event.
+    for (const of of ['smith_radim.pass1', 'smith_radim.event_won']) {
+      await writeScript([first!, { ...again, of }]);
+      expect(Object.keys(voiceRecipes(await loadVoiceScript(paths.recipesDir)))).toContain(
+        `asset.voice_${of.replace('.', '_')}`,
+      );
+    }
     for (const of of [
       'smith_radim.again2',
       'carter_kveta.a_road',
@@ -464,11 +471,16 @@ describe('the shipped greetings', () => {
     /** How many of each kind, and how many people greet. */
     const kindsOf = (id: string) => {
       const ids = clipsOf(id).map(([clip]) => clip);
-      const passing = ids.filter((clip) => /_pass\d$/.test(clip));
-      const shouts = ids.filter((clip) => /_(?:call\d|flee|end)$/.test(clip));
+      const passing = ids.filter((clip) =>
+        /_(?:pass\d|event_won|event_lost|rain|fog|evening)$/.test(clip),
+      );
+      const shouts = ids.filter(
+        (clip) =>
+          !passing.includes(clip) && /_(?:call\d|flee|end|lost|won|doused|come)$/.test(clip),
+      );
       const greetings = ids.filter((clip) => !passing.includes(clip) && !shouts.includes(clip));
       const people = greetings.map((clip) =>
-        clip.replace(/_(?:first|again|after|road|quest|ember)$/, ''),
+        clip.replace(/_(?:first|again|after|road|quest|ember|home)$/, ''),
       );
       return {
         greetings: greetings.length,
@@ -478,12 +490,18 @@ describe('the shipped greetings', () => {
       };
     };
     expect(kindsOf(VOICES_PACK)).toEqual({ greetings: 159, people: 58, passing: 56, shouts: 15 });
-    expect(kindsOf(VOICES_PACK_OWN)).toEqual({ greetings: 13, people: 5, passing: 47, shouts: 23 });
+    expect(kindsOf(VOICES_PACK_OWN)).toEqual({
+      greetings: 13 + 1,
+      people: 5,
+      passing: 47 + 23,
+      shouts: 23 + 17,
+    });
     const clips = VOICES_PACKS.flatMap(clipsOf);
     const made = Object.entries(recipes.assets).filter(([, { pack }]) =>
       VOICES_PACKS.some((id) => id === pack),
     );
-    expect(made.map(([id]) => id)).toEqual(clips.map(([id]) => id));
+    // The manifest puts new clips last, the script has them where they were recorded.
+    expect(made.map(([id]) => id).sort()).toEqual(clips.map(([id]) => id).sort());
     const recipeOf = new Map<string, AssetRecipe>(made);
     for (const [id, clip] of clips) {
       const { file, kind, group, pack, process } = recipeOf.get(id)!;
@@ -560,9 +578,13 @@ describe('the shipped greetings', () => {
     expect(hashOf(all.filter(isLast)), why).toBe(LAST_EMBER);
     const sound = (bytes: Buffer): Buffer => bytes.subarray(soundAt(bytes));
     expect(hashOf(before, sound), 'the sound itself is another one').toBe(HEARD);
-    expect(hashOf(everything.filter(({ pack }) => pack === VOICES_PACK_OWN)), why).toBe(
-      OWN_RECORDINGS,
-    );
+    const hasMoment = ({ of }: { of: string }) =>
+      /\.(?:event_won|event_lost|rain|fog|evening)$|^sleepless_kaspar\.(?:pass1|home)$/.test(of) ||
+      /\.(?:lost|won|doused)$|^(?:word_stone|pack_donkey)\./.test(of);
+    const own = everything.filter(({ pack }) => pack === VOICES_PACK_OWN);
+    expect(own.filter(hasMoment)).toHaveLength(41);
+    expect(hashOf(own.filter(hasMoment)), why).toBe(OWN_MOMENTS);
+    expect(hashOf(own.filter((clip) => !hasMoment(clip))), why).toBe(OWN_RECORDINGS);
   });
 });
 

@@ -21,3 +21,9 @@ error.encounter_in_combat.warm_ground: Uprostřed boje se žádný sen neozve. P
 error.encounter_too_far.warm_ground: Postav se blíž k teplé zemi.
 error.encounter_not_needed.warm_ground: Zem jen tiše hřeje. Teď od tebe nic nechce.
 error.encounter_busy.warm_ground: Zdá se tu právě jiným. Zkus to za chvilku.
+# V5: Soumar, the donkey of cinders, is not in the content yet; his words are recorded (tools/content-build/src/voices.ts AWAITED_VOICES).
+mob_call.pack_donkey:
+  call1: Ještě to unesu.
+  call2: Nechte to na mně.
+  call3: Kdo to ponese?
+  end: Tak zítra.

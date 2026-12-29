@@ -479,11 +479,11 @@ describe('spoken greetings (M6.5)', () => {
 
   it('are one unbroken piece of the text on the screen', async () => {
     const bundle = await bundleOf([]);
-    expect(bundle.voices).toMatchObject({ rules: { repeat_s: 60, keep_clips: 12 } });
+    expect(bundle.voices).toMatchObject({ rules: { repeat_s: 60, keep_clips: 24 } });
     expect(Object.keys(bundle.voices!.lines)).toHaveLength(
       // said in passing; R2.2: two people of chapter 7 and the shouts of the Popeláři; R2.4: what the guardian says; 29 December 2026: 13 greetings,
-      // 47 lines in passing and 23 shouts
-      146 + 6 + 10 + 5 + 7 + 56 + 13 + 47 + 23,
+      // 47 lines in passing and 23 shouts, 24 lines for a moment (one of them the greeting of Kašpar after his story), 17 words of a fight
+      146 + 6 + 10 + 5 + 7 + 56 + 13 + 47 + 23 + 24 + 17,
     );
     const key = 'npc_text.smith_radim.again';
     expect(bundle.i18n.cs[key]).toBe('Kovadlina je teplá. Co to bude?');
@@ -501,7 +501,7 @@ describe('spoken greetings (M6.5)', () => {
 
   it('are greetings and nothing else', async () => {
     const only = (key: string) =>
-      `${file} lines.${key}: only the greeting of a dialogue is spoken (npc_text.<name>.first|again|after|road|quest|ember)`;
+      `${file} lines.${key}: only the greeting of a dialogue is spoken (npc_text.<name>.first|again|after|road|quest|ember|home)`;
     for (const key of ['npc_text.smith_radim.a_edge', 'npc_text.nobody.first', 'ui.npc.close'])
       expect(await say(key, 'Vítej.')).toEqual([only(key)]);
   });
@@ -519,6 +519,7 @@ describe('spoken greetings (M6.5)', () => {
     expect(passing!.rules).toEqual(bundle.voices!.passing);
     expect(passing!.people['npc.smith_radim']).toEqual({
       [key]: 'voices/smith_radim_pass1.m4a',
+      'npc_text.smith_radim.rain': 'voices/smith_radim_rain.m4a',
     });
     // Most have a second one, said when the first was heard not long ago.
     expect(Object.keys(passing!.people['npc.trader_nela']!)).toEqual([
@@ -527,15 +528,10 @@ describe('spoken greetings (M6.5)', () => {
     ]);
     // No greeting: nobody says it in a talk, and it is not loaded for one.
     expect(people['npc.smith_radim']).not.toHaveProperty([key]);
-    // These four have no such words (yet; Kašpar's are recorded, but fit only his place at the stone), nor has whoever has no voice at all.
+    // These two have no such words yet, nor has whoever has no voice at all.
     const silent = Object.keys(bundle.npcs).filter((id) => !(id in passing!.people));
     const mute = peopleWithoutVoice(bundle.npcs).map((name) => `npc.${name}`);
-    const wordless = [
-      'keykeeper_kunhuta',
-      'night_watch_lampert',
-      'runaway_blanka',
-      'sleepless_kaspar',
-    ];
+    const wordless = ['keykeeper_kunhuta', 'night_watch_lampert'];
     expect(silent.sort()).toEqual([...mute, ...wordless.map((name) => `npc.${name}`)].sort());
     // Every one is read in a bubble: three short lines at most.
     for (const lines of Object.values(passing!.people))
@@ -546,6 +542,55 @@ describe('spoken greetings (M6.5)', () => {
     // Lines without their rules are nobody's.
     const { passing: _rules, ...without } = bundle.voices!;
     expect(voiceCatalogOf({ ...bundle, voices: without })).not.toHaveProperty('passing');
+  });
+
+  it('a line for a moment has a moment that comes', async () => {
+    const at = (key: string) => `${file} passing.when.npc_text.${key}`;
+    const changed = async (from: string, to: string) => issuesOf([[file, from, to]]);
+    expect(await changed('aftermath: smother', 'aftermath: murk')).toEqual([
+      `${at('warden_drahomira.event_lost')}: event.foreign_fire never ends like this`,
+    ]);
+    expect(
+      await changed('id: event.ashen_raid, outcome: success', 'id: event.x, outcome: success'),
+    ).toEqual([`${at('reeve_matej.event_won')}: event.x never ends like this`]);
+    expect(await changed('quest_done: quest.what_they_burn', 'quest_done: quest.none')).toEqual([
+      `${at('runaway_blanka.evening')}: unknown quest "quest.none"`,
+    ]);
+    expect(await changed('  evening: { from: 18, to: 5 }\n', '')).toHaveLength(11);
+    const key = 'npc_text.smith_radim.event_won';
+    expect(await say(key, 'Vítej.')).toContain(
+      `${file} lines.${key}: after which event: passing.when is missing`,
+    );
+    expect(
+      await changed(
+        'npc_text.sleepless_kaspar.pass1: { quest_open: quest.second_word }',
+        'npc_text.nobody.pass1: { quest_open: quest.second_word }',
+      ),
+    ).toEqual([`${at('nobody.pass1')}: no such line said in passing`]);
+  });
+
+  it('whoever stands in two places says at each only what fits there, and nothing twice', async () => {
+    const bundle = await bundleOf([]);
+    const { voices, zones, dialogues } = bundle;
+    const rows = zones['zone.greenhollow']!.npcs.filter(
+      ({ npc }) => npc === 'npc.sleepless_kaspar',
+    );
+    const when = voices!.passing!.when!;
+    expect(rows).toHaveLength(2);
+    expect(when['npc_text.sleepless_kaspar.pass1']).toEqual(rows[0]!.when);
+    // Beside his brother he is heard when he greets; walking up to him must not give the same sentences away before.
+    const { start, nodes } = dialogues['dialogue.sleepless_kaspar']!;
+    const home = 'npc_text.sleepless_kaspar.home';
+    expect(rows[1]!.when).toEqual(start[0]!.when);
+    expect(nodes[start[0]!.node]!.text_key).toBe(home);
+    const { people, passing } = voiceCatalogOf(bundle)!;
+    expect(people['npc.sleepless_kaspar']).toHaveProperty(
+      [home],
+      'voices/sleepless_kaspar_home.m4a',
+    );
+    expect(Object.keys(passing!.people['npc.sleepless_kaspar']!)).toEqual([
+      'npc_text.sleepless_kaspar.pass1',
+    ]);
   });
 
   it('of people who walk are also spoken on the road, by the same rules', async () => {
@@ -574,7 +619,8 @@ describe('spoken greetings (M6.5)', () => {
     const without = peopleWithoutVoice(npcs);
     // D2: Toník never has a voice (decided), and has three. Everybody else has one (people-without-art.ts).
     const greetings = 3;
-    const waiting = { people: without, greetings };
+    // Alois says his `home` (after the sea story) without a voice: nobody recorded it.
+    const waiting = { people: ['fishmonger_alois', ...without].sort(), greetings: greetings + 1 };
     expect(unrecordedGreetings({ npcs, dialogues, voices })).toEqual(waiting);
     // Without the lines of two people. Bára's `beginner` is never spoken, so nobody misses it.
     const lines = Object.fromEntries(

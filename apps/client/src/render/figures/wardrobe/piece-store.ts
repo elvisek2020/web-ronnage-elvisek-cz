@@ -9,7 +9,7 @@
  */
 import {
   BufferAttribute,
-  type BufferGeometry,
+  BufferGeometry,
   Float32BufferAttribute,
   SkinnedMesh,
   Vector3,
@@ -57,11 +57,19 @@ const fitting = (
   };
 };
 
+/** The same points with an index of its own. */
+function shallow(source: BufferGeometry): BufferGeometry {
+  const geometry = new BufferGeometry();
+  for (const [name, attribute] of Object.entries(source.attributes))
+    geometry.setAttribute(name, attribute);
+  return geometry.setIndex(source.index!.clone());
+}
+
 function finished(mesh: SkinnedMesh, slot: WornSlot, fit: BodyFit | null): Piece {
   const extras = mesh.userData as Record<string, unknown>;
   const joints = mesh.skeleton.bones.map(({ name }) => name);
   // The shape comes from a copy, so marks and cuts never reach the template.
-  let geometry = bodyShape(
+  const geometry = bodyShape(
     mesh.geometry,
     mesh.morphTargetInfluences?.[0] ?? 0,
     fit ? fitting(mesh, joints, fit, slot === 'legs' ? fit.trousers : fit.field) : undefined,
@@ -69,19 +77,29 @@ function finished(mesh: SkinnedMesh, slot: WornSlot, fit: BodyFit | null): Piece
   const dye = rangesOf(extras.dye);
   mark(geometry, OUTFIT_TINT_ATTRIBUTE, dye);
   mark(geometry, BARE_ATTRIBUTE, rangesOf(extras.bare));
-  const mirror = omitRanges(geometry, rangesOf(extras.omit), rangesOf(extras.mirror)[0] ?? null);
-  if (mirror) geometry = mirrored(geometry, mirror, joints);
+  const [run = null] = rangesOf(extras.mirror);
+  const without = (ranges: readonly IndexRange[]): BufferGeometry => {
+    const own = shallow(geometry);
+    const mirror = omitRanges(own, ranges, run);
+    return mirror ? mirrored(own, mirror, joints) : own;
+  };
+  const omit = rangesOf(extras.omit);
+  const laid = rangesOf(extras.laid);
   const { hair, cover } = extras;
-  return {
+  const piece: Piece = {
     slot,
-    geometry,
+    geometry: without(omit),
     joints,
     inverses: fit ? inversesOf(joints, fit) : mesh.skeleton.boneInverses,
     dyed: dye.length > 0,
     hair: hair === 'none' || hair === 'hood' || hair === 'cap' ? hair : 'whole',
     beard: extras.beard !== false,
     cover: typeof cover === 'number' ? (fit?.field.height(cover) ?? cover) : null,
+    unhooded: null,
   };
+  return laid.length === 0
+    ? piece
+    : { ...piece, unhooded: { ...piece, geometry: without([...omit, ...laid]) } };
 }
 
 /** The pieces a set file holds for `body`, in its build (`fit`); the template stays untouched. Throws when there are none. */

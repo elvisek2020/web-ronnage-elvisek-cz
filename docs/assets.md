@@ -100,7 +100,12 @@ Runa a štít devátého hlasu (složka `fb26`) nejsou z generátoru obrázků: 
 a zmenšené na 128 px, takže ikona a věc v ruce jsou táž.
 Osmnáct ikon složky `el29` (29. 12. 2026: výzbroj mořské hlídky, mělčinová sada, naplavené dřevo, perla a žhavé zrnko) je z ElevenLabs (placený plán Creator, model GPT Image 2.5
 Sunburst), každá zvlášť podle popisu tvaru a barev modelu, rovnou s průhledným pozadím. Id licence zůstává balíčku společné, původ říká důkaz a v titulcích název balíčku
-(příkaz umí jen jeden balíček ikon s jednou adresou a datem). Bez malované ikony dnes není žádný předmět
+(příkaz umí jen jeden balíček ikon s jednou adresou a datem).
+Pět ikon složky `ob29` (29. 12. 2026: čepice, kabát, kalhoty, rukavice a boty základního oblečení) vznikly stejně, když první oblečení dostalo podobu „Hrdina z balady“. Kabát strážce a tunika mága jsou jeden předmět,
+proto ikona ukazuje to, co mají společné: vypasovanou látku, světlý lem, opasek a vyhrnuté rukávy. Látka je režná, protože barvu si volí hráč. Kalhoty jsou naopak tmavé, šedohnědé a hladké, bez šněrování
+na lýtkách, protože tak je má postava v režném oblečení. Čepice je nízká a měkká s krátkým štítkem, jako na hlavě; dřívější ikona vypadala jako kšiltovka. Jen lněná kápě má ikonu dál původní.
+Id předmětů se nemění, jen dvě jména: `quilted_vest` je „Lemovaný kabát“ a `worn_boots` „Rozchozené boty“. `assets:icons` přesune ikony v `content/assets.yaml` za ostatní položky; pořadí nic neznamená,
+kvůli čitelnému rozdílu ho jde před commitem vrátit. Bez malované ikony dnes není žádný předmět
 (`ITEMS_WITHOUT_ART` je prázdný); z dovedností ji nemají jen ty, které používají tvorové.
 
 **Malované portréty lidí (M6)** jdou stejnou cestou: `pnpm assets:icons -- --from <složka> --kind portrait`, jméno
@@ -125,16 +130,20 @@ pnpm assets:wardrobe --check                          # jen porovná s tím, co 
 | Soubory `game/wear/`            | Assety                                                                                                 | Co to je                                                                            |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
 | `warden/`, `mage/` (22)         | `asset.wear_<třída>_<rodina>`                                                                          | sada jedné rodiny, obě těla v jednom souboru                                        |
+| `folk/` (1)                     | `asset.wear_folk_<rodina>`                                                                             | oblečení lidí z krajiny, skupina `region`, atlas třídy                              |
 | `<třída>.webp` (2)              | `asset.tex_wear_<třída>`                                                                               | atlas 2048 px, alfa = povrch (0,6 mat, výš lesk, níž záře)                          |
 | `shields/` (12)                 | `asset.shield_<rodina>` (`plain` = `buckler`), `asset.shield_stoneshell`, `_ninth_voice`, `_sea_watch` | štíty s atlasem strážce; krunýřový, devátého hlasu a mořské hlídky s atlasem zbraní |
 | `weapons/`, `staffs/` (13 + 24) | `asset.weapon_<předmět>`, `asset.<předmět>` u holí a run                                               | textury `asset.tex_wear_weapons` a `asset.tex_wear_staffs`, 1024 px                 |
 | `hair/` (10)                    | `asset.hair_<účes>_hood`, `asset.hair_<účes>_cap`                                                      | účes sestřižený pod kápi a pod čepici, bez textury: jmenuje `paint` svého účesu     |
 
+- **`folk/workday.glb`** (`asset.wear_folk_workday`, 211 kB, 29. 12. 2026) je bývalé první oblečení strážce: prošívaná vesta, šátek přes ramena, vlněné kalhoty, rukavice a obnošené boty. Nosí ho jen lidé z krajiny
+  (`person.simple` v `content/mobs`), hráč nikdy, proto je ve skupině `region` jako staré oděvy a do rozpočtu `wear` se nepočítá. Barvy jsou pevné, na hlavu nic nemá. Kreslí se z atlasu strážce; textura
+  `peasant` v něm už není, kalhoty a boty proto mají látku a kůži z buněk `cloth` a `leather` (`kit.vendor(…, { bare: true })` a `remap`).
 - Skupina `wear` se stahuje jen pro lidi, kteří jsou opravdu vidět, a nikdy do zásoby (`lazy` a `region` ano). Do prvního vstupu se nepočítá.
 - Manifest u sady říká, které sloty kreslí a pro která těla (`pieces`), aby `content:check` nemusel otvírat soubory. Píše ho pipeline z `extras`, `assets:check` ho porovná.
 - Staré čtyři oděvy, obušek, kulatý štít a hůl zůstaly jen lidem ve světě, proto jsou ve skupině `region`.
 - `extras` uzlu sady: `role` (`armour` = atlas třídy, `skin` = holá kůže), `slot`, `body`, rozsahy trojúhelníků `[první index, počet, …]`
-  `omit` (ukazuje je jen druhé tělo), `mirror` (levá půlka, pravou dodělá klient), `dye` (látka v barvě hráče) a `bare` (kůže, která z kusu vykukuje: prsty rukavic; obojí jen rodina `plain`), dál
+  `omit` (ukazuje je jen druhé tělo), `mirror` (levá půlka, pravou dodělá klient), `dye` (látka v barvě hráče) a `bare` (kůže, která z kusu vykukuje: prsty rukavic; obojí jen rodina `plain`), `laid` (kápě složená na zádech, viz níže), dál
   `hair` (`none`, `hood`, `cap`; bez něj celý účes), `beard: false` a `cover` (v metrech: nad ním se nohavice a boty nekreslí). Pořadí v
   klientovi: označit `dye` → tvar těla → `omit` → `mirror`, protože všechny rozsahy platí pro index v souboru.
 - **Vzhled schválil majitel.** Jeho podobu drží `tools/wardrobe/approved.json` (SHA-256) a test `wardrobe.test.ts`; ten také hlídá, že žádný
@@ -145,7 +154,15 @@ pnpm assets:wardrobe --check                          # jen porovná s tím, co 
   proto v `approved.json` nejsou.
 - **Prosté oblečení obou tříd majitel schválil** (28. 12. 2026): strážce má šátek přes ramena a sukni, která se vzadu nevtahuje, mág límec až ke krku, celé rukávy, užší kalhoty a rukavice bez
   prstů. Nové otisky jsou čtyři: `warden/plain.glb`, `mage/plain.glb` a oba atlasy `warden.webp` a `mage.webp`; v atlasech
-  se změnila jen výplň míst, na která žádný trojúhelník nesahá (`atlas.js`), malba je táž (pod ostatními sadami jen šum komprese). Skupina `wear` je těsně pod svým rozpočtem 8,4 MB.
+  se změnila jen výplň míst, na která žádný trojúhelník nesahá (`atlas.js`), malba je táž (pod ostatními sadami jen šum komprese). Skupina `wear` byla těsně pod rozpočtem 8,4 MB.
+- **První oblečení podruhé, „Hrdina z balady“** (29. 12. 2026, směr B): majiteli připadaly postavy tlusté a prosil o hezčí. Strážce má kabátec ušitý na tělo v barvě hráče,
+  široký opasek v pase, vyhrnuté rukávy, krátký plášť přes levé rameno a boty s ohrnutým lemem; mág tuniku zavinutou přes prsa, vyšívanou šerpu, dva kratší šosy vpředu a dva dlouhé vzadu, pláštík se složenou kápí
+  a svítící runu na sponě. V atlasech jsou jen buňky, které jiné sady nepoužívají: strážce `tailor` (švy, stehy a tkaný vzor půlky kabátce, na místě textury `peasant`), mág
+  `tunic` a `sash`; `weave` je jen okno do `tunic` bez švů (`within`), aby šlo opakovat po velkých plochách. Trup je **jedna vrstva** (`fitted` v `clothes/warden/helpers.js`), takže nemá co prolézat.
+  `hair/long_cap.glb` a `long_hood.glb` se změnily jen zaokrouhlením. Rozpočet skupiny `wear` je 8,5 MB (dnes 8,43).
+  Majitel si tenhle vzhled 29. 12. vybral celý („Celé B“); po výběru se opravily jen vady (viz [client-armour.md](modules/client-armour.md#známé-vady-zblízka)). Tím je nahrazené schválení prostého oblečení z 28. 12.
+  V `approved.json` jsou proto nové otisky právě čtyř souborů: `warden/plain.glb`, `mage/plain.glb`, `warden.webp` a `mage.webp`. Všechny ostatní rodiny, štíty, zbraně a hole mají otisky beze změny
+  a v atlasech se pod nimi liší jen šum komprese (porovnáno na trojúhelnících každé sady s vydáním 20261229.1900: průměr do 2,1 stupně z 255).
 - **Výzbroj mořské hlídky** (T2, 26. 12. 2026) stejnou cestou: `weapons/sea-watch.js` (lodní kladka se čtyřmi háky kotvy, poklop s okénkem) a `staffs/sea-watch.js` (bidlo s plovákem, plovák
   v síti). Mokré dřevo je obušek a hůl devátého hlasu ztmavené odstínem, sklo koule hřebenové runy v tyrkysové. Úchyty jsou ty od devátého hlasu. I ony čekají na majitele. Rozpočet skupiny
   `wear` je kvůli nim 8,4 MB, štít smí mít 42 kB.
@@ -157,7 +174,7 @@ pnpm assets:wardrobe --check                          # jen porovná s tím, co 
 
 ## Hlasy obyvatel (M6.5)
 
-Pozdravy 63 lidí, pokřiky a hlášky kolemjdoucím (dnes 313 klipů) stříhá z nahrávek `pnpm assets:voices` (`tools/asset-pipeline/src/voices.ts`, výpočty se zvukem `pcm.ts`). Důvody drží
+Pozdravy 63 lidí, pokřiky a hlášky kolemjdoucím (dnes 354 klipů) stříhá z nahrávek `pnpm assets:voices` (`tools/asset-pipeline/src/voices.ts`, výpočty se zvukem `pcm.ts`). Důvody drží
 [ADR 0086](adr/0086-voices.md).
 
 ```bash
@@ -167,13 +184,13 @@ pnpm assets:voices --check                            # nic nezapíše: vyrobí 
 pnpm assets:voices --probe <nahrávka.mp3>             # pauzy v nahrávce a návrh střihů pro její řádky
 ```
 
-| Co                                          | Kde                                                                                           |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| surová nahrávka `<datum>/<nahrávka>.mp3`    | `assets/vendor/voices/`, nikdy v gitu; nepřejmenovat, nemazat, nepřepsat                      |
-| hlas, pokyny, slova a střihy                | `tools/asset-pipeline/recipes/voices.yaml`                                                    |
-| klip `<jméno>_<first\|again\|…\|pass1>.m4a` | `apps/client/public/audio/voices/`, asset `asset.voice_<jméno>_<pozdrav>`                     |
-| co a kdy klient přehraje                    | `content/voices.yaml` (klíč textu → stejná slova), [client-voice.md](modules/client-voice.md) |
-| původ, jména hlasů, SHA-256 nahrávek        | `content/licenses/ronnage-voices.txt`, od 29. 12. 2026 `ronnage-voices-elevenlabs.txt`        |
+| Co                                                   | Kde                                                                                           |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| surová nahrávka `<datum>/<nahrávka>.mp3`             | `assets/vendor/voices/`, nikdy v gitu; nepřejmenovat, nemazat, nepřepsat                      |
+| hlas, pokyny, slova a střihy                         | `tools/asset-pipeline/recipes/voices.yaml`                                                    |
+| klip `<jméno>_<first\|again\|…\|pass1\|evening>.m4a` | `apps/client/public/audio/voices/`, asset `asset.voice_<jméno>_<pozdrav>`                     |
+| co a kdy klient přehraje                             | `content/voices.yaml` (klíč textu → stejná slova), [client-voice.md](modules/client-voice.md) |
+| původ, jména hlasů, SHA-256 nahrávek                 | `content/licenses/ronnage-voices.txt`, od 29. 12. 2026 `ronnage-voices-elevenlabs.txt`        |
 
 - **Slova jsou jeden kus textu `npc_text.<jméno>.<pozdrav>`.** Když se text změní, spadne test `voices.test.ts` i příkaz a řeknou který. Pak buď nová nahrávka, nebo řádek odebrat.
 - **CI klip neposlechne, jen pozná, že je jiný:** `voices.test.ts` drží otisky všech klipů (`APPROVED`, `CHAPTER_7`, `LAST_EMBER`, `PASSING`) a porovná délku a formát každého s jeho střihem. Který se liší,
@@ -181,12 +198,12 @@ pnpm assets:voices --probe <nahrávka.mp3>             # pauzy v nahrávce a ná
 - **Střihy v `cut` schválil majitel poslechem (99 klipů 24. 12., 47 klipů lidí z cest a stráží a třetí nahrávání `2026-12-25b` 25. 12.), neposouvat.** Na stránce k poslechu se hlášky kolemjdoucím (`pass1`) jmenují `again2`. Klip je ten výřez × jedno číslo: −22,5 LUFS (jeden kanál) a nejvýš −1,5 dBTP, kraje 10 ms do ticha.
 - Klip, kterému by špička přelezla −1,5 dBTP, příkaz **ztiší přesně o to, co špička potřebuje, nejvýš o 1 dB** (`VOICE_QUIETER_DB`), nikdy ji nestlačí; víc = chyba, chce to jinou nahrávku.
   Dnes dva: `soldier_jaros.again` o 0,6 dB, `guard_milada.again` o 0,1 dB.
-- AAC-LC 64 kbit/s, mono, 44,1 kHz; do 80 kB na klip, do 10 MB dohromady (`VOICES_MAX_BYTES`, dnes 8,35 MB; do 26. 12. 2026 to bylo 5 MB), skupina `lazy`.
+- AAC-LC 64 kbit/s, mono, 44,1 kHz; do 80 kB na klip, do 10 MB dohromady (`VOICES_MAX_BYTES`, dnes 9,35 MB; do 26. 12. 2026 to bylo 5 MB), skupina `lazy`.
 - **Prázdné místo jde pryč (R2.4):** `afconvert` nechává v souboru blok `free` pro editory, průměrně 2,7 kB. `withoutFree` (`codec.ts`) ho vyjme a posune tabulku míst zvuku (`stco`).
   Zvuk (`mdat`) zůstal u všech 162 starších klipů **bajt po bajtu stejný**, drží to otisk `HEARD` spočítaný ze souborů, které majitel schválil. Ušetřilo to 431 928 B, limit ani bitrate se nezměnily.
 - **Dva balíčky podle licence** (ADR 0086, dodatek 29. 12. 2026): nahrávka přes OpenArt patří do `ronnage_voices` (`LicenseRef-RonnAge-NC`), nahrávka přímo z ElevenLabs na placeném tarifu
   má v receptu `pack: ronnage_voices_own` (`LicenseRef-RonnAge`) a vlastní důkaz. Nikdy je nemíchej v jednom záznamu.
-- **Klipy z 29. 12. 2026 majitel poslechl a schválil** týž den večer: otisk `OWN_RECORDINGS`, nepřepisovat. Nová nahrávka znamená nový poslech.
+- **Klipy z 29. 12. 2026 majitel poslechl a schválil** týž den večer: otisky `OWN_RECORDINGS` (83) a `OWN_MOMENTS` (41 zapojených později: věty lidí pro chvíli a slova boje), nepřepisovat. Nová nahrávka znamená nový poslech.
 - Příkaz odmítne řádek bez střihu, klip delší než 7 s nebo mimo 8,5–22 znaků za sekundu (špatný střih; výkřik do deseti znaků, „Nájem!“, smí být až na 6), špatnou hlasitost po zakódování a jinou nahrávku pod stejným
   jménem. Dokud neprojde všechno, nezapíše nic. Klip, který zní stejně, nechá beze změny.
 - `afconvert` běží s prázdným prostředím a pevnými jmény souborů: délka proměnných prostředí měnila zaokrouhlení kodéru a `--check` pak hlásil jiné klipy, i když se nic nezměnilo.

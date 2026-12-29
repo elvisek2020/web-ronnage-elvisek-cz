@@ -4,6 +4,7 @@
  */
 import {
   voiceCallOf,
+  VOICE_MOMENTS,
   WEAR_SLOTS,
   type AppearanceCatalog,
   type CharacterClass,
@@ -34,17 +35,25 @@ export interface MobPeopleCheckInput {
 /** Text keys of everything a person shouts. */
 export const mobCallKeys = (person: MobPerson | undefined): string[] =>
   person?.calls
-    ? [...person.calls.fight, person.calls.flee, person.calls.end].flatMap((call) =>
-        call ? [call.text_key] : [],
-      )
+    ? [
+        ...person.calls.fight,
+        person.calls.flee,
+        person.calls.end,
+        ...VOICE_MOMENTS.map((moment) => person.calls?.[moment]),
+      ].flatMap((call) => (call ? [call.text_key] : []))
     : [];
 
-/** The same of a creature that lives in something (Pan domácí): also what it says when it begins a skill. */
+/** The same of a creature that lives in something (Pan domácí) or is a thing (the stone): also what it says at its skills, phases and objects. */
 export const tenantCallKeys = (calls: MobTenant['calls']): string[] =>
   calls
-    ? [...calls.fight, calls.flee, ...Object.values(calls.cast ?? {})].flatMap((call) =>
-        call ? [call.text_key] : [],
-      )
+    ? [
+        ...calls.fight,
+        calls.flee,
+        ...Object.values(calls.cast ?? {}),
+        ...(calls.phases ?? []),
+        calls.end,
+        ...Object.values(calls.used ?? {}),
+      ].flatMap((call) => (call ? [call.text_key] : []))
     : [];
 
 function personIssues(
@@ -74,6 +83,14 @@ function personIssues(
       at(['worn', slot], `${id} has no model (content/visuals/wardrobe.yaml)`);
     }
   }
+  const { simple } = person;
+  if (simple !== undefined && wardrobe) {
+    const known = Object.values(wardrobe.classes).some(({ families }) =>
+      Object.hasOwn(families, simple),
+    );
+    if (!known)
+      at(['simple'], `no class has the family "${simple}" (content/visuals/wardrobe.yaml)`);
+  }
   for (const hand of ['weapon', 'offhand'] as const) {
     const id = person[hand];
     if (id !== undefined && gear && !Object.hasOwn(gear, id)) {
@@ -82,17 +99,15 @@ function personIssues(
   }
   person.calls?.fight.forEach(({ text_key }, i) => {
     const call = voiceCallOf(text_key)?.call;
-    if (call === undefined || call === 'flee' || call === 'end') {
+    if (!/^call\d$/.test(call ?? '')) {
       at(['calls', 'fight', i, 'text_key'], 'must be mob_call.<voice>.call1 to call4');
     }
   });
-  const flee = person.calls?.flee?.text_key;
-  if (flee !== undefined && voiceCallOf(flee)?.call !== 'flee') {
-    at(['calls', 'flee', 'text_key'], 'must be mob_call.<voice>.flee');
-  }
-  const end = person.calls?.end?.text_key;
-  if (end !== undefined && voiceCallOf(end)?.call !== 'end') {
-    at(['calls', 'end', 'text_key'], 'must be mob_call.<voice>.end');
+  for (const call of ['flee', 'end', ...VOICE_MOMENTS] as const) {
+    const key = person.calls?.[call]?.text_key;
+    if (key !== undefined && voiceCallOf(key)?.call !== call) {
+      at(['calls', call, 'text_key'], `must be mob_call.<voice>.${call}`);
+    }
   }
 }
 

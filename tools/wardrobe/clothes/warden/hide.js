@@ -5,10 +5,9 @@
 import {
   backplate,
   brow,
-  faceOn,
-  mantleChart,
-  paintedBreast,
+  castDome,
   cuff,
+  faceOn,
   furRoll,
   glove,
   grow,
@@ -18,13 +17,15 @@ import {
   legCloth,
   lerp,
   limbStrap,
-  castDome,
-  sheet,
+  mantleChart,
+  paintedBreast,
   plate,
   pointOn,
   remap,
   seat,
   shape,
+  sheet,
+  shirtOf,
   shoe,
   sin,
   smooth,
@@ -36,7 +37,6 @@ import {
   Vector3,
   VEST,
 } from './helpers.js';
-import { shirtOf } from './plain.js';
 
 const palette = {
   boar: '#634630',

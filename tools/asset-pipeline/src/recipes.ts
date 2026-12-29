@@ -22,6 +22,7 @@ import {
   ShippedAssetPath,
   VOICE_CALLS,
   VOICE_GREETINGS,
+  VOICE_OCCASIONS,
   VOICE_PASSING,
 } from '@ronnage/content-schema';
 import { parse } from 'yaml';
@@ -707,9 +708,9 @@ export const VOICES_PACKS = [VOICES_PACK, VOICES_PACK_OWN] as const;
 export type VoicesPack = (typeof VOICES_PACKS)[number];
 /** One clip: about six seconds fit. */
 export const VOICE_MAX_BYTES = 80_000;
-/** `<name>.<greeting>`, `<name>.<pass>`, R2.2: `<voice>.<call>` */
+/** `<name>.<greeting>`, `<name>.<pass or occasion>`, R2.2: `<voice>.<call>` */
 const SPOKEN_OF = new RegExp(
-  `^[a-z0-9]+(?:_[a-z0-9]+)*\\.(?:${[...VOICE_GREETINGS, ...VOICE_PASSING, ...VOICE_CALLS].join('|')})$`,
+  `^[a-z0-9]+(?:_[a-z0-9]+)*\\.(?:${[...VOICE_GREETINGS, ...VOICE_PASSING, ...VOICE_OCCASIONS, ...VOICE_CALLS].join('|')})$`,
 );
 
 /**

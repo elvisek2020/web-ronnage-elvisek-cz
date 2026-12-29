@@ -130,9 +130,12 @@ export async function createKit({ body, atlas, paired = false }) {
     mirror: (soup) => mirror(rig, soup),
     byJoint,
     pieces,
-    /** `Ranger_Body`, `Peasant_Feet`, ...: a part of the CC0 outfit pack for this body, its texture wired to the atlas. */
-    async vendor(name, options = {}) {
-      const key = `${name}|${JSON.stringify(options)}`;
+    /**
+     * `Ranger_Body`, `Peasant_Feet`, ...: a part of the CC0 outfit pack for this body, its texture wired to the atlas. `bare` = the shape alone, for an
+     * atlas without its texture: the caller lays a cell on it (`remap`).
+     */
+    async vendor(name, { bare = false, ...options } = {}) {
+      const key = `${name}|${JSON.stringify(options)}${bare ? '|bare' : ''}`;
       // Cached parts count as sources of every family that uses them.
       reads(
         'parts',
@@ -141,7 +144,8 @@ export async function createKit({ body, atlas, paired = false }) {
       if (!vendorCache.has(key)) {
         const own = sturdy ? (MALE_NAMES[name] ?? name) : name;
         const texture = name.startsWith('Peasant') ? 'peasant' : 'ranger';
-        const more = { ...atlas.vendorPart(texture), ...options };
+        const look = bare ? { zoneAt: () => 'cloth' } : atlas.vendorPart(texture);
+        const more = { ...look, ...options };
         const part = await loadPart(rig, `outfits/${sturdy ? 'Male' : 'Female'}_${own}.gltf`, more);
         // Two different garments (wide and tight trousers), not one in two sizes: each body keeps its own triangles.
         const apart = twin && APART.has(name);
@@ -218,6 +222,12 @@ const expand = (rig, soup) =>
     ),
   );
 
+/** No corner of the soup is darker than `least(kit, point)`, a share of its own brightness: where the rest pose hides cloth that a move opens. */
+function lighten(kit, soup, least) {
+  for (let c = 0; c < soup.zone.length; c += 1)
+    soup.shade[c] = Math.max(soup.shade[c], least(kit, soup.pos.slice(c * 3, c * 3 + 3)));
+}
+
 /** Ambient occlusion over the whole dressed figure (pieces, head) and the way back to the bind pose is the caller's. */
 export function shadeSet(kit, slots, options) {
   const all = new Soup().add(kit.trees.head.soup);
@@ -233,6 +243,7 @@ export function shadeSet(kit, slots, options) {
   const tree = new Tree(all);
   for (const slot of Object.values(slots)) {
     slot.soup = bakeAo(slot.soup, tree, options);
+    if (options?.least) lighten(kit, slot.soup, options.least);
     if (slot.skin) slot.skin = bakeAo(slot.skin, tree, options);
   }
 }

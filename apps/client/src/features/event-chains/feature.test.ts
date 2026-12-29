@@ -20,6 +20,8 @@ let airs: { looks: string[]; now: boolean }[];
 let thing: (() => boolean) | null;
 /** What the bar of casting says. */
 let label: () => string;
+/** The feature told that the own character put a fire out. */
+let doused: number;
 const me = {
   dead: false,
   fighting: false,
@@ -40,6 +42,7 @@ beforeEach(() => {
   self = { x: 80, z: 91, heading: 0 };
   store = new EventStore();
   [sent, heard, steps, airs, thing] = [[], [], [], [], null];
+  doused = 0;
   Object.assign(me, { dead: false, fighting: false, level: 5 });
   vi.stubGlobal('__EVENT_GUIDE__', TEST_GUIDE);
   vi.spyOn(performance, 'now').mockImplementation(() => now);
@@ -53,7 +56,10 @@ beforeEach(() => {
           ? { addThingAtHand: (source: typeof thing) => ((thing = source), () => undefined) }
           : undefined,
     find: () => null,
-    provide: (_: unknown, work: { label(): string }) => void (label = () => work.label()),
+    provide: (_: unknown, work: { label(): string; doused(heard: () => void): () => void }) => {
+      label = () => work.label();
+      work.doused(() => void (doused += 1));
+    },
     nav: { setEvents: () => undefined },
     audio: {
       soundAt: (sound: string) => void heard.push(sound),
@@ -201,5 +207,31 @@ describe('a connection that was gone for a moment (the same room, another `self`
     say({ out: [0] });
     expect(heard).toEqual(['bell']);
     expect(steps.at(-1)).toBe('smoke');
+  });
+});
+
+describe('a fire the own character put out', () => {
+  const work = (objectId: string, reason: QuestUseStateMessage['reason']) => {
+    using({ objectId, castMs: 3000, remainingMs: 3000 });
+    using({ objectId: null, castMs: 0, remainingMs: 0, ...(reason && { reason }) });
+  };
+
+  it('is told once, when its work came to its end', () => {
+    say();
+    work(TEST_FIRE, 'attacked');
+    expect(doused).toBe(0);
+    work(TEST_FIRE, 'done');
+    expect(doused).toBe(1);
+    // The fire of somebody else goes out in the state alone.
+    say({ out: [0, 1] });
+    expect(doused).toBe(1);
+  });
+
+  it('is no other object, and no step that is gone', () => {
+    say();
+    work('milestone', 'done');
+    store.reset();
+    work(TEST_FIRE, 'done');
+    expect(doused).toBe(0);
   });
 });

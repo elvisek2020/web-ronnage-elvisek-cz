@@ -459,7 +459,7 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Vlastní dílo projektu, vytvořeno: 2026-12-29, nástroj: <https://elevenlabs.io/>
 - Licence: LicenseRef-RonnAge („Own work of the RonnAge project, all rights reserved“), důkaz: `content/licenses/ronnage-voices-elevenlabs.txt`
 - Soubory:
-  - `audio/voices/` (počet souborů: 83)
+  - `audio/voices/` (počet souborů: 124)
 
 ### Povrchy oken rozhovoru a obchodu – RonnAge
 
@@ -484,7 +484,7 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Soubory:
   - `audio/creatures/` (počet souborů: 120)
 
-### Malované ikony předmětů a dovedností (18 ikon předmětů z 29. 12. 2026 je z nástroje ElevenLabs, https://elevenlabs.io/) – RonnAge
+### Malované ikony předmětů a dovedností (23 ikon předmětů z 29. 12. 2026 je z nástroje ElevenLabs, https://elevenlabs.io/) – RonnAge
 
 - Vlastní dílo projektu, vytvořeno: 2026-12-22, nástroj: <https://openart.ai/>
 - Licence: LicenseRef-RonnAge-NC („Own work of the RonnAge project for non-commercial use only, all rights reserved“), důkaz: `content/licenses/ronnage-painted-icons.txt`
@@ -516,6 +516,7 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Licence: LicenseRef-RonnAge-NC („Own work of the RonnAge project for non-commercial use only, all rights reserved“), důkaz: `content/licenses/ronnage-wardrobe.txt`
 - Soubory:
   - `game/wear/` (počet souborů: 2)
+  - `game/wear/folk/` (počet souborů: 1)
   - `game/wear/mage/` (počet souborů: 11)
   - `game/wear/shields/` (počet souborů: 9)
   - `game/wear/warden/` (počet souborů: 11)

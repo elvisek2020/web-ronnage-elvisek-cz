@@ -15,10 +15,11 @@ appearance:
     worn:
       {
         head: item.ashen_cowl,
-        chest: item.quilted_vest,
+        chest: item.boarhide_jerkin,
         legs: item.hide_leggings,
         feet: item.worn_boots,
       }
+    simple: workday
     weapon: asset.staff_walk
     scarf: '#4d4a4c'
     defeat: flee
@@ -31,6 +32,9 @@ appearance:
             { text_key: mob_call.ash_raider_f.call3 },
           ],
         flee: { text_key: mob_call.ash_raider_f.flee },
+        lost: { text_key: mob_call.ash_raider_f.lost },
+        won: { text_key: mob_call.ash_raider_f.won },
+        doused: { text_key: mob_call.ash_raider_f.doused },
       }
 stats:
   {

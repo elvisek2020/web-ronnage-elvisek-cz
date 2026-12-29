@@ -8,7 +8,10 @@ Server je autoritativní (Colyseus 0.18, Node 26). Herní logika žije v čisté
 `packages/sim` a obsah (moby, předměty, skilly, dropy) v YAML souborech validovaných schématem.
 Klient je Vite + three s HTML overlay UI.
 
-**Stav:** aktuální vydání je **20261229.1900** (29. 12. 2026, protokol v11, obsah formátu 13, nastavení klienta 8, migrace `0027_report_view`): **štíhlejší postavy**
+**Stav:** aktuální vydání je **20261229.2300** (29. 12. 2026, protokol v11, obsah formátu 13, nastavení klienta 8, bez migrace): **nové první oblečení** obou povolání
+([client-armour.md](docs/modules/client-armour.md)) a 41 namluvených vět, které zazní jen ve své chvíli ([client-voice.md](docs/modules/client-voice.md)).
+
+Vydání **20261229.1900** (29. 12. 2026, migrace `0027_report_view`) přineslo **štíhlejší postavy**
 ([client-figure.md](docs/modules/client-figure.md)), **tři dovednosti pod palcem** ([client-touch.md](docs/modules/client-touch.md)), **Toník léčí**
 ([ADR 0104](docs/adr/0104-one-helper-at-a-time.md)), opravy hradu Strážov po první procházce majitele ([H1](docs/milestones/H1.md)) hlášení, které si pamatuje pohled ([ADR 0019](docs/adr/0019-bug-reports.md)),
 a 83 nových namluvených vět ([ADR 0086](docs/adr/0086-voices.md), dodatek).
@@ -1562,6 +1565,12 @@ nic navíc.
 - Při výpadku databáze smí údržba i vypnutí čekat na poslední uložení celých `MAINTENANCE_DRAIN_TIMEOUT_S` (20 s).
 - Zkouška po vydání: sledovaný úkol „Kdo nespí“ vede ke Kašparovi, obrazovka smrti neslibuje náměstí, `ronnage_tick_duration_ms` v Grafaně klesne.
 - **Návrat na 20261228.0800** nic nepotřebuje.
+
+**Před nasazením 20261229.2300** (nové první oblečení, věty pro chvíli; protokol v11, obsah formátu 13, nastavení klienta 8, bez migrace, žádná nová proměnná):
+
+- Změnil se obsah i soubory klienta: server, klient i boti jen z jednoho commitu (`RONNAGE_TAG`, `check-images.sh`). Soubory `docker-compose*.yml`, `.env` ani skripty v `ops/` se nemění.
+- Zkouška po vydání: nová postava má kabát nebo tuniku se zlatým lemem, v batohu leží Lemovaný kabát, Popeláři a Bdělí mají své staré pracovní oblečení.
+- **Návrat na 20261229.1900** nic nepotřebuje, id předmětů ani uložený vzhled postav se nemění.
 
 **Před nasazením 20261229.1900** (štíhlejší postavy, tři dovednosti pod palcem, Toník léčí, opravy hradu, pohled v hlášení, nové hlasy; protokol v11, obsah formátu 13, nastavení klienta 8, migrace **`0027_report_view`**, žádná nová proměnná):
 

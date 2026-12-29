@@ -19,6 +19,8 @@ export interface Piece {
   readonly beard: boolean;
   /** A long robe: nothing of legs and feet is drawn above this height (m). */
   readonly cover: number | null;
+  /** The same piece without the hood that lies on its back, for whoever has another hood on the head; null = there is none. */
+  readonly unhooded: Piece | null;
 }
 
 /** The pieces of one family for one body. */

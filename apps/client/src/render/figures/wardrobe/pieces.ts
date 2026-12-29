@@ -112,27 +112,32 @@ function sourceOf(
 /**
  * The pieces of a character of `classId`. A family comes from the class `drawn_by` names, else from the class
  * of the wearer, else from any class that has it; an unknown one is drawn as simple clothes. Null when there is
- * no wardrobe for the class: the figure then wears the outfit of its class as before M6.5.
+ * no wardrobe for the class: the figure then wears the outfit of its class as before M6.5. `simple` = family that stands for the
+ * simple clothes below the neck (`person.simple`).
  */
 export function piecesOf(
   wardrobe: Wardrobe | null | undefined,
   classId: string,
   worn: WornItems,
+  simple?: string,
 ): WornPieces | null {
   const plain = wardrobe ? sourceOf(wardrobe, classId, PLAIN_FAMILY) : null;
   if (!wardrobe || !plain) return null;
+  const familyOf = (first: string, family: string): Omit<WornPiece, 'slot'> | null => {
+    let source: Omit<WornPiece, 'slot'> | null = null;
+    for (const id of [first, classId, ...Object.keys(wardrobe.classes)])
+      source ??= sourceOf(wardrobe, id, family);
+    return source;
+  };
+  const folk = simple === undefined ? null : familyOf(classId, simple);
   const pieces: WornPiece[] = [];
   for (const slot of WORN_SLOTS) {
     const item = worn[slot] ?? null;
     if (!item && slot === 'head') continue;
     const look = item?.look ?? null;
-    let source: Omit<WornPiece, 'slot'> | null = null;
-    if (item && look !== null) {
-      const owner = own(wardrobe.drawn_by, item.itemId);
-      for (const id of [owner ?? classId, classId, ...Object.keys(wardrobe.classes)]) {
-        source ??= sourceOf(wardrobe, id, look);
-      }
-    }
+    let source =
+      item && look !== null ? familyOf(own(wardrobe.drawn_by, item.itemId) ?? classId, look) : null;
+    if (folk && slot !== 'head' && (source ?? plain).family === PLAIN_FAMILY) source = folk;
     const dye = source && item?.dye ? { dye: item.dye } : {};
     pieces.push({ slot, ...(source ?? plain), ...dye });
   }

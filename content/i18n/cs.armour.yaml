@@ -7,4 +7,4 @@ ui.armour:
   # A piece selected in the bag, shown on the figure of that window only.
   try_on: 'Zkoušíš: {name}'
   # Under the colours of the cloth when a character is made.
-  dye_hint: Barva košile, kápě a kalhot základního oblečení. Zbroje mají vlastní barvy.
+  dye_hint: Barva kabátce, tuniky, pláště a kalhot základního oblečení. Zbroje mají vlastní barvy.

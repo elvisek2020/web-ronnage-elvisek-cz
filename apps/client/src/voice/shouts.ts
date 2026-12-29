@@ -8,16 +8,21 @@ import {
   type MobTenant,
   type VoiceCall,
   type VoiceCallRules,
+  type VoiceMoment,
 } from '@ronnage/content-schema';
 import type { EncounterChange } from '../encounters/encounter-store';
 
 /** Nobody is cut off by the next one: no shout is longer than this (ms). */
 export const SHOUT_MS = 2200;
+/** The same of the sentences beside a fight (`Shouts.beside`). */
+export const SENTENCE_MS = 3200;
 
 export interface Shout {
   readonly textKey: string;
   /** Clip below `audio/`, null = it is only read: there is none, or somebody speaks already. */
   readonly clip: string | null;
+  /** How long the words stand (s), absent = like every shout. */
+  readonly showS?: number;
 }
 
 /** What somebody has to shout: a person of the content, or (P2) a creature that lives in something. */
@@ -30,12 +35,28 @@ export interface ShoutsOptions {
   readonly random: () => number;
 }
 
-const lastOf = (calls: Calls) => (calls && 'end' in calls ? calls.end : undefined);
-const castOf = (calls: Calls) => (calls && 'cast' in calls ? (calls.cast ?? {}) : {});
+/** Everything one of them may have, whoever it is. */
+type AnyCalls = Partial<NonNullable<MobPerson['calls']> & NonNullable<MobTenant['calls']>>;
+const anyOf = (calls: Calls): AnyCalls => calls ?? {};
+const castOf = (calls: Calls) => anyOf(calls).cast ?? {};
+
+function wordsOf(calls: Calls): readonly { readonly text_key: string }[] {
+  const { cast, doused, end, fight, flee, lost, phases, used, won } = anyOf(calls);
+  return [
+    ...(fight ?? []),
+    flee,
+    end,
+    ...Object.values(cast ?? {}),
+    ...(phases ?? []),
+    ...Object.values(used ?? {}),
+    ...[lost, won, doused],
+  ].flatMap((word) => (word ? [word] : []));
+}
 
 export class Shouts {
   private lastMs = Number.NEGATIVE_INFINITY;
   private voiceMs = Number.NEGATIVE_INFINITY;
+  private besideMs = Number.NEGATIVE_INFINITY;
 
   constructor(private readonly options: ShoutsOptions) {}
 
@@ -57,8 +78,7 @@ export class Shouts {
 
   /** R2.4: a word that has its moment (`callOfFight`): neither chance nor pause decides. Null = it has no such word. */
   says(calls: Calls, call: VoiceCall, nowMs: number, quiet: boolean): Shout | null {
-    const words = [...(calls?.fight ?? []), calls?.flee, lastOf(calls)];
-    const one = words.find((word) => word && voiceCallOf(word.text_key)?.call === call);
+    const one = wordsOf(calls).find(({ text_key }) => voiceCallOf(text_key)?.call === call);
     if (!one) return null;
     // Last words cut off the word before; there is no other time for them.
     if (call === 'end') this.voiceMs = Number.NEGATIVE_INFINITY;
@@ -80,14 +100,37 @@ export class Shouts {
     return this.shout(one.text_key, nowMs, quiet);
   }
 
+  /**
+   * A sentence beside a fight: it gave the character up, it beat it, its fire was put out. Rare: a chance, one long pause for all of them, and never
+   * while the shout of another one is in the air.
+   */
+  beside(
+    calls: Calls,
+    moment: VoiceMoment,
+    metres: number,
+    nowMs: number,
+    quiet: boolean,
+  ): Shout | null {
+    const { moments } = this.options.rules;
+    const one = anyOf(calls)[moment];
+    if (!moments || !one || metres > moments.radius_m) return null;
+    if (nowMs - this.besideMs < moments.pause_s * 1000 || nowMs - this.lastMs < SHOUT_MS)
+      return null;
+    if (this.options.random() >= moments.chance[moment]) return null;
+    this.besideMs = nowMs;
+    const shout = this.shout(one.text_key, nowMs, quiet);
+    // Longer than a shout, and nobody cuts it off either.
+    if (shout.clip !== null) this.voiceMs = nowMs + SENTENCE_MS - SHOUT_MS;
+    return { ...shout, showS: moments.show_s };
+  }
+
   /** What these people may shout, to be loaded ahead. */
   clipsOf(calls: Calls): string[] {
-    if (!calls) return [];
     const { clips } = this.options;
-    const { fight, flee } = calls;
-    return [...fight, flee, lastOf(calls), ...Object.values(castOf(calls))].flatMap((word) =>
-      word && Object.hasOwn(clips, word.text_key) ? [clips[word.text_key]!] : [],
+    const files = wordsOf(calls).flatMap(({ text_key }) =>
+      Object.hasOwn(clips, text_key) ? [clips[text_key]!] : [],
     );
+    return [...new Set(files)];
   }
 
   private shout(textKey: string, nowMs: number, quiet: boolean): Shout {
@@ -108,7 +151,7 @@ export function callOfFight(
   { phase, phases }: { readonly phase: number; readonly phases: number },
   byPhase = false,
 ): VoiceCall | null {
-  if (byPhase && change !== 'won') {
+  if (byPhase && change !== 'won' && change !== 'died') {
     if (change === 'began') return 'call1';
     return change === 'phase' ? (phase === 2 ? 'call2' : 'call3') : null;
   }
@@ -122,7 +165,41 @@ export function callOfFight(
       return 'call3';
     case 'won':
       return 'end';
+    // The character fell: the few words of whoever is sorry for it.
+    case 'died':
+      return 'won';
     default:
       return null;
   }
 }
+
+/**
+ * The same of a creature that is no person (the stone Zpátky, a beast): its content says which word belongs to which phase (`MobTenant.calls.phases`).
+ * Null = nothing, also for one that shouts like everybody else (Pan domácí).
+ */
+export function callOfPhase(
+  calls: Calls,
+  change: EncounterChange | 'broken',
+  phase: number,
+): VoiceCall | null {
+  const { end, phases } = anyOf(calls);
+  if (!phases) return null;
+  const word =
+    change === 'won'
+      ? end
+      : change === 'began' || change === 'phase'
+        ? phases[phase - 1]
+        : undefined;
+  return word ? (voiceCallOf(word.text_key)?.call ?? null) : null;
+}
+
+/** It speaks at the moments of its private fight, never by chance. */
+export const isStaged = (calls: Calls): boolean => anyOf(calls).phases !== undefined;
+
+/** What it answers when the character used this object of a quest. */
+export const answerOf = (calls: Calls, objectId: string): VoiceCall | null => {
+  const used: Readonly<Record<string, { readonly text_key: string } | undefined>> =
+    anyOf(calls).used ?? {};
+  const word = Object.hasOwn(used, objectId) ? used[objectId] : undefined;
+  return word ? (voiceCallOf(word.text_key)?.call ?? null) : null;
+};

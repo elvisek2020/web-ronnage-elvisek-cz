@@ -3,7 +3,8 @@
 import { SHARED_CELLS } from '../../lib/cells.js';
 import { CELLS as SHARED, fbm, gloss, glow, matte, voronoi } from '../../lib/paint.js';
 
-const { steel, leather, cloth, fur, trim, quilt } = SHARED_CELLS;
+const { steel, leather, cloth, fur, trim, quilt: tunic } = SHARED_CELLS;
+const WEAVE = { x: 107, y: 15, w: 38, h: 134 };
 export const COLOUR_CELLS = {
   rune_hem: { x: 1024, y: 0, w: 512, h: 256 },
   lake_hem: { x: 1536, y: 0, w: 512, h: 256 },
@@ -17,7 +18,8 @@ export const COLOUR_CELLS = {
   ashen_strip: { x: 1024, y: 896, w: 512, h: 128 },
   high_hem: { x: 1536, y: 512, w: 512, h: 128 },
   guild_strip: { x: 1536, y: 640, w: 512, h: 128 },
-  beacon_strip: { x: 1536, y: 768, w: 512, h: 128 },
+  /** Gold thread on dark cloth: the sash and the hems of the first clothes (plain). */
+  sash: { x: 1536, y: 768, w: 512, h: 128 },
   lake_strip: { x: 1536, y: 896, w: 512, h: 128 },
   ashen_cloth: { x: 512, y: 1024, w: 512, h: 512 },
   beacon_tabard: { x: 1024, y: 1024, w: 256, h: 512 },
@@ -33,7 +35,10 @@ export const CELLS = {
   cloth,
   fur,
   trim,
-  quilt,
+  /** Half a tunic from the middle of the breast (s = 0) to the middle of the back, waist to shoulder (plain). */
+  tunic,
+  /** The rhombs of `tunic` alone, a piece without its seams that can be tiled: one period across, five along (plain). */
+  weave: { x: tunic.x + WEAVE.x, y: tunic.y + WEAVE.y, w: WEAVE.w, h: WEAVE.h, within: 'tunic' },
   ranger: { x: 512, y: 0, w: 512, h: 512, vendor: 'ranger', nearest: true },
   silk: { x: 0, y: 512, w: 512, h: 512 },
   linen: { x: 512, y: 512, w: 512, h: 512 },
@@ -48,6 +53,23 @@ export const CELLS = {
 };
 const c01 = (x) => Math.min(Math.max(x, 0), 1);
 export const PAINTERS = {
+  tunic: (s, t) => {
+    const wave = (x) => Math.abs((((x % 1) + 1) % 1) * 2 - 1);
+    // Small rhombs woven into fine wool, only just seen.
+    const [p, q] = [wave(s * 8 + t * 10), wave(s * 8 - t * 10)];
+    const sign = Math.max(c01((Math.max(p, q) - 0.84) * 8), c01(((1 - p) * (1 - q) - 0.6) * 4));
+    let v = 0.6 + 0.04 * sign + 0.16 * (fbm(s, t, 5, 4, 281) - 0.5);
+    // Drawn in by the sash: creases that die out upwards.
+    const pull = Math.exp(-((t / 0.34) ** 2));
+    v += 0.13 * pull * Math.sin(s * 40 + 6 * fbm(s, t, 3, 2, 282)) - 0.06 * pull;
+    for (const at of [0.24 + 0.16 * t * t, 0.78 - 0.14 * t]) {
+      const far = Math.abs(s - at);
+      // They die out below the arm hole, or the turned cloth of the shoulder looks torn.
+      const on = c01((0.72 - t) / 0.12);
+      v += on * (0.06 * Math.exp(-(((far - 0.032) / 0.02) ** 2)) - 0.24 * c01(1 - far / 0.008));
+    }
+    return [v, gloss(0.06 + 0.12 * sign)];
+  },
   /** Every `edge` of a plate takes the cell `trim`: on the mage it is a woven braid with a dull thread of metal, not polished steel. */
   trim: (s, t) => {
     const x = (s * 22 + ((t * 22) % 1 < 0.5 ? t * 22 : -t * 22)) % 1;

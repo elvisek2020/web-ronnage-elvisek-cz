@@ -4,11 +4,13 @@
  * real game is at most as talkative as this. `PASSING_REPORT=1` prints the table of the document.
  */
 import { existsSync, readFileSync } from 'node:fs';
-import { npcGuideOf, voiceCatalogOf, type ContentBundle } from '@ronnage/content-schema';
+import { BIOMES, npcGuideOf, voiceCatalogOf, type ContentBundle } from '@ronnage/content-schema';
 import { collisionGridFromRuns, type CollisionGrid } from '@ronnage/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { GroundPoint } from '../npc/contracts';
 import { WalkerStore, walksOf } from '../npc/walkers';
+import { timeOfDayAt, weatherAt } from '../render/atmosphere/world-time';
+import { isTrueNow, occasionRank, type OccasionFacts } from './occasions';
 import { Passing } from './passing';
 
 const BUNDLE = new URL('../../../../content/dist/content.bundle.json', import.meta.url);
@@ -28,7 +30,7 @@ describe.skipIf(!existsSync(BUNDLE))('people talk to who walks past, on the real
   let bundle: ContentBundle;
   let place: (name: string) => GroundPoint;
   let way: (...stops: readonly GroundPoint[]) => Walk;
-  let play: (walk: Walk, seed: number) => Said[];
+  let play: (walk: Walk, seed: number, holds?: (textKey: string) => boolean) => Said[];
 
   beforeAll(() => {
     bundle = JSON.parse(readFileSync(BUNDLE, 'utf8')) as ContentBundle;
@@ -54,7 +56,7 @@ describe.skipIf(!existsSync(BUNDLE))('people talk to who walks past, on the real
       return out;
     };
 
-    play = (walk, seed) => {
+    play = (walk, seed, holds = (textKey) => occasionRank(textKey) === null) => {
       let nowMs = 0;
       const random = randomOf(seed);
       // Another time of the day for every seed: whoever walks is somewhere else.
@@ -70,6 +72,7 @@ describe.skipIf(!existsSync(BUNDLE))('people talk to who walks past, on the real
         world: {
           positionOf: at,
           seen: () => true,
+          holds,
           nearest(x, z, radiusM) {
             let best: string | null = null;
             let metres = radiusM;
@@ -186,6 +189,75 @@ describe.skipIf(!existsSync(BUNDLE))('people talk to who walks past, on the real
     expect(row.mean).toBeGreaterThan(0.7);
     // Coming into a town is an event: one of the two at the gate nearly always, from the middle of the road.
     expect(row.heard('guard_simon') + row.heard('guard_dobromila')).toBeGreaterThan(0.8 * SEEDS);
+  });
+
+  it('an evening, rain or a won raid makes nobody say more, only something else', () => {
+    const beside = (name: string) => ({ x: place(name).x + 1.5, z: place(name).z + 1.5 });
+    const round = [...LIPOVEC, ...LIPOVEC, ...LIPOVEC].map(beside);
+    const otylie = place('mirewife_otylie');
+    const walks = [
+      way(...round),
+      way({ x: otylie.x - 25, z: otylie.z }, beside('mirewife_otylie')),
+      way({ x: 520, z: 1195 }, { x: 520, z: 1250 }, { x: 508, z: 1296 }, { x: 530, z: 1388 }),
+    ];
+    const who = (said: Said[]) => said.map(({ s, npcId }) => `${s} ${npcId}`);
+    const changed = new Set<string>();
+    for (const walk of walks)
+      for (let seed = 0; seed < SEEDS; seed++) {
+        const plain = play(walk, seed);
+        for (const kind of ['event_won', 'event_lost', 'rain', 'fog', 'evening']) {
+          const holds = (textKey: string) =>
+            occasionRank(textKey) === null || textKey.endsWith(`.${kind}`);
+          const said = play(walk, seed, holds);
+          expect(who(said), `${kind}, ${seed}`).toEqual(who(plain));
+          for (const { textKey } of said) if (textKey.endsWith(kind)) changed.add(kind);
+        }
+      }
+    expect([...changed].sort()).toEqual(['evening', 'event_lost', 'event_won', 'fog', 'rain']);
+  });
+
+  it('every line for the evening, rain and fog has its hour where its person stands', () => {
+    const { rules, people } = voiceCatalogOf(bundle)!.passing!;
+    const visuals = bundle.visuals.atmosphere!;
+    const biome = bundle.maps['map.greenhollow']!.biome!;
+    const biomeAt = ({ x, z }: GroundPoint) => {
+      const cell =
+        Math.floor(z / biome.cell_size_m) * biome.cols + Math.floor(x / biome.cell_size_m);
+      let past = 0;
+      for (let i = 0; i < biome.runs.length; i += 2)
+        if ((past += biome.runs[i]!) > cell) return biome.palette[biome.runs[i + 1]!]!;
+      throw new Error('outside of the map');
+    };
+    const shares: Record<string, number> = {};
+    const steps = 7 * 24 * 12;
+    for (const [npcId, lines] of Object.entries(people))
+      for (const textKey of Object.keys(lines)) {
+        const kind = textKey.split('.')[2]!;
+        if (!['evening', 'rain', 'fog'].includes(kind)) continue;
+        const at = biomeAt(place(npcId.slice('npc.'.length)));
+        let held = 0;
+        for (let i = 0; i < steps; i++) {
+          const ms = Date.UTC(2026, 11, 29) + i * 300_000;
+          const facts: OccasionFacts = {
+            weather: () =>
+              weatherAt(ms, visuals.weather, BIOMES.indexOf(at), visuals.moods[at]!.weather),
+            hour: () => timeOfDayAt(ms, visuals.day_length_s, visuals.time_offset_s) * 24,
+            // A week of somebody who has finished the story.
+            isDone: () => true,
+            aftermathOf: () => null,
+            lastInvasion: () => null,
+            inSmoke: () => false,
+          };
+          if (isTrueNow(textKey, rules, facts)) held++;
+        }
+        shares[textKey] = held / steps;
+      }
+    if (process.env.PASSING_REPORT) process.stdout.write(`${JSON.stringify(shares)}\n`);
+    expect(Object.keys(shares)).toHaveLength(15);
+    for (const [textKey, share] of Object.entries(shares)) {
+      expect(share, textKey).toBeGreaterThan(0.03);
+      expect(share, textKey).toBeLessThan(0.5);
+    }
   });
 
   it('the main road from Lipovec to Kotvín: long silences, a word where people live', () => {

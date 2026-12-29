@@ -288,7 +288,7 @@ kenney_interface_sounds:
 # M4.15: the project's own work (docs/assets.md „Malované ikony“), imported by `pnpm assets:icons`.
 # `assets:icons` keeps one icon pack with one url and date, so the title names the second tool (folder el29).
 ronnage_painted_icons:
-  title: 'Malované ikony předmětů a dovedností (18 ikon předmětů z 29. 12. 2026 je z nástroje ElevenLabs, https://elevenlabs.io/)'
+  title: 'Malované ikony předmětů a dovedností (23 ikon předmětů z 29. 12. 2026 je z nástroje ElevenLabs, https://elevenlabs.io/)'
   author: RonnAge
   url: https://openart.ai/
   license: LicenseRef-RonnAge-NC

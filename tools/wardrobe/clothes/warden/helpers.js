@@ -965,6 +965,34 @@ export function tucked(kit, soup, { from = 0.03, to = -0.05, end = -0.14, room =
   return out;
 }
 /**
+ * Close trousers under everything else: at the hips they lie a little closer, so that no skirt of another set lets them through in a blow; inside of a
+ * boot, from half of the shin down, too, and there they take the zone `booted` and end above the ankle.
+ */
+export function booted(kit, soup) {
+  const { knee, ankle, hip } = kit.y;
+  const thigh = kit.charts.thigh.frame;
+  const half = knee - kit.len.shin * 0.42;
+  const { o, up } = kit.charts.shin.frame;
+  const out = soup.filter(([, cy]) => cy > ankle + 0.085);
+  for (let t = 0; t < out.triangles; t += 1)
+    if ([1, 4, 7].some((k) => out.pos[t * 9 + k] < half))
+      out.zone.fill(zoneId('booted'), t * 3, t * 3 + 3);
+  for (let c = 0; c < out.zone.length; c += 1) {
+    const p = new Vector3(...out.pos.slice(c * 3, c * 3 + 3));
+    const f = p.y > knee ? thigh : { o, up };
+    const axis = f.o.clone().addScaledVector(f.up, p.clone().sub(f.o).dot(f.up));
+    p.sub(axis);
+    const r = p.length();
+    const closer =
+      0.009 * smooth(half + 0.04, half - 0.06, axis.y) +
+      0.01 * smooth(hip - 0.28, hip - 0.12, p.y + axis.y);
+    if (r > 0) p.multiplyScalar((r - closer) / r);
+    p.add(axis);
+    for (const [i, v] of p.toArray().entries()) out.pos[c * 3 + i] = v;
+  }
+  return out;
+}
+/**
  * `legCloth` of a short closed skirt: the thighs take it over just below the belt. Any later, and the hip of a leg that steps back in a
  * blow comes out through it as a dark patch, seen from 17 m.
  */
@@ -1071,7 +1099,43 @@ export function cutFingers(kit, soup, { at = 0.4, hem = 'dark' } = {}) {
       if (share > start) out.zone.fill(zoneId('bare'), t * 3, t * 3 + 3);
       else if (share > start - 0.13) out.zone.fill(zoneId(hem), t * 3, t * 3 + 3);
     }
+    out.add(fingertip(out, own, along));
   }
+  return out;
+}
+/** The end of a finger: the gloves of the pack are open there. A low cap over the open edges of the triangles `own`, a little on along the finger. */
+function fingertip(soup, own, along) {
+  const at = (c) => new Vector3(...soup.pos.slice(c * 3, c * 3 + 3));
+  const key = (c) => [0, 1, 2].map((k) => Math.round(soup.pos[c * 3 + k] * 1e4)).join();
+  const open = new Map();
+  for (const t of own)
+    for (const k of [0, 1, 2]) {
+      const [a, b] = [t * 3 + k, t * 3 + ((k + 1) % 3)];
+      const id = [key(a), key(b)].sort().join('|');
+      if (open.has(id)) open.set(id, null);
+      else open.set(id, { a, b, tag: `${soup.tag[t]}/${k}` });
+    }
+  const reach = Math.max(...own.flatMap((t) => [0, 1, 2].map((k) => at(t * 3 + k).dot(along))));
+  // The other open edges are where the finger grows out of the hand.
+  const rim = [...open.values()].filter((e) => e && at(e.a).dot(along) > reach - 0.014);
+  const out = new Soup();
+  if (rim.length < 3) return out;
+  const top = rim
+    .reduce((sum, { a }) => sum.add(at(a)), new Vector3())
+    .divideScalar(rim.length)
+    .addScaledVector(along, 0.004);
+  const corner = (c, p) => ({
+    p,
+    uv: soup.uv.slice(c * 2, c * 2 + 2),
+    joint: soup.joint.slice(c * 4, c * 4 + 4),
+    weight: soup.weight.slice(c * 4, c * 4 + 4),
+    s: soup.shade[c],
+  });
+  const caps = rim.map(({ a, b }) => [corner(b, at(b)), corner(a, at(a)), corner(a, top)]);
+  out.add(pour(caps, { zone: 'bare', crease: 80 }));
+  // The same names on both bodies, whatever else differs (lib/lock.js).
+  out.tag = rim.map(({ tag }) => `tip.${tag}`);
+  out.pair.fill(1);
   return out;
 }
 /** Long sleeves of the pack. */
@@ -1987,6 +2051,34 @@ export function drawnIn(kit, sleeve, { from = -0.045, to = 0.07, least = 0.45 } 
   }
   return out;
 }
+/** Linen shirt: tight on the trunk, long sleeves of the pack, gathered under the glove. `over` hides what it covers. */
+export async function shirtOf(kit, over, { zone = 'linen', cowl = true, drawn = false } = {}) {
+  const trunk = (await kit.skinTight((j) => /^(spine|clavicle|pelvis)/.test(j), 0.002, 420)).paint({
+    zone,
+  });
+  if (!cowl)
+    return tuck(kit, trunk.stay(flank(kit)), over).add(
+      tuck(kit, await sleeves(kit, { zone, triangles: 340 }), over, 0.01),
+    );
+  // `drawn`: under a cloth over the shoulders the sleeve ends drawn in, and the trunk lies deeper than that cloth.
+  const own = await sleeves(kit, { zone, triangles: 340 });
+  const arms = drawn ? drawnIn(kit, own) : own;
+  // A folded linen band ends the shirt at the neck.
+  const band = neckCloth(kit, {
+    zone,
+    cell: 'cloth',
+    repeat: [1, 1],
+    h: [kit.y.neck - 0.05, (u) => kit.y.neck + 0.034 - 0.03 * Math.max(0, cos(u * 360)) ** 2],
+    gap: drawn ? 0.003 : 0.012,
+    thick: drawn ? 0.005 : 0.008,
+    relief: (u, v) => 0.004 * Math.sin(v * Math.PI),
+  });
+  const under = trunk.filter(([, cy]) => cy < kit.y.neck + (drawn ? -0.005 : 0.005));
+  return (drawn ? tuck(kit, under, over, 0.028, { whole: true }) : tuck(kit, under, over))
+    .add(tuck(kit, arms, over, 0.01, { whole: drawn }))
+    .add(band);
+}
+
 /** A garment hangs over the chest instead of clinging to it: in front a wide round form without a point, above it and behind as the body is. */
 export const loose = (kit, chart, room = 0.012) =>
   shape(chart, (r, a, h) => {
@@ -1997,6 +2089,239 @@ export const loose = (kit, chart, room = 0.012) =>
       for (const dh of [-0.06, -0.03, 0, 0.03, 0.06]) sum += chart.r(a + da, h + dh);
     return lerp(r, Math.max(r, sum / 25 + room), share);
   });
+/** Cloth under a girdle `by` metres closer to the body, from its upper edge (`top`) down: no corner of it comes over the leather. */
+export function girded(kit, soup, top, by = 0.007) {
+  const { o } = kit.charts.torso.frame;
+  const out = soup.clone();
+  for (let c = 0; c < out.zone.length; c += 1) {
+    const [x, y, z] = out.pos.slice(c * 3, c * 3 + 3);
+    const share = smooth(top + 0.025, top, y);
+    const r = Math.hypot(x - o.x, z - o.z);
+    if (share === 0 || r < 0.02) continue;
+    const k = 1 - (by * share) / r;
+    out.pos[c * 3] = o.x + (x - o.x) * k;
+    out.pos[c * 3 + 2] = o.z + (z - o.z) * k;
+  }
+  return out;
+}
+/**
+ * How bright the cloth of a sleeve and round the arm pit is at least (`ao.least`): the rest pose shuts the pit, and the end of the sleeve lies under its
+ * hem; the dark corners there would show as wedges and drops on a lowered or lifted arm.
+ */
+export function brightSleeve(kit, [x, y, z]) {
+  const { o, up } = kit.frames.upperarm;
+  const d = [Math.abs(x) - o.x, y - o.y, z - o.z];
+  const h = d[0] * up.x + d[1] * up.y + d[2] * up.z;
+  const off = Math.hypot(d[0] - h * up.x, d[1] - h * up.y, d[2] - h * up.z);
+  return (
+    0.84 *
+    smooth(-0.075, 0.0, h) *
+    smooth(kit.len.upperarm * 0.85, kit.len.upperarm * 0.6, h) *
+    (off < 0.14 ? 1 : 0)
+  );
+}
+/**
+ * The upper arm in its sleeve a share slimmer than the body in the files: under cloth nobody draws the arm itself. From the shoulder seam (`from` m from the
+ * joint) to the elbow, where it is as thick as before, so that everything below still fits.
+ */
+export function slimArm(kit, soup, share, { from = -0.01 } = {}) {
+  const { o, up } = kit.frames.upperarm;
+  const L = kit.len.upperarm;
+  const out = soup.clone();
+  for (let c = 0; c < out.zone.length; c += 1) {
+    const p = new Vector3(...out.pos.slice(c * 3, c * 3 + 3));
+    if (p.x < 0) continue;
+    const h = p.clone().sub(o).dot(up);
+    const axis = o.clone().addScaledVector(up, h);
+    p.sub(axis);
+    // The arm pit stays where it is, only the round of the shoulder gets less.
+    const pit = lerp(smooth(-0.1, 0.5, p.y / Math.max(p.length(), 1e-6)), 1, smooth(0.07, 0.13, h));
+    const by = share * pit * smooth(from, from + 0.07, h) * smooth(L * 1.02, L * 0.7, h);
+    if (by === 0) continue;
+    p.multiplyScalar(1 - by).add(axis);
+    for (const [i, v] of p.toArray().entries()) out.pos[c * 3 + i] = v;
+  }
+  return out;
+}
+/**
+ * What another sleeve covers lies `by` metres deeper there, or a bent elbow presses it through: nothing at `open`, all of it at `shut`, both shares of the
+ * way from the shoulder to the wrist (`arm` = that chart, `mageCharts(kit).arm`).
+ */
+export function inSleeve(arm, soup, by, [open, shut]) {
+  const { o, up } = arm.frame;
+  const out = soup.clone();
+  for (let c = 0; c < out.zone.length; c += 1) {
+    const d = out.pos.slice(c * 3, c * 3 + 3).map((v, k) => v - o.getComponent(k));
+    const h = d[0] * up.x + d[1] * up.y + d[2] * up.z;
+    const off = d.map((v, k) => v - h * up.getComponent(k));
+    const r = Math.hypot(...off);
+    const less = (by * smooth(open, shut, h / arm.length)) / Math.max(r, 0.02);
+    for (let k = 0; k < 3; k += 1) out.pos[c * 3 + k] -= off[k] * less;
+  }
+  return out;
+}
+/**
+ * Weights of one layer evened out round the shoulder joint: a lowered arm then bends the cloth in one soft fold. As sharp as on the body, the few long
+ * triangles of a garment turn over in the arm pit and leave black splinters.
+ */
+export function softFold(kit, soup, rounds = 3) {
+  const { o, up } = kit.frames.upperarm;
+  const out = soup.clone();
+  const key = (c) => [0, 1, 2].map((k) => Math.round(out.pos[c * 3 + k] * 1e4)).join();
+  const keys = Array.from({ length: out.zone.length }, (_, c) => key(c));
+  let own = new Map();
+  const near = new Map();
+  keys.forEach((k, c) => {
+    if (!own.has(k))
+      own.set(k, new Map([0, 1, 2, 3].map((i) => [out.joint[c * 4 + i], out.weight[c * 4 + i]])));
+    if (!near.has(k)) near.set(k, new Set());
+    for (const d of [1, 2]) near.get(k).add(keys[c - (c % 3) + ((c + d) % 3)]);
+  });
+  const share = new Map();
+  keys.forEach((k, c) => {
+    const p = new Vector3(...out.pos.slice(c * 3, c * 3 + 3));
+    const h = Math.abs(p.x) < 1e-3 ? -1 : p.sub(o).dot(up);
+    share.set(k, smooth(-0.1, -0.05, h) * smooth(0.13, 0.08, h));
+  });
+  for (let round = 0; round < rounds; round += 1) {
+    const next = new Map();
+    for (const [k, mix] of own) {
+      const by = share.get(k) * 0.7;
+      const sum = new Map([...mix].map(([j, w]) => [j, w * (1 - by)]));
+      const list = [...near.get(k)];
+      for (const other of list)
+        for (const [j, w] of own.get(other)) sum.set(j, (sum.get(j) ?? 0) + (w * by) / list.length);
+      next.set(k, sum);
+    }
+    own = next;
+  }
+  keys.forEach((k, c) => {
+    if (share.get(k) === 0) return;
+    const top = [...own.get(k)].sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 4);
+    const all = top.reduce((sum, [, w]) => sum + w, 0);
+    for (let i = 0; i < 4; i += 1) {
+      out.joint[c * 4 + i] = top[i]?.[0] ?? 0;
+      out.weight[c * 4 + i] = (top[i]?.[1] ?? 0) / all;
+    }
+  });
+  // The baked shade takes the rest pose, where the pit sees no light at all: brighter there, or a lifted arm shows a black hollow.
+  const pit = o.clone().addScaledVector(up, 0.07);
+  pit.x -= 0.05;
+  for (let c = 0; c < out.zone.length; c += 1)
+    out.shade[c] *=
+      1 +
+      0.45 * smooth(0.13, 0.04, pit.distanceTo(new Vector3(...out.pos.slice(c * 3, c * 3 + 3))));
+  // In the rest pose the pit sees nothing, yet a raised arm opens it.
+  return out.stay(([x, y, z]) => Math.hypot(x - o.x, y - o.y, z - o.z) < 0.22);
+}
+/** `y` not above `lid`, with a round bend of `soft` metres instead of an edge. */
+const under = (y, lid, soft) => {
+  const over = y - lid + soft;
+  if (over <= 0) return y;
+  return over >= 2 * soft ? lid : y - over ** 2 / (4 * soft);
+};
+/**
+ * A garment cut to the figure, one layer from the belt (`low`) over breast, back and shoulders to `armTo` m down the arm: the body itself, eased in
+ * front to one round form (`loose`). One layer has nothing under it that could come through. A left half that is mirrored.
+ */
+export async function fitted(
+  kit,
+  { zone, low, gap = 0.0095, ease = 0.003, triangles = 1080, armTo = 0.055, notch = 0 },
+) {
+  const { o, up } = kit.frames.upperarm;
+  const torso = kit.charts.torso.frame;
+  const cut = loose(kit, kit.charts.torso, ease);
+  const whole = await kit.skinTight(
+    (j) => /^(spine|clavicle|upperarm|pelvis|neck)/.test(j),
+    gap,
+    triangles,
+    // Closed along sharp folds: a hairline crack in the arm pit opens when the arm moves.
+    true,
+  );
+  const names = kit.rig.joints;
+  const down = ([x, y, z]) => (x - o.x) * up.x + (y - o.y) * up.y + (z - o.z) * up.z;
+  /** Share of a corner that belongs to the arm: only there the cloth ends. */
+  const armOf = (soup, c) => {
+    let sum = 0;
+    for (let k = c * 4; k < c * 4 + 4; k += 1)
+      if (/^(upper|lower)arm/.test(names[soup.joint[k]])) sum += soup.weight[k];
+    return sum;
+  };
+  /** Metres a corner has to go back up the arm. */
+  const beyond = (soup, c) => {
+    const far = down(soup.pos.slice(c * 3, c * 3 + 3)) - armTo;
+    return far > 0 ? far * smooth(0.25, 0.55, armOf(soup, c)) : 0;
+  };
+  /** Metres a place lies outside of a standing collar round the neck. */
+  const outside = (x, z) => {
+    const { o: n } = kit.charts.neck.frame;
+    const around = Math.atan2(x - n.x, z - n.z) / RAD;
+    return Math.hypot(x - n.x, z - n.z) - kit.charts.neck.r(around, kit.y.neck) - 0.012;
+  };
+  /**
+   * Height the cloth ends at round the neck, with a notch at the throat; from the collar outwards it is only a lid that eases the slope of the shoulder.
+   * Nothing is left out there: strong shoulders rise above the neck joint far outside of the collar.
+   */
+  const top = (x, z) => {
+    const ahead = cos(Math.atan2(x - torso.o.x, z - torso.o.z) / RAD);
+    return (
+      kit.y.neck +
+      0.006 +
+      // Behind the collar stands higher, there the cloth goes up into it.
+      0.01 * smooth(0.2, -0.2, ahead) +
+      0.018 * smooth(0, 0.06, outside(x, z)) -
+      notch * smooth(0.86, 0.985, ahead)
+    );
+  };
+  const out = whole
+    .filter(
+      ([, y], t) =>
+        y > low &&
+        [0, 1, 2].some((k) => {
+          const [px, py, pz] = whole.pos.slice((t * 3 + k) * 3, (t * 3 + k) * 3 + 3);
+          return py < top(px, pz) || outside(px, pz) > 0;
+        }) &&
+        [0, 1, 2].some((k) => beyond(whole, t * 3 + k) < 0.012),
+    )
+    .paint({ zone });
+  // One even edge round the arm and the neck instead of the teeth of the triangles.
+  for (let c = 0; c < out.zone.length; c += 1) {
+    const [px, py, pz] = out.pos.slice(c * 3, c * 3 + 3);
+    out.pos[c * 3 + 1] = under(py, top(px, pz), 0.01);
+    const far = beyond(out, c);
+    const p = new Vector3(px, out.pos[c * 3 + 1], pz);
+    if (far > 0) {
+      p.addScaledVector(up, -far);
+      // It came from near the elbow and must not bend with it any more.
+      for (let k = c * 4; k < c * 4 + 4; k += 1)
+        if (names[out.joint[k]] === 'lowerarm_l') out.joint[k] = names.indexOf('upperarm_l');
+    }
+    // It ends inside of the sleeve that comes out of it, so a raised arm never lifts the edge.
+    const share =
+      smooth(0.4, 0.8, armOf(out, c)) * smooth(armTo - 0.03, armTo - 0.004, down([p.x, p.y, p.z]));
+    if (share > 0) {
+      const axis = o.clone().addScaledVector(up, down([p.x, p.y, p.z]));
+      p.sub(axis);
+      p.multiplyScalar(1 - (0.009 * share) / Math.max(p.length(), 0.02)).add(axis);
+    } else if (far <= 0) continue;
+    // Back up the arm is upwards, too: the height goes along, or a tongue of cloth hangs out under the sleeve.
+    for (const [i, v] of p.toArray().entries()) out.pos[c * 3 + i] = v;
+  }
+  for (let c = 0; c < out.zone.length; c += 1) {
+    const [x, y, z] = out.pos.slice(c * 3, c * 3 + 3);
+    const [dx, dz] = [x - torso.o.x, z - torso.o.z];
+    const r = Math.hypot(dx, dz);
+    const share =
+      smooth(o.x * 0.95, o.x * 0.7, Math.abs(x)) *
+      smooth(kit.y.shoulder + 0.02, kit.y.shoulder - 0.05, y);
+    const want = cut.r(Math.atan2(dx, dz) / RAD, y) + gap;
+    if (share === 0 || want <= r) continue;
+    const k = lerp(r, want, share) / r;
+    out.pos[c * 3] = torso.o.x + dx * k;
+    out.pos[c * 3 + 2] = torso.o.z + dz * k;
+  }
+  return kit.computeNormals(out.stay(), 75);
+}
 /** Pulls the front edge of a hood down over the forehead by `by` metres: no bald brow under it. */
 export function brow(kit, hood, by = 0.024) {
   const { min, max } = kit.headBox;

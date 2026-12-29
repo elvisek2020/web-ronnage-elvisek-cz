@@ -5,7 +5,7 @@
 import { z } from 'zod';
 import { AppearanceId, AssetId } from './appearance';
 import { ClassId, HexColor, I18nKey, ItemId } from './common';
-import { WEAR_SLOTS } from './wardrobe';
+import { LookId, WEAR_SLOTS } from './wardrobe';
 
 /**
  * What the client shows when the person is beaten: runs off and is gone in smoke, or falls like a creature. R2.4 `fade`: kneels down
@@ -31,6 +31,11 @@ export const MobPersonSchema = z.strictObject({
   skin_color: HexColor,
   /** Armour by slot. An empty slot shows the simple clothes, an empty head the hair. */
   worn: z.partialRecord(z.enum(WEAR_SLOTS), ItemId),
+  /**
+   * Family of content/visuals/wardrobe.yaml that stands for the simple clothes (`plain`) below the neck, in an empty slot and as an item: those are the
+   * first clothes of a player, a hero of a ballad, and somebody of the land wears what he works in. Absent = the simple clothes themselves.
+   */
+  simple: LookId.optional(),
   /** Right / left hand; both need a `gear` mount in content/visuals/characters.yaml. */
   weapon: AssetId.optional(),
   offhand: AssetId.optional(),
@@ -44,6 +49,12 @@ export const MobPersonSchema = z.strictObject({
       flee: MobCallSchema.optional(),
       /** R2.4: the last words of somebody who fades. */
       end: MobCallSchema.optional(),
+      /** When it gives the character up … (`VoiceCallRules.moments`) */
+      lost: MobCallSchema.optional(),
+      /** … when it beat it; whoever has a private fight says it as gently as that. */
+      won: MobCallSchema.optional(),
+      /** … when the character put out a fire of its event in sight. */
+      doused: MobCallSchema.optional(),
     })
     .optional(),
   /**

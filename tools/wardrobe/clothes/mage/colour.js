@@ -625,22 +625,31 @@ function beaconHem() {
     return small ?? [...base, matte];
   };
 }
-function beaconStrip() {
-  const paint = ground(hex(BLUE));
+/** The sash of a pupil: rhombs and nested angles in gold thread between two cords, x 0..4. */
+function goldSash() {
+  const paint = ground(hex('#33293c'));
+  const signs = [
+    [...D(0.36, 0.36), ...D(0.15, 0.15)],
+    [...V(0.2, 0.2, 0.12), ...V(0.2, -0.2, -0.12), ...D(0.05, 0.05)],
+  ];
   return (s, t) => {
-    const x = (s * 5) % 1;
-    const wear = fbm(s, t, 30, 3, 402);
-    if (t < 0.15 || t > 0.85) return gold(t < 0.15 ? t * 6 : (1 - t) * 6, wear);
+    const x = (s * 4) % 1;
+    const y = (t - 0.5) * 1.35;
+    const wear = fbm(s, t, 30, 3, 411);
+    const thread = 0.78 + 0.22 * Math.sin((s * 180 + t * 45) * 2 * Math.PI);
+    const cord = Math.abs(Math.abs(t - 0.5) - 0.43);
+    if (cord < 0.045)
+      return gold((0.55 + 0.35 * Math.sin((s * 56 + t * 9) * 2 * Math.PI)) * (1 - cord * 9), wear);
     const base = paint(s, t);
-    // Flames lie along the strip, tip towards s = 1 (upwards on a lapel).
-    const f = flameEdge(
-      1 - (t - 0.2) / 0.6,
-      (x - 0.08) / 0.84,
-      () => gold(1 - x, wear),
-      base,
-      false,
+    const d = Math.min(
+      near((x - 0.25) * 2, y, signs[0]),
+      near((x - 0.75) * 2, y, signs[1]),
+      Math.hypot(x * 2, y) - 0.02,
+      Math.hypot(x * 2 - 2, y) - 0.02,
+      Math.hypot(x * 2 - 1, y) - 0.02,
     );
-    return f ?? [...base, matte];
+    if (d < 0.034) return gold(0.95 * thread, wear);
+    return [...times(base, d < 0.07 ? 0.62 : 1), matte];
   };
 }
 function beaconTabard() {
@@ -798,7 +807,7 @@ export const COLOUR = {
   high_hem: crossStitch(ZIGZAG, 4),
   guild_strip: guildStrip(),
   beacon_hem: beaconHem(),
-  beacon_strip: beaconStrip(),
+  sash: goldSash(),
   beacon_tabard: beaconTabard(),
   beacon_flame: beaconFlame(),
   ashen_cloth: ashenCloth(),

@@ -1002,7 +1002,7 @@ assets:
     process:
       type: existing
       sources:
-        - items/leather_cap.png
+        - ob29/leather_cap.png
   asset.icon_item_linen_hood:
     file: game/icons/item/linen_hood.webp
     kind: texture
@@ -1092,7 +1092,7 @@ assets:
     process:
       type: existing
       sources:
-        - items/quilted_vest.png
+        - ob29/quilted_vest.png
   asset.icon_item_ridge_armor:
     file: game/icons/item/ridge_armor.webp
     kind: texture
@@ -1592,7 +1592,7 @@ assets:
     process:
       type: existing
       sources:
-        - items/wool_trousers.png
+        - ob29/wool_trousers.png
   asset.icon_item_work_gloves:
     file: game/icons/item/work_gloves.webp
     kind: texture
@@ -1602,7 +1602,7 @@ assets:
     process:
       type: existing
       sources:
-        - items/work_gloves.png
+        - ob29/work_gloves.png
   asset.icon_item_worn_boots:
     file: game/icons/item/worn_boots.webp
     kind: texture
@@ -1612,7 +1612,7 @@ assets:
     process:
       type: existing
       sources:
-        - items/worn_boots.png
+        - ob29/worn_boots.png
   asset.icon_skill_all_in:
     file: game/icons/skill/all_in.webp
     kind: texture

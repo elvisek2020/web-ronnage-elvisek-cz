@@ -4,13 +4,17 @@
  * `quest_seen.<object>.at_<number of the point>` where every place has its own; an object without them is as silent as ever.
  */
 import { defineClientFeature } from '../../host/context';
+import { Signal } from '../../host/signal';
 import { QUESTS_IN_TALK } from '../npc/public';
 import { seenKeys, usedSince, usesNow, type UseNow } from './model';
+import { SEEN } from './public';
 
 export const seenFeature = defineClientFeature({
   id: 'seen',
   after: ['quests'],
-  create({ find, journal, notice, t }) {
+  create({ find, journal, notice, provide, t }) {
+    const used = new Signal<[objectId: string]>();
+    provide(SEEN, { used: used.on });
     let known: readonly UseNow[] | null = null;
     let stop: (() => void) | null = null;
     const look = () => {
@@ -21,6 +25,7 @@ export const seenFeature = defineClientFeature({
       const news = known ? usedSince(known, now) : [];
       known = now;
       for (const one of news) {
+        used.emit(one.object);
         const i18nKey = seenKeys(one).find((key) => t(key) !== key);
         if (i18nKey === undefined) continue;
         notice(i18nKey);

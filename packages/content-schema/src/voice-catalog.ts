@@ -6,9 +6,17 @@ import type { VoiceCallRules, VoicePassingRules, VoiceRules, VoicesContent } fro
 
 /**
  * Greetings that may be spoken, the last part of `npc_text.<name>.<greeting>`; `road` = somebody who walks, met between two stops.
- * R2.2: `quest` = while a quest of chapter 7 runs, `ember` = after that chapter.
+ * R2.2: `quest` = while a quest of chapter 7 runs, `ember` = after that chapter. `home` = where the own story brought somebody.
  */
-export const VOICE_GREETINGS = ['first', 'again', 'after', 'road', 'quest', 'ember'] as const;
+export const VOICE_GREETINGS = [
+  'first',
+  'again',
+  'after',
+  'road',
+  'quest',
+  'ember',
+  'home',
+] as const;
 export type VoiceGreeting = (typeof VOICE_GREETINGS)[number];
 /**
  * What a person says when somebody walks past, no part of a dialogue: the last part of `npc_text.<name>.<pass1…pass3>`. One is recorded for
@@ -16,8 +24,27 @@ export type VoiceGreeting = (typeof VOICE_GREETINGS)[number];
  */
 export const VOICE_PASSING = ['pass1', 'pass2', 'pass3'] as const;
 export type VoicePassing = (typeof VOICE_PASSING)[number];
+/**
+ * The same, but only while something holds, in the place of what that person says otherwise (`npc_text.<name>.evening`). When it holds is decided by the
+ * client (`voice/occasions.ts`) from the rules `passing.evening` and `passing.when`; the first ones matter more.
+ */
+export const VOICE_OCCASIONS = ['event_won', 'event_lost', 'rain', 'fog', 'evening'] as const;
+export type VoiceOccasion = (typeof VOICE_OCCASIONS)[number];
 /** R2.2: shouts of creatures that are people, the last part of `mob_call.<voice>.<call>` (`MobPerson.calls`). R2.4: `end` = the last words of who fades. */
-export const VOICE_CALLS = ['call1', 'call2', 'call3', 'call4', 'flee', 'end'] as const;
+export const VOICE_CALLS = [
+  'call1',
+  'call2',
+  'call3',
+  'call4',
+  'flee',
+  'end',
+  // It lost sight of the character, it beat it, the character put out its fire (`VOICE_MOMENTS`).
+  'lost',
+  'won',
+  'doused',
+  // The second word of the stone Zpátky, the answer to whoever taught it.
+  'come',
+] as const;
 export type VoiceCall = (typeof VOICE_CALLS)[number];
 
 /** `npc_text.<name>.<greeting>` taken apart, null for every other key. */
@@ -27,10 +54,12 @@ export function voiceLineOf(textKey: string): { name: string; greeting: VoiceGre
   return name && greeting ? { name, greeting } : null;
 }
 
-/** `npc_text.<name>.<pass1…pass3>` taken apart, null for every other key. */
-export function voicePassingOf(textKey: string): { name: string; passing: VoicePassing } | null {
-  const [, name, last] = /^npc_text\.([a-z0-9_]+)\.([a-z0-9]+)$/.exec(textKey) ?? [];
-  const passing = VOICE_PASSING.find((known) => known === last);
+/** `npc_text.<name>.<pass1…pass3, or an occasion>` taken apart, null for every other key. */
+export function voicePassingOf(
+  textKey: string,
+): { name: string; passing: VoicePassing | VoiceOccasion } | null {
+  const [, name, last] = /^npc_text\.([a-z0-9_]+)\.([a-z0-9_]+)$/.exec(textKey) ?? [];
+  const passing = [...VOICE_PASSING, ...VOICE_OCCASIONS].find((known) => known === last);
   return name && passing ? { name, passing } : null;
 }
 

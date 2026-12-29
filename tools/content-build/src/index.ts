@@ -503,6 +503,8 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
         dialogues: loaded.dialogues,
         mobs: loaded.mobs,
         npcs: loaded.npcs,
+        events: events?.value,
+        quests: quests.content && new Set(quests.content.quests.map(({ id }) => id)),
         assets,
         catalogs: [...catalogs.values()],
       }),

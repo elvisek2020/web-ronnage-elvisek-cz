@@ -76,6 +76,7 @@ interface Generator {
 const MAX_BYTES: Readonly<Record<string, number>> = {
   warden: 350_000,
   mage: 350_000,
+  folk: 350_000,
   hair: 130_000,
   // T2: the one of the sea watch has planks, a rope and a porthole of its own.
   shields: 42_000,
@@ -122,7 +123,8 @@ export function wardrobeRecipe(output: WardrobeOutput): AssetRecipe {
     file: `game/wear/${output.file}`,
     kind: output.kind,
     pack: wardrobePack(output.file),
-    group: 'wear',
+    // Clothes no player has go with the other things of the land, as the old outfits do.
+    group: folder === 'folk' ? 'region' : 'wear',
     max_bytes: maxBytes,
     ...(notes ? { notes } : {}),
     process: { type: 'existing', sources: output.reads.map(sourceOf) },
@@ -249,7 +251,7 @@ export async function writeWardrobe(
       : new Uint8Array(await readFile(join(paths.publicDir, recipe.file)));
     recipes[output.id] = recipe;
     files[output.id] = existingEntry(recipe, bytes);
-    totalBytes += bytes.byteLength;
+    if (recipe.group === 'wear') totalBytes += bytes.byteLength;
   }
 
   const manifestPacks = { ...previous.packs };

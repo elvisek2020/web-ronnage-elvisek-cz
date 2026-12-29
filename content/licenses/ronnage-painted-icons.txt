@@ -7,14 +7,15 @@ Made: 2026-12-22, the two icons of the folder add-i by 2026-12-24, the six of th
   The eighteen of the folder el29 (2026-12-29: driftwood, sea_pearl, glowing_grain, four sea_watch_*, eleven shoal_*) were not made with OpenArt:
   they were generated from written descriptions, without a reference picture, with the model GPT Image 2.5 Sunburst of OpenAI offered by
   ElevenLabs (https://elevenlabs.io/) on the project owner's account with the paid plan Creator, then trimmed, centred and scaled to
-  512 x 512 px PNG
+  512 x 512 px PNG. The five of the folder ob29 (2026-12-29: leather_cap, quilted_vest, wool_trousers, work_gloves, worn_boots, the starting
+  clothes in their new look) were made the same way; the trousers were made a little lighter and the leather turned a little browner afterwards
 License: LicenseRef-RonnAge-NC (own work for non-commercial use only, all rights reserved)
 Statement: These images were made for RonnAge and ship only as part of the game. They are not released
   under a public licence; only the project owner can decide otherwise.
-Limit: the OpenArt plan all but the folders fb26 and el29 were made on (Starter) allows its output for non-commercial purposes only
+Limit: the OpenArt plan all but the folders fb26, el29 and ob29 were made on (Starter) allows its output for non-commercial purposes only
   (https://openart.ai/terms, section 4.1, read on 2026-12-23 and 2026-12-24). That fits a free game. Before
   the game earns money these images need another plan or new pictures.
-  The folder el29 is not made on that plan. It stays under the same licence id because the pack has only one; the terms of ElevenLabs
+  The folders el29 and ob29 are not made on that plan. They stay under the same licence id because the pack has only one; the terms of ElevenLabs
   for pictures have not been read for this file yet, that has to happen before the game earns money.
 Source files: not in the repository; folder/name and sha256 of every PNG are listed below. The list is
   written by `pnpm assets:icons`, the text above by hand.
@@ -84,12 +85,10 @@ sha256: 22c9e817764de3631f469aa04a94810b6f0ac7596f3e413b9f325f7678209a50  items/
 sha256: d4c856541bb7e7be7f1e38fc947787d6f766b233ce6a7a25fefd148a4dd7f67b  items/hide_leggings.png
 sha256: d210c58b0aa5cc92486963007184afacbebca196da3576e45ec5c72786d1e562  items/hornet_sting.png
 sha256: 7f90e1654053e726adb708b3ab63bdd77e303355d766bbbb05488ef215d3e5ef  items/iron_studded_club.png
-sha256: 7c67f3378d507c5e1c01795e2dbccebdc090669e0a800ad4c578ae6790e66837  items/leather_cap.png
 sha256: c1fcd0ff11ec782bbe432f93675352eb213446169dc305a43c7754ef53af1832  items/linen_hood.png
 sha256: 76a171cc252e826648801e5b2ff9db9a29a845db49cb395b1499c48b96999d04  items/longear_fur.png
 sha256: a184d25585aa74db71f68476e6347a6c974343ac0949d6d26759060e780c791d  items/mana_tonic.png
 sha256: a00192966ddaa620928cdb5945a053203ed8bf74fc7776fb3eea60547dc68f7b  items/oak_cudgel.png
-sha256: 4ce264f68ce19b67c3dc8ad74501c2584107a2b634bc2cf8702080c19a83a631  items/quilted_vest.png
 sha256: 00c86a5695ee6bef2f22a6e775584f3cf8bebd48b3337e4568fb46dd20d5a30a  items/ridge_armor.png
 sha256: c9329a13dc10d60d33f67023da2952ad1f6162375884f66b986e442b47ae05c7  items/ridge_helm.png
 sha256: bed10123046c0ccc0453250a6b724f9584039d647d29e2b668ce792ef4e96675  items/ridge_leggings.png
@@ -112,9 +111,6 @@ sha256: c125829fc561faf0067a19f72d829db42f01e6d66ac0aa9ce84f4d8e6967a40f  items/
 sha256: 6331caa85128c4dd2b6d2d8223e02efc43891bd958129fd3e9e6fd91f5984f5d  items/wolfhide_hood.png
 sha256: 8ed466dde9b7aac16854606baec494377f2d6820c4e8ccecf35c6055858ffafa  items/wolfrunner_boots.png
 sha256: 60c80de62ec6ce7edf090c7ac5b3987561fd3b3517e6d2f89bf4fbf70661414c  items/wooden_buckler.png
-sha256: ec7b6855368721dec19dcd87a4953182b9b588546c737c24b34ffe3d71113b5f  items/wool_trousers.png
-sha256: 5d05111a23f5574ee275344c995ef711592bfc70507f1377ca1a50b1facc62a0  items/work_gloves.png
-sha256: 1bf6d1522c3b12442cc453d6454ab4fcc74ca03b67dee9a82c6cf5335e26d8a5  items/worn_boots.png
 sha256: a18effca86ca19f4e65e4699e0729c2e632f78e85575dac0f021ef7cec51930d  items2/_bell.png
 sha256: e6dabc9b9d4ccdc8332a7d66796784112c87bf3b40c81b97c77880be70303495  items2/_herbs.png
 sha256: 2b5a89e835623306a7366a100c0f7fc17f78f39a0b7b5aefc67b1385c8131e59  items2/_journal.png
@@ -187,6 +183,11 @@ sha256: 4e08d573d8359502061b012fe46240c0cb1adb0ce765fdfc9f0e694fefb4c1a5  items2
 sha256: ce870e1592662612323abde44d6b6fe63c517accdd65a17f463fed7bfc7299c4  items2/smoked_fish.png
 sha256: ffc25e3e06866db989d2a6271e1823e4e952d7f402026341791e8150bd638c91  items2/vale_hide.png
 sha256: 40131a1843bf4492bef98eea39528011780ebc667d92714fae4773f44440a479  items2/willow_charm.png
+sha256: 5a5e78e7b5625403ec00e7e307d3ec68356c2e3810befa1e09e8b09af5e8337b  ob29/leather_cap.png
+sha256: 79c4aba258f9fd858d71728ca19f198b4b6a4046144d061eccac342cb1d2ab3d  ob29/quilted_vest.png
+sha256: e317ad08c707328ec1fda40e7c62fc761e4d0e5919ce0e69b2d8f818f80557fb  ob29/wool_trousers.png
+sha256: 01201a36966e23541feb0010d3e859174e41ac3d0e2cbb400cbe2c803c1136f3  ob29/work_gloves.png
+sha256: e6ee4bc761edc14d1560490dcf4898635155957ad8e3ee180764af66bc88f67a  ob29/worn_boots.png
 sha256: 39d5ddc482681001c9a0eddf9c18eb5848f57eb948bca6f8176aad440ca3dc31  r2/firm_stance.png
 sha256: 6e40384c060d36f3cf2bf36472d5f1031f37bdbc4f9a40fe75f9259d1a15e612  r2/hush_rune.png
 sha256: 93bbc4a7eaaaf921a579f1ac1c34cc5d1ecb47b51aa81a9bf5125fdd957f1735  r2/rune_shield.png

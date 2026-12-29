@@ -8,6 +8,13 @@ ui.news:
   close: Zavřít
   version: verze {version}
 news:
+  v20261229_2300:
+    title: Oblečení hrdiny z balady a věty pro pravou chvíli
+    l1: Obě povolání mají nové první oblečení. Strážci patří přiléhavý kabát se zlatým lemem a pláštík, mágovi dlouhá tunika s vyšívaným pasem.
+    l2: Kdo první oblečení už nosí, uvidí ho v nové podobě hned a ve své barvě. Nic se přitom nemění na jeho obraně ani ceně.
+    l3: Prošívaná vesta se teď jmenuje Lemovaný kabát a Prošlapané boty jsou Rozchozené boty. Pět prvních kusů má i nové obrázky v batohu.
+    l4: Lidé mluví i podle toho, co se právě děje. O dešti, o mlze, večer a po bitvě, ať dopadla jakkoli.
+    l5: Popeláři se ozvou, když se jim ztratíš, když tě porazí nebo když jim uhasíš oheň.
   v20261229_1900:
     title: Štíhlejší postavy, Toník léčí a hrad po opravě
     l1: Muži i ženy mají novou stavbu těla. Užší pas, delší nohy, štíhlejší paže i boty, ve všem oblečení a stejně tak obyvatelé kolem tebe.

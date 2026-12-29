@@ -373,7 +373,7 @@ reason?}`, `combat_rejected {action, reason, i18nKey}` (`invalid`, `not_found`, 
   s hráčem aspoň o `chase.evade_level_gap` (3) úrovně slabším, když na něj `evade_after_s` (4 s)
   nedosáhl (střelba z nedostupného místa, vodění pomalého moba; `shouldEvade`). Dohratelnost bojů hlídá `hunt.test.ts`
   v `tools/sim-runner` nad skutečným obsahem.
-- **Lidští nepřátelé** (R2.2, `docs/milestones/R2.md` §11–§14, `docs/modules/client-render-world.md`): `appearance.model: person` potřebuje `appearance.person`, klient je pozná podle
+- **Lidští nepřátelé** (R2.2, `docs/milestones/R2.md` §11–§14, `docs/modules/client-render-world.md`): `appearance.model: person` potřebuje `appearance.person` (bez vlastní zbroje i `person.simple`, jinak by nosil první oblečení hráčů; hlídá test), klient je pozná podle
   `templateId` v `RenderCatalog.people`. Stojí ve dvojicích ve třech táborech (`ASH_CAMPS`, dva řádky `zone.spawns` se stejným středem, poloměr 1 m, `respawn_s` 60). Kdo patří
   k tlupě, říká jen `isSameBand` (`ai.pack_call.band`), `ai.wander_m` = jak daleko se od domova toulají, `ai.skill_gap_s` = pauza mezi dvěma dovednostmi. **Poražení utíkají** (`defeat: flee`,
   jen obraz klienta, server říká `dead` jako vždy) a žádný text neříká, že někdo umřel. Boti na ně neútočí. Dohratelnost hlídá `camps.test.ts`.
@@ -1249,13 +1249,14 @@ M4.3.1, M6.2 (§18 kola vzhledu, §18.7 opravy).
   varování `content:check`. Portréty lidí `asset.portrait_<jméno>` přidá `--kind portrait` (bez nich znak role).
   Vlastní dílo projektu má v receptu balíčku `own: true` a licenci `LicenseRef-RonnAge`, z OpenArtu `LicenseRef-RonnAge-NC` (jen nekomerční užití, ADR 0086; hlasy přímo z ElevenLabs mají balíček `ronnage_voices_own` bez omezení), **nikdy CC0**:
   veřejně ho uvolnit smí jen majitel projektu.
-- **Hlasy** (ADR 0086, `docs/assets.md` „Hlasy obyvatel“): klip `asset.voice_<jméno>_<first|again|after|road|quest|ember>` (`VOICE_GREETINGS`) nebo `_pass1` (`VOICE_PASSING`), slova v `recipes/voices.yaml` jsou jeden kus textu
+- **Hlasy** (ADR 0086, `docs/assets.md` „Hlasy obyvatel“): klip `asset.voice_<jméno>_<first|again|after|road|quest|ember|home>` (`VOICE_GREETINGS`) nebo `_pass1` (`VOICE_PASSING`, `VOICE_OCCASIONS`), slova v `recipes/voices.yaml` jsou jeden kus textu
   `npc_text.<jméno>.<pozdrav>`. Kdo ten kus textu změní, musí hlas nahrát znovu nebo odebrat (hlídá test). Střihy schválil majitel, neposouvat.
   Moc vysoká špička = tišší klip, nejvýš o 1 dB, nikdy limiter. Nový člověk potřebuje portrét i nahrávku (hlídají testy).
-  Zvuk schválených klipů hlídá otisk `HEARD` (`voices.test.ts`), nikdy ho nepřepisuj. Klipy z 29. 12. 2026 mají vlastní otisk `OWN_RECORDINGS`.
+  Zvuk schválených klipů hlídá otisk `HEARD` (`voices.test.ts`), nikdy ho nepřepisuj. Klipy z 29. 12. 2026 mají vlastní otisky `OWN_RECORDINGS` a `OWN_MOMENTS`.
   Přehrává je jen klient (`docs/modules/client-voice.md`, `audio/speech.ts`): jeden hlas naráz, jen pozdrav a pokřik Popelářů (i slova strážce, `mob_call.<hlas>.<pokřik>`, `voices.calls`, před člověkem v rozhovoru ustoupí), bez klipu ticho, se ztlumenými „Hlasy“ se nic nestahuje.
-  **Hlášky lidí, když jdeš kolem** (`features/passing`, čísla `voices.passing`): zřídka, jen z chůze, nikdy v boji, rozhovoru, poplachu, v kouři prohraného řetězu, s oknem ani přes jiný hlas (`audio.speaking`); slova stojí vždy i v bublině,
-  která je částí jmenovky. Že náměstí nezačne křičet, hlídá `passing-walks.test.ts`; vypínač `interface.passingWords` je v záložce Zvuk.
+  Věty Popelářů, když postavu ztratí, porazí nebo jim uhasí oheň (`voices.calls.moments`), pozná klient sám: jedna za dvě minuty, jen nejbližší. Tvor souboje, který není člověk (kámen Zpátky), má slova ve `calls.phases`, `cast`, `end` a `used`; Soumar čeká v `AWAITED_VOICES`.
+  **Hlášky lidí, když jdeš kolem** (`features/passing`, čísla `voices.passing`): zřídka, jen z chůze, nikdy v boji, rozhovoru, poplachu, v kouři prohraného řetězu (jen `event_lost` smí), s oknem ani přes jiný hlas (`audio.speaking`); slova stojí vždy i v bublině,
+  která je částí jmenovky. Věta pro chvíli (`VOICE_OCCASIONS`: po události, déšť, mlha, večer; `voice/occasions.ts`) obyčejnou jen nahradí, nikdy nepřidá (po události si smí vzít její příští tah předem). Že náměstí nezačne křičet, hlídá `passing-walks.test.ts`; vypínač `interface.passingWords` je v záložce Zvuk.
 - **Zvuky tvorů** (`docs/modules/client-creatures.md`, `docs/assets.md` „Zvuky tvorů“): druh = `appearance.model`, předpis `recipes/creatures.yaml`, pravidla a soubory `creatures` v `content/audio.yaml`
   (nepovinná část). Hrají jen v klientovi pod obyčejnou ránou, nikdy hlasitější; do 32 m, kam server říká o všech. Nový tvar tvora potřebuje hlas nebo jméno v `silent` (`content:check`),
   lidé mají pokřiky; sny a kámen mlčí schválně. Klipy schválil majitel, otisk `APPROVED` (`creatures.test.ts`) nepřepisuj.
@@ -1268,7 +1269,7 @@ M4.3.1, M6.2 (§18 kola vzhledu, §18.7 opravy).
   Skrytá přilba = `interface.hideHead` (oko v okně Postava, Nastavení → Rozhraní) → C→S `set_look {hideHead}` (2/s); server ji neukládá, obrana se nemění.
 - **Stavba postavy** (`docs/modules/client-figure.md`, čísla `content/visuals/figure.yaml`): štíhlé, sportovní tělo dělá klient jednou mapou při načtení souboru, soubory se nemění. Platí pro těla, klouby, všechny rodiny i obyvatele; hlavy, rukou
   a chodidel se nedotkne. Kdo změní `heights`, změní krok (`run_clip_speed_mps`, `CYCLE_M`) a `drop_m` póz vsedě. Hrdinové rodinného filmu: žádné přehnané tvary ani víc kůže.
-- Rozpočet: vše ≤ 128 MB (dnes 44,1), hlasy ≤ 10 MB (dnes 8,35), první vstup (skupiny `lobby` + `world` a startovní výbava nejdražší třídy) ≤ 5 MB; moby líně (`lazy`), skupiny
+- Rozpočet: vše ≤ 128 MB (dnes 45,2), hlasy ≤ 10 MB (dnes 9,35), první vstup (skupiny `lobby` + `world` a startovní výbava nejdražší třídy) ≤ 5 MB; moby líně (`lazy`), skupiny
   `detail` a `region` mimo první vstup. Položka manifestu `planned: true` je zástupce bez souboru, hotový
   milník žádnou nemá. Scratch pro archivy `RONNAGE_ASSET_SCRATCH` (mimo repo).
 - První kvalita bez uložené volby je na tabletu a telefonu `medium`, na počítači `high` (`firstQuality`, `settings/quality.ts`).

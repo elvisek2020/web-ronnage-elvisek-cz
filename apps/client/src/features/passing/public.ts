@@ -8,17 +8,11 @@ import { serviceToken } from '@ronnage/shared';
 import { ENCOUNTERS } from '../encounters/public';
 import { EVENTS } from '../events/public';
 
-/**
- * Something that matters more goes on: a fight, an alarm, a talk, a window the player reads, a place full of smoke. A feature that asks for it stands behind
- * `events` and `encounters`.
- */
-export function createHush(ctx: WorldContext): () => boolean {
-  const { audio, me } = ctx;
-  const events = ctx.use(EVENTS);
+/** Smoke lies over this place because its fight was lost: „Dneska nikdo nehořel“ would mock whoever was there. */
+export function createSmoke({ me, use }: WorldContext): () => boolean {
+  const events = use(EVENTS);
   const guide = bakedEventGuide();
-
-  /** Smoke lies over this place because its fight was lost: „Dneska nikdo nehořel“ would mock whoever was there. */
-  const inSmoke = () => {
+  return () => {
     const at = me.pose();
     return events.aftermaths.some(({ chainId, id }) => {
       const after = at && aftermathGuideOf(guide, chainId, id);
@@ -26,6 +20,12 @@ export function createHush(ctx: WorldContext): () => boolean {
       return after.places.some(({ x, z, radius }) => Math.hypot(x - at!.x, z - at!.z) <= radius);
     });
   };
+}
+
+/** Something that matters more goes on: a fight, an alarm, a talk, a window the player reads. */
+export function createAlarm(ctx: WorldContext): () => boolean {
+  const { audio, me } = ctx;
+  const events = ctx.use(EVENTS);
   return () =>
     !ctx.ready() ||
     me.dead ||
@@ -34,8 +34,13 @@ export function createHush(ctx: WorldContext): () => boolean {
     ctx.windows.largeOpen ||
     events.invasion !== null ||
     events.chain !== null ||
-    inSmoke() ||
     ctx.find(ENCOUNTERS)?.own() != null;
+}
+
+/** `createAlarm`, or a place full of smoke. A feature that asks for one of them stands behind `events` and `encounters`. */
+export function createHush(ctx: WorldContext): () => boolean {
+  const [alarm, smoke] = [createAlarm(ctx), createSmoke(ctx)];
+  return () => alarm() || smoke();
 }
 
 /** Words that stand over somebody's head, also when nothing is heard of them. */

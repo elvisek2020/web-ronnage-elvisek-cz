@@ -7,6 +7,14 @@ appearance:
   model: stone
   color: '#7f8d90'
   scale: 1
+  # It knows one word. In the last phase, where the sea floods everything, it says it only then, louder: the word is the warning.
+  calls: {
+      fight: [{ text_key: mob_call.word_stone.call1 }, { text_key: mob_call.word_stone.call2 }],
+      phases: [{ text_key: mob_call.word_stone.call1 }, { text_key: mob_call.word_stone.call1 }],
+      cast: { skill.word_flood: { text_key: mob_call.word_stone.call2 } },
+      # quest.second_word: it says again what it has just been taught.
+      used: { stone_word: { text_key: mob_call.word_stone.come } },
+    }
 stats:
   {
     hp: 7000,

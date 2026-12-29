@@ -1,24 +1,34 @@
 # R2.2 (docs/milestones/R2.md §13): the Popeláři, chapter 7 and its people. The loader merges this file with cs.yaml. Informal,
 # gender-neutral. Nobody dies in any of these texts: whoever is beaten throws the scarf away and runs into the smoke.
 
-# Shouts (`appearance.person.calls`): exactly the words that were recorded (assets/vendor/voices/2026-12-25b), do not change them.
+# Shouts (`appearance.person.calls`): exactly the words that were recorded (assets/vendor/voices/2026-12-25b, 2026-12-29), do not change them.
+# lost = it gave the player up, won = it beat the player, doused = the player put out its fire (event.foreign_fire).
 mob_call:
   ash_raider_f:
     call1: Do ohně s tím!
     call2: Co shoří, to nebolí!
     call3: Nos dřevo, ne zbraň!
     flee: Pryč, do kouře!
+    lost: Kde to je? Kam to uteklo?
+    won: Vidíš? Už to nebolí.
+    doused: Nehas to! Já to nesla celou cestu!
   ash_raider_m:
     call1: Nech to hořet!
     call2: Tohle není tvoje světlo!
     call3: Je ti zima? Tak pojď blíž!
     flee: Do kouře! Rychle!
+    lost: Ztratilo se to v kouři! A není to náš kouř!
+    won: Nech to ležet. Popel je měkký.
+    doused: Dej ten oheň zpátky!
   ash_master:
     call1: Přiložte!
     call2: Co shoří, to nebolí!
     call3: Dejte to ohni!
     call4: Všechno jednou hoří! I ty!
     flee: Popel si vás pamatuje!
+    lost: Nechte to jít. Vrátí se to samo.
+    won: Teď už nemusíš nic nést.
+    doused: Oheň neste, nohy nechte! Tedy, naopak!
 
 # The six Popeláři, their skills and their scarf.
 mob.ash_stoker.name: Přikládač

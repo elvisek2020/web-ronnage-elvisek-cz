@@ -362,7 +362,7 @@ packs:
     evidence: licenses/ronnage-creatures.txt
     own: true
   ronnage_painted_icons:
-    title: Malované ikony předmětů a dovedností (18 ikon předmětů z 29. 12. 2026 je z nástroje ElevenLabs, https://elevenlabs.io/)
+    title: Malované ikony předmětů a dovedností (23 ikon předmětů z 29. 12. 2026 je z nástroje ElevenLabs, https://elevenlabs.io/)
     author: RonnAge
     url: https://openart.ai/
     license: LicenseRef-RonnAge-NC
@@ -499,8 +499,6 @@ packs:
         sha256: d210c58b0aa5cc92486963007184afacbebca196da3576e45ec5c72786d1e562
       - file: items/iron_studded_club.png
         sha256: 7f90e1654053e726adb708b3ab63bdd77e303355d766bbbb05488ef215d3e5ef
-      - file: items/leather_cap.png
-        sha256: 7c67f3378d507c5e1c01795e2dbccebdc090669e0a800ad4c578ae6790e66837
       - file: items/linen_hood.png
         sha256: c1fcd0ff11ec782bbe432f93675352eb213446169dc305a43c7754ef53af1832
       - file: items/longear_fur.png
@@ -509,8 +507,6 @@ packs:
         sha256: a184d25585aa74db71f68476e6347a6c974343ac0949d6d26759060e780c791d
       - file: items/oak_cudgel.png
         sha256: a00192966ddaa620928cdb5945a053203ed8bf74fc7776fb3eea60547dc68f7b
-      - file: items/quilted_vest.png
-        sha256: 4ce264f68ce19b67c3dc8ad74501c2584107a2b634bc2cf8702080c19a83a631
       - file: items/ridge_armor.png
         sha256: 00c86a5695ee6bef2f22a6e775584f3cf8bebd48b3337e4568fb46dd20d5a30a
       - file: items/ridge_helm.png
@@ -555,12 +551,6 @@ packs:
         sha256: 8ed466dde9b7aac16854606baec494377f2d6820c4e8ccecf35c6055858ffafa
       - file: items/wooden_buckler.png
         sha256: 60c80de62ec6ce7edf090c7ac5b3987561fd3b3517e6d2f89bf4fbf70661414c
-      - file: items/wool_trousers.png
-        sha256: ec7b6855368721dec19dcd87a4953182b9b588546c737c24b34ffe3d71113b5f
-      - file: items/work_gloves.png
-        sha256: 5d05111a23f5574ee275344c995ef711592bfc70507f1377ca1a50b1facc62a0
-      - file: items/worn_boots.png
-        sha256: 1bf6d1522c3b12442cc453d6454ab4fcc74ca03b67dee9a82c6cf5335e26d8a5
       - file: items2/_bell.png
         sha256: a18effca86ca19f4e65e4699e0729c2e632f78e85575dac0f021ef7cec51930d
       - file: items2/_herbs.png
@@ -705,6 +695,16 @@ packs:
         sha256: ffc25e3e06866db989d2a6271e1823e4e952d7f402026341791e8150bd638c91
       - file: items2/willow_charm.png
         sha256: 40131a1843bf4492bef98eea39528011780ebc667d92714fae4773f44440a479
+      - file: ob29/leather_cap.png
+        sha256: 5a5e78e7b5625403ec00e7e307d3ec68356c2e3810befa1e09e8b09af5e8337b
+      - file: ob29/quilted_vest.png
+        sha256: 79c4aba258f9fd858d71728ca19f198b4b6a4046144d061eccac342cb1d2ab3d
+      - file: ob29/wool_trousers.png
+        sha256: e317ad08c707328ec1fda40e7c62fc761e4d0e5919ce0e69b2d8f818f80557fb
+      - file: ob29/work_gloves.png
+        sha256: 01201a36966e23541feb0010d3e859174e41ac3d0e2cbb400cbe2c803c1136f3
+      - file: ob29/worn_boots.png
+        sha256: e6ee4bc761edc14d1560490dcf4898635155957ad8e3ee180764af66bc88f67a
       - file: r2/firm_stance.png
         sha256: 39d5ddc482681001c9a0eddf9c18eb5848f57eb948bca6f8176aad440ca3dc31
       - file: r2/hush_rune.png
@@ -1043,6 +1043,8 @@ packs:
         sha256: 6986e5652e91771f56ea5aa2e60865b1fced98b6c759d28991d8a55bdc950513
       - file: 2026-12-29/M11a.mp3
         sha256: 18d9879e316075c894ad49a40dabc2f63e6183bf12cb0544ef08bdf5140c80e0
+      - file: 2026-12-29/M12a.mp3
+        sha256: 59be239582c290c61d1bd158da556f780265626cd7f8212a28c755bdd70d3756
       - file: 2026-12-29/M13a.mp3
         sha256: 53b9f7c318c22352b93f3a2f1dc3814a1997650eadaeda878abc1b5e9bbe0650
       - file: 2026-12-29/M1a.mp3
@@ -1051,6 +1053,8 @@ packs:
         sha256: 5e7f2047ae7bd8941dd552615c54af684a7b843f6de01b3b8ed00d40e78cb0a7
       - file: 2026-12-29/M3a.mp3
         sha256: 8a82365daf457243546eb407112619e42104e9591257be4ffe2f9c096f5815ce
+      - file: 2026-12-29/M4a.mp3
+        sha256: cdfd53d5e5151c3cc584913bda0f4d6f4dfca9352b4cf03724e7671067cb7b46
       - file: 2026-12-29/M4b.mp3
         sha256: a44eb71ca4f12b1196c2868ca3ec327ccb71ab978241f6770d55e55d19183580
       - file: 2026-12-29/M5b.mp3
@@ -1229,7 +1233,7 @@ files:
     sources:
       - Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
       - Universal Base Characters[Standard]/Base Characters/Textures/T_Superhero_Male_Ligh.png
-    sha256: 563e302c76a2497da3befa2ce1a28d9782f9e6937dc89bf36229c06139edacf3
+    sha256: 6d8ed2cf2f3ed6b9488e7846c3bc784bd8a30962511d59bfd66bb7a066b577f8
     bytes: 145764
     max_bytes: 450000
     group: lobby
@@ -1241,7 +1245,7 @@ files:
     sources:
       - Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
       - Universal Base Characters[Standard]/Base Characters/Textures/T_Superhero_Female_Light_BaseColor.png
-    sha256: 75beff364a8105d7ad77e7c554d54285694a3b7f00f49510ecc7968f6e604867
+    sha256: 06a062eb772181ccb7dda4431f920ccb7a6d51aa42121f9100f0e7542c110d18
     bytes: 145780
     max_bytes: 450000
     group: lobby
@@ -1331,7 +1335,7 @@ files:
     pack: quaternius_base_characters
     sources:
       - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Beard.gltf
-    sha256: e1825e7fb5d855314a48f7ddd9850f5534aa0a10e8cfca4094ed029f17d6655b
+    sha256: e338ddd7880913925eea5620a6dedf9ac145f1d9563bd809aeed4fe591ea2e2b
     bytes: 44000
     max_bytes: 200000
     group: lobby
@@ -4686,9 +4690,9 @@ files:
     kind: texture
     pack: ronnage_painted_icons
     sources:
-      - items/leather_cap.png
-    sha256: a4ae3ebd64f7f90dbfdf14920c3451024b828292933e4eacdc5022db23b271a1
-    bytes: 5886
+      - ob29/leather_cap.png
+    sha256: 6d4effe81c9f7bb044eeb319735f4ae4e3e1b94d46d365405eafd8f4b0979382
+    bytes: 4238
     max_bytes: 16000
     group: lazy
   asset.icon_item_linen_hood:
@@ -4776,9 +4780,9 @@ files:
     kind: texture
     pack: ronnage_painted_icons
     sources:
-      - items/quilted_vest.png
-    sha256: 45922cebea4e2e8edd7d13de0e041a3c822f6acef66c776ee2915fefee819a52
-    bytes: 6432
+      - ob29/quilted_vest.png
+    sha256: 95e7e10bb291652e483e22f7df7e6cc124c6ff95816ab9287dd4fb1c403281d9
+    bytes: 6246
     max_bytes: 16000
     group: lazy
   asset.icon_item_ridge_armor:
@@ -5276,9 +5280,9 @@ files:
     kind: texture
     pack: ronnage_painted_icons
     sources:
-      - items/wool_trousers.png
-    sha256: 94cb7f4759338d364e8a61083e5fb2377d7a897a39fd40a94fa6b043c651b142
-    bytes: 6070
+      - ob29/wool_trousers.png
+    sha256: 1c9c37ab73c8244fb0c3ea006a178651c2522b58101382c569ae47792521c624
+    bytes: 3556
     max_bytes: 16000
     group: lazy
   asset.icon_item_work_gloves:
@@ -5286,9 +5290,9 @@ files:
     kind: texture
     pack: ronnage_painted_icons
     sources:
-      - items/work_gloves.png
-    sha256: e56bab360d7e0fd9d5988239090a70d3692a14cbbb2ff2e8eb828f17fbbfb4e0
-    bytes: 7636
+      - ob29/work_gloves.png
+    sha256: f66095a477c833d49ac1b973012725d450d5e426b0bd8f1d475174e0fa57d3f5
+    bytes: 6084
     max_bytes: 16000
     group: lazy
   asset.icon_item_worn_boots:
@@ -5296,9 +5300,9 @@ files:
     kind: texture
     pack: ronnage_painted_icons
     sources:
-      - items/worn_boots.png
-    sha256: 1b4171f5a0a286a676bd753af476331a5d3cb560c79b18ee598203403f2d97bc
-    bytes: 8320
+      - ob29/worn_boots.png
+    sha256: e89d0d66f47eb8d7ff228c902ac18cb1db12ba521d2d2c60fc34b6dd1ea8648e
+    bytes: 5466
     max_bytes: 16000
     group: lazy
   asset.icon_skill_all_in:
@@ -8101,1372 +8105,6 @@ files:
     bytes: 23817
     max_bytes: 80000
     group: lazy
-  asset.wear_warden_plain:
-    file: game/wear/warden/plain.glb
-    kind: model
-    pack: ronnage_wardrobe
-    sources:
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Peasant_Feet.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Peasant_Legs.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Peasant_Feet.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Peasant_Legs.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
-    sha256: 4f2b58a0e4de3667f32b7032287093d1bb8fccce20637f5cccc243c3a45f02fa
-    bytes: 228236
-    max_bytes: 350000
-    group: wear
-    pieces:
-      head:
-        - slender
-        - sturdy
-      chest:
-        - slender
-        - sturdy
-      legs:
-        - slender
-        - sturdy
-      hands:
-        - slender
-        - sturdy
-      feet:
-        - slender
-        - sturdy
-    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
-  asset.wear_warden_hide:
-    file: game/wear/warden/hide.glb
-    kind: model
-    pack: ronnage_wardrobe
-    sources:
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Head_Hood.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Legs.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Head_Hood.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Legs.gltf
-    sha256: e1f9faecbef2da31581a56e32a4cf89c08f7d552ba9ebaf2d730f7c3dd145125
-    bytes: 272760
-    max_bytes: 350000
-    group: wear
-    pieces:
-      head:
-        - slender
-        - sturdy
-      chest:
-        - slender
-        - sturdy
-      legs:
-        - slender
-        - sturdy
-      hands:
-        - slender
-        - sturdy
-      feet:
-        - slender
-        - sturdy
-    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
-  asset.wear_warden_ringmail:
-    file: game/wear/warden/ringmail.glb
-    kind: model
-    pack: ronnage_wardrobe
-    sources:
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
-    sha256: b6dfad6ccba70768ec2f1ceb008ebba447a748635617393c5e4491958ab4da35
-    bytes: 74988
-    max_bytes: 350000
-    group: wear
-    pieces:
-      chest:
-        - slender
-        - sturdy
-    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
-  asset.wear_warden_guild:
-    file: game/wear/warden/guild.glb
-    kind: model
-    pack: ronnage_wardrobe
-    sources:
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Legs.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Legs.gltf
-    sha256: bc9e1557195424594e88060fd4dd126ceebd2dd4b4c8ef275c66c22bebe2a9c5
-    bytes: 251104
-    max_bytes: 350000
-    group: wear
-    pieces:
-      head:
-        - slender
-        - sturdy
-      chest:
-        - slender
-        - sturdy
-      legs:
-        - slender
-        - sturdy
-      hands:
-        - slender
-        - sturdy
-      feet:
-        - slender
-        - sturdy
-    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
-  asset.wear_warden_glade:
-    file: game/wear/warden/glade.glb
-    kind: model
-    pack: ronnage_wardrobe
-    sources:
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Head_Hood.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Legs.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Head_Hood.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Legs.gltf
-    sha256: 34a9b83487898e7222744a6df12cd98aea31456410a3d58ed7a05ee6c17034b8
-    bytes: 243896
-    max_bytes: 350000
-    group: wear
-    pieces:
-      head:
-        - slender
-        - sturdy
-      chest:
-        - slender
-        - sturdy
-      legs:
-        - slender
-        - sturdy
-      hands:
-        - slender
-        - sturdy
-      feet:
-        - slender
-        - sturdy
-    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
-  asset.wear_warden_lakeside:
-    file: game/wear/warden/lakeside.glb
-    kind: model
-    pack: ronnage_wardrobe
-    sources:
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Legs.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Legs.gltf
-    sha256: 84c7ef938e137299d06a14b66e1ac89c2372a52bfe6c46926ebc4b92646b05f1
-    bytes: 293240
-    max_bytes: 350000
-    group: wear
-    pieces:
-      head:
-        - slender
-        - sturdy
-      chest:
-        - slender
-        - sturdy
-      legs:
-        - slender
-        - sturdy
-      hands:
-        - slender
-        - sturdy
-      feet:
-        - slender
-        - sturdy
-    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
-  asset.wear_warden_ridge:
-    file: game/wear/warden/ridge.glb
-    kind: model
-    pack: ronnage_wardrobe
-    sources:
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
-    sha256: 90425fc97b69cff92c5406fd09491a42c89008dd5e7086380428742be95d4351
-    bytes: 226000
-    max_bytes: 350000
-    group: wear
-    pieces:
-      head:
-        - slender
-        - sturdy
-      chest:
-        - slender
-        - sturdy
-      legs:
-        - slender
-        - sturdy
-      hands:
-        - slender
-        - sturdy
-      feet:
-        - slender
-        - sturdy
-    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
-  asset.wear_warden_highland:
-    file: game/wear/warden/highland.glb
-    kind: model
-    pack: ronnage_wardrobe
-    sources:
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Legs.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Legs.gltf
-    sha256: 5998937d25787235daf9373636a034ce5044116d4e6b6b6a18d3cf36ea9d2b24
-    bytes: 265232
-    max_bytes: 350000
-    group: wear
-    pieces:
-      head:
-        - slender
-        - sturdy
-      chest:
-        - slender
-        - sturdy
-      legs:
-        - slender
-        - sturdy
-      hands:
-        - slender
-        - sturdy
-      feet:
-        - slender
-        - sturdy
-    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
-  asset.wear_warden_ashen:
-    file: game/wear/warden/ashen.glb
-    kind: model
-    pack: ronnage_wardrobe
-    sources:
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
-    sha256: ccf8284538d7ef8bac89537464b20fbe4a4ac6a7925a2c6a280319c81a528411
-    bytes: 320656
-    max_bytes: 350000
-    group: wear
-    pieces:
-      head:
-        - slender
-        - sturdy
-      chest:
-        - slender
-        - sturdy
-      legs:
-        - slender
-        - sturdy
-      hands:
-        - slender
-        - sturdy
-      feet:
-        - slender
-        - sturdy
-    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
-  asset.wear_warden_beacon:
-    file: game/wear/warden/beacon.glb
-    kind: model
-    pack: ronnage_wardrobe
-    sources:
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
-    sha256: 2436e6167582b49d1b294bb070916a9f70440254647f97c2c6af3145d73369e1
-    bytes: 271884
-    max_bytes: 350000
-    group: wear
-    pieces:
-      head:
-        - slender
-        - sturdy
-      chest:
-        - slender
-        - sturdy
-      legs:
-        - slender
-        - sturdy
-      hands:
-        - slender
-        - sturdy
-      feet:
-        - slender
-        - sturdy
-    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
-  asset.wear_warden_keeper:
-    file: game/wear/warden/keeper.glb
-    kind: model
-    pack: ronnage_wardrobe
-    sources:
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
-    sha256: 8d510f140bb8a9290fd2399850b8930c670431a45c45fbb03722a64d76ec3cc6
-    bytes: 323068
-    max_bytes: 350000
-    group: wear
-    pieces:
-      head:
-        - slender
-        - sturdy
-      chest:
-        - slender
-        - sturdy
-      legs:
-        - slender
-        - sturdy
-      hands:
-        - slender
-        - sturdy
-      feet:
-        - slender
-        - sturdy
-    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
-  asset.shield_buckler:
-    file: game/wear/shields/buckler.glb
-    kind: model
-    pack: ronnage_wardrobe
-    sources:
-      - icons-2026-12-22/raw/weapons.png
-    sha256: 4716c95dfbad2086d13778dc7b9f985100005d1600d57dfa2e4d87a4228b739b
-    bytes: 12480
-    max_bytes: 42000
-    group: wear
-  asset.shield_hide:
-    file: game/wear/shields/hide.glb
-    kind: model
-    pack: ronnage_wardrobe
-    sources:
-      - icons-2026-12-22/raw/armor1.png
-    sha256: eb505af51344932b946d75b2f5aa23cf4143cec73ac556489e9f250e9d81ba3b
-    bytes: 12432
-    max_bytes: 42000
-    group: wear
-  asset.shield_guild:
-    file: game/wear/shields/guild.glb
-    kind: model
-    pack: ronnage_wardrobe
-    sources:
-      - icons-2026-12-22/raw/guild.png
-    sha256: d94bc7ec78973f6ac166299934a0ce2c06a741d5bfaf0872984667f9f7b5cebf
-    bytes: 12416
-    max_bytes: 42000
-    group: wear
-  asset.shield_glade:
-    file: game/wear/shields/glade.glb
-    kind: model
-    pack: ronnage_wardrobe
-    sources:
-      - icons-2026-12-22/raw/armor1.png
-    sha256: 4fb161bd78bc84e48b4b20f5d26522a31e14f142f7bd77ae3d055c40929684ab
-    bytes: 12036
-    max_bytes: 42000
-    group: wear
-  asset.shield_lakeside:
-    file: game/wear/shields/lakeside.glb
-    kind: model
-    pack: ronnage_wardrobe
-    sources:
-      - icons-2026-12-22/raw/lakeside.png
-    sha256: 1826dd413f486ed167177041942afea9641e5fc8aad846c73567c167d48b4b15
-    bytes: 13592
-    max_bytes: 42000
-    group: wear
-  asset.shield_ridge:
-    file: game/wear/shields/ridge.glb
-    kind: model
-    pack: ronnage_wardrobe
-    sources:
-      - icons-2026-12-22/raw/armor1.png
-    sha256: 9359e278b20c8974497041cef0fb7b1ec079e8226f269890ac1d077a46b1b5fe
-    bytes: 11836
-    max_bytes: 42000
-    group: wear
-  asset.shield_highland:
-    file: game/wear/shields/highland.glb
-    kind: model
-    pack: ronnage_wardrobe
-    sources:
-      - icons-2026-12-22/raw/highland.png
-    sha256: 61ef84078394db7ffba172f4229342735d84874b43f9f33736d61b94eebbbcf1
-    bytes: 11800
-    max_bytes: 42000
-    group: wear
-  asset.shield_ashen:
-    file: game/wear/shields/ashen.glb
-    kind: model
-    pack: ronnage_wardrobe
-    sources:
-      - icons-2026-12-22/raw/armor1.png
-    sha256: 30f6cbebd1a8c254e329aa517032d1b2ef5086105cb2147293645e7c3d1ea676
-    bytes: 14368
-    max_bytes: 42000
-    group: wear
-  asset.shield_beacon:
-    file: game/wear/shields/beacon.glb
-    kind: model
-    pack: ronnage_wardrobe
-    sources:
-      - icons-2026-12-22/raw/beacon.png
-    sha256: a71cc019004b08f0d93ca69a1b0735174d0806a54e6047de7e68039c0bc96398
-    bytes: 11756
-    max_bytes: 42000
-    group: wear
-  asset.tex_wear_warden:
-    file: game/wear/warden.webp
-    kind: texture
-    pack: ronnage_wardrobe
-    sources:
-      - icons-2026-12-22/raw/armor1.png
-      - icons-2026-12-22/raw/armor2.png
-      - icons-2026-12-22/raw/beacon.png
-      - icons-2026-12-22/raw/guild.png
-      - icons-2026-12-22/raw/highland.png
-      - icons-2026-12-22/raw/lakeside.png
-      - icons-2026-12-22/raw/weapons.png
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/T_Peasant_BaseColor.png
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/T_Ranger_BaseColor.png
-    sha256: 6738e4feaeef47f5a6f5e809b9ab99084abd10714180a9cd452bf8ee8feefa2f
-    bytes: 529276
-    max_bytes: 600000
-    group: wear
-    notes: cloth and leather of the parts taken from quaternius_outfits_fantasy (CC0) in own colours, the rest own work
-  asset.wear_mage_plain:
-    file: game/wear/mage/plain.glb
-    kind: model
-    pack: ronnage_wardrobe
-    sources:
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
-    sha256: e63647101296e821119a12a97780fbee3ad995589a26f70f8bb09fba6ffc414e
-    bytes: 244536
-    max_bytes: 350000
-    group: wear
-    pieces:
-      head:
-        - slender
-        - sturdy
-      chest:
-        - slender
-        - sturdy
-      legs:
-        - slender
-        - sturdy
-      hands:
-        - slender
-        - sturdy
-      feet:
-        - slender
-        - sturdy
-    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
-  asset.wear_mage_hide:
-    file: game/wear/mage/hide.glb
-    kind: model
-    pack: ronnage_wardrobe
-    sources:
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
-    sha256: 70179aee67fdf1f242075801ecc63ceeef26c0c394844080426800b6f9577a93
-    bytes: 256744
-    max_bytes: 350000
-    group: wear
-    pieces:
-      head:
-        - slender
-        - sturdy
-      chest:
-        - slender
-        - sturdy
-      legs:
-        - slender
-        - sturdy
-      hands:
-        - slender
-        - sturdy
-      feet:
-        - slender
-        - sturdy
-    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
-  asset.wear_mage_rune:
-    file: game/wear/mage/rune.glb
-    kind: model
-    pack: ronnage_wardrobe
-    sources:
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
-    sha256: cdba7857d6c734b92f6639b5ae7091d685ec7a194d6fd8510db15847460bc364
-    bytes: 125108
-    max_bytes: 350000
-    group: wear
-    pieces:
-      chest:
-        - slender
-        - sturdy
-      hands:
-        - slender
-        - sturdy
-    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
-  asset.wear_mage_guild:
-    file: game/wear/mage/guild.glb
-    kind: model
-    pack: ronnage_wardrobe
-    sources:
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
-    sha256: a95d75a53b82e73536ce33e6c174c3d7dc4acefe82703314101dda89e55c02f5
-    bytes: 210152
-    max_bytes: 350000
-    group: wear
-    pieces:
-      head:
-        - slender
-        - sturdy
-      chest:
-        - slender
-        - sturdy
-      legs:
-        - slender
-        - sturdy
-      hands:
-        - slender
-        - sturdy
-      feet:
-        - slender
-        - sturdy
-    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
-  asset.wear_mage_glade:
-    file: game/wear/mage/glade.glb
-    kind: model
-    pack: ronnage_wardrobe
-    sources:
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
-    sha256: 1645390a0be828bd727cfa00347c0199db1b989a3b2c309be253d04fdc33cb60
-    bytes: 263856
-    max_bytes: 350000
-    group: wear
-    pieces:
-      head:
-        - slender
-        - sturdy
-      chest:
-        - slender
-        - sturdy
-      legs:
-        - slender
-        - sturdy
-      hands:
-        - slender
-        - sturdy
-      feet:
-        - slender
-        - sturdy
-    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
-  asset.wear_mage_lakeside:
-    file: game/wear/mage/lakeside.glb
-    kind: model
-    pack: ronnage_wardrobe
-    sources:
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
-    sha256: 39e7f0fc725bbaa1f9313fabf50b266d9dd4f25d02008a2edee6dcebb43c896f
-    bytes: 292184
-    max_bytes: 350000
-    group: wear
-    pieces:
-      head:
-        - slender
-        - sturdy
-      chest:
-        - slender
-        - sturdy
-      legs:
-        - slender
-        - sturdy
-      hands:
-        - slender
-        - sturdy
-      feet:
-        - slender
-        - sturdy
-    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
-  asset.wear_mage_ridge:
-    file: game/wear/mage/ridge.glb
-    kind: model
-    pack: ronnage_wardrobe
-    sources:
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
-    sha256: 250e8c482881c3390c22e29c2f1c2dfc0765b2f2ebf63e910ce87f8432789fcf
-    bytes: 244616
-    max_bytes: 350000
-    group: wear
-    pieces:
-      head:
-        - slender
-        - sturdy
-      chest:
-        - slender
-        - sturdy
-      legs:
-        - slender
-        - sturdy
-      hands:
-        - slender
-        - sturdy
-      feet:
-        - slender
-        - sturdy
-    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
-  asset.wear_mage_highland:
-    file: game/wear/mage/highland.glb
-    kind: model
-    pack: ronnage_wardrobe
-    sources:
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
-    sha256: 01e654ddffa8f9e18eabe4c78c48b5aaecda3781240010c5f3d5cb820fc1c6a3
-    bytes: 285300
-    max_bytes: 350000
-    group: wear
-    pieces:
-      head:
-        - slender
-        - sturdy
-      chest:
-        - slender
-        - sturdy
-      legs:
-        - slender
-        - sturdy
-      hands:
-        - slender
-        - sturdy
-      feet:
-        - slender
-        - sturdy
-    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
-  asset.wear_mage_ashen:
-    file: game/wear/mage/ashen.glb
-    kind: model
-    pack: ronnage_wardrobe
-    sources:
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
-    sha256: 48dfc59c14a9871fa96361c0839b839a9777c622517c51b74f31569122c1d563
-    bytes: 239756
-    max_bytes: 350000
-    group: wear
-    pieces:
-      head:
-        - slender
-        - sturdy
-      chest:
-        - slender
-        - sturdy
-      legs:
-        - slender
-        - sturdy
-      hands:
-        - slender
-        - sturdy
-      feet:
-        - slender
-        - sturdy
-    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
-  asset.wear_mage_beacon:
-    file: game/wear/mage/beacon.glb
-    kind: model
-    pack: ronnage_wardrobe
-    sources:
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
-    sha256: 2acd88b20ed9e63d13a6279eab7ca150f769a679b0c636e1ac7daf7844f4ed88
-    bytes: 272300
-    max_bytes: 350000
-    group: wear
-    pieces:
-      head:
-        - slender
-        - sturdy
-      chest:
-        - slender
-        - sturdy
-      legs:
-        - slender
-        - sturdy
-      hands:
-        - slender
-        - sturdy
-      feet:
-        - slender
-        - sturdy
-    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
-  asset.wear_mage_keeper:
-    file: game/wear/mage/keeper.glb
-    kind: model
-    pack: ronnage_wardrobe
-    sources:
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
-      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
-    sha256: f3347d0df19cd0be7c1917fa8a99c0aff0cdf88ca6ade13029d9630ab68243e9
-    bytes: 265408
-    max_bytes: 350000
-    group: wear
-    pieces:
-      head:
-        - slender
-        - sturdy
-      chest:
-        - slender
-        - sturdy
-      legs:
-        - slender
-        - sturdy
-      hands:
-        - slender
-        - sturdy
-      feet:
-        - slender
-        - sturdy
-    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
-  asset.tex_wear_mage:
-    file: game/wear/mage.webp
-    kind: texture
-    pack: ronnage_wardrobe
-    sources:
-      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/T_Ranger_BaseColor.png
-    sha256: cd79de772832dbf3c073bb6c3e77c66a748784935db5a25a437dcaefa104dc89
-    bytes: 328746
-    max_bytes: 600000
-    group: wear
-    notes: cloth and leather of the parts taken from quaternius_outfits_fantasy (CC0) in own colours, the rest own work
-  asset.hair_long_hood:
-    file: game/wear/hair/long_hood.glb
-    kind: model
-    pack: quaternius_base_characters
-    sources:
-      - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Long.gltf
-    sha256: 1aa901e1f3be0cd040ceaaa2015e047fab9b697e0ac9799c98febafb24a7cd0c
-    bytes: 37776
-    max_bytes: 130000
-    group: wear
-    notes: haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
-  asset.hair_buns_hood:
-    file: game/wear/hair/buns_hood.glb
-    kind: model
-    pack: quaternius_base_characters
-    sources:
-      - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Buns.gltf
-    sha256: 1ac1da84c1f7d6eeb5070c5496a7570052fe4c48a725ce4554df7085efbdc4a2
-    bytes: 38840
-    max_bytes: 130000
-    group: wear
-    notes: haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
-  asset.hair_parted_hood:
-    file: game/wear/hair/parted_hood.glb
-    kind: model
-    pack: quaternius_base_characters
-    sources:
-      - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_SimpleParted.gltf
-    sha256: 14a024ac17e9d14b6d945a9f139e18a7cbc61449c7e45d3f192b8ac2d47ea341
-    bytes: 31932
-    max_bytes: 130000
-    group: wear
-    notes: haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
-  asset.hair_short_sturdy_hood:
-    file: game/wear/hair/short_sturdy_hood.glb
-    kind: model
-    pack: quaternius_base_characters
-    sources:
-      - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Buzzed.gltf
-    sha256: 86e729c0b6ec8ba15d3d454a5204d27f34b79c2769eb31d59ebe223bdf022ff7
-    bytes: 27792
-    max_bytes: 130000
-    group: wear
-    notes: haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
-  asset.hair_short_slender_hood:
-    file: game/wear/hair/short_slender_hood.glb
-    kind: model
-    pack: quaternius_base_characters
-    sources:
-      - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_BuzzedFemale.gltf
-    sha256: c0c48188ddf006c9682a2de5a31c9cb98b12aba5f1cf2606d26c71b0205aadbf
-    bytes: 28064
-    max_bytes: 130000
-    group: wear
-    notes: haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
-  asset.hair_long_cap:
-    file: game/wear/hair/long_cap.glb
-    kind: model
-    pack: quaternius_base_characters
-    sources:
-      - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Long.gltf
-    sha256: 4dd48b9cf63ea8cd64479ec1c1f32ac8116ae8a7a46a49ae28db0c21e00cdc76
-    bytes: 105108
-    max_bytes: 130000
-    group: wear
-    notes: haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
-  asset.hair_buns_cap:
-    file: game/wear/hair/buns_cap.glb
-    kind: model
-    pack: quaternius_base_characters
-    sources:
-      - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Buns.gltf
-    sha256: ad8e706bfd6fe1cc6d994c9e6301ada02304d0c73c2c6fc1691c8ff5c2e42c90
-    bytes: 114132
-    max_bytes: 130000
-    group: wear
-    notes: haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
-  asset.hair_parted_cap:
-    file: game/wear/hair/parted_cap.glb
-    kind: model
-    pack: quaternius_base_characters
-    sources:
-      - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_SimpleParted.gltf
-    sha256: 3958bd04cf252975472cc76b0c50d61277bc83bc208d6528899bc90310778c5a
-    bytes: 50764
-    max_bytes: 130000
-    group: wear
-    notes: haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
-  asset.hair_short_sturdy_cap:
-    file: game/wear/hair/short_sturdy_cap.glb
-    kind: model
-    pack: quaternius_base_characters
-    sources:
-      - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Buzzed.gltf
-    sha256: 077a53a34eea3e6cdebd78911616c9d2787c460fcdb73e18d9f954daf45077c5
-    bytes: 38620
-    max_bytes: 130000
-    group: wear
-    notes: haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
-  asset.hair_short_slender_cap:
-    file: game/wear/hair/short_slender_cap.glb
-    kind: model
-    pack: quaternius_base_characters
-    sources:
-      - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_BuzzedFemale.gltf
-    sha256: 278e5ba4d380b9a7c5707e215f7ede2d46497df351989da2bb4604acc004a7ba
-    bytes: 39148
-    max_bytes: 130000
-    group: wear
-    notes: haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
-  asset.weapon_oak_cudgel:
-    file: game/wear/weapons/oak_cudgel.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/weapons.png
-    sha256: 5822c14946506de01999fe55d12156b2121b14a9af26ef10703d57f5f3e6df87
-    bytes: 22028
-    max_bytes: 50000
-    group: wear
-  asset.weapon_iron_studded_club:
-    file: game/wear/weapons/iron_studded_club.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/weapons.png
-    sha256: d1d40836ea27ed1616a191c1462526c1107ffb06d1a5bad21bfecc6aa8b79895
-    bytes: 15684
-    max_bytes: 50000
-    group: wear
-  asset.weapon_boar_tusk_mace:
-    file: game/wear/weapons/boar_tusk_mace.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/weapons.png
-    sha256: 5dd67e174c8dba133de6cf507a950df1e7e6eacd3df1ee1a199a1111b263141f
-    bytes: 30556
-    max_bytes: 50000
-    group: wear
-  asset.weapon_stoneshell_maul:
-    file: game/wear/weapons/stoneshell_maul.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/weapons.png
-    sha256: c96ed174e26af30ff2409a01ba09aaa405d328b87d4f4af4770201a0a25d7a16
-    bytes: 32572
-    max_bytes: 50000
-    group: wear
-  asset.weapon_guild_mace:
-    file: game/wear/weapons/guild_mace.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/guild.png
-    sha256: 2fff2d5c18aa242f62b0172fc21868cc610e4ca5a602a853451012723b35bda2
-    bytes: 32944
-    max_bytes: 50000
-    group: wear
-  asset.weapon_glade_mace:
-    file: game/wear/weapons/glade_mace.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/weapons.png
-    sha256: 0ec35b0d0e4b6bdbfc0ba84cb4f203c9d9ac182b7b69a8823cd0e09668be0a7d
-    bytes: 29904
-    max_bytes: 50000
-    group: wear
-  asset.weapon_lakeside_axe:
-    file: game/wear/weapons/lakeside_axe.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/lakeside.png
-    sha256: 9dceb2e628a89c719a11a7465281a1a07daf172a9a4a814fd1b873b954bfd6fa
-    bytes: 26272
-    max_bytes: 50000
-    group: wear
-  asset.weapon_ridge_mace:
-    file: game/wear/weapons/ridge_mace.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/weapons.png
-    sha256: de3cd82716a745a21507dd9c269417e8f937e8a601715c0de9b048b66c59dc35
-    bytes: 22360
-    max_bytes: 50000
-    group: wear
-  asset.weapon_highland_sword:
-    file: game/wear/weapons/highland_sword.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/highland.png
-    sha256: 0e5d86a7d9d4196d7a085a2adf9852bf3287d4f62fe1591a307b7a2476ab71f5
-    bytes: 15504
-    max_bytes: 50000
-    group: wear
-  asset.weapon_ashen_mace:
-    file: game/wear/weapons/ashen_mace.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/weapons.png
-    sha256: f4224be3d1e3d2be3c8624250f15c87ead0df13f6f1e56c1190b1067f85eb343
-    bytes: 46096
-    max_bytes: 50000
-    group: wear
-  asset.weapon_beacon_hammer:
-    file: game/wear/weapons/beacon_hammer.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/beacon.png
-    sha256: c2aef81f79f9cbd03987f8c002cc080702e5ecd5572525a9fd38835d796deb6d
-    bytes: 36140
-    max_bytes: 50000
-    group: wear
-  asset.weapon_ninth_voice_mace:
-    file: game/wear/weapons/ninth_voice_mace.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/misc1.png
-    sha256: 2e791f7b6b3c4618e044e02fbb9a9bc09391050c292ed0f9b3dd6388f0e05b9f
-    bytes: 26872
-    max_bytes: 50000
-    group: wear
-  asset.weapon_sea_watch_mace:
-    file: game/wear/weapons/sea_watch_mace.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/weapons.png
-    sha256: 19b8f30490d438e46037bbb37e948b235ae9364a58caf88427d325e1c003ba66
-    bytes: 44736
-    max_bytes: 50000
-    group: wear
-  asset.shield_stoneshell:
-    file: game/wear/shields/stoneshell.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/armor1.png
-    sha256: eabe91bf05264fffec64f4e7457535e875eee009ad03c7ca0272ff37d84c53bd
-    bytes: 26180
-    max_bytes: 42000
-    group: wear
-  asset.shield_ninth_voice:
-    file: game/wear/shields/ninth_voice.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/beacon.png
-      - icons-2026-12-22/raw/misc1.png
-    sha256: fcb784c30aeabafb4f9564cd2fdb164d403c5b418ccceff160512540822fad80
-    bytes: 28604
-    max_bytes: 42000
-    group: wear
-  asset.shield_sea_watch:
-    file: game/wear/shields/sea_watch.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/weapons.png
-    sha256: 0aecc01ad357878eb775be6e48e96c519f814b741e210c3b8b8f209dd655a93b
-    bytes: 40216
-    max_bytes: 42000
-    group: wear
-  asset.tex_wear_weapons:
-    file: game/wear/weapons.webp
-    kind: texture
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/armor1.png
-      - icons-2026-12-22/raw/beacon.png
-      - icons-2026-12-22/raw/guild.png
-      - icons-2026-12-22/raw/highland.png
-      - icons-2026-12-22/raw/lakeside.png
-      - icons-2026-12-22/raw/misc1.png
-      - icons-2026-12-22/raw/weapons.png
-    sha256: e0798cfdf7e63b465a10ccdec70e70cf39ead23fbe53fc5c449ebbf3c04e09fb
-    bytes: 225878
-    max_bytes: 600000
-    group: wear
-  asset.apprentice_staff:
-    file: game/wear/staffs/apprentice_staff.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/weapons.png
-    sha256: 130f2779081876a02c46d89a7cff7b927475fdb0082bd7f7641b77030002de62
-    bytes: 13324
-    max_bytes: 50000
-    group: wear
-  asset.ashwood_staff:
-    file: game/wear/staffs/ashwood_staff.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/weapons.png
-    sha256: 0351b07be4cb5b7c3f055c9b15f63d8f7e2d0cbae8398f81787ca2f8013525f0
-    bytes: 14176
-    max_bytes: 50000
-    group: wear
-  asset.weaver_silk_staff:
-    file: game/wear/staffs/weaver_silk_staff.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/weapons.png
-    sha256: c9ffef9bfed672951b711c4b2fa2d82a0a26eed176fe1ce6d0cdecef13c17830
-    bytes: 27928
-    max_bytes: 50000
-    group: wear
-  asset.runecarved_staff:
-    file: game/wear/staffs/runecarved_staff.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/weapons.png
-    sha256: c35d8272e41f41a11390963c6a8bc030bc4742ae8291f591228909b35b657959
-    bytes: 28524
-    max_bytes: 50000
-    group: wear
-  asset.guild_staff:
-    file: game/wear/staffs/guild_staff.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/guild.png
-    sha256: 438eaaa30e7ca295ed87510303866b69b600b9f21f4476365bcbaaec44abf64f
-    bytes: 27484
-    max_bytes: 50000
-    group: wear
-  asset.glade_staff:
-    file: game/wear/staffs/glade_staff.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/weapons.png
-    sha256: 206286a60a19c859a532547177145968ede0edafbae4167daed22a660e7382a1
-    bytes: 22956
-    max_bytes: 50000
-    group: wear
-  asset.lakeside_staff:
-    file: game/wear/staffs/lakeside_staff.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/lakeside.png
-    sha256: 671cab872657744b2d0247495b924e687471e1f031e4674aaa2f532f428a5119
-    bytes: 27872
-    max_bytes: 50000
-    group: wear
-  asset.ridge_staff:
-    file: game/wear/staffs/ridge_staff.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/weapons.png
-    sha256: b8accc5445dc57ad1c2bb02f392674b3fcc55db71235704c16cebef7e3b1f569
-    bytes: 21944
-    max_bytes: 50000
-    group: wear
-  asset.highland_staff:
-    file: game/wear/staffs/highland_staff.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/highland.png
-    sha256: 129a4d2b80560a2c0d2ec28fb21dc778e6a2a371ddccc98d13b5cf5c30753c99
-    bytes: 20784
-    max_bytes: 50000
-    group: wear
-  asset.ashen_staff:
-    file: game/wear/staffs/ashen_staff.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/weapons.png
-    sha256: 633da1a9ba9bb4e28e642c97690613a32f2702b050b388f8cbb2488ed01e87be
-    bytes: 36248
-    max_bytes: 50000
-    group: wear
-  asset.beacon_staff:
-    file: game/wear/staffs/beacon_staff.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/beacon.png
-    sha256: 3252f67ce92f21716ca81ef6f8cf4062439e70ffb19346262be0e60b6e04aaa9
-    bytes: 26316
-    max_bytes: 50000
-    group: wear
-  asset.ninth_voice_staff:
-    file: game/wear/staffs/ninth_voice_staff.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/items_misc2.png
-    sha256: d177560ebb80d2b2042d0ed9687823bf87be6443a6fe5f6aaac5e0aef0d2f700
-    bytes: 39552
-    max_bytes: 50000
-    group: wear
-  asset.willow_charm:
-    file: game/wear/staffs/willow_charm.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/guild.png
-    sha256: e8abc7847ca1fc5e84c373f6ecc3cdbaac3e1bf3c0efe6ce6de27265b23fe03e
-    bytes: 21328
-    max_bytes: 50000
-    group: wear
-  asset.chalk_rune_focus:
-    file: game/wear/staffs/chalk_rune_focus.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/weapons.png
-    sha256: 422bd003de1f392efbf4bc32c209986ff455c783795780f2992251de9bfdce29
-    bytes: 14788
-    max_bytes: 50000
-    group: wear
-  asset.guild_focus:
-    file: game/wear/staffs/guild_focus.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/guild.png
-    sha256: 6724eed1cf01ff69efe6abd9ed0a8adb5f0f0b70a5e3c1bb9d135c57e25b0360
-    bytes: 21408
-    max_bytes: 50000
-    group: wear
-  asset.glade_focus:
-    file: game/wear/staffs/glade_focus.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/misc1.png
-    sha256: 5d331a21919db15dccd286a01c3b2b983bc3e38a113fbd0afd32c369cde976f0
-    bytes: 30404
-    max_bytes: 50000
-    group: wear
-  asset.lakeside_focus:
-    file: game/wear/staffs/lakeside_focus.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/lakeside.png
-    sha256: d24c84af99b207c6b60964b5b98076d9463047cf9f08df93de257acf35fac6b3
-    bytes: 20812
-    max_bytes: 50000
-    group: wear
-  asset.ridge_focus:
-    file: game/wear/staffs/ridge_focus.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/misc1.png
-    sha256: fae85f3d98a2cb51c40ebccb62694c27b8f870afa04ab5a53b0aa5ec44483529
-    bytes: 21292
-    max_bytes: 50000
-    group: wear
-  asset.highland_focus:
-    file: game/wear/staffs/highland_focus.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/highland.png
-    sha256: b5ccdeb263689a77d464d0d6a27ada156a8241f6b0731e51b59467e585e25f83
-    bytes: 19340
-    max_bytes: 50000
-    group: wear
-  asset.ashen_focus:
-    file: game/wear/staffs/ashen_focus.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/misc1.png
-    sha256: 620a5a9d2eddb347b68e27c9288347342d5984fd36ee444f370b6fe060611b5a
-    bytes: 22316
-    max_bytes: 50000
-    group: wear
-  asset.beacon_focus:
-    file: game/wear/staffs/beacon_focus.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/beacon.png
-    sha256: bc8d2e388379b21a76ce7f2292e5f6e698eb1846474df627b13ea65debb1ab92
-    bytes: 23488
-    max_bytes: 50000
-    group: wear
-  asset.ninth_voice_focus:
-    file: game/wear/staffs/ninth_voice_focus.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/beacon.png
-      - icons-2026-12-22/raw/items_misc2.png
-      - icons-2026-12-22/raw/misc1.png
-    sha256: 2075d415b9631f11afca8648422fb96114a40e09219f584fe341f8422fc958a6
-    bytes: 25156
-    max_bytes: 50000
-    group: wear
-  asset.sea_watch_staff:
-    file: game/wear/staffs/sea_watch_staff.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/guild.png
-      - icons-2026-12-22/raw/items_misc2.png
-      - icons-2026-12-22/raw/lakeside.png
-      - icons-2026-12-22/raw/misc1.png
-    sha256: 97ea2b5eb9b362b717227e8ba0ab6e4ba75077cb32ece0d04713ddb86a191793
-    bytes: 49120
-    max_bytes: 50000
-    group: wear
-  asset.sea_watch_focus:
-    file: game/wear/staffs/sea_watch_focus.glb
-    kind: model
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/guild.png
-      - icons-2026-12-22/raw/items_misc2.png
-      - icons-2026-12-22/raw/lakeside.png
-      - icons-2026-12-22/raw/misc1.png
-    sha256: db2a54357b5c6fd248b717676eb7dd8eff0e034c6e4dc4ad9167d719441f121a
-    bytes: 29544
-    max_bytes: 50000
-    group: wear
-  asset.tex_wear_staffs:
-    file: game/wear/staffs.webp
-    kind: texture
-    pack: ronnage_weapons
-    sources:
-      - icons-2026-12-22/raw/beacon.png
-      - icons-2026-12-22/raw/guild.png
-      - icons-2026-12-22/raw/highland.png
-      - icons-2026-12-22/raw/items_misc2.png
-      - icons-2026-12-22/raw/lakeside.png
-      - icons-2026-12-22/raw/misc1.png
-      - icons-2026-12-22/raw/weapons.png
-    sha256: 530d2e73373ef62ba4040f0ed8deceb3139a7b52997dbf7976b0566d82f8cf31
-    bytes: 137364
-    max_bytes: 600000
-    group: wear
   asset.mob_wolf_notice_1:
     file: audio/creatures/wolf_notice_1.m4a
     kind: audio
@@ -12657,3 +11295,1808 @@ files:
     bytes: 59497
     max_bytes: 80000
     group: lazy
+  asset.voice_innkeeper_hedvika_evening:
+    file: audio/voices/innkeeper_hedvika_evening.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/W2a.mp3
+    sha256: a1cbaa72de578e0733c0991ad7a67d4891566e47be535bf07f5fb25cab96daab
+    bytes: 32544
+    max_bytes: 80000
+    group: lazy
+  asset.voice_trader_salomena_rain:
+    file: audio/voices/trader_salomena_rain.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/W2a.mp3
+    sha256: 17394296f9a6ca7c74eb69d94a7ea7ac11b626eff3f91c8b86403f10d2b89051
+    bytes: 32113
+    max_bytes: 80000
+    group: lazy
+  asset.voice_sleepless_kaspar_pass1:
+    file: audio/voices/sleepless_kaspar_pass1.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/M6a.mp3
+    sha256: 592bac72573d6b97d16fd808f5209b4d07310e630772e35cbee044ae37e197f8
+    bytes: 29640
+    max_bytes: 80000
+    group: lazy
+  asset.voice_soldier_hanus_evening:
+    file: audio/voices/soldier_hanus_evening.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/M6a.mp3
+    sha256: ca1fa2559d55ab6fe25e3e483aa9d8af2caf15c23c12507b461845053f087402
+    bytes: 28686
+    max_bytes: 80000
+    group: lazy
+  asset.voice_smith_radim_rain:
+    file: audio/voices/smith_radim_rain.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/M1a.mp3
+    sha256: b32a3f3eb5f3e35bdcf616ccc94606576d1a878c65ef1dcc7d3e2ea78947aa5c
+    bytes: 24825
+    max_bytes: 80000
+    group: lazy
+  asset.voice_smith_havel_evening:
+    file: audio/voices/smith_havel_evening.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/M1a.mp3
+    sha256: 17a9ed5ae93ee4d0252e85b36eb0a12eb375257d8383c2f73f03cd7831788709
+    bytes: 26959
+    max_bytes: 80000
+    group: lazy
+  asset.voice_reeve_matej_event_won:
+    file: audio/voices/reeve_matej_event_won.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/M2a.mp3
+    sha256: 27052ad66c3f85eb10a1c3e93dd0b491fe42d492616c8a5cce0c9ebab41e8efe
+    bytes: 31572
+    max_bytes: 80000
+    group: lazy
+  asset.voice_reeve_matej_event_lost:
+    file: audio/voices/reeve_matej_event_lost.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/M2a.mp3
+    sha256: b2be0a430fb5076d023e3ae40ab09186dbcd3f60437f1369c2cb248c40ef28df
+    bytes: 29572
+    max_bytes: 80000
+    group: lazy
+  asset.voice_keeper_prokop_evening:
+    file: audio/voices/keeper_prokop_evening.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/M2a.mp3
+    sha256: 40151a063f10db660b9b80d073609c1557ad904fcfa5869f756d120dce7d3826
+    bytes: 26275
+    max_bytes: 80000
+    group: lazy
+  asset.voice_hermit_ignac_event_won:
+    file: audio/voices/hermit_ignac_event_won.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/M2a.mp3
+    sha256: eb7667c8f69c3607f17b5299a5defb56582d5b72df05c625fbbdda42dec01f3d
+    bytes: 32611
+    max_bytes: 80000
+    group: lazy
+  asset.voice_warden_drahomira_event_won:
+    file: audio/voices/warden_drahomira_event_won.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/W6a.mp3
+    sha256: 9d46ac6fdffc57705e697d0f2ecc6865e1dc03f98b940d56ba9400db50be4c3a
+    bytes: 32043
+    max_bytes: 80000
+    group: lazy
+  asset.voice_warden_drahomira_event_lost:
+    file: audio/voices/warden_drahomira_event_lost.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/W6a.mp3
+    sha256: ded4c93a35ef364a08fbf53cc9ba567abe1ca713e5a59d38d30a25e00a5caa80
+    bytes: 31592
+    max_bytes: 80000
+    group: lazy
+  asset.voice_innkeeper_matous_evening:
+    file: audio/voices/innkeeper_matous_evening.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/M7b.mp3
+    sha256: 28405452ced8e3b2a6fb5511698cbaf54993a12dd6c2c4acd1cbde1930fac055
+    bytes: 25225
+    max_bytes: 80000
+    group: lazy
+  asset.voice_guard_hynek_evening:
+    file: audio/voices/guard_hynek_evening.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/M4b.mp3
+    sha256: d839711bf65e7661dc60cd03254628d039fe5a4c4ef5d8d75fcac5cb89001a17
+    bytes: 26271
+    max_bytes: 80000
+    group: lazy
+  asset.voice_trader_libuse_evening:
+    file: audio/voices/trader_libuse_evening.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/W7a.mp3
+    sha256: 4b1a176172fdc61bc8cf946124af2af21c7faf5a5744057dbcfb12ca32ae530d
+    bytes: 24553
+    max_bytes: 80000
+    group: lazy
+  asset.voice_priestess_judita_evening:
+    file: audio/voices/priestess_judita_evening.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/W7a.mp3
+    sha256: ae8de92fd4861ae4f0228ebce2255f2314aa53954b8d14c3d7e413c9d75a1f0a
+    bytes: 32744
+    max_bytes: 80000
+    group: lazy
+  asset.voice_herbalist_vesna_rain:
+    file: audio/voices/herbalist_vesna_rain.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/W1a.mp3
+    sha256: 1c7143567bf28ce7125473f1628176d5ddb0c30f1960a1e1e809b56eb9a4cd64
+    bytes: 26026
+    max_bytes: 80000
+    group: lazy
+  asset.voice_runaway_blanka_evening:
+    file: audio/voices/runaway_blanka_evening.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/W1a.mp3
+    sha256: 21acefb3a135e9554c8fdfa6476bc5d400950fb148ff333195bcb3ced2d56c59
+    bytes: 32023
+    max_bytes: 80000
+    group: lazy
+  asset.voice_alchemist_oldrich_event_won:
+    file: audio/voices/alchemist_oldrich_event_won.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/M8a.mp3
+    sha256: a940d2a34259df6bbcce045c95cd697f5bc6da69b3c6d419bcc9200f38489418
+    bytes: 35774
+    max_bytes: 80000
+    group: lazy
+  asset.voice_trader_blazena_evening:
+    file: audio/voices/trader_blazena_evening.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/W3a.mp3
+    sha256: 2436ca15018b98f9a46e14c490a567f933b1bec7889cf0f642ec78432eb44d92
+    bytes: 28308
+    max_bytes: 80000
+    group: lazy
+  asset.voice_keeper_alzbeta_event_won:
+    file: audio/voices/keeper_alzbeta_event_won.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/W4a.mp3
+    sha256: 09abcd5715bbbcf47e4ccc0f3ba262eede8696e8469f9a87c8aaaffd30534d42
+    bytes: 31587
+    max_bytes: 80000
+    group: lazy
+  asset.voice_mirewife_otylie_fog:
+    file: audio/voices/mirewife_otylie_fog.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/W5a.mp3
+    sha256: e547aa0e17c2758dfa203e8e3fd53ae2e368bacae725a952c7ecda9c74966699
+    bytes: 29700
+    max_bytes: 80000
+    group: lazy
+  asset.voice_boatman_ondra_evening:
+    file: audio/voices/boatman_ondra_evening.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/M4a.mp3
+    sha256: 83e40ac73f91f11e8fc81973bc5e51eed197765669b9f2c720b1d416dd5403a7
+    bytes: 37140
+    max_bytes: 80000
+    group: lazy
+  asset.voice_sleepless_kaspar_home:
+    file: audio/voices/sleepless_kaspar_home.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/M6a.mp3
+    sha256: a9c12ce8b1a6ea316ac925525351107cdc68b4adc4695b1fad031209203ce7c1
+    bytes: 30206
+    max_bytes: 80000
+    group: lazy
+  asset.voice_word_stone_call1:
+    file: audio/voices/word_stone_call1.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/M12a.mp3
+    sha256: 85b39a1573e0ff2b60ad43e521716f81e8041d00d2e315026ce0913d94df4d47
+    bytes: 9249
+    max_bytes: 80000
+    group: lazy
+  asset.voice_word_stone_call2:
+    file: audio/voices/word_stone_call2.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/M12a.mp3
+    sha256: e442dacdd8cd063ed4388e8b16476b236fc2a16b987972e175031c436a93daa7
+    bytes: 9632
+    max_bytes: 80000
+    group: lazy
+  asset.voice_word_stone_come:
+    file: audio/voices/word_stone_come.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/M12a.mp3
+    sha256: b6bb6e252479a137a1186d18b797fb149ac54f527b16f7484126031e80c7c9a0
+    bytes: 5593
+    max_bytes: 80000
+    group: lazy
+  asset.voice_pack_donkey_call1:
+    file: audio/voices/pack_donkey_call1.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/M11a.mp3
+    sha256: 6f4945fd411b44838e86c174015ef76f25edb399dd6a882dc8fb8687895489d0
+    bytes: 13888
+    max_bytes: 80000
+    group: lazy
+  asset.voice_pack_donkey_call2:
+    file: audio/voices/pack_donkey_call2.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/M11a.mp3
+    sha256: f0bb2b11fc34969e7b3287447603d717e810ee9d1c44407116c2f31f5d8e2d9e
+    bytes: 11256
+    max_bytes: 80000
+    group: lazy
+  asset.voice_pack_donkey_call3:
+    file: audio/voices/pack_donkey_call3.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/M11a.mp3
+    sha256: 899273b24d88e269718cbb0e9b53f147e4cc1494cfd4eeaf274bfaf634aada1b
+    bytes: 10038
+    max_bytes: 80000
+    group: lazy
+  asset.voice_pack_donkey_end:
+    file: audio/voices/pack_donkey_end.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/M11a.mp3
+    sha256: cc10f2490cd433fab66ecffd3483e3836edb76110606160e69f16ca518bd339e
+    bytes: 12730
+    max_bytes: 80000
+    group: lazy
+  asset.voice_ash_raider_m_lost:
+    file: audio/voices/ash_raider_m_lost.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/M9a.mp3
+    sha256: 6d237470d296d5132306cfdcd0e813164956cfef23152948e1108b4c2f1ee3b3
+    bytes: 26543
+    max_bytes: 80000
+    group: lazy
+  asset.voice_ash_raider_m_won:
+    file: audio/voices/ash_raider_m_won.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/M9a.mp3
+    sha256: c7a6e859c22bde43759b86b5919c106dc77ba1cd499ee9bb914a1a5684699198
+    bytes: 20706
+    max_bytes: 80000
+    group: lazy
+  asset.voice_ash_raider_m_doused:
+    file: audio/voices/ash_raider_m_doused.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/M9a.mp3
+    sha256: 9cfcfbdb189fb9e66a0a0b926e747914685628ffcc696ee50a6f2bc2c10514c6
+    bytes: 14318
+    max_bytes: 80000
+    group: lazy
+  asset.voice_ash_raider_f_lost:
+    file: audio/voices/ash_raider_f_lost.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/W8a.mp3
+    sha256: 488ddacf74ff1cafe61072cbaf57ff69161fc4f98f1350ef941141c5ac85b6b1
+    bytes: 16350
+    max_bytes: 80000
+    group: lazy
+  asset.voice_ash_raider_f_won:
+    file: audio/voices/ash_raider_f_won.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/W8a.mp3
+    sha256: 73838f2b4d90be79d027b1bad9880bdfdbb3ba4097425f5591dc922985e875e6
+    bytes: 16792
+    max_bytes: 80000
+    group: lazy
+  asset.voice_ash_raider_f_doused:
+    file: audio/voices/ash_raider_f_doused.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/W8a.mp3
+    sha256: 5a6657e8508b0361f2ddb47e5419ad77eafd6a4bf0363fb0e487e77dd8f97e8b
+    bytes: 24205
+    max_bytes: 80000
+    group: lazy
+  asset.voice_ash_master_lost:
+    file: audio/voices/ash_master_lost.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/M1a.mp3
+    sha256: d5c308e837b6f056e23024501b6848f6c909bb08f98c13f4f54a6464756ba6e2
+    bytes: 21147
+    max_bytes: 80000
+    group: lazy
+  asset.voice_ash_master_won:
+    file: audio/voices/ash_master_won.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/M1a.mp3
+    sha256: 65054ed8a8e8f8aa3fb2f83f825f98fabb6ee73bd4788415b2b2cfc168f79de0
+    bytes: 15814
+    max_bytes: 80000
+    group: lazy
+  asset.voice_ash_master_doused:
+    file: audio/voices/ash_master_doused.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/M1a.mp3
+    sha256: 31d24d08273cbbc61e7a3018bdf1a34bed199a6a6d36681d5d361c53679f0a95
+    bytes: 27798
+    max_bytes: 80000
+    group: lazy
+  asset.voice_ember_guardian_won:
+    file: audio/voices/ember_guardian_won.m4a
+    kind: audio
+    pack: ronnage_voices_own
+    sources:
+      - 2026-12-29/M5b.mp3
+    sha256: b768a13e096c0332b786f4dd2d7b4186b3a8e35147512659516ba7d2a7faf3f3
+    bytes: 21931
+    max_bytes: 80000
+    group: lazy
+
+  asset.wear_warden_plain:
+    file: game/wear/warden/plain.glb
+    kind: model
+    pack: ronnage_wardrobe
+    sources:
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
+    sha256: 25f32fced58cb2108f35d1f910e27b148241ceae55e782729b0d5f649484af57
+    bytes: 221600
+    max_bytes: 350000
+    group: wear
+    pieces:
+      head:
+        - slender
+        - sturdy
+      chest:
+        - slender
+        - sturdy
+      legs:
+        - slender
+        - sturdy
+      hands:
+        - slender
+        - sturdy
+      feet:
+        - slender
+        - sturdy
+    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
+  asset.wear_warden_hide:
+    file: game/wear/warden/hide.glb
+    kind: model
+    pack: ronnage_wardrobe
+    sources:
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Head_Hood.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Legs.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Head_Hood.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Legs.gltf
+    sha256: e1f9faecbef2da31581a56e32a4cf89c08f7d552ba9ebaf2d730f7c3dd145125
+    bytes: 272760
+    max_bytes: 350000
+    group: wear
+    pieces:
+      head:
+        - slender
+        - sturdy
+      chest:
+        - slender
+        - sturdy
+      legs:
+        - slender
+        - sturdy
+      hands:
+        - slender
+        - sturdy
+      feet:
+        - slender
+        - sturdy
+    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
+  asset.wear_warden_ringmail:
+    file: game/wear/warden/ringmail.glb
+    kind: model
+    pack: ronnage_wardrobe
+    sources:
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
+    sha256: b6dfad6ccba70768ec2f1ceb008ebba447a748635617393c5e4491958ab4da35
+    bytes: 74988
+    max_bytes: 350000
+    group: wear
+    pieces:
+      chest:
+        - slender
+        - sturdy
+    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
+  asset.wear_warden_guild:
+    file: game/wear/warden/guild.glb
+    kind: model
+    pack: ronnage_wardrobe
+    sources:
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Legs.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Legs.gltf
+    sha256: bc9e1557195424594e88060fd4dd126ceebd2dd4b4c8ef275c66c22bebe2a9c5
+    bytes: 251104
+    max_bytes: 350000
+    group: wear
+    pieces:
+      head:
+        - slender
+        - sturdy
+      chest:
+        - slender
+        - sturdy
+      legs:
+        - slender
+        - sturdy
+      hands:
+        - slender
+        - sturdy
+      feet:
+        - slender
+        - sturdy
+    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
+  asset.wear_warden_glade:
+    file: game/wear/warden/glade.glb
+    kind: model
+    pack: ronnage_wardrobe
+    sources:
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Head_Hood.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Legs.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Head_Hood.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Legs.gltf
+    sha256: 34a9b83487898e7222744a6df12cd98aea31456410a3d58ed7a05ee6c17034b8
+    bytes: 243896
+    max_bytes: 350000
+    group: wear
+    pieces:
+      head:
+        - slender
+        - sturdy
+      chest:
+        - slender
+        - sturdy
+      legs:
+        - slender
+        - sturdy
+      hands:
+        - slender
+        - sturdy
+      feet:
+        - slender
+        - sturdy
+    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
+  asset.wear_warden_lakeside:
+    file: game/wear/warden/lakeside.glb
+    kind: model
+    pack: ronnage_wardrobe
+    sources:
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Legs.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Legs.gltf
+    sha256: 84c7ef938e137299d06a14b66e1ac89c2372a52bfe6c46926ebc4b92646b05f1
+    bytes: 293240
+    max_bytes: 350000
+    group: wear
+    pieces:
+      head:
+        - slender
+        - sturdy
+      chest:
+        - slender
+        - sturdy
+      legs:
+        - slender
+        - sturdy
+      hands:
+        - slender
+        - sturdy
+      feet:
+        - slender
+        - sturdy
+    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
+  asset.wear_warden_ridge:
+    file: game/wear/warden/ridge.glb
+    kind: model
+    pack: ronnage_wardrobe
+    sources:
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
+    sha256: 90425fc97b69cff92c5406fd09491a42c89008dd5e7086380428742be95d4351
+    bytes: 226000
+    max_bytes: 350000
+    group: wear
+    pieces:
+      head:
+        - slender
+        - sturdy
+      chest:
+        - slender
+        - sturdy
+      legs:
+        - slender
+        - sturdy
+      hands:
+        - slender
+        - sturdy
+      feet:
+        - slender
+        - sturdy
+    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
+  asset.wear_warden_highland:
+    file: game/wear/warden/highland.glb
+    kind: model
+    pack: ronnage_wardrobe
+    sources:
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Legs.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Legs.gltf
+    sha256: 5998937d25787235daf9373636a034ce5044116d4e6b6b6a18d3cf36ea9d2b24
+    bytes: 265232
+    max_bytes: 350000
+    group: wear
+    pieces:
+      head:
+        - slender
+        - sturdy
+      chest:
+        - slender
+        - sturdy
+      legs:
+        - slender
+        - sturdy
+      hands:
+        - slender
+        - sturdy
+      feet:
+        - slender
+        - sturdy
+    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
+  asset.wear_warden_ashen:
+    file: game/wear/warden/ashen.glb
+    kind: model
+    pack: ronnage_wardrobe
+    sources:
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
+    sha256: ccf8284538d7ef8bac89537464b20fbe4a4ac6a7925a2c6a280319c81a528411
+    bytes: 320656
+    max_bytes: 350000
+    group: wear
+    pieces:
+      head:
+        - slender
+        - sturdy
+      chest:
+        - slender
+        - sturdy
+      legs:
+        - slender
+        - sturdy
+      hands:
+        - slender
+        - sturdy
+      feet:
+        - slender
+        - sturdy
+    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
+  asset.wear_warden_beacon:
+    file: game/wear/warden/beacon.glb
+    kind: model
+    pack: ronnage_wardrobe
+    sources:
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
+    sha256: 2436e6167582b49d1b294bb070916a9f70440254647f97c2c6af3145d73369e1
+    bytes: 271884
+    max_bytes: 350000
+    group: wear
+    pieces:
+      head:
+        - slender
+        - sturdy
+      chest:
+        - slender
+        - sturdy
+      legs:
+        - slender
+        - sturdy
+      hands:
+        - slender
+        - sturdy
+      feet:
+        - slender
+        - sturdy
+    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
+  asset.wear_warden_keeper:
+    file: game/wear/warden/keeper.glb
+    kind: model
+    pack: ronnage_wardrobe
+    sources:
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
+    sha256: 8d510f140bb8a9290fd2399850b8930c670431a45c45fbb03722a64d76ec3cc6
+    bytes: 323068
+    max_bytes: 350000
+    group: wear
+    pieces:
+      head:
+        - slender
+        - sturdy
+      chest:
+        - slender
+        - sturdy
+      legs:
+        - slender
+        - sturdy
+      hands:
+        - slender
+        - sturdy
+      feet:
+        - slender
+        - sturdy
+    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
+  asset.wear_folk_workday:
+    file: game/wear/folk/workday.glb
+    kind: model
+    pack: ronnage_wardrobe
+    sources:
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Peasant_Feet.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Peasant_Legs.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Peasant_Feet.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Peasant_Legs.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
+    sha256: 7049199751ceeef1e13385852a54aa4408e412dd74cc3eaaa1b9adbf2ac9adfb
+    bytes: 210592
+    max_bytes: 350000
+    group: region
+    pieces:
+      chest:
+        - slender
+        - sturdy
+      legs:
+        - slender
+        - sturdy
+      hands:
+        - slender
+        - sturdy
+      feet:
+        - slender
+        - sturdy
+    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
+  asset.shield_buckler:
+    file: game/wear/shields/buckler.glb
+    kind: model
+    pack: ronnage_wardrobe
+    sources:
+      - icons-2026-12-22/raw/weapons.png
+    sha256: 4716c95dfbad2086d13778dc7b9f985100005d1600d57dfa2e4d87a4228b739b
+    bytes: 12480
+    max_bytes: 42000
+    group: wear
+  asset.shield_hide:
+    file: game/wear/shields/hide.glb
+    kind: model
+    pack: ronnage_wardrobe
+    sources:
+      - icons-2026-12-22/raw/armor1.png
+    sha256: eb505af51344932b946d75b2f5aa23cf4143cec73ac556489e9f250e9d81ba3b
+    bytes: 12432
+    max_bytes: 42000
+    group: wear
+  asset.shield_guild:
+    file: game/wear/shields/guild.glb
+    kind: model
+    pack: ronnage_wardrobe
+    sources:
+      - icons-2026-12-22/raw/guild.png
+    sha256: d94bc7ec78973f6ac166299934a0ce2c06a741d5bfaf0872984667f9f7b5cebf
+    bytes: 12416
+    max_bytes: 42000
+    group: wear
+  asset.shield_glade:
+    file: game/wear/shields/glade.glb
+    kind: model
+    pack: ronnage_wardrobe
+    sources:
+      - icons-2026-12-22/raw/armor1.png
+    sha256: 4fb161bd78bc84e48b4b20f5d26522a31e14f142f7bd77ae3d055c40929684ab
+    bytes: 12036
+    max_bytes: 42000
+    group: wear
+  asset.shield_lakeside:
+    file: game/wear/shields/lakeside.glb
+    kind: model
+    pack: ronnage_wardrobe
+    sources:
+      - icons-2026-12-22/raw/lakeside.png
+    sha256: 1826dd413f486ed167177041942afea9641e5fc8aad846c73567c167d48b4b15
+    bytes: 13592
+    max_bytes: 42000
+    group: wear
+  asset.shield_ridge:
+    file: game/wear/shields/ridge.glb
+    kind: model
+    pack: ronnage_wardrobe
+    sources:
+      - icons-2026-12-22/raw/armor1.png
+    sha256: 9359e278b20c8974497041cef0fb7b1ec079e8226f269890ac1d077a46b1b5fe
+    bytes: 11836
+    max_bytes: 42000
+    group: wear
+  asset.shield_highland:
+    file: game/wear/shields/highland.glb
+    kind: model
+    pack: ronnage_wardrobe
+    sources:
+      - icons-2026-12-22/raw/highland.png
+    sha256: 61ef84078394db7ffba172f4229342735d84874b43f9f33736d61b94eebbbcf1
+    bytes: 11800
+    max_bytes: 42000
+    group: wear
+  asset.shield_ashen:
+    file: game/wear/shields/ashen.glb
+    kind: model
+    pack: ronnage_wardrobe
+    sources:
+      - icons-2026-12-22/raw/armor1.png
+    sha256: 30f6cbebd1a8c254e329aa517032d1b2ef5086105cb2147293645e7c3d1ea676
+    bytes: 14368
+    max_bytes: 42000
+    group: wear
+  asset.shield_beacon:
+    file: game/wear/shields/beacon.glb
+    kind: model
+    pack: ronnage_wardrobe
+    sources:
+      - icons-2026-12-22/raw/beacon.png
+    sha256: a71cc019004b08f0d93ca69a1b0735174d0806a54e6047de7e68039c0bc96398
+    bytes: 11756
+    max_bytes: 42000
+    group: wear
+  asset.tex_wear_warden:
+    file: game/wear/warden.webp
+    kind: texture
+    pack: ronnage_wardrobe
+    sources:
+      - icons-2026-12-22/raw/armor1.png
+      - icons-2026-12-22/raw/armor2.png
+      - icons-2026-12-22/raw/beacon.png
+      - icons-2026-12-22/raw/guild.png
+      - icons-2026-12-22/raw/highland.png
+      - icons-2026-12-22/raw/lakeside.png
+      - icons-2026-12-22/raw/weapons.png
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/T_Ranger_BaseColor.png
+    sha256: 4b1417f840faa799cf76882f6be77757419e2a22de40c6476380954dcb6d8354
+    bytes: 569060
+    max_bytes: 600000
+    group: wear
+    notes: cloth and leather of the parts taken from quaternius_outfits_fantasy (CC0) in own colours, the rest own work
+  asset.wear_mage_plain:
+    file: game/wear/mage/plain.glb
+    kind: model
+    pack: ronnage_wardrobe
+    sources:
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
+    sha256: dbdb107b39f8ef81382dd42adf7cf3e3bcc0738af4c03d4c6cfb06a5590a32e9
+    bytes: 243312
+    max_bytes: 350000
+    group: wear
+    pieces:
+      head:
+        - slender
+        - sturdy
+      chest:
+        - slender
+        - sturdy
+      legs:
+        - slender
+        - sturdy
+      hands:
+        - slender
+        - sturdy
+      feet:
+        - slender
+        - sturdy
+    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
+  asset.wear_mage_hide:
+    file: game/wear/mage/hide.glb
+    kind: model
+    pack: ronnage_wardrobe
+    sources:
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
+    sha256: 70179aee67fdf1f242075801ecc63ceeef26c0c394844080426800b6f9577a93
+    bytes: 256744
+    max_bytes: 350000
+    group: wear
+    pieces:
+      head:
+        - slender
+        - sturdy
+      chest:
+        - slender
+        - sturdy
+      legs:
+        - slender
+        - sturdy
+      hands:
+        - slender
+        - sturdy
+      feet:
+        - slender
+        - sturdy
+    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
+  asset.wear_mage_rune:
+    file: game/wear/mage/rune.glb
+    kind: model
+    pack: ronnage_wardrobe
+    sources:
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
+    sha256: cdba7857d6c734b92f6639b5ae7091d685ec7a194d6fd8510db15847460bc364
+    bytes: 125108
+    max_bytes: 350000
+    group: wear
+    pieces:
+      chest:
+        - slender
+        - sturdy
+      hands:
+        - slender
+        - sturdy
+    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
+  asset.wear_mage_guild:
+    file: game/wear/mage/guild.glb
+    kind: model
+    pack: ronnage_wardrobe
+    sources:
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
+    sha256: a95d75a53b82e73536ce33e6c174c3d7dc4acefe82703314101dda89e55c02f5
+    bytes: 210152
+    max_bytes: 350000
+    group: wear
+    pieces:
+      head:
+        - slender
+        - sturdy
+      chest:
+        - slender
+        - sturdy
+      legs:
+        - slender
+        - sturdy
+      hands:
+        - slender
+        - sturdy
+      feet:
+        - slender
+        - sturdy
+    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
+  asset.wear_mage_glade:
+    file: game/wear/mage/glade.glb
+    kind: model
+    pack: ronnage_wardrobe
+    sources:
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
+    sha256: 1645390a0be828bd727cfa00347c0199db1b989a3b2c309be253d04fdc33cb60
+    bytes: 263856
+    max_bytes: 350000
+    group: wear
+    pieces:
+      head:
+        - slender
+        - sturdy
+      chest:
+        - slender
+        - sturdy
+      legs:
+        - slender
+        - sturdy
+      hands:
+        - slender
+        - sturdy
+      feet:
+        - slender
+        - sturdy
+    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
+  asset.wear_mage_lakeside:
+    file: game/wear/mage/lakeside.glb
+    kind: model
+    pack: ronnage_wardrobe
+    sources:
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
+    sha256: 39e7f0fc725bbaa1f9313fabf50b266d9dd4f25d02008a2edee6dcebb43c896f
+    bytes: 292184
+    max_bytes: 350000
+    group: wear
+    pieces:
+      head:
+        - slender
+        - sturdy
+      chest:
+        - slender
+        - sturdy
+      legs:
+        - slender
+        - sturdy
+      hands:
+        - slender
+        - sturdy
+      feet:
+        - slender
+        - sturdy
+    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
+  asset.wear_mage_ridge:
+    file: game/wear/mage/ridge.glb
+    kind: model
+    pack: ronnage_wardrobe
+    sources:
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
+    sha256: 250e8c482881c3390c22e29c2f1c2dfc0765b2f2ebf63e910ce87f8432789fcf
+    bytes: 244616
+    max_bytes: 350000
+    group: wear
+    pieces:
+      head:
+        - slender
+        - sturdy
+      chest:
+        - slender
+        - sturdy
+      legs:
+        - slender
+        - sturdy
+      hands:
+        - slender
+        - sturdy
+      feet:
+        - slender
+        - sturdy
+    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
+  asset.wear_mage_highland:
+    file: game/wear/mage/highland.glb
+    kind: model
+    pack: ronnage_wardrobe
+    sources:
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
+    sha256: 01e654ddffa8f9e18eabe4c78c48b5aaecda3781240010c5f3d5cb820fc1c6a3
+    bytes: 285300
+    max_bytes: 350000
+    group: wear
+    pieces:
+      head:
+        - slender
+        - sturdy
+      chest:
+        - slender
+        - sturdy
+      legs:
+        - slender
+        - sturdy
+      hands:
+        - slender
+        - sturdy
+      feet:
+        - slender
+        - sturdy
+    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
+  asset.wear_mage_ashen:
+    file: game/wear/mage/ashen.glb
+    kind: model
+    pack: ronnage_wardrobe
+    sources:
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
+    sha256: 48dfc59c14a9871fa96361c0839b839a9777c622517c51b74f31569122c1d563
+    bytes: 239756
+    max_bytes: 350000
+    group: wear
+    pieces:
+      head:
+        - slender
+        - sturdy
+      chest:
+        - slender
+        - sturdy
+      legs:
+        - slender
+        - sturdy
+      hands:
+        - slender
+        - sturdy
+      feet:
+        - slender
+        - sturdy
+    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
+  asset.wear_mage_beacon:
+    file: game/wear/mage/beacon.glb
+    kind: model
+    pack: ronnage_wardrobe
+    sources:
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
+    sha256: 2acd88b20ed9e63d13a6279eab7ca150f769a679b0c636e1ac7daf7844f4ed88
+    bytes: 272300
+    max_bytes: 350000
+    group: wear
+    pieces:
+      head:
+        - slender
+        - sturdy
+      chest:
+        - slender
+        - sturdy
+      legs:
+        - slender
+        - sturdy
+      hands:
+        - slender
+        - sturdy
+      feet:
+        - slender
+        - sturdy
+    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
+  asset.wear_mage_keeper:
+    file: game/wear/mage/keeper.glb
+    kind: model
+    pack: ronnage_wardrobe
+    sources:
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
+      - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
+    sha256: f3347d0df19cd0be7c1917fa8a99c0aff0cdf88ca6ade13029d9630ab68243e9
+    bytes: 265408
+    max_bytes: 350000
+    group: wear
+    pieces:
+      head:
+        - slender
+        - sturdy
+      chest:
+        - slender
+        - sturdy
+      legs:
+        - slender
+        - sturdy
+      hands:
+        - slender
+        - sturdy
+      feet:
+        - slender
+        - sturdy
+    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
+  asset.tex_wear_mage:
+    file: game/wear/mage.webp
+    kind: texture
+    pack: ronnage_wardrobe
+    sources:
+      - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/T_Ranger_BaseColor.png
+    sha256: 2815fdc6cf6e6177a1537e5a01bd2e360ce08aed609a3ae24bb9d05c48b74ab5
+    bytes: 339982
+    max_bytes: 600000
+    group: wear
+    notes: cloth and leather of the parts taken from quaternius_outfits_fantasy (CC0) in own colours, the rest own work
+  asset.hair_long_hood:
+    file: game/wear/hair/long_hood.glb
+    kind: model
+    pack: quaternius_base_characters
+    sources:
+      - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Long.gltf
+    sha256: 92805edfc46088c4c9d02700b423e0de41724d6bdd3974eddb23de5947a3aeca
+    bytes: 37776
+    max_bytes: 130000
+    group: wear
+    notes: haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
+  asset.hair_buns_hood:
+    file: game/wear/hair/buns_hood.glb
+    kind: model
+    pack: quaternius_base_characters
+    sources:
+      - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Buns.gltf
+    sha256: 1ac1da84c1f7d6eeb5070c5496a7570052fe4c48a725ce4554df7085efbdc4a2
+    bytes: 38840
+    max_bytes: 130000
+    group: wear
+    notes: haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
+  asset.hair_parted_hood:
+    file: game/wear/hair/parted_hood.glb
+    kind: model
+    pack: quaternius_base_characters
+    sources:
+      - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_SimpleParted.gltf
+    sha256: 14a024ac17e9d14b6d945a9f139e18a7cbc61449c7e45d3f192b8ac2d47ea341
+    bytes: 31932
+    max_bytes: 130000
+    group: wear
+    notes: haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
+  asset.hair_short_sturdy_hood:
+    file: game/wear/hair/short_sturdy_hood.glb
+    kind: model
+    pack: quaternius_base_characters
+    sources:
+      - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Buzzed.gltf
+    sha256: 86e729c0b6ec8ba15d3d454a5204d27f34b79c2769eb31d59ebe223bdf022ff7
+    bytes: 27792
+    max_bytes: 130000
+    group: wear
+    notes: haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
+  asset.hair_short_slender_hood:
+    file: game/wear/hair/short_slender_hood.glb
+    kind: model
+    pack: quaternius_base_characters
+    sources:
+      - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_BuzzedFemale.gltf
+    sha256: c0c48188ddf006c9682a2de5a31c9cb98b12aba5f1cf2606d26c71b0205aadbf
+    bytes: 28064
+    max_bytes: 130000
+    group: wear
+    notes: haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
+  asset.hair_long_cap:
+    file: game/wear/hair/long_cap.glb
+    kind: model
+    pack: quaternius_base_characters
+    sources:
+      - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Long.gltf
+    sha256: dc50e82610fca74e95b25dad8667ad081c7d91294f42ebc07f4eaf45766f073e
+    bytes: 105108
+    max_bytes: 130000
+    group: wear
+    notes: haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
+  asset.hair_buns_cap:
+    file: game/wear/hair/buns_cap.glb
+    kind: model
+    pack: quaternius_base_characters
+    sources:
+      - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Buns.gltf
+    sha256: ad8e706bfd6fe1cc6d994c9e6301ada02304d0c73c2c6fc1691c8ff5c2e42c90
+    bytes: 114132
+    max_bytes: 130000
+    group: wear
+    notes: haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
+  asset.hair_parted_cap:
+    file: game/wear/hair/parted_cap.glb
+    kind: model
+    pack: quaternius_base_characters
+    sources:
+      - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_SimpleParted.gltf
+    sha256: 3958bd04cf252975472cc76b0c50d61277bc83bc208d6528899bc90310778c5a
+    bytes: 50764
+    max_bytes: 130000
+    group: wear
+    notes: haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
+  asset.hair_short_sturdy_cap:
+    file: game/wear/hair/short_sturdy_cap.glb
+    kind: model
+    pack: quaternius_base_characters
+    sources:
+      - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Buzzed.gltf
+    sha256: 077a53a34eea3e6cdebd78911616c9d2787c460fcdb73e18d9f954daf45077c5
+    bytes: 38620
+    max_bytes: 130000
+    group: wear
+    notes: haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
+  asset.hair_short_slender_cap:
+    file: game/wear/hair/short_slender_cap.glb
+    kind: model
+    pack: quaternius_base_characters
+    sources:
+      - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_BuzzedFemale.gltf
+    sha256: 278e5ba4d380b9a7c5707e215f7ede2d46497df351989da2bb4604acc004a7ba
+    bytes: 39148
+    max_bytes: 130000
+    group: wear
+    notes: haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
+  asset.weapon_oak_cudgel:
+    file: game/wear/weapons/oak_cudgel.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/weapons.png
+    sha256: 5822c14946506de01999fe55d12156b2121b14a9af26ef10703d57f5f3e6df87
+    bytes: 22028
+    max_bytes: 50000
+    group: wear
+  asset.weapon_iron_studded_club:
+    file: game/wear/weapons/iron_studded_club.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/weapons.png
+    sha256: d1d40836ea27ed1616a191c1462526c1107ffb06d1a5bad21bfecc6aa8b79895
+    bytes: 15684
+    max_bytes: 50000
+    group: wear
+  asset.weapon_boar_tusk_mace:
+    file: game/wear/weapons/boar_tusk_mace.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/weapons.png
+    sha256: 5dd67e174c8dba133de6cf507a950df1e7e6eacd3df1ee1a199a1111b263141f
+    bytes: 30556
+    max_bytes: 50000
+    group: wear
+  asset.weapon_stoneshell_maul:
+    file: game/wear/weapons/stoneshell_maul.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/weapons.png
+    sha256: c96ed174e26af30ff2409a01ba09aaa405d328b87d4f4af4770201a0a25d7a16
+    bytes: 32572
+    max_bytes: 50000
+    group: wear
+  asset.weapon_guild_mace:
+    file: game/wear/weapons/guild_mace.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/guild.png
+    sha256: 2fff2d5c18aa242f62b0172fc21868cc610e4ca5a602a853451012723b35bda2
+    bytes: 32944
+    max_bytes: 50000
+    group: wear
+  asset.weapon_glade_mace:
+    file: game/wear/weapons/glade_mace.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/weapons.png
+    sha256: 0ec35b0d0e4b6bdbfc0ba84cb4f203c9d9ac182b7b69a8823cd0e09668be0a7d
+    bytes: 29904
+    max_bytes: 50000
+    group: wear
+  asset.weapon_lakeside_axe:
+    file: game/wear/weapons/lakeside_axe.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/lakeside.png
+    sha256: 9dceb2e628a89c719a11a7465281a1a07daf172a9a4a814fd1b873b954bfd6fa
+    bytes: 26272
+    max_bytes: 50000
+    group: wear
+  asset.weapon_ridge_mace:
+    file: game/wear/weapons/ridge_mace.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/weapons.png
+    sha256: de3cd82716a745a21507dd9c269417e8f937e8a601715c0de9b048b66c59dc35
+    bytes: 22360
+    max_bytes: 50000
+    group: wear
+  asset.weapon_highland_sword:
+    file: game/wear/weapons/highland_sword.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/highland.png
+    sha256: 0e5d86a7d9d4196d7a085a2adf9852bf3287d4f62fe1591a307b7a2476ab71f5
+    bytes: 15504
+    max_bytes: 50000
+    group: wear
+  asset.weapon_ashen_mace:
+    file: game/wear/weapons/ashen_mace.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/weapons.png
+    sha256: f4224be3d1e3d2be3c8624250f15c87ead0df13f6f1e56c1190b1067f85eb343
+    bytes: 46096
+    max_bytes: 50000
+    group: wear
+  asset.weapon_beacon_hammer:
+    file: game/wear/weapons/beacon_hammer.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/beacon.png
+    sha256: c2aef81f79f9cbd03987f8c002cc080702e5ecd5572525a9fd38835d796deb6d
+    bytes: 36140
+    max_bytes: 50000
+    group: wear
+  asset.weapon_ninth_voice_mace:
+    file: game/wear/weapons/ninth_voice_mace.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/misc1.png
+    sha256: 2e791f7b6b3c4618e044e02fbb9a9bc09391050c292ed0f9b3dd6388f0e05b9f
+    bytes: 26872
+    max_bytes: 50000
+    group: wear
+  asset.weapon_sea_watch_mace:
+    file: game/wear/weapons/sea_watch_mace.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/weapons.png
+    sha256: 19b8f30490d438e46037bbb37e948b235ae9364a58caf88427d325e1c003ba66
+    bytes: 44736
+    max_bytes: 50000
+    group: wear
+  asset.shield_stoneshell:
+    file: game/wear/shields/stoneshell.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/armor1.png
+    sha256: eabe91bf05264fffec64f4e7457535e875eee009ad03c7ca0272ff37d84c53bd
+    bytes: 26180
+    max_bytes: 42000
+    group: wear
+  asset.shield_ninth_voice:
+    file: game/wear/shields/ninth_voice.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/beacon.png
+      - icons-2026-12-22/raw/misc1.png
+    sha256: fcb784c30aeabafb4f9564cd2fdb164d403c5b418ccceff160512540822fad80
+    bytes: 28604
+    max_bytes: 42000
+    group: wear
+  asset.shield_sea_watch:
+    file: game/wear/shields/sea_watch.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/weapons.png
+    sha256: 0aecc01ad357878eb775be6e48e96c519f814b741e210c3b8b8f209dd655a93b
+    bytes: 40216
+    max_bytes: 42000
+    group: wear
+  asset.tex_wear_weapons:
+    file: game/wear/weapons.webp
+    kind: texture
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/armor1.png
+      - icons-2026-12-22/raw/beacon.png
+      - icons-2026-12-22/raw/guild.png
+      - icons-2026-12-22/raw/highland.png
+      - icons-2026-12-22/raw/lakeside.png
+      - icons-2026-12-22/raw/misc1.png
+      - icons-2026-12-22/raw/weapons.png
+    sha256: e0798cfdf7e63b465a10ccdec70e70cf39ead23fbe53fc5c449ebbf3c04e09fb
+    bytes: 225878
+    max_bytes: 600000
+    group: wear
+  asset.apprentice_staff:
+    file: game/wear/staffs/apprentice_staff.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/weapons.png
+    sha256: 130f2779081876a02c46d89a7cff7b927475fdb0082bd7f7641b77030002de62
+    bytes: 13324
+    max_bytes: 50000
+    group: wear
+  asset.ashwood_staff:
+    file: game/wear/staffs/ashwood_staff.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/weapons.png
+    sha256: 0351b07be4cb5b7c3f055c9b15f63d8f7e2d0cbae8398f81787ca2f8013525f0
+    bytes: 14176
+    max_bytes: 50000
+    group: wear
+  asset.weaver_silk_staff:
+    file: game/wear/staffs/weaver_silk_staff.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/weapons.png
+    sha256: c9ffef9bfed672951b711c4b2fa2d82a0a26eed176fe1ce6d0cdecef13c17830
+    bytes: 27928
+    max_bytes: 50000
+    group: wear
+  asset.runecarved_staff:
+    file: game/wear/staffs/runecarved_staff.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/weapons.png
+    sha256: c35d8272e41f41a11390963c6a8bc030bc4742ae8291f591228909b35b657959
+    bytes: 28524
+    max_bytes: 50000
+    group: wear
+  asset.guild_staff:
+    file: game/wear/staffs/guild_staff.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/guild.png
+    sha256: 438eaaa30e7ca295ed87510303866b69b600b9f21f4476365bcbaaec44abf64f
+    bytes: 27484
+    max_bytes: 50000
+    group: wear
+  asset.glade_staff:
+    file: game/wear/staffs/glade_staff.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/weapons.png
+    sha256: 206286a60a19c859a532547177145968ede0edafbae4167daed22a660e7382a1
+    bytes: 22956
+    max_bytes: 50000
+    group: wear
+  asset.lakeside_staff:
+    file: game/wear/staffs/lakeside_staff.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/lakeside.png
+    sha256: 671cab872657744b2d0247495b924e687471e1f031e4674aaa2f532f428a5119
+    bytes: 27872
+    max_bytes: 50000
+    group: wear
+  asset.ridge_staff:
+    file: game/wear/staffs/ridge_staff.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/weapons.png
+    sha256: b8accc5445dc57ad1c2bb02f392674b3fcc55db71235704c16cebef7e3b1f569
+    bytes: 21944
+    max_bytes: 50000
+    group: wear
+  asset.highland_staff:
+    file: game/wear/staffs/highland_staff.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/highland.png
+    sha256: 129a4d2b80560a2c0d2ec28fb21dc778e6a2a371ddccc98d13b5cf5c30753c99
+    bytes: 20784
+    max_bytes: 50000
+    group: wear
+  asset.ashen_staff:
+    file: game/wear/staffs/ashen_staff.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/weapons.png
+    sha256: 633da1a9ba9bb4e28e642c97690613a32f2702b050b388f8cbb2488ed01e87be
+    bytes: 36248
+    max_bytes: 50000
+    group: wear
+  asset.beacon_staff:
+    file: game/wear/staffs/beacon_staff.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/beacon.png
+    sha256: 3252f67ce92f21716ca81ef6f8cf4062439e70ffb19346262be0e60b6e04aaa9
+    bytes: 26316
+    max_bytes: 50000
+    group: wear
+  asset.ninth_voice_staff:
+    file: game/wear/staffs/ninth_voice_staff.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/items_misc2.png
+    sha256: d177560ebb80d2b2042d0ed9687823bf87be6443a6fe5f6aaac5e0aef0d2f700
+    bytes: 39552
+    max_bytes: 50000
+    group: wear
+  asset.willow_charm:
+    file: game/wear/staffs/willow_charm.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/guild.png
+    sha256: e8abc7847ca1fc5e84c373f6ecc3cdbaac3e1bf3c0efe6ce6de27265b23fe03e
+    bytes: 21328
+    max_bytes: 50000
+    group: wear
+  asset.chalk_rune_focus:
+    file: game/wear/staffs/chalk_rune_focus.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/weapons.png
+    sha256: 422bd003de1f392efbf4bc32c209986ff455c783795780f2992251de9bfdce29
+    bytes: 14788
+    max_bytes: 50000
+    group: wear
+  asset.guild_focus:
+    file: game/wear/staffs/guild_focus.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/guild.png
+    sha256: 6724eed1cf01ff69efe6abd9ed0a8adb5f0f0b70a5e3c1bb9d135c57e25b0360
+    bytes: 21408
+    max_bytes: 50000
+    group: wear
+  asset.glade_focus:
+    file: game/wear/staffs/glade_focus.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/misc1.png
+    sha256: 5d331a21919db15dccd286a01c3b2b983bc3e38a113fbd0afd32c369cde976f0
+    bytes: 30404
+    max_bytes: 50000
+    group: wear
+  asset.lakeside_focus:
+    file: game/wear/staffs/lakeside_focus.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/lakeside.png
+    sha256: d24c84af99b207c6b60964b5b98076d9463047cf9f08df93de257acf35fac6b3
+    bytes: 20812
+    max_bytes: 50000
+    group: wear
+  asset.ridge_focus:
+    file: game/wear/staffs/ridge_focus.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/misc1.png
+    sha256: fae85f3d98a2cb51c40ebccb62694c27b8f870afa04ab5a53b0aa5ec44483529
+    bytes: 21292
+    max_bytes: 50000
+    group: wear
+  asset.highland_focus:
+    file: game/wear/staffs/highland_focus.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/highland.png
+    sha256: b5ccdeb263689a77d464d0d6a27ada156a8241f6b0731e51b59467e585e25f83
+    bytes: 19340
+    max_bytes: 50000
+    group: wear
+  asset.ashen_focus:
+    file: game/wear/staffs/ashen_focus.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/misc1.png
+    sha256: 620a5a9d2eddb347b68e27c9288347342d5984fd36ee444f370b6fe060611b5a
+    bytes: 22316
+    max_bytes: 50000
+    group: wear
+  asset.beacon_focus:
+    file: game/wear/staffs/beacon_focus.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/beacon.png
+    sha256: bc8d2e388379b21a76ce7f2292e5f6e698eb1846474df627b13ea65debb1ab92
+    bytes: 23488
+    max_bytes: 50000
+    group: wear
+  asset.ninth_voice_focus:
+    file: game/wear/staffs/ninth_voice_focus.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/beacon.png
+      - icons-2026-12-22/raw/items_misc2.png
+      - icons-2026-12-22/raw/misc1.png
+    sha256: 2075d415b9631f11afca8648422fb96114a40e09219f584fe341f8422fc958a6
+    bytes: 25156
+    max_bytes: 50000
+    group: wear
+  asset.sea_watch_staff:
+    file: game/wear/staffs/sea_watch_staff.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/guild.png
+      - icons-2026-12-22/raw/items_misc2.png
+      - icons-2026-12-22/raw/lakeside.png
+      - icons-2026-12-22/raw/misc1.png
+    sha256: 97ea2b5eb9b362b717227e8ba0ab6e4ba75077cb32ece0d04713ddb86a191793
+    bytes: 49120
+    max_bytes: 50000
+    group: wear
+  asset.sea_watch_focus:
+    file: game/wear/staffs/sea_watch_focus.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/guild.png
+      - icons-2026-12-22/raw/items_misc2.png
+      - icons-2026-12-22/raw/lakeside.png
+      - icons-2026-12-22/raw/misc1.png
+    sha256: db2a54357b5c6fd248b717676eb7dd8eff0e034c6e4dc4ad9167d719441f121a
+    bytes: 29544
+    max_bytes: 50000
+    group: wear
+  asset.tex_wear_staffs:
+    file: game/wear/staffs.webp
+    kind: texture
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/beacon.png
+      - icons-2026-12-22/raw/guild.png
+      - icons-2026-12-22/raw/highland.png
+      - icons-2026-12-22/raw/items_misc2.png
+      - icons-2026-12-22/raw/lakeside.png
+      - icons-2026-12-22/raw/misc1.png
+      - icons-2026-12-22/raw/weapons.png
+    sha256: 530d2e73373ef62ba4040f0ed8deceb3139a7b52997dbf7976b0566d82f8cf31
+    bytes: 137364
+    max_bytes: 600000
+    group: wear

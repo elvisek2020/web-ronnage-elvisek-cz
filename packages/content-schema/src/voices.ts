@@ -4,7 +4,16 @@
  * written line is the subtitle. The clip of a line follows from its key (`voiceAssetId` of voice-catalog.ts).
  */
 import { z } from 'zod';
-import { I18nKey, NonNegative, NonNegativeInt, Positive, PositiveInt, Probability } from './common';
+import {
+  I18nKey,
+  NonNegative,
+  NonNegativeInt,
+  Positive,
+  PositiveInt,
+  Probability,
+  QuestId,
+} from './common';
+import { EventId } from './event-parts';
 import { NPC_ROLES } from './npcs';
 
 export const VoiceRulesSchema = z.strictObject({
@@ -28,6 +37,10 @@ export const VoiceRulesSchema = z.strictObject({
 });
 export type VoiceRules = z.output<typeof VoiceRulesSchema>;
 
+/** What a creature may say beside a fight, once in a long while: it gave the character up, it beat it, the character put out its fire. */
+export const VOICE_MOMENTS = ['lost', 'won', 'doused'] as const;
+export type VoiceMoment = (typeof VOICE_MOMENTS)[number];
+
 /** R2.2: when creatures that are people shout (`MobPerson.calls`). The client alone decides, nothing goes over the wire. */
 export const VoiceCallRulesSchema = z.strictObject({
   /** Nobody farther than this is heard or read (m). */
@@ -38,8 +51,39 @@ export const VoiceCallRulesSchema = z.strictObject({
   gap_s: NonNegative,
   /** How long the words stand over the head (s). */
   show_s: Positive,
+  /** Whole sentences beside a fight. Absent = nobody says them. */
+  moments: z
+    .strictObject({
+      /** Whoever gave up the chase is farther away than whoever begins a fight (m). */
+      radius_m: Positive,
+      chance: z.record(z.enum(VOICE_MOMENTS), Probability),
+      /** After one of them nobody says another one for this long (s). */
+      pause_s: NonNegative,
+      show_s: Positive,
+    })
+    .optional(),
 });
 export type VoiceCallRules = z.output<typeof VoiceCallRulesSchema>;
+
+/** How an event has to have ended for a line (`npc_text.<name>.event_won`). */
+export const VoiceEventSchema = z.union([
+  /** A chain: while this aftermath of it lasts, for whoever has the level to take part. */
+  z.strictObject({ id: EventId, aftermath: z.string().min(1) }),
+  /** An invasion leaves nothing behind that the server would tell of: so long after the end the client saw (s). */
+  z.strictObject({ id: EventId, outcome: z.enum(['success', 'failure']), for_s: Positive }),
+]);
+export type VoiceEvent = z.output<typeof VoiceEventSchema>;
+
+/** What must be true for one line, beside what its name says. */
+export const VoiceWhenSchema = z.strictObject({
+  event: VoiceEventSchema.optional(),
+  quest_done: QuestId.optional(),
+  /** Not finished yet, also not begun: like `zone.npcs[].when`. */
+  quest_open: QuestId.optional(),
+});
+export type VoiceWhen = z.output<typeof VoiceWhenSchema>;
+
+const Hour = z.number().min(0).max(24);
 
 /** When a person says something to somebody who walks past (`npc_text.<name>.pass…`). The client alone decides, nothing goes over the wire. */
 export const VoicePassingRulesSchema = z
@@ -64,6 +108,10 @@ export const VoicePassingRulesSchema = z
     calm_s: NonNegative,
     /** How long the words stand over the head (s). */
     show_s: Positive,
+    /** Hours of the day of the world in which the lines `evening` are true; `from` > `to` goes over midnight. */
+    evening: z.strictObject({ from: Hour, to: Hour }).optional(),
+    /** Text key of a line said in passing → when it is true. */
+    when: z.record(I18nKey, VoiceWhenSchema).optional(),
   })
   .refine(
     ({ again_m, radius_m, radius_of = {} }) =>

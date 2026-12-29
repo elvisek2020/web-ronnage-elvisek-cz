@@ -13,6 +13,7 @@ appearance:
     hair_color: ash
     skin_color: '#a89a8c'
     worn: { chest: item.quilted_vest, legs: item.wool_trousers, feet: item.worn_boots }
+    simple: workday
     weapon: asset.weapon_cudgel
     scarf: '#d9d2c2'
     defeat: flee

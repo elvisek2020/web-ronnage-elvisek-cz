@@ -96,6 +96,18 @@ describe.skipIf(!hasContent)('a creature that is a person', () => {
     expect(lookOf(BRANDER).worn?.hair).toEqual(['asset.hair_long']);
   });
 
+  it('nobody of the land shows the first clothes of a player', () => {
+    // A long robe hides the trousers; a shadow looks like whoever fights it.
+    const seen = shippedMobPeople().filter(({ person: one }) => one.mirror !== true);
+    expect(seen.length).toBeGreaterThan(15);
+    for (const { id, person: one } of seen) {
+      const plain = lookOf(one).worn!.pieces.filter(({ family }) => family === 'plain');
+      const slots = plain.map(({ slot }) => slot).filter((slot) => slot !== 'head');
+      const robe = one.worn.chest === 'item.ashen_robe';
+      expect(slots, id).toEqual(robe ? ['legs'] : []);
+    }
+  });
+
   it('every clip it names is there: its blow, its casts, its flight', async () => {
     const look = lookOf(STOKER);
     const assets = await loadCharacterAssets(look, shippedRegistry(catalog), catalog);

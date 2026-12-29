@@ -23,6 +23,11 @@ mob_call.landlord:
   call2: 'Kdo mi tu šlape po dvorku?'
   call3: 'Zavírám krám!'
   flee: 'Dobře, dobře. Nájem se ruší.'
+# The stone at the end of the chain: its one word, louder where it floods everything, and the second one it is taught (quest.second_word).
+mob_call.word_stone:
+  call1: 'Zpátky.'
+  call2: 'Zpátky!'
+  come: 'Pojď.'
 mob_call.vigil:
   call1: 'Neusínej!'
   call2: 'Ještě je včera!'

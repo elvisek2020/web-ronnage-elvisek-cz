@@ -13,12 +13,12 @@ import {
   legCloth,
   plate,
   seat,
+  shirtOf,
   SHORT_SKIRT,
   shoulderChart,
   sleeve,
   Soup,
 } from './helpers.js';
-import { shirtOf } from './plain.js';
 
 const palette = {
   mail: '#737a81',

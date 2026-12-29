@@ -103,7 +103,11 @@ describe('creatures that are people', () => {
         [STOKER, 'beard: none', 'beard: blue'],
         [STOKER, 'chest: item.ashen_armor', 'chest: item.ashen_boots'],
         [STOKER, 'feet: item.ashen_boots', 'feet: item.seven_league_boots'],
-        [STOKER, 'weapon: asset.weapon_oak_cudgel', 'weapon: asset.creature_donkey'],
+        [
+          STOKER,
+          'weapon: asset.weapon_oak_cudgel',
+          'weapon: asset.creature_donkey\n    simple: toga',
+        ],
       ),
     ).toEqual([
       `${at}class: unknown class "class.bard"`,
@@ -112,6 +116,7 @@ describe('creatures that are people', () => {
       `${at}worn.chest: item.ashen_boots is not worn on chest`,
       `${at}worn.feet: unknown item "item.seven_league_boots"`,
       `${at}weapon: asset.creature_donkey has no gear mount (content/visuals/characters.yaml)`,
+      `${at}simple: no class has the family "toga" (content/visuals/wardrobe.yaml)`,
     ]);
   });
 
@@ -138,6 +143,14 @@ describe('creatures that are people', () => {
       expect.stringMatching(/asset\.voice_ash_raider_f_call1 has no line/),
       expect.stringMatching(/ash_raider_f\.call4.*no creature shouts it/),
     ]);
+    // A sentence beside a fight stands in its own place.
+    expect(
+      await issuesOf([
+        STOKER,
+        'flee: { text_key: mob_call.ash_raider_f.flee }',
+        'lost: { text_key: mob_call.ash_raider_f.won }',
+      ]),
+    ).toEqual([`${calls}lost.text_key: must be mob_call.<voice>.lost`]);
     const changed = await issuesOf(['voices.yaml', 'Do ohně s tím!', 'Do vody s tím!']);
     expect(changed).toHaveLength(1);
     expect(changed[0]).toContain('no longer one piece of the text');

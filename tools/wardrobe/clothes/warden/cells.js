@@ -162,7 +162,10 @@ const SHIELDS = {
 export const CELLS = {
   ...SHARED,
   ranger: { x: 0, y: 0, w: 512, h: 512, vendor: 'ranger' },
-  peasant: { x: 512, y: 0, w: 512, h: 512, vendor: 'peasant' },
+  /** Half a doublet from the middle of the breast (s = 0) to the middle of the back, hem to shoulder: seams, stitches, a woven rhomb (plain). */
+  tailor: { x: 512, y: 0, w: 512, h: 512 },
+  /** A braid of gold thread along s (plain). */
+  braid: { x: 1280, y: 1280, w: 256, h: 256 },
   cracks: { x: 1024, y: 0, w: 512, h: 512, raw: true },
   stone: { x: 1536, y: 0, w: 256, h: 256 },
   scales: { x: 1792, y: 0, w: 256, h: 256 },
@@ -248,7 +251,84 @@ const stitch = (s, t) =>
 const sewn = (list, x, y, line) => (inside(list, x, y) ? 1 : border(list, x, y) < line ? 0 : -1);
 
 /** Own painters `(s, t) => [brightness, alpha, own colour?]`, see paint.js. */
+/** Seams of the doublet: [t, s] from the hem to the shoulder. */
+const SEAMS = [
+  // Over the breast into the arm hole, at the side, over the shoulder blade.
+  [
+    [0, 0.3],
+    [0.35, 0.21],
+    [0.62, 0.27],
+    [0.8, 0.4],
+    [1, 0.46],
+  ],
+  [
+    [0, 0.55],
+    [0.35, 0.53],
+    [1, 0.55],
+  ],
+  [
+    [0, 0.72],
+    [0.35, 0.8],
+    [0.62, 0.73],
+    [0.82, 0.62],
+    [1, 0.58],
+  ],
+];
+const along = (list, t) => {
+  const i = Math.max(
+    1,
+    list.findIndex(([x]) => x >= t),
+  );
+  const [[t0, s0], [t1, s1]] = [list[i - 1], list[i]];
+  const f = (t - t0) / (t1 - t0);
+  return s0 + (s1 - s0) * f * f * (3 - 2 * f);
+};
 export const PAINTERS = {
+  tailor: (s, t) => {
+    // Rhombs woven into the cloth, only just seen.
+    const [p, q] = [wave(s * 13 + t * 17), wave(s * 13 - t * 17)];
+    const rhomb = c01((Math.max(p, q) - 0.86) * 9);
+    const dot = c01(((1 - p) * (1 - q) - 0.62) * 5);
+    let v = 0.6 + 0.055 * rhomb + 0.05 * dot + 0.16 * (fbm(s, t, 6, 4, 301) - 0.5);
+    v += 0.03 * Math.sin(s * 900) * Math.sin(t * 900);
+    // Cloth drawn in at the waist: short soft creases that die out upwards.
+    const pull = Math.exp(-(((t - 0.36) / 0.13) ** 2));
+    v += 0.09 * pull * Math.sin(s * 34 + 5 * fbm(s, t, 3, 2, 302)) - 0.05 * pull;
+    for (const seam of SEAMS) {
+      const d = s - along(seam, t);
+      const far = Math.abs(d);
+      // Into the arm hole the seams die out: there the cloth turns over the shoulder and a dark line would look like a tear.
+      const on = c01((0.8 - t) / 0.1);
+      if (on === 0) continue;
+      v -= 0.3 * on * c01(1 - far / 0.0045);
+      v += 0.07 * on * Math.exp(-(((far - 0.03) / 0.02) ** 2));
+      v -= 0.06 * on * Math.exp(-((far / 0.02) ** 2));
+      // A row of stitches on both sides.
+      if (Math.abs(far - 0.0115) < 0.0022 && (t * 62) % 1 < 0.62) v += 0.2 * on;
+    }
+    // The edge that is buttoned over.
+    v -= 0.26 * c01(1 - Math.abs(s - 0.05) / 0.004);
+    if (Math.abs(s - 0.04) < 0.002 && (t * 62) % 1 < 0.62) v += 0.18;
+    v -= 0.1 * c01((t - 0.93) / 0.07);
+    return [v, gloss(0.05 + 0.12 * Math.max(rhomb, dot))];
+  },
+  braid: (s, t) => {
+    // Two strands that cross four times, a cord at each edge.
+    const y = (t - 0.5) * 2;
+    const strand = (phase) => 0.52 * Math.sin((s * 4 + phase) * Math.PI);
+    const over = Math.cos(s * 8 * Math.PI) > 0;
+    const a = c01(1 - Math.abs(y - strand(0)) / 0.2);
+    const b = c01(1 - Math.abs(y - strand(1)) / 0.2);
+    const [top, low] = over ? [a, b] : [b, a];
+    const knot = top > 0.04 ? 0.45 + 0.45 * Math.sqrt(top) : low > 0.04 ? 0.28 + 0.35 * low : 0.2;
+    const cord = Math.abs(Math.abs(y) - 0.86);
+    const twist = 0.75 + 0.2 * Math.sin((s * 26 + y * 2) * 2 * Math.PI);
+    const v = cord < 0.13 ? twist * Math.sqrt(1 - cord / 0.13) * 0.9 + 0.1 : knot;
+    return [
+      v * (0.94 + 0.12 * Math.sin((s * 90 + t * 60) * 2 * Math.PI)),
+      gloss(v > 0.4 ? 0.62 : 0.1),
+    ];
+  },
   /** Ashen: cold black slabs with light chipped rims, fire in the deep seams between some of them (own colours). */
   cracks: (s, t) => {
     const ws = s + 0.11 * (fbm(s, t, 5, 5, 17) - 0.5);

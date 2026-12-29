@@ -36,12 +36,12 @@ assets:
       skin: { px: 512, quality: 80, desaturate: true, target_mean: 222 }
       eyes: { px: 128, quality: 85 }
       eyebrow_grey: 0.55
-      mouth: &mouth_sturdy { at: [0.3577, 0.5144], half: 0.0625, up_m: 0.0048 }
+      mouth: &mouth_sturdy { at: [0.3577, 0.5144], half: 0.0625, up_m: 0.0052 }
       face:
         lid_up_m: 0.0012
         lower_up_m: 0.0004
         lash: { high_m: 0.0009, wing_m: 0.0005, wing_up_m: 0, paint: 0.3 }
-        brow: { high_m: 0.0072, up_m: 0.0008, inner_up_m: 0.001 }
+        brow: { high_m: 0.0068, up_m: 0.0012, inner_up_m: 0.0014 }
       fine:
         relief: 'Universal Base Characters[Standard]/Base Characters/Textures/Normals Unity - Godot/T_Superhero_Male_Normal.png'
         px: 512
@@ -80,12 +80,12 @@ assets:
       skin: { px: 512, quality: 80, desaturate: true, target_mean: 222 }
       eyes: { px: 128, quality: 85 }
       eyebrow_grey: 0.55
-      mouth: &mouth_slender { at: [0.366, 0.53], half: 0.06, up_m: 0.0052 }
+      mouth: &mouth_slender { at: [0.366, 0.53], half: 0.06, up_m: 0.0062 }
       face:
         lid_up_m: 0.0021
         lower_up_m: 0.0005
         lash: { high_m: 0.0013, wing_m: 0.0028, wing_up_m: 0.0016, paint: 0.3 }
-        brow: { high_m: 0.0048, up_m: 0, inner_up_m: 0.0014 }
+        brow: { high_m: 0.0046, up_m: 0.0006, inner_up_m: 0.0024 }
       fine:
         relief: 'Universal Base Characters[Standard]/Base Characters/Textures/Normals Unity - Godot/T_Superhero_Female_Normal.png'
         px: 512

@@ -1,50 +1,14 @@
 /** M6.5: in a blow and in a run no thigh may come out through a closed skirt; from 17 m it is a dark patch on light cloth. */
-import {
-  AnimationMixer,
-  BufferAttribute,
-  BufferGeometry,
-  DoubleSide,
-  type Bone,
-  Matrix4,
-  Mesh,
-  MeshBasicMaterial,
-  Raycaster,
-  Skeleton,
-  SkinnedMesh,
-  Vector3,
-} from 'three';
+import { type Mesh, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { resolveLook } from '../appearance-render';
-import { characterClips } from '../character-clips';
-import { loadCharacterAssets } from '../character-figure';
-import { bodyRig } from './body-rig';
-import type { Piece } from './piece';
-import { piecesOfWorn } from './pieces';
-import { hasContent, shippedCatalogs, shippedRegistry } from './shipped-fixture';
+import { inClip } from './posed-fixture';
+import { hasContent } from './shipped-fixture';
 
 const WARDEN = 'class.warden';
 /** Distance of the rays (m) and how much of a thigh may show on one side (cm²; it was up to 195). */
 const STEP_M = 0.02;
 const MAX_PATCH_CM2 = 40;
 const KNEE_CM2 = 110;
-
-/** A piece as it stands in the pose of the bones. */
-function standing({ geometry, joints, inverses }: Piece, bones: ReadonlyMap<string, Bone>): Mesh {
-  const mesh = new SkinnedMesh(geometry);
-  mesh.bind(
-    new Skeleton(
-      joints.map((name) => bones.get(name)!),
-      [...inverses],
-    ),
-    new Matrix4(),
-  );
-  const points = Array.from({ length: geometry.getAttribute('position').count }, (_, i) =>
-    mesh.getVertexPosition(i, new Vector3()),
-  );
-  const shape = new BufferGeometry().setFromPoints(points);
-  shape.setIndex(new BufferAttribute(geometry.index!.array, 1));
-  return new Mesh(shape, new MeshBasicMaterial({ side: DoubleSide }));
-}
 
 /** Area (cm²) at the top of a thigh, looked at from `degrees`, where the trousers lie just outside of the skirt. */
 function patchOf(skirt: Mesh, trousers: Mesh, hip: Vector3, knee: Vector3, degrees: number) {
@@ -64,38 +28,6 @@ function patchOf(skirt: Mesh, trousers: Mesh, hip: Vector3, knee: Vector3, degre
   }
   return hits * (STEP_M * 100) ** 2;
 }
-
-const { render, items } = hasContent ? shippedCatalogs() : ({} as never);
-
-/** Coat and trousers on a body in moments of a clip: `see` gets both pieces and the place of a joint. */
-async function inClip(
-  cls: string,
-  body: string,
-  [chest, legs]: readonly [string, string],
-  name: 'attack' | 'run',
-  shares: readonly number[],
-  see: (skirt: Mesh, trousers: Mesh, at: (joint: string) => Vector3, share: number) => void,
-): Promise<void> {
-  const pieces = piecesOfWorn(`,${chest},${legs},,`, cls, render.visuals.wardrobe, items);
-  const bare = { weapon: null, offhand: null };
-  const look = resolveLook(render, cls, '#888888', { body }, bare, pieces);
-  const assets = await loadCharacterAssets(look, registry, render);
-  const [skirt, trousers] = (['chest', 'legs'] as const).map(
-    (slot) => assets.worn!.find(({ piece }) => piece.slot === slot)!.piece,
-  ) as [Piece, Piece];
-  const { object, bones } = bodyRig(assets.body).build();
-  const byName = new Map(bones.map((bone) => [bone.name, bone]));
-  const at = (joint: string) => byName.get(joint)!.getWorldPosition(new Vector3());
-  const mixer = new AnimationMixer(object);
-  const clip = characterClips(look, assets.body, assets.animations, render)[name]!;
-  mixer.clipAction(clip).play();
-  for (const share of shares) {
-    mixer.setTime(share * clip.duration);
-    object.updateMatrixWorld(true);
-    see(standing(skirt, byName), standing(trousers, byName), at, share);
-  }
-}
-const registry = hasContent ? shippedRegistry(render) : (null as never);
 
 describe.skipIf(!hasContent)('a short skirt in the blow of the warden', () => {
   const COATS = ['quilted_vest', 'ringmail_shirt', 'guild_armor', 'glade_jerkin', 'highland_armor'];
@@ -149,6 +81,9 @@ describe.skipIf(!hasContent)('a short skirt in a run', () => {
     [WARDEN, 'highland_armor', 'highland_leggings', 'behind', 80],
     [WARDEN, 'glade_jerkin', 'glade_leggings', 'behind', 25],
     ['class.rune_mage', 'rune_stitched_robe', 'wool_trousers', 'ahead', 25],
+    // The first tunic: two tails on the thighs before, two long ones behind.
+    ['class.rune_mage', 'quilted_vest', 'wool_trousers', 'ahead', 12],
+    ['class.rune_mage', 'quilted_vest', 'wool_trousers', 'behind', 12],
   ];
   const MOMENTS = Array.from({ length: 12 }, (_, i) => i / 12);
   it.each(COATS)(

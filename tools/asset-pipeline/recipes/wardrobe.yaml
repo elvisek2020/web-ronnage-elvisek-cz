@@ -15,12 +15,10 @@ assets:
       sources:
         - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
         - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
-        - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Peasant_Feet.gltf
-        - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Peasant_Legs.gltf
         - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
-        - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Peasant_Feet.gltf
-        - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Peasant_Legs.gltf
+        - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
         - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
+        - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
   asset.wear_warden_hide:
     file: game/wear/warden/hide.glb
     kind: model
@@ -193,6 +191,24 @@ assets:
         - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
         - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
         - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
+  asset.wear_folk_workday:
+    file: game/wear/folk/workday.glb
+    kind: model
+    pack: ronnage_wardrobe
+    group: region
+    max_bytes: 350000
+    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
+    process:
+      type: existing
+      sources:
+        - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
+        - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
+        - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Peasant_Feet.gltf
+        - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Peasant_Legs.gltf
+        - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
+        - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Peasant_Feet.gltf
+        - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Peasant_Legs.gltf
+        - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
   asset.shield_buckler:
     file: game/wear/shields/buckler.glb
     kind: model
@@ -300,7 +316,6 @@ assets:
         - icons-2026-12-22/raw/highland.png
         - icons-2026-12-22/raw/lakeside.png
         - icons-2026-12-22/raw/weapons.png
-        - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/T_Peasant_BaseColor.png
         - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/T_Ranger_BaseColor.png
   asset.wear_mage_plain:
     file: game/wear/mage/plain.glb

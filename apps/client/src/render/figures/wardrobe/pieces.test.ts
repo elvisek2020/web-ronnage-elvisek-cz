@@ -70,6 +70,20 @@ describe.skipIf(!hasContent)('from the clothes of a character to the models that
       }
     });
 
+    it('dresses somebody of the land in what he works in instead of the first clothes of a player', () => {
+      const items = { ...worn('head', 'item.leather_cap'), ...worn('chest', 'item.quilted_vest') };
+      const familiesOf = (classId: string, simple?: string) =>
+        piecesOf(wardrobe, classId, { ...items, ...worn('legs', 'item.guild_leggings') }, simple)
+          ?.pieces.map(({ slot, family }) => `${slot} ${family}`)
+          .join();
+      expect(familiesOf(WARDEN)).toBe('head plain,chest plain,legs guild,hands plain,feet plain');
+      const folk = 'head plain,chest workday,legs guild,hands workday,feet workday';
+      expect(familiesOf(WARDEN, 'workday')).toBe(folk);
+      // The set of the other class when the own one has none; an unknown family changes nothing.
+      expect(familiesOf(MAGE, 'workday')).toBe(folk);
+      expect(familiesOf(WARDEN, 'toga')).toBe(familiesOf(WARDEN));
+    });
+
     it('knows nothing without a wardrobe or simple clothes of the class', () => {
       expect(piecesOf(null, WARDEN, {})).toBeNull();
       expect(piecesOf(wardrobe, 'class.new', {})).toBeNull();

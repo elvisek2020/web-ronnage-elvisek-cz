@@ -134,7 +134,7 @@ export function mobPersonLook(
       beard: person.beard ?? 'none',
     },
     { weapon: person.weapon ?? null, offhand: person.offhand ?? null },
-    piecesOf(catalog.visuals.wardrobe, person.class, wornItemsOf(worn, items)),
+    piecesOf(catalog.visuals.wardrobe, person.class, wornItemsOf(worn, items), person.simple),
   );
   const lite = (id: string) => (Object.hasOwn(catalog.assets, `${id}_lite`) ? `${id}_lite` : id);
   // Under a hood or a cap the hair is another cut, and those have one version only.

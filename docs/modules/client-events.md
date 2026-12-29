@@ -187,6 +187,7 @@ z obsahu (`__EVENT_GUIDE__`). **Bez řetězu v obsahu nic z toho nevznikne** (dr
 - Průběh ukazuje pruh sesílání („Hašení ohně“, `EVENT_WORK`), jmenovka po tu dobu zmizí. Přeruší ho totéž co práci na předmětu úkolu: pohyb, vlastní akce, zásah, smrt, posazení.
 - Další `F` během hašení nedělá nic (ani „nic k sebrání“, ani rozhovor s člověkem vedle, který by práci přerušil).
 - Když je někdo rychlejší nebo je krok mezitím prohraný, cesta k ohni nic nespustí. Uhašení vidí a slyší všichni kolem (`smoke_out`, zvuk `smoke`).
+  Kdo oheň uhasil sám, na toho může nejbližší nosič ohně zakřičet (`EVENT_WORK.doused`, [client-voice.md](client-voice.md#slova-vedle-boje)).
 - **Kouř** je jedno volání kreslení pro všechny ohně, pohybuje ho shader. Je vidět do 460 m i na `low`: co je za hranicí dohledu, kreslí se na ní ve stejné velikosti na obrazovce.
   Barvu bere z barvy mlhy, proto sedí ve dne, v noci i v každé kvalitě. Zblízka je to jen závoj a před kamerou žádný, aby byl vidět boj.
 - Omezený pohyb (`prefers-reduced-motion`): kouř stojí a zmizí s ohněm.

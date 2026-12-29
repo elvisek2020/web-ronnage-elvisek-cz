@@ -4,11 +4,17 @@
  */
 import { defineClientFeature } from '../../host/context';
 import { PEOPLE } from '../../host/tokens';
+import { bakedEventGuide } from '../../events/event-guide';
 import { bakedNpcGuide } from '../../npc/npc-guide';
+import { renderQualityOf } from '../../settings';
+import { takesPart } from '../../ui/event-chain-banner';
 import { bakedVoiceCatalog } from '../../voice/catalog';
+import { isTrueNow, type OccasionFacts } from '../../voice/occasions';
 import { Passing } from '../../voice/passing';
-import { NPC_TALK } from '../npc/public';
-import { createHush, SMALL_TALK } from './public';
+import { EVENTS } from '../events/public';
+import { INDOORS } from '../indoors/public';
+import { NPC_TALK, QUESTS_IN_TALK } from '../npc/public';
+import { createAlarm, createSmoke, SMALL_TALK } from './public';
 
 /** Where the character is, is looked at so often (ms). */
 const LOOK_MS = 200;
@@ -28,6 +34,39 @@ export const passingFeature = defineClientFeature({
         people.map(({ id, role }) => [id, role] as const),
       ),
     );
+    const events = ctx.use(EVENTS);
+    const chains = bakedEventGuide();
+    /** Kept over a lost connection: the server never tells again how a raid ended. */
+    let raid: { readonly id: string; readonly outcome: string; readonly atMs: number } | null =
+      null;
+    const forgetRaid = events.subscribe((change) => {
+      if (change.type !== 'state' || change.kind !== 'invasion' || !change.entry) return;
+      const { id, phase } = change.entry.state;
+      const isOver = phase === 'success' || phase === 'failure';
+      raid = isOver ? { id, outcome: phase, atMs: performance.now() } : null;
+    });
+    const sky = () => ctx.world?.world.atmosphere.state();
+    const facts: OccasionFacts = {
+      weather() {
+        const seen = sky()?.weather ?? null;
+        // Without the drops („Nízká“) nobody can see that it rains, and under a roof it does not.
+        const isDry = !renderQualityOf(settings.get().graphics).weatherEffects;
+        const isInside = ctx.find(INDOORS)?.room() != null;
+        return isInside || (seen === 'rain' && isDry) ? null : seen;
+      },
+      hour() {
+        const now = sky();
+        return now ? now.timeOfDay * 24 : null;
+      },
+      isDone: (questId) => ctx.find(QUESTS_IN_TALK)?.store.isDone(questId) === true,
+      // Below the level of the chain its banner and marks do not exist, and neither do words about it.
+      aftermathOf: (chainId) =>
+        takesPart(chains, chainId, me.level)
+          ? (events.aftermaths.find((one) => one.chainId === chainId)?.id ?? null)
+          : null,
+      lastInvasion: () => raid && { ...raid, agoMs: performance.now() - raid.atMs },
+      inSmoke: createSmoke(ctx),
+    };
     const people = new Passing({
       ...passing,
       roleOf: (npcId) => roles.get(npcId) ?? null,
@@ -35,6 +74,7 @@ export const passingFeature = defineClientFeature({
         nearest: (x, z, radiusM) => layer.nearest(x, z, radiusM),
         positionOf: (npcId) => layer.positionOf(npcId),
         seen: (npcId) => layer.maySay(npcId),
+        holds: (textKey) => isTrueNow(textKey, passing.rules, facts),
       },
       random: Math.random,
       prepare: ({ clip }) => audio.prepareSpeech([clip]),
@@ -48,7 +88,7 @@ export const passingFeature = defineClientFeature({
       begin: (showS, nowMs) => void (othersMs = nowMs + showS * 1000),
     });
     /** Something that matters more: nobody jokes over a fight, an alarm, a talk or what the player reads. */
-    const hush = createHush(ctx);
+    const alarm = createAlarm(ctx);
 
     // Whoever is talked to goes first, also when his greeting is not spoken.
     const stop = ctx.use(NPC_TALK).onGreeting(() => {
@@ -60,13 +100,16 @@ export const passingFeature = defineClientFeature({
       frame(nowMs) {
         if (nowMs < nextLookMs || !settings.get().interface.passingWords) return;
         nextLookMs = nowMs + LOOK_MS;
-        const remark = people.step(me.pose(), hush() || nowMs < othersMs, nowMs);
+        const remark = people.step(me.pose(), alarm() || nowMs < othersMs, nowMs);
         if (!remark) return;
         saidMs = nowMs;
         layer.say(remark.npcId, ctx.t(remark.textKey), passing.rules.show_s);
         void audio.speak(remark.clip);
       },
-      dispose: stop,
+      dispose() {
+        stop();
+        forgetRaid();
+      },
     };
   },
 });

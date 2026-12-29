@@ -77,7 +77,7 @@ export class ChatBubbles {
   }
 
   /** Shows `text` above `entityId` (replacing its previous bubble); placed on the next update. */
-  show(entityId: number, text: string, nowMs: number): void {
+  show(entityId: number, text: string, nowMs: number, showS = this.showS): void {
     if (!this.enabled || text === '') return;
     this.drop(entityId);
     const element = document.createElement('div');
@@ -98,7 +98,7 @@ export class ChatBubbles {
       element,
       ref: { object, element },
       bornMs: nowMs,
-      durationS: this.showS ?? bubbleDurationS(text),
+      durationS: showS ?? bubbleDurationS(text),
     });
     while (this.bubbles.size > MAX_BUBBLES) {
       const oldest = this.bubbles.keys().next();

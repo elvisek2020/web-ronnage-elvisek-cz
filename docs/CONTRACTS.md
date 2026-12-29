@@ -4030,8 +4030,12 @@ Spec and owners: [R2.md §10–§15](milestones/R2.md). Laid before the lanes, t
 - **Content (optional):** effect `blink`; `damage.jump`, `area` of `buff` and `hot`; `skill.only_if`; `ground.{pulses, every_s, max_targets}`; mob `appearance.person` with model
   `person`, `ai.pack_call.band`, `ai.wander_m`, `ai.skill_gap_s`; `voices.calls`; `VOICE_GREETINGS` + `quest`, `ember`, `again2`, `VOICE_CALLS`; new ids in `SKILL_ICONS`, `ITEM_ICONS`, `QUEST_OBJECT_MODELS`.
 - **What people say to somebody who walks past (after R2.4, additive, no version):** `voices.passing` (`VoicePassingRulesSchema`), `VOICE_PASSING` `pass1`–`pass3` (`voicePassingOf`), `VoiceCatalog.passing`;
+  29 December 2026, lines for a moment: `VOICE_OCCASIONS` `event_won`, `event_lost`, `rain`, `fog`, `evening` (in this order), `passing.evening {from, to}`, `passing.when` (text key → `event {id, aftermath}` or
+  `{id, outcome, for_s}`, `quest_done`, `quest_open`), `VOICE_GREETINGS` + `home`; no new message, the client knows all of it.
   `again2` left `VOICE_GREETINGS`, nobody used it. Client: feature `passing`, `NpcLayer.say` / `maySay`, `NameplateRef.slide.speaks`, `GameAudio.speaking`, `Windows.largeOpen`,
   `interface.passingWords` (settings stay v8, account section `view` format 3).
+- **Words of a fight that have their moment (29 December 2026, additive, no version, client only):** `VOICE_CALLS` + `lost`, `won`, `doused`, `come`; `VOICE_MOMENTS`; `voices.calls.moments? {radius_m, chance, pause_s, show_s}`;
+  `person.calls` + `lost`, `won`, `doused`; `MobTenant.calls` + `phases`, `end`, `used` (quest object → word). Client tokens `EVENT_WORK.doused`, `SEEN.used`. Content-build: `AWAITED_VOICES`.
 - **Client:** `RenderCatalog.people` (`mobPeopleOf`), `VoiceCatalog.calls`, `SkillCatalogEntry.onlyIf`, `FIGHTS.blinked(cb)`.
 - **Content-build:** `mob-people.ts` (what a person wears, bands), shouts in `voices.ts`, catalog `cs.ashfolk.yaml` with `ashfolk-i18n-keys.ts`; a class may have a `dash`.
 

@@ -68,23 +68,25 @@ Majitel chtěl hlášky „na více postav“. 56 vět z nahrávání 25. 12. (`
 
 ## Dodatek 29. 12. 2026: nahrávky přímo z ElevenLabs
 
-Majitel má u ElevenLabs placený tarif Creator a dovolil ho pro hru použít. 124 řádků (22 nahrávek po dvou podáních, dva řádky potřetí) vzniklo tam, stejným modelem Eleven v4; 83 už hra umí přehrát.
+Majitel má u ElevenLabs placený tarif Creator a dovolil ho pro hru použít. 124 řádků (22 nahrávek po dvou podáních, dva řádky potřetí) vzniklo tam, stejným modelem Eleven v4; 83 hra uměla přehrát hned, zbylých 41 po doplnění okamžiků v klientovi (24 vět lidí pro chvíli, 17 slov boje; čtyři Soumarova čekají na svého tvora).
 
 - **Jiná licence, stejné schéma:** [placené tarify zahrnují komerční licenci](https://elevenlabs.io/docs/help-center/legal/can-i-publish-the-content-i-generate-on-the-platform.md) a co vzniklo během předplatného, smí se
   tak použít natrvalo (neplatí to pro služby označené jako beta; [seznam modelů](https://elevenlabs.io/docs/overview/models) Eleven v4 tak neoznačuje, čteno 29. 12. 2026). Bod 6 o nich proto neplatí a mají už dřív
   zavedené id `LicenseRef-RonnAge` (vlastní dílo, práva vyhrazena). Manifest dává licenci balíčku, ne souboru, proto druhý balíček `ronnage_voices_own` s vlastním důkazem `ronnage-voices-elevenlabs.txt`. Nové id nevzniklo.
 - Starší klipy zůstávají `LicenseRef-RonnAge-NC`, i když je četl týž model: rozhoduje služba a tarif, ne hlas.
-- **Bod 3 platí i pro ně:** majitel je poslechl a schválil 29. 12. 2026 večer. Nesou vlastní otisk `OWN_RECORDINGS`, starších schválených se to nedotklo.
+- **Bod 3 platí i pro ně:** majitel je poslechl a schválil 29. 12. 2026 večer. Nesou vlastní otisk `OWN_RECORDINGS`, 41 klipů zapojených později má svůj (`OWN_MOMENTS`), starších schválených se to nedotklo.
 - **Bod 7 platí i pro ně, jen zní jinak:** řádek v „O hře“ je teď „Hlasy: umělé hlasy Eleven v4 (ElevenLabs, dřívější přes OpenArt), žádný skutečný herec“. Jména hlasů, tarif
   a SHA-256 nových nahrávek jsou v `content/licenses/ronnage-voices-elevenlabs.txt`.
 - Dva výkřiky o jednom slově jsou delší, než dovolovalo tempo řeči; výkřik do deseti znaků má vlastní, volnější mez. Pozdravů se to netýká.
+- **Věty pro chvíli** (22 z nich: večer, déšť, mlha, po události) nahrazují obyčejnou hlášku kolemjdoucímu a spotřebují její tah, takže se nemluví častěji. Kdy platí, pozná klient z toho, co už ví;
+  nová zpráva serveru by byla jen kvůli tomu, kdo se připojí až po nájezdu, a za to nestojí ([client-voice.md](../modules/client-voice.md#věty-pro-chvíli)).
 
 ## Důsledky
 
 - **Než hra začne vydělávat,** musí všechno s `LicenseRef-RonnAge-NC` dostat jiný tarif, nebo náhradu; najde to jedno hledání v `content/assets.yaml`. Jestli vyšší
   tarif platí i na starší výstup, podmínky neříkají. Stejného původu jsou i obrázky `art/title.webp` a `art/lobby.webp` (M4.4), které v manifestu nejsou.
 - Hlas stojí při výchozích hlasitostech 8–9 dB nad ztlumenou hudbou, v Lipovci s tišší skladbou 14,5 dB (změřeno). Nová hudba = změřit znovu.
-- Klipy mají 8,35 MB z 10 (s nahrávkami z 29. 12. 2026), skupina `lazy`: první vstup se nezměnil a nic je nestahuje do zásoby.
+- Klipy mají 9,35 MB z 10 (s nahrávkami z 29. 12. 2026), skupina `lazy`: první vstup se nezměnil a nic je nestahuje do zásoby.
 - Změna namluvené části textu = nová nahrávka, nebo odebrat řádek z `recipes/voices.yaml` i `content/voices.yaml`.
 - Surové nahrávky zůstávají v `assets/vendor/voices/` mimo repozitář. Bez nich nejde klipy vyrobit znovu, stejně jako u ostatních archivů.
 - Výchozí hlasy ElevenLabs (mezi nimi Jessica) končí 31. 12. 2026. Pozdější oprava Vesny, Nely, Zory nebo Milady by mohla znamenat jiný hlas pro všechny čtyři, proto je lepší poslechnout 47 nových klipů do té doby.

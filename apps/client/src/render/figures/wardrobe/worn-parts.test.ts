@@ -92,7 +92,9 @@ describe.skipIf(!hasContent)('the shipped sets', () => {
     let mixes = 0;
     for (const classId of [WARDEN, MAGE] as const) {
       const families = Object.keys(render.visuals.wardrobe!.classes[classId]!.families);
-      for (const head of families.filter((name) => name !== 'ringmail' && name !== 'rune')) {
+      for (const head of families.filter(
+        (name) => !['ringmail', 'rune', 'workday'].includes(name),
+      )) {
         for (const chest of families) {
           const items = { head: familyItem(head), chest: familyItem(chest) };
           const look = lookOf(classId, items);
@@ -123,7 +125,33 @@ describe.skipIf(!hasContent)('the shipped sets', () => {
         }
       }
     }
-    expect(mixes).toBe(10 * 11 * 2);
+    expect(mixes).toBe(10 * 12 + 10 * 11);
+  });
+
+  it('takes the hood off the back of whoever has another one on the head, nothing else', async () => {
+    const registry = shippedRegistry(render);
+    const body = registry.model('asset.body_sturdy');
+    const chestOf = async (items: WornItems) => {
+      const look = lookOf(MAGE, items);
+      const { pieces } = await loadWorn(look.worn!, look.parts, registry, body);
+      const again = peekWorn(look.worn!, look.parts, registry, await body)!;
+      const [one, two] = [pieces, again.pieces].map(
+        (list) => list.find(({ piece }) => piece.slot === 'chest')!.piece,
+      );
+      expect(two).toBe(one);
+      return one!;
+    };
+    const bare = await chestOf({});
+    const hooded = await chestOf({ head: familyItem('ashen') });
+    const capped = await chestOf({ head: { itemId: 'item.leather_cap', look: 'plain' } });
+    expect(bare.unhooded).toBe(hooded);
+    expect(capped).toBe(bare);
+    const triangles = (piece: Piece) => piece.geometry.index!.count / 3;
+    expect(triangles(bare) - triangles(hooded)).toBeGreaterThan(60);
+    expect(triangles(bare) - triangles(hooded)).toBeLessThan(300);
+    expect(hooded.geometry.getAttribute('position')).toBeDefined();
+    // Only the tunic of the first clothes has one.
+    expect((await chestOf({ chest: familyItem('ridge') })).unhooded).toBeNull();
   });
 
   it('has both cuts of every haircut for every body', () => {

@@ -27,6 +27,9 @@ appearance:
             { text_key: mob_call.ash_master.call4 },
           ],
         flee: { text_key: mob_call.ash_master.flee },
+        lost: { text_key: mob_call.ash_master.lost },
+        won: { text_key: mob_call.ash_master.won },
+        doused: { text_key: mob_call.ash_master.doused },
       }
 stats:
   {

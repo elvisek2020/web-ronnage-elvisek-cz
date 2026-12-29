@@ -64,6 +64,7 @@ kamarádovi, a devět, která zůstanou. Nikdo tu neumírá: poražený krab se 
 - Kajuta leží v písku jen tomu, koho k ní vede úkol. Po zaklepání se třese, zvedne se a je to jeho dům.
 - Kámen je tvor sám: druhý model se nekreslí. Tři kruhy run jsou jeho zdraví (`ringsOfHealth`), spodní zhasíná poslední; jeho pruh se jmenuje „Hlas“. S fázemi stoupá moře kolem kruhu oblázků, jen v obraze.
 - **„Pojď.“** (`dryCircleAt`): voda přijde za 3,6 s, stojí 5 s dva metry od nohou a 4 s se vrací. Vidí to jen vlastní postava. S omezeným pohybem se místo toho jen rozsvítí písek.
+- **Kámen mluví** ([client-voice.md](client-voice.md#tvor-souboje-který-není-člověk)): „Zpátky.“ na začátku prvních dvou fází, „Zpátky!“ s každou potopou poslední a „Pojď.“ vteřinu poté, co ho to postava naučí. Moře po něm přijde dál potichu.
 - Odmítnutí hledá nejdřív `error.encounter_<důvod>.<model>`, jinak obecné. Vlastní slova mají `crab_cabin` a `word_stone` (`cs.encounters.yaml`), pro smrt a běžící souboj platí obecná.
 
 - Vlastní souboj končí svými slovy, „Nepřítel poražen“ se u něj neříká (`strikes`): zakrylo by, že v kajutě zbyl dopis. Rámeček cíle má u kamene „Mlčí“ (`goesHow` → `stills`), nikdy „Bez života“.

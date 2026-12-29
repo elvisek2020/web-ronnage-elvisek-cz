@@ -5,7 +5,7 @@
  * `clothes/` sets of both classes and their atlases · `shields/` · `weapons/` · `staffs/` · `hair/` cuts of the player's hair for hoods and
  * caps · `lib/` geometry kit, skeleton, paint. How the look came about: docs/assets.md.
  */
-import { BODIES, buildFamily, FAMILIES, openClass, paintedAtlas } from './clothes/build.js';
+import { BODIES, buildFamily, FAMILIES, FOLK, openClass, paintedAtlas } from './clothes/build.js';
 import { shippedAtlas } from './clothes/atlas.js';
 import { buildHair } from './hair/cuts.js';
 import { headCloth, restOf } from './hair/fit.js';
@@ -49,6 +49,11 @@ export async function buildWardrobe(where, log = () => undefined) {
       if (cut in heads)
         for (const body of BODIES)
           heads[cut][body].push(await headCloth(set.bytes, body, rests[body]));
+    }
+    for (const family of FOLK[cls]) {
+      const set = await buildFamily(cls, family, wardrobe);
+      drawn.push(set.bytes);
+      put(`wear_folk_${family}`, `folk/${family}.glb`, 'model', set);
     }
     if (cls === 'warden') {
       for (const shield of await buildShields(wardrobe.atlas)) {

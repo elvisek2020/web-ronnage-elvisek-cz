@@ -38,6 +38,8 @@ export const FAMILIES = {
     'keeper',
   ],
 };
+/** Families only people of the land wear (`person.simple` in content/mobs), drawn with the atlas of the class. */
+export const FOLK = { warden: ['workday'], mage: [] };
 const ATLASES = { warden: [WARDEN_CELLS, WARDEN_PAINTERS], mage: [MAGE_CELLS, MAGE_PAINTERS] };
 
 /** Atlas, kits of both bodies and what the atlas was painted from. */

@@ -35,6 +35,9 @@ appearance:
             { text_key: mob_call.ash_raider_m.call3 },
           ],
         flee: { text_key: mob_call.ash_raider_m.flee },
+        lost: { text_key: mob_call.ash_raider_m.lost },
+        won: { text_key: mob_call.ash_raider_m.won },
+        doused: { text_key: mob_call.ash_raider_m.doused },
       }
 stats:
   {

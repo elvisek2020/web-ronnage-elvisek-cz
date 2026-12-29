@@ -8,6 +8,7 @@
 //   mirror [first index, count]      left halves, the client makes the right ones
 //   dye    [first index, count, ...] cloth that takes the colour the player chose (family `plain`)
 //   bare   [first index, count, ...] skin that looks out of the cloth (zone `bare`): takes the colour of the player's skin
+//   laid   [first index, count, ...] a hood laid back on the shoulders (slot option `laid`: its zones): gone when a hood is on the head
 //   hair   'none' | 'hood' | 'cap'   which cut of the hair goes under a head piece (absent = the whole hair), beard: false
 //   cover  metres                    nothing of legs and feet is drawn above this height (long robes)
 import { readFileSync } from 'node:fs';
@@ -316,6 +317,8 @@ export async function writeFamily({ name: title, cls, rigs, slots: both, palette
     };
     const dyes = bare ? [] : ranges((_, t) => dyed.has(A.zone[t * 3]));
     const skinned = bare ? [] : ranges((_, t) => A.zone[t * 3] === zoneId('bare'));
+    const back = new Set((piece.laid ?? []).map(zoneId));
+    const laid = bare ? [] : ranges((_, t) => back.has(A.zone[t * 3]));
     for (const body of ['sturdy', 'slender']) {
       const omit = ranges(({ only }) => only === (body === 'sturdy' ? 'slender' : 'sturdy'));
       const { hair, beard, cover } = piece;
@@ -327,6 +330,7 @@ export async function writeFamily({ name: title, cls, rigs, slots: both, palette
         ...(omit.length ? { omit } : {}),
         ...(dyes.length ? { dye: dyes } : {}),
         ...(skinned.length ? { bare: skinned } : {}),
+        ...(laid.length ? { laid } : {}),
         ...(!bare && hair ? { hair } : {}),
         ...(!bare && beard === false ? { beard } : {}),
         ...(!bare && cover ? { cover } : {}),

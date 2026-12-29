@@ -2,9 +2,12 @@
  * When a person says something to the character that walks past (docs/modules/client-voice.md „Hlášky lidí“). Pure: time, places and chance are
  * handed in. Rare on purpose: who will speak is decided while the character is still coming, so only the clip that will be heard is
  * fetched, and whatever is in the way then (another voice, a fight, a window) makes the person silent, never late.
+ * A line for a moment (`voice/occasions.ts`) takes the place of an ordinary one and uses its turn up, so nobody speaks more often for having one.
+ * Only words about an event may take that turn before it comes: the ordinary line then waits as if it had been said when it was due.
  */
 import type { VoiceCatalog, VoicePassingRules } from '@ronnage/content-schema';
 import type { GroundPoint } from '../npc/contracts';
+import { isAboutEvent, occasionRank } from './occasions';
 
 /** Slower than this the character stands (m/s). */
 const WALK_MPS = 0.5;
@@ -26,7 +29,14 @@ export interface PassingWorld {
   positionOf(npcId: string): GroundPoint | null;
   /** The words over the head of this person could be read now. */
   seen(npcId: string): boolean;
+  /** This line is true now (`isTrueNow`). */
+  holds(textKey: string): boolean;
 }
+
+type Line = readonly [textKey: string, clip: string];
+
+/** Also of two that were never said (−∞). */
+const compare = (a: number, b: number): number => (a === b ? 0 : a - b);
 
 export interface PassingOptions {
   readonly rules: VoicePassingRules;
@@ -40,11 +50,19 @@ export interface PassingOptions {
   readonly prepare: (remark: PassingRemark) => void;
 }
 
+interface Plan {
+  readonly remark: PassingRemark;
+  /** The ordinary line whose turn this is, the remark itself or the one it stands for; null = this person has none. */
+  readonly turn: string | null;
+  /** When that turn was due if it is taken in advance (ms), null = it is due. */
+  readonly dueMs: number | null;
+}
+
 export class Passing {
   /** Where the character was at the last step. */
   private last: { readonly x: number; readonly z: number; readonly atMs: number } | null = null;
   /** Who has had the chance to say something since the character came near; null = he keeps quiet. */
-  private readonly met = new Map<string, PassingRemark | null>();
+  private readonly met = new Map<string, Plan | null>();
   private busyMs = Number.NEGATIVE_INFINITY;
   private spokenMs = Number.NEGATIVE_INFINITY;
   private readonly personMs = new Map<string, number>();
@@ -65,11 +83,12 @@ export class Passing {
     const near = world.nearest(at.x, at.z, rules.again_m);
     if (near === null) return null;
     if (!this.met.has(near)) this.met.set(near, this.plan(near, nowMs));
-    const remark = this.met.get(near);
+    const plan = this.met.get(near);
     const place = world.positionOf(near);
-    if (!remark || !place || Math.hypot(place.x - at.x, place.z - at.z) > this.reachOf(near))
+    if (!plan || !place || Math.hypot(place.x - at.x, place.z - at.z) > this.reachOf(near))
       return null;
-    if (this.quiet(nowMs)) {
+    const { remark, turn, dueMs } = plan;
+    if (this.quiet(nowMs) || !world.holds(remark.textKey)) {
       // The moment is gone; whoever comes back later may hear something.
       this.met.set(near, null);
       return null;
@@ -79,6 +98,7 @@ export class Passing {
     this.spokenMs = nowMs;
     this.personMs.set(near, nowMs);
     this.wordsMs.set(remark.textKey, nowMs);
+    if (turn !== null) this.wordsMs.set(turn, dueMs ?? nowMs);
     return remark;
   }
 
@@ -95,28 +115,50 @@ export class Passing {
   }
 
   /** What this person will say when the character comes close enough, null = nothing this time. */
-  private plan(npcId: string, nowMs: number): PassingRemark | null {
-    const { people, prepare, random, roleOf, rules } = this.options;
-    const lines = Object.hasOwn(people, npcId) ? Object.entries(people[npcId] ?? {}) : [];
+  private plan(npcId: string, nowMs: number): Plan | null {
+    const { people, prepare, random, roleOf, rules, world } = this.options;
+    const lines: Line[] = Object.hasOwn(people, npcId) ? Object.entries(people[npcId] ?? {}) : [];
     const { chance_of: chances = {}, person_s, words_s } = rules;
-    if (nowMs - (this.personMs.get(npcId) ?? Number.NEGATIVE_INFINITY) < person_s * 1000)
-      return null;
-    const fresh = lines.filter(
-      ([textKey]) =>
-        nowMs - (this.wordsMs.get(textKey) ?? Number.NEGATIVE_INFINITY) >= words_s * 1000,
+    if (nowMs - this.saidMs(this.personMs, npcId) < person_s * 1000) return null;
+    const isFresh = ([textKey]: Line) =>
+      nowMs - this.saidMs(this.wordsMs, textKey) >= words_s * 1000;
+    const holds = ([textKey]: Line) => world.holds(textKey);
+    const ordinary = lines.filter(([textKey]) => occasionRank(textKey) === null);
+    // The one not heard for longest first, so nobody says the same twice in a row while there is another.
+    ordinary.sort(([a], [b]) =>
+      compare(this.saidMs(this.wordsMs, a), this.saidMs(this.wordsMs, b)),
     );
-    if (fresh.length === 0) return null;
+    const turns = ordinary.filter(isFresh);
+    // Whoever has said all he has keeps quiet, whatever goes on: an evening makes nobody talkative. An event does not wait half an hour, so
+    // words about it take the next turn in advance, never a second one.
+    const next = turns.length === 0 ? ordinary[0]?.[0] : undefined;
+    const nextSaidMs = next === undefined ? null : this.saidMs(this.wordsMs, next);
+    if (nextSaidMs !== null && nextSaidMs > nowMs) return null;
+    const [special] = lines
+      .filter(
+        (line) =>
+          (nextSaidMs === null ? occasionRank(line[0]) !== null : isAboutEvent(line[0])) &&
+          isFresh(line) &&
+          holds(line),
+      )
+      .sort(([a], [b]) => compare(occasionRank(a) ?? 0, occasionRank(b) ?? 0));
+    const usual = turns.find(holds);
+    const line = special ?? usual;
+    if (!line) return null;
     const chance = (chances as Record<string, number>)[roleOf(npcId) ?? ''] ?? rules.chance;
     if (random() >= chance) return null;
-    // The one not heard for longest, so nobody says the same twice in a row while there is another.
-    const saidMs = ([textKey]: [string, string]) =>
-      this.wordsMs.get(textKey) ?? Number.NEGATIVE_INFINITY;
-    const [textKey, clip] = fresh.reduce((best, line) =>
-      saidMs(line) < saidMs(best) ? line : best,
-    );
+    const [textKey, clip] = line;
     const remark = { npcId, textKey, clip };
     if (!this.quiet(nowMs)) prepare(remark);
-    return remark;
+    return {
+      remark,
+      turn: next ?? (usual ?? turns[0])?.[0] ?? null,
+      dueMs: nextSaidMs === null ? null : nextSaidMs + words_s * 1000,
+    };
+  }
+
+  private saidMs(when: ReadonlyMap<string, number>, key: string): number {
+    return when.get(key) ?? Number.NEGATIVE_INFINITY;
   }
 
   private forgetFar(at: GroundPoint): void {

@@ -181,10 +181,14 @@ export async function processPaint(
   return { bytes: await writeGlb(doc) };
 }
 
-/** How far round a corner of the mouth its lift reaches (share of the half width). */
+/**
+ * How far past a corner of the mouth its lift reaches, and how far up and down (shares of the half width). Up and down it has to be
+ * far more than a lip is high, or upper and lower lip go up by different amounts and come apart.
+ */
 const CORNER_REACH = 0.62;
+const CHEEK_REACH = 1.05;
 
-/** Another expression: lifts the corners of the mouth, softly into the cheeks. */
+/** Another expression: the line of the mouth bends up towards its corners, softly into the cheeks. */
 function liftMouth(
   prim: Primitive,
   mouth: NonNullable<ProcessOf<'body'>['mouth']>,
@@ -196,12 +200,12 @@ function liftMouth(
     [0, 0, 0],
     [0, 0],
   ];
-  const reach = mouth.half * CORNER_REACH;
   for (let i = 0; i < position.getCount(); i++) {
     uv.getElement(i, st);
-    const dx = Math.abs(st[0]! / crop - mouth.at[0]) - mouth.half;
-    const dy = st[1]! / crop - mouth.at[1];
-    const share = Math.exp(-(dx * dx + dy * dy) / (2 * reach * reach));
+    const dx = Math.abs(st[0]! / crop - mouth.at[0]) / mouth.half;
+    const past = Math.max(dx - 1, 0) / CORNER_REACH;
+    const dy = (st[1]! / crop - mouth.at[1]) / mouth.half / CHEEK_REACH;
+    const share = Math.min(dx, 1) ** 2 * Math.exp(-(past * past + dy * dy) / 2);
     if (share < 0.02) continue;
     position.getElement(i, at);
     position.setElement(i, [

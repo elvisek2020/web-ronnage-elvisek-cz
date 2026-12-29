@@ -12,11 +12,18 @@ rules:
   volume: 1
   # Music and surroundings step back meanwhile.
   duck: { music: 0.5, ambient: 0.7, in_ms: 150, out_ms: 600 }
-  # Decoded clips kept in memory.
-  keep_clips: 12
+  # Decoded clips kept in memory: all of a camp of Popeláři (three voices, 22 clips) and a little more, or they would push each other out in every fight.
+  keep_clips: 24
 # R2.2 (docs/milestones/R2.md §11.4): shouts of creatures that are people (`appearance.person.calls`), read over their heads
 # and heard where they have a clip. Only the client decides who shouts.
-calls: { radius_m: 22, chance: 0.6, gap_s: 9, show_s: 2.6 }
+calls:
+  radius_m: 22
+  chance: 0.6
+  gap_s: 9
+  show_s: 2.6
+  # Whole sentences beside a fight: it gave the player up, it beat the player, the player put out its fire. One of them in two minutes, whoever says it.
+  # 34 m: whoever turns back is about that far behind, and so is the next fire of event.foreign_fire with its guards.
+  moments: { radius_m: 34, chance: { lost: 0.5, won: 1, doused: 0.8 }, pause_s: 120, show_s: 4 }
 # What people say when the character walks past (`npc_text.<name>.pass1`), in a bubble over the head. Rare on purpose: a joke heard twice in a row is
 # none. Measured over the real map in apps/client/src/voice/passing-walks.test.ts, the numbers stand in docs/modules/client-voice.md.
 passing:
@@ -33,6 +40,27 @@ passing:
   words_s: 1800
   calm_s: 12
   show_s: 4.5
+  # Lines for a moment (`npc_text.<name>.<event_won|event_lost|rain|fog|evening>`, the first ones matter more) take the place of an ordinary one and its turn;
+  # those about an event may take the next turn in advance.
+  # From the sunset until it dawns.
+  evening: { from: 18, to: 5 }
+  when:
+    # The server never tells how a raid ended before: whoever was there hears of it for as long as smoke lies over a lost store.
+    npc_text.reeve_matej.event_won:
+      { event: { id: event.ashen_raid, outcome: success, for_s: 1800 } }
+    npc_text.reeve_matej.event_lost:
+      { event: { id: event.ashen_raid, outcome: failure, for_s: 1800 } }
+    npc_text.hermit_ignac.event_won: { event: { id: event.foreign_fire, aftermath: quiet_night } }
+    npc_text.warden_drahomira.event_won:
+      { event: { id: event.foreign_fire, aftermath: quiet_night } }
+    npc_text.alchemist_oldrich.event_won:
+      { event: { id: event.foreign_fire, aftermath: quiet_night } }
+    npc_text.keeper_alzbeta.event_won: { event: { id: event.foreign_fire, aftermath: quiet_night } }
+    npc_text.warden_drahomira.event_lost: { event: { id: event.foreign_fire, aftermath: smother } }
+    # Who puts wood on that fire is told in chapter 7, and not by her in passing.
+    npc_text.runaway_blanka.evening: { quest_done: quest.what_they_burn }
+    # Only at the stone: the same as his first place in zones/greenhollow.yaml.
+    npc_text.sleepless_kaspar.pass1: { quest_open: quest.second_word }
 # Whole pieces of the shown text (recorded 24 and 25 December 2026, tools/asset-pipeline/recipes/voices.yaml).
 lines:
   npc_text.herbalist_vesna.first: 'Pojď blíž, mezi bylinky vítr nefouká. Jsem Vesna.'
@@ -354,3 +382,45 @@ lines:
   npc_text.night_watch_lampert.again: 'Na hradbách klid, na nádvoří klid, v kuchyni polévka. To je celé hlášení.'
   npc_text.night_watch_lampert.road: 'Mluv, já budu zatím přešlapovat.'
   npc_text.night_watch_lampert.after: 'Zkusil jsem si lehnout. U ovečky číslo 11 403 mě napadlo zkontrolovat hradby.'
+  npc_text.reeve_matej.event_won: 'Vyhráli jsme? My? To abych napsal řeč.'
+  npc_text.hermit_ignac.event_won: 'Uhašeno. Poznám to po tom, že nic neslyším.'
+  npc_text.warden_drahomira.event_won: 'Sklad stojí. Dobrá práce. Podruhé to neřeknu.'
+  npc_text.alchemist_oldrich.event_won: 'Vozy stojí! Počítám je pořád dokola, pro radost.'
+  npc_text.keeper_alzbeta.event_won: 'Slyšíš? Kameny si oddechly všechny najednou.'
+  npc_text.reeve_matej.event_lost: 'Brána se opraví. Hlavně že jsou všichni doma.'
+  npc_text.warden_drahomira.event_lost: 'Vozy shoří, lidé ne. Zítra to zkusíme znovu.'
+  npc_text.trader_salomena.rain: 'Zboží je suché. Já ne, ale mě nikdo nekupuje.'
+  npc_text.smith_radim.rain: 'Prší mi do výhně. Jedna nula pro oblohu.'
+  npc_text.herbalist_vesna.rain: 'Prší. Bylinky se smějí, já ne.'
+  npc_text.mirewife_otylie.fog: 'V mlze je nás tu víc. Spočítáme se potom.'
+  npc_text.innkeeper_hedvika.evening: 'Svítím a vařím. Pojď, než jedno z toho vystydne.'
+  npc_text.soldier_hanus.evening: 'Ticho. Něco dupe. Aha, to jsem já.'
+  npc_text.smith_havel.evening: 'Stráž, střídat! Aha, nikoho nemám.'
+  npc_text.keeper_prokop.evening: 'Moře dneska nespí. Tak já taky ne.'
+  npc_text.innkeeper_matous.evening: 'Poslední stůl! Tedy, poslední volný!'
+  npc_text.guard_hynek.evening: 'V noci je to tu hezké. Nohy bolí potichu.'
+  npc_text.boatman_ondra.evening: 'Zítra vyplujeme. Já a ta loď. Možná bez té lodi.'
+  npc_text.trader_libuse.evening: 'Vítr usnul. Takhle ho mám nejradši.'
+  npc_text.priestess_judita.evening: 'Rozsvěcím. Kdo je venku, ať ví, kudy domů.'
+  npc_text.runaway_blanka.evening: 'Dneska nikdo nepřikládá. Slyšíš, jak hezky nic?'
+  npc_text.trader_blazena.evening: 'Slunce zapadlo do moře. Zase bez pozdravu.'
+  npc_text.sleepless_kaspar.pass1: 'Pst. Tahle byla velká. Tu počítám za dvě.'
+  npc_text.sleepless_kaspar.home: 'Spal jsem do oběda. Alois mi schoval rybu.'
+  # 29 December 2026: words that have their moment in or beside a fight.
+  mob_call.word_stone.call1: 'Zpátky.'
+  mob_call.word_stone.call2: 'Zpátky!'
+  mob_call.word_stone.come: 'Pojď.'
+  mob_call.pack_donkey.call1: 'Ještě to unesu.'
+  mob_call.pack_donkey.call2: 'Nechte to na mně.'
+  mob_call.pack_donkey.call3: 'Kdo to ponese?'
+  mob_call.pack_donkey.end: 'Tak zítra.'
+  mob_call.ash_raider_m.lost: 'Ztratilo se to v kouři! A není to náš kouř!'
+  mob_call.ash_raider_m.won: 'Nech to ležet. Popel je měkký.'
+  mob_call.ash_raider_m.doused: 'Dej ten oheň zpátky!'
+  mob_call.ash_raider_f.lost: 'Kde to je? Kam to uteklo?'
+  mob_call.ash_raider_f.won: 'Vidíš? Už to nebolí.'
+  mob_call.ash_raider_f.doused: 'Nehas to! Já to nesla celou cestu!'
+  mob_call.ash_master.lost: 'Nechte to jít. Vrátí se to samo.'
+  mob_call.ash_master.won: 'Teď už nemusíš nic nést.'
+  mob_call.ash_master.doused: 'Oheň neste, nohy nechte! Tedy, naopak!'
+  mob_call.ember_guardian.won: 'Odpočiň si. Já počkám.'

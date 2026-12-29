@@ -1,364 +1,704 @@
 /**
- * PLAIN (level 1): what everybody comes to the valley in, after its painted icons. A stitched leather cap, a cream quilted vest with toggles over a
- * linen shirt, a rope for a belt, wide wool trousers, work gloves, worn boots. No metal.
+ * PLAIN (level 1): what everybody comes to the valley in, a hero out of a ballad. A doublet cut to the figure in the player's colour, its seams and
+ * its woven rhombs painted (cell `tailor`), piped with brass; a broad belt at the waist, a linen shirt rolled up over the elbows, a short cape over the
+ * left shoulder, close trousers, boots with a turned top. The stitched leather cap is the one of its painted icon.
  */
 import {
-  backplate,
+  ball,
+  booted,
   bridged,
+  brightSleeve,
+  clamp,
   cos,
-  cuirassChart,
-  drape,
-  drawnIn,
+  curve,
+  cutFingers,
   emblem,
-  flank,
+  fitted,
+  girded,
   glove,
   HEAD,
   hipChart,
+  inSleeve,
   legCloth,
   lerp,
   limbStrap,
-  loose,
-  mantleChart,
+  neckCharts,
   neckCloth,
-  onChart,
-  paintedBreast,
   plate,
+  pointOn,
+  remap,
+  ringOf,
   seat,
   shape,
+  shoe,
   SHORT_SKIRT,
-  sleeves,
+  sin,
+  slimArm,
   smooth,
+  softFold,
   Soup,
+  strap,
   tent,
-  tube,
   tuck,
-  VEST,
 } from './helpers.js';
+import { backCloth } from '../../lib/cloth.js';
+import { collarTo, mageCharts, mantleSkin } from '../mage/helpers.js';
 
 const palette = {
-  quilt: '#a8977a',
-  linen: '#8a8070',
-  wool: '#59452f',
-  cloth: '#59452f',
-  cloth2: '#6b573d',
-  leather: '#6b4429',
+  doublet: '#aca89e',
+  cape: '#7f7b74',
+  capeLining: '#a08a63',
+  shirt: '#b3a283',
+  trousers: '#5d5852',
+  booted: '#2c2019',
   cap: '#6e4629',
   capDark: '#4b2f1d',
-  edge: '#553522',
-  strap: '#553522',
+  leather: '#6f4327',
+  leather2: '#8a5a36',
+  strap: '#4a2d1c',
+  glove: '#6a4128',
+  dark: '#3a2417',
+  gold: '#c09a4e',
+  trim: '#c09a4e',
+  jewel: '#7d2230',
   rope: '#a5834f',
-  lining: '#4a3a2b',
-  metal: '#8a7a5c',
-  trim: '#8a7a5c',
-  horn: '#8a6b45',
-  glove: '#7c5736',
-  steel: '#8a7a5c',
+  lining: '#3b2c20',
+  bare: '#949494',
 };
+const PIPE = { w: 0.0075, h: 0.0035, zone: 'gold' };
+const GOLD = { w: 0.012, h: 0.004, zone: 'gold' };
+/** Weights of what is girded round the waist. */
+const GIRDLE = { spine_01: 0.6, pelvis: 0.25, spine_02: 0.15 };
+/** How much slimmer the upper arm is in its sleeve than in the files: strong, not swollen. */
+const slimOf = (kit) => (kit.sturdy ? 0.14 : 0.05);
+/** The narrowest place of both bodies: there sits the belt, so the legs are long. */
+const waistOf = (kit) => kit.y.waist + 0.068;
 
-/** The vest under the kerchief: its corners on the shoulders come in towards the neck. */
-function narrowed(kit, vest) {
-  const out = vest.clone();
-  const edge = kit.at('upperarm_l').x * 0.76;
-  const { shoulder } = kit.y;
-  for (let c = 0; c < out.zone.length; c += 1) {
-    const [x, y] = [out.pos[c * 3], out.pos[c * 3 + 1]];
-    const over = Math.abs(x) - edge;
-    const share = smooth(shoulder - 0.09, shoulder - 0.02, y);
-    if (over <= 0 || share === 0) continue;
-    out.pos[c * 3] = Math.sign(x) * (edge + over * lerp(1, 0.1, share));
-    out.pos[c * 3 + 1] = y - 0.03 * share * Math.min(over / 0.03, 1);
-  }
-  return out;
-}
-
-/** Linen shirt: tight on the trunk, long sleeves of the pack, gathered under the glove. `over` hides what it covers. */
-export async function shirtOf(kit, over, { zone = 'linen', cowl = true, drawn = false } = {}) {
-  const trunk = (await kit.skinTight((j) => /^(spine|clavicle|pelvis)/.test(j), 0.002, 420)).paint({
-    zone,
-  });
-  if (!cowl)
-    return tuck(kit, trunk.stay(flank(kit)), over).add(
-      tuck(kit, await sleeves(kit, { zone, triangles: 340 }), over, 0.01),
-    );
-  // `drawn`: under a cloth over the shoulders the sleeve ends drawn in, and the trunk lies deeper than that cloth.
-  const own = await sleeves(kit, { zone, triangles: 340 });
-  const arms = drawn ? drawnIn(kit, own) : own;
-  // A folded linen band ends the shirt at the neck.
-  const band = neckCloth(kit, {
-    zone,
-    cell: 'cloth',
-    repeat: [1, 1],
-    h: [kit.y.neck - 0.05, (u) => kit.y.neck + 0.034 - 0.03 * Math.max(0, cos(u * 360)) ** 2],
-    gap: drawn ? 0.003 : 0.012,
-    thick: drawn ? 0.005 : 0.008,
-    relief: (u, v) => 0.004 * Math.sin(v * Math.PI),
-  });
-  const under = trunk.filter(([, cy]) => cy < kit.y.neck + (drawn ? -0.005 : 0.005));
-  return (drawn ? tuck(kit, under, over, 0.028, { whole: true }) : tuck(kit, under, over))
-    .add(tuck(kit, arms, over, 0.01, { whole: drawn }))
-    .add(band);
+/** Coordinates of the cell `tailor` for a soup of the trunk, both halves alike; the sleeves take a piece of it without seams. */
+function tailored(kit, soup) {
+  const { y } = kit;
+  const { o } = kit.charts.torso.frame;
+  const [low, high] = [y.hip - 0.1, y.neck - 0.005];
+  const arm = kit.frames.upperarm;
+  const names = kit.rig.joints;
+  const isArm = (t) => {
+    let sum = 0;
+    for (let k = t * 12; k < t * 12 + 12; k += 1)
+      if (/^(upper|lower)arm/.test(names[soup.joint[k]])) sum += soup.weight[k];
+    return sum > 1.5;
+  };
+  const trunk = remap(
+    kit,
+    soup.filter((_, t) => !isArm(t)),
+    'tailor',
+    (p) => [
+      Math.min(Math.abs(Math.atan2(p.x - o.x, p.z - o.z)) / Math.PI, 0.9999),
+      Math.min(Math.max((p.y - low) / (high - low), 0), 0.9999),
+    ],
+  );
+  const sleeves = remap(
+    kit,
+    soup.filter((_, t) => isArm(t)),
+    'tailor',
+    (p) => {
+      const d = p.clone().sub(arm.o);
+      const h = d.dot(arm.up);
+      d.addScaledVector(arm.up, -h);
+      return [
+        0.13 + (0.055 * d.dot(arm.fwd)) / Math.max(d.length(), 1e-6),
+        clamp(0.72 - 1.3 * h, 0.45, 0.8),
+      ];
+    },
+  );
+  return trunk.add(sleeves);
 }
 
 async function chest(kit) {
   const { y } = kit;
+  const waist = waistOf(kit);
   const out = new Soup();
-  const quilt = {
-    zone: 'quilt',
-    cell: 'quilt',
-    repeat: [1, 1],
-    crease: 60,
-    skin: { near: true, stiff: 0.25 },
-    thick: 0.012,
-    wall: ['left', 'right'],
-  };
-  const seam = { w: 0.012, h: 0.004, zone: 'edge' };
-  // The vest with its three toggles is the painting of the item; back and skirt are quilted to match.
-  out.add(
-    paintedBreast(kit, 'plain', {
-      chart: loose(kit, cuirassChart(kit)),
-      side: VEST,
-      ends: 0.035,
-      nu: 13,
-      nv: 8,
-      keel: 0,
-      swell: 0.004,
-      drop: 0,
-      low: y.waist - 0.06,
-      neckDrop: 0.02,
-      // It ends under the kerchief: nothing of it at the neck.
-      top: y.shoulder + 0.004,
-      gap: 0.022,
-      crease: 60,
-      skin: { near: true, stiff: 0.25 },
-      thick: 0.012,
-      edge: seam,
-    }),
+  const mantle = cape(kit);
+  // One layer to the short sleeves; under the cape it lies deeper, so that no shoulder comes through.
+  const body = tailored(
+    kit,
+    tuck(
+      kit,
+      softFold(
+        kit,
+        slimArm(
+          kit,
+          await fitted(kit, {
+            zone: 'doublet',
+            low: waist - 0.03,
+            notch: 0.05,
+            armTo: 0.165,
+            triangles: 960,
+          }),
+          slimOf(kit),
+        ),
+      ),
+      mantle,
+      0.014,
+      { whole: true },
+    ),
   );
-  out.add(
-    backplate(kit, {
-      ...quilt,
-      side: VEST,
-      keel: 0,
-      low: y.waist - 0.05,
-      top: y.shoulder + 0.015,
-      gap: 0.02,
-      edge: seam,
-    }),
-  );
+  // Its short lap below the belt, open in front, longer behind.
   const hang = legCloth(kit, { ...SHORT_SKIRT, follow: 0.9, calf: 0, blend: 0.13, hold: 0.13 });
-  // The skirt of the vest: one side over the other, a straight hem.
-  const low = y.hip - 0.19;
-  const flare = (h) => 0.045 * (1 - (h - low) / (y.waist - 0.03 - low));
-  out.add(
+  const hem = (a) => y.hip - 0.09 + 0.02 * Math.max(0, cos(a)) ** 2 - 0.03 * Math.max(0, -cos(a));
+  const open = (v) => lerp(10, 1.5, v);
+  const lap = plate(kit, {
+    chart: bridged(seat(kit, 0.016)),
+    a: [open, (v) => 360 - open(v)],
+    h: [(u) => hem(lerp(12, 348, u)), waist - 0.005],
+    nu: 24,
+    nv: 4,
+    gap: 0.015,
+    // Closer under the belt, or its leather shows specks of cloth.
+    flare: (u, v) =>
+      0.03 * (1 - v) ** 1.3 +
+      0.005 * (1 - v) * cos(u * 360 * 7) -
+      (0.006 + 0.01 * smooth(0.18, 0.28, u) * smooth(0.82, 0.72, u)) * smooth(0.68, 0.86, v),
+    zone: 'doublet',
+    cell: 'cloth',
+    skin: hang,
+    thick: 0.008,
+    crease: 60,
+    edge: { bottom: GOLD, left: PIPE, right: PIPE },
+    wall: ['bottom', 'left', 'right'],
+    lining: 'lining',
+  });
+  const inner = (await arms(kit)).add(throat(kit));
+  const doublet = girded(kit, body, waist + 0.032);
+  out
+    .add(doublet)
+    .add(lapped(kit, lap))
+    // Both halves: a toggle that finds no cloth under its right end stands off the chest.
+    .add(clasps(kit, kit.expand(doublet)))
+    .add(collar(kit))
+    .add(kit.both(slimArm(kit, sleeveHem(kit), slimOf(kit))))
+    .add(belts(kit))
+    .add(mantle);
+  return inner.add(out);
+}
+/** The lap keeps the pattern of the doublet; edges stay brass. */
+function lapped(kit, lap) {
+  const cloth = lap.only((t) => lap.group[t] === 0);
+  return tailored(kit, cloth).add(lap.only((t) => lap.group[t] !== 0));
+}
+
+/** Small brass bars down the front. */
+function clasps(kit, body) {
+  const { y } = kit;
+  const out = new Soup();
+  const [low, high] = [waistOf(kit) + 0.055, y.neck - 0.075];
+  for (let i = 0; i < 5; i += 1)
+    out.add(
+      emblem(kit, {
+        chart: kit.charts.torso,
+        at: [0, lerp(low, high, i / 4)],
+        outline: [
+          [-0.03, 0],
+          [-0.02, -0.0065],
+          [0.02, -0.0065],
+          [0.03, 0],
+          [0.02, 0.0065],
+          [-0.02, 0.0065],
+        ],
+        gap: 0.001,
+        high: 0.006,
+        max: 0.03,
+        zone: 'gold',
+        cell: 'trim',
+        on: body,
+      }),
+    );
+  return out;
+}
+
+/** Low standing collar, open at the throat: it comes out of the doublet round the neck. */
+function collar(kit) {
+  const { neck } = kit.y;
+  const chart = shape(kit.charts.neck, (r, a, h) => {
+    // The neck gets wide below; the collar stands.
+    const at = Math.max(h, neck);
+    // In front its foot lies on the collar bones. At the sides and behind it goes down into the slope of the shoulders: half in, half out, it had teeth.
+    const behind = smooth(75, 105, Math.abs(((((a + 180) % 360) + 360) % 360) - 180));
+    return (
+      kit.charts.neck.r(a, at) +
+      0.012 * (1 - behind) * smooth(neck + 0.02, neck - 0.03, h) +
+      0.004 * behind * smooth(neck + 0.03, neck + 0.01, h) -
+      0.022 * behind * smooth(neck - 0.004, neck - 0.036, h)
+    );
+  });
+  return plate(kit, {
+    chart,
+    a: [16, 344],
+    h: [
+      (u) => kit.y.neck - 0.045 + 0.012 * tent(u),
+      (u) => kit.y.neck + 0.024 + 0.016 * tent(u) + (kit.sturdy ? 0.012 * tent(u) : 0),
+    ],
+    nu: 18,
+    nv: 3,
+    gap: 0.013,
+    flare: (u, v) => 0.006 * v ** 2,
+    zone: 'doublet',
+    cell: 'cloth',
+    scale: 0.5,
+    thick: 0.007,
+    skin: 'near',
+    crease: 60,
+    edge: { top: PIPE, left: PIPE, right: PIPE },
+    lining: 'capeLining',
+    wall: ['top', 'bottom', 'left', 'right'],
+  });
+}
+
+/** The linen of the shirt in the open collar. */
+const throat = (kit) =>
+  neckCloth(kit, {
+    // On the collar bones in front only: beside the neck it would come out on the slope of the shoulders.
+    chart: shape(neckCharts(kit).close, (r, a, h) => {
+      const tight = kit.charts.neck.r(a, h) + 0.002;
+      const share = Math.max(0, cos(a)) ** 4 * smooth(kit.y.neck + 0.045, kit.y.neck, h);
+      return lerp(tight, Math.max(r, tight), share);
+    }),
+    zone: 'shirt',
+    cell: 'cloth',
+    repeat: [1, 1],
+    // Below the collar only in front: elsewhere the doublet lies closer than the linen would.
+    h: [
+      (u) => kit.y.neck + 0.012 - 0.07 * Math.max(0, cos(u * 360)) ** 14,
+      (u) => kit.y.neck + 0.034 - 0.056 * Math.max(0, cos(u * 360)) ** 3,
+    ],
+    gap: 0.004,
+    thick: 0.005,
+    relief: (u, v) => 0.003 * Math.sin(v * Math.PI),
+  });
+
+/** The end of the short sleeve: one whole ring round the arm with a brass edge, so a turned arm never shows a torn cap. */
+const sleeveHem = (kit) =>
+  plate(kit, {
+    chart: mageCharts(kit).arm,
+    closed: true,
+    a: [0, 360],
+    h: [0.128, (u) => 0.18 + 0.008 * sin(u * 360)],
+    nu: 14,
+    nv: 2,
+    gap: 0.0145,
+    flare: (u, v) => 0.007 * v - 0.008 * smooth(0.3, 0, v),
+    zone: 'doublet',
+    cell: 'cloth',
+    scale: 0.4,
+    thick: 0.012,
+    crease: 60,
+    skin: 'near',
+    edge: { top: GOLD },
+    wall: ['top'],
+  });
+
+/** Shirt sleeves rolled up over the elbow, and the bare forearms that come out of them. */
+async function arms(kit) {
+  const { arm } = mageCharts(kit);
+  const L = arm.length;
+  const own = plate(kit, {
+    chart: arm,
+    closed: true,
+    a: [0, 360],
+    h: [0.158, L * 0.43],
+    nu: 13,
+    nv: 4,
+    gap: 0.006,
+    // It comes out from under the short sleeve, gathered, a little full above the elbow.
+    flare: (u, v) =>
+      0.011 * Math.sin(Math.PI * clamp(v * 1.02)) * (0.85 + 0.35 * cos(u * 360 * 3 + 60 * v)),
+    shade: (u, v) => 0.98 + 0.16 * cos(u * 360 * 3 + 60 * v) * smooth(0, 0.3, v),
+    zone: 'shirt',
+    cell: 'cloth',
+    scale: 0.5,
+    skin: 'near',
+    crease: 70,
+    wall: false,
+  });
+  own.add(
     plate(kit, {
-      chart: bridged(seat(kit)),
+      chart: arm,
       closed: true,
       a: [0, 360],
-      h: [low, y.waist - 0.03],
-      nu: 20,
-      nv: 3,
-      gap: 0.02,
-      flare: (u, v, a, h) => flare(h) + 0.005 * (1 - v) * cos(u * 360 * 7),
-      zone: 'quilt',
-      cell: 'quilt',
-      repeat: [3, 1],
-      skin: hang,
-      thick: 0.01,
+      h: [(u) => L * (0.385 - 0.012 * cos(u * 360)), (u) => L * (0.468 - 0.012 * cos(u * 360))],
+      nu: 12,
+      nv: 4,
+      gap: 0.013,
+      relief: (u, v) => 0.011 * Math.sin(Math.PI * v) ** 0.6 + 0.003 * Math.sin(v * 9 + u * 12),
+      zone: 'shirt',
+      cell: 'cloth',
+      scale: 0.4,
+      skin: 'near',
+      wall: ['top'],
+      thick: 0.012,
       crease: 60,
-      edge: { bottom: { w: 0.014, h: 0.004, zone: 'edge' } },
-      wall: ['bottom'],
-      lining: 'lining',
+      shade: (u, v) => lerp(0.92, 1.1, v),
     }),
   );
+  const { o, up } = arm.frame;
+  const skin = (await kit.skinTight((j) => /^(upperarm|lowerarm)/.test(j), 0.0008, 320))
+    .filter(([a, b, c]) => (a - o.x) * up.x + (b - o.y) * up.y + (c - o.z) * up.z > L * 0.435)
+    .paint({ zone: 'bare' })
+    .stay();
+  // It begins in one line just inside of the cuff: a point further up would stay behind when the elbow bends and come out through the linen.
+  for (let c = 0; c < skin.zone.length; c += 1) {
+    const h = [o.x, o.y, o.z].reduce(
+      (sum, v, k) => sum + (skin.pos[c * 3 + k] - v) * up.getComponent(k),
+      0,
+    );
+    for (let k = 0; k < 3; k += 1)
+      skin.pos[c * 3 + k] += Math.max(0, L * 0.444 - h) * up.getComponent(k);
+  }
+  // Inside of the cuff the arm is thinner than its linen.
+  return inSleeve(arm, skin, 0.014, [0.5, 0.455]).add(kit.both(slimArm(kit, own, slimOf(kit))));
+}
+
+/** A broad belt at the waist with a brass buckle, a narrow one that hangs across the hips with a pouch on the side of the weapon. */
+function belts(kit) {
+  const { y } = kit;
+  const waist = waistOf(kit);
+  const out = new Soup();
+  const round = shape(kit.charts.torso, (r, a, h) => {
+    // The belt spans the hollow of the back.
+    let far = r;
+    for (const d of [12, 24])
+      far = Math.max(
+        far,
+        ((kit.charts.torso.r(a - d, h) + kit.charts.torso.r(a + d, h)) / 2) * cos(d),
+      );
+    return far;
+  });
   out.add(
     plate(kit, {
-      chart: shape(seat(kit), (r, a, h) => r + 0.022 + flare(h)),
-      a: [(v) => lerp(-3.4, -4.5, v), (v) => lerp(1.6, 1.5, v)],
-      h: [low, y.waist - 0.05],
-      nu: 1,
-      nv: 3,
-      gap: 0.004,
-      zone: 'edge',
+      chart: round,
+      closed: true,
+      a: [0, 360],
+      h: [waist - 0.036, waist + 0.032],
+      nu: 24,
+      nv: 2,
+      gap: 0.021,
+      thick: 0.012,
+      zone: 'leather',
       cell: 'leather',
-      skin: hang,
-      wall: ['left', 'right'],
-      thick: 0.006,
+      scale: 0.5,
+      edge: {
+        top: { w: 0.008, h: 0.003, zone: 'strap' },
+        bottom: { w: 0.008, h: 0.003, zone: 'strap' },
+      },
+      skin: GIRDLE,
+      wall: ['top', 'bottom'],
     }),
   );
-  // Rope around the waist, knotted, and a pouch.
-  const hip = hipChart(kit);
-  const ring = Array.from({ length: 17 }, (_, i) => [
-    i * 22.5,
-    y.waist - 0.05 - 0.01 * cos(i * 22.5),
-    0.034,
-  ]);
-  const rope = (path, segs, r, skin) =>
-    tube(kit, { path, r: () => r, sides: 5, segs, zone: 'rope', cell: 'rope', tile: segs, skin });
-  const waist = { pelvis: 0.7, spine_01: 0.3 };
-  out.add(rope(onChart(hip, ring), 20, 0.0105, waist));
-  const swing = { pelvis: 0.55, thigh_l: 0.25, thigh_r: 0.2 };
+  const frame = (w, h) => [
+    [-w, -h],
+    [w, -h],
+    [w, h],
+    [-w, h],
+  ];
   out.add(
-    rope(
-      onChart(hip, [
-        [-3, y.waist - 0.05, 0.044],
-        [-8, y.waist - 0.11, 0.05],
-        [-9, y.waist - 0.19, 0.054],
-      ]),
-      4,
-      0.008,
-      swing,
-    ),
+    emblem(kit, {
+      chart: round,
+      at: [0, waist - 0.002],
+      outline: frame(0.043, 0.041),
+      holes: [frame(0.026, 0.024)],
+      gap: 0.026,
+      high: 0.008,
+      max: 0.045,
+      zone: 'gold',
+      cell: 'trim',
+      skin: GIRDLE,
+    }),
   );
   out.add(
-    rope(
-      onChart(hip, [
-        [3, y.waist - 0.05, 0.044],
-        [7, y.waist - 0.1, 0.05],
-        [6, y.waist - 0.155, 0.052],
-      ]),
-      3,
-      0.008,
-      swing,
-    ),
+    emblem(kit, {
+      chart: round,
+      at: [0, waist - 0.002],
+      outline: frame(0.034, 0.005),
+      gap: 0.03,
+      high: 0.006,
+      max: 0.045,
+      zone: 'gold',
+      cell: 'trim',
+      skin: GIRDLE,
+    }),
   );
+  const hip = hipChart(kit, 0.02);
+  const sling = (a) => y.waist - 0.012 + 0.042 * sin(a);
+  const swing = { pelvis: 0.85, spine_01: 0.15 };
   out.add(
-    rope(
-      onChart(hip, [
-        [-5, y.waist - 0.066, 0.045],
-        [0, y.waist - 0.05, 0.054],
-        [5, y.waist - 0.04, 0.045],
-      ]),
-      2,
-      0.013,
-      waist,
-    ),
+    strap(kit, {
+      chart: hip,
+      path: Array.from({ length: 13 }, (_, i) => [-180 + i * 30, sling(-180 + i * 30)]),
+      width: 0.026,
+      zone: 'strap',
+      nu: 22,
+      gap: 0.034,
+      bevel: 0,
+      skin: swing,
+      wall: ['top', 'bottom'],
+    }),
   );
   out.add(
     plate(kit, {
       chart: hip,
-      // On the side of the weapon: the shield hangs over the other hip.
-      a: [-80, -46],
-      h: [y.waist - 0.15, y.waist - 0.055],
+      a: [-104, -70],
+      h: [y.waist - 0.15, y.waist - 0.04],
       nu: 6,
       nv: 5,
       gap: 0.03,
-      // A soft bag, fuller below, its flap a little proud.
       relief: (u, v) =>
-        0.036 *
-          Math.sin(Math.PI * u) ** 0.55 *
-          Math.sin(Math.PI * Math.min(0.1 + v * 0.8, 1)) ** 0.6 +
-        (v > 0.55 ? 0.004 : 0),
-      zone: 'leather',
+        0.03 *
+          Math.sin(Math.PI * u) ** 0.5 *
+          Math.sin(Math.PI * Math.min(0.1 + v * 0.8, 1)) ** 0.55 +
+        (v > 0.52 - 0.12 * tent(u) ? 0.004 : 0),
+      zone: 'leather2',
       cell: 'leather',
-      skin: { pelvis: 0.75, thigh_r: 0.25 },
-      crease: 70,
+      scale: 0.3,
+      skin: { pelvis: 0.8, thigh_r: 0.2 },
+      crease: 60,
       wall: false,
     }),
   );
-  const linen = kerchief(kit);
-  // What lies under the kerchief is drawn in, or it would stand out of it.
-  const under = tuck(kit, narrowed(kit, out), linen, 0.02, { whole: true });
-  const all = under.add(linen);
-  return (await shirtOf(kit, all, { drawn: true })).add(all);
+  out.add(
+    ball(kit, pointOn(hip, -87, y.waist - 0.106, 0.064), 0.007, {
+      zone: 'gold',
+      skin: { pelvis: 0.8, thigh_r: 0.2 },
+    }),
+  );
+  return out;
 }
 
-/** A linen kerchief laid round the neck and over both shoulders, its point on the breast. */
-function kerchief(kit) {
-  const { y } = kit;
-  const { chart: wide, skin: lie } = mantleChart(kit, { out: 0.056, rise: 0.036 });
-  // It lies on the shoulders and is not sewn to the sleeves: a turned arm takes it along only a little.
-  const skin = (p) => {
-    const mix = lie(p);
-    for (const side of ['l', 'r']) {
-      const arm = mix[`upperarm_${side}`];
-      if (arm === undefined) continue;
-      mix[`upperarm_${side}`] = arm * 0.32;
-      mix[`clavicle_${side}`] = (mix[`clavicle_${side}`] ?? 0) + arm * 0.36;
-      mix.spine_03 = (mix.spine_03 ?? 0) + arm * 0.32;
-    }
-    return mix;
+/** A short cape over the left shoulder: a narrow fold round the shoulder, the long part to the hips, a brooch on the collar bone. */
+function cape(kit) {
+  const { y, charts } = kit;
+  // It hangs free, in one line from the shoulder blades over the hips and clear of the lap of the doublet.
+  const most = (at, from, to) => {
+    let far = 0.1;
+    for (let h = from; h <= to; h += 0.025) far = Math.max(far, charts.torso.r(at, h));
+    return far;
   };
-  const side = (a) => Math.abs(Math.sin((a * Math.PI) / 180));
-  const front = (a) => Math.max(0, cos(a));
-  const low = (a) =>
-    y.neck - 0.066 - 0.056 * side(a) ** 3 - 0.062 * front(a) ** 5 - 0.03 * front(a + 180) ** 3;
-  const laid = drape(kit, {
-    top: (a) => y.neck + 0.04 - 0.034 * front(a) ** 2,
-    low,
-    // Close round the neck above, or one would look into it.
-    inner: (a, h) => kit.charts.neck.r(a, h) + 0.013,
-    outer: (a, h) => wide.r(a, h) + 0.02,
-    clear: 0.024,
+  const back = shape(charts.torso, (_, a, h) => {
+    const near = (from, to) =>
+      (most(a - 12, from, to) + most(a, from, to) + most(a + 12, from, to)) / 3;
+    const [above, below] = [near(y.chest, y.chest + 0.08), near(y.hip - 0.12, y.hip + 0.05) + 0.02];
+    const line = lerp(
+      above,
+      Math.max(above, below),
+      clamp((y.chest - h) / (y.chest - y.hip + 0.05)),
+    );
+    return line;
   });
-  // Folds run round the neck and die out towards the hem, where it falls in a few soft waves.
-  const folds = (u, v, a) =>
-    0.0052 *
-      Math.sin(v * 11 + 1.7 * Math.sin(u * 2 * Math.PI) + 0.6 * cos(a * 3)) *
-      smooth(0.25, 0.7, v) +
-    0.0045 * cos(a * 9 + 40) * (1 - v) ** 1.5;
-  return plate(kit, {
-    ...laid,
-    closed: true,
-    nu: 30,
-    nv: 6,
-    gap: 0,
-    relief: folds,
-    zone: 'linen',
-    cell: 'cloth',
-    repeat: [3, 1],
-    skin,
-    thick: 0.008,
-    lining: 'linen',
-    edge: { bottom: { w: 0.009, h: 0.0025, zone: 'cloth2' } },
-    wall: ['bottom', 'top'],
-    crease: 80,
-  });
-}
-
-function hands(kit) {
-  const L = kit.len.forearm;
+  // The upper end: from the brooch between neck and shoulder to the back, clear of the arm.
+  const { shoulders: chart } = mageCharts(kit);
   const out = new Soup();
+  const low = curve([
+    [24, 27],
+    [38, 25],
+    [64, 40],
+    [92, 53],
+    [118, 44],
+    [145, 20],
+    [190, 14],
+    [214, 26],
+  ]);
+  const [from, to] = [24, 214];
+  const high = collarTo(kit, 0.02);
+  const drapes = (u, v) => 0.005 * Math.cos(v * 13 + 3 * u);
   out.add(
     plate(kit, {
-      chart: kit.charts.forearm,
+      chart,
+      a: [from, to],
+      h: [(u) => low(lerp(from, to, u)), (u) => high(lerp(from, to, u)) - 1],
+      nu: 18,
+      nv: 5,
+      gap: 0.02,
+      relief: (u, v) => drapes(u, v) * smooth(0, 0.25, v) + 0.022 * (1 - v) * smooth(0.5, 0.7, u),
+      shade: (u, v) => 1.08 + 26 * drapes(u, v),
+      thick: 0.007,
+      crease: 60,
+      zone: 'cape',
+      cell: 'cloth',
+      scale: 0.7,
+      edge: { bottom: PIPE, left: PIPE, right: PIPE },
+      skin: mantleSkin(kit, { arm: 0.12 }),
+      lining: 'capeLining',
+      wall: ['bottom', 'left', 'right', 'top'],
+    }),
+  );
+  const folds = (u) => -Math.cos(u * 8 * Math.PI);
+  out.add(
+    plate(kit, {
+      chart: back,
+      a: [(v) => lerp(100, 112, v), (v) => lerp(222, 214, v)],
+      h: [(u) => y.hip - 0.15 - 0.05 * tent(u, 0.35), y.shoulder - 0.02],
+      nu: 16,
+      nv: 6,
+      gap: 0.03,
+      flare: (u, v) =>
+        0.06 * (1 - v) ** 1.4 +
+        0.016 * (1 - v) ** 0.7 * folds(u) -
+        0.032 * smooth(0.5, 0.8, v) * smooth(0.08, 0.4, u),
+      thick: 0.007,
+      crease: 60,
+      zone: 'cape',
+      cell: 'drape',
+      fit: true,
+      edge: { bottom: { ...GOLD, w: 0.016 }, left: PIPE, right: PIPE },
+      skin: backCloth(kit, { sway: 0.35 }),
+      lining: 'capeLining',
+      wall: ['bottom', 'left', 'right'],
+      shade: (u, v) => 0.98 + 0.17 * folds(u) * (1 - v) ** 0.6,
+    }),
+  );
+  const at = [30, 33];
+  const pin = { spine_03: 0.8, clavicle_l: 0.2 };
+  out.add(
+    emblem(kit, {
+      chart,
+      at,
+      outline: ringOf(10, 0.027),
+      gap: 0.028,
+      high: 0.009,
+      max: 0.06,
+      zone: 'gold',
+      cell: 'trim',
+      skin: pin,
+    }),
+  );
+  out.add(ball(kit, pointOn(chart, ...at, 0.035), 0.013, { zone: 'jewel', skin: pin }));
+  return out;
+}
+
+/** Leather guards laced round the forearms and gloves that leave the fingers free. */
+async function hands(kit) {
+  const L = kit.len.forearm;
+  const { forearm } = kit.charts;
+  const own = new Soup();
+  own.add(
+    plate(kit, {
+      chart: forearm,
       closed: true,
       a: [0, 360],
-      h: [L * 0.6, L * 1.07],
-      nu: 10,
-      nv: 2,
-      gap: 0.019,
-      flare: (u, v) => 0.01 * (1 - v),
-      thick: 0.006,
-      zone: 'glove',
+      h: [(u) => L * 0.5 - 0.012 * Math.max(0, sin(u * 360)), L * 1.05],
+      nu: 12,
+      nv: 3,
+      gap: 0.015,
+      flare: (u, v) => 0.006 * (1 - v) ** 2,
+      thick: 0.007,
+      zone: 'leather',
       cell: 'leather',
-      edge: { bottom: { w: 0.01, h: 0.003, zone: 'edge' } },
-      skin: 'near',
+      scale: 0.4,
+      edge: {
+        bottom: { w: 0.009, h: 0.0035, zone: 'gold' },
+        top: { w: 0.008, h: 0.003, zone: 'strap' },
+      },
+      skin: { near: true, stiff: 0.35 },
       lining: 'lining',
-      wall: ['bottom'],
+      wall: ['bottom', 'top'],
       crease: 60,
     }),
   );
-  return kit.both(out);
-}
-
-async function feet(kit) {
-  const boots = (await kit.simplify(kit.leftOf(await kit.vendor('Peasant_Feet')), 600)).paint({
-    zone: 'leather',
-  });
-  const S = kit.len.shin;
-  const own = new Soup();
-  for (const f of [0.5, 0.72])
+  for (const f of [0.68, 0.86])
     own.add(
-      limbStrap(kit, kit.charts.shin, S * f, [0, 360], {
-        gap: 0.017,
-        skin: { calf_l: 1 },
-        nu: 12,
-        width: 0.022,
-        buckle: f > 0.6 ? undefined : 0.18,
-        zone: 'capDark',
+      limbStrap(kit, forearm, L * f, [0, 360], {
+        gap: 0.0235,
+        width: 0.016,
+        nu: 9,
+        zone: 'strap',
+        skin: { lowerarm_l: 1 },
       }),
     );
-  return boots.add(kit.both(own));
+  const bare = cutFingers(kit, await glove(kit, { zone: 'glove', triangles: 320 }), {
+    at: 0.36,
+    hem: 'dark',
+  });
+  return bare.add(kit.both(own));
+}
+
+/** Close wool trousers; what is inside of the boots shows through the leather a little, so it never takes the dye. */
+async function legs(kit) {
+  return booted(
+    kit,
+    (await kit.skinTight((j) => /^(pelvis|thigh|calf)/.test(j), 0.0085, 760, true)).paint({
+      zone: 'trousers',
+    }),
+  );
+}
+
+/** High boots with a turned top. */
+async function feet(kit) {
+  const S = kit.len.shin;
+  const { shin } = kit.charts;
+  const own = new Soup();
+  own.add(
+    plate(kit, {
+      chart: shin,
+      closed: true,
+      a: [0, 360],
+      // Shorter in front of a strong foot: there the instep comes out of it.
+      h: [
+        S * 0.1,
+        (u) =>
+          S *
+          ((kit.sturdy ? 0.885 : 0.93) -
+            (kit.sturdy ? 0.07 : 0.02) * Math.max(0, cos(u * 360)) ** 2),
+      ],
+      nu: 15,
+      nv: 6,
+      gap: 0.017,
+      // Soft leather: it falls in folds over the ankle.
+      flare: (u, v) =>
+        0.004 * smooth(0.5, 0.85, v) * Math.sin(v * 34 + 2 * cos(u * 360)) +
+        0.008 * smooth(0.7, 1, v),
+      zone: 'leather',
+      cell: 'leather',
+      scale: 0.42,
+      skin: { calf_l: 1 },
+      crease: 60,
+      wall: false,
+      shade: (u) => 0.98 + 0.06 * cos(u * 360),
+    }),
+  );
+  own.add(
+    plate(kit, {
+      chart: shin,
+      closed: true,
+      a: [0, 360],
+      h: [(u) => S * 0.035 - 0.022 * Math.max(0, cos(u * 360)) ** 2, S * 0.24],
+      nu: 15,
+      nv: 2,
+      gap: 0.021,
+      flare: (u, v) => 0.004 + 0.017 * v,
+      zone: 'leather2',
+      cell: 'leather',
+      scale: 0.42,
+      skin: { calf_l: 1 },
+      crease: 60,
+      thick: 0.01,
+      edge: { top: { w: 0.01, h: 0.003, zone: 'strap' } },
+      lining: 'lining',
+      wall: ['top', 'bottom'],
+    }),
+  );
+  own.add(
+    limbStrap(kit, shin, S * (kit.sturdy ? 0.765 : 0.81), [0, 360], {
+      gap: 0.0315,
+      skin: { calf_l: 1 },
+      nu: 12,
+      width: 0.022,
+      buckle: 0.22,
+      zone: 'strap',
+    }),
+  );
+  const foot = (await shoe(kit, { zone: 'leather', triangles: 320 })).filter(
+    ([, cy]) => cy < kit.y.ankle + 0.118,
+  );
+  // Nothing of it is left out inside of the shaft: a bent ankle shows it.
+  return foot.stay().add(kit.both(own));
 }
 
 function head(kit) {
@@ -464,15 +804,15 @@ function head(kit) {
 export default {
   family: 'plain',
   palette,
-  dye: ['linen', 'wool'],
+  dye: ['doublet', 'cape', 'trousers'],
+  /** Seen from near and in a warm light: softer shade in the corners than on armour. */
+  ao: { strength: 0.62, least: brightSleeve },
   async build(kit) {
     return {
       head: { soup: head(kit), hair: 'cap' },
       chest: { soup: await chest(kit) },
-      legs: {
-        soup: (await kit.simplify(await kit.vendor('Peasant_Legs'), 780)).paint({ zone: 'wool' }),
-      },
-      hands: { soup: (await glove(kit, { zone: 'glove', triangles: 300 })).add(hands(kit)) },
+      legs: { soup: await legs(kit) },
+      hands: { soup: await hands(kit) },
       feet: { soup: await feet(kit) },
     };
   },

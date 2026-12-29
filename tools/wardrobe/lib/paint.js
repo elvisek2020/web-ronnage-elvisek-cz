@@ -495,6 +495,8 @@ export async function createAtlas(name, given, painters = {}) {
     async pixels() {
       const rgba = Buffer.alloc(SIZE * SIZE * 4, 0);
       for (const [id, c] of Object.entries(cells)) {
+        // A window into another cell: that one paints it.
+        if (c.within) continue;
         if (c.vendor) {
           const { zones, light, sum, alpha } = vendor[c.vendor];
           for (let y = 0; y < c.h; y += 1) {

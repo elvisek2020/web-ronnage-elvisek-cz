@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 import { I18nKey, Positive, PositiveInt, SkillId } from './common';
+import { QuestObjectId } from './quests';
 
 /**
  * What a creature carries on its back, drawn by the own code of the client (`render/figures/roofs`), no model file. `bucket_painted` belongs to
@@ -42,6 +43,15 @@ export const MobTenantShape = {
       flee: CallSchema.optional(),
       /** When it begins this skill. */
       cast: z.partialRecord(SkillId, CallSchema).optional(),
+      /**
+       * The creature of a private fight (`content/encounters`): what it says when each of its phases begins, the first one with the fight; a phase
+       * without a word is silent. With it neither chance nor `fight` makes it speak.
+       */
+      phases: z.array(CallSchema).min(1).max(4).optional(),
+      /** Its last words when that fight is won. */
+      end: CallSchema.optional(),
+      /** It is a thing of a quest as well: what it answers when the character used that object. It stands where its fight begins. */
+      used: z.partialRecord(QuestObjectId, CallSchema).optional(),
     })
     .optional(),
   defeat: z.enum(TENANT_DEFEATS).optional(),

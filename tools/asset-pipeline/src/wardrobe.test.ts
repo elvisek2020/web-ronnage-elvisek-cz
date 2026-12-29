@@ -151,6 +151,7 @@ interface Extras {
   omit?: number[];
   dye?: number[];
   bare?: number[];
+  laid?: number[];
   hair?: string;
   beard?: boolean;
   cover?: number;
@@ -267,6 +268,9 @@ const approved = JSON.parse(
 const SETS = Object.keys({ ...approved.buffers, ...approved.corners });
 const BODIES = ['sturdy', 'slender'] as const;
 
+/** Clothes only people of the land wear: no player, no approval by hash. */
+const FOLK = ['folk/workday.glb'];
+
 describe('shipped wardrobe', () => {
   it('has the shape and the paint the owner approved', () => {
     expect(SETS).toHaveLength(22);
@@ -282,19 +286,25 @@ describe('shipped wardrobe', () => {
     }
   });
 
-  it('has recipes, manifest and files that agree, all in the group wear', async () => {
+  it('has recipes, manifest and files that agree, all but the clothes of the land in the group wear', async () => {
     const { recipes } = await loadRecipes(RECIPES_DIR);
     const manifest = AssetManifestSchema.parse(parse(await readFile(MANIFEST_FILE, 'utf8')));
-    const wear = Object.entries(manifest.files).filter(([, file]) => file.group === 'wear');
+    const made = Object.entries(manifest.files).filter(([, { file }]) =>
+      file.startsWith('game/wear/'),
+    );
+    const wear = made.filter(([, { group }]) => group === 'wear');
+    expect(made.filter((one) => !wear.includes(one)).map(([id]) => id)).toEqual([
+      'asset.wear_folk_workday',
+    ]);
     const onDisk = (await readdir(WEAR, { recursive: true })).filter((f) => /\.\w+$/.test(f));
-    expect(wear.map(([, { file }]) => file).sort()).toEqual(
+    expect(made.map(([, { file }]) => file).sort()).toEqual(
       onDisk.map((file) => `game/wear/${file}`).sort(),
     );
     const byId = new Map(Object.entries(recipes.assets));
-    for (const [id, file] of wear) {
+    for (const [id, file] of made) {
       expect(byId.get(id), id).toMatchObject({
         file: file.file,
-        group: 'wear',
+        group: file.group,
       });
       // Parts of a CC0 pack inside of own work are named.
       const foreign = manifest.packs[file.pack]?.own
@@ -304,8 +314,8 @@ describe('shipped wardrobe', () => {
         expect(file.notes, `${id}: notes name ${pack}`).toContain(pack);
       }
     }
-    // Visible armour may cost 8.4 MB in all (docs/assets.md).
-    expect(wear.reduce((sum, [, { bytes }]) => sum + bytes, 0)).toBeLessThanOrEqual(8_400_000);
+    // Visible armour may cost 8.5 MB in all (docs/assets.md): the first clothes have painted cells of their own, seams and gold thread, 51 kB.
+    expect(wear.reduce((sum, [, { bytes }]) => sum + bytes, 0)).toBeLessThanOrEqual(8_500_000);
   });
 
   it('uses known joints and has the other side of every mirrored one', () => {
@@ -313,7 +323,7 @@ describe('shipped wardrobe', () => {
       new Uint8Array(readFileSync(join(PUBLIC_DIR, 'game/characters/body_sturdy.glb'))),
     ).json as Json;
     const known = new Set(body.skins![0]!.joints.map((j) => body.nodes[j]!.name));
-    for (const file of SETS) {
+    for (const file of [...SETS, ...FOLK]) {
       for (const { name, joints, extras, indices, used } of piecesOf(file).pieces) {
         expect(joints.length, name).toBeGreaterThan(0);
         for (const joint of joints) expect(known.has(joint), `${name}: ${joint}`).toBe(true);
@@ -329,11 +339,11 @@ describe('shipped wardrobe', () => {
   });
 
   it('marks triangle ranges inside of the index and stays within the triangle limits', () => {
-    for (const file of SETS) {
+    for (const file of [...SETS, ...FOLK]) {
       const { pieces } = piecesOf(file);
       for (const { name, extras, indices } of pieces) {
         expect(['armour', 'skin'], name).toContain(extras.role);
-        for (const ranges of [extras.mirror, extras.omit, extras.dye, extras.bare]) {
+        for (const ranges of [extras.mirror, extras.omit, extras.dye, extras.bare, extras.laid]) {
           let last = 0;
           for (const [from, count] of pairsOf(ranges)) {
             expect(from % 3 === 0 && count % 3 === 0 && count > 0, name).toBe(true);
@@ -368,7 +378,7 @@ describe('shipped wardrobe', () => {
       beard,
       cover,
     });
-    for (const file of SETS) {
+    for (const file of [...SETS, ...FOLK]) {
       const { pieces } = piecesOf(file);
       const [sturdy, slender] = BODIES.map((body) =>
         pieces.filter(({ extras }) => extras.body === body).map(ruleOf),

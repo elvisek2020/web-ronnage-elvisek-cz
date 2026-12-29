@@ -782,6 +782,7 @@ export function cowl(
 export function mantle(
   kit,
   {
+    chart,
     low = () => 0,
     high = 66,
     gap = 0.02,
@@ -810,7 +811,7 @@ export function mantle(
   const { cape } = mageCharts(kit);
   const closed = a[1] - a[0] >= 360;
   return plate(kit, {
-    chart: cape,
+    chart: chart ?? cape,
     closed,
     a,
     h: [
@@ -841,6 +842,31 @@ export function mantle(
     ...(repeat ? { repeat } : {}),
     ...(fit ? { fit } : {}),
   });
+}
+
+/** The upper end of the mantle, as an elevation: it closes round the neck (`gap` as in the mantle), so that nobody looks in behind it. */
+export function collarTo(kit, gap) {
+  const { cape } = mageCharts(kit);
+  const { neck } = kit.charts;
+  const { o } = kit.frames.neck;
+  const steps = 48;
+  let ends = Array.from({ length: steps }, (_, i) => {
+    const a = (i / steps) * 360;
+    for (let e = 44; e < 86; e += 0.5) {
+      const { p } = spot(cape, a, e, gap);
+      const [x, z] = [p.x - o.x, p.z - o.z];
+      const around = (Math.atan2(x, z) * 180) / Math.PI;
+      if (Math.hypot(x, z) <= neck.r(around, p.y) + 0.02 || p.y > kit.y.neck + 0.034) return e;
+    }
+    return 86;
+  });
+  for (let round = 0; round < 3; round += 1)
+    ends = ends.map((e, i) => (ends[(i + 1) % steps] + ends[(i + steps - 1) % steps] + 2 * e) / 4);
+  return (ang) => {
+    const x = ((((ang % 360) + 360) % 360) / 360) * steps;
+    const i = Math.floor(x) % steps;
+    return lerp(ends[i], ends[(i + 1) % steps], x - Math.floor(x));
+  };
 }
 
 /**
