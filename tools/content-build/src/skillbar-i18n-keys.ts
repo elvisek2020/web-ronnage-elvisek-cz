@@ -20,6 +20,10 @@ export const SKILLBAR_I18N_KEYS = [
   'ui.skillbar.effect_shield',
   'ui.skillbar.effect_cleanse',
   'ui.skillbar.effect_dash',
+  'ui.skill_result.damage',
+  'ui.skill_result.wound',
+  'ui.skill_result.heal',
+  'ui.skill_result.shield',
   // R2.2
   'ui.combat.target_fled',
   'ui.skillbar.effect_blink',

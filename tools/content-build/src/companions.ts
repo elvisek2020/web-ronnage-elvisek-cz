@@ -5,9 +5,11 @@
  */
 import {
   COMPANION_ANSWERS,
+  COMPANION_FOOD_ANSWERS,
   companionLineKey,
   type Balance,
   type Companion,
+  type CompanionRules,
   type Dialogue,
   type Mob,
   type Npc,
@@ -25,6 +27,8 @@ export const COMPANIONS_DIR = 'companions';
 export const MAX_COMPANION_LINE = 90;
 /** One line in 90 s is forty in an evening: with fewer he repeats himself before it is over (design §6.2). Asked for once he is awake. */
 export const COMPANION_LINES_NEEDED = { all: 100, any: 60 } as const;
+
+const isFoodAnswer = (answer: string) => COMPANION_FOOD_ANSWERS.some((one) => one === answer);
 
 type Companions = ReadonlyMap<string, Loaded<Companion>>;
 
@@ -98,6 +102,8 @@ export function checkCompanions(input: CompanionCheckInput): ContentIssue[] {
       at(['waits_off_m'], 'he would stand on the ground he refuses');
     if (rules.pebble.range_m <= rules.follow.far_m)
       at(['pebble', 'range_m'], 'he would not reach what is at his friend');
+    if (rules.food && rules.food.range_m <= rules.follow.far_m)
+      at(['food', 'range_m'], 'he would not reach his friend');
   }
   for (const { value, source } of companions.values()) {
     const at = (path: PropertyKey[], message: string) => {
@@ -106,7 +112,7 @@ export function checkCompanions(input: CompanionCheckInput): ContentIssue[] {
     if (balance && !rules) at([], 'balance.yaml has no part "companions"');
     checkPerson(value, input, at);
     checkRefusals(value, input, at);
-    checkLines(value, input, rules?.enabled === true && invalidIds.size === 0, at);
+    checkLines(value, input, rules, invalidIds.size === 0, at);
   }
   return issues;
 }
@@ -164,7 +170,8 @@ function checkRefusals(
 function checkLines(
   { home, id: companionId, lines, quest, refuses }: Companion,
   { catalogs, mobs, quests, zones }: CompanionCheckInput,
-  awake: boolean,
+  rules: CompanionRules | undefined,
+  isWhole: boolean,
   at: Report,
 ): void {
   const areas = zones.get(home.zone)?.value.areas;
@@ -206,9 +213,13 @@ function checkLines(
       at(['refuses', i], `no line says why ("${id}")`);
   });
   for (const answer of COMPANION_ANSWERS)
-    if (answer !== 'refuses' && !lines.some(({ on, when }) => on === answer && !when))
+    if (
+      answer !== 'refuses' &&
+      (rules?.food || !isFoodAnswer(answer)) &&
+      !lines.some(({ on, when }) => on === answer && !when)
+    )
       at(['lines'], `no line for "${answer}"`);
-  if (!awake) return;
+  if (!rules?.enabled || !isWhole) return;
   const any = lines.filter(({ on }) => on === 'any').length;
   if (lines.length < COMPANION_LINES_NEEDED.all || any < COMPANION_LINES_NEEDED.any)
     at(

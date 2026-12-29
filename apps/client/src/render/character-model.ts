@@ -134,7 +134,7 @@ function crossedLegs(): BufferGeometry {
 
 // Shared by every procedural character (never disposed).
 const geometries = {
-  body: new CylinderGeometry(0.3, 0.48, BODY_HEIGHT, 7),
+  body: new CylinderGeometry(0.28, 0.42, BODY_HEIGHT, 7),
   shoulders: new CylinderGeometry(0.42, 0.34, 0.22, 7),
   head: new IcosahedronGeometry(HEAD_RADIUS, 0),
   nose: new ConeGeometry(0.09, 0.32, 5),

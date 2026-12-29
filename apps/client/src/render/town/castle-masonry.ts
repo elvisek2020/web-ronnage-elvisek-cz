@@ -32,11 +32,12 @@ import {
   type Box,
   type Flight,
 } from './castle-builder';
-import type { CastlePiece } from './castle-cut';
+import { GATE_SHAPE, type CastlePart, type CastlePiece } from './castle-cut';
 import type { RoomLamp, RoomWindow } from './castle-light';
 import { barrel, bench, halberd, iron, logs, shield } from './castle-pieces';
 import { CASTLE_LINEN, CASTLE_RED, nineLights } from './castle-sign';
 import { furnish, type FurnishedRoom } from './castle-rooms';
+import { terrace, TERRACE_LANTERNS } from './castle-terrace';
 import { castleWard, treeKerb } from './castle-ward';
 import { cutSolid } from './cutaway';
 import { buildFortification } from './fortification';
@@ -58,12 +59,17 @@ import {
   stringCourse,
   timberStorey,
   type GateArms,
+  roofLine,
   type KitContext,
+  type RoofShape,
 } from './kit-parts';
 import type { KitWriter, Paint } from './kit-writer';
 import { lanternHead, wallLantern } from './lantern';
 import { INFILL_TINTS, WOOD_DARK, WOOD_GREY } from './town-palette';
 import { TOWN_CUT_M } from './types';
+
+/** Height of the land over the court, metres round its middle. */
+type LandUp = (x: number, z: number) => number;
 
 const { x: CX, z: CZ, halfX: HX, halfZ: HZ, walk: WALK, room: ROOM, tower: TOP } = CASTLE;
 
@@ -86,6 +92,131 @@ const ARMS: GateArms = {
   lamps: false,
 };
 
+/** So far the wall reaches into the round tower of the gate, its parapet a little farther: no gap stays between flat and round masonry (m). */
+const TO_GATE_M = 1.1;
+const PARAPET_TO_GATE_M = 1.35;
+
+/** The gatehouse is flat and its towers are round: on both sides, inside and outside, stands masonry in the corner between them. */
+function gateCheeks(w: KitWriter, height: number): void {
+  const [flat, round, front, deck] = [3.5, 4.35, 1.75, height - 1];
+  const p = paint('stone', 0xb6b1a6);
+  for (const s of [-1, 1]) {
+    const [x0, x1] = [Math.min(s * flat, s * round), Math.max(s * flat, s * round)];
+    w.box(x0, x1, -0.9, deck, -front, front, p, 'fk', 0.85);
+    w.box(x0, x1, deck - 0.1, height + 0.05, -front - 0.3, front + 0.3, p, 'fktb', 0.95);
+  }
+}
+
+/**
+ * A wall ends flat and the tower beside it is round, so between them one looked down through the castle. The wall goes on into the tower, in the same profile as
+ * `townWall` (./fortification), and on its way a door is shut: who keeps the gate keeps the key. Frame of the wall; `side` = the end at the gate.
+ */
+function toGate(w: KitWriter, side: -1 | 1, half: number, height: number): void {
+  const [hd, out] = [RING_M / 2, RING_M / 2 + 0.34];
+  const inner = out - 0.42;
+  const span = (long: number): [number, number] =>
+    side > 0 ? [half - 0.02, half + long] : [-half - long, -half + 0.02];
+  const end = side > 0 ? 'r' : 'l';
+  const [x0, x1] = span(TO_GATE_M);
+  const [p0, p1] = span(PARAPET_TO_GATE_M);
+  w.box(x0, x1, -0.9, WALK, -hd, hd, stone, `fk${end}`, 0.95);
+  // Battered foot.
+  w.quad([x0, -0.9, hd + 0.5], [x1, -0.9, hd + 0.5], [x1, 1.3, hd], [x0, 1.3, hd], rubble, 0.9);
+  const cheek: [number, number, number][] = [
+    [side > 0 ? x1 : x0, -0.9, hd],
+    [side > 0 ? x1 : x0, -0.9, hd + 0.5],
+    [side > 0 ? x1 : x0, 1.3, hd],
+  ];
+  w.poly(side > 0 ? cheek.reverse() : cheek, rubble, 0.8);
+  w.quad([p0, WALK, hd], [p1, WALK, hd], [p1, WALK, -hd], [p0, WALK, -hd], paving, 0.85);
+  // The parapet and a merlon on it.
+  w.box(p0, p1, WALK - 0.2, height - 0.1, inner, out, stone, `fkb${end}`, 0.95);
+  w.box(p0, p1, height - 0.1, height - 0.09, inner, out, trim, 't');
+  // Behind its end, where the tower curves away.
+  const [c0, c1] = span(PARAPET_TO_GATE_M + 0.15);
+  w.box(c0, c1, WALK - 0.2, height - 0.1, 1.55, inner + 0.02, stone, 'rltfkb', 0.9);
+  const middle = (p0 + p1) / 2;
+  w.box(middle - 0.45, middle + 0.45, height - 0.1, height + 0.75, inner, out, stone, 'rltfk');
+  w.detail(() => {
+    w.box(
+      ...([middle - 0.5, middle + 0.5, height + 0.75, height + 0.85] as const),
+      ...([inner - 0.05, out + 0.06, trim, 'rltfk'] as const),
+    );
+    stringCourseBack(w, x0, x1, WALK - 0.12);
+    const rail = -RING_M / 2 + 0.14;
+    w.box(p0, p1, WALK + 0.82, WALK + 0.92, rail - 0.05, rail + 0.05, oak, 'rltbfk');
+    const post = side > 0 ? p1 - 0.4 : p0 + 0.4;
+    w.box(post - 0.06, post + 0.06, WALK, WALK + 0.9, rail - 0.06, rail + 0.06, oak, 'rltfk');
+  });
+  towerDoor(w, side, side > 0 ? half - 0.2 : -half + 0.2);
+}
+
+/** The course under the way on the inner side goes on as well. */
+function stringCourseBack(w: KitWriter, x0: number, x1: number, y: number): void {
+  w.box(x0, x1, y, y + 0.18, -RING_M / 2 - 0.12, -RING_M / 2, paint('plaster', 0xb0aea6), 'tbk');
+}
+
+/** A shut oak door with iron bands in a dressed frame, on the round tower: the way on the walls ends here for a reason. `x` = its face. */
+function towerDoor(w: KitWriter, side: -1 | 1, x: number): void {
+  const deep = 0.9;
+  w.at(x, WALK, 0, side > 0 ? -Math.PI / 2 : Math.PI / 2, () => {
+    // From here on the door looks along +z.
+    w.box(-0.95, 0.95, 0, 2.5, -deep, 0, dressed, 'rltf');
+    w.box(-1.05, 1.05, 2.5, 2.66, -deep, 0.08, trim, 'rltbf');
+    w.box(-0.6, 0.6, 0.02, 2.05, 0, 0.05, paint('planks', 0x5b4636), 'rltf', 0.85);
+    w.detail(() => {
+      for (const y of [0.4, 1.6]) w.box(-0.6, 0.6, y, y + 0.1, 0.05, 0.075, iron, 'rltbf');
+      w.box(0.38, 0.46, 0.95, 1.12, 0.05, 0.11, iron, 'rltbf');
+      for (const s of [-1, 1]) w.box(s * 0.7 - 0.1, s * 0.7 + 0.1, 0, 2.15, 0, 0.09, trim, 'rltf');
+      w.box(-0.8, 0.8, 2.05, 2.25, 0, 0.09, trim, 'rltbf');
+    });
+  });
+}
+
+/** Where one steps from the way on the walls inwards, so no rail runs there: the wall, and from where to where along it (metres round the court). */
+const WAYS_IN: readonly {
+  readonly wall: 'north' | 'east' | 'south';
+  readonly from: number;
+  readonly to: number;
+}[] = [
+  // From the heads of both stairs.
+  { wall: 'south', from: -17.6, to: -14 },
+  { wall: 'south', from: 14, to: 17.6 },
+  // Out of the library.
+  { wall: 'north', from: -22.6, to: -20.2 },
+  // To the stairs round the tower.
+  { wall: 'east', from: 9.3, to: 11.3 },
+];
+
+/** Pieces of the rail on the inner side of a wall, along its local x. */
+function railsOf(wall: {
+  readonly x: number;
+  readonly z: number;
+  readonly rot: number;
+  readonly width: number;
+}): [number, number][] {
+  const { x, z, rot, width } = wall;
+  const side =
+    Math.abs(Math.sin(rot)) > 0.5 ? (x > 0 ? 'east' : 'west') : z > 0 ? 'south' : 'north';
+  const [middle, way] =
+    side === 'south' ? [x, 1] : side === 'north' ? [x, -1] : [z, x > 0 ? -1 : 1];
+  let rails: [number, number][] = [[-width / 2, width / 2]];
+  for (const gap of WAYS_IN) {
+    if (gap.wall !== side) continue;
+    const [a, c] = [(gap.from - middle) * way, (gap.to - middle) * way].sort((p, q) => p - q) as [
+      number,
+      number,
+    ];
+    rails = rails.flatMap(([from, to]): [number, number][] =>
+      [
+        [from, Math.min(to, a)] as [number, number],
+        [Math.max(from, c), to] as [number, number],
+      ].filter(([l, h]) => h - l > 0.05),
+    );
+  }
+  return rails;
+}
+
 /** The ring: walls of Kotvín with a rail towards the court, and the only gate. */
 function ring(b: CastleBuilder): void {
   const piece = (
@@ -107,19 +238,63 @@ function ring(b: CastleBuilder): void {
     } as unknown as KitContext);
     const alongX = Math.abs(Math.sin(rot)) < 0.5;
     const [halfX, halfZ] = alongX ? [width / 2, RING_M / 2] : [RING_M / 2, width / 2];
+    // The two pieces beside the gate go on into its round towers.
+    const gate = model === 'town_wall' && z > 0 && alongX && Math.abs(x) - halfX < 7.1;
+    const toEnd = x < 0 ? 1 : -1;
+    if (gate) toGate(w, toEnd, width / 2, height);
     if (model === 'town_gate') {
-      const wide = halfX + 3;
-      b.hides('gate', { x0: x - wide, x1: x + wide, z0: z - 2.2, z1: z + 2.2 }, TOWN_CUT_M, 14);
+      gateCheeks(w, height);
+      const { halfX: wide, halfZ: deep, high: top, openings, parts } = GATE_SHAPE;
+      b.hides('gate', { x0: x - wide, x1: x + wide, z0: z - deep, z1: z + deep }, TOWN_CUT_M, top, {
+        openings,
+        parts: parts.map((part) => ({ ...part, x: x + part.x, z: z + part.z })),
+      });
       return;
     }
-    const box = { x0: x - halfX, x1: x + halfX, z0: z - halfZ, z1: z + halfZ };
-    b.hides('mass', box, TOWN_CUT_M, WALK, 0, id);
-    b.hides('rim', box, WALK, height + MERLON_M);
+    const [west, east] = [gate && x > 0 ? TO_GATE_M : 0, gate && x < 0 ? TO_GATE_M : 0];
+    const box = { x0: x - halfX - west, x1: x + halfX + east, z0: z - halfZ, z1: z + halfZ };
+    // Local metres → round the court, for walls that look north, south, east or west.
+    const partAt = (lx: number, lz: number, hx: number, hz: number, yMin: number, yMax: number) => {
+      const [c, n] = [Math.round(Math.cos(rot)), Math.round(Math.sin(rot))];
+      return {
+        ...{ x: x + lx * c + lz * n, z: z - lx * n + lz * c, yMin, yMax },
+        ...{ halfX: alongX ? hx : hz, halfZ: alongX ? hz : hx },
+      };
+    };
+    const inner = -RING_M / 2 - 0.25;
+    const on = b.hides('mass', box, TOWN_CUT_M, WALK, {
+      id,
+      // Its two buttresses in the court.
+      parts: [-1, 1].map((s) => partAt(s * (width / 2 - 0.55), inner, 0.42, 0.25, 0, WALK - 0.7)),
+    });
+    b.hides('rim', box, WALK, height + MERLON_M, {
+      on,
+      // The battlements stand out over the foot.
+      parts: [
+        partAt(0, RING_M / 2 + 0.2, width / 2, 0.2, WALK - 0.2, height + MERLON_M),
+        // At the gate also what `toGate` built: the end of the parapet and the door in its frame.
+        ...(gate
+          ? [
+              partAt(toEnd * (width / 2 + 0.75), 1.97, 0.75, 0.4, WALK, height + MERLON_M),
+              partAt(toEnd * (width / 2 + 0.25), 0, 0.47, 1.05, WALK, WALK + 2.7),
+            ]
+          : []),
+      ],
+    });
     const rail = -RING_M / 2 + 0.14;
+    // A low kerb: the course under the way stands out over it, and one saw into the wall between them.
+    w.box(-width / 2, width / 2, WALK, WALK + 0.07, -RING_M / 2 - 0.1, rail + 0.1, trim, 'tf');
     w.detail(() => {
-      for (const at of bays(width / 2, Math.round(width / 2)))
-        w.box(at - 0.06, at + 0.06, WALK, WALK + 0.9, rail - 0.06, rail + 0.06, oak, 'rltfk');
-      w.box(-width / 2, width / 2, WALK + 0.82, WALK + 0.92, rail - 0.05, rail + 0.05, oak, 'tbfk');
+      for (const [from, to] of railsOf({ x, z, rot, width })) {
+        const [middle, half] = [(from + to) / 2, (to - from) / 2];
+        const posts = bays(half, Math.max(1, Math.round(half))).map((at) => middle + at);
+        // A post at both ends of a gap: one sees that the rail stops there on purpose.
+        if (from > -width / 2 + 0.01) posts.push(from + 0.06);
+        if (to < width / 2 - 0.01) posts.push(to - 0.06);
+        for (const at of posts)
+          w.box(at - 0.06, at + 0.06, WALK, WALK + 0.9, rail - 0.06, rail + 0.06, oak, 'rltfk');
+        w.box(from, to, WALK + 0.82, WALK + 0.92, rail - 0.05, rail + 0.05, oak, 'rltbfk');
+      }
     });
   };
   const run = (
@@ -132,7 +307,12 @@ function ring(b: CastleBuilder): void {
     for (let i = 0; i < count; i++) put(from + width * (i + 0.5), width);
   };
   const [endX, endZ, high] = [HX - BASTION_M, HZ - BASTION_M, WALK + 1];
-  run(5, -endX, endX, (x, width) => piece('town_wall', x, -HZ, Math.PI, width, high));
+  // The fourth stretch of the northern wall is the terrace over the waterfall.
+  run(5, -endX, endX, (x, width) =>
+    x > 6 && x < 18
+      ? terrace(b, x - width / 2, x + width / 2)
+      : piece('town_wall', x, -HZ, Math.PI, width, high),
+  );
   run(2, -endX, -7, (x, width) => piece('town_wall', x, HZ, 0, width, high));
   run(2, 7, endX, (x, width) => piece('town_wall', x, HZ, 0, width, high));
   run(4, -endZ, endZ, (z, width) => {
@@ -188,9 +368,9 @@ function bastions(b: CastleBuilder): void {
       }
       w.box(box.x0, box.x1, WALK - 0.05, WALK, box.z0, box.z1, paving, 't', 0.9);
       w.at(x, 0, z, 0, () => cutSolid(w, r, -r, r));
-      b.hides('mass', box, TOWN_CUT_M, WALK);
+      const on = b.hides('mass', box, TOWN_CUT_M, WALK);
       b.begin();
-      b.hides('rim', box, WALK, WALK + PARAPET_HIGH_M + MERLON_M);
+      b.hides('rim', box, WALK, WALK + PARAPET_HIGH_M + MERLON_M, { on });
       // Outwards battlements, inwards a low wall on both sides of the way.
       const outX = sx < 0 ? [box.x0, box.x0 + PARAPET_M] : [box.x1 - PARAPET_M, box.x1];
       const outZ = sz < 0 ? [box.z0, box.z0 + PARAPET_M] : [box.z1 - PARAPET_M, box.z1];
@@ -362,14 +542,20 @@ function flightOf(
   const across = axis === 'x' ? [z0, z1, ...grow] : [x0, x1, ...grow];
   const [a, c] = [Math.min(...across), Math.max(...across)];
   const box = axis === 'x' ? { x0, x1, z0: a, z1: c } : { x0: a, x1: c, z0, z1 };
-  b.hides('mass', box, foot < 0 ? TOWN_CUT_M : 0.2, high, 0, id);
+  const on = b.hides('mass', box, foot < 0 ? TOWN_CUT_M : 0.2, high, {
+    id,
+    slope: { kind: 'ramp', axis, from, to },
+  });
   for (const edge of edges) {
     b.begin();
     if (open) handrail(b.w, flight, edge);
     else string(b.w, flight, edge, PARAPET_M, [0, PARAPET_HIGH_M]);
     const [e, g] = [edge - PARAPET_M / 2, edge + PARAPET_M / 2];
     const rim = axis === 'x' ? { x0, x1, z0: e, z1: g } : { x0: e, x1: g, z0, z1 };
-    b.hides('rim', rim, low, high + PARAPET_HIGH_M);
+    b.hides('rim', rim, low, high + PARAPET_HIGH_M, {
+      on,
+      slope: { kind: 'ramp', axis, from: from + PARAPET_HIGH_M, to: to + PARAPET_HIGH_M },
+    });
   }
 }
 
@@ -411,12 +597,13 @@ function wallStairs(b: CastleBuilder): void {
     const [l, r] = s < 0 ? [-17.4, -13.9] : [13.9, 17.4];
     const head = { x0: l, x1: r, z0: 23.2, z1: 26.2 };
     b.w.box(l, r, -0.4, WALK, head.z0, head.z1, stone, 'rltfk');
-    b.hides('mass', head, TOWN_CUT_M, WALK);
+    const on = b.hides('mass', head, TOWN_CUT_M, WALK);
     b.begin();
-    b.hides('rim', head, WALK, WALK + PARAPET_HIGH_M);
+    b.hides('rim', head, WALK, WALK + PARAPET_HIGH_M, { on });
+    // The bars end in the low wall at the way, not on its outer face.
     const landing: Flight = {
-      x0: l,
-      x1: r,
+      x0: s < 0 ? l : l + 0.15,
+      x1: s < 0 ? r - 0.15 : r,
       z0: 23.2,
       z1: 23.6,
       axis: 'x',
@@ -438,18 +625,22 @@ function tower(b: CastleBuilder): void {
   b.begin();
   w.box(body.x0 - 0.3, body.x1 + 0.3, -0.4, 1.2, body.z0 - 0.3, body.z1, rubble, 'rltfk');
   w.box(body.x0, body.x1, 1.2, TOP - 0.6, body.z0, body.z1, dressed, 'rlfk');
-  w.box(body.x0 - 0.15, body.x1 + 0.15, TOP - 0.6, TOP, body.z0 - 0.15, body.z1, trim, 'rlbfk');
-  w.box(body.x0, body.x1, TOP - 0.05, TOP, body.z0, body.z1, paving, 't');
+  w.box(body.x0 - 0.15, body.x1 + 0.15, TOP - 0.6, TOP, body.z0 - 0.15, body.z1, trim, 'rltbfk');
+  w.box(body.x0, body.x1, TOP, TOP + 0.01, body.z0, body.z1, paving, 't');
   // The cap lies where the cut is, at any height (`town-material.ts`).
   w.at((body.x0 + body.x1) / 2, 0, (body.z0 + body.z1) / 2, 0, () =>
     cutSolid(w, (body.x1 - body.x0) / 2, -(body.z1 - body.z0) / 2, (body.z1 - body.z0) / 2),
   );
   towerFaces(w, body);
-  b.hides('mass', body, TOWN_CUT_M, TOP);
+  // With its corner stones and corbels.
+  const stout = {
+    ...{ x0: body.x0 - 0.17, x1: body.x1 + 0.17, z0: body.z0 - 0.17, z1: body.z1 + 0.05 },
+  };
+  const on = b.hides('mass', stout, TOWN_CUT_M, TOP);
   // Battlements round the top; open in the north-west, where the stairs come in.
   const p = PARAPET_M;
   b.begin();
-  b.hides('rim', body, TOP, TOP + PARAPET_HIGH_M + MERLON_M);
+  b.hides('rim', body, TOP, TOP + PARAPET_HIGH_M + MERLON_M, { on });
   parapet(b, { x0: body.x0, x1: body.x1, z0: body.z0, z1: body.z0 + p }, TOP);
   parapet(b, { x0: body.x1 - p, x1: body.x1, z0: body.z0, z1: body.z1 }, TOP);
   parapet(b, { x0: body.x0, x1: body.x1, z0: body.z1 - p, z1: body.z1 }, TOP);
@@ -464,7 +655,7 @@ function tower(b: CastleBuilder): void {
     b.begin();
     w.at(x, TOP, z, 0, () => pepperPot(w));
     const r = 0.95;
-    b.hides('rim', { x0: x - r, x1: x + r, z0: z - r, z1: z + r }, TOP - 1.6, TOP + 5.6);
+    b.hides('rim', { x0: x - r, x1: x + r, z0: z - r, z1: z + r }, TOP - 1.6, TOP + 5.6, { on });
   }
   flag(b.moving, body.x1 - 0.1, TOP + 5.3, body.z1 - 0.1, 2.6, CASTLE_RED, 2);
 
@@ -473,9 +664,9 @@ function tower(b: CastleBuilder): void {
   const start = { x0: 30.4, x1: 32.2, z0: 9, z1: south };
   b.begin();
   w.box(start.x0, start.x1, WALK - 0.5, WALK, back, 11.3, stone, 'tbfk');
-  b.hides('floor', start, WALK - 0.5, WALK);
+  const step = b.hides('floor', start, WALK - 0.5, WALK);
   b.begin();
-  b.hides('rim', start, WALK, WALK + PARAPET_HIGH_M);
+  b.hides('rim', start, WALK, WALK + PARAPET_HIGH_M, { on: step });
   parapet(b, { x0: 30.6, x1: 32.2, z0: 11.2, z1: south }, WALK, false);
   parapet(b, { x0: 30.4, x1: 32.2, z0: 9, z1: 9.4 }, WALK, false);
 
@@ -488,9 +679,9 @@ function tower(b: CastleBuilder): void {
   b.begin();
   b.name('tower_corner');
   w.box(corner.x0, corner.x1, -0.4, LANDING, corner.z0, corner.z1, stone, 'rltfk');
-  b.hides('mass', corner, TOWN_CUT_M, LANDING);
+  const landing = b.hides('mass', corner, TOWN_CUT_M, LANDING);
   b.begin();
-  b.hides('rim', corner, LANDING, LANDING + PARAPET_HIGH_M);
+  b.hides('rim', corner, LANDING, LANDING + PARAPET_HIGH_M, { on: landing });
   parapet(b, { x0: 18.4, x1: 20.9, z0: 11.2, z1: south }, LANDING, false);
   parapet(b, { x0: 18.4, x1: 18.8, z0: 9.5, z1: south }, LANDING, false);
 
@@ -501,9 +692,9 @@ function tower(b: CastleBuilder): void {
   const head = { x0: 18.4, x1: 20.95, z0: -0.1, z1: 1.6 };
   b.begin();
   w.box(head.x0, head.x1, -0.4, TOP, head.z0, head.z1, stone, 'rltfk');
-  b.hides('mass', head, TOWN_CUT_M, TOP);
+  const top = b.hides('mass', head, TOWN_CUT_M, TOP);
   b.begin();
-  b.hides('rim', head, TOP, TOP + PARAPET_HIGH_M);
+  b.hides('rim', head, TOP, TOP + PARAPET_HIGH_M, { on: top });
   parapet(b, { x0: 18.4, x1: 20.9, z0: -0.1, z1: 0.3 }, TOP, false);
   parapet(b, { x0: 18.4, x1: 18.8, z0: 0.3, z1: 1.6 }, TOP, false);
 }
@@ -708,11 +899,49 @@ function ravensNest(w: KitWriter): void {
   });
 }
 
-/** The bridge over the moat: a sloping deck on two arches. */
-function bridge(b: CastleBuilder): void {
+/** The piers of the bridge stand on the bed of the moat (m under the court). */
+const IN_WATER_M = -CASTLE.moat + 0.3;
+
+/** Worn slabs between the deck and the trodden way. */
+const threshold = paint('plaster', 0x99917f);
+/** The abutment on the side of the ward reaches this deep (m under the court): under the bank, whatever lies in the moat. */
+const ABUTMENT_M = 6.5;
+
+/** A slab lies so much over the land: the feet follow the land and never sink into what is drawn (m). */
+const SLAB_M = 0.04;
+/** Slabs before the end of the bridge, bedded into the bank as it lies there: `landUp` = its height over the court. */
+function apron(w: KitWriter, z0: number, half: number, landUp: LandUp): void {
+  const [rows, columns, deep] = [2, 5, 0.65];
+  for (let row = 0; row < rows; row++)
+    for (let column = 0; column < columns; column++) {
+      const wide = (2 * half) / columns;
+      const [a, c] = [-half + wide * column + 0.015, -half + wide * (column + 1) - 0.015];
+      // Its own length: nobody cut them alike.
+      const [n, f] = [
+        z0 + deep * row,
+        z0 + deep * (row + 1) - 0.02 - 0.12 * row * chance(column, 3),
+      ];
+      const up = (x: number, z: number): [number, number, number] => [x, landUp(x, z) + SLAB_M, z];
+      const down = ([x, y, z]: [number, number, number]): [number, number, number] => [
+        x,
+        y - 0.3,
+        z,
+      ];
+      const [nw, ne, fe, fw] = [up(a, n), up(c, n), up(c, f), up(a, f)];
+      const p = { ...threshold, tint: shade(threshold.tint, 0.88 + 0.2 * chance(column, row)) };
+      w.quad(fw, fe, ne, nw, p);
+      w.quad(down(fw), down(fe), fe, fw, p, 0.7);
+      w.quad(down(fe), down(ne), ne, fe, p, 0.7);
+      w.quad(down(nw), down(fw), fw, nw, p, 0.7);
+    }
+}
+
+/** The bridge over the moat: a sloping deck on two arches, tied into the gate and into the bank. */
+function bridge(b: CastleBuilder, landUp: LandUp): void {
   const { w } = b;
   const [z0, z1, half] = [30.4, 47.2, 2.3];
   const down = (z: number) => (-1.3 * (z - z0)) / (z1 - z0);
+  const wide = half + PARAPET_M;
   b.begin();
   w.quad(
     [-half, down(z1), z1],
@@ -723,37 +952,55 @@ function bridge(b: CastleBuilder): void {
   );
   const outline = archPoints(5.2, 2.2, 4.1, 8);
   const middle = (z0 + z1) / 2 - 0.6;
+  const [near, far] = [29.8, z1];
   for (const s of [-1, 1]) {
-    // Frame of the side: x along the bridge.
-    w.at(s * (half + PARAPET_M), 0, middle, (s * Math.PI) / 2, () => {
+    // Frame of the side: x along the bridge, to the ward on the west and to the gate on the east.
+    w.at(s * wide, 0, middle, (s * Math.PI) / 2, () => {
       const arches = [-3.6, 3.6].map((x) => ({ x, outline }));
-      archedWall(w, -8, 8.9, -DEEP_M, -1.2, 0, arches, stone);
+      const ends = [s * (middle - near), s * (middle - far)].sort((p, q) => p - q);
+      archedWall(w, ends[0]!, ends[1]!, -IN_WATER_M, -1.2, 0, arches, stone);
+      // The deck slopes and the wall under it does not: between them stands masonry, a finger behind both faces.
+      w.box(ends[0]!, ends[1]!, -1.7, -1.25, -0.3, -0.03, stone, 'f');
+      const [high, low] = [s * (middle - near), s * (middle - 42.4)];
+      const strip = [
+        [high, -1.3, -0.03],
+        [low, -1.3, -0.03],
+        [low, down(42.4) - 0.2, -0.03],
+        [high, -0.1, -0.03],
+      ] as [number, number, number][];
+      w.poly(s > 0 ? strip.reverse() : strip, stone);
     });
     const flight: Flight = {
       x0: -half,
       x1: half,
       z0,
-      z1,
+      // It ends inside of the pillar.
+      z1: z1 - 0.45,
       axis: 'z',
       from: 0,
-      to: -1.3,
+      to: down(z1 - 0.45),
       foot: -1.6,
     };
     string(w, flight, s * (half + PARAPET_M / 2), PARAPET_M, [-0.3, PARAPET_HIGH_M]);
-    // On to the pier of the gate.
+    // On into the pier of the gate.
     const edge = s * (half + PARAPET_M / 2);
-    w.box(edge - 0.2, edge + 0.2, -0.3, PARAPET_HIGH_M, z0 - 1, z0, dressed, 'rltf');
+    w.box(edge - 0.2, edge + 0.2, -0.3, PARAPET_HIGH_M, 29.76, z0, dressed, 'rltfk');
   }
+  // The end at the ward: a wall under the deck down into the bank, or one looked under the bridge from the road. Its upper edge is the one step down.
+  w.box(-wide, wide, -ABUTMENT_M, down(z1), z1 - 1.6, z1, stone, 'rlfk');
+  w.box(-half, half, down(z1) - 0.13, down(z1), z1, z1 + 0.04, threshold, 'rltbf');
+  apron(w, z1, half, landUp);
   for (const z of [-3.6, 3.6])
     w.at(0, 0, middle, Math.PI / 2, () =>
-      archTunnel(w, z, -DEEP_M, outline, -half - PARAPET_M, half + PARAPET_M, stone),
+      archTunnel(w, z, -IN_WATER_M, outline, -wide, wide, stone),
     );
   // Pillars with a ball at the far end, and cutwaters under the parapet.
   w.detail(() => {
     for (const s of [-1, 1]) {
-      const x = s * (half + PARAPET_M / 2);
-      w.at(x, down(z1), z1 - 0.1, 0, () => {
-        w.box(-0.32, 0.32, -0.6, 1.25, -0.32, 0.32, dressed, 'rlfk');
+      // A little outwards: nobody walks through its corner.
+      const x = s * (half + PARAPET_M / 2 + 0.16);
+      w.at(x, down(z1), z1 - 0.45, 0, () => {
+        w.box(-0.32, 0.32, -1.6, 1.25, -0.32, 0.32, dressed, 'rlfk');
         w.box(-0.4, 0.4, 1.25, 1.38, -0.4, 0.4, trim, 'rltbfk');
         w.revolve(
           [
@@ -766,10 +1013,10 @@ function bridge(b: CastleBuilder): void {
           dressed,
         );
       });
-      w.at(s * (half + PARAPET_M), 0, middle, (s * Math.PI) / 2, () => {
+      w.at(s * wide, 0, middle, (s * Math.PI) / 2, () => {
         const boss = { at: 0, sill: -2.2, width: 0.1, high: 0.1, light: 1 };
         for (const x of [-7.2, 0, 7.2].filter((at) => at < 7.5))
-          w.box(x - 0.42, x + 0.42, -DEEP_M, boss.sill + 0.6, 0, 0.42, rubble, 'rltf');
+          w.box(x - 0.42, x + 0.42, -IN_WATER_M, boss.sill + 0.6, 0, 0.42, rubble, 'rltf');
       });
     }
   });
@@ -800,11 +1047,11 @@ function palace(b: CastleBuilder): void {
     w.quad([x0, 0, south], [x1, 0, south], [x1, 0, north], [x0, 0, north], p, 0.8);
     if (y !== WALK) return;
     b.name(`${x0 < -17.4 ? 'library' : 'chamber'}_floor`, y);
-    b.hides('floor', { x0, x1, z0: north, z1: south }, -0.1, 0.1, y);
+    const on = b.hides('floor', { x0, x1, z0: north, z1: south }, -0.1, 0.1, { base: y });
     // Its furniture goes by itself, for whoever stands behind it down in the court or out on the wall.
     b.begin(y);
     b.name(`${x0 < -17.4 ? 'library' : 'chamber'}_things`, y);
-    b.hides('things', { x0, x1, z0: north, z1: south }, 0.1, 3.2, y);
+    b.hides('things', { x0, x1, z0: north, z1: south }, 0.1, 3.2, { base: y, on });
   };
   floor(-9, 2, ROOM, flags);
   floor(2, 18, ROOM, flags);
@@ -909,12 +1156,34 @@ function palace(b: CastleBuilder): void {
     ...{ ...inside, ...upper, outer: warmLime, inner: libraryLime, name: 'library_east' },
     ...{ doors: [[-18, 2.4, 2.6]], rooms: { outer: 'chamber', inner: 'library' } },
   });
+  palaceCorners(b);
   // The grand stairs, and the way out of the library over the wall.
   flightOf(b, GRAND_STAIRS, [-20.2, -15.8], trim, 'grand_stairs');
   b.begin();
-  w.box(-22.5, -20.3, WALK - 0.3, WALK + 0.01, -27.4, -25, boards, 'rlt');
+  w.box(-22.5, -20.3, WALK - 0.3, WALK + 0.01, -27.4, -25, boards, 'rltb');
+  b.hides('floor', { x0: -22.5, x1: -20.3, z0: -27.4, z1: -25 }, WALK - 0.3, WALK);
   palaceFront(b);
   palaceRoofs(b);
+}
+
+/** Two walls meet at their middle lines, so the corner of the house itself was missing on the outside. */
+function palaceCorners(b: CastleBuilder): void {
+  const { w } = b;
+  const corner = (name: string, x: number, south: boolean, low: number, high: number, p: Paint) =>
+    b.on(name, w, () => {
+      const [x0, x1] = x < 0 ? [-26.4, -26] : [26, 26.4];
+      const [z0, z1] = south ? [SOUTH, SOUTH + 0.4] : [NORTH - 0.35, NORTH];
+      w.box(x0, x1, low, high, z0, z1, p, `${x < 0 ? 'l' : 'r'}${south ? 'f' : 'k'}t`);
+      b.part(name, {
+        ...{ x: x < 0 ? -26.2 : 26.2, halfX: 0.2, yMin: low, yMax: high },
+        ...(south ? { z: SOUTH + 0.2, halfZ: 0.2 } : { z: NORTH - 0.18, halfZ: 0.18 }),
+      });
+    });
+  for (const south of [true, false]) {
+    corner('store_west', -26, south, -0.4, WALK, stone);
+    corner('library_west', -26, south, WALK, PLATE, infill);
+    corner('kitchen_east', 26, south, -0.4, PLATE, stone);
+  }
 }
 
 /** Kunhuta lights the lanterns by the two doors, for whoever comes home (metres round the court). */
@@ -933,21 +1202,26 @@ const GABLE_LIGHT = { x: -26.8, y: PLATE + 1.5, z: (NORTH + SOUTH) / 2 };
 function palaceFront(b: CastleBuilder): void {
   const { w } = b;
   const face = SOUTH + 0.4;
-  const course = (name: string, x0: number, x1: number, y: number, p = 0xb8b2a6) =>
-    b.on(name, w, () => w.at(0, 0, face, 0, () => stringCourse(w, x0, x1, y, 0.2, 0.12, p)));
-  const pier = (name: string, x: number, top: number) =>
-    b.on(name, w, () =>
-      w.at(x, 0, face, 0, () => {
-        w.box(-0.45, 0.45, -0.3, top - 0.5, 0, 0.24, dressed, 'rlf');
-        w.quad(
-          [-0.45, top - 0.5, 0.24],
-          [0.45, top - 0.5, 0.24],
-          [0.45, top, 0],
-          [-0.45, top, 0],
-          trim,
-        );
-      }),
-    );
+  const pieceOf = (name: string): CastlePiece => {
+    const id = b.idOf(name);
+    return b.pieces.find((piece) => piece.id === id)!;
+  };
+  // Each is a piece of its own: it stands out of the wall, so whoever walks along the wall with the camera behind is hidden by it and not by the wall.
+  const pier = (name: string, x: number, top: number) => {
+    b.begin();
+    const box = { x0: x - 0.45, x1: x + 0.45, z0: face, z1: face + 0.24 };
+    b.hides('rim', box, -0.3, top, { on: pieceOf(name) });
+    w.at(x, 0, face, 0, () => {
+      w.box(-0.45, 0.45, -0.3, top - 0.5, 0, 0.24, dressed, 'rlf');
+      w.quad(
+        [-0.45, top - 0.5, 0.24],
+        [0.45, top - 0.5, 0.24],
+        [0.45, top, 0],
+        [-0.45, top, 0],
+        trim,
+      );
+    });
+  };
   for (const [name, x0, x1] of [
     ['store_south', -26.4, -9.2],
     ['vestibule_south', -8.8, -5.3],
@@ -962,22 +1236,6 @@ function palaceFront(b: CastleBuilder): void {
         w.quad([x0, 0.75, 0.12], [x1, 0.75, 0.12], [x1, 0.87, 0], [x0, 0.87, 0], trim);
       }),
     );
-  for (const [name, x0, x1] of [
-    ['vestibule_south', -9, 2],
-    ['hall_south', 2, 18],
-    ['kitchen_south', 18, 26.4],
-  ] as const) {
-    course(name, x0, x1, 8.55);
-    // Corbels carry the eaves.
-    b.on(name, w, () =>
-      w.detail(() => {
-        for (const at of bays((x1 - x0) / 2, Math.round((x1 - x0) / 1.05))) {
-          const x = (x0 + x1) / 2 + at;
-          w.box(x - 0.11, x + 0.11, 8.75, 9.3, face, face + 0.3, trim, 'rlfb', 0.8);
-        }
-      }),
-    );
-  }
   pier('hall_south', 2.5, 8.5);
   pier('hall_south', 17.5, 8.5);
   pier('vestibule_south', -8.5, 8.5);
@@ -987,9 +1245,13 @@ function palaceFront(b: CastleBuilder): void {
   b.on('hall_south', w, () => w.at(0, 0, face, 0, () => shield(w, 10, 5.4, 0.85)));
   for (const { wall, x } of DOOR_LANTERNS)
     b.on(wall, w, () => w.at(0, 0, face, 0, () => wallLantern(w, x, DOOR_LANTERN_M)));
+  // The beam under the storey of the family: a piece of its own as the piers, one looks along it.
+  b.begin();
+  w.at(0, 0, face, 0, () => stringCourse(w, -26.45, -8.95, WALK - 0.24, 0.26, 0.2, 0x5b4a39));
+  const beam = { x0: -26.45, x1: -8.95, z0: face, z1: face + 0.2 };
+  b.hides('rim', beam, WALK - 0.24, WALK + 0.02, { on: pieceOf('store_south') });
   b.on('store_south', w, () => {
     w.at(0, 0, face, 0, () => {
-      stringCourse(w, -26.45, -8.95, WALK - 0.24, 0.26, 0.2, 0x5b4a39);
       for (const x of [-23.6, -20.2, -14.6, -11.4]) slit(w, x, 1.7);
     });
   });
@@ -1029,18 +1291,82 @@ function palaceFront(b: CastleBuilder): void {
   );
 }
 
+/** What stands out of the slopes of a roof, for whoever looks past it: metres round the court. The middle of the roof is at (`x`, `plate`, `z`), its ridge runs along x. */
+class RoofParts {
+  readonly all: CastlePart[] = [];
+
+  constructor(
+    private readonly at: { readonly x: number; readonly plate: number; readonly z: number },
+  ) {}
+
+  box(x: number, z: number, halfX: number, halfZ: number, yMin: number, yMax: number): void {
+    const { at } = this;
+    this.all.push({
+      ...{ x: at.x + x, z: at.z + z, halfX, halfZ },
+      ...{ yMin: at.plate + yMin, yMax: at.plate + yMax },
+    });
+  }
+
+  /** With its cap and pots (`chimney` in ./kit-parts). */
+  stack(x: number, z: number, y: number, top: number): void {
+    this.box(x, z, 0.54, 0.38, y - 0.5, top + 0.66);
+  }
+
+  /** On the southern slope, as wide and deep as `dormer` in ./kit-parts makes it. */
+  dormer(shape: RoofShape, x: number): void {
+    const front = shape.span * 0.66;
+    const top = Math.min(roofLine(shape, front) + 1.86, shape.rise);
+    const back = ((shape.rise - top) / shape.rise) * shape.span;
+    const [near, far] = [front + 0.26, Math.max(back, 0)];
+    this.box(x, (near + far) / 2, 0.9, (near - far) / 2, roofLine(shape, front) - 0.1, top);
+  }
+}
+
+/** Corbels and a course under the eaves of the hall. They go with the roof and not with the wall: whoever walks along the palace looks through them. */
+function eaves(b: CastleBuilder): void {
+  const { w } = b;
+  const face = SOUTH + 0.4;
+  const rooms = [
+    [-9, 2],
+    [2, 18],
+    [18, 26.4],
+  ] as const;
+  b.on('hall_roof', w, () => {
+    for (const [x0, x1] of rooms) {
+      w.at(0, 0, face, 0, () => stringCourse(w, x0, x1, 8.55, 0.2, 0.12, 0xb8b2a6));
+      w.detail(() => {
+        for (const at of bays((x1 - x0) / 2, Math.round((x1 - x0) / 1.05))) {
+          const x = (x0 + x1) / 2 + at;
+          w.box(x - 0.11, x + 0.11, 8.75, 9.3, face, face + 0.3, trim, 'rlfb', 0.8);
+        }
+      });
+    }
+  });
+  b.part('hall_roof', {
+    ...{ x: 8.7, z: face + 0.15, halfX: 17.7, halfZ: 0.15 },
+    ...{ yMin: 8.55, yMax: 9.6 },
+  });
+}
+
 /** Two roofs, so the house has a front and a wing: high slate over the hall, shingles over the family. */
 function palaceRoofs(b: CastleBuilder): void {
   const { w } = b;
   const middle = (NORTH + SOUTH) / 2;
   const look = { frame: 0x4a3c30, light: 0.95, lattice: true, stone: false };
-  const stack = (x: number, z: number, y: number, top: number, seed: number) =>
+  const stack = (...[x, z, y, top, seed]: readonly [number, number, number, number, number]) => {
     chimney(w, x, z, y, top, (salt) => (salt === 32 ? 1 : chance(seed, salt)));
+    parts.stack(x, z, y, top);
+  };
   const lift = PLATE - 1;
-  const hides = (x0: number, x1: number, rise: number) =>
-    b.hides('roof', { x0, x1, z0: middle - 8.9, z1: middle + 8.9 }, -0.2, rise + 1.2, lift);
+  const hides = (x0: number, x1: number, shape: RoofShape) =>
+    b.hides('roof', { x0, x1, z0: middle - 8.55, z1: middle + 8.55 }, 0.5, shape.rise + 1.15, {
+      base: lift,
+      slope: { kind: 'roof', ridge: 'x', plate: PLATE, shape },
+      parts: parts.all,
+    });
 
   b.begin(lift);
+  let parts = new RoofParts({ x: 8.5, plate: PLATE, z: middle });
   w.at(8.5, 1, middle, 0, () => {
     const shape = castleRoof(w, { half: 17.8, span: 8.1, y: 0, rise: 8, hip: [0.32, 0.5] }, stone);
     w.quad(
@@ -1051,15 +1377,23 @@ function palaceRoofs(b: CastleBuilder): void {
       paint('planks', WOOD_DARK),
       0.3,
     );
-    for (const x of [-11, -3.5, 4, 11.5]) dormer(w, shape, x, look, warmLime);
+    for (const x of [-11, -3.5, 4, 11.5]) {
+      dormer(w, shape, x, look, warmLime);
+      parts.dormer(shape, x);
+    }
     stack(13.6, -3.4, 4, 9.6, 5);
     stack(1.5, -4.2, 3.4, 8.9, 8);
     // A little turret for a bell that nobody rings, over the door.
     turret(w, -12.2, shape.rise);
+    parts.box(-12.2, 0, 1.15, 1.15, shape.rise - 0.7, shape.rise + 2.2);
+    parts.box(-12.2, 0, 0.6, 0.6, shape.rise + 2.2, shape.rise + 6);
+    hides(-9.6, 26.6, shape);
   });
-  hides(-10, 27, 8);
+  b.name('hall_roof', lift);
+  eaves(b);
   b.begin(lift);
   b.name('family_roof', lift);
+  parts = new RoofParts({ x: -17.9, plate: PLATE, z: middle });
   w.at(-17.9, 1, middle, 0, () => {
     const shape = castleRoof(
       w,
@@ -1075,14 +1409,17 @@ function palaceRoofs(b: CastleBuilder): void {
       paint('planks', WOOD_DARK),
       0.3,
     );
-    for (const x of [-3.6, 3]) dormer(w, shape, x, look, warmLime);
+    for (const x of [-3.6, 3]) {
+      dormer(w, shape, x, look, warmLime);
+      parts.dormer(shape, x);
+    }
     // The one light Sedlo sees at night: under the gable, over all battlements.
     w.at(-8.4, 0, 0, -Math.PI / 2, () =>
       castleWindow(w, 0, { at: 0, sill: 0.6, width: 1.5, high: 2, light: 0.03 }, 0.03),
     );
     stack(4.6, -3.2, 3, 7.4, 3);
+    hides(-26.6, -9.2, shape);
   });
-  hides(-27, -9, 6.2);
 }
 
 /** Over the stack of the kitchen, world metres: the only chimney that smokes. Sedlo has reported it for thirty years. */
@@ -1187,8 +1524,20 @@ function bunkRoom(b: CastleBuilder): void {
     const shape = castleRoof(w, size, warmLime, SHINGLES);
     dormer(w, shape, -3.4, { frame: 0x4a3c30, light: 0.95, lattice: true }, warmLime);
     chimney(w, 4.6, 1.8, 2.2, 5, (salt) => chance(21, salt));
+    // The ridge runs to the north here: what is along it in the frame of the roof is across the court.
+    const upright = new RoofParts({ x: 0, plate: 0, z: 0 });
+    upright.stack(4.6, 1.8, 2.2, 5);
+    upright.dormer(shape, -3.4);
+    const parts = upright.all.map(({ x, z, halfX, halfZ, yMin, yMax }) => ({
+      ...{ x: mx + z, z: mz - x, halfX: halfZ, halfZ: halfX },
+      ...{ yMin: yMin + 3.4, yMax: yMax + 3.4 },
+    }));
+    const box = { x0: x0 - 0.45, x1: x1 + 0.45, z0: z0 - 0.3, z1: z1 + 0.3 };
+    b.hides('roof', box, 0.6, 5.15, {
+      ...{ base: lift, parts },
+      slope: { kind: 'roof', ridge: 'z', plate: 3.4, shape },
+    });
   });
-  b.hides('roof', { x0: x0 - 0.7, x1: x1 + 0.7, z0: z0 - 0.7, z1: z1 + 0.7 }, 0.2, 5.2, lift);
 }
 
 /** The whole castle: what stands and moves is written into the two writers, the rooms bring one each. */
@@ -1215,7 +1564,7 @@ export function buildCastle(
   bastions(b);
   wallStairs(b);
   tower(b);
-  bridge(b);
+  bridge(b, (x, z) => landAt(CX + x, CZ + z) - CASTLE.court);
   palace(b);
   bunkRoom(b);
   w.detail(() => courtGoods(b));
@@ -1229,6 +1578,7 @@ export function buildCastle(
   const lanterns = [
     ...DOOR_LANTERNS.map(({ wall, x, y, z }) => ({ x, y, z, power: 5, piece: b.idOf(wall) })),
     ...STAIR_LANTERNS.map((at) => ({ ...at, power: 5, piece: 0 })),
+    ...TERRACE_LANTERNS.map((at) => ({ ...at, power: 5, piece: b.idOf('terrace') })),
     { ...GABLE_LIGHT, power: 14, piece: b.idOf('family_roof') },
   ];
   return { pieces, rooms, hung, lamps, windows, lanterns };

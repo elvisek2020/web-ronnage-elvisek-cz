@@ -8,6 +8,8 @@ export interface CompanionGuide {
   talk: CompanionRules['talk'];
   /** The pebble rests so long (s): the frame may say it. */
   pebbleEveryS: number;
+  /** K1: words to food of one kind at most so often (s); absent = he throws none. */
+  foodWordsEveryS?: number;
   companions: {
     id: string;
     /** The person of `__NPC_GUIDE__`: name, look, home. */
@@ -30,6 +32,7 @@ export function companionGuideOf(source: {
   return {
     talk: rules.talk,
     pebbleEveryS: rules.pebble.every_s,
+    ...(rules.food ? { foodWordsEveryS: rules.food.words_every_s } : {}),
     companions: all
       .sort((a, b) => (a.id < b.id ? -1 : 1))
       .map(({ id, keepsake, lines, person, quest }) => ({

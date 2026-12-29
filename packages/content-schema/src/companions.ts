@@ -18,6 +18,9 @@ import { WeatherKindSchema } from './atmosphere';
 import { DialogueSchema, NpcPlacementSchema, NpcSchema } from './npcs';
 import { QuestSchema } from './quests';
 
+/** A part of the whole health. */
+const Share = z.number().gt(0).max(1);
+
 /** Bounds shared with the wire (`COMPANION_WIRE_LIMITS` of @ronnage/protocol, a content-build test keeps both in step). */
 export const COMPANION_LIMITS = { maxIdLength: 48, maxRefusals: 8 } as const;
 
@@ -54,6 +57,37 @@ export const CompanionRulesSchema = z
       every_s: Positive.max(3600),
       range_m: Positive.max(40),
     }),
+    /**
+     * K1 (ADR 0104): what he throws to his friend himself while something is at him. Absent = he throws only pebbles. One wait and one cap for everybody who will ever help
+     * this way (`helpNow` of @ronnage/shared).
+     */
+    food: z
+      .strictObject({
+        /** At most one of a kind in `every_s`, below this share of the health; it gives this share back. The bun never while a strong creature is in the fight. */
+        bun: z.strictObject({ heals: Share, below_hp: Share, every_s: Positive.max(3600) }),
+        loaf: z.strictObject({
+          ...{ heals: Share, below_hp: Share, every_s: Positive.max(3600) },
+          /** What it gives back beside a strong creature. */
+          strong_heals: Share,
+        }),
+        /** Only for whoever has struck, cast or used a skill himself within this time (s). */
+        deed_s: Positive.max(60),
+        /** He throws no farther than this (m), and only at somebody he sees. */
+        range_m: Positive.max(40),
+        /** Only the client: words to food of one kind at most so often (s). The food itself is seen every time. */
+        words_every_s: Positive.max(86_400),
+      })
+      .refine(
+        ({ bun, loaf }) =>
+          loaf.below_hp < bun.below_hp &&
+          bun.every_s <= loaf.every_s &&
+          loaf.strong_heals <= loaf.heals,
+        {
+          error:
+            'the loaf is for worse times: lower below_hp, longer every_s, strong_heals <= heals',
+        },
+      )
+      .optional(),
     /** He brings the own protected drops of his friend that lie so near to the friend (m). */
     bring_m: Positive.max(40),
     /** What only the client asks. */
@@ -124,6 +158,9 @@ export const COMPANION_PLAIN_MOMENTS = [
   'got_up',
   'brings',
   'pebble',
+  'bun',
+  'loaf',
+  'watches',
   'whistled',
   'waits',
   'follows',
@@ -135,6 +172,9 @@ export const COMPANION_PLAIN_MOMENTS = [
 /** Said at once, whatever `talk.gap_s` says, and also in a fight; the gap begins anew. The rest waits for its turn. */
 export const COMPANION_ANSWERS = [
   'pebble',
+  'bun',
+  'loaf',
+  'watches',
   'whistled',
   'waits',
   'follows',
@@ -144,6 +184,8 @@ export const COMPANION_ANSWERS = [
   'company',
   'refuses',
 ] as const;
+/** K1: only somebody with `balance.companions.food` has anything to say about these. `watches` = a fight in which he helps nobody. */
+export const COMPANION_FOOD_ANSWERS = ['bun', 'loaf', 'watches'] as const;
 
 export const CompanionLineSchema = z.discriminatedUnion('on', [
   z.strictObject({ ...lineBase, on: z.enum(COMPANION_PLAIN_MOMENTS) }),

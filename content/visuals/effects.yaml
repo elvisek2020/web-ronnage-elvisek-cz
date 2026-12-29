@@ -84,6 +84,8 @@ palettes:
   salt: { light: '#fbf8ee', deep: '#d8cfae', matter: '#efe9da' }
   mist: { light: '#eef3f2', deep: '#a9b8b6', matter: '#c3cecb' }
   sand: { light: '#fff0c4', deep: '#d9a85a', matter: '#c9ad78' }
+  # K1: a brown crust and what is under it.
+  bread: { light: '#ffe6ae', deep: '#d98b34', matter: '#a8662a' }
   stave: { light: '#ffe2a8', deep: '#b9793a', matter: '#8a5f38' }
   # R2.4
   pyre: { light: '#ffeab0', deep: '#ff7422', matter: '#3a3230' }
@@ -788,6 +790,31 @@ looks:
     layers:
       - { as: motes, draw: chip, tint: matter, count: 3, spread_m: [0, 0.1], speed_mps: [0.8, 1.8], up_mps: [1.4, 2.6], gravity: 12, size_m: [0.1, 0.07], life_s: [0.4, 0.6], solid: 1 }
       - { as: motes, draw: smoke, tint: matter, count: 2, spread_m: [0, 0.15], up_mps: [0.2, 0.5], size_m: [0.14, 0.4], life_s: [0.3, 0.5], strength: 0.8, solid: 0.6 }
+
+  # K1: what he gives his friend to eat: a bun in a high soft arc, crumbs and a small flash where it is caught; the loaf is larger and
+  # warms the whole body for a moment.
+  bun_fly:
+    palette: bread
+    layers:
+      - { as: motes, draw: bread, way: across, tint: deep, count: 1, from: hand, spread_m: [0, 0], gravity: 22, size_m: [0.19, 0.19], life_s: [1, 1], strength: 0.75, solid: 1 }
+      - { as: ribbon, draw: bolt, tint: deep, width_m: 0.16, height_m: 0.6, out_s: 0.06, strength: 0.35, solid: 0.3 }
+  bun_eaten:
+    palette: bread
+    layers:
+      - { as: motes, draw: chip, tint: matter, count: 5, spread_m: [0.05, 0.25], speed_mps: [0.3, 1], up_mps: [0.7, 1.7], gravity: 9, size_m: [0.08, 0.05], life_s: [0.4, 0.7], solid: 1 }
+      - { as: motes, draw: glint, count: 1, spread_m: [0, 0.1], size_m: [0.7, 0.3], life_s: [0.25, 0.35], strength: 0.9, solid: 0.3, follow: true }
+  loaf_fly:
+    palette: bread
+    layers:
+      - { as: motes, draw: bread, way: across, tint: deep, count: 1, from: hand, spread_m: [0, 0], gravity: 22, size_m: [0.28, 0.28], life_s: [1, 1], strength: 0.75, solid: 1 }
+      - { as: ribbon, draw: bolt, tint: deep, width_m: 0.3, height_m: 0.6, out_s: 0.08, strength: 0.5, solid: 0.35 }
+      - { as: motes, draw: glint, count: 1, from: hand, size_m: [0.6, 0.2], life_s: [0.2, 0.3], solid: 0.25 }
+  loaf_eaten:
+    palette: bread
+    layers:
+      - { as: ribbon, draw: helix, radius_m: 0.7, width_m: 0.2, height_m: 1.9, sweep_deg: 400, count: 2, life_s: 0.95, strength: 0.85, solid: 0.45, follow: true }
+      - { as: motes, draw: chip, tint: matter, count: 9, spread_m: [0.05, 0.3], speed_mps: [0.4, 1.3], up_mps: [1, 2.2], gravity: 9, size_m: [0.1, 0.06], life_s: [0.5, 0.8], solid: 1 }
+      - { as: motes, draw: glint, count: 3, spread_m: [0.1, 0.4], up_mps: [0.2, 0.9], size_m: [0.75, 0.3], life_s: [0.35, 0.55], strength: 0.9, solid: 0.3, follow: true }
 
   # --- the last skills of both classes (R2.2) ----------------------------------------------------------
   # He runs 18 metres a second: dust behind the heels, a streak before him, then the whole weight.
@@ -1512,3 +1539,4 @@ moments:
   flame_out: flame_out
 # D2: what the companion throws.
 pebble: { fly: pebble_fly, hit: pebble_hit }
+food: { bun: { fly: bun_fly, hit: bun_eaten }, loaf: { fly: loaf_fly, hit: loaf_eaten } }

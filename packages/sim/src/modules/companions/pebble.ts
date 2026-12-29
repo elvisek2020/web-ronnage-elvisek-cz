@@ -12,6 +12,7 @@ import { InZone, navGridFor, Position } from '../spatial';
 import { isStrongMob, Mob, mobTemplateOf } from '../spawn';
 import { Health, isAlive } from '../vitals';
 import { metresBetween } from './follow';
+import { busyHand } from './food';
 import { tell, type CompanionsState, type Walk } from './state';
 import { PEBBLE_SKILL_ID } from './types';
 
@@ -38,7 +39,7 @@ export function throwPebble(
   const { friend, characterId } = walk;
   const health = world.get(friend, Health);
   if (!health || !isAlive(world, friend) || health.hp >= health.maxHp * below_hp) return;
-  if (clock.nowMs < (state.pebbleAtMs.get(characterId) ?? 0)) return;
+  if (clock.nowMs < (state.pebbleAtMs.get(characterId) ?? 0) || clock.nowMs < walk.handAtMs) return;
   const own = world.require(entity, Position);
   const grid = navGridFor(content, world.require(entity, InZone).zoneId);
   const metresTo = (mob: EntityId) => metresBetween(own, world.require(mob, Position));
@@ -70,6 +71,7 @@ export function throwPebble(
   if (!isHeld) return;
   delaySwing(ctx, target, clock.nowMs + durationMs);
   state.pebbleAtMs.set(characterId, clock.nowMs + every_s * 1000);
+  busyHand(walk, clock.nowMs);
   bus.emit('companions.pebble', { owner: friend, entity, target });
   tell(ctx, walk);
 }

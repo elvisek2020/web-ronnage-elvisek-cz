@@ -68,6 +68,14 @@ export const hasFought = (
       entity === foe && clock.nowMs - atMs < content.balance.regen.out_of_combat_s * 1000,
   );
 
+/** K1: every creature the player exchanged blows with within `balance.regen.out_of_combat_s` and that is still there, also one that has just fallen. */
+export const foesOf = ({ world, clock, content }: FightContext, player: EntityId): EntityId[] =>
+  (world.get(player, Foes)?.list ?? []).flatMap(({ entity, atMs }) =>
+    world.exists(entity) && clock.nowMs - atMs < content.balance.regen.out_of_combat_s * 1000
+      ? [entity]
+      : [],
+  );
+
 /** True while something attacks the entity or it attacks something, by blows, casts or poison (any side, any distance). */
 export function isFoughtOver(world: World, entity: EntityId): boolean {
   return (sources.get(world) ?? []).some((goesOn) => goesOn(world, entity));

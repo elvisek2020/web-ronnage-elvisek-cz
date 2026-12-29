@@ -701,6 +701,10 @@ async function readOptional(file: string): Promise<string | undefined> {
 
 /** Pack of the spoken greetings (recipes/packs.yaml, `own: true`). */
 export const VOICES_PACK = 'ronnage_voices';
+/** Recordings of a service and plan that allow commercial use (ADR 0086, addendum of 29 December 2026): another licence, so another pack. */
+export const VOICES_PACK_OWN = 'ronnage_voices_own';
+export const VOICES_PACKS = [VOICES_PACK, VOICES_PACK_OWN] as const;
+export type VoicesPack = (typeof VOICES_PACKS)[number];
 /** One clip: about six seconds fit. */
 export const VOICE_MAX_BYTES = 80_000;
 /** `<name>.<greeting>`, `<name>.<pass>`, R2.2: `<voice>.<call>` */
@@ -717,6 +721,8 @@ export const VoiceScriptSchema = z.record(
   z.strictObject({
     /** Name of the voice in the library of the service. */
     voice: z.string().min(1),
+    /** Whose licence and evidence the recording has. */
+    pack: z.enum(VOICES_PACKS).default(VOICES_PACK),
     /** The recording as it was downloaded, relative to assets/vendor/voices/; a letter = another run of the same day. */
     file: z.string().regex(/^\d{4}-\d{2}-\d{2}[a-z]?\/[A-Za-z0-9._-]+\.(?:mp3|wav)$/),
     lines: z
@@ -748,7 +754,7 @@ export async function loadVoiceScript(recipesDir: string): Promise<VoiceScript> 
 /** Recipes of the clips; id and file follow from whose greeting it is. */
 export function voiceRecipes(script: VoiceScript): Record<string, AssetRecipe> {
   const recipes: Record<string, AssetRecipe> = {};
-  for (const { file, lines } of Object.values(script)) {
+  for (const { file, lines, pack } of Object.values(script)) {
     for (const line of lines) {
       if (!line.cut) continue;
       const name = line.of.replace('.', '_');
@@ -757,7 +763,7 @@ export function voiceRecipes(script: VoiceScript): Record<string, AssetRecipe> {
       recipes[id] = {
         file: `audio/voices/${name}.m4a`,
         kind: 'audio',
-        pack: VOICES_PACK,
+        pack,
         group: 'lazy',
         max_bytes: VOICE_MAX_BYTES,
         process: { type: 'existing', sources: [file] },

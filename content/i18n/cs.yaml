@@ -1532,6 +1532,22 @@ ui.admin.bugs:
   value_position: '{zone}, x {x}, z {z}'
   value_place_area: '{area} ({zone}), x {x}, z {z}'
   field_zone_id: Id zóny
+  # What the player saw (all numbers of the report itself).
+  value_character: '{name}, úroveň {level}, {class}'
+  field_camera: Kamera
+  value_camera: 'směr {look, number}°, sklon {tilt, number}°, vzdálenost {dist, number} m'
+  field_stand: Postoj
+  value_stand: 'čelem {heading, number}°, výška podlahy {floor, number} m'
+  field_world: Svět
+  value_world: '{time} ({hour}), {weather}'
+  value_sea: '{world}, moře {share, number, percent}{rising, select, yes { (přichází)} other {}}'
+  field_screen: Obraz
+  value_screen: 'kvalita {quality}{touch, select, yes {, dotykový režim} other {}}'
+  field_windows: Otevřená okna
+  windows_none: žádné
+  field_target: Vybraný tvor
+  open_view: Otevřít tento pohled
+  open_view_hint: Otevře novou kartu prohlížeče s tímtéž místem, světlem a počasím, bez ostatních postav.
   field_errors_count: '{count, plural, one {Zachycená chyba (#)} few {Zachycené chyby (#)} other {Zachycené chyby (#)}}'
   tech_details: Technické údaje
   value_viewport: '{width} × {height} px'
@@ -2385,7 +2401,9 @@ ui.bug_report:
   category.performance: Výkon
   category.text: Texty a překlady
   category.other: Jiné
-  privacy: Spolu se zprávou pošleme verzi hry, zónu, pozici postavy, velikost okna, údaje o prohlížeči (User-Agent) a poslední chyby z konzole. Zpráva se uloží k identifikátoru účtu. Žádné další osobní údaje.
+  # Where the character stands and how the camera looks, in numbers.
+  view: Přiloží se i místo, pohled kamery, denní doba a počasí, takže si to místo otevřeme tak, jak ho teď vidíš. Obrázek obrazovky se neposílá.
+  privacy: Spolu se zprávou pošleme verzi hry, zónu, pozici, úroveň a povolání postavy, vybraného tvora, otevřená okna, kvalitu grafiky, velikost okna, údaje o prohlížeči (User-Agent) a poslední chyby z konzole. Zpráva se uloží k identifikátoru účtu. Žádné další osobní údaje.
   submit: Odeslat
   cancel: Zrušit
   sending: Odesílám…

@@ -108,6 +108,17 @@ vlastních kreseb `ui/icons.ts`, test hlídá, že každé id má kresbu).
   sesílání jde přerušit. Dovednost na sebe, která bije kolem nebo klade past, má místo „Na sebe“ „Před sebe“, „Kolem sebe“ nebo „Na zem“.
 - Nenaučené dovednosti jdou na lištu taky (server to dovolí), na liště mají zámek.
 
+## Popisky s výsledkem
+
+Popisek dovednosti na liště, v knize, na kartě pod palcem, v záložce „Odpověď“ i u staré lampy začíná tím, co udělá v rukou téhle postavy: „Asi 97 zranění běžnému tvorovi tvé úrovně“, „Uzdraví asi 380 zdraví“, „Štít zachytí 108 zranění“
+(`skills/skill-results.ts`, slova `ui.skill_result.*` v `cs.skillbar.yaml`). Dosavadní řádky se sílou a procenty zůstávají pod tím.
+
+- **Počítá se vzorci serveru** (`resolveSkillDamage`, `periodicAmount`, `skillHealAmount`, `shieldAmount`) z vlastních čísel ze zprávy `stats`, tedy i s výbavou a posílením. Bez kritické rány, uprostřed rozptylu.
+- **Proti komu:** obrana běžného tvora té úrovně je medián těch, kteří v zóně žijí, o úroveň níž a výš (`SkillCatalog.foes`, počítá `skillCatalogOf` při buildu; silní tvorové se nepočítají). Při srovnaném kroku platí úroveň těla (`conLevel`).
+  Proti konkrétnímu cíli číslo neplatí a popisek to říká.
+- **Co záleží na boji** (runy na cíli, rány zachycené štítem, další cíle), v čísle není, říkají to řádky účinků.
+- Na počítači je to v popisku; viditelný řádek na kartě v knize mají jen prsty, vzhled počítače se nemění. Otevřená kniha se kvůli samotné změně čísel nepřestavuje, mohla by zrušit tažení.
+
 ## Dovednost mimo dosah (M4.16)
 
 Dovednost na nepřítele mimo dosah postavu k cíli dovede a pak ji použije, stejně jako auto-útok. Rozhoduje

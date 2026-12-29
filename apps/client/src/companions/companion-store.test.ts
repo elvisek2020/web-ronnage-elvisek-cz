@@ -41,6 +41,16 @@ describe('what he says to what the server tells', () => {
       ],
       ['refuses', null, 'back'],
     ],
+    [
+      'a fight he only watches: a word when it begins, none when it is over',
+      [
+        { mood: 'with' },
+        { mood: 'with', watches: true },
+        { mood: 'with', watches: true },
+        { mood: 'with' },
+      ],
+      ['watches', null, null],
+    ],
     ['a friend comes along', [{ mood: 'with' }, { mood: 'home', reason: 'company' }], ['company']],
     [
       'an order that changes nothing',

@@ -331,7 +331,7 @@ export class FxStage {
     const size = Math.min(Math.max(body.radius / USUAL_RADIUS_M, SIZES[0]), SIZES[1]);
     if (layer.as === 'mark')
       this.mark(layer, color, deep, body, size, nowS, bornS, options, lasting);
-    else if (layer.as === 'motes') this.cloud(layer, color, body, size, nowS, bornS, options);
+    else if (layer.as === 'motes') this.cloud(layer, color, body, way, size, nowS, bornS, options);
     else if (layer.as === 'ribbon')
       this.ribbon(layer, color, deep, body, way, size, nowS, bornS, options, lasting);
     else if (this.lit) {
@@ -398,6 +398,7 @@ export class FxStage {
     layer: FxMotesLayer,
     color: Color,
     body: Body,
+    way: { readonly to: Body; readonly flightS: number } | null,
     size: number,
     nowS: number,
     bornS: number,
@@ -445,6 +446,7 @@ export class FxStage {
     mote.carrier = carrier;
     let endS = nowS;
     const along = layer.way === 'along';
+    const across = layer.way === 'across' ? way : null;
     for (let i = 0; i < count; i += 1) {
       const angle =
         layer.way === 'front'
@@ -469,7 +471,16 @@ export class FxStage {
         mote.dz = forwardZ * ahead - forwardX * aside;
         if (layer.along_mps > 0) mote.bornS += ahead / layer.along_mps;
       }
-      const grain = 0.75 + 0.5 * this.random();
+      if (across && across.flightS > 0) {
+        // Thrown so that it falls into the arms of the other one just when it is there.
+        const { flightS, to } = across;
+        mote.vx = (to.x - mote.x - mote.dx) / flightS;
+        mote.vz = (to.z - mote.z - mote.dz) / flightS;
+        const rises = to.y + to.top * HAND.height - mote.y;
+        mote.vy = rises / flightS + 0.5 * layer.gravity * flightS;
+        mote.lifeS = flightS;
+      }
+      const grain = across ? 1 : 0.75 + 0.5 * this.random();
       mote.size0 = layer.size_m[0] * grain * (layer.draw === 'shell' ? size / grain : 1);
       mote.size1 = layer.size_m[1] * grain * (layer.draw === 'shell' ? size / grain : 1);
       mote.seed = this.random();

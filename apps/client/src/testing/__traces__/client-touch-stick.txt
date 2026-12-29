@@ -298,6 +298,7 @@
 > the thumb is lifted
   = windows: -; target: 22
 > 300 ms pass
+  hud under the right thumb: ui.basics.attack, ui.touch.next_target, skill.heavy_blow.name (runs), skill.spark_rune.name, skill.iron_skin.name
   = windows: -; target: 22
 > a thumb pushes the stick a little
   world.setCameraFollow({heading:3.142,forward:false})
@@ -342,7 +343,8 @@
 > server auto_attack {"target":21}
   audio.setAutoAttacking(true)
   hud attack and sit: attack
-  hud under the right thumb: ui.basics.attack (runs), ui.touch.next_target, ui.touch.stop
+  hud under the right thumb: ui.basics.attack (runs), ui.touch.next_target, skill.heavy_blow.name, skill.spark_rune.name, skill.iron_skin.name
+  hud under the left thumb: ui.basics.sit, ui.run.running, ui.touch.stop
   = windows: -; target: 21
 > 1500 ms pass
   http PUT /api/settings tracking
@@ -350,7 +352,8 @@
 > server auto_attack {"target":null,"reason":"target_died"}
   audio.setAutoAttacking(false)
   hud attack and sit: -
-  hud under the right thumb: ui.basics.attack, ui.touch.next_target
+  hud under the right thumb: ui.basics.attack, ui.touch.next_target, skill.heavy_blow.name, skill.spark_rune.name, skill.iron_skin.name
+  hud under the left thumb: ui.basics.sit, ui.run.running
   = windows: -; target: 21
 > 400 ms pass
   = windows: -; target: 21

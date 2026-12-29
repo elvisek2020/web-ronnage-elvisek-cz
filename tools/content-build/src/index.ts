@@ -33,6 +33,7 @@ import {
   CompanionSchema,
   CONTENT_COLLECTIONS,
   EffectsVisualsSchema,
+  FigureVisualsSchema,
   EncounterSchema,
   EnvironmentVisualsSchema,
   GearSetsSchema,
@@ -114,6 +115,7 @@ import { checkSkills } from './skills';
 import { checkTutorial } from './tutorial';
 import { checkAudio } from './audio';
 import { checkEffects } from './effects';
+import { checkFigure } from './figure';
 import { checkWardrobe } from './wardrobe'; // M6.5
 import { checkWilds } from './wilds'; // M4.18
 import { checkWorldIds } from './world-ids'; // M4.17
@@ -203,6 +205,8 @@ const ATMOSPHERE_VISUALS_FILE = 'visuals/atmosphere.yaml';
 const WARDROBE_VISUALS_FILE = 'visuals/wardrobe.yaml';
 /** Optional looks of the actions (docs/modules/client-effects.md). */
 const EFFECTS_VISUALS_FILE = 'visuals/effects.yaml';
+/** Optional build of the two bodies (docs/modules/client-figure.md). */
+const FIGURE_VISUALS_FILE = 'visuals/figure.yaml';
 /** M4.6: first-steps guide (required, client only). */
 const TUTORIAL_FILE = 'tutorial.yaml';
 
@@ -289,6 +293,12 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
     contentDir,
     EFFECTS_VISUALS_FILE,
     EffectsVisualsSchema,
+    issues,
+  );
+  const figure = await loadOptionalSingle(
+    contentDir,
+    FIGURE_VISUALS_FILE,
+    FigureVisualsSchema,
     issues,
   );
   const tutorial = await loadSingle(contentDir, TUTORIAL_FILE, TutorialSchema, issues);
@@ -603,6 +613,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
     );
   }
   if (effects) issues.push(...checkEffects(effects, loaded.skills));
+  if (figure && appearance) issues.push(...checkFigure(figure, bodyOptions(appearance.value)));
   if (audio) issues.push(...checkAudio(audio, loaded.skills, loaded.mobs, assets)); // R2.1
   const extraI18nSources: Loaded<unknown>[] = [
     appearance,
@@ -693,6 +704,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
       ...(atmosphereVisuals ? { atmosphere: atmosphereVisuals.value } : {}),
       ...(wardrobe ? { wardrobe: wardrobe.value } : {}),
       ...(effects ? { effects: effects.value } : {}),
+      ...(figure ? { figure: figure.value } : {}),
     },
     tutorial: tutorial.value,
     i18n,

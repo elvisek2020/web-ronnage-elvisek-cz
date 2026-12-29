@@ -18,6 +18,7 @@ export function companionOf(world: World, characterId: string): CompanionView | 
     arrivesAtMs: walk?.mood === 'comes' ? walk.arrivesAtMs : null,
     refusal: walk?.refusal ?? null,
     pebbleAtMs: state.pebbleAtMs.get(characterId) ?? 0,
+    watches: walk?.mood === 'with' && walk.watches,
   };
 }
 

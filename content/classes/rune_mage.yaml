@@ -54,3 +54,8 @@ skills:
     skill.rune_step,
     skill.stone_choir,
   ]
+# Under the right thumb of a touch screen (docs/modules/client-touch.md): three places, each with the skills it wants, best one first.
+thumb:
+  - [skill.rune_burst, skill.spark_rune]
+  - [skill.frost_rune]
+  - [skill.mending_rune, skill.ward_rune]

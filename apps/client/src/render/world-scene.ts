@@ -64,6 +64,7 @@ import { createTownLayer } from './town/town-layer';
 import { createTownLife } from './town/town-life';
 import { createFameTotems } from './fame-totems';
 import { createCastle } from './town/castle-layer';
+import { createCastleCrag, openIn } from './town/castle-crag';
 import { createTownFade } from './town/town-material';
 import { isTownProp } from './town/town-models';
 import { planTownSectors } from './town/town-plan';
@@ -654,6 +655,7 @@ export function createWorldScene(
           ...townParts,
           // Far north of the town, so not in `townParts` either (H1).
           createCastle(townContext, heights.fieldAt),
+          createCastleCrag(townContext, heights.fieldAt, reliefGrid && openIn(reliefGrid)),
           createCropRows(heights.ground, heightAt, uniforms),
           // Not in `townParts`: they stand all over the zone, not behind the border ridge.
           createFameTotems(zoneScene.props, { heightAt, uniforms }),

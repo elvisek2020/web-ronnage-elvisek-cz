@@ -5,7 +5,7 @@
  * Three kinds of lines: an ANSWER to something he or his friend did comes at once; an OCCASION (his friend sat down, a narrow fight is won) goes first as soon as
  * it is his turn, or never; the rest is whatever fits the place best. What is worth a word most (a narrow fight, a new level, back on his feet) does not wait for
  * his turn, only for a little quiet. No line comes twice an evening, and what was said on an earlier one waits until nothing new is left. Only the pebble, which
- * nobody understands without a word, may repeat itself sooner.
+ * nobody understands without a word, may repeat itself sooner. K1: he gives something to eat up to six times a minute, so only every tenth minute comes with a word.
  */
 import type {
   COMPANION_ANSWERS,
@@ -41,12 +41,16 @@ export interface CompanionTalkOptions {
     CompanionRules['talk'],
     'gap_s' | 'late_gap_s' | 'late_after_s' | 'evening_s' | 'pebble_again_s' | 'remember_days'
   >;
+  /** K1: words to food of one kind at most so often (s). */
+  readonly foodWordsEveryS?: number | undefined;
   readonly random: () => number;
   /** What this browser remembers of the last evenings; null = nothing. */
   readonly store: Pick<Storage, 'getItem' | 'setItem'> | null;
   readonly key: string;
 }
 
+/** What he does with his hands, or leaves: a word to it is no talk, and shall not silence him for long. */
+export const WORK: ReadonlySet<CompanionLine['on']> = new Set(['pebble', 'bun', 'loaf', 'watches']);
 /** An occasion waits this long for his turn (ms). */
 export const OCCASION_MS = 20_000;
 /** These are what he is there for: they wait longer, nothing smaller takes their place, and they need no turn, only so much time since his last words (ms). */
@@ -122,7 +126,14 @@ export class CompanionTalk {
     const lines = this.options.lines.filter(
       (line) => line.on === kind && (line.on !== 'refuses' || line.refusal === refusal),
     );
+    if ((kind === 'bun' || kind === 'loaf') && this.saidOf(lines, nowMs)) return null;
     return this.say(this.fresh(lines, friend, nowMs), nowMs);
+  }
+
+  /** K1: words to this kind of food were heard a while ago. */
+  private saidOf(lines: readonly CompanionLine[], nowMs: number): boolean {
+    const restMs = (this.options.foodWordsEveryS ?? 0) * 1000;
+    return lines.some(({ id }) => nowMs - (this.said.get(id) ?? -Infinity) < restMs);
   }
 
   /** Something worth a word happened; a later one takes its place, unless it matters less. */
@@ -203,7 +214,7 @@ export class CompanionTalk {
     this.said.set(line.id, nowMs);
     this.lastMs = nowMs;
     // A pebble is work, not a talk: whoever needs one a minute shall hear something else too.
-    if (line.on === 'pebble') this.readyMs = Math.max(this.readyMs, nowMs + SOON_MS);
+    if (WORK.has(line.on)) this.readyMs = Math.max(this.readyMs, nowMs + SOON_MS);
     else this.pause(nowMs);
     this.keep(nowMs);
     return line;

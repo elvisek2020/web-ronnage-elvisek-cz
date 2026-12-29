@@ -4,7 +4,13 @@
  */
 import { CASTLE } from '@ronnage/shared';
 import type { Vector3 } from 'three';
-import { givesWay, type CastlePiece, type roomAt } from '../town/castle-cut';
+import {
+  GATE_SHAPE,
+  partOfWorld,
+  type CastlePiece,
+  type CastleYield,
+  type roomAt,
+} from '../town/castle-cut';
 import type { Sight } from './sights';
 
 const { court, halfX, halfZ, walk } = CASTLE;
@@ -16,7 +22,7 @@ const piece = (
   [x0, x1, z0, z1]: readonly [number, number, number, number],
   [low, high]: readonly [number, number],
 ): CastlePiece => ({
-  ...{ id: 0, kind, base: court, cos: 1, sin: 0 },
+  ...{ id: 0, kind, base: court },
   ...{ x: CASTLE.x + (x0 + x1) / 2, z: CASTLE.z + (z0 + z1) / 2 },
   ...{ halfX: (x1 - x0) / 2, halfZ: (z1 - z0) / 2 },
   ...{ yMin: court + low, yMax: court + high },
@@ -30,12 +36,28 @@ const HALF_WALL_M = 6;
 const PARAPET_THICK_M = 0.5;
 
 /** The gate with the lantern under its arch and the orders on its pier. */
-export const GATE_PIECES = [piece('gate', [-7, 7, halfZ - 2.2, halfZ + 2.2], [LOW_M, 14])] as const;
+export const GATE_PIECES = [
+  {
+    ...piece(
+      'gate',
+      [
+        ...([-GATE_SHAPE.halfX, GATE_SHAPE.halfX] as const),
+        ...([halfZ - GATE_SHAPE.halfZ, halfZ + GATE_SHAPE.halfZ] as const),
+      ],
+      [LOW_M, GATE_SHAPE.high],
+    ),
+    parts: GATE_SHAPE.parts.map((part) => partOfWorld({ ...part, z: halfZ + part.z })),
+    openings: GATE_SHAPE.openings.map(({ from, to, top }) => ({
+      ...{ from: CASTLE.x + from, to: CASTLE.x + to, top: court + top },
+    })),
+  },
+] as const;
 /** The bastion under a fire. `at` in world metres. */
 export function bastionPieces(at: { readonly x: number; readonly z: number }): CastlePiece[] {
   const [x, z] = [Math.sign(at.x - CASTLE.x) * halfX, Math.sign(at.z - CASTLE.z) * halfZ];
   const box = [x - BASTION_M, x + BASTION_M, z - BASTION_M, z + BASTION_M] as const;
-  return [piece('mass', box, [LOW_M, walk]), piece('rim', box, [walk, walk + 1.7])];
+  const on = piece('mass', box, [LOW_M, walk]);
+  return [on, { ...piece('rim', box, [walk, walk + 1.7]), on }];
 }
 
 /** Only the parapet it is built into, not the way before it: whoever stands there and looks at it still sees it. */
@@ -51,7 +73,7 @@ export function sightPieces({ at }: Pick<Sight, 'at'>): CastlePiece[] {
   const box = alongX
     ? ([x - HALF_WALL_M, x + HALF_WALL_M, from, to] as const)
     : ([from, to, z - HALF_WALL_M, z + HALF_WALL_M] as const);
-  return [mass!, piece('rim', box, [walk, walk + 1.75])];
+  return [mass!, { ...piece('rim', box, [walk, walk + 1.75]), on: mass! }];
 }
 /** The wall of the ring under a point of its parapet. */
 function wallOf(x: number, z: number): CastlePiece {
@@ -63,10 +85,17 @@ function wallOf(x: number, z: number): CastlePiece {
   return piece('mass', box, [LOW_M, walk]);
 }
 
-/** One of the pieces is out of the way now, and what is on it with it. */
-export const isGone = (
+/** One of the pieces is out of the way now, and what is on it with it. `yielding` is the memory of whoever asks, `nowS` its clock. */
+export function isGone(
+  yielding: CastleYield,
   pieces: readonly CastlePiece[],
   room: Room,
   camera: Vector3,
   focus: Vector3,
-): boolean => pieces.some((one) => givesWay(one, room, camera, focus));
+  nowS: number,
+): boolean {
+  let gone = false;
+  // Every one of them is asked: each remembers for itself.
+  for (const one of pieces) gone = yielding.isGone(one, room, camera, focus, nowS) || gone;
+  return gone;
+}

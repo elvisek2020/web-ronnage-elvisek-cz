@@ -187,7 +187,7 @@ prohraný souběh = nové čtení (zmizelo → druhý audit `bug_report_not_foun
 pokus, znovu prohraný → druhý audit `error`). Číst i měnit stav smí gm i admin. Převod
 (`bugReportSummaryOf`, `bugReportDetailOf`, čisté funkce): `ref` = 8 znaků id, `accountRef`
 = 8 znaků id účtu, `preview` = 140 kódových bodů popisu + `…`, pozice a viewport jen celé,
-časy v epoch ms, kategorie mimo `BUG_REPORT_CATEGORIES` → null.
+časy v epoch ms, kategorie mimo `BUG_REPORT_CATEGORIES` → null, úroveň, povolání a pohled hráče jen když se vědí.
 
 Žádná nová metrika: `ronnage_gm_commands_total{cmd, result}` dostane nové hodnoty `cmd`.
 Bez migrace. Měkké mazání postav z M4.11 řeší `findCharacterAccount` (viz „Cíl sankce“ výše)

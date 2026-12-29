@@ -3,6 +3,7 @@ import type { CompanionGuide, CompanionLine, NpcGuideEntry } from '@ronnage/cont
 
 const PLAIN = [
   ...(['any', 'sits', 'narrow', 'level', 'got_up', 'brings', 'pebble', 'whistled'] as const),
+  ...(['bun', 'loaf', 'watches'] as const),
   ...(['waits', 'follows', 'goes_home', 'on_foot', 'back', 'company'] as const),
 ];
 const LINES: readonly CompanionLine[] = [
@@ -21,6 +22,7 @@ export const TEST_COMPANIONS: CompanionGuide = {
     ...{ sight_m: 25, narrow_hp: 0.2, warn_after_ms: 700 },
   },
   pebbleEveryS: 60,
+  foodWordsEveryS: 600,
   companions: [
     {
       id: TEST_COMPANION,

@@ -16,13 +16,13 @@ import { bodyRig, restMatrix, skinnedMeshesOf } from './body-rig';
 import {
   BARE_ATTRIBUTE,
   DRESS_ATTRIBUTE,
-  DRESS_BIND,
   joinDress,
   TONE_CLOTH,
   TONE_DYED,
   TONE_HEAD,
   type DressPart,
 } from './dress';
+import { DRESS_BIND } from './dress-space';
 import { WHITE_PLACE } from './head-atlas';
 import { piecesFor } from './piece-store';
 import type { Piece } from './piece';
@@ -68,9 +68,10 @@ describe.skipIf(!hasContent)('joinDress', () => {
     hair = await registry.model('asset.hair_long');
     for (const body of BODIES) {
       bodies.set(body, await registry.model(`asset.body_${body}`));
+      const fit = await registry.fit!(body);
       for (const { families } of Object.values(render.visuals.wardrobe!.classes)) {
         for (const { asset } of Object.values(families)) {
-          const pieces = [...piecesFor(await registry.model(asset), body).values()];
+          const pieces = [...piecesFor(await registry.model(asset), body, fit).values()];
           sets.push({ name: asset, body, pieces });
         }
       }

@@ -1,5 +1,5 @@
 import type { EntityId } from '../../core';
-import type { CompanionChange, CompanionOrderName, CompanionsError } from './types';
+import type { CompanionChange, CompanionFood, CompanionOrderName, CompanionsError } from './types';
 
 declare module '../../core/events' {
   interface SimEvents {
@@ -12,6 +12,8 @@ declare module '../../core/events' {
     };
     /** A pebble flies from him to `target`, which is staggered now. */
     'companions.pebble': { owner: EntityId; entity: EntityId; target: EntityId };
+    /** K1: he threw something to eat, and his friend has `amount` more health. */
+    'companions.food': { owner: EntityId; entity: EntityId; kind: CompanionFood; amount: number };
     /** A drop his friend could not reach went into the bag of the friend. */
     'companions.brought': { owner: EntityId; loot: EntityId };
     /** The ONLY source of `companion_rejected`: exactly one per refused order. */

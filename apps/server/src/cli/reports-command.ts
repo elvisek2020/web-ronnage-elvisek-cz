@@ -8,6 +8,7 @@
  * the operator's terminal.
  */
 import { parseArgs } from 'node:util';
+import { bugReportViewPath, type BugReportView } from '@ronnage/protocol';
 import {
   BUG_REPORT_STATUSES,
   type BugReportRecord,
@@ -279,12 +280,24 @@ function isoOrUnknown(atMs: unknown): string {
   const date = new Date(atMs);
   return Number.isFinite(date.getTime()) ? date.toISOString() : '?';
 }
+const positionOf = ({ posX, posZ }: BugReportRecord) =>
+  posX === null || posZ === null ? null : { x: posX, z: posZ };
+
+/** What the player saw, for reading; `bugReportViewPath` is for looking. */
+function viewLines({ camera, tide, ...view }: BugReportView): string[] {
+  const sea = tide ? `, sea ${tide.share}${tide.rising ? ' rising' : ''}` : '';
+  return [
+    `camera  look ${camera.look}°, tilt ${camera.tilt}°, distance ${camera.dist} m`,
+    `figure  heading ${view.heading}°, floor ${view.floorM} m`,
+    `world   time ${view.time}, ${view.weather}${sea}`,
+    `client  quality ${view.quality}, ${view.touch ? 'touch' : 'mouse'}, windows ${view.windows.join(', ') || '-'}, target ${view.target ?? '-'}`,
+  ];
+}
+
 /** `show` output: header fields, the description and the client errors. */
 export function formatReport(record: BugReportRecord): string {
-  const position =
-    record.posX === null || record.posZ === null
-      ? '-'
-      : `x ${record.posX.toFixed(1)}, z ${record.posZ.toFixed(1)}`;
+  const at = positionOf(record);
+  const position = at ? `x ${at.x.toFixed(1)}, z ${at.z.toFixed(1)}` : '-';
   const viewport =
     record.viewportWidth === null || record.viewportHeight === null
       ? '-'
@@ -298,6 +311,7 @@ export function formatReport(record: BugReportRecord): string {
     ['category', dash(record.category)],
     ['account', record.accountId],
     ['character', dash(record.characterId)],
+    ['level, class', `${dash(record.characterLevel)}, ${dash(record.characterClass)}`],
     ['client version', dash(record.clientVersion)],
     ['server version', dash(record.serverVersion)],
     ['zone', dash(record.zoneId)],
@@ -309,6 +323,12 @@ export function formatReport(record: BugReportRecord): string {
   const lines = fields.map(([label, value]) => `${label.padEnd(width)}  ${value}`);
   lines.push('', 'description:');
   for (const line of terminalSafe(record.description, true).split('\n')) lines.push(`  ${line}`);
+  if (record.view !== null) {
+    const path = bugReportViewPath(positionOf(record), record.view, record.characterClass);
+    lines.push('', 'view:', ...viewLines(record.view).map((line) => `  ${terminalSafe(line)}`));
+    // The address part behind the server the game runs on; the picture has no other players in it.
+    lines.push(`  open    ${dash(path)}`);
+  }
   if (record.performance !== null) {
     lines.push('', 'performance:');
     for (const line of terminalSafe(record.performance, true).split('\n')) lines.push(`  ${line}`);

@@ -66,7 +66,7 @@ export const SPOON_PLACES: readonly QuestAnchor[] = [
   { dx: 0.62, dz: 1.3, up: 0.66, level: true }, // under the pillow of the bed nobody made
   { dx: 0.85, dz: -1.7, up: 1.3, level: true }, // in the hay
   { dx: 0.85, dz: 2.35, up: 0.66, level: true }, // in the trough of the spring
-  { dx: 0, dz: -0.75, up: 0.12, level: true }, // at the edge of the bed of herbs
+  { dx: 0, dz: 1.15, up: 0.3, level: true }, // at the edge of the bed of herbs
   { dx: -2.1, dz: 0, up: 1.02, level: true }, // on the parapet that looks at Hláska
   { dx: -1.5, dz: -0.4, up: 0, level: true }, // in the cookery book, by the shelves
   { dx: 2.1, dz: -1, up: 1.02, level: true }, // on the parapet, in the wind from the falls

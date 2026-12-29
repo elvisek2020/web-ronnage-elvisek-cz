@@ -266,6 +266,8 @@ export function createWorldDouble(
   const added = new Set<WorldLayer>();
   const rig = recorder<WorldView['rig']>(trace, 'rig', {
     currentYaw: 0,
+    currentPitch: Math.PI / 4,
+    currentDistance: 22,
     get vistaActive() {
       return vista;
     },
@@ -304,6 +306,12 @@ export function createWorldDouble(
     npcs: people,
     questObjects,
     rig,
+    // A report of the player says what the sky is like.
+    world: {
+      atmosphere: {
+        state: () => ({ timeOfDay: 0.5, weather: 'clear', biome: 'valley', exposure: 1 }),
+      },
+    } as unknown as WorldView['world'],
     // P1: what the feature `tide` tells the own figure; the figure itself has tests of its own (render/self-motion*.test.ts).
     motion: recorder<WorldView['motion']>(trace, 'motion', { pending: false }),
     camera,
@@ -855,6 +863,7 @@ const PIECES: Readonly<
       .join(', '),
   'under the left thumb': (_, all) =>
     all('stance__button')
+      .filter((node) => !classesOf(node).has('is-off'))
       .map((node) => node.getAttribute('aria-label'))
       .join(', '),
   'line of the chat': (shown) => (shown('chat--line') ? 'alone' : ''),

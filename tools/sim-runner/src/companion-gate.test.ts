@@ -1,5 +1,5 @@
 /**
- * D2 (docs/milestones/D2.md §8, design §6): what a companion is worth to whoever hunts alone. Hours on the real grounds of 14, 18 and 20 in the best gear of the
+ * D2 (docs/milestones/D2.md §8, design §6) and K1 (ADR 0104, his buns): what a companion is worth to whoever hunts alone. Hours on the real grounds of 6 to 23 in the best gear of the
  * shops, with resting, with the way to every drop; beside him the player either goes for his drops as ever or stands and lets him bring them, whichever pays more. A
  * whole branch of a class at 20 is worth 15 %, so that is the most somebody may give who does not strike.
  */
@@ -11,7 +11,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { groundsOf, hunt, type Hunt } from './hunter';
 
 const MOST = 0.15;
-const LEVELS = [14, 18, 20] as const;
+const LEVELS = [6, 10, 14, 18, 20, 23] as const;
 const CLASSES: readonly ClassId[] = ['class.warden', 'class.rune_mage'];
 const SEEDS = [101, 102] as const;
 const HOURS = 1;

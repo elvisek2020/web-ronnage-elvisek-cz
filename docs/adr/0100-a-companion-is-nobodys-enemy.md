@@ -1,6 +1,6 @@
 # ADR 0100: Společník není ničí nepřítel
 
-- Stav: přijato (D2 „Toník“, základ 27. 12. 2026, vzhůru od sloučení s družinou 28. 12. 2026)
+- Stav: přijato (D2 „Toník“, základ 27. 12. 2026, vzhůru od sloučení s družinou 28. 12. 2026); od 29. 12. 2026 hází příteli i jídlo, které léčí ([ADR 0104](0104-one-helper-at-a-time.md))
 - Souvisí: [ADR 0035](0035-auto-loot-short-drops.md) (automatické sbírání), [ADR 0064](0064-server-bots.md) (boti), [ADR 0085](0085-people-of-the-road-and-the-watch.md) (lidé, kteří chodí),
   [ADR 0086](0086-voices.md) (hlasy), [ADR 0090](0090-private-fights.md) (soukromý souboj), [ADR 0099](0099-a-bond-without-a-leader.md) (družina), [D2](../milestones/D2.md)
 
@@ -26,7 +26,7 @@ vzácné tvory, nechodí k Popelářům) a byl by to cizí člověk se jménem h
 - Protokol 11, formát obsahu 13 i nastavení 8 zůstávají, databáze se nemění. Uložený je jen hotový úkol.
 - Hrací kamarád vedle tebe Toníka neuvidí. Vrátit to jde: vlastní mapa ve Schema a řádek v projekci místnosti.
 - Na jeho cestu se hledá ze stejného rozpočtu zóny jako na cesty hráčů, proto hledá zřídka a krátce a naráz jich smí být na cestě nejvýš osm.
-- **Druhý způsob pomoci (léčení, štít, provokace) je nový návrh, ne nový řádek v YAML.**
+- **Druhý způsob pomoci (léčení, štít, provokace) je nový návrh, ne nový řádek v YAML.** Léčení ho dostalo: [ADR 0104](0104-one-helper-at-a-time.md).
 - Bez nahraného hlasu: stačí slova nad hlavou. Portrét dostal 28. 12. 2026 na přání majitele. Seznam `COMPANIONS_WITHOUT_VOICE` stojí vedle `PEOPLE_WITHOUT_VOICE`.
 
 ## Zamítnuto

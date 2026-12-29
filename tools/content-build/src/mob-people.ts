@@ -11,6 +11,7 @@ import {
   type Item,
   type Mob,
   type MobPerson,
+  type MobTenant,
   type Wardrobe,
 } from '@ronnage/content-schema';
 import { fitsBody } from '@ronnage/shared';
@@ -34,6 +35,14 @@ export interface MobPeopleCheckInput {
 export const mobCallKeys = (person: MobPerson | undefined): string[] =>
   person?.calls
     ? [...person.calls.fight, person.calls.flee, person.calls.end].flatMap((call) =>
+        call ? [call.text_key] : [],
+      )
+    : [];
+
+/** The same of a creature that lives in something (Pan domácí): also what it says when it begins a skill. */
+export const tenantCallKeys = (calls: MobTenant['calls']): string[] =>
+  calls
+    ? [...calls.fight, calls.flee, ...Object.values(calls.cast ?? {})].flatMap((call) =>
         call ? [call.text_key] : [],
       )
     : [];

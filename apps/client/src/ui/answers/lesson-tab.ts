@@ -23,6 +23,7 @@ import type { Translate } from '../../i18n/translator';
 import type { TalkTabContent, TalkTabHost } from '../../npc/contracts';
 import { skillOf } from '../../skills/catalog';
 import { ruleLines } from '../../skills/rule-text';
+import { type OwnNumbers, resultLines } from '../../skills/skill-results';
 import { skillTooltipLines } from '../../skills/skill-text';
 import { skillArt } from '../art-icon';
 import {
@@ -45,6 +46,8 @@ export interface LessonTabOptions {
   readonly npcId: string;
   readonly host: TalkTabHost;
   readonly catalog: SkillCatalog | null;
+  /** The numbers of the own character as they are now, for what a button does in its hands. */
+  readonly own: () => OwnNumbers | null;
   /** Null = the server says nothing about an answer (any more): the last picture stays. */
   readonly lesson: () => Lesson | null;
   readonly net: Pick<LessonNet, 'start' | 'busy'>;
@@ -137,7 +140,10 @@ export function createLessonTab(options: LessonTabOptions): LessonTab {
       {
         title:
           entry &&
-          [...skillTooltipLines(entry, t), ...(deeper.length > 0 ? [before] : [])].join('\n'),
+          [
+            ...skillTooltipLines(entry, t, resultLines(entry, options.own(), catalog, t)),
+            ...(deeper.length > 0 ? [before] : []),
+          ].join('\n'),
         'data-form': one.form,
       },
       picture,

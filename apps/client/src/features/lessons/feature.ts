@@ -10,6 +10,7 @@ import { BAG, PEOPLE } from '../../host/tokens';
 import { bakedNpcGuide } from '../../npc/npc-guide';
 import { createLessonTab, type LessonTab } from '../../ui/answers';
 import { ANSWERS } from '../answers/public';
+import { OWN_STATS } from '../combat/public';
 import { NPC_TALK } from '../npc/public';
 
 /** Two sentences (ms). */
@@ -60,6 +61,7 @@ export const lessonsFeature = defineClientFeature({
       mount(npcId, host) {
         const it = createLessonTab({
           ...{ t, npcId, host, net, catalog: ctx.skillCatalog, lesson: answers.lesson },
+          own: () => ctx.find(OWN_STATS)?.now() ?? null,
           learned() {
             ctx.audio.ui('quest_progress');
             people.layer.gesture(npcId, 'yes');

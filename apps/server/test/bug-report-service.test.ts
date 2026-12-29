@@ -17,6 +17,7 @@ import {
 import { createMetrics } from '../src/metrics';
 import { createMemoryCharacterRepository } from '../src/persistence';
 import { createMemoryBugReportRepository } from '../src/persistence/memory-bug-reports';
+import { REPORT_VIEW } from './bug-report-cases';
 import { TEST_EPOCH_MS } from './support-http';
 
 const ACCOUNT = '11111111-2222-4333-8444-555555555555';
@@ -132,6 +133,24 @@ describe('BugReportService.submit', () => {
     });
     expect(record.createdAt.getTime()).toBe(TEST_EPOCH_MS);
     expect(reports.all()).toHaveLength(1);
+  });
+
+  it('keeps what the player saw, and level and class of the own character as the server knows them', async () => {
+    const { service, characterId } = await setup();
+    const base = body(characterId);
+    const request = parsed({ ...base, context: { ...base.context, view: REPORT_VIEW } });
+    const own = await service.submit({ accountId: ACCOUNT, request, userAgent: undefined });
+    expect(own).toMatchObject({
+      characterLevel: 1,
+      characterClass: 'class.warden',
+      view: REPORT_VIEW,
+    });
+    const foreign = await service.submit({
+      accountId: OTHER_ACCOUNT,
+      request: parsed(base),
+      userAgent: undefined,
+    });
+    expect(foreign).toMatchObject({ characterLevel: null, characterClass: null, view: null });
   });
 
   it('drops a foreign or unknown character id (never an error)', async () => {

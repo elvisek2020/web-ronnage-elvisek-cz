@@ -11,6 +11,11 @@ ui.touch.speak_to: x
 ui.touch.look: x
 ui.touch.stop: x
 ui.touch.stance: x
+ui.touch.skills: x
+ui.touch.thumb_card: x
+ui.touch.thumb_choose: x
+ui.touch.keys_thumb: x
+ui.touch.keys_thumb_text: x
 ui.touch.clear_target: x
 ui.touch.player_menu: x
 ui.touch.picture_lost: x

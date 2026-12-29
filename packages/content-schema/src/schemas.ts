@@ -721,6 +721,12 @@ export const ClassSchema = z.strictObject({
    * its own skills needs only YAML.
    */
   skills: z.array(SkillId).max(12).default([]),
+  /**
+   * Round buttons under the right thumb of a touch screen (docs/modules/client-touch.md): for each of the three places the
+   * skills of the class in the order they are wanted there, the first known one lies there until the player chooses another.
+   * Absent = the first skills of the book.
+   */
+  thumb: z.array(z.array(SkillId).min(1).max(4)).max(3).optional(),
 });
 
 export const CharacterRulesSchema = z

@@ -2,7 +2,13 @@
  * R2.2 (docs/milestones/R2.md §11.2, §14.3): the look of a creature that is a person: a dressed character like the players, in what the
  * content says (`RenderCatalog.people`), with sooty skin and the lighter head of the townsfolk. Pure.
  */
-import type { ClipRef, ItemCatalog, MobPerson, PeopleVisuals } from '@ronnage/content-schema';
+import {
+  voiceCallOf,
+  type ClipRef,
+  type ItemCatalog,
+  type MobPerson,
+  type PeopleVisuals,
+} from '@ronnage/content-schema';
 import type { RenderCatalog } from '../assets/catalog';
 import { equippedGearOf, resolveLook, type CharacterLook } from './appearance-render';
 import type { Mirrored } from './mirror-state';
@@ -16,6 +22,13 @@ export function mobPersonOf(catalog: RenderCatalog | null, templateId: string): 
   const { people } = catalog ?? {};
   return people && Object.hasOwn(people, templateId) ? (people[templateId] ?? null) : null;
 }
+
+/** Voices of the Bdělí (`mob_call.<voice>`), a man and a woman. */
+const BDELI_VOICES: ReadonlySet<string> = new Set(['vigil', 'vigil_f']);
+
+/** P2: one of the Bdělí, told by the voice: they are tired, and beaten they go into the fog, not into smoke. */
+export const isOfBdeli = ({ calls }: Pick<MobPerson, 'calls'>): boolean =>
+  BDELI_VOICES.has(voiceCallOf(calls?.fight[0]?.text_key ?? '')?.voice ?? '');
 
 /** Beaten, it runs off instead of falling. */
 export const fleesWhenBeaten = (catalog: RenderCatalog | null, templateId: string): boolean =>

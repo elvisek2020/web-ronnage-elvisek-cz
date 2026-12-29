@@ -5,6 +5,7 @@ import { qualityProfile } from '../../settings/quality';
 import { ActionEffects, justBegan, type ActionWorld } from './action-effects';
 import { looksFixture, person } from './fx-fixture';
 import type { ReadyLook } from './looks';
+import { throwThing } from './pebble';
 
 const ME = 1;
 const FRIEND = 2;
@@ -42,6 +43,8 @@ const named = (() => {
         tick: 'arc_tick',
       },
     },
+    pebble: { fly: 'arc_fly', hit: 'arc_hit' },
+    food: { bun: { fly: 'arc_fly', hit: 'arc_heal' }, loaf: { fly: 'arc_fly', hit: 'arc_heal' } },
     skills: {
       'skill.ward': { gain: 'ward_gain', aura: 'ward_aura' },
       'skill.stomp': { land: 'stomp_land', hit: 'stomp_hit' },
@@ -68,6 +71,7 @@ const blow = (over: Partial<CombatEventMessage>): CombatEventMessage => ({
 
 let nowMs = 0;
 let effects: ActionEffects;
+let scene: Scene;
 let log: string[];
 let headings: (number | undefined)[];
 
@@ -95,7 +99,7 @@ beforeEach(() => {
     castOf: () => ({ skillId: 'skill.spark', castMs: 1500 }),
     playerNear: (x) => (x < 5 ? person() : null),
   };
-  effects = new ActionEffects(new Scene(), named, world, { now: () => nowMs });
+  effects = new ActionEffects((scene = new Scene()), named, world, { now: () => nowMs });
   effects.setQuality(qualityProfile('medium'));
   const { stage } = effects;
   const say = (verb: string, look: ReadyLook | null, delayS = 0) => {
@@ -451,4 +455,14 @@ describe('creatures that are people, and the last skills (R2.2)', () => {
     effects.effects({ entity: ME, list: list(5900) });
     expect(log.splice(0)).toEqual(['play smother_gain']);
   });
+});
+
+it('what the companion throws lands when it says so: bread is caught later than a pebble (K1)', () => {
+  expect(throwThing(scene, person(-3), ME, 'bun')).toBeCloseTo(0.45);
+  expect(log.splice(0)).toEqual(['fly arc_fly', 'play arc_heal +450']);
+  expect(throwThing(scene, person(-3), WOLF, 'pebble')).toBeCloseTo(0.3);
+  expect(log.splice(0)).toEqual(['fly arc_fly', 'play arc_hit +300']);
+  expect(throwThing(scene, person(-3), 999, 'loaf')).toBe(0);
+  effects.dispose();
+  expect([throwThing(scene, person(-3), ME, 'bun'), log]).toEqual([0, []]);
 });

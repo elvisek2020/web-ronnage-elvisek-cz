@@ -1,4 +1,4 @@
-# D2 (docs/milestones/D2.md, ADR 0100): Toník, who goes with whoever is alone and strikes nobody. While `balance.companions.enabled`, content-build puts the
+# D2 (docs/milestones/D2.md, ADR 0100, 0104): Toník, who goes with whoever is alone, strikes nobody and throws his friend a bun. While `balance.companions.enabled`, content-build puts the
 # person, the talk, the home and the quest among the others. Texts: content/i18n/cs.tonik.yaml.
 id: companion.tonik
 person:
@@ -34,6 +34,7 @@ dialogue:
       options: &hub
         - { id: fire, kind: goto, node: fire, text_key: npc_text.runaway_tonik.q_fire }
         - { id: fight, kind: goto, node: fight, text_key: npc_text.runaway_tonik.q_fight }
+        - { id: food, kind: goto, node: food, text_key: npc_text.runaway_tonik.q_food }
         # His own toy, for whoever took it from the pile (chapter 7).
         - {
             id: horse,
@@ -47,6 +48,7 @@ dialogue:
     after: { text_key: npc_text.runaway_tonik.after, options: *hub }
     fire: { text_key: npc_text.runaway_tonik.a_fire, options: *hub }
     fight: { text_key: npc_text.runaway_tonik.a_fight, options: *hub }
+    food: { text_key: npc_text.runaway_tonik.a_food, options: *hub }
     horse: { text_key: npc_text.runaway_tonik.a_horse, options: *hub }
 # Before Hedvika's inn, eight metres from everybody who stands there.
 home: { zone: zone.greenhollow, x: 59, z: 125, face: { x: 63, z: 121 } }
@@ -283,6 +285,17 @@ lines:
   - { id: pebble_missed, on: pebble }
   - { id: pebble_small, on: pebble }
   - { id: pebble_two, on: pebble }
+  # K1: what he gives to eat, and the fights in which he gives nothing. Words to one kind at most every `food.words_every_s`.
+  - { id: bun, on: bun }
+  - { id: bun_plum, on: bun }
+  - { id: bun_eat, on: bun }
+  - { id: loaf, on: loaf }
+  - { id: loaf_hands, on: loaf }
+  - { id: loaf_supper, on: loaf }
+  - { id: loaf_crumbs, on: loaf }
+  - { id: watches, on: watches }
+  - { id: watches_still, on: watches }
+  - { id: watches_buns, on: watches }
   - { id: whistled, on: whistled }
   - { id: whistled_boot, on: whistled }
   - { id: whistled_plate, on: whistled }

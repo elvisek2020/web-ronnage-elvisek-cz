@@ -6,4 +6,4 @@ ui.settings.voice: Hlasy
 ui.settings.passing: Hlášky lidí, když jdeš kolem
 ui.settings.passing_hint: Jednou za čas někdo prohodí větu. Slova uvidíš i v bublině nad hlavou.
 # Row of „O hře“.
-ui.about.authors.voices: 'Hlasy: umělé hlasy Eleven v4 přes OpenArt, žádný skutečný herec'
+ui.about.authors.voices: 'Hlasy: umělé hlasy Eleven v4 (ElevenLabs, dřívější přes OpenArt), žádný skutečný herec'

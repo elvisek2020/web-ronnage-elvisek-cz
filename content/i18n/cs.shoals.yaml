@@ -28,6 +28,12 @@ mob_call.vigil:
   call2: 'Ještě je včera!'
   call3: 'Zpátky!'
   flee: 'Tak já si na chvíli lehnu.'
+# The same words in the voice of the only woman among them (mob.vigil_singer).
+mob_call.vigil_f:
+  call1: 'Neusínej!'
+  call2: 'Ještě je včera!'
+  call3: 'Zpátky!'
+  flee: 'Tak já si na chvíli lehnu.'
 encounter:
   landlord:
     name: Pan domácí

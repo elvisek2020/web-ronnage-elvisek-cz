@@ -534,6 +534,14 @@ companions:
   idle_s: 300
   waits_off_m: 25
   pebble: { below_hp: 0.4, stagger_s: 1.5, every_s: 60, range_m: 12 }
+  # K1 (ADR 0104): a bun when something is at his friend, a loaf when it gets bad; beside a strong creature only the loaf, and half of it. Nothing in a fight of
+  # one's own, an invasion or a chain, and nothing for whoever does nothing himself (`deed_s`). Measured: companion-gate.test.ts and companion-food.test.ts.
+  food:
+    bun: { heals: 0.08, below_hp: 0.8, every_s: 10 }
+    loaf: { heals: 0.3, strong_heals: 0.15, below_hp: 0.4, every_s: 60 }
+    deed_s: 6
+    range_m: 12
+    words_every_s: 600
   bring_m: 12
   # Only the client asks these.
   talk:

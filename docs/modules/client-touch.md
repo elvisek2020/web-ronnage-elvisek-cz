@@ -50,9 +50,11 @@ Jeden stav pro celého klienta. Bez něj se na počítači nezmění ani bod obr
 | `ui/touch/window-buttons.ts`                                 | místo pro tři tlačítka malého okna iPadOS (`html.in-window`)                                   | hotovo |
 | `ui/touch/lost-picture.ts`, `.css`, `render/lost-context.ts` | závoj, když prohlížeč vezme obraz světa (`WorldView.picture.onPictureLost`), a počítadlo ztrát | hotovo |
 | `ui/touch/install-note.ts`, `.css`                           | řádek „Přidat na plochu“ na úvodní obrazovce                                                   | hotovo |
-| `ui/touch/action-grid.ts`, `.css`                            | kulatá tlačítka pod pravým palcem: Útok, Další cíl, Vzít, Stát                                 | hotovo |
-| `ui/touch/answer-button.ts`, `.css`                          | první tlačítko vlastní odpovědi (R3), vlevo od „Stát“ a „Vzít“, jen s odpovědí                 | hotovo |
-| `ui/touch/stance-row.ts`, `.css`                             | Sednout a Běh pod levým palcem, místo štítku běhu                                              | hotovo |
+| `ui/touch/action-grid.ts`, `.css`                            | kulatá tlačítka pod pravým palcem: Útok, Další cíl, Vzít                                       | hotovo |
+| `ui/touch/skill-buttons.ts`, `.css`                          | tři dovednosti pod pravým palcem, i první tlačítko vlastní odpovědi (R3)                       | hotovo |
+| `ui/touch/skill-card.ts`, `.css`, `slide-hold.ts`            | karta podržené dovednosti a podržení, ze kterého prst sjede dál                                | hotovo |
+| `skills/thumb-places.ts`, `thumb-store.ts`                   | která dovednost na kterém místě leží (čisté) a volba hráče u postavy                           | hotovo |
+| `ui/touch/stance-row.ts`, `.css`                             | Sednout, Běh a Stát pod levým palcem, místo štítku běhu                                        | hotovo |
 | `ui/touch/target-buttons.ts`, `.css`                         | × a „⋯“ vedle rámečku cíle; dělá je `ui/combat-hud.ts`                                         | hotovo |
 | `ui/touch/{press,icons}.ts`                                  | stisk, který je vidět vedle prstu; čárové ikony těchto tlačítek                                | hotovo |
 | `ui/hotbar-pages.ts`, `ui/styles/hotbar-pages.css`           | přepínač stránek lišty `1 \| 2` (R2.1), pro prst místo 44 px                                   | hotovo |
@@ -97,7 +99,8 @@ Podržení je všude stejné: `HOLD_MS` (0,4 s) bez pohybu o `HOLD_TRAVEL_PX` (1
 - **Tažení** (`ui/drag`) ukončí druhý prst a u prstu i okno, které mezitím ztmavilo svět (`.rl-scrim.is-on`): puštění nad ním nesmí nic odebrat z lišty.
 - **Ťuknutí do světa bere fokus textovému poli** (`blur()` v `input/pointer.ts`, nikde jinde), a tím schová klávesnici. Tažení dvěma prsty ne; jen chat otevřený na
   jedno psaní ze sbaleného řádku se zavře každým dotykem světa, stejně jako u myši (`pressLeavesPanel`).
-- Časy se berou z `timeStamp` událostí, ne z hodin: když stránka stála a časovač podržení přišel před zvednutím prstu, pořád je to ťuknutí.
+- Časy se berou z `timeStamp` událostí, ne z hodin: když stránka stála a časovač podržení přišel před zvednutím prstu, pořád je to ťuknutí. A naopak: prst, který ležel dost dlouho, podržel i tehdy, když se stránka
+  o jeho konci dozví dřív než od vlastního časovače (kulaté dovednosti, `slide-hold.ts`).
 
 ### Přiblížení
 
@@ -272,9 +275,10 @@ klávesy pod obchodem (ukážou se, až když hráč nějakou stiskne) a e-maily
 
 ```
  pravý palec                         levý palec
-        (Stát)   (Další cíl)
- (Opora)
-        (Vzít)   ((Útok))            [Sednout] [Běh]
+          (3)
+     (2)      (Další cíl)
+ (1)
+        (Vzít)   ((Útok))            [Sednout] [Běh] [Stát]
 ```
 
 - **Rozkaz a stav:** všechna volají `PLAYER_ACTIONS`, tedy totéž co klávesy. Stav lišty (útok běží, cíl, společné přebíjení, smrt) mají
@@ -285,23 +289,16 @@ klávesy pod obchodem (ukážou se, až když hráč nějakou stiskne) a e-maily
 - **Vzít** říká, co by teď udělala klávesa `F`: `grabKind` se ptá `ctx.keys.taken` v pořadí `KEY_ORDER` (Použít, Promluvit, Číst, Použít) a nakonec
   `DROPS.mine`. Podržené ukáže na 3 s jména vší kořisti a nic nesebere. Protože má vlastní podržení, nemá `title`.
 - Věc na místě (`KEY_ORDER.place`) smí mít vlastní slovo a obrázek (`KeyOffer.says`, H1): zbroj se neoslovuje slovem Číst.
-- **Stát** je vidět při útoku a na cestě delší než 20 m, a pak už až do cíle (`LongWalk`): tlačítko, které zmizí pod palcem, pustí ťuknutí na zem.
+- **Stát** (od 29. 12. 2026 pod levým palcem, na konci řady, takže se nic nepohne) je vidět při útoku a na cestě delší než 20 m, a pak už až do cíle (`LongWalk`): tlačítko, které zmizí
+  pod palcem, pustí ťuknutí na zem. Kde by třetí tlačítko sahalo přes lištu (11″ a mini na šířku, `--stop-beside`), zakryje na tu dobu Sednout: v boji si nikdo nesedá.
   Ze stejného důvodu obě mizející tlačítka berou prst ještě 0,35 s poté, co je oko nevidí.
 - **Stisk** (`pressable`): třída `is-down` hned s `pointerdown`, nejméně 140 ms. `:active` na to nestačí: u rychlého ťuknutí by stisk nebyl vidět. Po prstu, který
   ležel přes dvě vteřiny, Safari `click` nepošle (změřeno v simulátoru). Prst, o kterém Safari nikdy neřekne, že se zvedl, pustí další první prst.
-- **Co zmizelo, nic nezakrývá:** „Vzít“ a „Stát“ mají `data-hud-solid`, jen když jsou vidět, jinak by pod prázdným místem mizela jména ze světa
+- **Co zmizelo, nic nezakrývá:** „Vzít“ a kulaté dovednosti mají `data-hud-solid`, jen když jsou vidět, jinak by pod prázdným místem mizela jména ze světa
   a „Další cíl“ by tvora pod ním přeskočil.
 - **Rohy patří iPadOS.** Ve čtverci 48 × 48 px v levém i pravém dolním rohu vezme systém stránce každý dotyk, který se pohne o 4 px (`pointercancel`,
   jeho tažení z rohu, změřeno v simulátoru): ťuknutí se ztratí. Řada pod levým palcem proto začíná 52 px od kraje (`stance-row.css`), jen nad složenou
   lištou (na výšku) u kraje. Do těch rohů nepatří nic na ťuknutí.
-- **První tlačítko odpovědi** (R3, `answer-button.ts`): kdo má odpověď ([client-answers.md](client-answers.md)), má vlevo od „Stát“ a „Vzít“ ještě Oporu, Otevřenou ránu, Kruh světla nebo Úder blesku.
-  Je to druhá cesta k témuž místu lišty: Opora má na stisk 1,8 až 3,4 s a na liště leží daleko od obou palců. Ukazuje totéž co slot (`skillSlot`): obrázek, čekání, manu, zlatý prstenec, když má svou chvíli,
-  a body run. Ťuknutí na tlačítko, které teď použít nejde, řekne proč. Funguje, i když dovednost na liště neleží.
-  - **Kde stojí** (změřeno na 13″, 11″, mini i na výšku): vlevo od důlku mezi „Stát“ a „Vzít“, od obou aspoň 24 × `--thumb`, od Útoku 100 × `--thumb`, aby je palec z Útoku netrefil omylem
-    (dřív 9,5 a 83, majiteli tam byl Úder blesku moc blízko); 87 × `--thumb` dál od rohu než „Vzít“. Na výšku s velkým rozhraním
-    a u panelu cestovního kamene by tím přišlo přes pravý konec chatu, kde se chat skládá: tam ustoupí jen tak daleko, aby od něj zbylo 8 px, nejblíž na
-    původní místo (`--answer-right`). Nad „Další cíl“ začíná sloupec minimapy, vlevo od „Vzít“ by na 13″ ležela řada životů. Slovo pod kruhem roste doleva, vpravo začíná „Vzít“. Nic jiného se kvůli němu nepohne.
-  - Zmizí pod oknem Postava a knihou dovedností, které to místo potřebují (lišta pod nimi funguje dál), a tam, kde mřížka stojí vedle minimapy (`--grid-beside`, malý iPad s velkým rozhraním): bylo by přes vlastní postavu.
 - Mřížka zmizí za oknem, které ztmaví svět (`.rl-scrim.is-on`), a po smrti. Obojí dělá CSS, žádné okno se nejmenuje. Mezi kruhy patří ťuknutí světu.
 - „⋯“ je jen u hráče, ne u bota: ten nemluví ani neposlouchá.
 
@@ -309,6 +306,41 @@ klávesy pod obchodem (ukážou se, až když hráč nějakou stiskne) a e-maily
 - **Druhá stránka lišty (R2.1):** `Shift` tu není, otáčí ji přepínač `1 | 2` na pravém konci lišty. Je to jedno tlačítko široké 46 až 52 px a vysoké jako lišta, vlastní rámeček 4 px od ní: ruka, která
   přijde zprava, zakryje tlačítka oken, žádnou pozici. Stránka zůstane do dalšího ťuknutí. Není v mřížce pod palcem, protože tu zakrývá okno Postava a kniha dovedností, a právě odtud se věci na druhou stránku nosí (podržet je 0,4 s
   nad přepínačem). Podržený přepínač řekne, co je zač. Pravidla: [client-hud.md](client-hud.md#dvě-stránky-r21).
+
+### Tři dovednosti pod palcem
+
+Lišta leží daleko od obou palců. Tři dovednosti mají proto druhou cestu k témuž místu lišty (`ui/touch/skill-buttons.ts`), od 1. úrovně. Lišta se kvůli nim nemění.
+
+- **Kde stojí** (od středu Útoku, × `--thumb`): 184 vlevo a 46 nahoru, 137 a 132, 55 a 192. Mezi kruhy aspoň 20, od Útoku aspoň 98: Úder blesku majiteli vadil, když byl blíž (dřív 83),
+  proto blíž k Útoku nic nepatří. Na výšku s velkým rozhraním a u panelu cestovního kamene první místo ustoupí před koncem chatu, nejblíž na 178 × `--thumb` (`--p1-right`).
+- **Kolik jich je:** třetí stojí ve sloupci minimapy a je tam, jen když nad ním zbude aspoň 120 px pro sledované úkoly (`--grid-third`): 13″ a 11″ přes celou obrazovku ano, 11″ v Safari s kartami
+  a mini ne. Sledované úkoly končí 8 px nad nejvyšším kruhem, žádný je nezakryje. Se sedmi úkoly a Toníkem jsou na 13″ v Safari vidět dva, zbytek se posouvá (Toník stojí pod nimi na přání majitele). Kde mřížka stojí vedle minimapy (`--grid-beside`, malý iPad s velkým rozhraním), nejsou žádné.
+- **Co na nich leží**, říká třída (`thumb` v `content/classes/*.yaml`: tři místa, na každém dovednosti podle přednosti, platí první, kterou postava umí). Místo bez známé dovednosti se nekreslí.
+
+| Úroveň       | Strážce 1            | 2                         | 3            | Mág 1         | 2            | 3             |
+| ------------ | -------------------- | ------------------------- | ------------ | ------------- | ------------ | ------------- |
+| 1, 2         | Drtivý úder          | –                         | Železná kůže | Jiskrová runa | –            | Ochranná runa |
+| 3, 4         | Drtivý úder          | –                         | Železná kůže | Jiskrová runa | Mrazivá runa | Ochranná runa |
+| 5 až 7       | Drtivý úder          | Podseknutí                | Železná kůže | Jiskrová runa | Mrazivá runa | Hojivá runa   |
+| 8, 9         | Drtivý úder          | Podseknutí                | Železná kůže | Runový výbuch | Mrazivá runa | Hojivá runa   |
+| 10 až 23     | Drtivý úder          | Úder štítem               | Železná kůže | Runový výbuch | Mrazivá runa | Hojivá runa   |
+| Hradba, Břit | Opora, Otevřená rána | Úder štítem (Hozený štít) | Drtivý úder  |               |              |               |
+| Blesk        |                      |                           |              | Úder blesku   | Mrazivá runa | Hojivá runa   |
+| Lucerna      |                      |                           |              | Kruh světla   | Mrazivá runa | Runový výbuch |
+
+Bojový pokřik mezi nimi není schválně: stisknutý omylem přivolá všechny tvory okolo.
+
+- **Odpověď (R3):** první tlačítko vlastní odpovědi leží na prvním místě, kde ho palec zná, a co odsunulo, jde na místo, odkud přišlo, jinak na třetí. Kdo odpoví (nebo dostane odpověď půjčenou), když už tlačítko
+  pod palcem má, tomu se **nic nepřestěhuje**: jeho místo se v tu chvíli uloží (`withAnswer`). Na stránku se dvěma místy, kam se to jeho nevejde, přijde místo prvního, má na stisk 1,8 až 3,4 s; jen když si tam hráč něco dal sám, zůstane to jeho.
+- **Ukazují totéž co slot** (`skillSlot`): čekání, manu, sesílání, cestu na dosah, „ještě ne“, zlatý prstenec, když mají svou chvíli, body run. Ťuknutí je `SKILLS.use`, tedy totéž co klávesa, i když
+  dovednost na liště neleží; na tlačítko, které teď použít nejde, řekne proč. Dovednost, která přišla s novou úrovní, svítí, dokud ji hráč nepoužije, nejdéle 12 s.
+- **Podržení** (0,4 s) otevře kartu (`skill-card.ts`): co dovednost v rukou téhle postavy udělá, proč teď nejde, a obrázky ostatních, které postava umí. Prst sjede na jinou a pustí ji sem, nebo ho hráč zvedne a na jinou
+  ťukne. Dovednost, která leží na jiném místě, se s ní vymění. **Žádný jiný kruh se volbou nezmění** (`withSkill`, test projde všechny odpovědi, místa i dovednosti). Podržení samo nic nepoužije, ani vedle palce na páčce. Další dotek jinde kartu zavře; na světě neudělá nic jiného (`.skill-card-behind`), na tlačítku
+  platí. Karta stojí nad tlačítkem, bez místa vlevo od něj (`cardPlace`).
+- **Volba patří postavě:** `ronnage.thumb.v1.<id postavy>` a část účtu `thumb` ([client-account-settings.md](client-account-settings.md)), jeden řádek bez odpovědi a jeden pro každé první tlačítko odpovědi. Uloží se jen
+  místa, na která hráč sáhl, ostatní se dál mění s úrovní.
+- Zmizí pod oknem Postava a knihou dovedností, které to místo potřebují (`--topright-floor` je tam zase nižší), za oknem, které ztmaví svět, a po smrti.
+- Co je vidět při podržení a v knize („Asi 97 zranění běžnému tvorovi tvé úrovně“): [client-skills.md](client-skills.md#popisky-s-výsledkem).
 
 ### Rozložení
 
@@ -321,7 +353,10 @@ klávesy pod obchodem (ukážou se, až když hráč nějakou stiskne) a e-maily
 | `--grid-bottom`, `--grid-right`   | pravý dolní roh mřížky: 3 px nad řadou životů, 12 px od kraje; u cestovního kamene vlevo od jeho panelu    |
 | `--grid-low`                      | skok 0px/1px: od šířky 1366 px stojí mřížka vedle konce řady životů, hned nad tlačítky oken                |
 | `--grid-beside`                   | skok 0px/1px: mřížka se pod minimapu nevejde (malý iPad s velkým rozhraním), stojí vlevo od ní             |
-| `--topright-floor`                | sledované úkoly končí 8 px nad mřížkou; s panelem kamene 0, panel potřebuje celý sloupec                   |
+| `--grid-third`                    | skok 0px/1px: třetí dovednost se pod minimapu vejde i se 120 px pro sledované úkoly                        |
+| `--p1-right`                      | kde stojí první dovednost: 196 × `--thumb` od rohu mřížky, před koncem chatu nejméně 178                   |
+| `--stop-beside`                   | skok 0px/1px: „Stát“ se vejde vedle Sednout a Běh, jinak zakryje Sednout                                   |
+| `--topright-floor`                | sledované úkoly končí 8 px nad nejvyšším kruhem; s panelem kamene 0, panel potřebuje celý sloupec          |
 | `--slot-size`                     | pozice lišty, viz „Velikost lišty“; `--slot-min` 44 px obrazovky                                           |
 | `--side-least`, `--cluster-side`  | co musí zůstat volné po každé straně lišty (179 px, složené 62 px) a co tam opravdu zbývá                  |
 | `--roomy`                         | 0px až 1px: kolik z plné velikosti sousedů lišty se vejde (0 do šířky 1210 px, 1 od 1366 px)               |

@@ -7,7 +7,12 @@
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { flattenCatalog } from '@ronnage/content-build';
-import { type AssetFile, AssetManifestSchema, voiceTextKey } from '@ronnage/content-schema';
+import {
+  type AssetFile,
+  AssetManifestSchema,
+  voiceCallOf,
+  voiceTextKey,
+} from '@ronnage/content-schema';
 import { parse } from 'yaml';
 import { existingEntry, formatYaml, ownArchives, packEntry } from './build';
 import { type Codec, decodeBytes, macCodec, withoutFree } from './codec';
@@ -27,9 +32,10 @@ import {
   loadVoiceScript,
   type PackRecipe,
   PacksFileSchema,
-  VOICES_PACK,
+  VOICES_PACKS,
   voiceRecipes,
   type VoiceScript,
+  type VoicesPack,
 } from './recipes';
 
 /** Downloaded recordings (`file` of the script is relative to it). */
@@ -49,6 +55,8 @@ const FADE_MS = 10;
 const LONGEST_MS = 7000;
 /** Characters per second; outside of it the cut or the reading is wrong. The slowest one approved is Kvido's (8.85). */
 const PACE = { slowest: 8.5, fastest: 22 } as const;
+/** A shout of one word („Nájem!“) is drawn out, and its mark counts as much as a letter. */
+const SHORT_SHOUT = { letters: 10, slowest: 6 } as const;
 /** What the encoder may move: loudness (LU), peak (dB). */
 const ENCODED = { loudness: 0.5, peak: 0.5 } as const;
 /** Two files of the same sound may differ by the rounding of the decoder. */
@@ -63,7 +71,7 @@ export interface VoiceClip {
 export interface MadeVoices {
   readonly script: VoiceScript;
   readonly clips: readonly VoiceClip[];
-  readonly recordings: readonly { file: string; sha256: string }[];
+  readonly recordings: readonly { file: string; sha256: string; pack: VoicesPack }[];
 }
 
 export interface MakeOptions {
@@ -83,9 +91,9 @@ export async function makeVoices({
   const files = voiceRecipes(script);
   const clips: VoiceClip[] = [];
   const recordings = [];
-  for (const { file, lines } of Object.values(script)) {
+  for (const { file, lines, pack } of Object.values(script)) {
     const path = join(from, file);
-    recordings.push({ file, sha256: sha256(await readFile(path)) });
+    recordings.push({ file, sha256: sha256(await readFile(path)), pack });
     const recording = await codec.decode(path);
     const length = (recording.samples.length * 1000) / recording.rate;
     for (const { of, words, cut } of lines) {
@@ -127,7 +135,9 @@ function clipOf(
   const piece = pieceOf(recording, cut, FADE_MS);
   const { voice } = pausesOf(piece);
   const pace = (words.length * 1000) / (voice[1] - voice[0]);
-  if (cut[1] - cut[0] > LONGEST_MS || pace < PACE.slowest || pace > PACE.fastest) {
+  const short = voiceCallOf(voiceTextKey(of)) !== null && words.length <= SHORT_SHOUT.letters;
+  const slowest = short ? SHORT_SHOUT.slowest : PACE.slowest;
+  if (cut[1] - cut[0] > LONGEST_MS || pace < slowest || pace > PACE.fastest) {
     throw new Error(
       `${of}: ${cut[1] - cut[0]} ms, ${pace.toFixed(1)} characters per second, wrong cut?`,
     );
@@ -187,7 +197,7 @@ export async function misplacedWords(
     parse(await readFile(join(contentDir, file), 'utf8'));
   const texts = new Map<string, unknown>();
   for (const name of await readdir(join(contentDir, 'i18n'))) {
-    if (!/^cs(?:\.\w+)?\.yaml$/.test(name)) continue;
+    if (!/^cs(?:\.[\w-]+)?\.yaml$/.test(name)) continue;
     for (const { key, value } of flattenCatalog(await read(join('i18n', name)))) {
       texts.set(key, value);
     }
@@ -225,20 +235,37 @@ export interface VoicesReport {
   readonly totalBytes: number;
 }
 
-type Evidence = { pack: PackRecipe; evidenceFile: string; statement: string };
+type Evidence = {
+  id: VoicesPack;
+  pack: PackRecipe;
+  evidenceFile: string;
+  statement: string;
+  recordings: MadeVoices['recordings'];
+};
 
-async function evidenceOf(paths: IconPaths): Promise<Evidence> {
+/** The packs the recordings belong to, each with its own evidence. */
+async function evidencesOf(
+  paths: IconPaths,
+  recordings: MadeVoices['recordings'],
+): Promise<Evidence[]> {
   const packs = PacksFileSchema.parse(
     parse(await readFile(join(paths.recipesDir, 'packs.yaml'), 'utf8')),
   );
-  const pack = packs[VOICES_PACK];
-  if (pack?.own !== true) throw new Error(`packs.yaml: ${VOICES_PACK} with own: true is missing`);
-  const evidenceFile = join(paths.licensesDir, `${pack.evidence}.txt`);
-  return { pack, evidenceFile, statement: await readFile(evidenceFile, 'utf8') };
+  const evidences: Evidence[] = [];
+  for (const id of VOICES_PACKS) {
+    const own = recordings.filter((recording) => recording.pack === id);
+    if (own.length === 0) continue;
+    const pack = packs[id];
+    if (pack?.own !== true) throw new Error(`packs.yaml: ${id} with own: true is missing`);
+    const evidenceFile = join(paths.licensesDir, `${pack.evidence}.txt`);
+    const statement = await readFile(evidenceFile, 'utf8');
+    evidences.push({ id, pack, evidenceFile, statement, recordings: own });
+  }
+  return evidences;
 }
 
 /** Recordings that are not those of the evidence, although they carry their name. */
-function otherRecordings(recordings: MadeVoices['recordings'], statement: string): string[] {
+function otherRecordings({ recordings, statement }: Evidence): string[] {
   const known = new Map(parseEvidence(statement).map(({ file, sha256 }) => [file, sha256]));
   return recordings
     .filter(({ file, sha256 }) => known.has(file) && known.get(file) !== sha256)
@@ -250,12 +277,14 @@ export async function checkVoices(
   { clips, recordings }: MadeVoices,
   { paths = REPO_PATHS, codec = macCodec }: { paths?: IconPaths; codec?: Codec } = {},
 ): Promise<string[]> {
-  const { pack, statement } = await evidenceOf(paths);
+  const evidences = await evidencesOf(paths, recordings);
   const stale = await staleVoices(clips, { publicDir: paths.publicDir, codec });
   return [
     ...stale.map((id) => `${id}: not what the script makes`),
-    ...otherRecordings(recordings, statement).map(
-      (file) => `${file}: another recording than in ${pack.evidence}.txt`,
+    ...evidences.flatMap((evidence) =>
+      otherRecordings(evidence).map(
+        (file) => `${file}: another recording than in ${evidence.pack.evidence}.txt`,
+      ),
     ),
   ];
 }
@@ -265,23 +294,28 @@ export async function writeVoices(
   { script, clips, recordings }: MadeVoices,
   { paths = REPO_PATHS, codec = macCodec }: { paths?: IconPaths; codec?: Codec } = {},
 ): Promise<VoicesReport> {
-  const { pack, evidenceFile, statement } = await evidenceOf(paths);
-  const [other] = otherRecordings(recordings, statement);
-  if (other) {
-    throw new Error(
-      `${other} is not the recording of ${pack.evidence}.txt; new takes get a new name`,
-    );
+  const evidences = await evidencesOf(paths, recordings);
+  for (const evidence of evidences) {
+    const [other] = otherRecordings(evidence);
+    if (other) {
+      throw new Error(
+        `${other} is not the recording of ${evidence.pack.evidence}.txt; new takes get a new name`,
+      );
+    }
   }
   const previous = AssetManifestSchema.parse(parse(await readFile(paths.manifestFile, 'utf8')));
   const recipes = voiceRecipes(script);
-  const archives = ownArchives(
-    VOICES_PACK,
-    recordings,
-    new Set(recordings.map(({ file }) => file)),
-  );
+  const packs = evidences.map((evidence) => ({
+    ...evidence,
+    archives: ownArchives(
+      evidence.id,
+      evidence.recordings,
+      new Set(evidence.recordings.map(({ file }) => file)),
+    ),
+  }));
 
   const stale = new Set(await staleVoices(clips, { publicDir: paths.publicDir, codec }));
-  const isVoice = ({ pack: id }: AssetFile): boolean => id === VOICES_PACK;
+  const isVoice = ({ pack: id }: AssetFile): boolean => VOICES_PACKS.some((known) => known === id);
   const files: Record<string, AssetFile> = Object.fromEntries(
     Object.entries(previous.files).filter(([, file]) => !isVoice(file)),
   );
@@ -297,10 +331,16 @@ export async function writeVoices(
     files[id] = existingEntry(recipe, shipped);
     totalBytes += shipped.byteLength;
   }
+  // Every file keeps its place in the manifest, new clips come last: a small difference to read and to merge.
+  const known = Object.keys(previous.files).filter((id) => id in files);
+  const inOrder = [...new Set([...known, ...Object.keys(files)])];
   const manifest = AssetManifestSchema.parse({
     ...previous,
-    packs: { ...previous.packs, [VOICES_PACK]: packEntry(pack, archives) },
-    files,
+    packs: {
+      ...previous.packs,
+      ...Object.fromEntries(packs.map(({ id, pack, archives }) => [id, packEntry(pack, archives)])),
+    },
+    files: Object.fromEntries(inOrder.map((id) => [id, files[id]])),
   });
 
   for (const [file, bytes] of slimmed) {
@@ -312,7 +352,9 @@ export async function writeVoices(
     if (isVoice(entry) && !(id in files))
       await rm(join(paths.publicDir, entry.file), { force: true });
   }
-  await writeFile(evidenceFile, evidenceWith(statement, archives));
+  for (const { evidenceFile, statement, archives } of packs) {
+    await writeFile(evidenceFile, evidenceWith(statement, archives));
+  }
   await writeFile(paths.manifestFile, await formatYaml(manifestYaml(manifest), paths.manifestFile));
   await writeFile(paths.creditsFile, renderCredits(manifest));
   return { written: [...stale], totalBytes };
@@ -330,7 +372,12 @@ export async function probeRecording(
     `  ${pauses.map(([from, to]) => `${from}+${to - from}`).join('  ')}`,
   ];
   const script = await loadVoiceScript(recipesDir);
-  const lines = Object.values(script).find(({ file }) => basename(file) === basename(path))?.lines;
+  // Every day of recording has its own M1.mp3: the whole path first, the name alone only when nothing else fits.
+  const recorded = Object.values(script);
+  const lines = (
+    recorded.find(({ file }) => path.endsWith(`/${file}`)) ??
+    recorded.find(({ file }) => basename(file) === basename(path))
+  )?.lines;
   if (lines) {
     proposeCuts(
       sound,

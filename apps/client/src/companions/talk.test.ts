@@ -116,6 +116,34 @@ describe('an evening', () => {
   );
 });
 
+describe('something to eat (K1)', () => {
+  const LINES: CompanionLine[] = [
+    ...anywhere(3),
+    ...(['bun', 'loaf'] as const).flatMap((on) =>
+      [1, 2].map((i): CompanionLine => ({ id: `${on}_${i}`, on })),
+    ),
+  ];
+
+  it('a bun every ten seconds for an hour: a word every tenth minute, no line twice, then he only throws', () => {
+    const talk = talkOf(LINES, { foodWordsEveryS: 600 });
+    const heard: [number, string][] = [];
+    for (let s = 0; s < 3600; s += 10) {
+      const line = talk.answer('bun', FRIEND, START + s * 1000);
+      if (line) heard.push([s, line.id]);
+    }
+    expect(heard.map(([s]) => s)).toEqual([0, 600]);
+    expect(new Set(heard.map(([, id]) => id)).size).toBe(2);
+  });
+
+  it('the loaf has a word of its own right after the bun, and neither silences him for long', () => {
+    const talk = talkOf(LINES, { foodWordsEveryS: 600 });
+    expect(talk.answer('bun', FRIEND, START)?.on).toBe('bun');
+    expect(talk.answer('loaf', FRIEND, START + 1000)?.on).toBe('loaf');
+    expect(talk.answer('loaf', FRIEND, START + 61_000)).toBeNull();
+    expect(talk.isDue(START + 1000 + SOON_MS)).toBe(true);
+  });
+});
+
 describe('what fits', () => {
   const LINES: CompanionLine[] = [
     ...anywhere(1),

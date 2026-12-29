@@ -40,6 +40,7 @@ import {
   CHAT_LIMITS,
   GM_BUG_REPORT_FILTERS,
   MAINTENANCE_REASONS,
+  bugReportViewPath,
   SUPER_STATE_OFF,
   type AccountRole,
   type GmBugReportDetail,
@@ -73,6 +74,7 @@ import {
   bugNeighbour,
   bugPlace,
   bugStatusKey,
+  bugViewRows,
   firstPageRequest,
   inboxAfterPage,
   inboxAfterReport,
@@ -1549,7 +1551,15 @@ function buildPanel(context: PanelContext): PanelView {
     const fields = el('dl', { className: 'admin__fields' });
     field(fields, t('ui.admin.bugs.field_created'), datetime(report.createdAt));
     field(fields, t('ui.admin.bugs.field_category'), t(bugCategoryKey(report.category)));
-    field(fields, t('ui.admin.bugs.field_character'), characterText(report));
+    const { characterLevel: level, characterClass: classId } = report;
+    const name = characterText(report);
+    field(
+      fields,
+      t('ui.admin.bugs.field_character'),
+      level === undefined || classId === undefined
+        ? name
+        : t('ui.admin.bugs.value_character', { name, level, class: t(`${classId}.name`) }),
+    );
     fields.append(
       el('dt', { text: t('ui.admin.bugs.field_account') }),
       el('dd', {}, copyableValue(report.accountRef, copyLabels)),
@@ -1568,6 +1578,9 @@ function buildPanel(context: PanelContext): PanelView {
     );
     field(tech, t('ui.admin.bugs.field_user_agent'), report.userAgent ?? unknown);
     if (report.zoneId) field(tech, t('ui.admin.bugs.field_zone_id'), report.zoneId);
+    for (const [label, value] of report.view ? bugViewRows(report.view, t) : [])
+      field(tech, label, value);
+    const viewPath = bugReportViewPath(report.position, report.view, report.characterClass ?? null);
     const techBox = el(
       'details',
       { className: 'admin__details' },
@@ -1588,6 +1601,24 @@ function buildPanel(context: PanelContext): PanelView {
       head,
       el('p', { className: 'admin__description', text: report.description }),
       fields,
+      ...(viewPath === null
+        ? []
+        : [
+            el(
+              'p',
+              { className: 'admin__row-actions' },
+              el('a', {
+                className: 'admin-btn',
+                text: t('ui.admin.bugs.open_view'),
+                attrs: {
+                  href: viewPath,
+                  target: '_blank',
+                  rel: 'noopener',
+                  title: t('ui.admin.bugs.open_view_hint'),
+                },
+              }),
+            ),
+          ]),
       techBox,
       // M4.16: what „Monitor výkonu“ of the player showed.
       ...(report.performance

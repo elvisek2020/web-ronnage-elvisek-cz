@@ -1,6 +1,7 @@
 /**
  * H1 (docs/modules/client-castle-life.md „Mapy“): the ground plan of the castle Strážov on the maps, out of the plan both sides build from
- * (`castle.ts` of @ronnage/shared): moat, court, the thick walls with the way on them, rooms with their doors and what stands in them, stairs and the tower. The boxes are pure and
+ * (`castle.ts` of @ronnage/shared): garden, court, the thick walls with the way on them, rooms with their doors and what stands in them, stairs and the tower. Its moat is
+ * water of the map like any other. The boxes are pure and
  * in metres; the quick raster of the minimap (`ui/nav/raster-spec.ts`) fills them, the atlas adds shadow and ink. A map without floors has no castle.
  */
 import type { MapFloor, ZoneScene } from '@ronnage/content-schema';
@@ -10,7 +11,6 @@ import {
   CASTLE_FLOORS,
   CASTLE_FURNITURE,
   CASTLE_GARDEN,
-  CASTLE_MOAT,
   CASTLE_SOLIDS,
   CASTLE_TOWER,
   CASTLE_WARD_SOLIDS,
@@ -19,7 +19,6 @@ import {
 
 /** What lies over what: later ones cover the earlier. */
 export const CASTLE_PAINT_ORDER = [
-  'moat',
   'garden',
   'court',
   'ward_wall',
@@ -64,8 +63,7 @@ export function castleBoxes(scene: Pick<ZoneScene, 'floors'>): CastleBox[] {
   if (!has) return [];
   const { x, z, halfX, halfZ } = CASTLE;
   const boxes: CastleBox[] = [
-    { paint: 'moat', ...CASTLE_MOAT },
-    ...CASTLE_GARDEN.map((area): CastleBox => ({ paint: 'garden', ...area })),
+    { paint: 'garden', ...CASTLE_GARDEN },
     { paint: 'court', x0: x - halfX, z0: z - halfZ, x1: x + halfX, z1: z + halfZ },
     ...CASTLE_WARD_SOLIDS.map(({ id, x0, z0, x1, z1 }): CastleBox => ({
       ...{ x0, z0, x1, z1 },
@@ -96,7 +94,6 @@ export const CASTLE_SIGN = {
 
 const INK = 'rgba(38, 24, 14, 0.88)';
 const FILL: Readonly<Record<CastlePaint, string>> = {
-  moat: 'rgba(88, 74, 52, 0.75)',
   garden: '#8aa05c',
   court: '#cdbf9f',
   ward_wall: '#a99d86',

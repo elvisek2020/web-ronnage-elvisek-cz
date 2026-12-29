@@ -72,18 +72,18 @@ export function createBugReportService(deps: BugReportServiceDeps): BugReportSer
   const { reports, characters, logger } = deps;
 
   /** A foreign or unknown character id is dropped silently (never an error, ADR 0019). */
-  async function ownedCharacterId(accountId: string, characterId: string | null) {
-    if (characterId === null) return null;
-    const owned = await characters.findOwned(accountId, characterId);
-    return owned ? owned.id : null;
-  }
+  const ownedCharacter = (accountId: string, characterId: string | null) =>
+    characterId === null ? null : characters.findOwned(accountId, characterId);
 
   return {
     async submit({ accountId, request, userAgent }) {
       const { context } = request;
+      const character = await ownedCharacter(accountId, context.characterId);
       const input: NewBugReportInput = {
         accountId,
-        characterId: await ownedCharacterId(accountId, context.characterId),
+        characterId: character?.id ?? null,
+        characterLevel: character?.level ?? null,
+        characterClass: character?.classId ?? null,
         category: request.category ?? null,
         description: redactDiagnosticText(request.description),
         // Every client string is sanitised: PostgreSQL rejects U+0000 in text and jsonb.
@@ -97,6 +97,8 @@ export function createBugReportService(deps: BugReportServiceDeps): BugReportSer
         viewportHeight: context.viewport?.height ?? null,
         performance:
           context.performance === undefined ? null : redactDiagnosticText(context.performance),
+        // Only numbers and ids fit into it (`BugReportViewSchema`).
+        view: context.view ?? null,
         clientErrors: context.errors
           .slice(-BUG_REPORT_LIMITS.maxClientErrors)
           .map(redactClientError),

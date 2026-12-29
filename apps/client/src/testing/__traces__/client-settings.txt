@@ -258,7 +258,7 @@
   = windows: menu, panel ui.bug_report.title; target: -
 > button .overlay--center button[type="submit"]
   audio.ui("click")
-  http POST /api/bug-report {description:"Something is wrong here.",context:{clientVersion:"client",characterId:"00000000-0000-4000-8000-0000000000c1",zoneId:"zone.trace",position:{x:21,z:23},errors:[],viewport:{width:1440,height:900}}}
+  http POST /api/bug-report {description:"Something is wrong here.",context:{clientVersion:"client",characterId:"00000000-0000-4000-8000-0000000000c1",zoneId:"zone.trace",position:{x:21,z:23},errors:[],view:{camera:{look:180,tilt:45,dist:22},heading:0,floorM:0,time:0.5,weather:"clear",quality:"high",touch:false,windows:[]},viewport:{width:1440,height:900}}}
   hud message: ui.bug_report.sent(00000000)
   = windows: menu, panel ui.bug_report.title; target: -
 > key Escape

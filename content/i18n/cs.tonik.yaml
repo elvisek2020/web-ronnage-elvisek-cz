@@ -10,7 +10,9 @@ npc_text.runaway_tonik:
   q_fire: 'Odkud jdeš?'
   a_fire: 'Od ohně. Jedna zima, spousta popela a žádná písnička. Jednou v noci mi došlo, že už nevím, jak voní chleba. Tak jsem šel, dokud jsem ho neucítil.'
   q_fight: 'Proč se nechceš bít?'
-  a_fight: 'Už jsem toho rozbil a spálil dost. Kamínkem hodím, to není bití. To je upozornění.'
+  a_fight: 'Už jsem toho rozbil a spálil dost. Kamínkem hodím, to je jen upozornění. A když tě něco kouše, hodím ti buchtu. To taky není bití. Leda by byla včerejší.'
+  q_food: 'Co máš v té brašně?'
+  a_food: 'Buchty, když tě něco kouše, a bochník, když je zle. Ale jen dokud se taky oháníš. Vedle opravdového obra mi zbude půlka bochníku. Do souboje, který je jen tvůj, neházím nic a při nájezdu taky ne. Tam držím palce.'
   q_horse: 'Ten tvůj dřevěný koník má uražené ucho.'
   a_horse: 'To ucho jsem mu urazil já, když mi bylo pět. A pak jsem ho nechal u ohně, aby to nebolelo. Bolelo to víc. Teď ležel na lavici, když jsem se vrátil s nádobím. Neříkej, kdo ho přinesl. Dík.'
 quest.somebody_along:
@@ -18,7 +20,7 @@ quest.somebody_along:
   summary: 'Toník by se rád vydal na cestu. Nejdřív potřebuje vědět, jestli na něj za branou nikdo nečeká.'
   offer: 'Byl jsem jednu zimu u ohně a předevčírem jsem utekl. Špatným směrem, ale mají tu dobrou polévku. Šel bych dál, jen ne sám. Zeptej se prosím Hedviky, co jí dlužím, a mrkni na Medovou louku, jestli tam na mě někdo nečeká. Bít nikoho nebudu, to říkám rovnou.'
   progress: 'Hedvika je hned vedle. Medová louka leží na sever od hradeb a stačí se tam rozhlédnout. Kdyby tam byl cítit kouř, radši mi to ani neříkej.'
-  complete: 'Nikdo? Opravdu nikdo? Tak to jdu s tebou. Až se půjde, stačí písknout, vlevo nahoře máš moje jméno. A kdyby šlo do tuhého, budu hned za tebou. Kousek dál za tebou.'
+  complete: 'Nikdo? Opravdu nikdo? Tak to jdu s tebou. Až se půjde, stačí písknout, moje jméno ti tu bude svítit. A kdyby šlo do tuhého, budu hned za tebou. Kousek dál za tebou, s buchtou v ruce.'
   obj:
     b: 'Rozhlédni se na Medové louce'
   say:
@@ -39,6 +41,8 @@ ui.companion:
     with: 'Jde s tebou'
     waits: 'Čeká na místě'
     stays_out: 'Čeká opodál'
+  # A fight of one's own, an invasion or a chain: nothing to eat comes, and that is no fault.
+  watches: 'Jen kouká, nehází'
   # Why he waits there (`refuses` of content/companions/tonik.yaml), also for whoever told him to be silent.
   stays:
     camp: 'Mezi ně nejde'
@@ -216,6 +220,16 @@ companion_line.tonik:
   pebble_missed: 'Omlouvám se! Mířil jsem vedle!'
   pebble_small: 'Byl to malinký kamínek. Skoro písek.'
   pebble_two: 'A mám ještě dva! Ty jsou ale pro štěstí!'
+  bun: 'Chytej! Je jen trochu ohryzaná.'
+  bun_plum: 'Buchta! S povidly. Tu s mákem si nechám.'
+  bun_eat: 'Jez! Mluvit můžu za oba.'
+  loaf: 'Chleba na horší časy! Horší už snad nebudou.'
+  loaf_hands: 'Bochník! Chytej oběma rukama!'
+  loaf_supper: 'Celý chleba! Dneska bude večeře bez večeře.'
+  loaf_crumbs: 'Jez, jez! Na mě zbudou drobky. Ty mám rád.'
+  watches: 'Tohle je tvoje věc. Já držím palce. Všechny.'
+  watches_still: 'Teď nic neházím, ať to nezkazím. Jen koukám.'
+  watches_buns: 'Koukám odsud a ani nedýchám. Buchty počkají.'
   whistled: 'Už běžím! Jen dojím polévku.'
   whistled_boot: 'Slyším! Kde mám druhou botu?'
   whistled_plate: 'Jdu! Hedviko, ten talíř ještě neuklízej!'

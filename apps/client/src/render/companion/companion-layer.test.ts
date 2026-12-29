@@ -4,7 +4,7 @@ import { Scene } from 'three';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { installFakeDocument } from '../../ui/admin/test-dom';
 import type { AssetRegistry } from '../assets/asset-registry';
-import { setPebbleThrow } from '../fx/pebble';
+import { setThrow } from '../fx/pebble';
 import { LABEL_NO_ROOM_CLASS } from '../nameplate-declutter';
 import type { NameplateRef } from '../nameplate-declutter';
 import { DEFAULT_RENDER_QUALITY } from '../render-quality';
@@ -149,11 +149,14 @@ it('comes back while he was leaving: one of him, where the server says', () => {
 
 it('throws from where he stands, only while he is there', () => {
   const thrown: unknown[] = [];
-  setPebbleThrow(scene, ({ x }, id) => thrown.push([Math.round(x), id]));
-  layer.throwAt(7, SELF);
+  setThrow(scene, ({ x }, id) => {
+    thrown.push([Math.round(x), id]);
+    return 0.45;
+  });
+  expect(layer.throwAt(7, SELF)).toBe(0);
   walkTo(97);
   pass(0.2);
-  layer.throwAt(8, { x: 97, z: 110 });
+  expect(layer.throwAt(8, { x: 97, z: 110 })).toBe(0.45);
   expect(thrown).toEqual([[97, 8]]);
 });
 

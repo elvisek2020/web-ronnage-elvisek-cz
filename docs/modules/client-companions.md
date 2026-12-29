@@ -1,6 +1,6 @@
 # Společník v klientovi (`apps/client`, D2)
 
-> Část klienta, ne modul simulace. Pravidla, server a obsah: [companions.md](companions.md), rozhodnutí [ADR 0100](../adr/0100-a-companion-is-nobodys-enemy.md), smlouvy [D2](../milestones/D2.md).
+> Část klienta, ne modul simulace. Pravidla, server a obsah: [companions.md](companions.md), rozhodnutí [ADR 0100](../adr/0100-a-companion-is-nobodys-enemy.md) a [ADR 0104](../adr/0104-one-helper-at-a-time.md), smlouvy [D2](../milestones/D2.md).
 > Funkce se jmenuje **`sidekick`**: pod jménem `companions` by přitáhla `quests` a `people` před `skills`.
 
 ## Účel
@@ -8,17 +8,17 @@
 Server říká, co Toník dělá a kde je. Klient ho nakreslí, dá mu rámeček s nabídkou a **rozhodne, co řekne a kdy**. Vidí ho jen jeho přítel, žádná zpráva nenese text a nic z toho se neposílá zpátky.
 Dokud v obsahu spí (`bakedCompanionGuide()` je `null`) nebo postava nemá hotový jeho úkol (`own: null`), na stránce ani ve světě z něj nic není.
 
-| Soubor                                                | Co dělá                                                                                            |
-| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `features/sidekick/feature.ts`                        | zapojení: zprávy, rámeček, kdy smí mluvit, „Uhni!“, co se stalo příteli                            |
-| `companions/talk.ts`                                  | co a kdy řekne (čistá třída: čas, náhodu a okolí dostane)                                          |
-| `companions/companion-store.ts`                       | poslední `companion_state`, co na změnu odpoví (`answerTo`), kamínek v ruce                        |
-| `companions/surroundings.ts`, `companions/warning.ts` | oblasti a tvorové kolem; kdy zavolat „Uhni!“                                                       |
-| `render/companion/`                                   | vrstva 3D světa: postava, jmenovka se slovy, brašna s koníkem                                      |
-| `render/fx/pebble.ts`                                 | let kamínku (podoby `pebble_fly` a `pebble_hit`, `pebble` v `content/visuals/effects.yaml`)        |
-| `ui/companion/`, `ui/friends/friend-column.{ts,css}`  | rámeček a jeho místo, nabídka, slova vedle rámečku; levý sloupec s družinou na nízké stránce       |
-| `features/passing/public.ts`                          | `createHush` (kdy nikdo nežertuje) a `SMALL_TALK` (čí slova právě stojí), společné s hláškami lidí |
-| `content/companions/tonik.yaml`, `cs.tonik.yaml`      | 185 hlášek a jejich podmínky, texty rozhraní                                                       |
+| Soubor                                                | Co dělá                                                                                                           |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `features/sidekick/feature.ts`                        | zapojení: zprávy, rámeček, kdy smí mluvit, „Uhni!“, co se stalo příteli                                           |
+| `companions/talk.ts`                                  | co a kdy řekne (čistá třída: čas, náhodu a okolí dostane)                                                         |
+| `companions/companion-store.ts`                       | poslední `companion_state`, co na změnu odpoví (`answerTo`), kamínek v ruce                                       |
+| `companions/surroundings.ts`, `companions/warning.ts` | oblasti a tvorové kolem; kdy zavolat „Uhni!“                                                                      |
+| `render/companion/`                                   | vrstva 3D světa: postava, jmenovka se slovy, brašna s koníkem                                                     |
+| `render/fx/pebble.ts`                                 | co letí z jeho ruky (`throwThing`): kamínek, buchta, bochník (`pebble` a `food` v `content/visuals/effects.yaml`) |
+| `ui/companion/`, `ui/friends/friend-column.{ts,css}`  | rámeček a jeho místo, nabídka, slova vedle rámečku; levý sloupec s družinou na nízké stránce                      |
+| `features/passing/public.ts`                          | `createHush` (kdy nikdo nežertuje) a `SMALL_TALK` (čí slova právě stojí), společné s hláškami lidí                |
+| `content/companions/tonik.yaml`, `cs.tonik.yaml`      | 195 hlášek a jejich podmínky, texty rozhraní                                                                      |
 
 ## Postava
 
@@ -30,6 +30,13 @@ Dokud v obsahu spí (`bakedCompanionGuide()` je `null`) nebo postava nemá hotov
 - Kdo odchází se slovem na rtech, dořekne ho: postava 1,6 s stojí, pak jde domů, nejvýš tak dlouho, jak slova stojí. Bez slov zmizí hned.
 - **Brašna** (`satchel.ts`): chleba a dvě lžíce. Po úkolu z `keepsake` (`quest.what_they_burn`) z ní kouká dřevěný koník s jedním uchem. Visí na kosti (`PersonFigure.carry`), na `low` chybí i s ní.
 - Kamínek letí od něj k tvorovi 0,3 s. Účinek `companion.pebble` server nikomu neříká, proto u cíle není ikona.
+
+## Buchta a bochník (K1)
+
+Zpráva `companion_food {kind, amount}` přijde jen příteli. Toník se k němu otočí a hodí obloukem (0,45 s, podoby `bun_*` a `loaf_*`, částice `bread`), a je slyšet lehké švihnutí (`food_throw`, táž nahrávka jako rána vedle). Teprve když ho postava chytí, vyletí nad ní zelené `+N` (`ui.skills.float_heal`), odletí drobky a krátký záblesk; zdraví v pruhu stoupne hned, to říká server. Mluví u toho zřídka: ke každému druhu nejvýš jednou za `food.words_every_s` (10 min) a žádnou z těch vět dvakrát za večer, pak už jen hází.
+Kamínek hned za bochníkem mu slova nevezme. **Dokud stojí „Uhni!“, neřekne k buchtě, bochníku, kamínku ani k souboji, na který jen kouká, nic** (`WORK` v `talk.ts`): hodí, číslo i zvuk zůstanou a věta se nespotřebuje.
+
+**Kdy schválně nehází** (vlastní souboj, nájezd, řetěz), říká server (`watches`): řekne to větou (`on: watches`) a dokud boj trvá, stojí v rámečku „Jen kouká, nehází“ (`ui.companion.watches`), i když je umlčený.
 
 ## Rámeček
 
@@ -67,6 +74,7 @@ propadne. **Těsný boj, nová úroveň a návrat na nohy** na řadu nečekají:
 | mezi dvěma hláškami aspoň, navíc až o polovinu déle, ať to není hodinky | `gap_s` 90 s, po první hodině večera `late_gap_s` 165 s |
 | **tatáž hláška podruhé, i odpověď**                                     | až po `evening_s` 4 h                                   |
 | odpověď na kamínek smí zaznít znovu dřív a pauzu nezačíná               | `pebble_again_s` 20 min                                 |
+| slova k buchtě a k bochníku, každá zvlášť (pauzu nezačínají)            | `food.words_every_s` 10 min                             |
 | tak dlouho prohlížeč ví, co už řekl                                     | `remember_days` 14                                      |
 | slova stojí, „Uhni!“ 1,8 s                                              | `show_s` 5 s                                            |
 | ticho po boji, rozhovoru, poplachu, okně                                | `calm_s` 6 s                                            |

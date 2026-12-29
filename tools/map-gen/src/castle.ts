@@ -11,10 +11,11 @@ import { MAX_WALKABLE_SLOPE } from '@ronnage/content-schema';
 import {
   CASTLE,
   CASTLE_LAND,
-  CASTLE_MOAT,
   CASTLE_ROAD,
+  CASTLE_WARD,
   CASTLE_WARD_SOLIDS,
   castlePlaceAt,
+  inCastleRect,
 } from '@ronnage/shared';
 import { GROUND_INDEX, nearestOnPolyline, polylineBounds, type Canvas } from './canvas';
 import { quadSlope } from './heights';
@@ -24,7 +25,12 @@ import type { PropSpec } from './prop-spec';
 import { slopeAt, WALK_SLOPE } from './slope-rule';
 import { floodFrom } from './world';
 
+/** What a `rock_large` closes at scale 1 (m), as `ROCK_LARGE_RADIUS_M` of ./index, which imports this file; the test compares the cells. */
+const ROCK_LARGE_RADIUS_M = 1.5;
+
 const G = GROUND_INDEX;
+/** Level of the moat (m over the sea). */
+const WATER = CASTLE.court + CASTLE.water;
 
 /** Half the trodden way up (m). */
 const ROAD_HALF_M = 1.6;
@@ -61,11 +67,21 @@ function wardWalls(): PropSpec[] {
   return props;
 }
 
-/** A low garden wall in pieces of about 4 m, like those of Kotvín. Its cells are closed by the plan (the moat around the garden). */
+/** The low wall of the garden in pieces of about 3 m, like those of Kotvín, over the cells the plan closed. */
+const gardenWalls = (): PropSpec[] =>
+  CASTLE_WARD_SOLIDS.filter(({ id }) => id.startsWith('garden_wall')).flatMap(
+    ({ x0, z0, x1, z1 }) => {
+      const [x, z] = [(x0 + x1) / 2, (z0 + z1) / 2];
+      return x1 - x0 > z1 - z0
+        ? gardenWall({ x: x0 + 0.2, z }, { x: x1 - 0.2, z })
+        : gardenWall({ x, z: z0 + 0.2 }, { x, z: z1 - 0.2 });
+    },
+  );
+
 function gardenWall(a: Point, b: Point): PropSpec[] {
   const alongX = Math.abs(b.x - a.x) >= Math.abs(b.z - a.z);
   const length = Math.hypot(b.x - a.x, b.z - a.z);
-  const count = Math.max(1, Math.round(length / 4.4));
+  const count = Math.max(1, Math.round(length / 3.4));
   return Array.from({ length: count }, (_, k): PropSpec => {
     const t = (k + 0.5) / count;
     return {
@@ -78,16 +94,48 @@ function gardenWall(a: Point, b: Point): PropSpec[] {
   });
 }
 
+/** Reeds where the moat is shallow: along its western shore and under the lower end of the ward. In the water, so they close nothing. */
+const moatBanks = (): PropSpec[] =>
+  (
+    [
+      ...([[902, 547.5], [902.6, 549.4], [901.9, 551], [902.3, 557.8], [902.9, 559.6]] as const), // prettier-ignore
+      ...([[902.2, 566.5], [902.8, 568.3], [903.4, 572.4], [905.2, 573.3], [907.4, 573.2]] as const), // prettier-ignore
+      ...([
+        [911.8, 572.9],
+        [913.6, 572.6],
+        [917.2, 572.2],
+      ] as const),
+    ] as const
+  ).map(([x, z], k): PropSpec => ({
+    ...{
+      model: 'reeds',
+      x,
+      z,
+      rotationDeg: (k * 97) % 360,
+      scale: round2(0.8 + ((k * 5) % 4) * 0.12),
+    },
+  }));
+
+const BOULDERS: readonly (PropSpec & { readonly scale: number })[] = [
+  { model: 'rock_large', x: 996.6, z: 578, rotationDeg: 30, scale: 1.2 },
+  { model: 'rock_large', x: 1000.8, z: 580, rotationDeg: 190, scale: 1.5 },
+  { model: 'rock_large', x: 1004.2, z: 583, rotationDeg: 100, scale: 0.9 },
+];
+
 /** At the very end of the list of all props, so no older one changes its number. */
 export const castleProps = (): PropSpec[] => [
   { model: 'well', x: CASTLE.x, z: CASTLE.z + 10, width: 2.6, depth: 2.6, height: 2.4 },
   // The old lime tree of the court.
   { model: 'tree_oak', x: CASTLE.x - 12.9, z: CASTLE.z + 3.7, rotationDeg: 40, scale: 1.5 },
   ...wardWalls(),
-  // The garden in the moat: its two ends and the side of the ward, open where one walks in.
-  ...gardenWall({ x: 909, z: 561.5 }, { x: 909, z: 575 }),
-  ...gardenWall({ x: 916.4, z: 572.6 }, { x: 946.4, z: 572.6 }),
-  ...gardenWall({ x: 946.5, z: 562 }, { x: 946.5, z: 573 }),
+  ...gardenWalls(),
+  ...moatBanks(),
+  // The foot of the mountain that closed the strip in the east (./castle-rock): what came down with it lies on the level ground before it (on the
+  // slope itself a boulder hangs in the air: a prop stands as high as the land under its middle), pines grow on the shelf over it.
+  ...BOULDERS,
+  { model: 'tree_pine', x: 1006.2, z: 561.5, rotationDeg: 75, scale: 0.95 },
+  { model: 'tree_pine', x: 1009.4, z: 560.4, rotationDeg: 200, scale: 0.75 },
+  { model: 'tree_pine', x: 1011.4, z: 557.4, rotationDeg: 310, scale: 0.85 },
 ];
 
 /** Opens and closes the cells of the plan in every canvas that holds them. Throws where the land of the plan does not hang together. */
@@ -110,19 +158,34 @@ export function placeCastle(
     const [i, j] = [Math.floor(x / HEIGHT_SPACING_M), Math.floor(z / HEIGHT_SPACING_M)];
     return quadSlope(grid, i, j) > MAX_WALKABLE_SLOPE || slopeAt(grid, x, z) > WALK_SLOPE;
   };
+  /** Of the cell alone: the ward is level up to the edge of the moat, and one walks there up to the edge. */
+  const steepHere = (x: number, z: number): boolean => {
+    const [gx, gz] = [
+      grid.at(x + 0.25, z) - grid.at(x - 0.25, z),
+      grid.at(x, z + 0.25) - grid.at(x, z - 0.25),
+    ];
+    return 2 * Math.hypot(gx, gz) > WALK_SLOPE;
+  };
   whole.forRect(CASTLE_LAND, (index, x, z) => {
     const was = whole.blocked[index] as 0 | 1;
     switch (castlePlaceAt(x, z)) {
       case 'floor':
         return write(index, 0, G.cobble);
       case 'solid':
-        return write(index, 1, z > CASTLE_MOAT.z1 ? null : z > CASTLE_MOAT.z0 ? G.rock : G.cobble);
+        return write(index, 1, inCastleRect(CASTLE_WARD, x, z) ? null : G.cobble);
+      case 'moat':
+        if (grid.at(x, z) < WATER) return write(index, 1, G.water);
+        // Its banks: rock where they are steep, a meadow down to the water where they are not.
+        return write(index, steep(x, z) ? 1 : 0, steep(x, z) ? G.rock : G.grass);
       case 'court':
         return write(index, steep(x, z) ? 1 : 0, G.cobble);
       case 'garden':
         return write(index, steep(x, z) ? 1 : 0, steep(x, z) ? G.rock : G.grass);
+      case 'ward':
+        if (!was && steepHere(x, z)) write(index, 1, G.rock);
+        return;
       default:
-        // The ward and the land around: as it was, and closed as rock where it became steep.
+        // The land around: as it was, and closed as rock where it became steep.
         if (!was && steep(x, z)) write(index, 1, G.rock);
     }
   });
@@ -131,6 +194,12 @@ export function placeCastle(
     if (!whole.blocked[index] && !kept && roadDistance(x, z) <= ROAD_HALF_M)
       write(index, 0, G.dirt);
   });
+  for (const { x, z, scale } of BOULDERS) {
+    const r = ROCK_LARGE_RADIUS_M * scale;
+    whole.forRect({ x0: x - r, z0: z - r, x1: x + r, z1: z + r }, (index, cx, cz) => {
+      if (Math.hypot(cx - x, cz - z) <= r) write(index, 1, null);
+    });
+  }
   closePockets(whole, write, spawn);
   return castleProps();
 }

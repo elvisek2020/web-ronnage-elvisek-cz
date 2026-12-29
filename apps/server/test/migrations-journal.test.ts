@@ -82,6 +82,7 @@ describe('drizzle migration journal', () => {
       // P6: character.answer_rank up to 6.
       '0025_p6_ranks',
       '0026_kotvin_known',
+      '0027_report_view',
     ]);
     // The local P1.2/M5 dev databases recorded 0008 with this `created_at`: 0009 must be later.
     expect(journal.entries[9]!.when).toBeGreaterThan(1797886772477);

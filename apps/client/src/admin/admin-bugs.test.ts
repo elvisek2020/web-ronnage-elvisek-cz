@@ -1,3 +1,5 @@
+/// <reference types="node" />
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { GmBugReportDetail, GmBugReportSummary, GmBugReportsMessage } from '@ronnage/protocol';
 import {
@@ -10,6 +12,7 @@ import {
   bugFilterTotal,
   bugNeighbour,
   bugPlace,
+  bugViewRows,
   firstPageRequest,
   inboxAfterPage,
   inboxAfterReport,
@@ -24,6 +27,7 @@ import {
   toGmBugReport,
   toGmBugReports,
 } from './admin-bugs';
+import { createTranslator } from '../i18n/translator';
 import { TEST_WORLD_GUIDE } from '../world-guide';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -100,6 +104,25 @@ describe('bug report guards', () => {
       expect(read(broken)).toBeDefined();
       expect(read(broken)).not.toHaveProperty('performance');
     }
+  });
+
+  it('gm_bug_report shows what the player saw and survives a broken one', () => {
+    const view = {
+      camera: { look: 135.5, tilt: 42, dist: 21.5 },
+      heading: 90,
+      floorM: 12.4,
+      time: 0.93,
+      weather: 'rain',
+      quality: 'medium',
+      touch: false,
+      windows: [],
+    };
+    const read = (more: object) =>
+      toGmBugReport({ report: { ...detail(1), ...more }, counts })?.report;
+    const said = { characterLevel: 7, characterClass: 'class.warden', view };
+    expect(read(said)).toMatchObject(said);
+    const broken = read({ characterLevel: 'x', characterClass: 5, view: { ...view, time: 7 } });
+    expect(broken).toEqual(detail(1));
   });
 
   it('gm_bug_report keeps a valid detail, drops malformed errors, refuses bad shapes', () => {
@@ -266,5 +289,45 @@ describe('inbox view helpers', () => {
     expect(
       nextNewAfterMark({ ...listed, reports: [summary(2, { status: 'seen' })] }, id(2)),
     ).toBeNull();
+  });
+});
+
+// The real texts (needs `pnpm content:build`).
+const FILE = new URL('../../../../content/dist/content.bundle.json', import.meta.url);
+const texts = existsSync(FILE)
+  ? (JSON.parse(readFileSync(FILE, 'utf8')) as { i18n: { cs: Record<string, string> } }).i18n.cs
+  : null;
+
+describe.skipIf(!texts)('what the player saw', () => {
+  const t = createTranslator('cs', texts ?? {});
+  const view = {
+    camera: { look: 135.5, tilt: 42, dist: 21.5 },
+    heading: 90,
+    floorM: 12.4,
+    time: 0.75,
+    weather: 'rain',
+    tide: { share: 0.4, rising: true },
+    quality: 'medium',
+    touch: true,
+    windows: ['skills', 'finds'],
+    target: 'mob.ash_stoker',
+  };
+
+  it('is told in words of the real catalogue', () => {
+    expect(bugViewRows(view, t)).toEqual([
+      ['Kamera', 'směr 135,5°, sklon 42°, vzdálenost 21,5 m'],
+      ['Postoj', 'čelem 90°, výška podlahy 12,4 m'],
+      ['Svět', 'Soumrak (18:00), Déšť, moře 40\u00a0% (přichází)'],
+      ['Obraz', 'kvalita Střední, dotykový režim'],
+      ['Otevřená okna', 'skills, finds'],
+      ['Vybraný tvor', t('mob.ash_stoker.name')],
+    ]);
+  });
+
+  it('keeps an id nobody has a word for, and leaves out what is not there', () => {
+    const { tide: _tide, target: _target, ...least } = view;
+    const rows = bugViewRows({ ...least, weather: 'hail', windows: [] }, t);
+    expect(rows[2]).toEqual(['Svět', 'Soumrak (18:00), hail']);
+    expect(rows.at(-1)).toEqual(['Otevřená okna', 'žádné']);
   });
 });

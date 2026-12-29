@@ -34,7 +34,8 @@ slavnost jsou zlaté, nájezd rudý. Nic velkého nestojí před tvorem, světlo
 Podoba = paleta (`light`, `deep`, `matter`) a 1–8 vrstev:
 
 - `mark` – na zemi: `flash`, `runes`, `plates`, `wave`, `cracks`, `frost`, `web`, `swirl`. Leží na terénu podle sítě 5 × 5 výšek.
-- `motes` – částice: `glow`, `spark`, `rune`, `smoke`, `chip`, `leaf`, `glint`, `shell`. `way: in` = sbíhají se do středu, `follow` = jdou s tělem.
+- `motes` – částice: `glow`, `spark`, `rune`, `smoke`, `chip`, `leaf`, `glint`, `shell`, `bread`. `way: in` = sbíhají se do středu, `follow` = jdou s tělem.
+  `way: across` = letí k druhému tělu podoby, která letí, obloukem podle `gravity`, a dopadne přesně na konci letu.
   `way: along` = rodí se podél čáry před sebou (`spread_m` od–do, `aside_m` do stran, `along_mps` jak rychle po ní běží).
 - `ribbon` – stuha: `slash` (oblouk zbraně, drápy), `bolt` (let k cíli), `helix` (stoupá kolem těla), `pillar` (sloup světla).
 - `light` – skutečné světlo, půjčené z lamp noci.
@@ -129,7 +130,7 @@ v [client-touch.md](client-touch.md#rychlost) („Rychlost“).
 
 - **Nová dovednost:** nic, hraje podobu své rodiny (`vfx`). Vlastní vzhled = řádek ve `skills` a případně nová podoba. Test hlídá, že každá
   dovednost obsahu svůj řádek má.
-- **Kamínek společníka** (D2) nemá okamžik ani dovednost: podoby jmenuje nepovinné `pebble {fly, hit}` a hází ho vrstva, která není entitou (`render/fx/pebble.ts`, `throwPebble(scene, …)`).
+- **Kamínek společníka** (D2) nemá okamžik ani dovednost: podoby jmenuje nepovinné `pebble {fly, hit}` a hází ho vrstva, která není entitou (`render/fx/pebble.ts`, `throwThing(scene, …)`). Stejně letí i **buchta a bochník** (K1, nepovinné `food {bun, loaf}`).
 - **Nový okamžik:** jméno do `FX_MOMENTS`, řádek v `moments`, volání `world.showOwnMoment(…)` nebo `showMomentAt(…)` z funkce.
 - **Nový ohlášený útok:** plochu nakreslí vrstva sama podle tvaru; dovednost potřebuje jen `cast` (co se děje kolem tvora), `land` (co přijde, přes celou plochu)
   a malý `hit` (kdo v ní stál), v `content/audio.yaml` řádek ve `skills`.

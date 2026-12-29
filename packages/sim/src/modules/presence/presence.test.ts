@@ -2,7 +2,7 @@
  * Scenario tests for `presence` (docs/milestones/M1.md §5.2): "given seed 42 + a small zone and
  * class, when spawn/despawn commands run, then these events and components follow".
  */
-import type { CharacterClass, Zone } from '@ronnage/content-schema';
+import type { CharacterClass, MapFloor, Zone } from '@ronnage/content-schema';
 import { describe, expect, it } from 'vitest';
 import type { Command, Simulation } from '../../core';
 import {
@@ -321,10 +321,14 @@ describe('presence.spawn where a wall was built (H1)', () => {
     '........',
   ]);
   const zone = createTestZone({ id: 'zone.test_wall', spawn: { x: 3.75, z: 2.75 }, map: MAP });
-  const wakes = (position: { x: number; z: number; heading: number }, radius?: number) => {
+  const wakes = (
+    position: { x: number; z: number; heading: number },
+    radius?: number,
+    floors?: MapFloor[],
+  ) => {
     const content = createTestContent({
       zones: { [zone.id]: zone },
-      maps: { [MAP.id]: MAP },
+      maps: { [MAP.id]: { ...MAP, ...(floors && { floors }) } },
       classes: { [CLASS.id]: CLASS },
     });
     const movement = {
@@ -350,6 +354,17 @@ describe('presence.spawn where a wall was built (H1)', () => {
   it('never on ground nobody walks to from the spawn point', () => {
     // (0.75, 0.25) is nearer, but an island.
     expect(wakes({ x: 0.75, z: 0.6, heading: 1 }, 40)).toEqual({ x: 0.75, z: 1.25, heading: 1 });
+  });
+
+  it('on the land rather than on a floor over it, unless it stood on one or nothing else is near', () => {
+    // The nearest open ground, (0.75, 1.25), is the way on a wall.
+    const floor = (width: number): MapFloor => ({ x: 0, z: 1, width, depth: 2, y: 5 });
+    expect(wakes({ x: 1.2, z: 1.2, heading: 2 }, 40, [floor(1)])).toEqual({
+      ...{ x: 1.25, z: 2.25 },
+      heading: 2,
+    });
+    expect(wakes({ x: 1.2, z: 1.2, heading: 2 }, 40, [floor(2)])).toMatchObject({ x: 0.75 });
+    expect(wakes({ x: 1.2, z: 1.2, heading: 2 }, 0.7, [floor(1)])).toMatchObject({ x: 0.75 });
   });
 
   it('at the spawn point when nothing is near enough, or without the rule', () => {

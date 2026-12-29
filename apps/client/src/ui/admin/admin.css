@@ -294,6 +294,11 @@
   cursor: pointer;
 }
 
+/* „Otevřít tento pohled“ is a link. */
+a.admin-btn {
+  text-decoration: none;
+}
+
 .admin-btn:hover:not(:disabled) {
   background: rgb(255 255 255 / 12%);
 }

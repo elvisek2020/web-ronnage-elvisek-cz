@@ -25,6 +25,7 @@ import type { MessageParams, Translate } from '../i18n/translator';
 import { keyOfPlace, pageOfPlace, pagesOf, placeOf, type PageTurn } from '../skills/bar-pages';
 import { buttonOf, skillOf, type DeeperOf, type FormOf } from '../skills/catalog';
 import { ruleLines, type RuleWords } from '../skills/rule-text';
+import { resultLines, type OwnNumbers } from '../skills/skill-results';
 import { timerFraction, type Timer } from '../skills/skill-state';
 import { skillTooltipLines } from '../skills/skill-text';
 import { actionArt, hasSkillArt, itemArt, skillArt } from './art-icon';
@@ -184,6 +185,8 @@ export interface ActionBarState {
   /** Running cooldowns at the render moment (skill id → timer) and the global cooldown. */
   cooldowns: Readonly<Record<string, Timer>>;
   gcd: Timer | null;
+  /** The numbers of the own character (`stats`), for what a skill does in its hands; null or absent = not known yet. */
+  own?: OwnNumbers | null;
   /** M4.10: inventory and item catalog for item slots (absent/null = item slots show no stock). */
   items?: ItemBarContext | null;
 }
@@ -343,7 +346,7 @@ export function skillKnown(
   return state.known === null ? levelRequired <= state.level : state.known.includes(skillId);
 }
 
-/** The button of a skill on its place of the bar, also for whoever shows the same button elsewhere (`touch/answer-button.ts`). */
+/** The button of a skill on its place of the bar, also for whoever shows the same button elsewhere (`touch/skill-buttons.ts`). */
 export function skillSlot(
   state: Readonly<ActionBarState>,
   index: number,
@@ -532,6 +535,7 @@ export function slotTooltipText(
   pageKey: string | null = null,
   /** False = the button lies nowhere one could take it from. */
   onBar = true,
+  own: OwnNumbers | null = null,
 ): string {
   const key =
     model.keyHint !== null && pageKey !== null && pageOfPlace(model.index - 1) > 0
@@ -550,7 +554,11 @@ export function slotTooltipText(
       ? undefined
       : buttonOf(catalog, model.skillId, formId === undefined ? undefined : () => formId);
   if (entry) {
-    const [name = '', ...details] = skillTooltipLines(entry, t);
+    const [name = '', ...details] = skillTooltipLines(
+      entry,
+      t,
+      resultLines(entry, own, catalog, t),
+    );
     lines.push(key === null ? name : t('ui.skills.slot_skill_hint', { key, name }), ...details);
   }
   lines.push(...ruleLines(model.rule, t), ...model.tooltip.map(translate));
@@ -856,7 +864,14 @@ export function createActionBar(options: ActionBarOptions): ActionBar {
         }
         setAttr(slot, 'data-skill', model.skillId);
         setAttr(slot, 'aria-label', t(model.labelKey));
-        const title = slotTooltipText(model, catalog, t, state.pageKey ?? null);
+        const title = slotTooltipText(
+          model,
+          catalog,
+          t,
+          state.pageKey ?? null,
+          true,
+          state.own ?? null,
+        );
         if (slot.title !== title) slot.title = title;
         setText(view.key, model.keyHint ?? '');
         view.key.hidden = model.keyHint === null;

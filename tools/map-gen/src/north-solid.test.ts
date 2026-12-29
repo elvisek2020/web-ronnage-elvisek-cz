@@ -341,7 +341,7 @@ describe('massifs and the mesa (ADR 0060)', () => {
       if (bowl > 1 && MASSIF_TRAILS.every((trail) => distanceTo(trail, x, z) > 12))
         inside.push(`${x},${z}`);
     });
-    expect(core).toBeGreaterThan(15_000); // 20 000 before the castle
+    expect(core).toBeGreaterThan(14_900); // 20 000 before the castle, 15 000 before its strip in the east became mountain
     expect(onMesa).toBe(0);
     expect(openMesa).toBeGreaterThan(2200);
     expect(inside.length, inside.slice(0, 12).join(' | ')).toBe(0);

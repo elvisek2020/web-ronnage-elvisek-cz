@@ -31,7 +31,7 @@ nezmění bod obrazu ani řádek záznamu:** žádný prvek nevznikne, žádný 
 | `answers/mark-blows.ts`, `mark-blows-build.ts`      | jak silně plocha udeří: `__MARK_BLOWS__` (při buildu nejsilnější tvor každé plochy a pravidla boje) |
 | `features/answers/feature.ts`, `public.ts`          | zprávy, token `ANSWERS` (`formOf`, `changed`, `moments`), karta správce; stojí před `skills`        |
 | `ui/styles/answers.css`                             | roh, body run, jedno bliknutí                                                                       |
-| `ui/touch/answer-button.ts`, `.css`                 | kulaté tlačítko pod pravým palcem ([client-touch.md](client-touch.md#tlačítka-pod-palci))           |
+| `ui/touch/skill-buttons.ts`, `.css`                 | první tlačítko odpovědi pod palcem ([client-touch.md](client-touch.md#tři-dovednosti-pod-palcem))   |
 | `ui/admin/answer-card.ts`, `.css`, `super-cards.ts` | „Půjčená odpověď“ v kartě „Super režim“ ([client-admin.md](client-admin.md#super-režim-m415))       |
 
 ## Chvíle
@@ -143,7 +143,7 @@ Vlastní vzhled mají Opora, Naplno, Kruh světla, Půjčené světlo a Úder bl
 
 - `answers/moments.test.ts`, `branch-guide.test.ts`, `branch-store.test.ts`, `fights/shield.test.ts`, `skills/skill-state.test.ts` („ready again“), `ui/action-bar.test.ts`, `ui/art-icon.test.ts`,
   `features/skills/hud-source.test.ts`, `render/ground-marks/layer.test.ts` (světlo).
-- `ui/touch/bar-size.test.ts`: kulaté tlačítko na devíti stránkách a čtyřech velikostech rozhraní.
+- `ui/touch/bar-size.test.ts`: kulaté dovednosti na devíti stránkách a čtyřech velikostech rozhraní.
 - `answers/learn.test.ts`, `answers/lesson-net.test.ts`, `ui/answers/lesson-tab.test.ts` (záložka ve skutečném okně rozhovoru nad falešným DOM), `render/npcs.test.ts` (znamení).
 - `answers/lamp.test.ts` (karta u lampy), `render/{second-shadow,lamp-stage}.test.ts`, `person-mob-figure.test.ts` (zrcadlo), `encounter-banner-model.test.ts`, záznam `client-trial` (celá zkouška, svíčka, učení v rozhovoru).
 - Záznam `client-branches`: půjčení a vrácení, kniha, chvíle štítu, body run, chůze k cíli, sesílání, palec, karta správce. Všechny ostatní záznamy se nesmějí změnit.

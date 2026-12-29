@@ -16,6 +16,10 @@ ui.skillbar.effect_interrupt: x
 ui.skillbar.effect_shield: x
 ui.skillbar.effect_cleanse: x
 ui.skillbar.effect_dash: x
+ui.skill_result.damage: x
+ui.skill_result.wound: x
+ui.skill_result.heal: x
+ui.skill_result.shield: x
 ui.skillbar.area: x
 ui.skillbar.target_area: x
 ui.skillbar.target_ground: x

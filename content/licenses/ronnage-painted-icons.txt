@@ -3,18 +3,42 @@ Author: RonnAge (own work of the project, not a download)
 Made: 2026-12-22, the two icons of the folder add-i by 2026-12-24, the six of the folder r2, the scarf of the folder r22 and the seven of the folder r24 on 2026-12-25, the eleven of the folder r3 and the candle of r3-item on 2026-12-26; generated for this
   project with OpenArt (https://openart.ai/) on the project owner's account, then
   cut out and scaled to 128 x 128 px PNG. The two of the folder fb26 (2026-12-26) were not generated: they are pictures of the project's own
-  models game/wear/shields/ninth_voice.glb and game/wear/staffs/ninth_voice_focus.glb, whose surfaces are cuts of paintings made as above
+  models game/wear/shields/ninth_voice.glb and game/wear/staffs/ninth_voice_focus.glb, whose surfaces are cuts of paintings made as above.
+  The eighteen of the folder el29 (2026-12-29: driftwood, sea_pearl, glowing_grain, four sea_watch_*, eleven shoal_*) were not made with OpenArt:
+  they were generated from written descriptions, without a reference picture, with the model GPT Image 2.5 Sunburst of OpenAI offered by
+  ElevenLabs (https://elevenlabs.io/) on the project owner's account with the paid plan Creator, then trimmed, centred and scaled to
+  512 x 512 px PNG
 License: LicenseRef-RonnAge-NC (own work for non-commercial use only, all rights reserved)
 Statement: These images were made for RonnAge and ship only as part of the game. They are not released
   under a public licence; only the project owner can decide otherwise.
-Limit: the OpenArt plan they were made on (Starter) allows its output for non-commercial purposes only
+Limit: the OpenArt plan all but the folders fb26 and el29 were made on (Starter) allows its output for non-commercial purposes only
   (https://openart.ai/terms, section 4.1, read on 2026-12-23 and 2026-12-24). That fits a free game. Before
   the game earns money these images need another plan or new pictures.
+  The folder el29 is not made on that plan. It stays under the same licence id because the pack has only one; the terms of ElevenLabs
+  for pictures have not been read for this file yet, that has to happen before the game earns money.
 Source files: not in the repository; folder/name and sha256 of every PNG are listed below. The list is
   written by `pnpm assets:icons`, the text above by hand.
 
 sha256: f8fe07ddebb884c75a92821411c5ea293cd51aa9ad10009ad65eb2fdf1b53193  add-i/basalt_shard.png
 sha256: dc08686b9f054f6aa180d6989138c826b60c4024bbdd2248f8dc69ac168fe11e  add-i/brine_crystal.png
+sha256: 446f3f7f7863a382a1db39f43ca9945230d8170ef729f832a9b92f167d61c127  el29/driftwood.png
+sha256: 464f574008f374d003854c6a3f07e1911e8c5dad31070eb58f4e9c216a63e775  el29/glowing_grain.png
+sha256: 1cf54547888a4edc00404c9acda2d7d8f65358b45bd577c3240660a2bd59ba30  el29/sea_pearl.png
+sha256: d52d454a4ddfaddf6cf56af84646388c0192e19dacb49a543f3768c1b7716013  el29/sea_watch_focus.png
+sha256: 9253d95e80557614e0b0ce25a02e61c5c86a4971a89cf0e11ba481463b8b69eb  el29/sea_watch_mace.png
+sha256: 99371292fca8e5e3ea6d2412f7f5a930f862dfaea2dbce1748e5232b0093e13f  el29/sea_watch_shield.png
+sha256: 11212a506e4752512ebc91e4fff4fd20b2bd99d3ce86c1bcdea62351df1c122a  el29/sea_watch_staff.png
+sha256: 39d45a14609f9acc402b8097aee53a7f5760adb2383bab2996943833d9f13a30  el29/shoal_armor.png
+sha256: 50cb3f317037bc2d783253c42cb7441ecbdb2985fe479f009704b5c47fac67eb  el29/shoal_boots.png
+sha256: 143499a6261a379916901c8e5432d7a6ed1897f63e88cbb85f75007940b3dfed  el29/shoal_cowl.png
+sha256: 57a18c11041a635c72f9f1e7bed75c201ea8f46d8f750945bb506081f6e0e077  el29/shoal_focus.png
+sha256: 359d592465309f69c5ba6645a0ccf89d4f14eb5ace31a42e903b0fba2801ba5a  el29/shoal_gloves.png
+sha256: 4527ebd5b7b84d6df3fb6d70025d9bc041367d7b8767222f0b147e92de0ea4cb  el29/shoal_helm.png
+sha256: 34d209e6e355d3dd2f996a2039d88be4c05a563bc044eac13e21407d0ee55222  el29/shoal_leggings.png
+sha256: 63641fae0647637b04ef49620e6bc5dec0d533a51283ee17c765992392834202  el29/shoal_mace.png
+sha256: bda56c423bc5b09719b284fd1f65d98c2f26b8b636af34c66fe3d1106d1f6a47  el29/shoal_robe.png
+sha256: 8cfc467985a2d78c975da7fe4b8fa18639c211b124846984f9c3733ed14ec885  el29/shoal_shield.png
+sha256: a083ae8fab358b684477b7e5794a206aa55cefd506bb87c37bc67c03f09ac9eb  el29/shoal_staff.png
 sha256: 945e7a83d9b50f191b0826158288bb0280e34401db04fd2b489332f4c6b99e3a  fb26/ninth_voice_focus.png
 sha256: 150e16e2ed3df7f2489fc94561e4be0d6425c713491a0e85cb4ed6e400611eb4  fb26/ninth_voice_shield.png
 sha256: f870ca723df3108bcf86d7c40c73ac1ef563af27e1acc3ee1ee362b577715ba4  icons/chain_spark.png

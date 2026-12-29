@@ -8,7 +8,7 @@
  * FINAL CONTRACT (designer).
  */
 import type { SkillGround } from './marks';
-import type { CharacterClass } from './schemas';
+import type { CharacterClass, Mob, Zone } from './schemas';
 import type {
   DamageArea,
   DamageJump,
@@ -116,13 +116,52 @@ export interface SkillCatalog {
   skills: Record<string, SkillCatalogEntry>;
   /** Class id -> its skill ids in skill book order (`ClassSchema.skills`). */
   classes: Record<string, string[]>;
+  /** Class id -> what lies under the right thumb of a touch screen (`ClassSchema.thumb`); absent = no class says so. */
+  thumb?: Record<string, string[][]>;
+  /**
+   * Physical and magic defence of an ordinary creature by its level (the first pair = level 1): what the tooltips reckon a
+   * blow against. Absent = the bundle has no creatures.
+   */
+  foes?: [pdef: number, mdef: number][];
 }
 
 /** The parts of a content bundle `skillCatalogOf` reads. */
 export interface SkillCatalogSource {
   skills: Record<string, Skill>;
-  classes: Record<string, Pick<CharacterClass, 'skills'>>;
+  classes: Record<string, Pick<CharacterClass, 'skills' | 'thumb'>>;
   balance: { skills: Pick<SkillRules, 'gcd_s' | 'hotbar_slots'> };
+  mobs?: Record<string, Pick<Mob, 'level' | 'rank' | 'ai' | 'stats'>>;
+  zones?: Record<string, Pick<Zone, 'spawns'>>;
+}
+
+const median = (values: readonly number[]): number => {
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  const upper = sorted[middle] ?? 0;
+  return sorted.length % 2 === 1 ? upper : ((sorted[middle - 1] ?? 0) + upper) / 2;
+};
+
+/**
+ * The ordinary creature of every level: the median of those that live in the zones, a level lower and higher ones as well,
+ * else one with a shell would make a whole level look harder. Where nobody lives the nearest levels count.
+ */
+function foesOf({ mobs = {}, zones = {} }: SkillCatalogSource): [number, number][] {
+  const living = new Set<string>(
+    Object.values(zones).flatMap(({ spawns }) => spawns.map(({ mob }) => mob)),
+  );
+  const ordinary = Object.entries(mobs).flatMap(([id, mob]) =>
+    living.has(id) && mob.rank === 'normal' && !mob.ai.leash_reset ? [mob] : [],
+  );
+  const highest = Math.max(0, ...ordinary.map(({ level }) => level));
+  return Array.from({ length: highest }, (_, index) => {
+    const away = ({ level }: (typeof ordinary)[number]) => Math.abs(level - index - 1);
+    const reach = Math.max(1, Math.min(...ordinary.map(away)));
+    const near = ordinary.filter((mob) => away(mob) <= reach);
+    return [
+      median(near.map(({ stats }) => stats.pdef)),
+      median(near.map(({ stats }) => stats.mdef)),
+    ];
+  });
 }
 
 function catalogEffect(effect: SkillEffect): SkillCatalogEffect {
@@ -244,13 +283,19 @@ export function skillCatalogOf(bundle: SkillCatalogSource): SkillCatalog {
     };
   }
   const classes: Record<string, string[]> = {};
+  const thumb: Record<string, string[][]> = {};
   for (const id of Object.keys(bundle.classes).sort()) {
-    classes[id] = [...(bundle.classes[id]?.skills ?? [])];
+    const own = bundle.classes[id];
+    classes[id] = [...(own?.skills ?? [])];
+    if (own?.thumb) thumb[id] = own.thumb.map((wanted) => [...wanted]);
   }
+  const foes = foesOf(bundle);
   return {
     gcdS: bundle.balance.skills.gcd_s,
     hotbarSlots: bundle.balance.skills.hotbar_slots,
     skills,
     classes,
+    ...(Object.keys(thumb).length > 0 ? { thumb } : {}),
+    ...(foes.length > 0 ? { foes } : {}),
   };
 }

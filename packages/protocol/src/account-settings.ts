@@ -33,6 +33,8 @@ export const CHARACTER_SETTINGS_SECTIONS = {
   tutorial: 2 * 1024,
   /** Pinned quests (`ronnage.quests.v1.*`). */
   tracking: 1024,
+  /** Skills the player put under the right thumb of a touch screen (`ronnage.thumb.v1.*`). */
+  thumb: 1024,
   /** Map pins. */
   pins: 1024,
   /** Explored fog: base64 bit sets, see `mergeFogData` of @ronnage/shared. */

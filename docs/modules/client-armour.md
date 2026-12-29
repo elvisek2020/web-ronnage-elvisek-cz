@@ -22,6 +22,7 @@ nasazené předměty + třída ─► pieces.ts ─► piece-store.ts ─► wor
 | `mirror.ts`                         | pravá půlka z levé                                                                                         |
 | `cover.ts`                          | nohavice a boty pod dlouhou róbou                                                                          |
 | `worn-parts.ts`                     | načte kusy a uplatní pravidla `extras` na sousedy                                                          |
+| `dress-space.ts`                    | jak se ukládá poloha bodu v klidové póze (`DRESS_BIND`)                                                    |
 | `body-rig.ts`                       | kostra těla bez sítí, klidová póza a jedny inverzní matice pro všechny části                               |
 | `head-atlas.ts`                     | obličeje, oči a vlasy obou těl na jedné textuře (canvas 2048 × 1024 px), jejich reliéf na druhé, poloviční |
 | `head-surface.ts`                   | jak hlava odpovídá na světlo: reliéf, pleť, matný lesk vlasů, oči; mimo svět i tkanina látky               |
@@ -120,7 +121,7 @@ Vrcholové barvy se násobí v lineárním světle (`dyedChannel`), na `low` se 
   nositele, pak kterákoli třída, která rodinu má. Takový kus má atlas své třídy.
 - **Kusy říkají samy, co mění na sousedech** (`extras`): `hair` (`none`, `hood`, `cap`), `beard: false`, `cover` (výška v metrech). Střih
   vlasů je hotový soubor bez textury, dostane materiál účesu, ze kterého vznikl. Tabulka směsí proto neexistuje a nepřidávej ji.
-- **Pořadí převodu:** tvar těla → označit `dye` → `omit` → `mirror`. Rozsahy v `extras` platí pro index tak, jak je v souboru.
+- **Pořadí převodu:** tvar těla a stavba ([client-figure.md](client-figure.md)) → označit `dye` → `omit` → `mirror`. Rozsahy v `extras` platí pro index tak, jak je v souboru.
 - **Šablona z registru, hotový kus ani spojená geometrie se s postavou nikdy nemění ani neruší.** Postavě patří jen materiály a textura kostí;
   geometrii vrací přes `release()` a `DressCache` drží nejvýš `UNUSED_DRESSES` (24) geometrií, které nikdo nenosí.
 - **Barva z tvorby postavy** (`outfit_color`) barví jen označenou látku rodiny `plain` (vzorec `outfit-tint.ts` bez zesvětlení tmavé látky),

@@ -13,7 +13,7 @@ platí kopie v prohlížeči.
 | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
 | `controls` (klávesy, běh, útok kliknutím, automatické sbírání), `camera`, `view` (stavový panel, kompas, minimapa, skrytá přilba), `chat` | kvalita grafiky (`graphics`), celá obrazovka   |
 | `audio` (šest hlasitostí i s vypínači), `display` (velikost rozhraní, monitor výkonu)                                                     | boti na mapě správců (`interface.showMapBots`) |
-| na postavu `tutorial` (průvodce), `tracking` (sledované úkoly), `fog` (prozkoumaná mapa)                                                  |                                                |
+| na postavu `tutorial` (průvodce), `tracking` (sledované úkoly), `thumb` (dovednosti pod palcem), `fog` (prozkoumaná mapa)                 |                                                |
 
 ## Soubory
 
@@ -84,6 +84,11 @@ Odložený záznam jiného hráče ze stejného prohlížeče (`parked`) si mís
 
 `controls` má navíc `nextAttacker` (další útočník po zabití, [client-mouse.md](client-mouse.md#další-útočník-featurescombatnext-targetts)), výchozí zapnuto.
 Platí totéž: starší stránka záznam nechá být a záznam bez pole nechá hodnotu zařízení.
+
+### Část `thumb`
+
+Od 29. 12. 2026, na postavu, formát 1, nejvýš 1 kB: `{v: 1, by: {'<první tlačítko odpovědi nebo prázdné>': [id | null, id | null, id | null]}}` ([client-touch.md](client-touch.md#tři-dovednosti-pod-palcem)).
+Starší server ji odmítne (400) a volba zůstane v zařízení, starší klient ji přeskočí.
 
 ## Jak přidat pole nebo část
 

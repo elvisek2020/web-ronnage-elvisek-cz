@@ -8,7 +8,7 @@
  * comes out of the fire from the feet up, kneels while he is broken, and beaten he kneels and goes out the way he came. HN: an empty suit of
  * armour is one of those without any fire (`tin-suit.ts`): it steps down from its stand, and beaten it kneels there until it is gone.
  */
-import { voiceCallOf, type ItemCatalog, type MobPerson } from '@ronnage/content-schema';
+import type { ItemCatalog, MobPerson } from '@ronnage/content-schema';
 import { Color, Group, Vector3 } from 'three';
 import type { AssetRegistry } from '../assets/asset-registry';
 import type { RenderCatalog } from '../assets/catalog';
@@ -23,6 +23,7 @@ import {
   castActOf,
   FLEE_ACT,
   fightsWithSpells,
+  isOfBdeli,
   KNEEL_ACT,
   mirrorLook,
   mobPersonLook,
@@ -51,10 +52,9 @@ export interface PersonMobOptions {
   readonly templateId?: string;
 }
 
-/** Voice of the Bdělí (`mob_call.<voice>`), how slow they are while they only stand, and how long after they did something (ms). */
-const TIRED_VOICE = 'vigil';
-/** What their song lets rise is the fog they go into. */
+/** What the song of the Bdělí lets rise is the fog they go into. */
 const MIST = 'skill.vigil_lullaby' as const;
+/** How slow they are while they only stand, and how long after they did something (ms). */
 const TIRED_PACE = 0.55;
 const RESTS_AFTER_MS = 1_800;
 
@@ -134,7 +134,7 @@ export class PersonMobFigure implements MobBody {
     const plainLook = longer === 1 ? own : { ...own, gear };
     const hand = catalog.visuals.characters.people?.flight.tear;
     const look = isTin ? TinSuit.dress(plainLook, hand) : plainLook;
-    this.tired = voiceCallOf(person.calls?.fight[0]?.text_key ?? '')?.voice === TIRED_VOICE;
+    this.tired = isOfBdeli(person);
     this.acts = look.acts ?? {};
     const { fade } = catalog.visuals.characters.people ?? {};
     this.ember = person.defeat === 'fade' && fade ? emberUniforms() : null;

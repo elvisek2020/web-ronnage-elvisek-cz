@@ -112,6 +112,7 @@
  * D1 adds C->S and S->C `party_*` (party.ts) and `travel_state.meet?`: additive, nothing of it is said while the content keeps the bond asleep.
  * D2 adds C->S `companion` and S->C `companion_state`, `companion_body`, `companion_pebble`, `companion_brought`, `companion_rejected` (companions.ts): additive, nothing of it is
  * said while the content keeps companions asleep.
+ * K1 adds S->C `companion_food` and `watches` of `companion_state`: additive, nothing of it is said without `balance.companions.food`.
  */
 export const PROTOCOL_VERSION = 11;
 

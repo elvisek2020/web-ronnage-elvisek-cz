@@ -25,6 +25,7 @@ counter ronnage_chest_rejected_total reason
 counter ronnage_combat_events_total kind
 counter ronnage_combat_rejected_total reason
 counter ronnage_companion_brought_total
+counter ronnage_companion_food_total kind
 counter ronnage_companion_lost_total
 counter ronnage_companion_orders_total order result
 counter ronnage_companion_pebbles_total

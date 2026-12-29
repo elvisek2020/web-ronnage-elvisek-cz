@@ -52,14 +52,14 @@ describe('HUD for fingers', () => {
       return { size, x: at('right') + size / 2, y: at('bottom') + size / 2 };
     };
     expect(sizeOf(rule(grid, '.round'))).toBe(77);
-    const all = ['attack', 'next', 'take', 'stop'].map(circle);
-    expect(all.map(({ size }) => size)).toEqual([101, 77, 77, 77]);
+    const all = ['attack', 'next', 'take'].map(circle);
+    expect(all.map(({ size }) => size)).toEqual([101, 77, 77]);
     for (const [n, a] of all.entries())
       for (const b of all.slice(n + 1))
         expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual((a.size + b.size) / 2 + 8);
     // 101 → 93 and 77 → 71 on an 11″ iPad and upright.
     expect(gauges).toContain('--thumb: calc(1px - 0.08 * var(--touch-small)');
-    expect(flat(grid)).toContain('calc(var(--grid-bottom) + 195 * var(--thumb) + 8px - ');
+    expect(flat(grid)).toContain('calc( var(--grid-bottom) + 221 * var(--thumb) + min(');
   });
 
   it('nothing to tap stands in the corner of iPadOS, whatever the size of the interface', () => {

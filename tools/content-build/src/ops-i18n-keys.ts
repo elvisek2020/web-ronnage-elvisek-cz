@@ -36,6 +36,7 @@ export const OPS_I18N_KEYS: readonly string[] = [
   'ui.bug_report.category_label',
   'ui.bug_report.category_none',
   ...BUG_REPORT_CATEGORIES.map((category) => `ui.bug_report.category.${category}`),
+  'ui.bug_report.view',
   'ui.bug_report.privacy',
   'ui.bug_report.submit',
   'ui.bug_report.cancel',

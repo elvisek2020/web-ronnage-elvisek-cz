@@ -8,6 +8,7 @@ import { resolve } from 'node:path';
 import { checkContent } from '@ronnage/content-build';
 import {
   createFloorField,
+  GROUND_TYPES,
   MAX_FLOOR_STEP_M,
   MAX_WALKABLE_SLOPE,
   type ContentBundle,
@@ -19,20 +20,24 @@ import {
   CASTLE_FLOORS,
   CASTLE_FURNITURE,
   CASTLE_LAND,
+  CASTLE_MOAT,
   CASTLE_ROOMS,
   CASTLE_ROAD,
+  CASTLE_TERRACE,
   CASTLE_WARD,
   castlePlaceAt,
   inCastleRect,
 } from '@ronnage/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { nearestOnPolyline } from './canvas';
+import { castleProps } from './castle';
 import { beforeCastle } from './castle-testing';
 import {
   COLS,
   floodFrom,
   generateGreenhollow,
   quadSlope,
+  ROCK_LARGE_RADIUS_M,
   type GeneratedMap,
   type Point,
 } from './index';
@@ -54,6 +59,8 @@ beforeAll(async () => {
   zone = content.zones['zone.greenhollow']!;
 });
 
+const bouldersOf = (props: ReturnType<typeof castleProps>) =>
+  props.filter(({ model }) => model === 'rock_large');
 const metres = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 /** Height of whoever stands at a point (m over the sea). */
 const heightOf = (x: number, z: number) => floors.at(x, z) ?? generated.heights.grid.at(x, z);
@@ -63,7 +70,7 @@ const spot = (x: number, z: number): Point => ({ x: CASTLE.x + x, z: CASTLE.z + 
 const PARTS = {
   'outer gate': { x: 898, z: 589 },
   ward: { x: 945, z: 595 },
-  garden: { x: 930, z: 567 },
+  garden: { x: 948, z: 593.3 },
   bridge: { x: 954, z: 572 },
   court: spot(0, 16),
   'bunk room': spot(-27, 1.5),
@@ -71,6 +78,7 @@ const PARTS = {
   kitchen: spot(22, -17),
   chamber: spot(-13.5, -18),
   library: spot(-22, -18),
+  terrace: spot(12, -30.5),
   'north-western bastion': spot(-34, -28),
   'north-eastern bastion': spot(34, -28),
   'south-western bastion': spot(-34, 28),
@@ -179,7 +187,11 @@ describe('floors and cells of the castle', () => {
       for (const door of [-3.7, 10])
         expect(Math.abs((x0 + x1) / 2 - CASTLE.x - door)).toBeGreaterThan(2);
     });
-    for (const piece of CASTLE_FURNITURE.filter((one) => !suits.includes(one))) {
+    // The bench of the terrace stands under the sky (its own test below).
+    const inside = CASTLE_FURNITURE.filter(
+      (one) => !suits.includes(one) && one.id !== 'terrace_bench',
+    );
+    for (const piece of inside) {
       let cells = 0;
       canvas.forRect(piece, (index, x, z) => {
         if (floors.at(x, z) !== null) cells += canvas.blocked[index] as number;
@@ -231,6 +243,52 @@ describe('floors and cells of the castle', () => {
     expect(highest).toBeLessThanOrEqual(MAX_FLOOR_STEP_M);
   });
 
+  it('have a terrace over the waterfall: as high as the wall, open to it over its whole width, and one passes on both sides of the bench', () => {
+    const bench = CASTLE_FURNITURE.find(({ id }) => id === 'terrace_bench')!;
+    const [whole, front] = CASTLE_TERRACE.floors;
+    for (const floor of CASTLE_TERRACE.floors) expect(floor.y).toBe(CASTLE.court + CASTLE.walk);
+    expect(whole.width * whole.depth + front.width * front.depth).toBeGreaterThan(48);
+    const { canvas } = generated;
+    for (let x = whole.x + 0.25; x < whole.x + whole.width; x += 0.5)
+      for (const z of [499.25, 499.75])
+        expect(canvas.blocked[canvas.indexAt(x, z)], `${x}`).toBe(0);
+    expect(bench.x0 - whole.x).toBeGreaterThanOrEqual(2);
+    expect(whole.x + whole.width - bench.x1).toBeGreaterThanOrEqual(2);
+    expect(bench.z0 - front.z).toBeGreaterThanOrEqual(1);
+    expect(499.5 - bench.z1).toBeGreaterThanOrEqual(1.5);
+  });
+
+  it('stand over a moat: level water, closed, deep enough before the wall, and no bank lies under it', () => {
+    const { canvas, heights } = generated;
+    const level = CASTLE.court + CASTLE.water;
+    const water = GROUND_TYPES.indexOf('water');
+    let cells = 0;
+    let deepest = Infinity;
+    const wrong: string[] = [];
+    for (const arm of CASTLE_MOAT)
+      canvas.forRect(arm, (index, x, z) => {
+        if (canvas.ground[index] !== water) return;
+        cells++;
+        const bed = heights.grid.at(x, z);
+        deepest = Math.min(deepest, bed);
+        if (!canvas.blocked[index] || bed >= level) wrong.push(`${x}, ${z}`);
+        for (const step of [1, -1, COLS, -COLS]) {
+          const [nx, nz] = [
+            x + (step % COLS) / 2,
+            z + (Math.abs(step) > 1 ? Math.sign(step) / 2 : 0),
+          ];
+          if (canvas.ground[index + step] === water || floors.at(nx, nz) !== null) continue;
+          if (heights.grid.at(nx, nz) < level) wrong.push(`bank ${nx}, ${nz}`);
+        }
+      });
+    expect(wrong).toEqual([]);
+    expect(cells / 4).toBeGreaterThan(900); // m²
+    expect(level - deepest).toBeGreaterThan(1.5);
+    // The bridge leads over it from bank to bank.
+    for (const x of [951, 957]) expect(canvas.ground[canvas.indexAt(x, 568)]).toBe(water);
+    expect(floors.at(954, 568)! - level).toBeGreaterThan(4);
+  });
+
   it('leave the ward and the garden their room', () => {
     const area = { garden: 0, ward: 0, court: 0 };
     forPlan((x, z) => {
@@ -238,8 +296,8 @@ describe('floors and cells of the castle', () => {
       if (place === 'garden' || place === 'ward' || place === 'court') area[place] += 0.25;
     });
     expect(area.court).toBeGreaterThan(1950); // design: 2 046, 2 445 and 308 m²
-    expect(area.ward).toBeGreaterThan(2200);
-    expect(area.garden).toBeGreaterThan(280);
+    expect(area.ward).toBeGreaterThan(1900); // the garden took its share of it on 29 Dec 2026
+    expect(area.garden).toBeGreaterThan(240);
   });
 });
 
@@ -284,6 +342,39 @@ describe('the area of the castle', () => {
       if (castlePlaceAt(x, z) !== null && !inArea(x, z)) expect(x, `${x}, ${z}`).toBeLessThan(910);
     });
     expect(outside).toEqual([]);
+  });
+
+  it('has no path into nowhere any more: the mountain comes down to the eastern wall (owner, 29 Dec 2026)', () => {
+    const { canvas } = generated;
+    canvas.forRect({ x0: 993, z0: 540, x1: 1012, z1: 575 }, (index, x, z) =>
+      expect(canvas.blocked[index], `${x}, ${z}`).toBe(1),
+    );
+  });
+
+  it('its boulders lie on the ground and are closed as every other rock, and the pines stand on the shelf over them', () => {
+    const { canvas, heights } = generated;
+    const props = castleProps().filter(({ x }) => x > 992);
+    const boulders = bouldersOf(props);
+    expect(boulders.length).toBeGreaterThan(1);
+    for (const { x, z, scale } of boulders) {
+      const r = ROCK_LARGE_RADIUS_M * scale!;
+      const under = heights.grid.at(x, z);
+      canvas.forRect({ x0: x - r, z0: z - r, x1: x + r, z1: z + r }, (index, cx, cz) => {
+        const away = Math.hypot(cx - x, cz - z);
+        if (away <= r) expect(canvas.blocked[index], `${cx}, ${cz}`).toBe(1);
+        // A prop stands as high as the land under its middle: where that falls away before it, it hangs in the air.
+        if (away <= r) expect(under - heights.grid.at(cx, cz), `${cx}, ${cz}`).toBeLessThan(0.3);
+      });
+    }
+    for (const { x, z } of props.filter(({ model }) => model === 'tree_pine'))
+      for (const [dx, dz] of [
+        [0.6, 0],
+        [-0.6, 0],
+        [0, 0.6],
+        [0, -0.6],
+      ] as const)
+        // prettier-ignore
+        expect(heights.grid.at(x, z) - heights.grid.at(x + dx, z + dz), `${x}, ${z}`).toBeLessThan(0.45);
   });
 
   it('is entered where the road turns off at Pobořená brána, and from there one walks straight to the gate', () => {
@@ -450,6 +541,7 @@ describe('the land around the castle', () => {
     const { grid, bare: land } = heights;
     const elsewhere: string[] = [];
     const without: string[] = [];
+    const boulders = bouldersOf(castleProps());
     let closed = 0;
     canvas.forAll((index, x, z) => {
       const sameCell = canvas.blocked[index] === bare.blocked[index];
@@ -462,13 +554,15 @@ describe('the land around the castle', () => {
       const steep =
         quadSlope(grid, Math.floor(x / 4), Math.floor(z / 4)) > MAX_WALKABLE_SLOPE ||
         slopeAt(grid, x, z) > WALK_SLOPE;
-      if (steep || castlePlaceAt(x, z) === 'solid') return;
+      if (steep || ['solid', 'moat'].includes(castlePlaceAt(x, z)!)) return;
+      if (boulders.some((one) => metres(one, { x, z }) <= ROCK_LARGE_RADIUS_M * one.scale!)) return;
       // Level ground on the rock outside the walls: nobody gets there any more.
       without.push(`${x}, ${z}`);
     });
     expect(elsewhere).toEqual([]);
     expect(without.length / 4, without.slice(0, 8).join(' | ')).toBeLessThan(40); // m²
-    expect(closed / 4).toBeLessThan(900); // m²
+    // 849 m² in H1; since 29 Dec 2026 the moat holds water, the strip in the east is mountain and the terrace has a spur of rock.
+    expect(closed / 4).toBeLessThan(1700);
     grid.forAll((i, j, x, z) => {
       if (grid.get(i, j) !== land.get(i, j))
         expect(inCastleRect(CASTLE_LAND, x, z), `${x}, ${z}`).toBe(true);

@@ -10,6 +10,7 @@ import {
   ADMIN_TOOLS_LIMITS,
   BUG_REPORT_CATEGORIES,
   BUG_REPORT_LIMITS,
+  BugReportViewSchema,
   CLIENT_ERROR_KINDS,
   GM_BUG_REPORT_FILTERS,
   GM_BUG_REPORT_STATUSES,
@@ -26,6 +27,8 @@ import {
 } from '@ronnage/protocol';
 import type { WorldGuide } from '@ronnage/content-schema';
 import { areaAt } from '@ronnage/shared';
+import type { Translate } from '../i18n/translator';
+import { dayPhaseOf } from '../render/atmosphere/world-time';
 import { zoneGuideOf } from '../world-guide';
 
 /** Rows of one inbox page the panel asks for (≤ `ADMIN_TOOLS_LIMITS.bugReportPageMax`). */
@@ -143,7 +146,7 @@ function toDetail(value: unknown): GmBugReportDetail | null {
   const common = toCommon(value);
   if (!common) return null;
   const { description, serverVersion, statusChangedAt, position, viewport, userAgent } = value;
-  const { performance } = value;
+  const { performance, characterLevel, characterClass } = value;
   if (!isText(description, units(BUG_REPORT_LIMITS.descriptionMaxLength))) return null;
   if (!isText(serverVersion, 64)) return null;
   if (statusChangedAt !== null && !isTime(statusChangedAt)) return null;
@@ -163,6 +166,8 @@ function toDetail(value: unknown): GmBugReportDetail | null {
     const entry = toClientError(raw);
     if (entry) errors.push(entry);
   }
+  // Additive and only for reading: broken ones never hide the report.
+  const seen = BugReportViewSchema.safeParse(value.view);
   return {
     ...common,
     description,
@@ -172,6 +177,9 @@ function toDetail(value: unknown): GmBugReportDetail | null {
     viewport: view,
     userAgent,
     errors,
+    ...(isCount(characterLevel) ? { characterLevel } : {}),
+    ...(isText(characterClass, 64) && characterClass !== '' ? { characterClass } : {}),
+    ...(seen.success ? { view: seen.data } : {}),
     // M4.16: text of „Monitor výkonu“; a broken one never hides the report.
     ...(isText(performance, BUG_REPORT_LIMITS.performanceMaxLength * 2) && performance !== ''
       ? { performance }
@@ -439,4 +447,46 @@ export function nextNewAfterMark(inbox: BugInbox, markedId: string): string | nu
   if (below) return below.id;
   const above = [...inbox.reports.slice(0, index)].reverse().find(isNew);
   return above?.id ?? null;
+}
+
+/** `0.75` of a day as the hour a player would say (`18:00`). */
+export function hourOfDay(timeOfDay: number): string {
+  const minutes = Math.round(timeOfDay * 24 * 60) % (24 * 60);
+  const two = (value: number) => String(value).padStart(2, '0');
+  return `${two(Math.floor(minutes / 60))}:${two(minutes % 60)}`;
+}
+
+/** What the player saw as rows of the technical details: label and text. Ids without a text stay ids. */
+export function bugViewRows(
+  view: NonNullable<GmBugReportDetail['view']>,
+  t: Translate,
+): [label: string, value: string][] {
+  const named = (key: string, id: string) => (t(key) === key ? id : t(key));
+  const { camera, heading, floorM, tide, touch, windows, target } = view;
+  const world = t('ui.admin.bugs.value_world', {
+    time: t(`ui.world.time_${dayPhaseOf(view.time)}`),
+    hour: hourOfDay(view.time),
+    weather: named(`ui.world.weather_${view.weather}`, view.weather),
+  });
+  const { share, rising } = tide ?? {};
+  const rows: [string, string][] = [
+    ['field_camera', t('ui.admin.bugs.value_camera', camera)],
+    ['field_stand', t('ui.admin.bugs.value_stand', { heading, floor: floorM })],
+    [
+      'field_world',
+      share === undefined
+        ? world
+        : t('ui.admin.bugs.value_sea', { world, share, rising: rising ? 'yes' : 'no' }),
+    ],
+    [
+      'field_screen',
+      t('ui.admin.bugs.value_screen', {
+        quality: named(`ui.settings.quality_${view.quality}`, view.quality),
+        touch: touch ? 'yes' : 'no',
+      }),
+    ],
+    ['field_windows', windows.join(', ') || t('ui.admin.bugs.windows_none')],
+  ];
+  if (target !== undefined) rows.push(['field_target', named(`${target}.name`, target)]);
+  return rows.map(([label, value]) => [t(`ui.admin.bugs.${label}`), value]);
 }

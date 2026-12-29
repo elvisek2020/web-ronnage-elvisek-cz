@@ -172,5 +172,5 @@ Testy `quests/placement.test.ts`, v klientovi `render/npcs.test.ts` a `npc/map-w
 
 ## Lidé bez portrétu a bez hlasu (P1)
 
-Čeněk, Háta, Kašpar, Kunhuta a Lampert nemají nahraný pozdrav, v rozhovoru je ticho (portréty mají od 20261228.2100). Smí to jen ti, kdo jsou jmenovitě v `PEOPLE_WITHOUT_VOICE` (`tools/content-build/src/people-without-art.ts`). Seznam čtou testy
-`m65.test.ts` (hlasy) a `m6.test.ts` v `asset-pipeline` (portréty) a chtějí **přesně** ty tři: kdo dostane obojí, ze seznamu odejde, a nový člověk bez obrazu testem neprojde.
+Nahraný pozdrav má od 29. 12. 2026 každý člověk kromě Toníka (`COMPANIONS_WITHOUT_VOICE`). Kdo přijde bez něj, musí být jmenovitě v `PEOPLE_WITHOUT_VOICE` (`tools/content-build/src/people-without-art.ts`, dnes prázdný). Seznam čte test
+`m65.test.ts` (hlasy) a `m6.test.ts` v `asset-pipeline` hlídá portréty: kdo hlas dostane, ze seznamu odejde, a nový člověk bez obrazu testem neprojde.

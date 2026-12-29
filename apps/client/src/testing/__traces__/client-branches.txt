@@ -231,27 +231,27 @@
 
 === the button under the thumb
 > look at the thumb
-  reads: -
+  reads: skill.heavy_blow.name skill.heavy_blow.name skill.iron_skin.name
   = windows: -; target: -
 > server branch_state {"answer":null,"rank":0,"lent":{"answer":"stay","rank":2,"by":"staff"}}
-  hud under the right thumb: ui.basics.attack, ui.touch.next_target, skill.hold.name
+  hud under the right thumb: ui.basics.attack, ui.touch.next_target, skill.hold.name, skill.heavy_blow.name, skill.battle_cry.name
   = windows: -; target: -
 > look at the thumb
-  reads: skill.hold.name
+  reads: skill.hold.name skill.heavy_blow.name skill.battle_cry.name
   = windows: -; target: -
-> press touch-answer
+> press touch-skill-3
   audio.ui("click")
-  send skill_use {"skillId":"skill.heavy_blow"}
+  send skill_use {"skillId":"skill.iron_skin"}
   = windows: -; target: -
 > 300 ms pass
   = windows: -; target: -
 > server branch_state {"answer":null,"rank":0,"lent":{"answer":"go","rank":1,"by":"staff"}}
-  hud under the right thumb: ui.basics.attack, ui.touch.next_target, skill.bolt.name
+  hud under the right thumb: ui.basics.attack, ui.touch.next_target, skill.heavy_blow.name, skill.heavy_blow.name, skill.bolt.name
   = windows: -; target: -
 > look at the thumb
-  reads: skill.bolt.name
+  reads: skill.heavy_blow.name skill.heavy_blow.name skill.bolt.name
   = windows: -; target: -
-> press touch-answer
+> press touch-skill-3
   audio.ui("click")
   notice error.skill_no_target
   hud toast: error.skill_no_target
@@ -262,7 +262,6 @@
   = windows: panel ui.admin.title; target: -
 > 1000 ms pass
   send gm_command {"cmd":"bug_reports_list","status":"new","limit":25}
-  http PUT /api/settings tracking
   = windows: panel ui.admin.title; target: -
 > press admin-answer-stay-2
   audio.ui("click")
@@ -270,7 +269,7 @@
 > server gm_result {"cmd":"answer","ok":true,"i18nKey":"ui.gm.result.answer_lent","params":{"answer":"stay","rank":2}}
   = windows: panel ui.admin.title; target: -
 > server branch_state {"answer":null,"rank":0,"lent":{"answer":"stay","rank":2,"by":"staff"}}
-  hud under the right thumb: ui.basics.attack, ui.touch.next_target, skill.hold.name
+  hud under the right thumb: ui.basics.attack, ui.touch.next_target, skill.hold.name, skill.heavy_blow.name, skill.battle_cry.name
   = windows: panel ui.admin.title; target: -
 > look at the card
   reads: ui.branch.staff.title ui.branch.staff.intro ui.branch.staff.lent(branch.stay.name,2) ui.branch.staff.back branch.stay.name ui.branch.stay skill.hold.name · skill.battle_cry.name I II branch.go.name ui.branch.go skill.bolt.name · skill.second_wind.name I II
@@ -279,6 +278,7 @@
 > 1500 ms pass
   send gm_command {"cmd":"guests"}
   send gm_command {"cmd":"answer","answer":"stay","rank":2}
+  http PUT /api/settings tracking, thumb
   hud toast: -
   hud area: -
   = windows: panel ui.admin.title; target: -
@@ -287,13 +287,13 @@
   send gm_command {"cmd":"answer","answer":null,"rank":1}
   = windows: panel ui.admin.title; target: -
 > server branch_state {"answer":null,"rank":0}
-  hud under the right thumb: ui.basics.attack, ui.touch.next_target
+  hud under the right thumb: ui.basics.attack, ui.touch.next_target, skill.heavy_blow.name, skill.heavy_blow.name, skill.iron_skin.name
   = windows: panel ui.admin.title; target: -
 > look at the card
   reads: ui.branch.staff.title ui.branch.staff.intro ui.branch.staff.none ui.branch.staff.back branch.stay.name ui.branch.stay skill.hold.name · skill.battle_cry.name I II branch.go.name ui.branch.go skill.bolt.name · skill.second_wind.name I II
   = windows: panel ui.admin.title; target: -
 > look at the thumb
-  reads: -
+  reads: skill.heavy_blow.name skill.heavy_blow.name skill.iron_skin.name
   = windows: panel ui.admin.title; target: -
 > listeners and timers of the page
   window: blur blur* contextmenu error focusin focusin* keydown keydown keydown keydown keydown keydown* keydown* keydown* keydown* keydown* keydown* keydown* keydown* keyup keyup* mousedown online pagehide pageshow pointercancel* pointerdown pointerdown* pointerdown* pointerdown* pointerdown* pointermove* pointerup* pointerup* resize storage unhandledrejection wheel wheel* wheel*

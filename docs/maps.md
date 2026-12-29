@@ -580,11 +580,16 @@ klesá k nízkým ramenům u Kotelní průrvy, ven padá v žebrech a kolem paty
 ## Hrad Strážov (H1)
 
 `tools/map-gen/src/castle-rock.ts` (výšky) a `castle.ts` (buňky), **poslední krok generátoru**, až po sopce. Půdorys je v `packages/shared/src/castle.ts` a čte ho i klient ([client-castle.md](modules/client-castle.md)): kde jsou podlahy, zdi,
-příkop, předhradí a cesta. Milník: [H1.md](milestones/H1.md).
+příkop, předhradí, zahrada, vyhlídka a cesta. Milník: [H1.md](milestones/H1.md).
 
-- Zasněžený štít nad Pobořenou bránou (až 145 m) je srovnaný na skálu 32 m nad mořem, před ní příkop se zahradou o 5 m níž. Východní hory za hradem zůstaly.
+- Zasněžený štít nad Pobořenou bránou (až 145 m) je srovnaný na skálu 32 m nad mořem. Východní hory za hradem zůstaly.
+- **Příkop** (`CASTLE_MOAT`, místo `moat`): dno 24 m, hladina 25,7 m (`CASTLE.water`), před jižní hradbou a kolem jihozápadní bašty. Půdorys říká jen, kam až smí sahat; co z toho je voda, rozhodne výška: buňka pod hladinou je `water` a zavřená,
+  strmý břeh je skála, mírný (západ a dolní konec předhradí) louka až k vodě. Hladina musí zůstat pod nejnižším břehem (25,8 m u (900, 576)).
+- **Zahrada** (`CASTLE_GARDEN`) leží od 29. 12. 2026 v předhradí, dřív na dně příkopu. Kdo se odhlásil v té staré, probudí se na nejbližší volné zemi, skoro vždy v předhradí, nikdy na ochozu nad ní (`saved-place.ts`).
+- **Vyhlídka** (`CASTLE_TERRACE`) stojí na výběžku skály (`SPUR` v `castle-rock.ts`), který pod ní zavírá louku od z 488.
+- **Pruh louky mezi hradem a horou** (x 992–1011, z 545–576) nikam nevedl: hora teď sestupuje až k východní hradbě (`FOOT`) a končí skálou napříč předhradím. Sklep (H2) ho nepotřebuje, má být v novém pásu na východě.
 - **Všechno kromě hradu je do poslední buňky stejné.** `HeightResult.bare` a `GeneratedMap.bare` drží zemi před hradem; `castle.test.ts` hrad i jeho stromy odebere a dostane otisky vydání 20261228.1200. Starší testy se ptají `beforeCastle`.
-- Mění se jen `CASTLE_LAND` (x 894–1002, z 488–604) a povrch pod cestou od brány. Kdo zavře nebo otevře buňku, dělá to řádkem v půdorysu, nikdy ručně.
+- Mění se jen `CASTLE_LAND` (x 894–1012, z 488–604) a povrch pod cestou od brány. Kdo zavře nebo otevře buňku, dělá to řádkem v půdorysu, nikdy ručně.
 - **Pravidla** (`castle.test.ts` nad skutečným obsahem): jediná brána, cesta po hradbách 200 až 240 m; nikdo, ani klidný, nežije do 18,5 m od zvýšené podlahy; nic se nedá použít ani oslovit z podlahy o víc než 2,5 m výš nebo níž; do 5 m od cimbuří není volná zem.
 - **Lidé a věci úkolů** (Kunhuta v kuchyni, Lampertovo kolo, osm lžic, čtyři ohně, kniha, prapor) jsou jen v obsahu (`content/zones`, `content/quests/castle.yaml`), generátor o nich neví. Leží na místech zkoušených v [H1.md](milestones/H1.md) §4 a kousek od
   nich; kdo je posune, spustí `castle.test.ts` v map-gen (dosah a výšky) i v content-build (slova patří místu). Poslední schod na věž je průchod široký jen metr: projde hráč, ne chodec s trasou (1,2 m).

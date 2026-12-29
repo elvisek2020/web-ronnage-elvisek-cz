@@ -270,9 +270,11 @@ Do verze 20261224.1400 „Hlášení chyb“. Hráči tudy posílají chyby i n�
   → `bug_report_mark {id, status}`; hned pod nimi **popis hráče** (zachované zalomení; kolo 1: je nad ohybem i na 1280 × 720), pak
   pole ve dvou sloupcích (odesláno, kategorie, postava, účet (8 znaků, „kopírovat“), místo přes celý řádek,
   verze klienta, stav změněn), sbalené „Technické údaje“ (verze serveru, okno prohlížeče,
-  User-Agent, id zóny) a „Zachycené chyby (n)“. Místo je čitelné (`bugPlace` + světový průvodce
+  User-Agent, id zóny; od 29. 12. 2026 i co bylo vidět: kamera, postoj a výška podlahy, denní doba, počasí a moře, kvalita, otevřená okna, vybraný tvor, `bugViewRows`) a „Zachycené chyby (n)“. Místo je čitelné (`bugPlace` + světový průvodce
   `__WORLD_GUIDE__`): „Medová louka (Zelená úžlabina), x 102, z 88“; název zóny je text
   `<zóna>.name`, surové id jen jako záložní hodnota a v technických údajích.
+  U postavy je úroveň a povolání v době hlášení. **„Otevřít tento pohled“** (jen když hlášení pohled má) otevře v nové kartě režim fotografie na tomtéž místě,
+  se stejnou kamerou, světlem a počasím ([client-photo-mode.md](client-photo-mode.md)).
   Odpověď `gm_bug_report` nahradí detail, opraví řádek v seznamu (řádek, který už filtru
   neodpovídá, zůstane ztlumený do příštího obnovení) a počty i odznak.
 - Všechny texty z hlášení (popis, User-Agent, zprávy chyb) jdou jen přes `textContent`. E-maily

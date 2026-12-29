@@ -29,7 +29,7 @@ import {
   createMemoryBugReportRepository,
   type MemoryBugReportRepository,
 } from '../src/persistence/memory-bug-reports';
-import { ambiguousIds, reportInput } from './bug-report-cases';
+import { REPORT_VIEW, ambiguousIds, reportInput } from './bug-report-cases';
 import { TEST_EPOCH_MS } from './support-http';
 
 const ACCOUNT = '11111111-2222-4333-8444-555555555555';
@@ -242,6 +242,37 @@ describe('formatting helpers', () => {
     expect(text).toContain('client errors (1):');
     expect(text).toMatch(/\[error\] boom @ main\.js:1:1/);
     expect(text).not.toContain('\u001b');
+  });
+
+  it('formatReport says what the player saw and how to open it, and nothing of it without a view', () => {
+    const record: BugReportRecord = {
+      ...reportInput(ACCOUNT, {
+        posX: 919.4,
+        posZ: 540.1,
+        characterLevel: 23,
+        characterClass: 'class.rune_mage',
+        view: REPORT_VIEW,
+      }),
+      id: 'ab12cd34-0000-4000-8000-000000000000',
+      status: 'new',
+      createdAt: new Date(0),
+      statusChangedAt: null,
+      version: 1,
+    };
+    const text = formatReport(record);
+    expect(text).toContain('level, class    23, class.rune_mage');
+    expect(text).toContain(
+      [
+        'view:',
+        '  camera  look 135.5°, tilt 42°, distance 21.5 m',
+        '  figure  heading 90°, floor 12.4 m',
+        '  world   time 0.93, rain, sea 0.4 rising',
+        '  client  quality medium, mouse, windows skills, target mob.ash_stoker',
+        '  open    /?debug=photo&x=919.40&z=540.10&h=0&look=135.5&',
+      ].join('\n'),
+    );
+    expect(text).toContain('&class=rune_mage\n');
+    expect(formatReport({ ...record, view: null })).not.toContain('view:');
   });
 
   it('formatReport survives an out-of-range client error timestamp', () => {

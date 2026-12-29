@@ -535,9 +535,10 @@ rules:
   # M4.5: the `run` loop plays at time scale 1 at this ground speed (the clip's own stride speed,
   # matched to walking at 5 m/s) and faster above it, so a running character (9 m/s since
   # run_factor 1.8, ADR 0016) is visibly quicker than a walking one. Keep it at the stride speed:
-  # a higher value would make the 5 m/s walk skate; the run time scale (9 / 5 = 1.8) is capped by
-  # RUN_CLIP_SCALE_MAX in apps/client/src/render/figures/anim-state.ts.
-  run_clip_speed_mps: 5
+  # a higher value would make the 5 m/s walk skate; the run time scale (9 / 5.3 = 1.7) is capped by
+  # RUN_CLIP_SCALE_MAX in apps/client/src/render/figures/anim-state.ts. 5.3 instead of 5 since the legs are
+  # longer (figure.yaml): the same steps as before go 5.5 % farther.
+  run_clip_speed_mps: 5.3
   idle_speed_mps: 0.2
   crossfade_s: 0.18
   attack_max_speedup: 2.5
@@ -557,7 +558,7 @@ rules:
     poses:
       cross_legged:
         hip_m: 0.17
-        drop_m: 0.78
+        drop_m: 0.82
         lean_deg: -4
         back_deg: -2
         legs:
@@ -583,7 +584,7 @@ rules:
             held: [-0.5, -0.08, 0.85]
       kneeling:
         hip_m: 0.3
-        drop_m: 0.66
+        drop_m: 0.7
         legs:
           thigh_l: [0.24, -0.5, 0.83]
           calf_l: [-0.12, -0.02, -0.99]
@@ -607,7 +608,7 @@ rules:
       # Legs out ahead, the back a little behind (M4.8): for whoever sits on something that moves.
       stretched:
         hip_m: 0.22
-        drop_m: 0.7
+        drop_m: 0.74
         lean_deg: -8
         legs:
           thigh_l: [0.03, -0.02, 1]

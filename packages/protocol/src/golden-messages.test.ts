@@ -28,6 +28,7 @@ const SERVER_MESSAGES: Record<ServerMessageType, true> = {
   combat_rejected: true,
   companion_body: true,
   companion_brought: true,
+  companion_food: true,
   companion_pebble: true,
   companion_rejected: true,
   companion_state: true,

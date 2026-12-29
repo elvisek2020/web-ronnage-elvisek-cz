@@ -1,7 +1,7 @@
 /**
  * `companions` (D2, ADR 0100, docs/modules/companions.md): somebody of the story who goes with whoever is alone, one per player, in memory only. He strikes nobody
- * and nobody strikes him: his entity is `Private` to his friend and has no `Mob`, no health and no side. He throws one pebble, brings what lies around and refuses some
- * ground. Without `balance.companions` or with `enabled: false` there is nobody.
+ * and nobody strikes him: his entity is `Private` to his friend and has no `Mob`, no health and no side. He throws one pebble, gives his friend something to eat (K1,
+ * ADR 0104), brings what lies around and refuses some ground. Without `balance.companions` or with `enabled: false` there is nobody.
  */
 import { BalanceSchema } from '@ronnage/content-schema';
 import { z } from 'zod';
@@ -28,6 +28,7 @@ export {
   PEBBLE_SKILL_ID,
   type CompanionAwayPayload,
   type CompanionChange,
+  type CompanionFood,
   type CompanionLeavePayload,
   type CompanionMoodName,
   type CompanionOrderName,
@@ -40,6 +41,7 @@ export const companionsModule: GameModule = {
   id: COMPANIONS_MODULE_ID,
   dependsOn: [
     'spatial',
+    'hazards', // no food in the fire
     'presence',
     'party', // with a second player he sits at home
     'movement',

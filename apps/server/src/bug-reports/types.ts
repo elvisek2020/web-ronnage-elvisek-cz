@@ -3,7 +3,7 @@
  * bug report writer implements the repository (Drizzle + memory), the service, the route and the
  * operator CLI against these types.
  */
-import type { BugReportCategory, ClientErrorEntry } from '@ronnage/protocol';
+import type { BugReportCategory, BugReportView, ClientErrorEntry } from '@ronnage/protocol';
 import type { BugReportStatus } from '../persistence/schema';
 
 export type { BugReportStatus } from '../persistence/schema';
@@ -14,6 +14,9 @@ export interface NewBugReportInput {
   readonly accountId: string;
   /** Null unless the character belongs to the account (`CharacterRepository.findOwned`). */
   readonly characterId: string | null;
+  /** Of that character as last saved, null without one. */
+  readonly characterLevel: number | null;
+  readonly characterClass: string | null;
   readonly category: BugReportCategory | null;
   readonly description: string;
   readonly clientVersion: string;
@@ -27,6 +30,8 @@ export interface NewBugReportInput {
   readonly viewportHeight: number | null;
   /** M4.16: text of the performance monitor (redacted), null = it was off. */
   readonly performance: string | null;
+  /** What the player saw, in numbers; null = not said. */
+  readonly view: BugReportView | null;
   /** Newest last, at most `BUG_REPORT_LIMITS.maxClientErrors`. */
   readonly clientErrors: readonly ClientErrorEntry[];
 }

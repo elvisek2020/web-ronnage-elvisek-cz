@@ -41,6 +41,7 @@ import {
   parseStoredSettings,
   type SettingsStore,
 } from '../settings/settings-store';
+import { parseThumb, thumbKey } from '../skills/thumb-store';
 import { FOG_STORAGE_PREFIX } from '../ui/nav/nav-storage';
 import {
   TUTORIAL_PREFIX,
@@ -119,6 +120,7 @@ const CHARACTER_RECORD = new RegExp(`^(.+)\\.(${UUID})(?:\\.(.+))?$`, 'i');
 const RECORD_SECTIONS: Readonly<Record<string, CharacterSection>> = {
   [TUTORIAL_PREFIX]: 'tutorial',
   [trackingKey('').slice(0, -1)]: 'tracking',
+  [thumbKey('').slice(0, -1)]: 'thumb',
   [FOG_STORAGE_PREFIX]: 'fog',
 };
 
@@ -175,6 +177,8 @@ export function isDefaultData(section: SyncedSectionName, data: SectionData | nu
       return Object.keys(data).length === 0;
     case 'tracking':
       return !Array.isArray(data.tracked) || data.tracked.length === 0;
+    case 'thumb':
+      return !isRecord(data.by) || Object.keys(data.by).length === 0;
     case 'fog':
       return !isRecord(data.zones) || Object.keys(data.zones).length === 0;
     default:
@@ -333,6 +337,12 @@ const trackingCodec = ({ storage }: SectionStores, id: string): SectionCodec =>
     return parseTracking(raw) && raw;
   });
 
+const thumbCodec = ({ storage }: SectionStores, id: string): SectionCodec =>
+  recordCodec(storage, thumbKey(id), (data) => {
+    const raw = JSON.stringify(data);
+    return parseThumb(raw) && raw;
+  });
+
 function fogCodec({ storage }: SectionStores, characterId: string): SectionCodec {
   const recordKey = (zoneId: string) => `${FOG_STORAGE_PREFIX}.${characterId}.${zoneId}`;
   const zoneIds = () =>
@@ -374,6 +384,8 @@ export function sectionCodec(stores: SectionStores, key: SectionKey): SectionCod
       return tutorialCodec(stores, characterId);
     case 'tracking':
       return trackingCodec(stores, characterId);
+    case 'thumb':
+      return thumbCodec(stores, characterId);
     case 'fog':
       return fogCodec(stores, characterId);
     default:

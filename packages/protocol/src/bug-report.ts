@@ -35,6 +35,10 @@ export const BUG_REPORT_LIMITS = {
   userAgentMaxLength: 512,
   /** |x|, |z| of the reported position (metres; the zone is 1024 x 1536 m, this only rejects junk). */
   maxAbsCoordinate: 100_000,
+  /** Camera distance and height of the floor (metres) and open windows of a reported view. */
+  maxCameraDistanceM: 1000,
+  maxAbsFloorM: 1000,
+  maxOpenWindows: 8,
   /** Viewport size sanity bound (CSS pixels). */
   maxViewportPx: 20_000,
   /**
@@ -80,6 +84,74 @@ export type ClientErrorEntry = z.output<typeof ClientErrorEntrySchema>;
 const Coordinate = z.number().min(-L.maxAbsCoordinate).max(L.maxAbsCoordinate);
 const ViewportPx = z.number().int().min(0).max(L.maxViewportPx);
 
+const Degrees = z.number().min(0).max(360);
+const Share = z.number().min(0).max(1);
+/** An id or a word of the client (`mob.ash_stoker`, `rain`): it goes into an address, so nothing else fits. */
+const Slug = z.string().regex(/^[a-z][a-z0-9_.-]{0,63}$/);
+
+/**
+ * What is needed to stand at the same place and see the same: numbers, never a picture (ADR 0019, addition of 29 December
+ * 2026: a picture would carry the chat and the names of others). Directions are degrees of a heading: 0 = +z (south), 90 = +x.
+ */
+export const BugReportViewSchema = z.strictObject({
+  /** The player's own turn, tilt below the horizon and distance; hills and walls correct them again. */
+  camera: z.strictObject({
+    look: Degrees,
+    tilt: z.number().min(0).max(90),
+    dist: z.number().min(0).max(L.maxCameraDistanceM),
+  }),
+  /** Where the own character faces. */
+  heading: Degrees,
+  /** Height of the floor or ground under it (m), as the client draws it. */
+  floorM: z.number().min(-L.maxAbsFloorM).max(L.maxAbsFloorM),
+  /** Time of day, 0 = midnight, 0.5 = noon. */
+  time: Share,
+  weather: Slug,
+  /** How high the sea stands over the shoals and whether it comes; absent = the zone has no tide. */
+  tide: z.strictObject({ share: Share, rising: z.boolean() }).optional(),
+  quality: Slug,
+  touch: z.boolean(),
+  /** Ids of the open windows of the HUD. */
+  windows: z.array(Slug).max(L.maxOpenWindows),
+  /** Template id of the selected creature. Another player is never named. */
+  target: Slug.optional(),
+});
+export type BugReportView = z.output<typeof BugReportViewSchema>;
+
+/**
+ * The address that opens a reported view in the photo mode of the client (docs/modules/client-photo-mode.md), from the root of
+ * the game. Null without a place or a view. `classId` = the class of the reporting character, null = unknown. Pure.
+ */
+export function bugReportViewPath(
+  position: { readonly x: number; readonly z: number } | null,
+  view: BugReportView | null | undefined,
+  classId: string | null = null,
+): string | null {
+  if (!position || !view) return null;
+  const { camera, heading, tide } = view;
+  const known = classId !== null && Slug.safeParse(classId).success;
+  // Only numbers and `Slug`s: nothing here needs escaping.
+  return `/?${[
+    'debug=photo',
+    `x=${position.x.toFixed(2)}`,
+    `z=${position.z.toFixed(2)}`,
+    // The camera of the game looks at the feet.
+    'h=0',
+    `look=${camera.look}`,
+    `tilt=${camera.tilt}`,
+    `dist=${camera.dist}`,
+    `time=${view.time}`,
+    `weather=${view.weather}`,
+    ...(tide ? [`tide=${tide.share}`] : []),
+    ...(tide?.rising ? ['rising=1'] : []),
+    `quality=${view.quality}`,
+    'people=1',
+    'figure=idle',
+    `turn=${Math.round(((heading - camera.look + 360) % 360) * 10) / 10}`,
+    ...(known ? [`class=${classId.replace(/^class\./, '')}`] : []),
+  ].join('&')}`;
+}
+
 /** Technical context gathered by the client when the dialog is sent. */
 export const BugReportContextSchema = z.strictObject({
   /** `__APP_VERSION__` of the client build (CalVer). */
@@ -91,6 +163,8 @@ export const BugReportContextSchema = z.strictObject({
   /** Last known own position (metres), null outside the world. */
   position: z.strictObject({ x: Coordinate, z: Coordinate }).nullable(),
   viewport: z.strictObject({ width: ViewportPx, height: ViewportPx }).optional(),
+  /** Absent from an older client and without a picture of the world. */
+  view: BugReportViewSchema.optional(),
   /** M4.16: text of „Zkopírovat měření“ while the performance monitor is on. */
   performance: codePoints(1, L.performanceMaxLength).optional(),
   /** Newest last; at most `maxClientErrors`. */

@@ -14,9 +14,9 @@ const WALK_MPS = 1.1;
 const TO_MOST_RUN_MPS = 0.8;
 /**
  * Metres of a whole cycle (two steps) for every 0.05 of `run`, measured on `ual1.glb` by the planted ball of the foot on the
- * two bodies of the people (the middle of both, they differ by 7 % at most).
+ * two bodies of the people (the middle of both, they differ by 7 % at most); 5.5 % more since their legs are longer (`figure.yaml`).
  */
-const CYCLE_M = [1.29, 1.38, 1.52, 1.7, 1.95] as const;
+const CYCLE_M = [1.36, 1.46, 1.6, 1.79, 2.06] as const;
 
 /** Share of `run` at a ground speed (m/s). Pure. */
 export function runShare(speedMps: number): number {

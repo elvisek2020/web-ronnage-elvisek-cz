@@ -363,6 +363,16 @@ assets:
       type: existing
       sources:
         - items/doe_hide.png
+  asset.icon_item_driftwood:
+    file: game/icons/item/driftwood.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - el29/driftwood.png
   asset.icon_item_dusk_pelt:
     file: game/icons/item/dusk_pelt.webp
     kind: texture
@@ -473,6 +483,16 @@ assets:
       type: existing
       sources:
         - items/glade_staff.png
+  asset.icon_item_glowing_grain:
+    file: game/icons/item/glowing_grain.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - el29/glowing_grain.png
   asset.icon_item_grand_healing_draught:
     file: game/icons/item/grand_healing_draught.webp
     kind: texture
@@ -1223,6 +1243,166 @@ assets:
       type: existing
       sources:
         - items/runecarved_staff.png
+  asset.icon_item_sea_pearl:
+    file: game/icons/item/sea_pearl.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - el29/sea_pearl.png
+  asset.icon_item_sea_watch_focus:
+    file: game/icons/item/sea_watch_focus.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - el29/sea_watch_focus.png
+  asset.icon_item_sea_watch_mace:
+    file: game/icons/item/sea_watch_mace.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - el29/sea_watch_mace.png
+  asset.icon_item_sea_watch_shield:
+    file: game/icons/item/sea_watch_shield.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - el29/sea_watch_shield.png
+  asset.icon_item_sea_watch_staff:
+    file: game/icons/item/sea_watch_staff.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - el29/sea_watch_staff.png
+  asset.icon_item_shoal_armor:
+    file: game/icons/item/shoal_armor.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - el29/shoal_armor.png
+  asset.icon_item_shoal_boots:
+    file: game/icons/item/shoal_boots.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - el29/shoal_boots.png
+  asset.icon_item_shoal_cowl:
+    file: game/icons/item/shoal_cowl.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - el29/shoal_cowl.png
+  asset.icon_item_shoal_focus:
+    file: game/icons/item/shoal_focus.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - el29/shoal_focus.png
+  asset.icon_item_shoal_gloves:
+    file: game/icons/item/shoal_gloves.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - el29/shoal_gloves.png
+  asset.icon_item_shoal_helm:
+    file: game/icons/item/shoal_helm.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - el29/shoal_helm.png
+  asset.icon_item_shoal_leggings:
+    file: game/icons/item/shoal_leggings.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - el29/shoal_leggings.png
+  asset.icon_item_shoal_mace:
+    file: game/icons/item/shoal_mace.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - el29/shoal_mace.png
+  asset.icon_item_shoal_robe:
+    file: game/icons/item/shoal_robe.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - el29/shoal_robe.png
+  asset.icon_item_shoal_shield:
+    file: game/icons/item/shoal_shield.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - el29/shoal_shield.png
+  asset.icon_item_shoal_staff:
+    file: game/icons/item/shoal_staff.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - el29/shoal_staff.png
   asset.icon_item_shore_shell:
     file: game/icons/item/shore_shell.webp
     kind: texture

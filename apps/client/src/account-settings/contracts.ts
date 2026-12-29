@@ -31,6 +31,7 @@ export const SECTION_FORMATS: Readonly<Record<SyncedSectionName, number>> = {
   display: 1,
   tutorial: 1,
   tracking: 1,
+  thumb: 1,
   fog: 1,
 };
 

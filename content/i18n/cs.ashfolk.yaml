@@ -6,15 +6,18 @@ mob_call:
   ash_raider_f:
     call1: Do ohně s tím!
     call2: Co shoří, to nebolí!
+    call3: Nos dřevo, ne zbraň!
     flee: Pryč, do kouře!
   ash_raider_m:
     call1: Nech to hořet!
     call2: Tohle není tvoje světlo!
+    call3: Je ti zima? Tak pojď blíž!
     flee: Do kouře! Rychle!
   ash_master:
     call1: Přiložte!
     call2: Co shoří, to nebolí!
     call3: Dejte to ohni!
+    call4: Všechno jednou hoří! I ty!
     flee: Popel si vás pamatuje!
 
 # The six Popeláři, their skills and their scarf.

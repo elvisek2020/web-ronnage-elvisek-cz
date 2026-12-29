@@ -44,12 +44,17 @@ import { COLS, generateGreenhollow, HEIGHT_SAMPLES, ROWS, type GeneratedMap } fr
  * takes the castle back and gets the hashes of release 20261228.1200.
  * The same castle, furnished (`CASTLE_FURNITURE`): `blocked` only, inside its rooms and under eight suits of armour before the palace: table, beds, hearths and shelves stop people
  * as everywhere else.
+ * After 20261228.2300 (the owner's walk of 29 December 2026, docs/milestones/H1.md §12): `heights`, `ground` and `blocked` inside `CASTLE_LAND` only, which now reaches
+ * to x 1012: the moat is deeper and holds water, also round the south-western bastion; its garden lies in the ward behind a low wall; a spur of rock carries a terrace on
+ * the northern wall; the strip of meadow that ended between castle and mountain (x 992–1011, z 545–576) is mountain, and three boulders on
+ * the level ground before it close the cells under them. The rest is held to the old release by the same
+ * test as before (./castle.test.ts, `beforeCastle`).
  */
 const NORTH_SHA256 = {
-  ground: '88de92d0452813af404607e56d96a136c551b7fe0fa21567ac4070040f0081c6',
+  ground: '869cbb5e82aa59dfb98366a53cd6a7c5842b53104960e1a31a5d5ce2c83cc170',
   biome: '7d2cd75df76e2718df20e5755d5032f68e687eb1f17c766ef8339057ae1be1ad',
-  blocked: '8a73b7b208394932c491ef843b3f6e8717686fa344f475725d4ce4b1f89d11d2',
-  heights: '126d80497092da9b847fd015d1644f2f5721bf9c3b52883e8b51716ba5e34f0b',
+  blocked: '8105f52a1979ae961c17c0931590bc88eb146f7b2a7a45b8f655322756bd4eb1',
+  heights: '4f707ef4d5a1f12787b8816e08b918a13d703052f31b1664127b048674e0a781',
 } as const;
 
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');

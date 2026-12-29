@@ -313,6 +313,7 @@ export const BOT_SERVER_MESSAGES = {
   companion_state: 'ignored',
   companion_body: 'ignored',
   companion_brought: 'ignored',
+  companion_food: 'ignored',
   companion_pebble: 'ignored',
   companion_rejected: 'ignored',
 } as const satisfies Record<ServerMessageType, 'handled' | 'ignored'>;

@@ -7,6 +7,7 @@ import type {
   BotsHours,
   BotsLoadOutcome,
   BotsLoadStep,
+  BugReportView,
   EquipSlotName,
   EventKind,
   EventOutcome,
@@ -491,6 +492,11 @@ export const bugReport = pgTable(
     viewportHeight: integer('viewport_height'),
     /** M4.16: text of the performance monitor (redacted), null = it was off. */
     performance: text('performance'),
+    /** Level and class of the character as last saved at report time (its own row goes on), null without one. */
+    characterLevel: integer('character_level'),
+    characterClass: text('character_class'),
+    /** What the player saw, in numbers (`BugReportView`); null = an older client, or nothing was drawn. */
+    view: jsonb('view').$type<BugReportView>(),
     /** `ClientErrorEntry[]` (newest last, redacted). */
     clientErrors: jsonb('client_errors')
       .$type<{ atMs: number; kind: string; message: string; source?: string }[]>()

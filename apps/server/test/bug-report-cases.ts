@@ -4,11 +4,26 @@
  * (bug-report.db.test.ts). Not a test file itself.
  */
 import { randomBytes } from 'node:crypto';
+import type { BugReportView } from '@ronnage/protocol';
 import { describe, expect, it } from 'vitest';
 import type { BugReportRepository, NewBugReportInput } from '../src/bug-reports';
 
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 3600 * 1000;
+
+/** What the player saw. */
+export const REPORT_VIEW: BugReportView = {
+  camera: { look: 135.5, tilt: 42, dist: 21.5 },
+  heading: 90,
+  floorM: 12.4,
+  time: 0.93,
+  weather: 'rain',
+  tide: { share: 0.4, rising: true },
+  quality: 'medium',
+  touch: false,
+  windows: ['skills'],
+  target: 'mob.ash_stoker',
+};
 
 export function reportInput(
   accountId: string,
@@ -28,6 +43,9 @@ export function reportInput(
     viewportWidth: 1280,
     viewportHeight: 720,
     performance: null,
+    characterLevel: null,
+    characterClass: null,
+    view: null,
     clientErrors: [{ atMs: 1, kind: 'error', message: 'boom', source: 'main.js:1:1' }],
     ...overrides,
   };
@@ -103,6 +121,9 @@ export function describeBugReportRepository(
         viewportWidth: null,
         viewportHeight: null,
         performance: 'snímky 58 FPS\nodezva 21 ms',
+        characterLevel: 12,
+        characterClass: 'class.warden',
+        view: REPORT_VIEW,
         clientErrors: [],
       });
       const record = await repo.insert(input, new Date(Date.UTC(2026, 11, 21)));

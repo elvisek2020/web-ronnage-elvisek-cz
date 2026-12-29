@@ -239,6 +239,7 @@ describe('quiet prefetch (M4.15 §5.3)', () => {
     const models = ['asset.a', 'asset.b', 'asset.c'];
     const lazy = {
       assets: Object.fromEntries(models.map((id) => [id, asset('model', 'lazy')])),
+      visuals: {},
     } as unknown as RenderCatalog;
     const options: AssetRegistryInternals = {
       catalog: lazy,

@@ -134,6 +134,48 @@
   hud toast: error.companion.company
   = windows: -; target: -
 
+=== something to eat, and a fight he only watches (K1)
+> server: he goes along
+  hud companion: ui.companion.mood.with
+  = windows: -; target: -
+> server companion_food {"kind":"bun","amount":16}
+  audio.soundAt("food_throw", {x:24,z:40,heading:1.571,moving:false})
+  world.showFloatingText(7, "ui.skills.float_heal(16)", "heal")
+  hud companion: ui.companion.mood.with | companion_line.friend.bun
+  = windows: -; target: -
+> 10000 ms pass
+  http PUT /api/settings tracking
+  hud companion: ui.companion.mood.with
+  hud area: -
+  = windows: -; target: -
+> server companion_food {"kind":"bun","amount":16}
+  audio.soundAt("food_throw", {x:24,z:40,heading:1.571,moving:false})
+  world.showFloatingText(7, "ui.skills.float_heal(16)", "heal")
+  = windows: -; target: -
+> server: it got bad: a loaf, and the pebble right behind it
+  audio.soundAt("food_throw", {x:24,z:40,heading:1.571,moving:false})
+  world.showFloatingText(7, "ui.skills.float_heal(60)", "heal")
+  hud companion: ui.companion.mood.with | companion_line.friend.loaf
+  = windows: -; target: -
+> 5300 ms pass (his words are read)
+  hud companion: ui.companion.mood.with
+  = windows: -; target: -
+> server companion_state {"own":{"id":"companion.friend","mood":"with","watches":true}}
+  hud companion: ui.companion.watches | companion_line.friend.watches
+  = windows: -; target: -
+> look at his frame says so
+  reads: npc.friend.name ui.companion.watches companion_line.friend.watches
+  = windows: -; target: -
+> 5300 ms pass
+  hud companion: ui.companion.watches
+  = windows: -; target: -
+> server companion_state {"own":{"id":"companion.friend","mood":"with"}}
+  hud companion: ui.companion.mood.with
+  = windows: -; target: -
+> look at and that it is over
+  reads: npc.friend.name ui.companion.mood.with
+  = windows: -; target: -
+
 === told to be silent he still warns
 > server: he goes along
   hud companion: ui.companion.mood.with

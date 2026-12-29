@@ -2,6 +2,7 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import type {
   CompanionBodyMessage,
+  CompanionFoodMessage,
   CompanionPebbleMessage,
   CompanionRejectedMessage,
   CompanionStateMessage,
@@ -13,6 +14,7 @@ export interface CompanionLog {
   states: CompanionStateMessage[];
   bodies: CompanionBodyMessage[];
   pebbles: CompanionPebbleMessage[];
+  foods: CompanionFoodMessage[];
   brought: number;
   refusals: CompanionRejectedMessage[];
 }
@@ -20,15 +22,23 @@ export const freshCompanionLog = (): CompanionLog => ({
   states: [],
   bodies: [],
   pebbles: [],
+  foods: [],
   brought: 0,
   refusals: [],
 });
 
 /** Whether anything but „you have nobody“ came: whoever has not finished his quest hears nothing else. */
-export const hasHeard = ({ states, bodies, pebbles, brought, refusals }: CompanionLog): boolean =>
+export const hasHeard = ({
+  states,
+  bodies,
+  pebbles,
+  foods,
+  brought,
+  refusals,
+}: CompanionLog): boolean =>
   states.some(({ own }) => own !== null) ||
   bodies.some(({ body }) => body !== null) ||
-  pebbles.length + refusals.length + brought > 0;
+  pebbles.length + foods.length + refusals.length + brought > 0;
 
 /** Checked against the YAML by companion.test.ts. */
 export const COMPANION_CONTENT = {

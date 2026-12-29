@@ -1325,7 +1325,7 @@ connection, performance, text, other`), `BUG_REPORT_LIMITS` (description 10–20
   `clientBodyBudgetBytes` 31 kB),
   `CLIENT_ERROR_KINDS` (`error, unhandled_rejection, console`), `ClientErrorEntrySchema`,
   `BugReportContextSchema {clientVersion, characterId: uuid|null, zoneId|null, position {x, z}|null,
-viewport?, errors}`, `BugReportRequestSchema` (strict `{description, category?, context}`),
+viewport?, performance?, view?, errors}` (`view`: see „What a report saw“ at the end), `BugReportRequestSchema` (strict `{description, category?, context}`),
   `BugReportResponseSchema {id}`, `bugReportReference(id)` (first 8 chars),
   `redactDiagnosticText` (`sanitizeDiagnosticText`, then e-mails → `[email]`, `Bearer …` →
   `Bearer [token]`, `token=` URL parameters and runs of 32+ token characters → `[token]`; pure,
@@ -3783,10 +3783,13 @@ addenda of 2026-12-23 to ADR 0031, 0032 and 0033. The client part is in the clie
 characterId?, format, ageMs, data}]}`; `PUT /api/settings {sections: 1–16 × {section, characterId?, format, ageMs,
 data}}` → what is stored now for each (a character that is not a living one of the account is left out). Account
   sections `controls`, `camera`, `view`, `chat`, since 2026-12-24 also `audio` (`{<channel>: {volume, muted}}`, 512 B)
-  and `display` (`{uiScale, monitor}`, 256 B), which older clients skip; character sections `tutorial`, `tracking`, `pins`, `fog`; byte
+  and `display` (`{uiScale, monitor}`, 256 B), which older clients skip; character sections `tutorial`, `tracking`, `pins`, `fog`,
+  since 2026-12-29 also `thumb` (`{v, by: {<skill behind the first button of the answer, or empty>: [id | null × 3]}}`, 1 kB); byte
   limits per section in the two constants, body 24 kB. 400 `invalid_request` also for `\u0000` and lone surrogates
   (PostgreSQL refuses them in `jsonb`), 429 over 30 per minute per account and method (scaled by
   `HTTP_RATE_LIMIT_SCALE`). `ageMs` is the age by the device's own clock.
+- **Three skills under the thumb** (2026-12-29, no new version of anything): optional `ClassSchema.thumb` (three lists of own skills, best one first, checked by `checkSkills`) and in `SkillCatalog` the
+  optional `thumb` (the same by class) and `foes` (`[pdef, mdef]` of an ordinary creature by level, for the words of the tooltips).
 - **Which change wins** (`account-settings/rules.ts`): higher `format`, then the later change; `fog` = union
   (`mergeFogData`). A union over the 12 kB of the section is not computed and what is stored stays (three zones of
   1024 × 1536 m are the first that do not fit: raise the limit before the third big zone). **A client must not
@@ -3968,6 +3971,8 @@ Names, meaning and state in [M6.5](milestones/M6.5.md) §3. All four parts are w
 
 - **State:** `PlayerState.worn` (last field, `t.string().default('')`) = `encodeWorn` of head, chest, legs, hands, feet; '' = nothing. In the first state of every entity, then once per change. Written only by the server feature
   `worn` (`features/worn/zone-worn.ts`) from the inventory of the sim at `presence.player_entered` and `inventory.equipment_changed` (also after a reload of the bag).
+- **Build of the bodies** ([client-figure.md](modules/client-figure.md)): optional `content/visuals/figure.yaml` → `ContentBundle.visuals.figure {bodies: Record<body option, BodyFigure>}` (no new format version), client only. `AssetRegistry.fit?(body)`
+  gives its map and rest poses; `piecesFor(model, body, fit?)` makes the pieces in it.
 - **C→S `set_look {hideHead}`** (2/s): after every `self` and on a change (client feature `look`, ≤ 1.5/s, the last one wins). With `hideHead` the head of `worn` is empty for everybody. Lives with the entity: kept over a dropped connection,
   a takeover and the combat linger, gone with the entity. No database, no sim command.
 - **HTTP:** `CharacterSummary.gear? {weapon, offhand, worn}` in `GET /api/characters` (not in the answer of `POST`). One read `InventoryRepository.equippedOf(characterIds)` (both implementations; a character with nothing on its body has no entry).
@@ -4195,6 +4200,9 @@ Rules, refusals, functions, hooks and who owns what: [D2.md](milestones/D2.md) �
   `registerElsewhere` (`npc`), `EffectSpec.untold`, `EffectSpec.halts` and `isStopped` (`effects`: a stop that is no stagger), `marksAround(…, at?)` and `wayOutBeside` (`marks`). Tests: `withCompanionsAwake`, `withTestCompanion` of `@ronnage/sim/testing`; `sim:run -- --companions <n>`.
 - **Server:** feature `companions` (last). **Metrics:** `ronnage_companions`, `ronnage_companion_orders_total{order,result}`, `ronnage_companion_pebbles_total`, `ronnage_companion_brought_total`, `ronnage_companion_lost_total`. **Client:** define `__COMPANION_GUIDE__` (`CompanionGuide | null`, null = asleep), feature `sidekick` between `seen` and `smith` ([client-companions.md](modules/client-companions.md)), `placeFriendFrame` (`ui/friends/friend-column.ts`, on top of `.hud__left`), one column for D1 and D2 with its numbers in `friend-column.css`; `Party.hasCompany()` of the token `PARTY`; `createHush`, `SMALL_TALK` (`features/passing/public.ts`), `followCompanion` (`npc/presence.ts`), `NavHud.setCompanion`, `PersonFigure.carry`, `throwPebble`, `PICK_IDS.companionPlate`. `interface.companionWords` (settings stay v8, account section `view` format 4).
 - **Content, additive by the client lane:** `CompanionSchema.keepsake` (a quest), `visuals.effects.pebble {fly, hit}`, key `ui.companion.stays.<refusal>` for every `refuses[]`.
+- **K1, something to eat ([ADR 0104](adr/0104-one-helper-at-a-time.md)), additive and optional:** `balance.companions.food {bun, loaf, deed_s, range_m, words_every_s}`; S→C, only to his friend, `companion_food {kind: bun | loaf, amount}` and `companion_state.own.watches?: true` (a fight in which he helps nobody);
+  `helpNow(rules, ask)` of `@ronnage/shared` decides for every helper there will ever be; event `companions.food`, `CompanionView.watches`, `foesOf` (`vitals`); line moments `bun`, `loaf`, `watches` (`COMPANION_FOOD_ANSWERS`: asked for only with `food`); `visuals.effects.food {bun, loaf: {fly, hit}}`, mote drawing `bread` and way `across`,
+  sound `food_throw`, key `ui.companion.watches`; metric `ronnage_companion_food_total{kind}`; `throwPebble` is `throwThing` now. Tests: `TEST_FOOD_RULES`, `HuntOptions.parked`, `companion` of `friendsFight` and `partyFight`.
 
 ## H1 contracts: floors over the land, the castle (protocol v11, content v13 optional parts, no migration, settings v8)
 
@@ -4207,7 +4215,7 @@ Everything else is in [H1.md](milestones/H1.md) §4 and §5, the decision in [AD
 - `QuestObject.in_order?: true` → `QuestHint.inOrder`: `hintToward` answers the first open point, not the nearest. `DialogueCondition.quest_open?`: not finished yet.
 - `KeyOffer.says?`, `Keys.says?()` of the client host: own word and picture of the round button.
 - `WorldScene.heightAt` = land with floors, `WorldScene.landAt` = land alone (camera only).
-- `balance.movement.saved_place_radius_m?` (m): `presence.spawn` wakes a character whose saved place is closed now on the nearest open cell of the land of the spawn point; absent or 0 = at the spawn point.
+- `balance.movement.saved_place_radius_m?` (m): `presence.spawn` wakes a character whose saved place is closed now on the nearest open cell of the land of the spawn point (whoever stood on the land: on a floor of `map.floors` only when nothing else is near); absent or 0 = at the spawn point.
 - `@ronnage/shared` `castle.ts`: the ground plan both sides build on. `GeneratedMap.bare`, `HeightResult.bare` of map-gen: the land without the castle.
 - `quest.beckons?: true` (side quests only, the four of the castle): `isTrivial` of `@ronnage/shared` is never true for it, so both sides keep its mark. `QUEST_OBJECT_MODELS`: `castle_spoon`, `bastion_fire`, `service_book`, `banner_hook`.
 - **Tools:** E2E `castle` (`tools/e2e/src/castle-scenario.ts`, in `game` and `all` before `maintenance`): a guest of level 1 on foot from Lipovec to the top of the tower; needs only a server with guests.
@@ -4334,3 +4342,15 @@ Spec: [`docs/milestones/HN-PV1.md`](milestones/HN-PV1.md) §3 to §6, ADR 0103.
 - **Simulation:** event `encounters.told`, `isRope`, `ropeToPull`, `beginPull`, `pullRope`, `fightOn` (`encounters`); `strikeFrom`, `applySkill` (`skills`); `GroundMark.loose`, `hasLooseMarks`, `cancelLooseMarks`, `dueLooseMarks` (`marks`); `registerAttackHold`, `isAttackHeld` (`combat`); `registerUseGate` (`inventory`); `registerLoneGate`, `mayHelp` (`vitals`, asked by `skills` and `marks`); `attackOnceClear` (`skills`), `marksAgainst` (`marks`); `spawnMobAt … own`, `mobLevelOf` (`spawn`).
   Tests: `withTestTrial` of `@ronnage/sim/testing`, invariant `encounter_rules`, `GuardianOptions.{hands, draught}`.
 - **Client:** `EncounterGuide.{draughts, skin, drops, hush}`, `PICK_IDS.encounter` −980 … −995 (16); −963 … −970 are the ropes and their plates; `CombatHud.setTargetElsewhere`, `EncounterBannerView.trial.body`.
+
+## What a report saw (additive in v11, HTTP and `gm_bug_report` only)
+
+Decision: ADR 0019, addition of 29 December 2026 (numbers instead of a picture).
+
+- **`POST /api/bug-report`:** `context.view?` = `BugReportViewSchema {camera {look, tilt, dist}, heading, floorM, time, weather, tide? {share, rising}, quality, touch, windows ≤ 8, target?}`,
+  strict. Directions are degrees of a heading (0 = +z, 90 = +x), `time` 0–1, `share` 0–1. Words and ids are `^[a-z][a-z0-9_.-]{0,63}$`, so a name of a player never fits. An older client sends none.
+- **`bugReportViewPath(position, view, classId?)`** (`@ronnage/protocol`) = the address of the same view in the photo mode (`/?debug=photo&x=…`), null without a place or a view.
+- **Server:** level and class of the character are the server's own (`CharacterRepository.findOwned`), never sent by the client. `NewBugReportInput.{characterLevel, characterClass, view}`.
+- **DB, migration `0027_report_view`:** `bug_report.character_level integer`, `character_class text`, `view jsonb`, all nullable, no backfill. An older server ignores them.
+- **`gm_bug_report.report`** + `characterLevel?`, `characterClass?`, `view?` (absent = unknown). CLI `reports show` prints them and the line `open` with the address; `--json` has the fields.
+- **Client:** `reportContextOf` (`diagnostics/report-view.ts`), `HostWindows.openIds()`, `bugViewRows` (`admin/admin-bugs.ts`).

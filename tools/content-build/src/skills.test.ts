@@ -179,6 +179,20 @@ describe('checkSkills references and bounds', () => {
     ).toEqual(['classes/warden.yaml @ skills.11: unknown skills reference "skill.nowhere"']);
   });
 
+  it('the round buttons of a touch screen hold own skills, each wanted by one place', () => {
+    expect(
+      messages((d) => {
+        mustGet(d.classes, 'class.warden').thumb = [
+          ['skill.heavy_blow'],
+          ['skill.spark_rune', 'skill.heavy_blow'],
+        ];
+      }),
+    ).toEqual([
+      'classes/warden.yaml @ thumb.1.0: "skill.spark_rune" is no skill of the class',
+      'classes/warden.yaml @ thumb.1.1: "skill.heavy_blow" is wanted twice',
+    ]);
+  });
+
   it('reports level_required above the level cap', () => {
     let maxLevel = 0;
     const result = messages((d) => {

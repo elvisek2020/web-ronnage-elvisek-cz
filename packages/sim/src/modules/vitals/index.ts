@@ -88,6 +88,7 @@ export {
   type StatsUpdate,
 } from './api';
 export {
+  foesOf,
   hasFought,
   isFightOver,
   isFoughtOver,

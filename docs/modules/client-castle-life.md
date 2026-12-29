@@ -64,18 +64,18 @@ K tomu je v něm co najít bez seznamu a bez počítadla.
 
 ## Osm lžic
 
-Bod úkolu je místo, kde postava stojí, lžíce leží tam, kde to říkají slova (`SPOON_PLACES` v `quest-models-castle.ts`, pořadí bodů): na polštáři s lístkem, v seně s vejcem, ve žlabu pramene, na kraji záhonu, na dvou zídkách, v kuchařce na stoličce a v hnízdě
+Bod úkolu je místo, kde postava stojí, lžíce leží tam, kde to říkají slova (`SPOON_PLACES` v `quest-models-castle.ts`, pořadí bodů): na polštáři s lístkem, v seně s vejcem, ve žlabu pramene, na kraji záhonu zahrady v předhradí, na dvou zídkách, v kuchařce na stoličce a v hnízdě
 s dalekohledem. Kdo mění slova, body nebo místa, mění všechno troje. Sledovaný úkol, kompas i mapy vedou v napsaném pořadí (`in_order`).
 
 ## Co ustoupí
 
-Zdi hradu ustupují před kamerou ([client-castle.md](client-castle.md#co-ustoupí)). Co na nich visí nebo stojí, nesmí zůstat ve vzduchu: `hiders.ts` se ptá téže `givesWay` nad hranolem svého zdiva. Prapor má jen
+Zdi hradu ustupují před kamerou ([client-castle.md](client-castle.md#co-ustoupí)). Co na nich visí nebo stojí, nesmí zůstat ve vzduchu: `hiders.ts` se ptá téhož pravidla nad hranolem svého zdiva a s vlastní pamětí (`CastleYield`), protože co ustoupilo, vrací se až za vteřinu. Prapor má jen
 líc a zmizí celý, jakmile je kamera za jeho zdí. Nová věc na zdi = řádek v `onWalls`.
 
 ## Mapy
 
-`castleBoxes(scene)` skládá hrad z půdorysu v `@ronnage/shared` (příkop, nádvoří, zdi, ochoz, místnosti, schody, nábytek, věž). Atlas k němu přidá stín a inkoust, rychlý podklad minimapy ho jen vybarví. Obojí se maluje **až po objevení hradu**, jako
-všechno na skrytých místech; do té doby atlas ukazuje holou skálu. Jméno stojí vedle kresby v každém přiblížení. Test prochází hrad po půl metru: co je zavřené, je zeď nebo nábytek, co je otevřené, je podlaha.
+`castleBoxes(scene)` skládá hrad z půdorysu v `@ronnage/shared` (zahrada, nádvoří, zdi, ochoz, místnosti, schody, nábytek, věž). Atlas k němu přidá stín a inkoust, rychlý podklad minimapy ho jen vybarví. Obojí se maluje **až po objevení hradu**, jako
+všechno na skrytých místech; do té doby atlas ukazuje holou skálu. Příkop v obdélnících není: je to voda krajiny a mapy ho malují jako každou jinou, pořád. Jméno stojí vedle kresby v každém přiblížení. Test prochází hrad po půl metru: co je zavřené, je zeď nebo nábytek, co je otevřené, je podlaha.
 
 ## Zvuky
 

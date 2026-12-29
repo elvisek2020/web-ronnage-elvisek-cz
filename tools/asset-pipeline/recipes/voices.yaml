@@ -1015,3 +1015,446 @@ M7c:
       tone: 'conspiratorial'
       words: 'Prapor dneska mlčí. Něco tuší.'
       cut: [10520, 13110]
+# 29 December 2026: made directly at ElevenLabs on a paid plan (pack ronnage_voices_own, ADR 0086). Two takes of every run, „d“ = take a, „e“ = take b,
+# „f“ = a third one of a line both had read wrong; a line is cut from the better take, why and what else was recorded and waits for the client:
+# _docs/design-2026-12-29/hlasy/ (local). NOT heard by the owner yet: his ear decides, then their hash in voices.test.ts counts as approved.
+M10e:
+  voice: River
+  pack: ronnage_voices_own
+  file: 2026-12-29/M10b.mp3
+  lines:
+    - of: shadow_goes.call1
+      tone: 'restless whisper, close to the ear'
+      words: 'A kdo půjde?'
+      cut: [50, 1010]
+    - of: shadow_goes.call2
+      words: 'Jen kousek. Jen za roh.'
+      cut: [1230, 3190]
+    - of: shadow_goes.call3
+      words: 'Ono to sem samo nedojde.'
+      cut: [3390, 4890]
+    - of: shadow_goes.end
+      tone: 'calm, at peace'
+      words: 'Dobře. Tak já půjdu napřed.'
+      cut: [5200, 7210]
+    - of: shadow_stays.call1
+      tone: 'slow, low whisper'
+      words: 'A kdo zůstane?'
+      cut: [7530, 8660]
+    - of: shadow_stays.call2
+      words: 'Kam pořád běžíš?'
+      cut: [8980, 10300]
+    - of: shadow_stays.call3
+      words: 'Někdo tu musí svítit.'
+      cut: [10500, 12030]
+    - of: shadow_stays.end
+      tone: 'calm, at peace'
+      words: 'Dobře. Tak já počkám u světla.'
+      cut: [12300, 14390]
+M11d:
+  voice: George
+  pack: ronnage_voices_own
+  file: 2026-12-29/M11a.mp3
+  lines:
+    - of: tide_keeper_cenek.first
+      tone: 'calm, dry, a little sleepy'
+      words: 'Stůj. Tady dobře. Za deset minut tu bude po kolena.'
+      cut: [70, 4610]
+    - of: tide_keeper_cenek.again
+      words: 'Voda jde za čtyři minuty. Nebo za čtrnáct.'
+      cut: [5020, 8270]
+    - of: tide_keeper_cenek.pass1
+      tone: 'yawning'
+      words: 'Nespím. Počítám se zavřenýma očima.'
+      cut: [8610, 12870]
+W2d:
+  voice: Matilda
+  pack: ronnage_voices_own
+  file: 2026-12-29/W2a.mp3
+  lines:
+    - of: ferrywoman_hata.first
+      tone: 'cheerful, cheeky'
+      words: 'Dvě písničky a jsme na druhé straně. Zpívám já. Kdo zpívá se mnou, ten vesluje.'
+      cut: [70, 5850]
+    - of: ferrywoman_hata.again
+      words: 'Tak kam? Odsud se jezdí jen do Kotvína. Zato oběma směry.'
+      cut: [6100, 10440]
+    - of: ferrywoman_hata.pass1
+      words: 'Dneska už deset písniček. Potlesk pořád žádný.'
+      cut: [10820, 14540]
+    - of: alchemist_dorota.pass2
+      tone: 'hearty, busy'
+      words: 'Přičichni! Ne ke mně, k hrnci.'
+      cut: [18510, 21000]
+    - of: guard_dobromila.pass2
+      tone: 'quick, dry'
+      words: 'Jen projdi. Šimon tě stejně zastaví.'
+      cut: [21190, 23560]
+M6d:
+  voice: Callum
+  pack: ronnage_voices_own
+  file: 2026-12-29/M6a.mp3
+  lines:
+    - of: sleepless_kaspar.first
+      tone: 'hushed, very tired, gentle'
+      words: 'Nemluv, počítám vlny.'
+      cut: [60, 2260]
+    - of: sleepless_kaspar.again
+      words: 'Ještě ne. Ještě jedna vlna.'
+      cut: [2660, 5070]
+    - of: ranger_borek.pass2
+      tone: 'hushed, gruff'
+      words: 'Šlapeš po borůvkách. Ony odpustí, já ne.'
+      cut: [12860, 16470]
+    - of: guard_simon.pass2
+      tone: 'cheerful, talkative'
+      words: 'Dobromilo, někdo jde! Dobromilo? Nic, běž.'
+      cut: [16680, 20470]
+W8f:
+  voice: Laura
+  pack: ronnage_voices_own
+  file: 2026-12-29/W8c.mp3
+  lines:
+    - of: alchemist_stela.pass2
+      tone: 'quick, distracted'
+      words: 'Nevdechuj to! No, teď už je to jedno.'
+      cut: [2810, 5590]
+W8d:
+  voice: Laura
+  pack: ronnage_voices_own
+  file: 2026-12-29/W8a.mp3
+  lines:
+    - of: shepherd_zdena.pass2
+      tone: 'whispers, then wry'
+      words: 'Pozor na stádo. Ano, na to neviditelné.'
+      cut: [2830, 6040]
+    - of: soldier_bela.pass2
+      tone: 'brisk, matter-of-fact'
+      words: 'Stůj! Dobrý, jenom moje jiskra. Běž.'
+      cut: [6200, 9140]
+    - of: carter_kveta.pass2
+      tone: 'dry, affectionate'
+      words: 'Fíko, pozdrav. Vidíš, pozdravila. Ocasem.'
+      cut: [9390, 12940]
+    - of: gatherer_tonka.pass2
+      tone: 'excited, young'
+      words: 'Mušle! A tady další mušle!'
+      cut: [13060, 15320]
+    - of: ash_raider_f.call3
+      tone: 'shouting, fierce'
+      words: 'Nos dřevo, ne zbraň!'
+      cut: [15430, 17200]
+M1d:
+  voice: Harry
+  pack: ronnage_voices_own
+  file: 2026-12-29/M1a.mp3
+  lines:
+    - of: smith_krystof.pass2
+      tone: 'blunt'
+      words: 'Nářadí nepůjčuju. Kotvu klidně.'
+      cut: [3220, 5560]
+    - of: ash_master.call4
+      tone: 'shouting, hoarse, commanding'
+      words: 'Všechno jednou hoří! I ty!'
+      cut: [8990, 11010]
+M9f:
+  voice: Charlie
+  pack: ronnage_voices_own
+  file: 2026-12-29/M9c.mp3
+  lines:
+    - of: farmer_vojta.pass2
+      tone: 'slow, content'
+      words: 'Potichu. Zelí roste.'
+      cut: [3550, 5630]
+M9d:
+  voice: Charlie
+  pack: ronnage_voices_own
+  file: 2026-12-29/M9a.mp3
+  lines:
+    - of: armourer_ctibor.pass2
+      tone: 'gruff, cold'
+      words: 'Kde máš čepici? Já taky nevím.'
+      cut: [2850, 5190]
+    - of: salter_vilem.pass2
+      tone: 'grumbling with pleasure'
+      words: 'Těžké. Ani se neptej. No tak se zeptej.'
+      cut: [5540, 9010]
+    - of: ash_raider_m.call3
+      tone: 'shouting, fierce'
+      words: 'Je ti zima? Tak pojď blíž!'
+      cut: [9140, 11100]
+M2d:
+  voice: Bill
+  pack: ronnage_voices_own
+  file: 2026-12-29/M2a.mp3
+  lines:
+    - of: reeve_matej.pass2
+      tone: 'kind, tired humour'
+      words: 'Nevíš o někom, kdo chce být rychtář? Ptám se pro sebe.'
+      cut: [60, 3850]
+    - of: elder_ambroz.pass2
+      tone: 'slow, gentle'
+      words: 'Posaď se. Stát můžeš i jinde.'
+      cut: [11820, 14510]
+    - of: guard_kvido.pass2
+      tone: 'slow, content'
+      words: 'Jdeš tam, nebo zpátky? Já jen, abych věděl.'
+      cut: [18250, 22170]
+    - of: hermit_ignac.pass1
+      tone: 'old, dry, few words'
+      words: 'Zase ty. To je dobře.'
+      cut: [22530, 24750]
+W6d:
+  voice: Alice
+  pack: ronnage_voices_own
+  file: 2026-12-29/W6a.mp3
+  lines:
+    - of: captain_vendula.pass2
+      tone: 'crisp, commanding'
+      words: 'Levá, pravá. Vidíš, jde ti to.'
+      cut: [80, 2920]
+    - of: alchemist_radka.pass2
+      tone: 'brisk, deadpan'
+      words: 'Kulháš? Ne? Tak já ještě chvíli počkám.'
+      cut: [10870, 13770]
+    - of: guard_bara.pass2
+      tone: 'crisp, unimpressed'
+      words: 'Boty otřít, trávu nešlapat. Vítej.'
+      cut: [14040, 16780]
+M5e:
+  voice: Brian
+  pack: ronnage_voices_own
+  file: 2026-12-29/M5b.mp3
+  lines:
+    - of: captain_rostislav.pass2
+      tone: 'calm, ironic'
+      words: 'Šestý člověk! Ne? Škoda.'
+      cut: [0, 2820]
+    - of: mayor_ctirad.pass2
+      tone: 'proud, warm'
+      words: 'Vítej v Kotvíně! Kotva je vlevo. Nezvedat.'
+      cut: [3270, 6650]
+M7d:
+  voice: Roger
+  pack: ronnage_voices_own
+  file: 2026-12-29/M7a.mp3
+  lines:
+    - of: landlord.call1
+      tone: 'booming, greedy, pompous'
+      words: 'Nájem!'
+      cut: [0, 910]
+    - of: landlord.flee
+      tone: 'defeated, sulking'
+      words: 'Dobře, dobře. Nájem se ruší.'
+      cut: [4490, 6960]
+M7e:
+  voice: Roger
+  pack: ronnage_voices_own
+  file: 2026-12-29/M7b.mp3
+  lines:
+    - of: landlord.call2
+      tone: 'booming, greedy, pompous'
+      words: 'Kdo mi tu šlape po dvorku?'
+      cut: [1090, 2930]
+    - of: landlord.call3
+      tone: 'shouting, offended'
+      words: 'Zavírám krám!'
+      cut: [3040, 4320]
+    - of: woodcutter_jarmil.pass2
+      tone: 'loud, cheerful'
+      words: 'Pozor, padá! Nic, to jen upadla sekera.'
+      cut: [10770, 14270]
+    - of: smith_tadeas.pass2
+      tone: 'boastful'
+      words: 'Takhle velký byl! No, skoro.'
+      cut: [14530, 17190]
+    - of: soldier_jaros.pass2
+      tone: 'jovial, conspiratorial'
+      words: 'Je nás pět. Já, tři kluci a prapor.'
+      cut: [17510, 20720]
+M4e:
+  voice: Will
+  pack: ronnage_voices_own
+  file: 2026-12-29/M4b.mp3
+  lines:
+    - of: vigil.call1
+      tone: 'exhausted, desperate, hoarse'
+      words: 'Neusínej!'
+      cut: [80, 1040]
+    - of: vigil.call2
+      words: 'Ještě je včera!'
+      cut: [1230, 2400]
+    - of: vigil.call3
+      words: 'Zpátky!'
+      cut: [2530, 3460]
+    - of: vigil.flee
+      tone: 'yawning, giving up'
+      words: 'Tak já si na chvíli lehnu.'
+      cut: [4180, 6730]
+    - of: guard_hynek.pass2
+      tone: 'startled, then easy'
+      words: 'Stůj! Promiň, jen si to zkouším. Běž.'
+      cut: [6870, 10220]
+    - of: scout_vit.pass2
+      tone: 'low, alert'
+      words: 'Neohlížej se. Nic tam není. Teď.'
+      cut: [14010, 16570]
+    - of: soldier_pribik.pass2
+      tone: 'deadpan, solemn'
+      words: 'Hlášení: pořád nic. A šíří se to.'
+      cut: [21630, 24760]
+W7d:
+  voice: Lily
+  pack: ronnage_voices_own
+  file: 2026-12-29/W7a.mp3
+  lines:
+    - of: vigil_f.call1
+      tone: 'exhausted, desperate, hoarse'
+      words: 'Neusínej!'
+      cut: [60, 1080]
+    - of: vigil_f.call2
+      words: 'Ještě je včera!'
+      cut: [1330, 2570]
+    - of: vigil_f.call3
+      words: 'Zpátky!'
+      cut: [2690, 3660]
+    - of: vigil_f.flee
+      tone: 'yawning, giving up'
+      words: 'Tak já si na chvíli lehnu.'
+      cut: [4080, 6760]
+    - of: beekeeper_miluna.pass2
+      tone: 'soft, unhurried'
+      words: 'Potichu. Zrovna se tu rojí nápad.'
+      cut: [14290, 17130]
+W1d:
+  voice: Jessica
+  pack: ronnage_voices_own
+  file: 2026-12-29/W1a.mp3
+  lines:
+    - of: herbalist_vesna.pass2
+      tone: 'playful'
+      words: 'Dneska bez krve? Škoda, mám čerstvé obvazy.'
+      cut: [40, 3790]
+    - of: trader_nela.pass2
+      tone: 'brisk, cheerful'
+      words: 'Kdo přišel naboso, ten naboso neodejde!'
+      cut: [7330, 9950]
+    - of: trader_zora.pass2
+      tone: 'amused'
+      words: 'Drž si čepici. Tu minulou má racek.'
+      cut: [10040, 12880]
+    - of: guard_milada.pass2
+      tone: 'bright, modest'
+      words: 'Loď! Ne, zase jen zelí.'
+      cut: [12970, 15230]
+M8d:
+  voice: Eric
+  pack: ronnage_voices_own
+  file: 2026-12-29/M8a.mp3
+  lines:
+    - of: fishmonger_alois.pass2
+      tone: 'street crier'
+      words: 'Ryby! Kdo nekoupí, ať aspoň přičichne!'
+      cut: [10, 3140]
+    - of: courier_bohous.pass2
+      tone: 'fast, out of breath'
+      words: 'Z cesty, pošta! Tedy, prosím, z cesty, pošta!'
+      cut: [7850, 11090]
+W3d:
+  voice: Sarah
+  pack: ronnage_voices_own
+  file: 2026-12-29/W3a.mp3
+  lines:
+    - of: armourer_bozena.pass2
+      tone: 'strict, dry'
+      words: 'Ta přezka! Takhle mi do boje nikdo nepůjde.'
+      cut: [70, 3080]
+    - of: armourer_marketa.pass2
+      tone: 'matter-of-fact'
+      words: 'Rachotí to. Je to zbroj, nebo hrnce?'
+      cut: [3480, 6230]
+    - of: armourer_johana.pass2
+      tone: 'teasing'
+      words: 'Kdo pospíchá, ten se zaplete. Vím to od sítí.'
+      cut: [6440, 9690]
+    - of: quartermaster_jitka.pass2
+      tone: 'tired, sardonic'
+      words: 'Nekupuješ? Tak aspoň závistivě koukej.'
+      cut: [10020, 13080]
+M3d:
+  voice: Daniel
+  pack: ronnage_voices_own
+  file: 2026-12-29/M3a.mp3
+  lines:
+    - of: chronicler_zdislav.pass2
+      tone: 'scholarly, dry'
+      words: 'Kráčej tišeji, pod tebou spí celá kapitola.'
+      cut: [50, 3810]
+    - of: harbormaster_vavrinec.pass2
+      tone: 'bored clerk'
+      words: 'Osoba. Jedna. Směr neurčitý. Zapsáno.'
+      cut: [4210, 8160]
+    - of: patrol_slavek.pass2
+      tone: 'precise, slightly lost'
+      words: 'Osm set dvanáct, osm set… A můžu začít znovu.'
+      cut: [8480, 13050]
+W4d:
+  voice: Bella
+  pack: ronnage_voices_own
+  file: 2026-12-29/W4a.mp3
+  lines:
+    - of: keeper_alzbeta.pass2
+      tone: 'very old woman, quiet, slow, mysterious'
+      words: 'Psst. Zrovna si povídá s Blaty.'
+      cut: [70, 2750]
+    - of: keeper_alzbeta.pass3
+      tone: 'very old woman, strict, whispering'
+      words: 'Prádlo na kámen nepatří. Ani tvoje.'
+      cut: [3020, 5930]
+W5d:
+  voice: Samantha
+  pack: ronnage_voices_own
+  file: 2026-12-29/W5a.mp3
+  lines:
+    - of: mirewife_otylie.pass2
+      tone: 'old swamp woman, raspy, eerie, amused'
+      words: 'Ten vlevo tě zdraví. Nekoukej tam, stydí se.'
+      cut: [50, 4130]
+W9e:
+  voice: Nana Margaret
+  pack: ronnage_voices_own
+  file: 2026-12-29/W9b.mp3
+  lines:
+    - of: keykeeper_kunhuta.first
+      tone: 'old woman, strict, dry'
+      words: 'Utři si boty. Devět pokolení se tu utíralo a výjimky nedělám.'
+      cut: [0, 4930]
+    - of: keykeeper_kunhuta.again
+      tone: 'old woman, pleased, dry'
+      words: 'Boty? Výborně. Polévka je na plotně a Nikdo v čele stolu.'
+      cut: [5240, 10190]
+    - of: keykeeper_kunhuta.after
+      tone: 'old woman, warm, confiding'
+      words: 'Víš, že se směju pokaždé, když jdu kolem toho praporu?'
+      cut: [10540, 14050]
+M13d:
+  voice: Warren
+  pack: ronnage_voices_own
+  file: 2026-12-29/M13a.mp3
+  lines:
+    - of: night_watch_lampert.first
+      tone: 'startled, then relieved, sleepy'
+      words: 'Stůj! Kdo tam? Správně se odpovídá Nikdo, ale beru i tebe.'
+      cut: [0, 5100]
+    - of: night_watch_lampert.again
+      tone: 'sleepy, dutiful'
+      words: 'Na hradbách klid, na nádvoří klid, v kuchyni polévka. To je celé hlášení.'
+      cut: [5340, 11240]
+    - of: night_watch_lampert.road
+      tone: 'yawning'
+      words: 'Mluv, já budu zatím přešlapovat.'
+      cut: [11530, 14860]
+    - of: night_watch_lampert.after
+      tone: 'tired, wry'
+      words: 'Zkusil jsem si lehnout. U ovečky číslo 11 403 mě napadlo zkontrolovat hradby.'
+      cut: [15080, 22010]

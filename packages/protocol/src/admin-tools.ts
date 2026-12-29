@@ -216,6 +216,20 @@ export interface GmClientErrorEntry {
   source?: string | undefined;
 }
 
+/** = `BugReportView` of bug-report.ts (spelled out, see the file comment). */
+export interface GmBugReportView {
+  camera: { look: number; tilt: number; dist: number };
+  heading: number;
+  floorM: number;
+  time: number;
+  weather: string;
+  tide?: { share: number; rising: boolean } | undefined;
+  quality: string;
+  touch: boolean;
+  windows: string[];
+  target?: string | undefined;
+}
+
 /** = `AccountRole` of chat.ts (spelled out: no import of chat.ts, see the file comment). */
 export type GmToolsRole = 'player' | 'gm' | 'admin';
 
@@ -325,6 +339,10 @@ export interface GmBugReportDetail extends Omit<GmBugReportSummary, 'preview'> {
   viewport: { width: number; height: number } | null;
   /** Truncated `User-Agent` header (≤ 512 characters). */
   userAgent: string | null;
+  /** Additive: level and class of the character when it reported, and what it saw (absent = unknown). */
+  characterLevel?: number;
+  characterClass?: string;
+  view?: GmBugReportView;
   /** M4.16 (additive): the measurement of the performance monitor, when it was on. */
   performance?: string;
   /** Captured client errors, newest last (≤ 20). */

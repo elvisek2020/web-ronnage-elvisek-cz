@@ -82,6 +82,12 @@ verze. Skript smyčky ladění čte příznak připravenosti a ukládá snímky 
   `qset=postProcessing:fxaa,shadowMapSize:1024`, a změří, co funkce stojí
   (`applyQualityOverrides` v `photo-params.ts`).
 
+**Pohled z hlášení hráče.** Adresu z čísel, která přišla se „Zpětnou vazbou“, skládá `bugReportViewPath` (`@ronnage/protocol`) z týchž parametrů: `x`, `z` postavy, `h=0`
+(herní kamera míří na nohy), `look`, `tilt`, `dist`, `time`, `weather`, `tide`, `rising`, `quality`, `people=1`, `figure=idle`, `turn` a `class`. Vypíše ji `reports show <číslo>`
+v řádku `open` a otevře tlačítko v okně „Správa hry“. Stačí ji připsat za adresu kteréhokoli běžícího klienta, i vývojového, a velikost okna nastavit podle `viewport`. Co na obrázku není: ostatní
+hráči, tvorové (ani vybraný), kořist, předměty úkolů (ty ukáže jen `quest=`), okna, výstroj postavy a to, co na světě mění její úkoly (na hradě celá vrstva `render/castle-life`: zbroje, střílny s runami, stůl a prapory). Stíny mraků plynou, takže jas téhož místa se může lišit.
+Vedle otevřeného okna (`windows` v hlášení, např. Postava, rozhovor nebo síň slávy) hra obraz odsouvá stranou a při rozhovoru kameru přiblíží, fotografie drží postavu uprostřed: místo a směr sedí, výřez ne. Shodu parametrů hlídá `diagnostics/report-view.test.ts`.
+
 Záběr `lake_sunset` má čas 0,737 místo 0,755 z návrhu: při dráze slunce z §11.2 (západ v 0,75)
 by v 0,755 slunce už zapadlo, v 0,737 stojí 4° nad obzorem za západním hřebenem a jeho třpyt
 přetíná jezero.

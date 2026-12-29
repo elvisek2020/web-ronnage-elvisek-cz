@@ -19,6 +19,7 @@ import { PICK_IDS } from '../../render/pick-ids';
 import { LAMP_FIGHT_KEYS } from '../../ui/encounter-banner-model';
 import { createLampHud } from '../../ui/lamp/lamp-hud';
 import { ANSWERS } from '../answers/public';
+import { OWN_STATS } from '../combat/public';
 import { ENCOUNTERS } from '../encounters/public';
 import { QUESTS_IN_TALK } from '../npc/public';
 import { SKILLS } from '../skills/public';
@@ -65,6 +66,7 @@ export const lampFeature = defineClientFeature({
 
     const view = createLampHud({
       ...{ t, slot: ctx.slot, catalog: skills.catalog, needsBar: () => !isTouchMode() },
+      own: () => find(OWN_STATS)?.now() ?? null,
       candleIcon: items?.items[candleId]?.icon ?? 'gem',
       tryIt: ({ fight }) => void send('encounter_start', { id: fight }),
       answer: (answer: BranchAnswer) => void send('branch_choose', { answer }),

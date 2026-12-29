@@ -20,7 +20,7 @@ afterEach(() => void delete (globalThis as { document?: unknown }).document);
 
 function show(open: number, rank: number, points: number, level: number) {
   const guide = withDeeper(GUIDE, open);
-  const strip = createLearnStrip({ t: spell, catalog });
+  const strip = createLearnStrip({ t: spell, catalog, own: () => null });
   strip.show(lessonOf(guide, 'class.warden', { answer: 'stay', rank }, points, level));
   const root = strip.element as unknown as FakeElement;
   return {

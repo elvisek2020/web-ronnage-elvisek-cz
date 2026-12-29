@@ -20,6 +20,8 @@ export function answerTo(
 ): CompanionAnswer | null {
   if (!now || !before) return null;
   if (before.mood === 'comes' && now.mood === 'with') return late ? 'on_foot' : null;
+  // K1: a fight he only watches begins. Nobody shall wait for a bun in it.
+  if (now.watches && !before.watches && before.mood === 'with') return 'watches';
   switch (now.reason) {
     case 'refuses':
       return now.mood === 'stays_out' && before.mood !== 'stays_out' ? 'refuses' : null;

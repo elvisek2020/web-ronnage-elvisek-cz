@@ -4,10 +4,11 @@
  * on one byte, the **tone** (`person-material.ts` reads it). The result has no colours of a person in it, so
  * everybody in the same clothes shares it.
  */
-import { BufferAttribute, BufferGeometry, Matrix4, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
 import { OUTFIT_TINT_ATTRIBUTE } from '../outfit-tint';
 import { restMatrix, type BodyRig, type BoundPart } from './body-rig';
 import { srgbToLinear } from './both-bodies';
+import { DRESS_BIND, DRESS_STEPS } from './dress-space';
 import { WHITE_PLACE as BARE_PLACE, type AtlasPlace } from './head-atlas';
 
 /** Clothes in their painted colours. */
@@ -30,16 +31,6 @@ export const FADE_ATTRIBUTE = 'aFade';
 /** Marks skin that looks out of a piece of clothing (fingers of a cut glove): it takes the colour of the player's skin. */
 export const BARE_ATTRIBUTE = '_bare';
 const BARE_SKIN: HeadTone = { role: 'skin', base: '#ffffff' };
-
-/** Positions are stored as 16-bit steps in a cube of this half size around this height (m): 0.04 mm a step. */
-const CUBE_HALF_M = 1.3;
-const CUBE_CENTER_Y_M = 0.95;
-const STEPS = 32767;
-
-/** Stored position -> metres of the rest pose; the bind matrix of every mesh drawn with a dress. */
-export const DRESS_BIND = new Matrix4()
-  .makeScale(CUBE_HALF_M, CUBE_HALF_M, CUBE_HALF_M)
-  .setPosition(0, CUBE_CENTER_Y_M, 0);
 
 /** Colour of a part of the head: tinted by its role over the colour of its own material. */
 export interface HeadTone {
@@ -134,9 +125,9 @@ export function joinDress(parts: readonly DressPart[], rig: BodyRig): Dress {
       if (Math.max(Math.abs(point.x), Math.abs(point.y), Math.abs(point.z)) > 1) {
         throw new Error('a part of the clothes reaches too far');
       }
-      position[o] = Math.round(point.x * STEPS);
-      position[o + 1] = Math.round(point.y * STEPS);
-      position[o + 2] = Math.round(point.z * STEPS);
+      position[o] = Math.round(point.x * DRESS_STEPS);
+      position[o + 1] = Math.round(point.y * DRESS_STEPS);
+      position[o + 2] = Math.round(point.z * DRESS_STEPS);
       if (up) point.fromBufferAttribute(up, from).transformDirection(turn);
       else point.set(0, 1, 0);
       normal[o] = Math.round(point.x * 127);

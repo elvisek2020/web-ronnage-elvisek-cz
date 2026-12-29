@@ -19,6 +19,7 @@ export function subscribeCompanions(bus: EventBus, ctx: SimContext): void {
     walks: new Map(),
     friends: new Map(),
     pebbleAtMs: new Map(),
+    given: new Map(),
     brings: new Map(),
   };
   setCompanionsState(world, state);
@@ -44,6 +45,18 @@ export function subscribeCompanions(bus: EventBus, ctx: SimContext): void {
   bus.on('gm.teleported', ({ entity }) => jumped(entity));
   bus.on('vitals.respawned', ({ entity }) => jumped(entity));
 
+  if (active.rules.food) {
+    const did = (entity: EntityId): void => {
+      if (state.walks.size === 0) return;
+      const walk = walkWith(state, entity);
+      if (walk) walk.deedAtMs = clock.nowMs;
+    };
+    // A miss counts, being struck does not, nor what a poison or a fire of his does without him.
+    bus.on('combat.attack_resolved', ({ src }) => did(src));
+    bus.on('skills.cast_started', ({ entity }) => did(entity));
+    bus.on('skills.used', ({ entity }) => did(entity));
+  }
+
   bus.on('presence.player_left', ({ characterId, entity }) => {
     const walk = state.walks.get(characterId);
     if (walk) removeBody(ctx, walk);
@@ -53,6 +66,9 @@ export function subscribeCompanions(bus: EventBus, ctx: SimContext): void {
     // Pockets that are full again need no memory.
     for (const [id, atMs] of state.pebbleAtMs) {
       if (atMs <= clock.nowMs) state.pebbleAtMs.delete(id);
+    }
+    for (const [id, { bunAtMs, loafAtMs }] of state.given) {
+      if (Math.max(bunAtMs, loafAtMs) <= clock.nowMs) state.given.delete(id);
     }
   });
 

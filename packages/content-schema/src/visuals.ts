@@ -15,6 +15,7 @@ import { GROUND_TYPES, PROP_MODELS } from './maps';
 import { NPC_IDLES, NpcLookSchema } from './npcs';
 import { MOB_MODELS } from './schemas';
 import { EffectsVisualsSchema } from './effects';
+import { FigureVisualsSchema } from './figure';
 import { WardrobeSchema } from './wardrobe';
 
 /**
@@ -581,5 +582,7 @@ export const VisualsSchema = z.strictObject({
   wardrobe: WardrobeSchema.optional(),
   /** Looks of the actions from content/visuals/effects.yaml, optional like `environment`: absent = none is drawn. */
   effects: EffectsVisualsSchema.optional(),
+  /** Build of the two bodies from content/visuals/figure.yaml, optional like `environment`: absent = as the files are. */
+  figure: FigureVisualsSchema.optional(),
 });
 export type Visuals = z.output<typeof VisualsSchema>;

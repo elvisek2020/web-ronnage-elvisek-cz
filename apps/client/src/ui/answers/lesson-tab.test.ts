@@ -44,7 +44,7 @@ function setup({ rank = 1, points = 30_000, offered = true, open = 0, level = 23
     calls: () => (isAffordable(lesson()) ? 'now' : null),
     mount(npcId, host) {
       tab = createLessonTab({
-        ...{ t: spell, npcId, host, catalog: null, lesson },
+        ...{ t: spell, npcId, host, catalog: null, lesson, own: () => null },
         net: {
           get busy() {
             return now.busy;

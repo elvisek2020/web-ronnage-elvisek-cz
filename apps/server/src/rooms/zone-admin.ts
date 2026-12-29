@@ -201,6 +201,9 @@ export function bugReportDetailOf(record: BugReportInboxRecord): GmBugReportDeta
         ? { width: record.viewportWidth, height: record.viewportHeight }
         : null,
     userAgent: record.userAgent,
+    ...(record.characterLevel === null ? {} : { characterLevel: record.characterLevel }),
+    ...(record.characterClass === null ? {} : { characterClass: record.characterClass }),
+    ...(record.view === null ? {} : { view: record.view }),
     ...(record.performance === null ? {} : { performance: record.performance }),
     errors: record.clientErrors.map((entry) => ({ ...entry })),
   };

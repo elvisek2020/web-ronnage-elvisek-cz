@@ -59,7 +59,7 @@ export const DROPS = serviceToken<{
 /** What the keys do, for buttons under a finger and old places of the bar; `touch` and `skills`. */
 export const PLAYER_ACTIONS = serviceToken<PlayerActions>('app.player_actions');
 
-/** What this device remembers for itself (never `localStorage` directly); null = nothing. Only `touch`. */
+/** What this device remembers (never `localStorage` directly; records of a section go to the account as well); null = nothing. Only `touch`. */
 export const DEVICE_STORAGE = serviceToken<Pick<Storage, 'getItem' | 'setItem'> | null>(
   'app.device_storage',
 );

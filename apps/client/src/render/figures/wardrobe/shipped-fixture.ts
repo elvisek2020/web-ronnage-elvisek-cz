@@ -8,6 +8,7 @@ import {
   type ContentBundle,
   type ItemCatalog,
   type ItemCatalogSource,
+  type MobPerson,
 } from '@ronnage/content-schema';
 import { encodeWorn } from '@ronnage/protocol';
 import { planStarterKit } from '@ronnage/shared';
@@ -70,6 +71,20 @@ export function shippedCatalogs(): { render: RenderCatalog; items: ItemCatalog }
     visuals: bundle.visuals,
   } as unknown as RenderCatalog;
   return { render, items: itemCatalogOf(bundle) };
+}
+
+/** Every creature of the built content that is a person, and the band it calls (`ai.pack_call.band`). */
+export function shippedMobPeople(): { id: string; band?: string; person: MobPerson }[] {
+  const { mobs } = JSON.parse(readFileSync(BUNDLE_URL, 'utf8')) as ContentBundle;
+  return Object.entries(mobs).flatMap(
+    ([
+      id,
+      {
+        ai,
+        appearance: { person },
+      },
+    ]) => (person ? [{ id, band: ai.pack_call?.band, person }] : []),
+  );
 }
 
 export interface StarterGear {

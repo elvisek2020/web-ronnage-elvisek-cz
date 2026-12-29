@@ -22,7 +22,11 @@ appearance:
     calls:
       {
         fight:
-          [{ text_key: mob_call.ash_raider_f.call1 }, { text_key: mob_call.ash_raider_f.call2 }],
+          [
+            { text_key: mob_call.ash_raider_f.call1 },
+            { text_key: mob_call.ash_raider_f.call2 },
+            { text_key: mob_call.ash_raider_f.call3 },
+          ],
         flee: { text_key: mob_call.ash_raider_f.flee },
       }
 stats:

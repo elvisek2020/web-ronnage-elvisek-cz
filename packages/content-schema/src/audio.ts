@@ -46,6 +46,8 @@ export const OPTIONAL_SFX_IDS = [
   'quest_complete',
   'quest_chapter',
   'burn',
+  /** K1: somebody throws his friend something to eat. */
+  'food_throw',
   /** R2.1 fights: a mark begins to fill, stones or ash come down, a heavy creature runs past, a cast is broken. */
   'mark_warn',
   'stones_land',

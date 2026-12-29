@@ -56,8 +56,8 @@ Každý řádek má test ve `voice/greeting-voice.test.ts`, `audio/speech.test.t
 
 ## Hlášky lidí, když jdeš kolem
 
-Kdo projde kolem člověka, někdy od něj uslyší jednu větu („Šimon si odskočil. Slyšíš tu krásu?“). Je to jen věc klienta, server o ní neví. Má ji 56 lidí z 58
-(Blanka a Ignác zatím ne). Slova `npc_text.<jméno>.pass1` (`content/i18n/cs.passing.yaml`), klip `asset.voice_<jméno>_pass1`, pravidla v bloku `passing` souboru
+Kdo projde kolem člověka, někdy od něj uslyší jednu větu („Šimon si odskočil. Slyšíš tu krásu?“). Je to jen věc klienta, server o ní neví. Má ji 59 lidí
+(Blanka, Kunhuta, Lampert a Kašpar zatím ne), 42 z nich dvě a Alžběta tři. Slova `npc_text.<jméno>.pass1` (`content/i18n/cs.passing.yaml`), klip `asset.voice_<jméno>_pass1`, pravidla v bloku `passing` souboru
 `content/voices.yaml`. Další větu (`pass2`, `pass3`) stačí nahrát a zapsat, kód se nemění; kdo má víc vět, řekne vždy tu, kterou hráč slyšel nejdávněji.
 
 | Pravidlo                                                                | Číslo (`passing`)                      |
@@ -66,7 +66,7 @@ Kdo projde kolem člověka, někdy od něj uslyší jednu větu („Šimon si od
 | jestli promluví, se rozhodne jednou za příchod; znovu až po odchodu nad | `again_m` 14 m                         |
 | šance, u stráží (`role: guard`) větší                                   | `chance` 0,5, `chance_of` 0,9          |
 | mezi dvěma hláškami kohokoli                                            | `gap_s` 25 s                           |
-| týž člověk znovu / tatáž slova znovu                                    | `person_s` 5 / `words_s` 30 min        |
+| týž člověk znovu / tatáž slova znovu                                    | `person_s` 10 / `words_s` 30 min       |
 | ticho po boji, rozhovoru, poplachu a okně                               | `calm_s` 12 s                          |
 | jak dlouho slova stojí nad hlavou                                       | `show_s` 4,5 s                         |
 
@@ -84,7 +84,8 @@ Kdo projde kolem člověka, někdy od něj uslyší jednu větu („Šimon si od
 - Vypínač „Hlášky lidí, když jdeš kolem“ je v Nastavení → Zvuk (`interface.passingWords`, výchozí zapnuto, patří k účtu v části `view`). Posuvník „Hlasy“ platí i pro ně.
 
 **Aby se z náměstí nestala voliéra** (`voice/passing-walks.test.ts`: skutečná mapa, lidé, chodci podle jízdního řádu, cesty po kolizní mřížce, běh 9 m/s, 60 hodů kostkou;
-každý se počítá za viditelného, hra je tedy spíš tišší). Dva naráz nikdy, tatáž slova dvakrát v žádné z procházek. Tabulku vypíše
+každý se počítá za viditelného, hra je tedy spíš tišší). Dva naráz nikdy, tatáž slova dvakrát v žádné z procházek. S druhými větami (29. 12. 2026) vychází stejně,
+protože týž člověk mluví znovu až po 10 minutách místo po pěti; s pěti by jich Lipovec řekl až deset. Tabulku vypíše
 `PASSING_REPORT=1 pnpm vitest run --project client passing-walks`.
 
 | Procházka                                  | Trvá  | Hlášek (nejméně–nejvýš) | Za minutu | Nejdelší ticho |
@@ -95,7 +96,8 @@ každý se počítá za viditelného, hra je tedy spíš tišší). Dva naráz n
 | Kotvínem od Horní brány do přístavu        | 23 s  | 1,0 (1–1)               | jedna     | 21 s           |
 | po silnici z Lipovce do Kotvína            | 155 s | 3,2 (2–4)               | 1,2       | 2,5 min        |
 
-**Co zbývá na nové nahrávky:** večer, počasí, věty po nájezdu a po „Cizím ohni“, další pokřiky Popelářů a slova strážce po prohře. Potřebují i nové podmínky v kódu.
+**Nahrané, ale bez okamžiku v klientovi** (29. 12. 2026, 41 řádků; klipy, střihy a slova leží v `_docs/design-2026-12-29/hlasy/`, jen lokálně): večer (11), déšť (3), mlha (1), po vyhrané a prohrané události (7), Popeláři, když postavu ztratí, porazí,
+nebo jim uhasí oheň (9), strážce po výhře (1), Kašparova hláška, která patří jen k jeho kameni, a jeho pozdrav `home` (hlasy ho neznají a Alois by ho pak musel mít také), kámen Zpátky (3) a Soumar z Výhně (4). `event_lost` se střetne s pravidlem ticha v kouři.
 
 ## Hlasitost
 
@@ -126,13 +128,15 @@ každý se počítá za viditelného, hra je tedy spíš tišší). Dva naráz n
 2. Řádek v `content/voices.yaml` pod klíčem pozdravu `npc_text.<jméno>.<first|again|after|road|quest|ember>` (hláška kolemjdoucím `…pass1`), slova jsou jeden nepřerušený kus toho textu.
 3. `pnpm content:check`. Řádek bez klipu je jen varování a člověk mlčí, klip bez řádku je chyba. Kód se nemění.
 
-Nahraní jsou všichni: 58 lidí, 152 pozdravů, a k tomu deset pokřiků Popelářů (R2.2). Nový člověk bez nahrávky je v `content:check` jedno souhrnné varování (`unrecordedGreetings`) a shodí `tools/content-build/src/m65.test.ts`,
+Nahraní jsou všichni: 63 lidí a 172 pozdravů, k tomu pokřiky Popelářů, slova strážce, obou stínů, Bdělých (muž `vigil`, žena `vigil_f`) a Pana domácího. Nový člověk bez nahrávky je v `content:check` jedno souhrnné varování (`unrecordedGreetings`) a shodí `tools/content-build/src/m65.test.ts`,
 aby na něj nikdo nezapomněl.
 
 **Pokřiky (R2.2):** `mob_call.<hlas>.<call1–call4|flee>`, klip `asset.voice_<hlas>_<pokřik>`, pravidla `calls` ve `voices.yaml` (do 22 m, pravděpodobnost 0,6, mezera 9 s,
-slova 2,6 s). Hlasy jsou `ash_raider_m`, `ash_raider_f` a `ash_master`. Bez klipu se jen čtou.
+slova 2,6 s). Hlasy jsou `ash_raider_m`, `ash_raider_f` a `ash_master`, od 29. 12. 2026 i `vigil`, `vigil_f`, `landlord`, `shadow_goes` a `shadow_stays`.
+Pokřik smí patřit i tvorovi, který není člověk (`appearance.calls`). Bez klipu se jen čtou.
+Podle hlasu klient pozná i Bdělé (`isOfBdeli` v `render/figures/mob-person.ts`: únava, odchod do mlhy, žádné zasyčení). Další hlas Bdělých patří do `BDELI_VOICES`.
 
-**Místo:** 230 klipů má 6,21 z 10 MB (`VOICES_MAX_BYTES`), jedna věta stojí asi 27 kB.
+**Místo:** 313 klipů má 8,35 z 10 MB (`VOICES_MAX_BYTES`), jedna věta stojí asi 27 kB.
 
 Jiný druh hlasu (průvodce kapitolou) může použít `speak`, ale místo je jen jedno: kdo začne, utne předchozího. Kdo to nechce, ptá se nejdřív `speaking`.
 

@@ -187,6 +187,14 @@ function hearthAt(
   hang(r, name, 'north', x, 0, () => hearthBreast(r.w, look, emblem));
   r.b.free(r.w, () => against(r.w, r.walls, 'north', x, r.y, () => hearthFoot(r.w, look)));
   r.b.lamp(r.id, x, r.y + 0.8, r.walls.north + look.deep + 0.25, power);
+  // The mantel and the breast over it hide more than the wall behind them.
+  for (const [halfX, deep, high] of [
+    [look.half + 0.42, look.deep, look.high + 1.2],
+    [look.half * 0.9, look.deep * 0.66, look.top],
+  ] as const) {
+    const z = r.walls.north + deep / 2;
+    r.b.part(name, { x, z, halfX, halfZ: deep / 2, yMin: r.y + look.high, yMax: r.y + high });
+  }
 }
 
 // --- the hall ---------------------------------------------------------------------------------

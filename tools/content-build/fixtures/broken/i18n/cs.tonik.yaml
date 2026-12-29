@@ -7,6 +7,7 @@ ui.companion.quiet: x
 ui.companion.talk: x
 ui.companion.menu: x
 ui.companion.frame: x
+ui.companion.watches: x
 ui.companion.warn: x
 ui.companion.mood.home: x
 ui.companion.mood.comes: x

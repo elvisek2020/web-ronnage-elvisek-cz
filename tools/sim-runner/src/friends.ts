@@ -34,6 +34,7 @@ import { Dodger } from './dodge';
 import { buttonsOf, HANDS, nextButton, pressedOf } from './duel';
 import { BETWEEN_FIGHTS_S, boughtSet } from './economy';
 import { MAGE, placesOf, WARDEN } from './party';
+import { whistleFor } from './whistle';
 
 const ZONE = 'zone.greenhollow';
 
@@ -66,6 +67,8 @@ export interface FriendsFight {
   draughts?: number;
   /** False = they fight side by side without a bond: the rules of today. */
   bond?: boolean;
+  /** K1: the first one has whistled for the companion, who is there when it begins (with a bond he sits at home). */
+  companion?: boolean;
   limitS?: number;
 }
 
@@ -77,6 +80,9 @@ export interface FriendsResult {
   dealt: number[];
   xp: number[];
   sp: number[];
+  /** K1: buns and loaves of the companion in one fight. */
+  buns: number;
+  loaves: number;
   /** Kills and experience an hour. */
   kills: number;
   xpPerHour: number[];
@@ -92,7 +98,7 @@ export function awake(content: ContentBundle): ContentBundle {
 }
 
 function fightOnce(options: FriendsFight, seed: number) {
-  const { who, count = 1, dodge, draughts = 0, bond = true, limitS = 240 } = options;
+  const { who, count = 1, dodge, draughts = 0, bond = true, companion, limitS = 240 } = options;
   const content = awake(options.content);
   const mob = content.mobs[options.mob]!;
   const zone = content.zones[ZONE]!;
@@ -154,6 +160,12 @@ function fightOnce(options: FriendsFight, seed: number) {
       run(PROGRESSION_COMMANDS.step, me[i]!.entity, { member: friend.member });
     });
   }
+  const eaten = { bun: 0, loaf: 0 };
+  if (companion) {
+    // On ground he refuses the first one is alone, as in the game.
+    whistleFor(sim, me[0]!.entity, 'hero-0');
+    sim.bus.on('companions.food', ({ kind }) => void (eaten[kind] += 1));
+  }
   run(SPAWN_COMMANDS.populate, null, { zoneId: ZONE });
   const mobs = world.query(Mob);
   const startMs = sim.clock.nowMs;
@@ -209,6 +221,7 @@ function fightOnce(options: FriendsFight, seed: number) {
   const total = me.reduce((sum, { dealt }) => sum + dealt, 0) || 1;
   return {
     won: mobs.every(isDead),
+    eaten,
     seconds: (sim.clock.nowMs - startMs) / 1000,
     who: me.map(({ entity, dealt, taken, xp, sp }) => {
       const { mp, maxMp } = world.require(entity, Mana);
@@ -243,6 +256,8 @@ export function friendsFight(options: FriendsFight, fights: number): FriendsResu
   const result = {
     ...{ won: mean(({ won }) => (won ? 1 : 0)), seconds, xp, sp: each((one) => one.sp) },
     ...{ stands: each(({ stands }) => (stands ? 1 : 0)), dealt: each((one) => one.dealt) },
+    buns: mean(({ eaten }) => eaten.bun),
+    loaves: mean(({ eaten }) => eaten.loaf),
     kills: (3600 / cycle) * (options.count ?? 1),
     xpPerHour: xp.map((one) => (3600 / cycle) * one),
   };

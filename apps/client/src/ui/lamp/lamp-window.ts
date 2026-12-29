@@ -7,6 +7,7 @@ import type { BranchAnswer, SkillCatalog } from '@ronnage/content-schema';
 import type { LampCard, LampHalf } from '../../answers/lamp';
 import type { Translate } from '../../i18n/translator';
 import { skillOf } from '../../skills/catalog';
+import { type OwnNumbers, resultLines } from '../../skills/skill-results';
 import { skillTooltipLines } from '../../skills/skill-text';
 import { itemArt, skillArt } from '../art-icon';
 import {
@@ -28,6 +29,8 @@ import './lamp.css';
 export interface LampWindowOptions {
   readonly t: Translate;
   readonly catalog: SkillCatalog | null;
+  /** The numbers of the own character as they are now, for what a button does in its hands. */
+  readonly own: () => OwnNumbers | null;
   /** Vector icon of the candle. */
   readonly candleIcon: string;
   /** Fingers have the round button: nothing has to lie on the bar for them. */
@@ -124,11 +127,13 @@ export function createLampWindow(options: LampWindowOptions): LampWindow {
     const entry = skillOf(catalog, form);
     const picture = h('span', 'lamp-skill__art', { 'aria-hidden': true });
     if (entry) picture.append(skillArt(form, entry.icon, ''));
+    const says =
+      entry && skillTooltipLines(entry, t, resultLines(entry, options.own(), catalog, t));
     const price = sp === null ? t('ui.branch.learn.learned') : t('ui.lamp.points', { sp });
     return h(
       'li',
       '',
-      { title: entry ? skillTooltipLines(entry, t).join('\n') : '' },
+      { title: says?.join('\n') ?? '' },
       picture,
       h('span', '', {}, h('b', '', {}, nameOf(form)), h('small', '', {}, price)),
     );

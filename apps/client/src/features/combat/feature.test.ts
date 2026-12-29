@@ -57,7 +57,10 @@ beforeEach(() => {
     audio: { combatEvents: sounds },
     around: { player: () => null, mob: (id: number) => mobs.get(id) ?? null },
     settings: { get: () => ({ controls }) },
-    hud: { element: { closest: () => null, querySelectorAll: () => [] } },
+    hud: {
+      element: { closest: () => null, querySelectorAll: () => [] },
+      combat: { setSkillContext: () => undefined },
+    },
     world: {
       mobSnapshot(id: number) {
         const seen = around.find((mob) => mob.id === id);

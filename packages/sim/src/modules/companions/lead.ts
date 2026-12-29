@@ -20,6 +20,7 @@ import {
   turnUp,
 } from './follow';
 import { gridNow, groundFor, isOpen, placeBehind, refusalAt, type CompanionGround } from './ground';
+import { giveFood, watchFight } from './food';
 import { throwPebble } from './pebble';
 import {
   comeOnFoot,
@@ -187,6 +188,7 @@ function goAlong(moment: Moment, entity: EntityId): void {
   const own = world.require(entity, Position);
   // The gullies began to run while he stood in one.
   if (!isOpen(grid, own)) return comeOnFoot(ctx, state, walk, true);
+  watchFight(ctx, state, walk);
   const fight = encounterStateOf(ctx, walk.friend);
   if (fight) {
     walk.fetches = null;
@@ -197,6 +199,7 @@ function goAlong(moment: Moment, entity: EntityId): void {
   if (metresBetween(own, friendAt) > state.rules.follow.lost_m) {
     return comeOnFoot(ctx, state, walk, true);
   }
+  giveFood(ctx, state, walk, entity);
   throwPebble(ctx, state, walk, entity);
   if (stepAside(moment, entity)) return;
   if (bring(moment, entity)) return;

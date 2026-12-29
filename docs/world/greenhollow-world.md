@@ -483,7 +483,7 @@ v `content/dialogues` a `cs.yaml` (`npc_text.*`). Rozhodnutí popisuje ADR 0049.
 - **D2 přidalo Toníka** (`npc.runaway_tonik`, před Hedvičinou hospodou, bez obchodu): kluk, kterému patří dřevěný koník s uraženým uchem z kapitoly 7. Jednu zimu byl u ohně, dal mu i toho koníka a téže noci utekl, špatným
   směrem, do Lipovce. Je protějšek Blanky, která „omylem vybrala správný směr“. Jde s tím, kdo je sám ([client-companions.md](../modules/client-companions.md)).
   - **Hlas:** vlídný a suchý. Bojí se a přizná to, má hlad, mluví o polévce, botách a o tom, co se mu po kouscích vrací (slova, vůně, koláč od babičky). Nosí dvě lžíce, jedna není jeho. Nikdy si nestěžuje na lidi od ohně.
-  - **Nebije** („Už jsem toho rozbil a spálil dost.“), nic neslibuje a do táborů, na Hlásku a do Kotle nejde. Před kapitolou 7 říká jen, že byl „u ohně“; slovo Popeláři a jméno Blanka mu do té doby nepatří. Proč moře odchází, neví nikdy.
+  - **Nebije** („Už jsem toho rozbil a spálil dost.“), ale když přítele něco kouše, hodí mu buchtu, a když je zle, bochník „na horší časy“ (K1). Do jeho vlastních soubojů a při nájezdu nehází nic a drží palce. Nic neslibuje a do táborů, na Hlásku a do Kotle nejde. Před kapitolou 7 říká jen, že byl „u ohně“; slovo Popeláři a jméno Blanka mu do té doby nepatří. Proč moře odchází, neví nikdy.
   - **Říká jen to, co je vidět:** cestou nesedí a chleba mu kouká z brašny. Koníka po kapitole 7 našel na lavici, když nesl nádobí; kdo ho tam dal, nechce vědět. První pozdrav neslibuje, že jde hned: nejdřív je úkol.
   - S Tonkou nestojí v jedné větě, jména se pletou. Strýc měl osla, který rozuměl lidem; Fíka to není.
 - **Kde kdo stojí (M6.5):** u svého domu nebo věci, ne všichni na tržišti. V Lipovci má kovář Radim dům na jihozápadě, Božena, Vesna
@@ -623,7 +623,7 @@ cestovnímu kameni, bodu oživení a mob area.
   dostane postava jednorázově XP (přes `progression.grantXp`), toast „Objev“ a záznam do Deníku.
   XP roste s úrovní regionu, čísla jsou jen v YAML.
 - Oblast může nést `vista: {yaw_deg, tilt_deg, distance_m}`. Platí to pro Vyhlídku nad úžlabinou
-  a Vyhlídku na Hřebeni, od H1 i pro severovýchodní baštu Strážova (Bílá stužka). Kamera stojí `distance_m` **za** postavou, proto musí být za ní volno: Vyhlídka na Hřebeni se kvůli
+  a Vyhlídku na Hřebeni, od H1 i pro hrad Strážov: vyhlídka na severní hradbě ukazuje Bílou stužku, kamera se dívá podél hradby, ne přes palác. Kamera stojí `distance_m` **za** postavou, proto musí být za ní volno: Vyhlídka na Hřebeni se kvůli
   tomu v M6.4 přesunula na (813, 375) nad Sedlo a ukazuje jezero, Sedlo a Černou Hlásku. Při prvním vstupu klient na 6 s oddálí kameru, prodlouží mlhu a ukáže
   název (jen klient). Pak se kamera vrátí.
 - Objevy kamenů i míst se ukládají spolu v tabulce `character_discovery`.
@@ -1403,7 +1403,7 @@ nepřijde. **Kdo nehrál kapitolu 9, nesmí nikde slyšet, proč moře odchází
 | Háta, převoznice      | Brodec, u paty mola                    | člun, bedna, tabule s perlami | cestu měří písničkami, perlami platí za sloky                           |
 | Kašpar, počítá vlny   | u kamene za Nádechem, pak vedle Aloise | do kapitoly 9 nic, jen počítá | dvě věty; doma tři. O tom, co zmeškal, mluví tak, jako by to bylo včera |
 
-Portréty mají od 28. 12. 2026, namluvené pozdravy zatím ne: drží je jmenovitý seznam `PEOPLE_WITHOUT_VOICE` v `tools/content-build`, kdo je dostane, ze seznamu odejde.
+Portréty mají od 28. 12. 2026, namluvené pozdravy od 29. 12. 2026 (majitel je týž den schválil).
 
 **Kde je Háta a kde zvonek:** na západním molu Kotvína nikdo nestojí, visí tam jen zvonek; kdo zazvoní, pro toho člun přijede. Háta stojí v Brodci. Texty se toho drží.
 

@@ -3,7 +3,6 @@
  * beaten ones run off (`render/figures/free-ground.ts`). The figures themselves are drawn by `render/mobs.ts`. R2.4: the creature of the
  * own private fight has words for its moments (`callOfFight`), not by chance.
  */
-import { voiceCallOf } from '@ronnage/content-schema';
 import { defineClientFeature } from '../../host/context';
 import type { MobSnapshot } from '../../net';
 import { renderCatalog } from '../../render/assets/catalog';
@@ -15,7 +14,7 @@ import {
   setFreeGround,
 } from '../../render/figures/free-ground';
 import { figureRulesOf } from '../../render/figures/figure-rules';
-import { mobPersonOf } from '../../render/figures/mob-person';
+import { isOfBdeli, mobPersonOf } from '../../render/figures/mob-person';
 import { mobTenantOf } from '../../render/figures/mob-tenant';
 import { ShoutBubbles } from '../../render/shout-bubbles';
 import { bakedVoiceCatalog } from '../../voice/catalog';
@@ -45,9 +44,6 @@ interface Seen {
   readonly casting: string;
 }
 
-/** The Bdělí go into the fog: nothing hisses. */
-const QUIET_LEAVERS = 'vigil';
-
 export const peopleFeature = defineClientFeature({
   id: 'people',
   after: ['npc'],
@@ -59,8 +55,8 @@ export const peopleFeature = defineClientFeature({
     const speakerOf = (templateId: string): Speaker | null => {
       const person = mobPersonOf(catalog, templateId);
       if (person) {
-        const voice = voiceCallOf(person.calls?.fight[0]?.text_key ?? '')?.voice;
-        const smokes = person.defeat === 'flee' && voice !== QUIET_LEAVERS;
+        // The Bdělí go into the fog: nothing hisses.
+        const smokes = person.defeat === 'flee' && !isOfBdeli(person);
         return { calls: person.calls, fades: person.defeat === 'fade', smokes };
       }
       const calls = mobTenantOf(catalog, templateId)?.calls;

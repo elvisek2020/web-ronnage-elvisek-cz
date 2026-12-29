@@ -340,6 +340,20 @@ html.is-touch .hud__meta {
 html.is-touch .hud__chat > .quest-tracker[data-place='dock'] {
   width: min(260px, var(--chat-line));
 }
+/* As short as a folded chat (151 px on a small iPad) the name has the whole line, the way and the count stand under it. */
+html.is-touch .hud__chat > .quest-tracker.has-lead[data-place='dock'] .quest-tracker__brief {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 4px;
+}
+html.is-touch .hud__chat > .quest-tracker.has-lead[data-place='dock'] .qt__mark {
+  grid-row: 1 / 3;
+}
+html.is-touch .hud__chat > .quest-tracker.has-lead[data-place='dock'] .rl-tab__count {
+  position: absolute;
+  right: 6px;
+  bottom: 3px;
+}
 html.is-touch .quest-tracker[data-place='foot'] {
   flex: 0 1 260px;
   min-width: 0;

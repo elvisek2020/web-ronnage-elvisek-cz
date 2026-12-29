@@ -46,14 +46,36 @@ function ownAttribute(source: Attribute): BufferAttribute {
   return new BufferAttribute(array, itemSize, normalized);
 }
 
-/** The shape of a body: `share` = 0 the stored (sturdy) one, 1 the morph target (slender). A new geometry. */
-export function bodyShape(source: BufferGeometry, share: number): BufferGeometry {
-  const geometry = ownGeometry(source);
-  const move = source.morphAttributes.position?.[0];
-  if (!move || share === 0) return geometry;
-  const position = geometry.getAttribute('position');
+/** Moves the points of a geometry in place (`move`) and turns its normals along. */
+export function turned(geometry: BufferGeometry, move: () => void): BufferGeometry {
   const groups = sharedVertices(geometry);
   const before = faceSums(geometry, groups);
+  move();
+  turnNormals(geometry, before, faceSums(geometry, groups));
+  return geometry;
+}
+
+/**
+ * The shape of a body: `share` = 0 the stored (sturdy) one, 1 the morph target (slender). A new geometry. `fit` puts the build of the
+ * body on it, in the same turn.
+ */
+export function bodyShape(
+  source: BufferGeometry,
+  share: number,
+  fit?: (geometry: BufferGeometry) => void,
+): BufferGeometry {
+  const geometry = ownGeometry(source);
+  const move = share === 0 ? undefined : source.morphAttributes.position?.[0];
+  if (!move && !fit) return geometry;
+  turned(geometry, () => {
+    if (move) morph(geometry.getAttribute('position'), move, share);
+    fit?.(geometry);
+  });
+  if (move) relight(geometry);
+  return geometry;
+}
+
+function morph(position: Attribute, move: Attribute, share: number): void {
   for (let i = 0; i < position.count; i += 1) {
     position.setXYZ(
       i,
@@ -62,9 +84,6 @@ export function bodyShape(source: BufferGeometry, share: number): BufferGeometry
       position.getZ(i) + share * move.getZ(i),
     );
   }
-  turnNormals(geometry, before, faceSums(geometry, groups));
-  relight(geometry);
-  return geometry;
 }
 
 /** The alpha of the vertex colour carries the light painted on the slender body against the sturdy one. */
@@ -97,14 +116,38 @@ export function srgbToLinear(channel: number): number {
 function sharedVertices(geometry: BufferGeometry): Uint32Array {
   const position = geometry.getAttribute('position');
   const normal = geometry.getAttribute('normal');
+  const { count } = position;
   const step = (value: number) => Math.floor(value * NORMAL_STEPS);
-  const first = new Map<string, number>();
-  const groups = new Uint32Array(position.count);
-  for (let i = 0; i < position.count; i += 1) {
-    const place = `${position.getX(i)},${position.getY(i)},${position.getZ(i)}`;
-    const key = `${place},${step(normal.getX(i))},${step(normal.getY(i))},${step(normal.getZ(i))}`;
-    groups[i] = first.get(key) ?? i;
-    if (groups[i] === i) first.set(key, i);
+  const keys = new Float32Array(count * 6);
+  const bits = new Int32Array(keys.buffer);
+  // Vertices with one hash hang in a chain: `firsts` its last one, `before` the one in front of each. Text as keys took twice the time of all the rest.
+  const size = 2 ** Math.ceil(Math.log2(count * 2 + 1));
+  const firsts = new Int32Array(size).fill(-1);
+  const before = new Int32Array(count);
+  const groups = new Uint32Array(count);
+  const same = (a: number, b: number): boolean => {
+    for (let k = 0; k < 6; k += 1) if (keys[a * 6 + k] !== keys[b * 6 + k]) return false;
+    return true;
+  };
+  for (let i = 0; i < count; i += 1) {
+    const at = i * 6;
+    // + 0 turns −0 into 0.
+    keys[at] = position.getX(i) + 0;
+    keys[at + 1] = position.getY(i) + 0;
+    keys[at + 2] = position.getZ(i) + 0;
+    keys[at + 3] = step(normal.getX(i)) + 0;
+    keys[at + 4] = step(normal.getY(i)) + 0;
+    keys[at + 5] = step(normal.getZ(i)) + 0;
+    let hash = 0;
+    for (let k = 0; k < 6; k += 1)
+      hash = Math.imul(hash ^ bits[at + k]!, 0x9e3779b1) ^ (hash >>> 15);
+    const slot = (hash ^ (hash >>> 16)) & (size - 1);
+    let other = firsts[slot]!;
+    while (other !== -1 && !same(other, i)) other = before[other]!;
+    groups[i] = other === -1 ? i : other;
+    if (other !== -1) continue;
+    before[i] = firsts[slot]!;
+    firsts[slot] = i;
   }
   return groups;
 }

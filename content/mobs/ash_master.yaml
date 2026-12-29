@@ -24,6 +24,7 @@ appearance:
             { text_key: mob_call.ash_master.call1 },
             { text_key: mob_call.ash_master.call2 },
             { text_key: mob_call.ash_master.call3 },
+            { text_key: mob_call.ash_master.call4 },
           ],
         flee: { text_key: mob_call.ash_master.flee },
       }

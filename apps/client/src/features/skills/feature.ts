@@ -26,6 +26,7 @@ import { attackStyleOf } from '../../ui/action-bar';
 import { SIT_STAND_FIRST_KEY } from '../../ui/rest-model';
 import { createSkillBook } from '../../ui/skill-book';
 import { ANSWERS } from '../answers/public';
+import { OWN_STATS } from '../combat/public';
 import { FIGHTS } from '../fights/public';
 import { createBar } from './bar';
 import { createHudSource } from './hud-source';
@@ -107,6 +108,8 @@ export const skillsFeature = defineClientFeature({
         deeperOf,
         keys: { attack: keyText('attack'), sit: keyText('sit') },
         items: { items: bag.model.entries(), catalog: items },
+        // An open book follows with its next change: a buff that ends must not build it anew under a finger that carries something.
+        own: ctx.find(OWN_STATS)?.now() ?? null,
       });
     };
     const toggleBook = () => {

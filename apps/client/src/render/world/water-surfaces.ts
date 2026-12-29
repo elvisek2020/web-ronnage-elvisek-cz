@@ -321,12 +321,13 @@ export function buildWaterArrays(
     const z = iz * cellSize;
     // M6.3: the sea is one level plane up to its waterline; a river mouth runs down into it.
     const open = masonry?.[key] ? 1 : seaWeight(ix, iz);
-    let level = open === 1 ? seaLevel : vertexLevel(heights, ix, iz);
+    const still = heights.stillAt?.(x, z) ?? null;
+    let level = still ?? (open === 1 ? seaLevel : vertexLevel(heights, ix, iz));
     if (Number.isNaN(level)) level = heights.fieldAt(x, z) - 0.15;
     const groundY = heights.groundAt(x, z);
     // Round 2: on a steep bed (a stream tumbling down a bank) the surface hugs the ground: rim
     // vertices took the level of a higher neighbour cell and hung sheets of water in the air.
-    if (open < 1) {
+    if (open < 1 && still === null) {
       const e = 2 * cellSize;
       const bedSlope =
         Math.hypot(
@@ -358,7 +359,8 @@ export function buildWaterArrays(
     if (masonry?.[key]) {
       // M6.3: at a wall the water is as deep as in the basin, and it goes on under the stone.
       depth = realDepth > 0 ? Math.min(0.55 + realDepth / WATER_FULL_DEPTH_M, 1) : 0.55;
-    } else if (soft) depth = Math.min(depth, softShoreDepth(vertexSoft(soft, cols, rows, ix, iz)));
+    } else if (soft && still === null)
+      depth = Math.min(depth, softShoreDepth(vertexSoft(soft, cols, rows, ix, iz)));
     // Flow: downhill along the water surface (central differences of the vertex levels).
     const fe = 2;
     const flat = open === 1;
@@ -449,6 +451,8 @@ export function buildWaterArrays(
     if (seaWeight(col, row) > 0.5) return false;
     const x = (col + 0.5) * cellSize;
     const z = (row + 0.5) * cellSize;
+    // H1: a moat stands against its cliffs, too.
+    if (heights.stillAt?.(x, z)) return false;
     const e = 2 * cellSize;
     return (
       Math.hypot(

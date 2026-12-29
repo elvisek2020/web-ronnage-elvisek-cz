@@ -8,6 +8,16 @@ ui.news:
   close: Zavřít
   version: verze {version}
 news:
+  v20261229_1900:
+    title: Štíhlejší postavy, Toník léčí a hrad po opravě
+    l1: Muži i ženy mají novou stavbu těla. Užší pas, delší nohy, štíhlejší paže i boty, ve všem oblečení a stejně tak obyvatelé kolem tebe.
+    l2: Na tabletu máš pod pravým palcem tři kulaté dovednosti, na menší obrazovce dvě. Podržením zjistíš, co která umí, a dáš na její místo jinou.
+    l3: Popisky dovedností začínají výsledkem. Řeknou třeba, kolik zranění dá tvoje rána běžnému tvorovi tvé úrovně.
+    l4: Toník teď umí léčit. Když tě něco kouše, hodí ti buchtu, a když je zle, celý bochník. Musíš se ale taky ohánět.
+    l5: Na hradě Strážov už nemizí cimbuří, zábradlí ani stěna, před kterou stojíš. Zábradlí nepřekáží v průchodech a brána i most drží pohromadě.
+    l6: Hradní příkop je plný vody a zahrada se přestěhovala na slunce do předhradí. Ze severní hradby se otevřela vyhlídka na vodopád.
+    l7: Pět dalších lidí má vlastní hlas a namluvených vět je o 83 víc, i v soubojích. Osmnáct předmětů dostalo malované obrázky.
+    l8: Zpětná vazba si pamatuje, kudy se díváš, denní dobu a počasí. Obrázek obrazovky neposílá.
   v20261228_2300:
     title: Nová podoba postav
     l1: Tvorba postavy má novou scénu ve večerním světle. Postava stojí blíž, dívá se na tebe, mrká a u obličeje a vlasů si ji uvidíš zblízka.

@@ -130,7 +130,7 @@ odevzdání i zahození čeká na odpověď serveru, žádný optimistický stav
   2. `line` – jen hlavička s prvním úkolem (značka, co dál, šipka, metry): pod panelem kamene (široká jako on) nebo vedle rozhovoru, obchodu
      a okna Úkoly (184 px, bez klávesy); pokyn, který se nevejde, nahradí jméno místa nebo člověka;
   3. `dock` – když okno nebo panel zabere i to místo (obchod v 1024 × 600, vysoký panel kamene), stejný řádek stojí nad vstupem chatu a je
-     široký jako chat; nad složeným chatem 260 px.
+     široký jako chat; nad složeným chatem 260 px. Pro prsty je jen tak široký jako složený chat (na iPadu mini 151 px): název má celý řádek, šipka, metry a počet stojí pod ním.
   4. `foot` – leží-li okno i přes chat (1024 × 600 při velikosti rozhraní 1,4), je řádek dole vedle ukazatele běhu.
 - Na všech místech je to tentýž prvek, jen mění rodiče. Klik na řádek mimo `list` otevře okno Úkoly. `visibility: hidden` ani
   `display: none` tracker nikdy nedostane (hlídá `quest-hud-css.test.ts`), jen celoobrazovkové překryvy (atlas, nastavení, správa, smrt) kryjí celý HUD.

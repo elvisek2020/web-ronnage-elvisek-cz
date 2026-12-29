@@ -48,11 +48,11 @@ export const BUCKLE_SPOTS: Readonly<Record<EquipSlotName, Spot>> = {
     ...{ bone: 'upperarm_l', at: [-0.09, -0.08, -0.035], low: [0.43, 1.21, 0], pullM: 0.1 },
   },
   head: { bone: 'Head', at: [0.125, 0.077, -0.004], low: [0.3, 1.52, 0.05], pullM: 0.06 },
-  chest: { bone: 'spine_03', at: [0.045, 0.06, 0.19], low: [0, 0.92, 0.42], pullM: 0.1 },
-  legs: { bone: 'pelvis', at: [-0.175, 0.04, 0.07], low: [-0.41, 0.62, 0.08], pullM: 0.12 },
-  hands: { bone: 'hand_r', at: [0.055, -0.01, 0.025], low: [-0.46, 0.34, 0.06], pullM: 0.08 },
+  chest: { bone: 'spine_03', at: [0.045, 0.06, 0.19], low: [0, 0.92, 0.4], pullM: 0.1 },
+  legs: { bone: 'pelvis', at: [-0.175, 0.04, 0.07], low: [-0.37, 0.62, 0.08], pullM: 0.12 },
+  hands: { bone: 'hand_r', at: [0.055, -0.01, 0.025], low: [-0.42, 0.34, 0.06], pullM: 0.08 },
   // A long robe hangs over the boot.
-  feet: { bone: 'foot_l', at: [0.06, -0.02, -0.046], low: [0.46, 0.1, 0.12], pullM: 0.3 },
+  feet: { bone: 'foot_l', at: [0.06, -0.02, -0.046], low: [0.41, 0.1, 0.12], pullM: 0.3 },
 };
 
 const point = new Vector3();

@@ -454,6 +454,13 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 
 ## Vlastní díla projektu RonnAge (všechna práva vyhrazena)
 
+### Hlasy obyvatel z ElevenLabs (umělé, bez skutečného herce) – RonnAge
+
+- Vlastní dílo projektu, vytvořeno: 2026-12-29, nástroj: <https://elevenlabs.io/>
+- Licence: LicenseRef-RonnAge („Own work of the RonnAge project, all rights reserved“), důkaz: `content/licenses/ronnage-voices-elevenlabs.txt`
+- Soubory:
+  - `audio/voices/` (počet souborů: 83)
+
 ### Povrchy oken rozhovoru a obchodu – RonnAge
 
 - Vlastní dílo projektu, vytvořeno: 2026-12-22, nástroj: <https://github.com/elvisek2020/web-ronnage-elvisek-cz>
@@ -477,12 +484,12 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Soubory:
   - `audio/creatures/` (počet souborů: 120)
 
-### Malované ikony předmětů a dovedností – RonnAge
+### Malované ikony předmětů a dovedností (18 ikon předmětů z 29. 12. 2026 je z nástroje ElevenLabs, https://elevenlabs.io/) – RonnAge
 
 - Vlastní dílo projektu, vytvořeno: 2026-12-22, nástroj: <https://openart.ai/>
 - Licence: LicenseRef-RonnAge-NC („Own work of the RonnAge project for non-commercial use only, all rights reserved“), důkaz: `content/licenses/ronnage-painted-icons.txt`
 - Soubory:
-  - `game/icons/item/` (počet obrázků: 143)
+  - `game/icons/item/` (počet obrázků: 161)
   - `game/icons/skill/` (počet obrázků: 39)
   - `game/icons/ui/` (počet obrázků: 11)
 

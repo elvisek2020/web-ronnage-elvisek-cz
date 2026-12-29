@@ -1,7 +1,7 @@
 /**
- * H1 (docs/modules/client-castle.md): what stands outside the walls: stables, smithy, dovecote, the spring and the bread catapult of the ward, and the
- * garden on the floor of the moat. Nobody goes in, so they are outer walls and what one sees through a gate. Every piece stays on the cells the
- * plan closed (`CASTLE_WARD_SOLIDS`, `CASTLE_MOAT`); in the open garden lies only what one may tread on.
+ * H1 (docs/modules/client-castle.md): what stands outside the walls: stables, smithy, dovecote, the spring and the bread catapult of the ward, and their
+ * garden (./castle-garden). Nobody goes in, so they are outer walls and what one sees through a gate. Every piece stays on the cells the
+ * plan closed (`CASTLE_WARD_SOLIDS`).
  */
 import { CASTLE, CASTLE_WARD_SOLIDS } from '@ronnage/shared';
 import {
@@ -19,12 +19,13 @@ import {
   trim,
   type CastleBuilder,
 } from './castle-builder';
+import { castleGarden } from './castle-garden';
 import { castleHook } from './castle-hooks';
-import { barrel, bench, darkWood, iron, logs } from './castle-pieces';
+import { iron } from './castle-pieces';
 import { cutRound, cutSolid } from './cutaway';
 import { ivy } from './ivy';
-import { bays, chimney, finial, paint, quoins, shade } from './kit-parts';
-import type { KitWriter, V2, V3 } from './kit-writer';
+import { chimney, finial, paint, quoins, shade } from './kit-parts';
+import type { KitWriter, V3 } from './kit-writer';
 import { TRIM_STONE, WOOD_GREY } from './town-palette';
 import { TOWN_CUT_M } from './types';
 
@@ -544,10 +545,12 @@ export function castleWard(b: CastleBuilder, landAt: (x: number, z: number) => n
     const high = draw(w, { hx, hz, deep });
     if (!TALL.has(name)) continue;
     if (name !== 'dovecote') cutSolid(w, hx, -hz, name === 'smithy' ? hz - 1.5 : -hz + 0.5);
-    b.hides('mass', { x0: x0 - CX, x1: x1 - CX, z0: z0 - CZ, z1: z1 - CZ }, TOWN_CUT_M, high, base);
+    b.hides('mass', { x0: x0 - CX, x1: x1 - CX, z0: z0 - CZ, z1: z1 - CZ }, TOWN_CUT_M, high, {
+      base,
+    });
   }
   bellPost(b);
-  garden(b, landAt);
+  castleGarden(b, landAt);
 }
 
 /** A post against the northern pier of the outer gate with an arm over the way: the bell hangs from it (`bell` in ./castle-hooks). */
@@ -566,177 +569,6 @@ function bellPost(b: CastleBuilder): void {
       ),
     );
     w.box(bx - 0.2, bx + 0.2, by + 0.55, by + 0.63, foot - 0.2, foot + 0.2, trim, 'rltbfk');
-  });
-}
-
-const BLOSSOMS = [0xb5474f, 0xd9a0ae, 0xe6c86a, 0xe9e4d6, 0x8f74b0, 0xc9693a] as const;
-const UPRIGHT: readonly V2[] = [
-  [0.1, 0.02],
-  [0.9, 0.02],
-  [0.9, 0.95],
-  [0.1, 0.95],
-];
-
-/** Plants in crossed cards; `blossom` null = leaves only. */
-function plant(
-  w: KitWriter,
-  x: number,
-  y: number,
-  z: number,
-  size: number,
-  blossom: number | null,
-  seed: number,
-): void {
-  const p = paint('plaster', blossom ?? 0x6f8f43, 'vine', 1);
-  w.at(x, y, z, chance(seed) * 3, () => {
-    for (let i = 0; i < 2; i++)
-      for (const side of [0, Math.PI])
-        w.at(0, 0, 0, (i * Math.PI) / 2 + side, () =>
-          w.poly(
-            [
-              [-size * 0.62, 0, 0],
-              [size * 0.62, 0, 0],
-              [size * 0.62, size, 0],
-              [-size * 0.62, size, 0],
-            ],
-            p,
-            [0.6, 0.6, 1, 1],
-            UPRIGHT,
-          ),
-        );
-  });
-}
-
-/**
- * The garden on the floor of the moat: four long beds one may step over, a path between them, hives and a bench at the foot of the rock, roses on
- * the wall. Whoever keeps it is not here to be seen.
- */
-function garden(b: CastleBuilder, landAt: (x: number, z: number) => number): void {
-  const { w } = b;
-  const floor = (x: number, z: number) => landAt(CX + x, CZ + z) - COURT;
-  const soil = paint('plaster', 0x4d3a2c, 'cloth', 0);
-  const edge = paint('beam', 0x7a6348);
-  // Beds round the middle of the court: x from -42 to -10, z from 36.2 to 42.4.
-  const beds = [-41, -33.6, -26.2, -18.8].flatMap((x0) => [
-    { x0, x1: x0 + 6.4, z0: 36.3, z1: 38.1 },
-    { x0, x1: x0 + 6.4, z0: 40.2, z1: 42.2 },
-  ]);
-  beds.forEach(({ x0, x1, z0, z1 }, k) => {
-    const y = floor((x0 + x1) / 2, (z0 + z1) / 2);
-    b.free(w, () => {
-      w.box(x0, x1, y - 0.3, y + 0.17, z0, z0 + 0.09, edge, 'rltfk');
-      w.box(x0, x1, y - 0.3, y + 0.17, z1 - 0.09, z1, edge, 'rltfk');
-      w.box(x0, x0 + 0.09, y - 0.3, y + 0.17, z0 + 0.09, z1 - 0.09, edge, 'rlt');
-      w.box(x1 - 0.09, x1, y - 0.3, y + 0.17, z0 + 0.09, z1 - 0.09, edge, 'rlt');
-      w.quad([x0, y + 0.12, z1], [x1, y + 0.12, z1], [x1, y + 0.12, z0], [x0, y + 0.12, z0], soil);
-      // From afar one sheet of blossoms stands for all of them.
-      const [a, c, e, g] = [x0 + 0.1, x1 - 0.1, z0 + 0.1, z1 - 0.1];
-      const herbs = k === 1 || k === 6;
-      const leaf = herbs ? 0x6f8f43 : BLOSSOMS[(k * 2) % BLOSSOMS.length]!;
-      const sheet = paint('plaster', leaf, 'vine', 1);
-      w.quad(
-        [a, y + 0.34, g],
-        [c, y + 0.34, g],
-        [c, y + 0.34, e],
-        [a, y + 0.34, e],
-        sheet,
-        0.85,
-        UPRIGHT,
-      );
-      w.detail(() => {
-        const rows = 3;
-        const columns = Math.round((x1 - x0) / 0.72);
-        for (let r = 0; r < rows; r++)
-          for (let i = 0; i < columns; i++) {
-            const seed = k * 97 + r * 13 + i;
-            const [x, z] = [
-              x0 + 0.35 + ((x1 - x0 - 0.7) * (i + 0.3 * chance(seed, 2))) / (columns - 1),
-              z0 + 0.35 + ((z1 - z0 - 0.7) * r) / (rows - 1),
-            ];
-            // Kitchen herbs and cabbages in two beds, flowers in the others.
-            const blossom = herbs ? null : BLOSSOMS[(k * 2 + r) % BLOSSOMS.length]!;
-            plant(w, x, y + 0.1, z, (herbs ? 0.34 : 0.46) + 0.16 * chance(seed, 4), blossom, seed);
-          }
-      });
-    });
-  });
-  // At the foot of the rock, where the plan is closed: hives on a board, a bench, tools.
-  const foot = 34.45;
-  b.free(w, () => {
-    w.at(-36, floor(-36, foot), foot, 0, () => {
-      w.box(-2.3, 2.3, 0.25, 0.33, -0.36, 0.36, weathered, 'rltbfk');
-      for (const x of [-2, 0, 2])
-        w.box(x - 0.07, x + 0.07, -0.6, 0.25, -0.3, 0.3, weathered, 'rlf');
-      for (const x of [-1.6, -0.55, 0.55, 1.6]) hive(w, x, 0.33, chance(x));
-    });
-  });
-  b.free(w, () => {
-    w.at(-24.5, floor(-24.5, foot), foot, 0, () => {
-      bench(w, 1.05, 0.22, 0.46);
-      w.box(-1.05, 1.05, 0.7, 0.95, -0.24, -0.19, paint('beam', 0x6f5237), 'rltbfk');
-      for (const x of [-0.95, 0.95])
-        w.box(x - 0.04, x + 0.04, 0.4, 1, -0.26, -0.18, darkWood, 'rltfk');
-    });
-    w.at(-20.6, floor(-20.6, foot), foot, 0, () => {
-      barrel(w, 0, 0, 0.36, 0.86, true);
-      w.strut(0.9, 0, 0.62, 1.7, 0.05, -0.1, 0.05, darkWood, true);
-      w.box(0.48, 0.78, 1.62, 1.68, -0.1, -0.04, iron, 'rltbf');
-    });
-    w.at(-29.4, floor(-29.4, foot), foot, 0, () => logs(w, 0.9, 0.3, 4));
-  });
-  // Roses on three trellises along the side of the ward, low enough to look over.
-  for (const x of [-34, -27, -20])
-    b.free(w, () => {
-      const y = floor(x, 43.1);
-      w.at(x, y, 43.22, Math.PI, () => {
-        for (const s of bays(1.5, 4))
-          w.box(s - 0.03, s + 0.03, 0, 1.25, -0.03, 0.03, darkWood, 'rltfk');
-        for (const up of [0.45, 0.9]) w.box(-1.6, 1.6, up, up + 0.05, 0.02, 0.05, darkWood, 'tbfk');
-        const rose = paint('plaster', x === -27 ? 0xe6d3c4 : 0xb23c4a, 'vine', 1);
-        w.detail(() => {
-          for (const [z, side] of [
-            [0.1, 0],
-            [-0.1, Math.PI],
-          ] as const)
-            w.at(0, 0, z, side, () =>
-              w.poly(
-                [
-                  [-1.7, 0, 0],
-                  [1.7, 0, 0],
-                  [1.7, 1.45, 0],
-                  [-1.7, 1.45, 0],
-                ],
-                rose,
-                1,
-                [
-                  [0.12, 0],
-                  [0.88, 0],
-                  [0.88, 0.85],
-                  [0.12, 0.85],
-                ],
-              ),
-            );
-        });
-      });
-    });
-}
-
-/** A skep of straw. */
-function hive(w: KitWriter, x: number, y: number, seed: number): void {
-  w.at(x, y, 0, seed, () => {
-    w.revolve(
-      [
-        [0.27, 0],
-        [0.31, 0.16],
-        [0.29, 0.34],
-        [0.2, 0.5],
-        [0.06, 0.58],
-        [0, 0.6],
-      ],
-      10,
-      (k) => (k % 2 ? hay : hayDark),
-    );
-    w.detail(() => w.panel(-0.06, 0.06, 0.02, 0.11, 0.305, dark));
   });
 }
 

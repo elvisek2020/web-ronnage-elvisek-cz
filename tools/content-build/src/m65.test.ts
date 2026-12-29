@@ -480,7 +480,11 @@ describe('spoken greetings (M6.5)', () => {
   it('are one unbroken piece of the text on the screen', async () => {
     const bundle = await bundleOf([]);
     expect(bundle.voices).toMatchObject({ rules: { repeat_s: 60, keep_clips: 12 } });
-    expect(Object.keys(bundle.voices!.lines)).toHaveLength(146 + 6 + 10 + 5 + 7 + 56); // said in passing; R2.2: two people of chapter 7 and the shouts of the Popeláři; R2.4: what the guardian says
+    expect(Object.keys(bundle.voices!.lines)).toHaveLength(
+      // said in passing; R2.2: two people of chapter 7 and the shouts of the Popeláři; R2.4: what the guardian says; 29 December 2026: 13 greetings,
+      // 47 lines in passing and 23 shouts
+      146 + 6 + 10 + 5 + 7 + 56 + 13 + 47 + 23,
+    );
     const key = 'npc_text.smith_radim.again';
     expect(bundle.i18n.cs[key]).toBe('Kovadlina je teplá. Co to bude?');
     expect(await say(key, 'Kovadlina je teplá. Co to bude?')).toEqual([]);
@@ -516,12 +520,23 @@ describe('spoken greetings (M6.5)', () => {
     expect(passing!.people['npc.smith_radim']).toEqual({
       [key]: 'voices/smith_radim_pass1.m4a',
     });
+    // Most have a second one, said when the first was heard not long ago.
+    expect(Object.keys(passing!.people['npc.trader_nela']!)).toEqual([
+      'npc_text.trader_nela.pass1',
+      'npc_text.trader_nela.pass2',
+    ]);
     // No greeting: nobody says it in a talk, and it is not loaded for one.
     expect(people['npc.smith_radim']).not.toHaveProperty([key]);
-    // Blanka and Ignác have no such words (yet), nor has whoever has no voice at all.
+    // These four have no such words (yet; Kašpar's are recorded, but fit only his place at the stone), nor has whoever has no voice at all.
     const silent = Object.keys(bundle.npcs).filter((id) => !(id in passing!.people));
     const mute = peopleWithoutVoice(bundle.npcs).map((name) => `npc.${name}`);
-    expect(silent.sort()).toEqual([...mute, 'npc.hermit_ignac', 'npc.runaway_blanka'].sort());
+    const wordless = [
+      'keykeeper_kunhuta',
+      'night_watch_lampert',
+      'runaway_blanka',
+      'sleepless_kaspar',
+    ];
+    expect(silent.sort()).toEqual([...mute, ...wordless.map((name) => `npc.${name}`)].sort());
     // Every one is read in a bubble: three short lines at most.
     for (const lines of Object.values(passing!.people))
       for (const textKey of Object.keys(lines)) {
@@ -556,11 +571,9 @@ describe('spoken greetings (M6.5)', () => {
 
   it('are recorded for everybody; whoever comes without them is named in one summary, no fault', async () => {
     const { npcs, dialogues, voices } = await bundleOf([]);
-    // P1: three who wait for their voices, two greetings each (people-without-art.ts); H1: Kunhuta with three and Lampert, who walks, with four.
-    // Nobody else, and nobody of them too long on that list.
     const without = peopleWithoutVoice(npcs);
-    // D2: Toník never has a voice (decided), and has three.
-    const greetings = 3 * 2 + 3 + 4 + 3;
+    // D2: Toník never has a voice (decided), and has three. Everybody else has one (people-without-art.ts).
+    const greetings = 3;
     const waiting = { people: without, greetings };
     expect(unrecordedGreetings({ npcs, dialogues, voices })).toEqual(waiting);
     // Without the lines of two people. Bára's `beginner` is never spoken, so nobody misses it.

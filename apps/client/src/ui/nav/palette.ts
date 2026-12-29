@@ -47,7 +47,6 @@ export const STRUCTURE_COLORS: Readonly<Partial<Record<PropModel, string>>> = {
 
 /** H1: the castle Strážov, dark walls round pale floors. */
 export const CASTLE_COLORS: Readonly<Record<CastlePaint, string>> = {
-  moat: '#4d4433',
   garden: '#6b8a45',
   court: '#8f8a80',
   ward_wall: '#56524b',

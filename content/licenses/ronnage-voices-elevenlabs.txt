@@ -1,0 +1,47 @@
+Pack: voices of the people and creatures of RonnAge recorded on 29 December 2026 (83 clips): greetings of five people, what people say to somebody
+  who walks past, words of the two shadows, the Popeláři, the Bdělí and Pan domácí
+Author: RonnAge (own work of the project, not a download)
+Made: 2026-12-29, generated for this project directly at ElevenLabs (https://elevenlabs.io/), model Eleven v4, on the project owner's account,
+  two takes of every run (files „a“ and „b“) and a third one („c“) of two lines whose Czech both takes had read wrong; then cut into lines, levelled
+  and encoded by `pnpm assets:voices` (tools/asset-pipeline/recipes/voices.yaml holds the words, the directions and the cuts)
+Voices: ready voices offered by the service, by their names there: River (M10), George (M11), Matilda (W2), Callum (M6), Laura (W8), Harry (M1),
+  Charlie (M9), Bill (M2), Alice (W6), Brian (M5), Roger (M7), Will (M4), Lily (W7), Jessica (W1), Eric (M8), Sarah (W3), Daniel (M3), Bella (W4),
+  Samantha - Emotional, Soft and Intimate (W5), Nana Margaret - Little Old Lady, Clear (W9), Warren - Effortless and Cool (M13)
+Voices of real people: the voices are synthetic. The project cloned no voice, uploaded no recording of a person and
+  asked for no imitation of a real or known person.
+Words: written by the project, they are pieces of its own texts in content/i18n.
+License: LicenseRef-RonnAge (own work of the project, all rights reserved)
+Statement: These recordings were made for RonnAge and ship only as part of the game. They are not released under a
+  public licence; only the project owner can decide otherwise.
+Terms: the recordings were made on the paid plan Creator. Every paid plan includes a commercial licence and what was made while it was paid may be used
+  commercially without a limit of time; what is made with a service marked as beta may not
+  (https://elevenlabs.io/docs/help-center/legal/can-i-publish-the-content-i-generate-on-the-platform.md, read on 2026-12-29). The list of models
+  (https://elevenlabs.io/docs/overview/models, read the same day) does not mark Eleven v4 as beta. So these are not the recordings of
+  ronnage-voices.txt, which came through OpenArt and are for non-commercial use only.
+Source files: not in the repository; date/name and sha256 of every recording as it was downloaded are listed below. The
+  list is written by `pnpm assets:voices`, the text above by hand.
+
+sha256: 6986e5652e91771f56ea5aa2e60865b1fced98b6c759d28991d8a55bdc950513  2026-12-29/M10b.mp3
+sha256: 18d9879e316075c894ad49a40dabc2f63e6183bf12cb0544ef08bdf5140c80e0  2026-12-29/M11a.mp3
+sha256: 53b9f7c318c22352b93f3a2f1dc3814a1997650eadaeda878abc1b5e9bbe0650  2026-12-29/M13a.mp3
+sha256: 9355893885b009a1fc5d2967046505fdfeeef52118594020488f45928e23a5dd  2026-12-29/M1a.mp3
+sha256: 5e7f2047ae7bd8941dd552615c54af684a7b843f6de01b3b8ed00d40e78cb0a7  2026-12-29/M2a.mp3
+sha256: 8a82365daf457243546eb407112619e42104e9591257be4ffe2f9c096f5815ce  2026-12-29/M3a.mp3
+sha256: a44eb71ca4f12b1196c2868ca3ec327ccb71ab978241f6770d55e55d19183580  2026-12-29/M4b.mp3
+sha256: 2a9b471d19ee271554f913826d1298e7eecf5c83242bf73075c77f8e00a0dd87  2026-12-29/M5b.mp3
+sha256: a0daf6951eb0f5c550b50d3a6b4de1f8acdfea17cbc5b7b51fb28730df59796c  2026-12-29/M6a.mp3
+sha256: d64ac1e83fab4de29d9eec01ed913aab93fba91200aea1d76691e1e58b7bacd4  2026-12-29/M7a.mp3
+sha256: bdd43a2d98483948152384487d9228a05a595cb9a661d177f45dc1c3e77678a9  2026-12-29/M7b.mp3
+sha256: 9e31f51a1916877b6c463e686c424be8b62363990f876cd36c3030dec2fdb5b0  2026-12-29/M8a.mp3
+sha256: 16562cdb253a94e9c6f02820ca6ea5b91bebb531ec74041e2a59ebfd1de03380  2026-12-29/M9a.mp3
+sha256: 5fa0425567418c6e2dc688255df12906a9dcaf49a800d696296a432b4c5d0ffb  2026-12-29/M9c.mp3
+sha256: 0bb251b8a59dea56d9961ac6e5a3e7f866441b7f512d1eb45b59d78444cb8107  2026-12-29/W1a.mp3
+sha256: 853c50ab0b3e4e5cb697c998958ed60c5a9fc040d805268c5d60af12ca529919  2026-12-29/W2a.mp3
+sha256: bd6726be07260e26f5bf9897c769e001681b01c276c7392f22e65ae91b4da4cd  2026-12-29/W3a.mp3
+sha256: 766010f1b2034098976e1aedc288fd25c5c6891db9a3b296e4421b20bf3d7967  2026-12-29/W4a.mp3
+sha256: d3b648ee3a9e767daf1ea560e95610c5439d531a57c8712035f97061f87ef5e7  2026-12-29/W5a.mp3
+sha256: 86784f58d91bc0fc901ba1b10be83b4317a8b3e0c7d09a845391675bfde3fb90  2026-12-29/W6a.mp3
+sha256: 54a050c9899790a5205a08021205c394baab2d4b71467b7c5ad0e148074d2eca  2026-12-29/W7a.mp3
+sha256: a4bd2126cc2c646d3d0d0f12357c6febd0934d5e517a98acb02b0d6670ef0391  2026-12-29/W8a.mp3
+sha256: d1d11104dc7ba64c78f6d7da17dbec904c2659a5d92d096ead96363549d96236  2026-12-29/W8c.mp3
+sha256: 346d4d7aab59b3f7a7e96a9fcffe24656955f745c0043929650adef262de2f70  2026-12-29/W9b.mp3

@@ -34,7 +34,8 @@ export function fixedControlKeysKey(control: FixedControl, mode: ClickAttackMode
  * M6.7 „Prsty“ (docs/modules/client-touch.md): the gestures in the order one learns them. Read-only; the name is
  * `ui.touch.keys_<id>`, what it does `ui.touch.keys_<id>_text`.
  */
-export const FINGER_GESTURES = ['stick', 'tap', 'hold', 'page', 'two', 'look', 'pinch'] as const;
+// prettier-ignore
+export const FINGER_GESTURES = ['stick', 'tap', 'hold', 'thumb', 'page', 'two', 'look', 'pinch'] as const;
 
 /** R2.1: the second page of the bar is told only to whom it is of use (`secondPageNeeded`). */
 export const fingerGestures = (secondPage: boolean) =>

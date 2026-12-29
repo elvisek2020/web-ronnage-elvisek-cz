@@ -42,6 +42,7 @@ const { values: options } = parseArgs({
     safe: { type: 'string', default: '20' },
     'open-ranks': { type: 'string' },
     class: { type: 'string', default: 'class.warden' },
+    level: { type: 'string' },
     mouse: { type: 'boolean', default: false },
     still: { type: 'boolean', default: false },
     fingers: { type: 'boolean', default: false },
@@ -77,6 +78,7 @@ const PLACE = {
     ['item.boar_tusk_mace', 1],
   ],
 };
+if (options.level !== undefined) PLACE.level = Number(options.level);
 
 const WINDOW =
   '.npc-dialogue, .shop-window, .chest-window, .quest-window, .fame-window, .find-shelf, .party-window, .character-window:not([hidden])';
@@ -532,6 +534,18 @@ const PARTY = {
       await homeAgain(page);
     },
   },
+  // K1: a loaf flies, and the line of a fight he only watches.
+  'companion-food': {
+    open: async (page) => {
+      await withHim(page);
+      await page.pressOn('[data-testid="companion-menu-button"]');
+      const own = { id: 'companion.tonik', mood: 'with', watches: true };
+      await tell('companion_state', { own });
+      await tell('companion_food', { kind: 'loaf', amount: 60 });
+      await sleep(150);
+    },
+    close: homeAgain,
+  },
   'companion-away': {
     open: async (page) => {
       await withHim(page);
@@ -656,6 +670,67 @@ const PARTY = {
   },
 };
 
+/** A finger rests on a round skill until its card is there, and is lifted. */
+const holdSkill = (place) => async (page) => {
+  const { x, y } =
+    (await page.at(`[data-testid="touch-skill-${place}"]`)) ??
+    // A small page has only two of them.
+    (await page.at('[data-testid="touch-skill-2"]'));
+  await page.fingers([[0, x, y], [700, x, y]]); // prettier-ignore
+  await page.until(page.probe('.skill-card', ''), 'the card of the skill', 3000);
+};
+/** Somewhere no button is: the card goes, nobody walks. */
+const cardGone = async (page) => {
+  await page.press({ x: 100, y: 400 });
+  await page.until(`!${page.probe('.skill-card', '')}`, 'no card', 3000);
+};
+const banner = (phase) =>
+  tell('event_state', {
+    ...{ id: 'event.goblin_raid', kind: 'invasion', nameKey: 'event.foreign_fire.name', phase },
+    ...{ wave: 2, waves: 3, mobsLeft: 7, remainingMs: 90_000, endsAt: Date.now() + 90_000 },
+  });
+/**
+ * Three skills under the thumb beside everything that wants the same room: seven tracked quests, Toník, a bond, an event. Only by name; the
+ * character has seven quests and Toník from the start.
+ */
+const THUMB = {
+  thumb: { open: () => sleep(500) },
+  'thumb-card': { open: holdSkill(1), close: cardGone },
+  'thumb-card-3': { open: holdSkill(3), close: cardGone },
+  'thumb-card-2': { open: holdSkill(2), close: cardGone },
+  'thumb-tonik': { open: withHim, close: homeAgain },
+  'thumb-all': {
+    open: async (page) => {
+      await withHim(page);
+      await tell('party_state', AWAY);
+      await banner('running');
+    },
+    close: async (page) => {
+      await alone();
+      await tell('event_state', {
+        ...{ id: 'event.goblin_raid', kind: 'invasion', nameKey: 'event.foreign_fire.name' },
+        ...{ phase: 'ended', outcome: 'success' },
+      });
+      await homeAgain(page);
+    },
+  },
+  'thumb-party': {
+    open: async () => {
+      await tell('party_state', FRIENDS);
+      await banner('running');
+    },
+    close: async () => {
+      await alone();
+      await sleep(300);
+    },
+  },
+  'thumb-stone': WORLD.stone,
+  'thumb-talk': WORLD.talk,
+  'thumb-bag': WORLD.bag,
+  'thumb-answer': lentAnswer('stay', 3),
+  'thumb-answer-go': lentAnswer('go', 3),
+};
+
 const chosen = (all, names) => {
   if (names === undefined) return Object.keys(all);
   const picked = names.split(',');
@@ -665,7 +740,7 @@ const chosen = (all, names) => {
   return picked;
 };
 
-async function enterWorld(page, base, name, isStaff = false, hasCompanion = false) {
+async function enterWorld(page, base, name, isStaff = false, hasCompanion = false, quests = 0) {
   const player = newPlayer({ classId: options.class, ...(name === undefined ? {} : { name }) });
   await page.goto(`${base}/version.json`);
   await sleep(300);
@@ -673,6 +748,7 @@ async function enterWorld(page, base, name, isStaff = false, hasCompanion = fals
   await lab.control(`return lab.prepare(${JSON.stringify(id)}, ${JSON.stringify(PLACE)})`);
   if (isStaff) await lab.control(`lab.staff(${JSON.stringify(id)})`);
   if (hasCompanion) await lab.control(`lab.companion(${JSON.stringify(id)})`);
+  if (quests > 0) await lab.control(`lab.tracked(${JSON.stringify(id)}, ${quests})`);
   const settings = {
     version: 7,
     graphics: { quality: options.quality },
@@ -749,7 +825,10 @@ async function visit(page, size, scenes) {
   const [isStaff, hasCompanion] = ['staff', 'companion'].map((kind) =>
     scenes.some((scene) => scene.startsWith(kind)),
   );
-  await enterWorld(page, lab.base, `Dotekov${letter}`, isStaff, hasCompanion);
+  const isThumb = scenes.some((scene) => scene.startsWith('thumb'));
+  await enterWorld(
+    ...[page, lab.base, `Dotekov${letter}`, isStaff, hasCompanion || isThumb, isThumb ? 7 : 0],
+  );
   await page.goto(`${lab.base}/?debug=render`);
   for (const [scene, { open, close }] of Object.entries(EARLY)) {
     const wanted = scenes.includes(scene);
@@ -765,7 +844,7 @@ async function visit(page, size, scenes) {
   await page.pressOn('button', 'Vstoupit do světa');
   await inWorld(page);
   await sleep(1500);
-  for (const [scene, { open, close }] of Object.entries({ ...WORLD, ...PARTY })) {
+  for (const [scene, { open, close }] of Object.entries({ ...WORLD, ...PARTY, ...THUMB })) {
     if (!scenes.includes(scene)) continue;
     try {
       await open(page);
@@ -830,14 +909,14 @@ if (options.out) mkdirSync(options.out, { recursive: true });
 const sizes = chosen(SIZES, options.sizes).filter(
   (size) => options.sizes !== undefined || !(size in FULL_SIZES),
 );
-const all = { ...SIGNED_OUT, ...GUEST, ...EARLY, ...WORLD, ...PARTY };
+const all = { ...SIGNED_OUT, ...GUEST, ...EARLY, ...WORLD, ...PARTY, ...THUMB };
 // Another player for the rest: only by name.
 if (options.scenes === undefined) {
   delete all.staff;
   delete all.companion;
   for (const name of ['lesson', 'lesson-open', 'lesson-all', 'skills-answer', 'answer-deep'])
     delete all[name];
-  for (const scene of Object.keys(PARTY)) delete all[scene];
+  for (const scene of Object.keys({ ...PARTY, ...THUMB })) delete all[scene];
 }
 const scenes = chosen(all, options.scenes);
 const lab = await startLab({ tree: options.tree, port: Number(options.port) });

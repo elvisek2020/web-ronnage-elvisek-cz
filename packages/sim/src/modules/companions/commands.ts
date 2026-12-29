@@ -94,6 +94,9 @@ function whistleFor(
     leaves: new Set(),
     marks: new Set(),
     busyAtMs: clock.nowMs,
+    deedAtMs: Number.NEGATIVE_INFINITY,
+    watches: false,
+    handAtMs: 0,
     search: freshSearch(),
     grid: null,
   };

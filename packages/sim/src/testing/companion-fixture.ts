@@ -42,6 +42,15 @@ export const TEST_COMPANION_RULES: CompanionRules = {
   },
 };
 
+/** K1: the numbers of content/balance.yaml. `TEST_COMPANION_RULES` has none: without them he throws only pebbles. */
+export const TEST_FOOD_RULES: NonNullable<CompanionRules['food']> = {
+  bun: { heals: 0.08, below_hp: 0.8, every_s: 10 },
+  loaf: { heals: 0.3, strong_heals: 0.15, below_hp: 0.4, every_s: 60 },
+  deed_s: 6,
+  range_m: 12,
+  words_every_s: 600,
+};
+
 export function testCompanion(
   zone: `zone.${string}`,
   refuses: Companion['refuses'] = [],

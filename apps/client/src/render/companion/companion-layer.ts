@@ -15,7 +15,7 @@ import { renderCatalog, type RenderCatalog } from '../assets/catalog';
 import { FADE_IN_S, FADE_IN_SCALE, FadeIns } from '../fade-in';
 import { PersonFigure } from '../figures/npc-figure';
 import { resolvePersonLook, variationOf } from '../figures/npc-look';
-import { throwPebble } from '../fx/pebble';
+import { throwThing, type Thrown } from '../fx/pebble';
 import { raisedAt } from '../ground-marks/raised';
 import { InterpolationBuffer, type Pose } from '../interpolation';
 import type { NameplateRef } from '../nameplate-declutter';
@@ -163,14 +163,18 @@ export class CompanionLayer implements WorldLayer {
     return this.there || this.leaving !== null;
   }
 
-  /** The stone flies from his hand; `target` = where the creature is, null = out of sight. */
-  throwAt(entityId: number, target: { readonly x: number; readonly z: number } | null): void {
+  /** The stone flies from his hand, or something to eat; `target` = where the creature or his friend is, null = out of sight. Answers when it is there (s). */
+  throwAt(
+    entityId: number,
+    target: { readonly x: number; readonly z: number } | null,
+    what: Thrown = 'pebble',
+  ): number {
     const { at, ctx, figure, root } = this;
-    if (!at || !figure || !this.there) return;
+    if (!at || !figure || !this.there) return 0;
     if (target) at.heading = Math.atan2(target.x - at.x, target.z - at.z);
     figure.gesture(THROW_GESTURE);
     const body = { x: at.x, y: root.position.y, z: at.z, top: figure.height, radius: 0.4 };
-    throwPebble(ctx.scene, body, entityId);
+    return throwThing(ctx.scene, body, entityId, what);
   }
 
   update({ dtS, heightAt, nowMs, self }: LayerFrame): void {

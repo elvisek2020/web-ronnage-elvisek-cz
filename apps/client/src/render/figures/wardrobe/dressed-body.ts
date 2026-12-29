@@ -13,7 +13,8 @@ import {
 import { reliefOf, type LoadedModel } from '../../assets/asset-registry';
 import { multiplyColors } from '../appearance-render';
 import { bodyRig, restMatrix, skinnedMeshesOf } from './body-rig';
-import { DRESS_BIND, joinDress, type Dress, type DressPart, type HeadTone } from './dress';
+import { joinDress, type Dress, type DressPart, type HeadTone } from './dress';
+import { DRESS_BIND } from './dress-space';
 import type { HeadPage } from './head-atlas';
 import type { DressCache, DressedShape, DressLayer } from './dress-cache';
 import { kindOfRole } from './head-surface';

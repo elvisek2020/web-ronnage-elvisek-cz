@@ -34,9 +34,11 @@ export function landlordFights(
   party: readonly Fighter[],
   seeds: readonly number[],
   dodge = 0.8,
+  companion = false,
 ): LandlordFights {
   const all = seeds.map((seed) =>
     partyFight({
+      ...{ companion },
       ...{ content, zoneId: 'zone.greenhollow', mob: content.mobs[LANDLORD]!, seed, dodge },
       ...{ level: 20, gear: 'beacon', draughts: 5 },
       ...{ stepsBack: true, pressesAll: true, limitS: FIGHT_LIMIT_S },

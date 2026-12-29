@@ -297,7 +297,7 @@ describe('what lies where', () => {
       [/postelí.*11 402/, room('bunk_room'), 0],
       [/v seně/, ward('stables'), 3],
       [/pramene/, ward('spring'), 3],
-      [/zapustila kořeny/, CASTLE_GARDEN[0]!, 0],
+      [/zapustila kořeny/, CASTLE_GARDEN, 0],
       [/Hláska/, bastion(920, 557), 0],
       [/kuchařce/, room('library'), 0],
       [/slyšet vodopád/, bastion(988, 501), 0],
@@ -313,7 +313,7 @@ describe('what lies where', () => {
     });
     // „Dvě lžíce leží na baštách, jedna v knihovně a jedna úplně nahoře na věži.“ Four are named before.
     expect(say(`${SPOONS}.progress`)).toMatch(
-      /Stáje a pramen.*zahrada.*noclehárna.*Dvě.*jedna.*jedna/,
+      /Stáje, pramen a zahrada.*předhradí.*noclehárna.*Dvě.*jedna.*jedna/,
     );
   });
 

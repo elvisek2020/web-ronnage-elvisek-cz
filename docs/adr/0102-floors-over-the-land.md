@@ -28,6 +28,7 @@ Tři cesty:
 4. **Jeden půdorys.** `packages/shared/src/castle.ts` říká, kde jsou podlahy, zdi, příkop i předhradí. Generátor podle něj otevře a zavře buňky, klient na něm staví. Test střílí paprsky mezi buňkami a zdmi: co je
    zavřené, je vidět, a co je otevřené, tím se projde.
 5. **Zdi ustupují po kusech**, ne po domech (`castle-cut.ts`): komu hradba nebo věž stojí v pohledu, tomu končí těsně pod jeho nohama. Kotvín má dál svoje pravidlo i svůj počet míst v shaderu.
+   Od 29. 12. 2026 platí i tady pravidlo majitele z M4.17: co nesahá výš než 1,5 postavy nad její nohy, neustoupí nikdy ([client-castle.md](../modules/client-castle.md#co-ustoupí)).
 6. **Hrad je poslední krok generátoru.** `HeightResult.bare` a `GeneratedMap.bare` drží zemi před ním, takže test hrad zase odebere a dostane otisky předchozího vydání.
 
 ## Důsledky

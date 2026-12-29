@@ -100,6 +100,8 @@ export const combatFeature = defineClientFeature({
         stats: on(toStats, (message) => {
           stats = message;
           attackRangeM = message.attackRange;
+          // The words on the buttons say what a skill does in these hands.
+          hud.combat.setSkillContext({ own: message });
         }),
       },
       hears: {

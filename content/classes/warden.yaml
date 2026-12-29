@@ -55,3 +55,9 @@ skills:
     skill.finisher,
     skill.watch_oath,
   ]
+# Under the right thumb of a touch screen (docs/modules/client-touch.md): three places, each with the skills it wants, best one first.
+# „Bojový pokřik“ is not among them on purpose: pressed by mistake it calls every creature around.
+thumb:
+  - [skill.heavy_blow]
+  - [skill.shield_knock, skill.hamstring]
+  - [skill.iron_skin]

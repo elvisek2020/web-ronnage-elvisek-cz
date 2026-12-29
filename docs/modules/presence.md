@@ -70,7 +70,8 @@ currency: int 0..MAX_SAFE_INTEGER, items: ≤ 256 × { slot, instanceId, itemId:
 6. Pozice: uložená pozice, pokud není `null`, `isInsideZone(zone, x, z)` **a** (od M2)
    `isWalkable(navGridFor(content, zoneId), x, z)`. Heading se z ní převezme, pokud je konečný,
    jinak `0`. (H1, `saved-place.ts`) Stojí-li tam po úpravě mapy zeď, probudí se postava na nejbližší volné buňce
-   do `balance.movement.saved_place_radius_m` (40 m), ale jen na zemi, kam se dojde pěšky od spawnu (`navRegions`), nikdy na ostrově za obloukem.
+   do `balance.movement.saved_place_radius_m` (40 m), ale jen na zemi, kam se dojde pěšky od spawnu (`navRegions`), nikdy na ostrově za obloukem. Kdo stál na zemi, probudí se zase na zemi: podlahy mapy (`map.floors`, třeba ochoz nad příkopem)
+   přijdou na řadu, až když jiné volné místo v dosahu není. Kdo stál na podlaze, toho se to netýká.
    Ve všech ostatních případech (`null`, mimo zónu, nekonečné souřadnice, nic volného dost blízko nebo obsah bez toho poloměru) se použije
    `zoneSpawnPosition(zone)` s headingem `0`. (M3) Má-li payload `vitals` s `hp <= 0` (postava se
    odhlásila mrtvá), uložená pozice se ignoruje a použije se spawn point: postava se po návratu

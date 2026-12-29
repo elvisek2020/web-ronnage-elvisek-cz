@@ -5,7 +5,11 @@
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { AssetManifestSchema, OWN_WORK_NC_LICENSE } from '@ronnage/content-schema';
+import {
+  AssetManifestSchema,
+  OWN_WORK_LICENSE,
+  OWN_WORK_NC_LICENSE,
+} from '@ronnage/content-schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parse, stringify } from 'yaml';
 import { checkAssets } from './check';
@@ -20,6 +24,8 @@ import {
   recipeSources,
   voiceRecipes,
   VOICES_PACK,
+  VOICES_PACK_OWN,
+  VOICES_PACKS,
 } from './recipes';
 import { type Codec, macCodec, withoutFree, withoutTimes } from './codec';
 import {
@@ -53,6 +59,8 @@ const LAST_EMBER = 'ce277313da884298ce42c03f78120409a30c1a55d1fcf3fd1b0349473364
  * voices is 10 MB.
  */
 const PASSING = '438807930912d3cf818b3ec7bf6e77b084df5f040221d0314aca776f96a99f83';
+/** 29 December 2026: the 83 clips made directly at ElevenLabs (`2026-12-29/`, pack `ronnage_voices_own`), heard and approved by the owner that evening. */
+const OWN_RECORDINGS = '394335638e8b8d793c8fd193c6185659ffc7637c3071b7ee358909f9eb2e7cb7';
 /** The sound alone (`mdat`) of the 162 clips of `APPROVED` and `CHAPTER_7`, taken before anything was cut out of the files. */
 const HEARD = 'cad878c39c6ff4fd2128788141dd18cc320f1749a990be1968fef56a68d2c116';
 const RATE = 8000;
@@ -207,6 +215,66 @@ describe('assets:voices', () => {
     await expect(make()).rejects.toThrow(/behind the end/);
     await writeScript([first!, { ...again, of: first!.of }]);
     await expect(make()).rejects.toThrow(/recorded twice/);
+  });
+
+  it('lets a shout of one word be drawn out, a greeting never', async () => {
+    const [first, again] = lines;
+    // Six letters and a mark in one second.
+    const slow = { ...first!, tone: undefined, words: 'Zpátky!' };
+    await writeScript([{ ...slow, of: 'landlord.call1' }, again!]);
+    expect((await make()).clips).toHaveLength(2);
+    await writeScript([{ ...slow, of: 'smith_radim.first' }, again!]);
+    await expect(make()).rejects.toThrow(/wrong cut/);
+  });
+
+  it('keeps recordings of another licence in a pack and an evidence of their own', async () => {
+    const [first, again] = lines;
+    await mkdir(join(from, '2026-12-29'));
+    await writeFile(join(from, '2026-12-29/M1.wav'), writeWav(recording(-0.1, 1, -0.5, 1.5, -0.4)));
+    const packsFile = join(paths.recipesDir, 'packs.yaml');
+    const packs = await readFile(packsFile, 'utf8');
+    await writeFile(
+      packsFile,
+      packs +
+        packs
+          .replace(VOICES_PACK, VOICES_PACK_OWN)
+          .replace(OWN_WORK_NC_LICENSE, OWN_WORK_LICENSE)
+          .replace('evidence: voices', 'evidence: own'),
+    );
+    await writeFile(join(paths.licensesDir, 'own.txt'), 'Statement: another plan.\n');
+    await writeFile(
+      join(paths.recipesDir, 'voices.yaml'),
+      stringify({
+        M1: { voice: 'Harry', file: '2026-12-24/M1.wav', lines: [first] },
+        M1d: {
+          voice: 'Harry',
+          pack: VOICES_PACK_OWN,
+          file: '2026-12-29/M1.wav',
+          lines: [{ ...again, of: 'smith_radim.pass2' }],
+        },
+      }),
+    );
+    await writeVoices(await make(), { paths, codec });
+    const manifest = AssetManifestSchema.parse(parse(await readFile(paths.manifestFile, 'utf8')));
+    expect(manifest.files['asset.voice_smith_radim_first']!.pack).toBe(VOICES_PACK);
+    expect(manifest.files['asset.voice_smith_radim_pass2']!.pack).toBe(VOICES_PACK_OWN);
+    expect(manifest.packs[VOICES_PACK]!.archives.map(({ file }) => file)).toEqual([
+      '2026-12-24/M1.wav',
+    ]);
+    expect(manifest.packs[VOICES_PACK_OWN]).toMatchObject({
+      license: OWN_WORK_LICENSE,
+      archives: [{ file: '2026-12-29/M1.wav' }],
+    });
+    expect(await readFile(join(paths.licensesDir, 'voices.txt'), 'utf8')).not.toContain('12-29');
+    expect(await checkAssets({ repoRoot: root })).toEqual([]);
+    expect(await checkVoices(await make(), { paths, codec })).toEqual([]);
+    // Two days have a recording of the same name: the probe takes the lines of the one it was given.
+    const probe = await probeRecording(join(from, '2026-12-29/M1.wav'), {
+      codec,
+      recipesDir: paths.recipesDir,
+    });
+    expect(probe).toContain('smith_radim.pass2');
+    expect(probe).not.toContain('smith_radim.first');
   });
 
   it('knows the greetings that are spoken, also the one on the road, and no other node', async () => {
@@ -388,38 +456,60 @@ describe('the shipped greetings', () => {
     expect(await misplacedWords(await loadVoiceScript(RECIPES_DIR))).toEqual([]);
   });
 
-  it('are 159 greetings of 58 people, what 56 of them say in passing and fifteen shouts, never in the first entry, for non-commercial use only', async () => {
+  it('are greetings, what people say in passing and shouts, never in the first entry, each under the licence of its pack', async () => {
     const { recipes, packs } = await loadRecipes(RECIPES_DIR);
     const manifest = AssetManifestSchema.parse(parse(await readFile(MANIFEST_FILE, 'utf8')));
-    const clips = Object.entries(manifest.files).filter(([, { pack }]) => pack === VOICES_PACK);
-    const shouts = clips.filter(([id]) => /^asset\.voice_(?:ash|ember)_/.test(id));
-    expect(shouts).toHaveLength(15);
-    const passing = clips.filter(([id]) => /_pass\d$/.test(id));
-    expect(passing).toHaveLength(56);
-    const greetings = clips.filter((clip) => !shouts.includes(clip) && !passing.includes(clip));
-    expect(greetings).toHaveLength(159);
-    const people = greetings.map(([id]) =>
-      id.replace(/_(?:first|again|after|road|quest|ember)$/, ''),
+    const clipsOf = (id: string) =>
+      Object.entries(manifest.files).filter(([, { pack }]) => pack === id);
+    /** How many of each kind, and how many people greet. */
+    const kindsOf = (id: string) => {
+      const ids = clipsOf(id).map(([clip]) => clip);
+      const passing = ids.filter((clip) => /_pass\d$/.test(clip));
+      const shouts = ids.filter((clip) => /_(?:call\d|flee|end)$/.test(clip));
+      const greetings = ids.filter((clip) => !passing.includes(clip) && !shouts.includes(clip));
+      const people = greetings.map((clip) =>
+        clip.replace(/_(?:first|again|after|road|quest|ember)$/, ''),
+      );
+      return {
+        greetings: greetings.length,
+        people: new Set(people).size,
+        passing: passing.length,
+        shouts: shouts.length,
+      };
+    };
+    expect(kindsOf(VOICES_PACK)).toEqual({ greetings: 159, people: 58, passing: 56, shouts: 15 });
+    expect(kindsOf(VOICES_PACK_OWN)).toEqual({ greetings: 13, people: 5, passing: 47, shouts: 23 });
+    const clips = VOICES_PACKS.flatMap(clipsOf);
+    const made = Object.entries(recipes.assets).filter(([, { pack }]) =>
+      VOICES_PACKS.some((id) => id === pack),
     );
-    expect(new Set(people).size).toBe(58);
-    const made = Object.entries(recipes.assets).filter(([, { pack }]) => pack === VOICES_PACK);
     expect(made.map(([id]) => id)).toEqual(clips.map(([id]) => id));
     const recipeOf = new Map<string, AssetRecipe>(made);
     for (const [id, clip] of clips) {
-      const { file, kind, group, process } = recipeOf.get(id)!;
-      expect(clip, id).toMatchObject({ file, kind, group, sources: recipeSources(process) });
+      const { file, kind, group, pack, process } = recipeOf.get(id)!;
+      expect(clip, id).toMatchObject({ file, kind, group, pack, sources: recipeSources(process) });
       expect([kind, group]).toEqual(['audio', 'lazy']);
     }
     expect(clips.reduce((sum, [, { bytes }]) => sum + bytes, 0)).toBeLessThan(VOICES_MAX_BYTES);
     expect(packs[VOICES_PACK]).toMatchObject({ license: OWN_WORK_NC_LICENSE, own: true });
+    // Made on a paid plan of the service itself (ADR 0086): never mixed with the ones above.
+    expect(packs[VOICES_PACK_OWN]).toMatchObject({ license: OWN_WORK_LICENSE, own: true });
+    for (const { file, pack } of Object.values(await loadVoiceScript(RECIPES_DIR))) {
+      expect(pack, file).toBe(file < '2026-12-29' ? VOICES_PACK : VOICES_PACK_OWN);
+    }
   });
 
   /** The shipped file of every line of the script. */
-  async function shipped(): Promise<{ of: string; cut: readonly number[]; bytes: Buffer }[]> {
-    const lines = Object.values(await loadVoiceScript(RECIPES_DIR)).flatMap(({ lines }) => lines);
+  async function shipped(): Promise<
+    { of: string; pack: string; cut: readonly number[]; bytes: Buffer }[]
+  > {
+    const lines = Object.values(await loadVoiceScript(RECIPES_DIR)).flatMap(({ lines, pack }) =>
+      lines.map((line) => ({ ...line, pack })),
+    );
     return Promise.all(
-      lines.map(async ({ of, cut }) => ({
+      lines.map(async ({ of, cut, pack }) => ({
         of,
+        pack,
         cut: cut ?? [],
         bytes: await readFile(join(PUBLIC_DIR, `audio/voices/${of.replace('.', '_')}.m4a`)),
       })),
@@ -458,7 +548,8 @@ describe('the shipped greetings', () => {
             .join('\n'),
         ),
       );
-    const all = await shipped();
+    const everything = await shipped();
+    const all = everything.filter(({ pack }) => pack === VOICES_PACK);
     const why =
       'a clip changed: `pnpm assets:voices --check` says which; a new recording: let the owner hear it, then write its hash here';
     const inPassing = ({ of }: { of: string }) => /\.pass\d$/.test(of);
@@ -469,6 +560,9 @@ describe('the shipped greetings', () => {
     expect(hashOf(all.filter(isLast)), why).toBe(LAST_EMBER);
     const sound = (bytes: Buffer): Buffer => bytes.subarray(soundAt(bytes));
     expect(hashOf(before, sound), 'the sound itself is another one').toBe(HEARD);
+    expect(hashOf(everything.filter(({ pack }) => pack === VOICES_PACK_OWN)), why).toBe(
+      OWN_RECORDINGS,
+    );
   });
 });
 

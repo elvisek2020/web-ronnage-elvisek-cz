@@ -47,6 +47,17 @@ export function checkSkills(input: SkillCheckInput): ContentIssue[] {
       if (!known(id))
         issues.push(issueAt(source, ['skills', i], `unknown skills reference "${id}"`));
     });
+    // The round buttons of a touch screen: own skills, each wanted by one place only.
+    const wanted = new Set<string>();
+    value.thumb?.forEach((ids, place) => {
+      ids.forEach((id, i) => {
+        if (!value.skills.includes(id))
+          issues.push(issueAt(source, ['thumb', place, i], `"${id}" is no skill of the class`));
+        else if (wanted.has(id))
+          issues.push(issueAt(source, ['thumb', place, i], `"${id}" is wanted twice`));
+        wanted.add(id);
+      });
+    });
   }
   for (const { value, source } of mobs.values()) {
     value.skills.forEach((id, i) => {

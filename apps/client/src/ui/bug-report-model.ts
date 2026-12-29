@@ -6,12 +6,14 @@
 import {
   BUG_REPORT_CATEGORIES,
   BUG_REPORT_LIMITS,
+  BugReportViewSchema,
   HTTP_ERRORS,
   codePointLength,
   fitBugReportToBodyLimit,
   sanitizeDiagnosticText,
   type BugReportCategory,
   type BugReportRequest,
+  type BugReportView,
   type ClientErrorEntry,
 } from '@ronnage/protocol';
 import { isApiError } from '../api';
@@ -68,6 +70,8 @@ export interface BugReportInput {
   zoneId: string | null;
   /** Last known own position (metres), null when unknown. */
   position: { x: number; z: number } | null;
+  /** What the player sees (`diagnostics/report-view.ts`), null or absent = nothing is drawn. */
+  view?: BugReportView | null;
   /** CSS pixel size of the window, null when unknown. */
   viewport: { width: number; height: number } | null;
   /** Ring buffer entries (`diagnostics/error-buffer.ts`), newest last. */
@@ -115,6 +119,8 @@ export function buildBugReport(input: BugReportInput): BugReportRequest {
     },
   };
   if (input.category !== null) request.category = input.category;
+  const view = BugReportViewSchema.safeParse(input.view);
+  if (view.success) request.context.view = view.data;
   const performance = truncateCodePoints(
     sanitizeDiagnosticText(input.performance ?? '').trim(),
     L.performanceMaxLength,

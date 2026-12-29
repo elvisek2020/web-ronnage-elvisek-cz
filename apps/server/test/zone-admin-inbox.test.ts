@@ -23,7 +23,7 @@ import {
   previewOf,
   ZoneAdmin,
 } from '../src/rooms/zone-admin';
-import { reportInput } from './bug-report-cases';
+import { REPORT_VIEW, reportInput } from './bug-report-cases';
 
 const NOW = Date.UTC(2026, 11, 22, 12, 0, 0);
 const ACCOUNT = 'abcdef12-3456-4789-8abc-def012345678';
@@ -144,6 +144,14 @@ describe('bug report wire mappers', () => {
       errorCount: 0,
       errors: [],
     });
+  });
+
+  it('detail: level, class and view of the player only when they are known', () => {
+    const said = { characterLevel: 7, characterClass: 'class.warden', view: REPORT_VIEW };
+    expect(bugReportDetailOf(record(said))).toMatchObject(said);
+    for (const key of Object.keys(said)) {
+      expect(bugReportDetailOf(record())).not.toHaveProperty(key);
+    }
   });
 
   it('never carries an e-mail or the full account id', () => {

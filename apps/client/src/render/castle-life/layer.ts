@@ -16,7 +16,7 @@ import type { NameplateRef } from '../nameplate-declutter';
 import { PICK_IDS } from '../pick-ids';
 import type { RenderQuality } from '../render-quality';
 import { SpotPlate } from '../spot-plate';
-import { roomAt } from '../town/castle-cut';
+import { CastleYield, roomAt } from '../town/castle-cut';
 import { castleHook, type CastleHook } from '../town/castle-hooks';
 import { createGulls, gullCount, type Gulls } from '../town/gulls';
 import { townDetailOf } from '../town/types';
@@ -134,6 +134,8 @@ export class CastleLife implements WorldLayer {
   private readonly lamps = new Map<string, () => void>();
   private readonly camera = new Vector3();
   private seen = false;
+  private nowS = 0;
+  private readonly yielding = new CastleYield();
   private readonly focus = new Vector3();
 
   constructor(
@@ -199,6 +201,7 @@ export class CastleLife implements WorldLayer {
 
   update(frame: LayerFrame): void {
     const { dtS, focus, heightAt, nowMs, self } = frame;
+    this.nowS = nowMs / 1000;
     const metres = Math.hypot(focus.x - CASTLE.x, focus.z - CASTLE.z);
     this.group.visible = this.isHere;
     if (!this.isHere) return;
@@ -323,6 +326,7 @@ export class CastleLife implements WorldLayer {
     const { parts } = this;
     this.parts = null;
     this.seen = false;
+    this.yielding.clear();
     if (!parts) return;
     const { armour, birds, fires, halos, sitting, standing, things } = parts;
     for (const suits of [standing, sitting]) {
@@ -379,8 +383,10 @@ export class CastleLife implements WorldLayer {
     else this.lamps.delete(key);
   }
 
-  private isHidden(pieces: Parameters<typeof isGone>[0]): boolean {
-    return this.seen && isGone(pieces, roomAt(this.focus), this.camera, this.focus);
+  private isHidden(pieces: Parameters<typeof isGone>[1]): boolean {
+    if (!this.seen) return false;
+    const { camera, focus, nowS, yielding } = this;
+    return isGone(yielding, pieces, roomAt(focus), camera, focus, nowS);
   }
 
   /** The camera is on the other side of the wall the thing hangs on. */

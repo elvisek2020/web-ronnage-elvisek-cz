@@ -11,6 +11,7 @@ import {
   type Command,
   type CompanionAwayPayload,
   type CompanionChange,
+  type CompanionFood,
   companionOf,
   type CompanionOrderPayload,
   COMPANIONS_COMMANDS,
@@ -32,6 +33,8 @@ export class ZoneCompanions {
   private readonly changed = new Map<EntityId, CompanionChange | undefined>();
   /** Whose pebble flies since this step, and at whom. */
   private pebbles: { owner: EntityId; target: EntityId }[] = [];
+  /** K1: who got something to eat in this step, and what it was worth. */
+  private meals: { owner: EntityId; kind: CompanionFood; amount: number }[] = [];
   /** Who has something in the bag he fetched in this step. */
   private readonly brought = new Set<EntityId>();
   /** The last `companion_body` of everybody who has seen one. */
@@ -57,6 +60,10 @@ export class ZoneCompanions {
     bus.on('companions.pebble', ({ owner, target }) => {
       this.pebbles.push({ owner, target });
       metrics.companions.pebbles.inc();
+    });
+    bus.on('companions.food', ({ owner, kind, amount }) => {
+      this.meals.push({ owner, kind, amount });
+      metrics.companions.food.inc({ kind });
     });
     bus.on('companions.brought', ({ owner }) => {
       this.brought.add(owner);
@@ -118,6 +125,10 @@ export class ZoneCompanions {
       this.room.sendToEntity(owner, 'companion_pebble', { target });
     }
     this.pebbles = [];
+    for (const { owner, kind, amount } of this.meals) {
+      this.room.sendToEntity(owner, 'companion_food', { kind, amount });
+    }
+    this.meals = [];
     for (const owner of this.brought) this.room.sendToEntity(owner, 'companion_brought', {});
     this.brought.clear();
   }
@@ -162,6 +173,7 @@ export class ZoneCompanions {
         ...(reason ? { reason } : {}),
         ...(own.arrivesAtMs === null ? {} : { leftMs: left(own.arrivesAtMs) }),
         ...(own.refusal === null ? {} : { refusal: own.refusal }),
+        ...(own.watches ? { watches: true } : {}),
         ...(pebbleMs > 0 ? { pebbleMs } : {}),
       },
     };

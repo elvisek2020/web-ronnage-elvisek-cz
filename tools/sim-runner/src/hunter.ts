@@ -51,6 +51,9 @@ const CASTS_FROM_M = 18;
 /** Nobody walks farther than this for something on the ground (m). */
 const DROPS_WITHIN_M = 40;
 
+/** Creatures notice somebody from about this far (m). */
+const PARKED_AMONG_M = 8;
+
 const metres = (a: Point2, b: Point2): number => Math.hypot(a.x - b.x, a.z - b.z);
 
 export interface Ground {
@@ -100,6 +103,11 @@ export interface HuntOptions {
   companion?: boolean;
   /** With a companion: he stands and lets him bring what lies within `bring_m`, instead of going for it as ever. */
   lets?: boolean;
+  /**
+   * K1: nobody holds the tablet. `stands` = he does nothing at all; `strikes` = he strikes back, as the client does by itself („další útočník“): the ordinary attack at
+   * whoever is at him, no skill, no step, no draught. Whoever fell lies there.
+   */
+  parked?: 'stands' | 'strikes';
 }
 
 export interface Hunt {
@@ -108,9 +116,14 @@ export interface Hunt {
   picked: number;
   brought: number;
   pebbles: number;
+  /** K1: what he gave to eat. */
+  buns: number;
+  loaves: number;
   deaths: number;
   /** Healing draughts he drank. */
   draughts: number;
+  /** How long he stood until he fell for the first time (h); the whole time when he never did. */
+  stoodH: number;
 }
 
 /** The ground alone, with its people as they are, and nobody ever reaches the next level. */
@@ -141,7 +154,7 @@ function groundOnly(content: ContentBundle, { at }: Ground): ContentBundle {
 }
 
 export function hunt(options: HuntOptions): Hunt {
-  const { classId, level, ground, seed, hours, companion = false, lets = false } = options;
+  const { classId, level, ground, seed, hours, companion = false, lets = false, parked } = options;
   const content = groundOnly(options.content, ground);
   const sim = createTestSimulation({ modules: GAME_MODULES, seed, content });
   autoCommitInventory(sim);
@@ -180,11 +193,19 @@ export function hunt(options: HuntOptions): Hunt {
     payload: { entity: me, done, ...none },
   });
   sim.step();
+  if (parked) {
+    // The best place there is to be left at: where most of them are at home so near that they come by themselves.
+    const homes = world.query(Mob, Position).map((mob) => world.require(mob, Position));
+    const near = (a: Point2) => homes.filter((b) => metres(a, b) <= PARKED_AMONG_M).length;
+    const { x, z } = homes.reduce((best, one) => (near(one) > near(best) ? one : best));
+    world.add(me, Position, { x, z, heading: 0 });
+  }
   let kills = 0;
   let own = 0;
   let picked = 0;
   let brought = 0;
   let pebbles = 0;
+  const eaten = { bun: 0, loaf: 0 };
   let deaths = 0;
   let draughts = 0;
   sim.bus.on('spawn.mob_killed', ({ killer }) => void (kills += killer === me ? 1 : 0));
@@ -192,7 +213,14 @@ export function hunt(options: HuntOptions): Hunt {
   sim.bus.on('loot.picked_up', ({ by }) => void (picked += by === me ? 1 : 0));
   sim.bus.on('companions.brought', () => void (brought += 1));
   sim.bus.on('companions.pebble', () => void (pebbles += 1));
-  sim.bus.on('vitals.died', ({ entity }) => void (deaths += entity === me ? 1 : 0));
+  sim.bus.on('companions.food', ({ kind }) => void (eaten[kind] += 1));
+  let fellMs: number | null = null;
+  const beganMs = sim.clock.nowMs;
+  sim.bus.on('vitals.died', ({ entity }) => {
+    if (entity !== me) return;
+    deaths += 1;
+    fellMs ??= sim.clock.nowMs;
+  });
 
   const buttons = buttonsOf(content, classId, level);
   const dodger = new Dodger(sim, me, 0.8, seed);
@@ -267,6 +295,7 @@ export function hunt(options: HuntOptions): Hunt {
 
   const play = (): void => {
     if (world.has(me, Dead)) {
+      if (parked) return;
       send(VITALS_COMMANDS.respawn, {});
       target = null;
       // Back to his ground: how long that takes belongs to the hour, but nobody walks through the whole zone here.
@@ -278,6 +307,13 @@ export function hunt(options: HuntOptions): Hunt {
     const mobs = world.query(Mob, Position).filter(isPrey);
     const attackers = mobs.filter((mob) => autoAttackTargetOf(world, mob) === me);
     if (target !== null && !(world.exists(target) && isPrey(target))) target = null;
+    if (parked) {
+      const [first] = attackers.sort((a, b) => metres(at(me), at(a)) - metres(at(me), at(b)));
+      if (parked === 'strikes' && first !== undefined && autoAttackTargetOf(world, me) === null) {
+        send(COMBAT_COMMANDS.attack, { entityId: first });
+      }
+      return;
+    }
     if (attackers.length > 0) {
       resting = false;
       if (target === null || !attackers.includes(target)) {
@@ -343,7 +379,10 @@ export function hunt(options: HuntOptions): Hunt {
     picked: own > 0 ? picked / own : 1,
     brought,
     pebbles,
+    buns: eaten.bun,
+    loaves: eaten.loaf,
     deaths,
     draughts,
+    stoodH: fellMs === null ? hours : (fellMs - beganMs) / 3_600_000,
   };
 }

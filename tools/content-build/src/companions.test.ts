@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import {
   COMPANION_ANSWERS,
+  COMPANION_FOOD_ANSWERS,
   COMPANION_LIMITS,
   companionGuideOf,
   companionLineKey,
@@ -254,5 +255,18 @@ describe('checkCompanions', () => {
       issuesOf((one) => one, { ...rules, pebble: { ...rules.pebble, range_m: 4 } }),
     ).toHaveLength(1);
     expect(issuesOf((one) => one, null)).toEqual(['balance.yaml has no part "companions"']);
+  });
+
+  it('K1: whoever throws nothing to eat needs no words for it, and whoever does has to reach his friend', () => {
+    const { food, ...rules } = asleep.balance.companions!;
+    const silent = (one: Companion): Companion => ({
+      ...one,
+      lines: one.lines.filter(({ on }) => !COMPANION_FOOD_ANSWERS.some((kind) => kind === on)),
+    });
+    expect(issuesOf(silent, rules)).toEqual([]);
+    expect(issuesOf(silent, { ...rules, food })).toHaveLength(COMPANION_FOOD_ANSWERS.length);
+    expect(issuesOf((one) => one, { ...rules, food: { ...food!, range_m: 5 } })).toEqual([
+      'he would not reach his friend',
+    ]);
   });
 });

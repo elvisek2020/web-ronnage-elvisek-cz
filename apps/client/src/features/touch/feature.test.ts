@@ -15,7 +15,7 @@ vi.mock('../../ui/touch/action-grid', () => ({
   },
 }));
 // The first button of the own answer is in the trace `client-branches`.
-vi.mock('../../ui/touch/answer-button', () => ({ answerButton: (): TouchHooks => ({}) }));
+vi.mock('../../ui/touch/skill-buttons', () => ({ skillButtons: (): TouchHooks => ({}) }));
 // It has a test of its own and wants a whole world.
 vi.mock('../../ui/touch/stick', () => ({ stick: (): TouchHooks => ({}) }));
 

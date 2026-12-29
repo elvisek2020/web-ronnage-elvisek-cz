@@ -87,6 +87,8 @@ describe.skipIf(!hasContent)('the shipped sets', () => {
       beacon: 0.23,
       keeper: 0.23,
     };
+    // In the build of the body the shins are a little longer, and the robe goes with them.
+    const { field } = (await registry.fit!('sturdy'))!;
     let mixes = 0;
     for (const classId of [WARDEN, MAGE] as const) {
       const families = Object.keys(render.visuals.wardrobe!.classes[classId]!.families);
@@ -107,7 +109,7 @@ describe.skipIf(!hasContent)('the shipped sets', () => {
               ...(rule === 'none' ? [] : [`asset.hair_long_${rule}`]),
             ].sort(),
           );
-          const cover = classId === MAGE ? (robes[chest] ?? null) : null;
+          const cover = classId === MAGE && robes[chest] ? field.height(robes[chest]) : null;
           expect(coverOf(pieces), name).toBe(cover);
           const legs = topOf(pieces[2]!.piece, await body);
           if (cover === null) expect(legs, name).toBeGreaterThan(0.6);
@@ -168,6 +170,7 @@ describe.skipIf(!hasContent)('the shipped sets', () => {
     const plain = pieceStoreOf(registry).peek('asset.wear_mage_plain', 'sturdy')!.get('legs')!;
     expect(topOf(plain, loaded)).toBeGreaterThan(0.6);
     // A second body of another class shares the files, not the shape.
+    await registry.model('asset.body_slender');
     const files = registry.requests.length;
     await loadWorn(lookOf(MAGE, {}, { body: 'slender' }).worn!, [], registry, body);
     expect(registry.requests.length).toBe(files);

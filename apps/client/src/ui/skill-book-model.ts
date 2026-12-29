@@ -20,6 +20,7 @@ import {
 import { keyOfPlace, pageOfPlace } from '../skills/bar-pages';
 import { buttonOf, classSkillIds, type DeeperOf, type FormOf } from '../skills/catalog';
 import { ruleLines, ruleSentence, type RuleWords } from '../skills/rule-text';
+import type { OwnNumbers } from '../skills/skill-results';
 import { skillStatsLines, skillTooltipLines, type SkillTextTranslate } from '../skills/skill-text';
 import type { AttackStyle } from './action-bar';
 import { draughtItemId, type ItemBarContext } from './hotbar-item-slot';
@@ -83,6 +84,8 @@ export interface SkillBookState {
   keys?: Readonly<Record<HotbarAction, string | null>>;
   /** M4.18: bag and item catalog for the pictures of the draughts. */
   items?: ItemBarContext | null;
+  /** The numbers of the own character, for what a skill does in its hands. */
+  own?: OwnNumbers | null;
 }
 
 function slotsOf(hotbar: readonly (HotbarEntry | null)[], type: string, id: string): number[] {
@@ -154,7 +157,7 @@ export interface SkillCardText {
   rule: string | null;
   /** "Na liště: 3, 7", null when the skill is on no slot. */
   slots: string | null;
-  /** Full tooltip: name, level, numbers, description, effect lines, slots (new lines). */
+  /** Full tooltip: name, what it does in the own hands, level, numbers, description, effect lines, slots (new lines). */
   tooltip: string;
 }
 
@@ -173,13 +176,14 @@ export function skillCardText(
   row: Pick<SkillBookSkillRow, 'locked' | 'levelRequired' | 'slots'> &
     Partial<Pick<SkillBookSkillRow, 'rule'>>,
   t: SkillTextTranslate,
+  results: readonly string[] = [],
 ): SkillCardText {
   const level = row.locked
     ? t('ui.skills.locked', { level: row.levelRequired })
     : t('ui.skills.level_required', { level: row.levelRequired });
   const slots = slotsText(row.slots, t);
   const [name = '', , ...details] = skillTooltipLines(entry, t);
-  const tooltip = [name, level, ...details, ...ruleLines(row.rule, t)];
+  const tooltip = [name, ...results, level, ...details, ...ruleLines(row.rule, t)];
   if (slots) tooltip.push(slots);
   return {
     meta: [level, ...skillStatsLines(entry, t)],

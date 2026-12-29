@@ -95,9 +95,13 @@ Zdrojové PNG v repozitáři nejsou. Balíček `ronnage_painted_icons` má v `pa
 projektu místo stažení) a licenci `LicenseRef-RonnAge-NC` (práva vyhrazena, jen pro `own: true` a jen pro nekomerční užití, viz „Viditelná výbava“): nemá `vendor`, jeho důkaz `content/licenses/ronnage-painted-icons.txt` se píše
 ručně (jen seznam `sha256:` doplňuje příkaz) a `assets:build` ho nekopíruje ani nemaže. V titulcích je
 „Vlastní dílo projektu“ a jen počty souborů ve složkách. Recepty jsou `existing`, skupina `lazy`, tedy mimo
-první vstup. Stav R3: 193 ikon, 1,2 MB; sedm kusů výstroje posledního strážce je vyříznutých z jedné malby `set-B-icons.png` (složka `r24`), jedenáct dovedností větví z jedné tabule 4 × 3 (`r3`), svíčka zvlášť (`r3-item`).
+první vstup. Stav 29. 12. 2026: 211 ikon, 1,3 MB; sedm kusů výstroje posledního strážce je vyříznutých z jedné malby `set-B-icons.png` (složka `r24`), jedenáct dovedností větví z jedné tabule 4 × 3 (`r3`), svíčka zvlášť (`r3-item`).
 Runa a štít devátého hlasu (složka `fb26`) nejsou z generátoru obrázků: jsou to snímky vlastních modelů s naší malbou na povrchu, s tmavým obrysem
 a zmenšené na 128 px, takže ikona a věc v ruce jsou táž.
+Osmnáct ikon složky `el29` (29. 12. 2026: výzbroj mořské hlídky, mělčinová sada, naplavené dřevo, perla a žhavé zrnko) je z ElevenLabs (placený plán Creator, model GPT Image 2.5
+Sunburst), každá zvlášť podle popisu tvaru a barev modelu, rovnou s průhledným pozadím. Id licence zůstává balíčku společné, původ říká důkaz a v titulcích název balíčku
+(příkaz umí jen jeden balíček ikon s jednou adresou a datem). Bez malované ikony dnes není žádný předmět
+(`ITEMS_WITHOUT_ART` je prázdný); z dovedností ji nemají jen ty, které používají tvorové.
 
 **Malované portréty lidí (M6)** jdou stejnou cestou: `pnpm assets:icons -- --from <složka> --kind portrait`, jméno
 souboru = id bez předpony (`npc.smith_radim` → `smith_radim.png` → `asset.portrait_smith_radim`,
@@ -153,7 +157,7 @@ pnpm assets:wardrobe --check                          # jen porovná s tím, co 
 
 ## Hlasy obyvatel (M6.5)
 
-Pozdravy 58 lidí, pokřiky a hlášky kolemjdoucím (dnes 230 klipů) stříhá z nahrávek `pnpm assets:voices` (`tools/asset-pipeline/src/voices.ts`, výpočty se zvukem `pcm.ts`). Důvody drží
+Pozdravy 63 lidí, pokřiky a hlášky kolemjdoucím (dnes 313 klipů) stříhá z nahrávek `pnpm assets:voices` (`tools/asset-pipeline/src/voices.ts`, výpočty se zvukem `pcm.ts`). Důvody drží
 [ADR 0086](adr/0086-voices.md).
 
 ```bash
@@ -169,7 +173,7 @@ pnpm assets:voices --probe <nahrávka.mp3>             # pauzy v nahrávce a ná
 | hlas, pokyny, slova a střihy                | `tools/asset-pipeline/recipes/voices.yaml`                                                    |
 | klip `<jméno>_<first\|again\|…\|pass1>.m4a` | `apps/client/public/audio/voices/`, asset `asset.voice_<jméno>_<pozdrav>`                     |
 | co a kdy klient přehraje                    | `content/voices.yaml` (klíč textu → stejná slova), [client-voice.md](modules/client-voice.md) |
-| původ, jména hlasů, SHA-256 nahrávek        | `content/licenses/ronnage-voices.txt`                                                         |
+| původ, jména hlasů, SHA-256 nahrávek        | `content/licenses/ronnage-voices.txt`, od 29. 12. 2026 `ronnage-voices-elevenlabs.txt`        |
 
 - **Slova jsou jeden kus textu `npc_text.<jméno>.<pozdrav>`.** Když se text změní, spadne test `voices.test.ts` i příkaz a řeknou který. Pak buď nová nahrávka, nebo řádek odebrat.
 - **CI klip neposlechne, jen pozná, že je jiný:** `voices.test.ts` drží otisky všech klipů (`APPROVED`, `CHAPTER_7`, `LAST_EMBER`, `PASSING`) a porovná délku a formát každého s jeho střihem. Který se liší,
@@ -177,17 +181,20 @@ pnpm assets:voices --probe <nahrávka.mp3>             # pauzy v nahrávce a ná
 - **Střihy v `cut` schválil majitel poslechem (99 klipů 24. 12., 47 klipů lidí z cest a stráží a třetí nahrávání `2026-12-25b` 25. 12.), neposouvat.** Na stránce k poslechu se hlášky kolemjdoucím (`pass1`) jmenují `again2`. Klip je ten výřez × jedno číslo: −22,5 LUFS (jeden kanál) a nejvýš −1,5 dBTP, kraje 10 ms do ticha.
 - Klip, kterému by špička přelezla −1,5 dBTP, příkaz **ztiší přesně o to, co špička potřebuje, nejvýš o 1 dB** (`VOICE_QUIETER_DB`), nikdy ji nestlačí; víc = chyba, chce to jinou nahrávku.
   Dnes dva: `soldier_jaros.again` o 0,6 dB, `guard_milada.again` o 0,1 dB.
-- AAC-LC 64 kbit/s, mono, 44,1 kHz; do 80 kB na klip, do 10 MB dohromady (`VOICES_MAX_BYTES`, dnes 6,21 MB; do 26. 12. 2026 to bylo 5 MB), skupina `lazy`.
+- AAC-LC 64 kbit/s, mono, 44,1 kHz; do 80 kB na klip, do 10 MB dohromady (`VOICES_MAX_BYTES`, dnes 8,35 MB; do 26. 12. 2026 to bylo 5 MB), skupina `lazy`.
 - **Prázdné místo jde pryč (R2.4):** `afconvert` nechává v souboru blok `free` pro editory, průměrně 2,7 kB. `withoutFree` (`codec.ts`) ho vyjme a posune tabulku míst zvuku (`stco`).
   Zvuk (`mdat`) zůstal u všech 162 starších klipů **bajt po bajtu stejný**, drží to otisk `HEARD` spočítaný ze souborů, které majitel schválil. Ušetřilo to 431 928 B, limit ani bitrate se nezměnily.
-- Příkaz odmítne řádek bez střihu, klip delší než 7 s nebo mimo 8,5–22 znaků za sekundu (špatný střih), špatnou hlasitost po zakódování a jinou nahrávku pod stejným
+- **Dva balíčky podle licence** (ADR 0086, dodatek 29. 12. 2026): nahrávka přes OpenArt patří do `ronnage_voices` (`LicenseRef-RonnAge-NC`), nahrávka přímo z ElevenLabs na placeném tarifu
+  má v receptu `pack: ronnage_voices_own` (`LicenseRef-RonnAge`) a vlastní důkaz. Nikdy je nemíchej v jednom záznamu.
+- **Klipy z 29. 12. 2026 majitel poslechl a schválil** týž den večer: otisk `OWN_RECORDINGS`, nepřepisovat. Nová nahrávka znamená nový poslech.
+- Příkaz odmítne řádek bez střihu, klip delší než 7 s nebo mimo 8,5–22 znaků za sekundu (špatný střih; výkřik do deseti znaků, „Nájem!“, smí být až na 6), špatnou hlasitost po zakódování a jinou nahrávku pod stejným
   jménem. Dokud neprojde všechno, nezapíše nic. Klip, který zní stejně, nechá beze změny.
 - `afconvert` běží s prázdným prostředím a pevnými jmény souborů: délka proměnných prostředí měnila zaokrouhlení kodéru a `--check` pak hlásil jiné klipy, i když se nic nezměnilo.
 - Klient si sám ztlumí hudbu a klip hraje tak, jak je (`rules.volume` 1). Po změně hlasitosti klipů nebo hudby změř poměr znovu ([client-voice.md](modules/client-voice.md#hlasitost)).
 - `content:check` vypíše řádky `content/voices.yaml` bez klipu jako jedno varování (ten člověk mlčí), klip bez řádku odmítne. Lidi, kteří nahraní nejsou, shrne do dalšího (dnes nikdo).
 
 **Další nahrávka:** jeden hlas = jedna nahrávka, řádky oddělené prázdným řádkem. Soubor do `assets/vendor/voices/<datum>/`, do `voices.yaml` záznam bez `cut`, `--probe` navrhne
-střihy, zapsat je, spustit příkaz a **dát klipy poslechnout majiteli**: špatný přízvuk žádný test nepozná. Jméno nového hlasu doplnit do důkazu.
+střihy, zapsat je, spustit příkaz a **dát klipy poslechnout majiteli**: špatný přízvuk žádný test nepozná. **První slovo nahrávky model občas čte anglicky** („ch“ v „potichu“ jako „č“, u dvou řádků z 29. 12. v obou podáních): pomůže dát před řádek ještě jednu českou větu a odstřihnout ji. Jméno nového hlasu doplnit do důkazu.
 
 ## Typy receptů (`process.type`)
 

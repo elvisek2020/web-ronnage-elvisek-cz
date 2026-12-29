@@ -178,3 +178,49 @@ describe('skillCatalogOf', () => {
     ).toEqual({ gcdS: 0, hotbarSlots: 2, skills: {}, classes: {} });
   });
 });
+
+describe('what a touch screen and the words of a blow need', () => {
+  type Mobs = NonNullable<SkillCatalogSource['mobs']>;
+  const mob = (level: number, pdef: number, more: object = {}) =>
+    ({ level, rank: 'normal', ai: {}, stats: { pdef, mdef: pdef / 2 }, ...more }) as Mobs[string];
+  const base = { skills: {}, classes: {}, balance: { skills: { gcd_s: 1, hotbar_slots: 10 } } };
+
+  it('the wishes of the places are there only when a class has some', () => {
+    const { thumb } = skillCatalogOf({
+      ...base,
+      classes: { 'class.a': { skills: [], thumb: [['skill.x']] }, 'class.b': { skills: [] } },
+    });
+    expect(thumb).toEqual({ 'class.a': [['skill.x']] });
+    expect(skillCatalogOf(base)).not.toHaveProperty('thumb');
+  });
+
+  it('the ordinary creature of a level: the median of those that live around it, no strong one', () => {
+    const { foes } = skillCatalogOf({
+      ...base,
+      mobs: {
+        'mob.a': mob(1, 10),
+        'mob.b': mob(2, 40),
+        'mob.c': mob(2, 20),
+        'mob.rare': mob(2, 500, { rank: 'rare' }),
+        'mob.elite': mob(2, 500, { ai: { leash_reset: true } }),
+        'mob.elsewhere': mob(2, 500),
+        'mob.far': mob(6, 60),
+      },
+      zones: {
+        'zone.x': {
+          spawns: ['a', 'b', 'c', 'rare', 'elite', 'far'].map((name) => ({ mob: `mob.${name}` })),
+        },
+      } as unknown as NonNullable<SkillCatalogSource['zones']>,
+    });
+    // Level 4 lies two levels from all of them.
+    expect(foes).toEqual([
+      [20, 10],
+      [20, 10],
+      [30, 15],
+      [40, 20],
+      [60, 30],
+      [60, 30],
+    ]);
+    expect(skillCatalogOf(base)).not.toHaveProperty('foes');
+  });
+});

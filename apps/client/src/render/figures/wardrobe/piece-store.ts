@@ -7,8 +7,16 @@
  * The order matters: every range in the `extras` of a file counts corners of the index **as stored**, so the
  * shape (it needs every face) and the marks of the dyed cloth come before `omit`, and `mirror` comes last.
  */
-import { type BufferGeometry, Float32BufferAttribute, SkinnedMesh } from 'three';
+import {
+  BufferAttribute,
+  type BufferGeometry,
+  Float32BufferAttribute,
+  SkinnedMesh,
+  Vector3,
+} from 'three';
 import type { AssetRegistry, LoadedModel } from '../../assets/asset-registry';
+import { inversesOf, store, type BodyFit } from '../build/body-fit';
+import type { FigureField } from '../build/figure-field';
 import { OUTFIT_TINT_ATTRIBUTE } from '../outfit-tint';
 import { bodyShape, omitRanges, rangesOf, type IndexRange } from './both-bodies';
 import { coveredPiece } from './cover';
@@ -29,11 +37,35 @@ function mark(geometry: BufferGeometry, name: string, ranges: readonly IndexRang
   geometry.setAttribute(name, mask);
 }
 
-function finished(mesh: SkinnedMesh, slot: WornSlot): Piece {
+/** Moves the points of a piece into the build of its body; it is bound in the rest pose of the body, one matrix for all of it. */
+const fitting = (
+  mesh: SkinnedMesh,
+  joints: readonly string[],
+  { before }: BodyFit,
+  { move }: FigureField,
+) => {
+  const place = before.get(joints[0]!)?.clone().multiply(mesh.skeleton.boneInverses[0]!);
+  if (!place) throw new Error(`the body has no joint ${joints[0]}`);
+  return (geometry: BufferGeometry) => {
+    const position = geometry.getAttribute('position');
+    const stored = new Int16Array(position.count * 3);
+    const at = new Vector3();
+    for (let i = 0; i < position.count; i += 1) {
+      store(move(at.fromBufferAttribute(position, i).applyMatrix4(place)), stored, i);
+    }
+    geometry.setAttribute('position', new BufferAttribute(stored, 3, true));
+  };
+};
+
+function finished(mesh: SkinnedMesh, slot: WornSlot, fit: BodyFit | null): Piece {
   const extras = mesh.userData as Record<string, unknown>;
   const joints = mesh.skeleton.bones.map(({ name }) => name);
   // The shape comes from a copy, so marks and cuts never reach the template.
-  let geometry = bodyShape(mesh.geometry, mesh.morphTargetInfluences?.[0] ?? 0);
+  let geometry = bodyShape(
+    mesh.geometry,
+    mesh.morphTargetInfluences?.[0] ?? 0,
+    fit ? fitting(mesh, joints, fit, slot === 'legs' ? fit.trousers : fit.field) : undefined,
+  );
   const dye = rangesOf(extras.dye);
   mark(geometry, OUTFIT_TINT_ATTRIBUTE, dye);
   mark(geometry, BARE_ATTRIBUTE, rangesOf(extras.bare));
@@ -44,21 +76,21 @@ function finished(mesh: SkinnedMesh, slot: WornSlot): Piece {
     slot,
     geometry,
     joints,
-    inverses: mesh.skeleton.boneInverses,
+    inverses: fit ? inversesOf(joints, fit) : mesh.skeleton.boneInverses,
     dyed: dye.length > 0,
     hair: hair === 'none' || hair === 'hood' || hair === 'cap' ? hair : 'whole',
     beard: extras.beard !== false,
-    cover: typeof cover === 'number' ? cover : null,
+    cover: typeof cover === 'number' ? (fit?.field.height(cover) ?? cover) : null,
   };
 }
 
-/** The pieces a set file holds for `body`; the template stays untouched. Throws when there are none. */
-export function piecesFor(model: LoadedModel, body: string): PieceSet {
+/** The pieces a set file holds for `body`, in its build (`fit`); the template stays untouched. Throws when there are none. */
+export function piecesFor(model: LoadedModel, body: string, fit: BodyFit | null = null): PieceSet {
   const pieces = new Map<WornSlot, Piece>();
   model.scene.traverse((node) => {
     if (!(node instanceof SkinnedMesh) || node.userData.body !== body) return;
     const slot = WORN_SLOTS.find((name) => name === node.userData.slot);
-    if (slot) pieces.set(slot, finished(node as SkinnedMesh, slot));
+    if (slot) pieces.set(slot, finished(node as SkinnedMesh, slot, fit));
   });
   if (pieces.size === 0) throw new Error(`no pieces for the body ${body}`);
   return pieces;
@@ -81,9 +113,10 @@ export class PieceStore {
     const key = `${assetId}|${body}`;
     let set = this.loading.get(key);
     if (!set) {
-      set = this.registry.model(assetId).then(async (model) => {
+      const files = Promise.all([this.registry.model(assetId), this.registry.fit?.(body) ?? null]);
+      set = files.then(async ([model, fit]) => {
         try {
-          const pieces = await this.queue.run(() => piecesFor(model, body));
+          const pieces = await this.queue.run(() => piecesFor(model, body, fit));
           this.ready.set(key, pieces);
           return pieces;
         } catch (error) {

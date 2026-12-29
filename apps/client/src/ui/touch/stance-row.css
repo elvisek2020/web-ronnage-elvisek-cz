@@ -1,7 +1,22 @@
 /*
- * Sit and run under the left thumb (ui/touch/stance-row.ts), in the row of the run pill (styles/controls.css). The sockets
+ * Sit, run and stop under the left thumb (ui/touch/stance-row.ts), in the row of the run pill (styles/controls.css). The sockets
  * are those of the window buttons (styles/hud-layout.css).
  */
+/* 1px where three of them end before the bar begins: the row is as wide as the folded chat over it. */
+html.is-touch .screen--world {
+  --stop-beside: clamp(
+    0px,
+    calc(
+      (
+          var(--chat-line) - 3 * var(--tap) - 16px -
+            max(0px, 52px / var(--ui-scale, 1) - 12px - 1000 * var(--cluster-stacked))
+        ) *
+        1000
+    ),
+    1px
+  );
+}
+
 /* A square of 50 px in both lower corners belongs to iPadOS (its swipe from the corner, measured in the simulator): a finger
    that moves by 4 px there is taken from the page and its tap is lost. So the row starts beside it, unless it is lifted. */
 .stance {
@@ -37,6 +52,8 @@
   appearance: none;
   touch-action: manipulation;
   transition:
+    opacity 0.15s ease,
+    scale 0.15s ease,
     transform 0.14s ease-out,
     filter 0.14s ease-out;
 }
@@ -97,6 +114,24 @@
   height: 3px;
   border-radius: 1px;
   background: var(--hud-wait);
+}
+
+/* On a small iPad it takes the place of „Sednout“ for as long as there is something to stop: nobody sits down in a fight. */
+.stance__button--stop {
+  z-index: 1;
+  margin-left: calc(-1 * min(2 * (var(--tap, 44px) + 8px), 1000 * (1px - var(--stop-beside, 1px))));
+  color: #ffd2bd;
+}
+
+/* Gone for the eye at once, for the finger a moment later: a tap that comes just too late is no walk. */
+.stance__button.is-off {
+  opacity: 0;
+  visibility: hidden;
+  scale: 0.85;
+  transition:
+    opacity 0.15s ease,
+    scale 0.15s ease,
+    visibility 0s linear 0.35s;
 }
 
 @media (prefers-reduced-motion: reduce) {

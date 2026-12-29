@@ -10,6 +10,7 @@ import {
   bugReportReference,
   type BugReportRequest,
   type BugReportResponse,
+  type BugReportView,
   type ClientErrorEntry,
 } from '@ronnage/protocol';
 import type { Translate } from '../i18n/translator';
@@ -29,6 +30,8 @@ export interface BugReportWorldContext {
   characterId: string | null;
   zoneId: string | null;
   position: { x: number; z: number } | null;
+  /** What the player sees, null without a picture of the world. */
+  view: BugReportView | null;
 }
 
 export interface BugReportDialogOptions {
@@ -138,6 +141,9 @@ export function openBugReportDialog(options: BugReportDialogOptions): OverlayHan
       }),
       category,
     ),
+    options.context.view
+      ? el('p', { className: 'panel__note', text: t('ui.bug_report.view') })
+      : null,
     el('p', { className: 'panel__note', text: t('ui.bug_report.privacy') }),
     options.performance
       ? el('p', { className: 'panel__note', text: t('ui.monitor.attached') })

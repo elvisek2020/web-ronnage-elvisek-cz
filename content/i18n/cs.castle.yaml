@@ -3,6 +3,7 @@
 # „hlídači“, „strážce“ is the class of the player; whoever kept the light is „ten na Hlásce“ until chapter 7. Nothing here speaks of a cellar.
 area.greenhollow.strazov: Hrad Strážov
 area.greenhollow.strazov_bastion: Severovýchodní bašta
+area.greenhollow.strazov_lookout: Vyhlídka na Bílou stužku
 npc:
   keykeeper_kunhuta: { name: Klíčnice Kunhuta, role: Prostírá pro devět }
   night_watch_lampert: { name: Hlídač Lampert, role: Obchází hradby }
@@ -75,7 +76,7 @@ quest.eight_spoons:
   name: 'Osm lžic'
   summary: 'Kunhuta prostírá pro devět a má jednu lžíci. Ostatní roznesl po hradě krkavec.'
   offer: 'Prostírám pro devět a mám jednu lžíci. Ostatní roznesl krkavec, lesknou se mu. Jsou v seně, u vody i nahoře na věži. Najdi je. Aspoň uvidíš, jak to tu máme hezké.'
-  progress: 'Stáje a pramen jsou v předhradí, zahrada v příkopu, noclehárna na nádvoří. Dvě lžíce jsou na baštách, jedna v knihovně, jedna na věži. Nahoru se jde schody u brány nebo palácem.'
+  progress: 'Stáje, pramen a zahrada jsou v předhradí, noclehárna na nádvoří. Dvě lžíce jsou na baštách, jedna v knihovně, jedna na věži. Nahoru se jde schody u brány nebo palácem.'
   complete: 'Jdu prostřít a v síni zatopím, ať to není jen na oko. A zastav se za Lampertem na hradbách, něco potřebuje a sám si neřekne. Osm a jedna je devět. Tak vidíš, teď už chybí jen ti, kdo s nimi budou jíst.'
   obj:
     a: 'Seber lžíci'

@@ -11,7 +11,7 @@
     "dev": "docker compose up -d postgres mailsink && pnpm content:build && pnpm --parallel --filter @ronnage/server --filter @ronnage/client run dev",
     "build": "pnpm content:build && pnpm --filter @ronnage/server --filter @ronnage/client --filter @ronnage/bots run build",
     "typecheck": "tsc -p tsconfig.json && pnpm -r --workspace-concurrency=4 run typecheck",
-    "lint": "node --max-old-space-size=5120 node_modules/eslint/bin/eslint.js .",
+    "lint": "node --max-old-space-size=6144 node_modules/eslint/bin/eslint.js .",
     "lint:boundaries": "depcruise apps packages tools --config .dependency-cruiser.cjs",
     "test": "vitest run",
     "test:watch": "vitest",

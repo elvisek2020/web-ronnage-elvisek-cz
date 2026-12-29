@@ -9,6 +9,7 @@ import { knowsAll, type Lesson, nextRuleOf, wordsOf } from '../answers/learn';
 import type { Translate } from '../i18n/translator';
 import { skillOf } from '../skills/catalog';
 import { ruleSentence } from '../skills/rule-text';
+import { type OwnNumbers, resultLines } from '../skills/skill-results';
 import { skillTooltipLines } from '../skills/skill-text';
 import { writeAnswer } from './action-bar';
 import { skillArt } from './art-icon';
@@ -18,13 +19,15 @@ import './styles/learn-strip.css';
 export interface LearnStripOptions {
   readonly t: Translate;
   readonly catalog: SkillCatalog | null;
+  /** The numbers of the own character as they are now, for what a button does in its hands. */
+  readonly own: () => OwnNumbers | null;
 }
 export interface LearnStripView {
   readonly element: HTMLElement;
   show(lesson: Lesson | null): void;
 }
 
-export function createLearnStrip({ catalog, t }: LearnStripOptions): LearnStripView {
+export function createLearnStrip({ catalog, own, t }: LearnStripOptions): LearnStripView {
   const title = el('h3', { className: 'learn-strip__title' });
   const buttons = el('div', { className: 'learn-strip__buttons', attrs: { role: 'list' } });
   const note = el('p', { className: 'learn-strip__note', attrs: { role: 'status' } });
@@ -41,7 +44,8 @@ export function createLearnStrip({ catalog, t }: LearnStripOptions): LearnStripV
   return {
     element,
     show(lesson) {
-      const now = JSON.stringify(lesson);
+      const body = own();
+      const now = JSON.stringify([lesson, body]);
       if (now === drawn) return;
       drawn = now;
       element.hidden = lesson === null;
@@ -60,7 +64,7 @@ export function createLearnStrip({ catalog, t }: LearnStripOptions): LearnStripV
           tile.append(skillArt(form, entry.icon, '', place));
           writeAnswer(tile, null, { formId: form });
           const rule = deeper.find((one) => one.rank === rank + all.length);
-          const lines = skillTooltipLines(entry, t);
+          const lines = skillTooltipLines(entry, t, resultLines(entry, body, catalog, t));
           if (rule) lines.push(ruleSentence(wordsOf(rule), t));
           // What it says is in the tooltip and in the words beside it.
           const steps =

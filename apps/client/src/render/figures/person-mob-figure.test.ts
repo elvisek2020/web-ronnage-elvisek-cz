@@ -23,7 +23,12 @@ import {
   mobPersonOf,
 } from './mob-person';
 import { PersonMobFigure } from './person-mob-figure';
-import { hasContent, shippedCatalogs, shippedRegistry } from './wardrobe/shipped-fixture';
+import {
+  hasContent,
+  shippedCatalogs,
+  shippedMobPeople,
+  shippedRegistry,
+} from './wardrobe/shipped-fixture';
 
 const person = (over: Partial<MobPerson> = {}): MobPerson => ({
   class: 'class.warden',
@@ -325,6 +330,21 @@ describe.skipIf(!hasContent)('a creature that is a person', () => {
     expect(ringShown(runner.mobs.position(40))).toBe(true);
     expect([...runner.mobs.pickCandidates()]).toHaveLength(1);
     expect(find(runner.root(), 'character-model')?.parent?.visible).toBe(true);
+  });
+
+  it('P2: all the Bdělí are tired and go into the fog, the woman too; nobody else does', () => {
+    const inFog = shippedMobPeople().flatMap(({ id, band, person: of }) => {
+      if (of.defeat !== 'flee') return [];
+      const figure = figureOf(of, false);
+      figure.setDead(false, 1000);
+      figure.flee({ x: 0, z: 0, heading: 0 }, 1, 1100);
+      expect(figure.smoke, id).not.toBeNull();
+      const fog = figure.smoke?.look === 'skill.vigil_lullaby';
+      expect(fog, id).toBe(band === 'vigil' || band === 'vigil_raiders');
+      return fog ? [id] : [];
+    });
+    expect(inFog).toContain('mob.vigil_singer');
+    expect(inFog).toHaveLength(8);
   });
 
   it('it is no creature of claws', () => {

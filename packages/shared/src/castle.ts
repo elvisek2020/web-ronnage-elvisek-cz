@@ -36,12 +36,13 @@ export const CASTLE = {
   /** Middle lines of the walls, half the size of the ring (m). */
   halfX: 34,
   halfZ: 28,
-  /** Floor of the moat under the court (m). */
-  moat: -5,
+  /** Bed of the moat and the water that stands in it, under the court (m). */
+  moat: -8,
+  water: -6.3,
 } as const;
 
-/** Everything the castle may change lies in here: rock, moat, ward. Nothing scatters inside. */
-export const CASTLE_LAND: CastleRect = { x0: 894, z0: 488, x1: 1002, z1: 604 };
+/** Everything the castle may change lies in here: rock, moat, ward, the foot of the mountain in the east. Nothing scatters inside. */
+export const CASTLE_LAND: CastleRect = { x0: 894, z0: 488, x1: 1012, z1: 604 };
 
 /** Written round the middle of the court. */
 const around = (x0: number, x1: number, z0: number, z1: number): CastleRect => ({
@@ -91,6 +92,17 @@ const WALLS: readonly MapFloor[] = [
   flat([14.2, 17.4, 23.6, 27], WALK),
 ];
 
+/**
+ * The terrace on the northern wall towards Bílá stužka: as high as the way on the walls and wide open to it, on a spur of the rock. Its two
+ * corners are cut off; flowers stand in them (`terrace_flowers_…`).
+ */
+export const CASTLE_TERRACE = {
+  /** Inside the parapet: along the wall, and the narrower end over the drop. */
+  floors: [flat([7, 16.8, -33.4, -29.4], WALK), flat([9, 14.8, -35.4, -33.4], WALK)],
+  /** Its masonry. */
+  body: around(6.2, 17.6, -36.2, -28),
+} as const;
+
 /** Two flights round the tower: from the eastern wall along its south side, a landing, along its west side, and in at the top. */
 export const CASTLE_TOWER = {
   /** Its body without the stairs. */
@@ -138,6 +150,7 @@ export const CASTLE_BRIDGE: MapFloor = ramp([-2.3, 2.3, 30.4, 47.2], 'z', 0, -1.
 /** `map.floors` of the castle. */
 export const CASTLE_FLOORS: readonly MapFloor[] = [
   ...WALLS,
+  ...CASTLE_TERRACE.floors,
   ...CASTLE_TOWER.floors,
   ...ROOMS,
   ...DOORS,
@@ -193,6 +206,8 @@ export const CASTLE_FURNITURE: readonly CastleSolid[] = [
   { id: 'bunk_6', ...around(-25, -22.5, 5.5, 6.5) },
   { id: 'bunk_table', ...around(-27, -25.5, -4, -3) },
   { id: 'bunk_stove', ...around(-24, -22.5, -5.5, -4) },
+  // One sits here and looks at the falling water.
+  { id: 'terrace_bench', ...around(10.5, 13.5, -32.5, -31.5) },
 ];
 
 /** Masonry of the castle. A floor that lies over it is open all the same, but for `CASTLE_FURNITURE`. */
@@ -212,21 +227,40 @@ export const CASTLE_SOLIDS: readonly CastleSolid[] = [
   { id: 'stairs_east', ...around(13.6, 27, 23.1, 26) },
   { id: 'palace', ...around(-26.4, 26.4, -26, -9.5) },
   { id: 'bunk_room', ...around(-32, -22, -6, 9) },
+  { id: 'terrace', ...CASTLE_TERRACE.body },
   { id: 'tower', ...around(17.8, 32.4, -0.6, 12.2) },
   { id: 'well', ...around(-1.3, 1.3, 8.7, 11.3) },
   { id: 'lime_tree', ...around(-13.6, -12.2, 3, 4.4) },
 ];
 
-/** The garden on the floor of the moat, and the gap through which one walks in from the ward. */
-export const CASTLE_GARDEN: readonly CastleRect[] = [
-  world(909.5, 946, 564, 572),
-  world(909.5, 916, 571.5, 574.5),
+/**
+ * The moat: water at `CASTLE.water` under the southern wall and round the south-western bastion. How far it reaches says the land (tools/map-gen
+ * castle-rock.ts): within these rectangles whatever lies lower than the water is under it, the rest is its bank.
+ */
+export const CASTLE_MOAT: readonly CastleRect[] = [
+  world(899, 996, 559, 575.5),
+  world(900, 914, 542, 559),
 ];
-/** The moat: closed but for the garden. */
-export const CASTLE_MOAT: CastleRect = world(908.4, 996, 561, 573);
 
 /** The outer ward on the slope as it always was, inside what the colossus left of its wall. */
 export const CASTLE_WARD: CastleRect = world(897, 990, 574, 604);
+
+/** The garden in the sun of the ward, watered by the spring: one walks in from there and from the way up. */
+export const CASTLE_GARDEN: CastleRect = world(936, 967, 589.5, 598);
+/** Its low wall, open to the spring and to the way, and what stands along its southern side and in its middle. */
+const GARDEN_SOLIDS: readonly CastleSolid[] = [
+  { id: 'garden_wall_west_1', ...world(935, 936, 588.5, 592) },
+  { id: 'garden_wall_west_2', ...world(935, 936, 595, 599) },
+  { id: 'garden_wall_north_1', ...world(935, 950, 588.5, 589.5) },
+  { id: 'garden_wall_north_2', ...world(953, 968, 588.5, 589.5) },
+  { id: 'garden_wall_east', ...world(967, 968, 588.5, 599) },
+  { id: 'garden_wall_south', ...world(935, 968, 598, 599) },
+  { id: 'garden_hives', ...world(937.5, 942.5, 597, 598) },
+  { id: 'garden_bench', ...world(950, 953, 597, 598) },
+  { id: 'garden_tools', ...world(957, 960, 597, 598) },
+  { id: 'garden_sundial', ...world(951, 952, 593, 594) },
+];
+
 export const CASTLE_WARD_SOLIDS: readonly CastleSolid[] = [
   { id: 'ward_wall_west_north', ...world(896, 897.5, 574, 584) },
   { id: 'ward_wall_west_south', ...world(896, 897.5, 594, 604) },
@@ -241,6 +275,7 @@ export const CASTLE_WARD_SOLIDS: readonly CastleSolid[] = [
   { id: 'spring', ...world(929, 932, 592, 595) },
   { id: 'bread_catapult', ...world(972, 978, 586, 592) },
   { id: 'dovecote', ...world(984, 987, 579, 582) },
+  ...GARDEN_SOLIDS,
 ];
 
 /** The way up: from the trade road at Pobořená brána through the outer gate and the ward to the bridge. */
@@ -266,8 +301,11 @@ const onFloor = (x: number, z: number): boolean =>
 /** Between the walls, the passage under the gate included. */
 const COURT: CastleRect = around(-HX, HX, -HZ, HZ + 2.6);
 
-/** What the plan has at a point: null = nothing, the land is as it is. `solid` is closed, everything else is open. */
-export type CastlePlace = 'floor' | 'court' | 'garden' | 'ward' | 'solid';
+/**
+ * What the plan has at a point: null = nothing, the land is as it is. `solid` is closed, `moat` is water or its bank as the land lies there,
+ * everything else is open.
+ */
+export type CastlePlace = 'floor' | 'court' | 'garden' | 'ward' | 'moat' | 'solid';
 
 export function castlePlaceAt(x: number, z: number): CastlePlace | null {
   if (!inCastleRect(CASTLE_LAND, x, z)) return null;
@@ -275,8 +313,8 @@ export function castlePlaceAt(x: number, z: number): CastlePlace | null {
   if (onFloor(x, z)) return 'floor';
   if (CASTLE_SOLIDS.some((solid) => inCastleRect(solid, x, z))) return 'solid';
   if (inCastleRect(COURT, x, z)) return 'court';
-  if (CASTLE_GARDEN.some((area) => inCastleRect(area, x, z))) return 'garden';
-  if (inCastleRect(CASTLE_MOAT, x, z)) return 'solid';
   if (CASTLE_WARD_SOLIDS.some((solid) => inCastleRect(solid, x, z))) return 'solid';
+  if (CASTLE_MOAT.some((arm) => inCastleRect(arm, x, z))) return 'moat';
+  if (inCastleRect(CASTLE_GARDEN, x, z)) return 'garden';
   return inCastleRect(CASTLE_WARD, x, z) ? 'ward' : null;
 }

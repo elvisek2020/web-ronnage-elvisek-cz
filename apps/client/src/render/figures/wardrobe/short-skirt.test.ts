@@ -1,4 +1,4 @@
-/** M6.5: in a blow no thigh may come out through a closed skirt; from 17 m it is a dark patch on light cloth. */
+/** M6.5: in a blow and in a run no thigh may come out through a closed skirt; from 17 m it is a dark patch on light cloth. */
 import {
   AnimationMixer,
   BufferAttribute,
@@ -65,9 +65,39 @@ function patchOf(skirt: Mesh, trousers: Mesh, hip: Vector3, knee: Vector3, degre
   return hits * (STEP_M * 100) ** 2;
 }
 
-describe.skipIf(!hasContent)('a short skirt in the blow of the warden', () => {
-  const { render, items } = hasContent ? shippedCatalogs() : ({} as never);
+const { render, items } = hasContent ? shippedCatalogs() : ({} as never);
 
+/** Coat and trousers on a body in moments of a clip: `see` gets both pieces and the place of a joint. */
+async function inClip(
+  cls: string,
+  body: string,
+  [chest, legs]: readonly [string, string],
+  name: 'attack' | 'run',
+  shares: readonly number[],
+  see: (skirt: Mesh, trousers: Mesh, at: (joint: string) => Vector3, share: number) => void,
+): Promise<void> {
+  const pieces = piecesOfWorn(`,${chest},${legs},,`, cls, render.visuals.wardrobe, items);
+  const bare = { weapon: null, offhand: null };
+  const look = resolveLook(render, cls, '#888888', { body }, bare, pieces);
+  const assets = await loadCharacterAssets(look, registry, render);
+  const [skirt, trousers] = (['chest', 'legs'] as const).map(
+    (slot) => assets.worn!.find(({ piece }) => piece.slot === slot)!.piece,
+  ) as [Piece, Piece];
+  const { object, bones } = bodyRig(assets.body).build();
+  const byName = new Map(bones.map((bone) => [bone.name, bone]));
+  const at = (joint: string) => byName.get(joint)!.getWorldPosition(new Vector3());
+  const mixer = new AnimationMixer(object);
+  const clip = characterClips(look, assets.body, assets.animations, render)[name]!;
+  mixer.clipAction(clip).play();
+  for (const share of shares) {
+    mixer.setTime(share * clip.duration);
+    object.updateMatrixWorld(true);
+    see(standing(skirt, byName), standing(trousers, byName), at, share);
+  }
+}
+const registry = hasContent ? shippedRegistry(render) : (null as never);
+
+describe.skipIf(!hasContent)('a short skirt in the blow of the warden', () => {
   const COATS = ['quilted_vest', 'ringmail_shirt', 'guild_armor', 'glade_jerkin', 'highland_armor'];
   // The widest trousers, and those with plates on the thigh that a coat of another family has to cover (R2.4).
   const PAIRS = ['wool_trousers', 'keeper_leggings'].flatMap((legs) =>
@@ -79,36 +109,59 @@ describe.skipIf(!hasContent)('a short skirt in the blow of the warden', () => {
     async (chest, legs) => {
       // The knee plate of the raised leg comes out before the open front of this coat, in plates of `beacon` too.
       const knee = chest === 'highland_armor' && legs === 'keeper_leggings';
-      const registry = shippedRegistry(render);
       for (const body of ['sturdy', 'slender']) {
-        const worn = `,${chest},${legs},,`;
-        const pieces = piecesOfWorn(worn, WARDEN, render.visuals.wardrobe, items);
-        const bare = { weapon: null, offhand: null };
-        const look = resolveLook(render, WARDEN, '#888888', { body }, bare, pieces);
-        const assets = await loadCharacterAssets(look, registry, render);
-        const [skirt, trousers] = (['chest', 'legs'] as const).map(
-          (slot) => assets.worn!.find(({ piece }) => piece.slot === slot)!.piece,
-        ) as [Piece, Piece];
-        const { object, bones } = bodyRig(assets.body).build();
-        const byName = new Map(bones.map((bone) => [bone.name, bone]));
-        const at = (name: string) => byName.get(name)!.getWorldPosition(new Vector3());
-        const mixer = new AnimationMixer(object);
-        const clip = characterClips(look, assets.body, assets.animations, render).attack!;
-        mixer.clipAction(clip).play();
-        for (const share of [0.6, 0.75]) {
-          mixer.setTime(share * clip.duration);
-          object.updateMatrixWorld(true);
-          const [over, under] = [standing(skirt, byName), standing(trousers, byName)];
-          for (const side of ['l', 'r']) {
-            for (let degrees = 0; degrees < 360; degrees += 45) {
-              const patch = patchOf(over, under, at(`thigh_${side}`), at(`calf_${side}`), degrees);
-              const most = knee && side === 'r' && degrees === 45 ? KNEE_CM2 : MAX_PATCH_CM2;
-              expect(patch, `${body} ${share} ${side} ${degrees}`).toBeLessThan(most);
+        await inClip(
+          WARDEN,
+          body,
+          [chest, legs],
+          'attack',
+          [0.6, 0.75],
+          (over, under, at, share) => {
+            for (const side of ['l', 'r']) {
+              for (let degrees = 0; degrees < 360; degrees += 45) {
+                const patch = patchOf(
+                  over,
+                  under,
+                  at(`thigh_${side}`),
+                  at(`calf_${side}`),
+                  degrees,
+                );
+                const most = knee && side === 'r' && degrees === 45 ? KNEE_CM2 : MAX_PATCH_CM2;
+                expect(patch, `${body} ${share} ${side} ${degrees}`).toBeLessThan(most);
+              }
             }
-          }
-        }
+          },
+        );
       }
     },
     30_000,
+  );
+});
+
+describe.skipIf(!hasContent)('a short skirt in a run', () => {
+  /** What the camera behind a runner sees, and whoever comes the other way. */
+  const SIDES = { behind: 180, ahead: 0 } as const;
+  /** The last number: how much may show (cm²). With trousers as thick as the build of the skirt it was up to 52, 108, 84, 24 and 156. */
+  const COATS: [string, string, string, keyof typeof SIDES, number][] = [
+    [WARDEN, 'quilted_vest', 'wool_trousers', 'behind', 25],
+    // These two show their thighs through the pleat and under the cloak, too.
+    [WARDEN, 'guild_armor', 'guild_leggings', 'behind', 60],
+    [WARDEN, 'highland_armor', 'highland_leggings', 'behind', 80],
+    [WARDEN, 'glade_jerkin', 'glade_leggings', 'behind', 25],
+    ['class.rune_mage', 'rune_stitched_robe', 'wool_trousers', 'ahead', 25],
+  ];
+  const MOMENTS = Array.from({ length: 12 }, (_, i) => i / 12);
+  it.each(COATS)(
+    '%s: %s covers the legs in %s, seen from %s',
+    async (cls, chest, legs, from, most) => {
+      for (const body of ['sturdy', 'slender']) {
+        await inClip(cls, body, [chest, legs], 'run', MOMENTS, (over, under, at, share) => {
+          // The other leg does the same half a cycle later.
+          const patch = patchOf(over, under, at('thigh_r'), at('calf_r'), SIDES[from]);
+          expect(patch, `${body} ${share}`).toBeLessThan(most);
+        });
+      }
+    },
+    60_000,
   );
 });

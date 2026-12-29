@@ -4254,7 +4254,7 @@
     {
       "id": 137,
       "type": "timeseries",
-      "title": "Pebbles, drops brought, lost without a journey (per hour)",
+      "title": "Pebbles, food, drops brought, lost without a journey (per hour)",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -4295,6 +4295,11 @@
           "refId": "C",
           "expr": "sum(increase(ronnage_companion_lost_total[1h]))",
           "legendFormat": "lost"
+        },
+        {
+          "refId": "D",
+          "expr": "sum by (kind) (increase(ronnage_companion_food_total[1h]))",
+          "legendFormat": "{{kind}}"
         }
       ]
     }

@@ -1,12 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorldContext } from '../../host/context';
-import type { Ground } from '../../host/parts';
 import { KEY_ORDER } from '../../host/parts';
 import { DROPS, PLAYER_ACTIONS } from '../../host/tokens';
 import { initialActionBarState, type ActionBarState } from '../action-bar';
 import { byClass, byTestId, FakeElement, find, installFakeDocument } from '../admin/test-dom';
 import type { BarView } from '../combat-hud';
-import { actionGrid, grabKind, LABELS_SHOWN_MS, LongWalk } from './action-grid';
+import { actionGrid, grabKind, LABELS_SHOWN_MS } from './action-grid';
 import type { TouchHooks } from './part';
 import { DOWN_CLASS, PRESS_SHOWN_MS } from './press';
 
@@ -24,26 +23,12 @@ describe('what „Vzít“ says (M6.7)', () => {
   });
 });
 
-describe('a long walk (M6.7)', () => {
-  it('starts over 20 m and stays one until the character is there', () => {
-    const walk = new LongWalk();
-    const to = { x: 30, z: 0 };
-    expect(walk.at({ x: 0, z: 0 }, null)).toBe(false);
-    expect(walk.at({ x: 0, z: 0 }, to)).toBe(true);
-    expect(walk.at({ x: 25, z: 0 }, to)).toBe(true);
-    // Another place near by is a walk of its own.
-    expect(walk.at({ x: 25, z: 0 }, { x: 35, z: 0 })).toBe(false);
-    expect(walk.at({ x: 25, z: 0 }, null)).toBe(false);
-  });
-});
-
 describe('the buttons of the right thumb (M6.7)', () => {
   let said: string[];
   let state: ActionBarState;
   let view: BarView | null;
   let root: FakeElement;
   let grid: TouchHooks;
-  let destination: Ground | null;
   let offer: number | null;
   let says: { key: string; picture: 'talk' } | null;
   let now: number;
@@ -66,7 +51,6 @@ describe('the buttons of the right thumb (M6.7)', () => {
     state = initialActionBarState('melee');
     view = null;
     root = new FakeElement('section');
-    destination = null;
     offer = null;
     says = null;
     now = 0;
@@ -77,8 +61,6 @@ describe('the buttons of the right thumb (M6.7)', () => {
           attack: () => said.push('attack'),
           nextTarget: () => said.push('next'),
           takeOrTalk: () => said.push('take'),
-          stop: () => said.push('stop'),
-          destination: () => destination,
         },
       ],
       [DROPS, { mine: () => false }],
@@ -139,38 +121,30 @@ describe('the buttons of the right thumb (M6.7)', () => {
     expect(find(root, byTestId('touch-grid')).classList.contains('is-dead')).toBe(true);
   });
 
-  it('take and stop come and go in their places', () => {
+  it('take comes and goes in its place', () => {
     look();
-    expect([off('take'), off('stop')]).toEqual([true, true]);
+    expect(off('take')).toBe(true);
     offer = KEY_ORDER.person;
-    destination = { x: 40, z: 0 };
     look();
-    expect([off('take'), off('stop')]).toEqual([false, false]);
+    expect(off('take')).toBe(false);
     expect(button('take').textContent).toBe('ui.touch.talk');
     button('take').click();
-    button('stop').click();
-    expect(said).toEqual(['take', 'stop']);
+    expect(said).toEqual(['take']);
     offer = null;
-    destination = null;
     look();
-    expect([off('take'), off('stop')]).toEqual([true, true]);
-    // The fight is something to end, too.
-    say({ hasTarget: true, attackable: true, autoAttacking: true });
-    expect(off('stop')).toBe(false);
+    expect(off('take')).toBe(true);
   });
 
   it('a button that is gone hides no name in the world (`ui/hud-occluders.ts` asks only for the attribute)', () => {
-    const solid = () => ['take', 'stop'].map((id) => button(id).hasAttribute('data-hud-solid'));
+    const isSolid = () => button('take').hasAttribute('data-hud-solid');
     look();
-    expect(solid()).toEqual([false, false]);
+    expect(isSolid()).toBe(false);
     offer = KEY_ORDER.person;
-    destination = { x: 40, z: 0 };
     look();
-    expect(solid()).toEqual([true, true]);
+    expect(isSolid()).toBe(true);
     offer = null;
-    destination = null;
     look();
-    expect(solid()).toEqual([false, false]);
+    expect(isSolid()).toBe(false);
     expect(button('attack').hasAttribute('data-hud-solid')).toBe(true);
   });
 

@@ -4,7 +4,7 @@
  * every scene shows the messages of all of them in their order. Invented content, never the real one, and
  * nothing that rolls dice about what a player gets.
  */
-import type { ContentBundle } from '@ronnage/content-schema';
+import type { CompanionRules, ContentBundle } from '@ronnage/content-schema';
 import {
   createTestMap,
   createTestSkill,
@@ -657,11 +657,15 @@ export const withLampQuestion = (content: ContentBundle): ContentBundle =>
  * D2: the same world with a companion who sits at (46, 46) and refuses `hollow` (10–30 × 70–90, ten metres round it as well). He turns up 1 s after a whistle, and only
  * one of his kind is out at a time.
  */
-export const withCompanion = (content: ContentBundle): ContentBundle =>
+export const withCompanion = (
+  content: ContentBundle,
+  more: Partial<CompanionRules> = {},
+): ContentBundle =>
   withTestCompanion(content, TRACE_ZONE_ID, {
     refuses: [{ id: 'hole', areas: ['hollow'] }],
     rules: {
       max_in_zone: 1,
       follow: { near_m: 3, far_m: 5, catch_up: 1.2, lost_m: 40, late_s: 1 },
+      ...more,
     },
   });

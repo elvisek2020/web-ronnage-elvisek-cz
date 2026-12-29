@@ -286,8 +286,9 @@ kenney_interface_sounds:
   evidence: kenney-interface-sounds
   vendor: 'audio/kenney-interface-sounds/kenney_interface-sounds.zip'
 # M4.15: the project's own work (docs/assets.md „Malované ikony“), imported by `pnpm assets:icons`.
+# `assets:icons` keeps one icon pack with one url and date, so the title names the second tool (folder el29).
 ronnage_painted_icons:
-  title: 'Malované ikony předmětů a dovedností'
+  title: 'Malované ikony předmětů a dovedností (18 ikon předmětů z 29. 12. 2026 je z nástroje ElevenLabs, https://elevenlabs.io/)'
   author: RonnAge
   url: https://openart.ai/
   license: LicenseRef-RonnAge-NC
@@ -344,6 +345,16 @@ ronnage_voices:
   license_quote: 'Own work of the RonnAge project for non-commercial use only, all rights reserved'
   downloaded: '2026-12-24'
   evidence: ronnage-voices
+  own: true
+# The same, made directly at ElevenLabs on a paid plan with a commercial licence (29 December 2026, ADR 0086): the project's own work without the limit.
+ronnage_voices_own:
+  title: 'Hlasy obyvatel z ElevenLabs (umělé, bez skutečného herce)'
+  author: RonnAge
+  url: https://elevenlabs.io/
+  license: LicenseRef-RonnAge
+  license_quote: 'Own work of the RonnAge project, all rights reserved'
+  downloaded: '2026-12-29'
+  evidence: ronnage-voices-elevenlabs
   own: true
 # Voices of the creatures (docs/assets.md „Zvuky tvorů“): recordings generated for the project, cut by `recipes/creatures.yaml`.
 ronnage_creatures:

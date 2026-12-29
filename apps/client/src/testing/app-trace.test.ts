@@ -4661,6 +4661,21 @@ describe('client trace (M4.20)', () => {
     await press('take, for the names of all drops', 'touch-take', 500);
     await play.wait(3100, 'they go again');
 
+    play = await world(trace, 'three skills under the thumb', { search: '?touch=1' });
+    await play.tap('a creature', { x: 32, z: 40 });
+    await press('the first skill', 'touch-skill-1');
+    await play.say('cooldowns', {
+      ...{ gcdMs: 0, gcdTotalMs: 0 },
+      entries: [{ skillId: 'skill.heavy_blow', remainingMs: 5000, totalMs: 6000 }],
+    });
+    await press('held: what it does, and what could lie there', 'touch-skill-1', 500);
+    await play.look('the card', '.skill-card');
+    await play.button('.skill-card__chip');
+    await press('the other one', 'touch-skill-1');
+    await press('held again', 'touch-skill-3', 500);
+    await press('next target, and the card is gone', 'touch-next');
+    await play.look('the card', '.skill-card');
+
     play = await world(trace, 'the chat starts as its line', { search: '?touch=1' });
     await play.button('.chat__fold');
     await play.button('.chat__fold');
@@ -7079,7 +7094,7 @@ describe('client trace (M4.20)', () => {
       search: '?touch=1',
       role: 'gm',
     });
-    const thumb = () => play.look('the thumb', '.touch-grid--answer');
+    const thumb = () => play.look('the thumb', '.touch-grid--skills');
     await thumb();
     await play.say('branch_state', lent('stay', 2));
     await thumb();
@@ -7088,11 +7103,11 @@ describe('client trace (M4.20)', () => {
       if (!button) throw new Error(`no ${id}`);
       return play.act(`press ${id}`, () => dispatch(button, 'click', { detail: 1 }));
     };
-    await press('touch-answer');
+    await press('touch-skill-3');
     await play.wait(300);
     await play.say('branch_state', lent('go', 1));
     await thumb();
-    await press('touch-answer');
+    await press('touch-skill-3');
     await play.press('F10', 'the panel of staff');
     await play.wait(1000);
     await press('admin-answer-stay-2');
@@ -8137,6 +8152,27 @@ describe('client trace (M4.20)', () => {
       reason: 'company',
       i18nKey: 'error.companion.company',
     });
+
+    play = await world(trace, 'something to eat, and a fight he only watches (K1)', {
+      companion: true,
+    });
+    await play.sayAll('he goes along', (room) => {
+      room.emit('companion_state', own({ mood: 'with' }));
+      room.emit('companion_body', body(24));
+    });
+    await play.say('companion_food', { kind: 'bun', amount: 16 });
+    await play.wait(10_000);
+    await play.say('companion_food', { kind: 'bun', amount: 16 });
+    await play.sayAll('it got bad: a loaf, and the pebble right behind it', (room) => {
+      room.emit('companion_food', { kind: 'loaf', amount: 60 });
+      room.emit('companion_pebble', { target: WOLF });
+    });
+    await play.wait(5300, 'his words are read');
+    await play.say('companion_state', own({ mood: 'with', watches: true }));
+    await play.look('his frame says so', '.companion-frame');
+    await play.wait(5300);
+    await play.say('companion_state', own({ mood: 'with' }));
+    await play.look('and that it is over', '.companion-frame');
 
     play = await world(trace, 'told to be silent he still warns', {
       companion: true,

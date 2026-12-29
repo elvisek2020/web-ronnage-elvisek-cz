@@ -1,4 +1,5 @@
 /** D2 (docs/milestones/D2.md, ADR 0100, docs/modules/companions.md): names, payloads and answers of the module `companions`. */
+import type { HelpKind } from '@ronnage/shared';
 import type { EntityId, SystemDef } from '../../core';
 
 export const COMPANIONS_MODULE_ID = 'companions';
@@ -49,6 +50,8 @@ export type CompanionsError = (typeof COMPANIONS_ERRORS)[keyof typeof COMPANIONS
 
 /** = `COMPANION_MOODS` and `COMPANION_REASONS` of the protocol. */
 export type CompanionMoodName = 'home' | 'comes' | 'with' | 'waits' | 'stays_out';
+/** K1. */
+export type CompanionFood = HelpKind;
 export type CompanionChange = 'order' | 'on_foot' | 'refuses' | 'back' | 'company';
 
 /** The companion of one character, also while he sits at home. */
@@ -66,4 +69,6 @@ export interface CompanionView {
   refusal: string | null;
   /** From then on he has a pebble (`clock.nowMs`). */
   pebbleAtMs: number;
+  /** K1, with `with`: his friend is in a fight of his own, an invasion or a chain, and gets nothing to eat. Always false without `balance.companions.food`. */
+  watches: boolean;
 }

@@ -43,6 +43,8 @@ sfx:
   level_up: { files: [sfx/level_up.m4a], volume: 1, bus: sfx }
   # M4.18: ground that burns: the whoosh of a miss, slowed down to a short flare.
   burn: { files: [sfx/miss_1.m4a, sfx/miss_2.m4a], volume: 0.5, bus: sfx, rate: 0.6 }
+  # K1: a bun flies: the same whoosh, short and light.
+  food_throw: { files: [sfx/miss_1.m4a, sfx/miss_2.m4a], volume: 0.35, bus: sfx, rate: 1.4 }
   ui_click: { files: [ui/click.m4a], volume: 0.7, bus: ui }
   ui_hover: { files: [ui/hover.m4a], volume: 0.4, bus: ui }
   menu_open: { files: [ui/menu_open.m4a], volume: 0.7, bus: ui }

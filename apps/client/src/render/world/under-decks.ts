@@ -2,9 +2,9 @@
  * M4.17: water runs on under bridges and piers. The map paints `bridge` and `boardwalk` over the water, so the
  * surface ended in a round cap before every bridge and the boards of a pier stood on a tongue of dry sand. Cells
  * under a deck with water on both sides count as a ford for the water of the client: one surface on the river's own
- * level, a bed under it. Collision, walking height and the ground type under the feet stay with the deck. Pure.
+ * level, a bed under it. H1: a bridge of the castle is a floor of the map (`map.floors`) and works the same. Collision, walking height and the ground type under the feet stay with the deck. Pure.
  */
-import type { MapProp } from '@ronnage/content-schema';
+import type { MapFloor, MapProp } from '@ronnage/content-schema';
 import type { GroundField } from './ground-palette';
 import type { SeaField } from './sea-field';
 
@@ -23,6 +23,7 @@ export function coveredWater(
   ground: GroundField,
   props: readonly MapProp[],
   sea: SeaField | null = null,
+  floors: readonly MapFloor[] = [],
 ): Uint8Array | null {
   const { cols, rows, cells, cellSize, palette } = ground;
   const deck = palette.map((type) => type === 'bridge' || type === 'boardwalk');
@@ -52,6 +53,17 @@ export function coveredWater(
       }
     }
   }
+  // Floors that cross water; the others find none on both sides.
+  const floor = new Set<number>();
+  for (const { x, z, width, depth } of floors)
+    for (let row = Math.floor(z / cellSize); row < (z + depth) / cellSize; row++)
+      for (let col = Math.floor(x / cellSize); col < (x + width) / cellSize; col++) {
+        const i = row * cols + col;
+        if (wet[cells[i] as number] || seen.has(i)) continue;
+        seen.add(i);
+        floor.add(i);
+        under.push(i);
+      }
   if (under.length === 0) return null;
   const meetsWater = (i: number, dx: number, dz: number): boolean => {
     const col = (i % cols) + 0.5;
@@ -62,7 +74,7 @@ export function coveredWater(
       if (c < 0 || r < 0 || c >= cols || r >= rows) return false;
       const type = cells[r * cols + c] as number;
       if (wet[type]) return true;
-      if (!deck[type]) return false;
+      if (!deck[type] && !floor.has(r * cols + c)) return false;
     }
     return false;
   };

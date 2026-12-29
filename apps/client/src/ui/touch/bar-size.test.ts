@@ -12,7 +12,7 @@ const SHEETS = [
   'styles/hud-layout.css',
   'chat/chat.css',
   'touch/action-grid.css',
-  'touch/answer-button.css',
+  'touch/skill-buttons.css',
 ];
 const upright = '(orientation: portrait)';
 const tokensFor = ({ width, height }: SheetPage) =>
@@ -217,66 +217,85 @@ describe('the bar for fingers', () => {
   /** Upright with a large interface the chat ends where the button would stand: there it stays as near as it was. */
   const NEAR = ['11″ upright at 1.4', 'mini upright at 1.4'];
 
-  it.each(ALL)('$name: the button of an answer has a place of its own (R3)', (one) => {
+  it.each(ALL)('$name: three skills on the arc of the thumb', (one) => {
     const { name: pageName, page, px } = one;
-    const rule = rulesOf('touch/answer-button.css', '.round--answer');
-    const of = (name: string) => px(`${new RegExp(`${name}: ([^;]+);`).exec(rule)?.[1]}`);
+    const width = page.width / (page.scale ?? 1);
     const thumb = px('var(--thumb)');
-    // No room beside the minimap: it leaves the page, the place on the bar works.
+    const size = 77 * thumb;
+    const place = (n: number) => {
+      const rule = rulesOf('touch/skill-buttons.css', `.round--p${n}`);
+      const of = (name: string) => px(`${new RegExp(`${name}: ([^;]+);`).exec(rule)?.[1]}`);
+      return { right: of('right'), bottom: of('bottom') };
+    };
+    const skills = [1, 2, 3].map(place);
+    const isThere = skills.map(({ right }) => right < width);
+    // No room beside the minimap: they leave the page, the places on the bar work.
     if (px('var(--grid-beside)') === 1) {
-      expect(of('right')).toBeGreaterThan(page.width / (page.scale ?? 1));
+      expect(isThere).toEqual([false, false, false]);
       return;
     }
-    const size = 77 * thumb;
-    const right = of('right');
-    const bottom = of('bottom');
+    // Two of them are always there, the third where the tracked quests keep their room.
+    expect(isThere).toEqual([true, true, px('var(--grid-third)') === 1]);
     /** Middle of a round button from the lower right corner of the group. */
     const middle = (from: number, up: number, wide: number) => [from + wide / 2, up + wide / 2];
-    const own = middle(right, bottom, size);
-    // The thumb that attacks lies over its neighbours too: it must not cast by accident (a note of the owner).
+    const apart = ([ax = 0, ay = 0]: number[], [bx = 0, by = 0]: number[]) =>
+      Math.hypot(ax - bx, ay - by);
+    const middles = skills.map(({ right, bottom }) => middle(right, bottom, size));
     const isNear = NEAR.includes(pageName);
-    for (const [name, [x = 0, y = 0], wide, air] of [
-      ['take', middle(109 * thumb, 5 * thumb, size), size, isNear ? 9.5 : 24],
-      ['stop', middle(100 * thumb, 107 * thumb, size), size, isNear ? 9.5 : 24],
-      ['attack', middle(0, 0, 101 * thumb), 101 * thumb, isNear ? 82 : 98],
-    ] as const)
-      expect(Math.hypot(own[0]! - x, own[1]! - y) - size / 2 - wide / 2, name).toBeGreaterThan(
-        air * thumb,
+    middles.forEach((own, n) => {
+      if (!isThere[n]) return;
+      // The thumb that attacks lies over its neighbours too: it must not cast by accident (a note of the owner).
+      const [first, air] = [n === 0, isNear ? 82 : 98];
+      const attack = middle(0, 0, 101 * thumb);
+      expect(apart(own, attack) - size / 2 - 50.5 * thumb).toBeGreaterThan(
+        (first ? air : 98) * thumb,
       );
-    // Its word ends over the row of life, whose end it may reach over on a large page.
-    expect(px('var(--grid-bottom)') + bottom - 13).toBeGreaterThan(px('var(--cluster-top)'));
+      const take = middle(109 * thumb, 5 * thumb, size);
+      expect(apart(own, take) - size).toBeGreaterThan((first && isNear ? 9.5 : 20) * thumb);
+      const next = middle(7 * thumb, 118 * thumb, size);
+      expect(apart(own, next) - size).toBeGreaterThan(20 * thumb);
+      for (const other of middles.slice(0, n))
+        expect(apart(own, other) - size).toBeGreaterThan((isNear ? 9.5 : 20) * thumb);
+    });
     expect(size * (page.scale ?? 1)).toBeGreaterThan(43.9);
+    // The word of the first one ends over the row of life, whose end it may reach over on a large page.
+    expect(px('var(--grid-bottom)') + skills[0]!.bottom - 13).toBeGreaterThan(
+      px('var(--cluster-top)'),
+    );
+    // The tracked quests end over the highest of them.
+    const highest = isThere[2] ? skills[2]! : skills[1]!;
+    const top = px('var(--grid-bottom)') + highest.bottom + size;
+    expect(px('var(--topright-floor)')).toBeCloseTo(top + 8, 3);
+    if (isThere[2])
+      expect(px('var(--hud-height) - var(--topright-bottom)') - top - 8).toBeGreaterThan(119.9);
     // The own character stands in the middle of the page, upright far above.
     if (page.height > page.width) return;
-    const left = page.width / (page.scale ?? 1) - px('var(--grid-right)') - right - size;
-    expect(left).toBeGreaterThan(page.width / (page.scale ?? 1) / 2 + 40);
+    const left = width - px('var(--grid-right)') - skills[0]!.right - size;
+    expect(left).toBeGreaterThan(width / 2 + 40);
   });
 
-  it.each(ALL)(
-    '$name: the button of an answer never goes further over the chat',
-    ({ page, px }) => {
-      const atStone = tokensOf(
-        ...[...tokensFor(page)].map(([name, value]) => `${name}: ${value};`),
-        rulesOf(
-          'touch/action-grid.css',
-          'html.is-touch .screen--world:has(.travel-panel:not([hidden])):not( :has(.character-window:not([hidden]), .hud__skills:not([hidden])) )',
-        ),
-      );
-      expect(atStone.get('--topright-floor')).toBe('0px');
-      for (const read of [px, (text: string) => lengthOf(text, atStone, page)]) {
-        const thumb = read('var(--thumb)');
-        const right = read('var(--answer-right)');
-        const left = read('var(--hud-width) - var(--grid-right)') - right - 77 * thumb;
-        // It stands clear of the chat, whose button to fold it is at that end, or where it always stood.
-        if (right > 178 * thumb + 0.01)
-          expect(left).toBeGreaterThan(12 + read('var(--chat-w)') + 7.9);
-        expect(right).toBeGreaterThan(178 * thumb - 0.01);
-        expect(right).toBeLessThan(196 * thumb + 0.01);
-        // On its side a tablet has room for the whole distance.
-        if (page.width > page.height) expect(right).toBeCloseTo(196 * thumb, 3);
-      }
-    },
-  );
+  it.each(ALL)('$name: the first skill never goes further over the chat', ({ page, px }) => {
+    const atStone = tokensOf(
+      ...[...tokensFor(page)].map(([name, value]) => `${name}: ${value};`),
+      rulesOf(
+        'touch/action-grid.css',
+        'html.is-touch .screen--world:has(.travel-panel:not([hidden])):not( :has(.character-window:not([hidden]), .hud__skills:not([hidden])) )',
+      ),
+    );
+    expect(atStone.get('--topright-floor')).toBe('0px');
+    for (const read of [px, (text: string) => lengthOf(text, atStone, page)]) {
+      const thumb = read('var(--thumb)');
+      const right = read('var(--p1-right)');
+      const left = read('var(--hud-width) - var(--grid-right)') - right - 77 * thumb;
+      // It stands clear of the chat, whose button to fold it is at that end, or where it always stood.
+      if (right > 178 * thumb + 0.01)
+        expect(left).toBeGreaterThan(12 + read('var(--chat-w)') + 7.9);
+      expect(right).toBeGreaterThan(178 * thumb - 0.01);
+      expect(right).toBeLessThan(196 * thumb + 0.01);
+      // On its side a tablet has room for the whole distance.
+      if (page.width > page.height) expect(right).toBeCloseTo(196 * thumb, 3);
+    }
+  });
 
   it('the open chat stands over the cluster and a row of effects, its button stays under it', () => {
     const open = (page: SheetPage, more = '') => {

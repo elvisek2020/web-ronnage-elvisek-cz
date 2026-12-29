@@ -1,10 +1,11 @@
 /**
- * D2 (ADR 0100): only his friend knows of a companion. Over real sockets others stand beside the two, look at the very creature his pebble strikes and at the drop he
- * fetches, come in the middle of it, are taken over and come back, and never decode him: not in the state, not in any message. The friend is the counter-proof.
+ * D2 (ADR 0100): only his friend knows of a companion. Over real sockets others stand beside the two, look at the very creature his pebble strikes, at the drop he
+ * fetches and at the friend he gives something to eat (K1), come in the middle of it, are taken over and come back, and never decode him: not in the state, not in any message. The friend is the counter-proof.
  */
 import type { SelfMessage } from '@ronnage/protocol';
 import {
   companionsOut,
+  EventMob,
   type EntityId,
   Health,
   isStopped,
@@ -12,7 +13,7 @@ import {
   PEBBLE_SKILL_ID,
   Position,
 } from '@ronnage/sim';
-import { TEST_COMPANION_ID, TEST_COMPANION_QUEST_ID } from '@ronnage/sim/testing';
+import { TEST_COMPANION_ID, TEST_COMPANION_QUEST_ID, TEST_FOOD_RULES } from '@ronnage/sim/testing';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import {
   createMemoryQuestRepository,
@@ -42,7 +43,7 @@ beforeAll(async () => {
       tokens,
       characters,
       zoneId: TRACE_ZONE_ID,
-      content: withCompanion(withBrute(TRACE_CONTENT)),
+      content: withCompanion(withBrute(TRACE_CONTENT), { food: TEST_FOOD_RULES }),
       quests: createMemoryQuestRepository(store),
       reconnectWindowS: 5,
     }),
@@ -107,6 +108,15 @@ it('shows and tells nobody but his friend', async () => {
   const { target } = await alfa.player.log.next<{ target: number }>('companion_pebble', 1);
   expect(target).toBe(brute);
   expect(stopped).toBe(true);
+  // His friend strikes back and gets a loaf: the others see health go up, and nobody is named for it.
+  alfa.player.room.send('attack', { entityId: brute, seq: 2 });
+  world.add(alfa.entity, Health, { ...world.require(alfa.entity, Health), hp: 30 });
+  const food = await alfa.player.log.next<{ kind: string; amount: number }>('companion_food');
+  expect(food.kind).toBe('loaf');
+  // Beside creatures of an event he only watches, and that is his friend's to know as well.
+  world.add(brute, EventMob, {} as never);
+  await eventually(() => expect(own()).toMatchObject({ watches: true }), 4000);
+  world.remove(brute, EventMob);
   const second = await joinAs(harness, beta.character);
   await second.log.next<SelfMessage>('self');
   second.room.send('target', { entityId: brute });
@@ -145,9 +155,18 @@ it('shows and tells nobody but his friend', async () => {
   expect(tells(alfa.player)).toContain('companion_state');
   for (const player of [beta.player, second, cyril.player]) {
     expect(tells(player)).toEqual([]);
-    for (const type of ['companion_body', 'companion_pebble', 'companion_brought']) {
+    for (const type of [
+      'companion_body',
+      'companion_pebble',
+      'companion_food',
+      'companion_brought',
+    ]) {
       expect(player.log.all(type)).toEqual([]);
     }
+    const heals = player.log
+      .all<{ events: { heal?: boolean }[] }>('combat_events')
+      .flatMap(({ events }) => events.filter(({ heal }) => heal));
+    expect(heals).toEqual([]);
     for (const { own: his } of player.log.all<{ own: unknown }>('companion_state')) {
       expect(his).toBeNull();
     }

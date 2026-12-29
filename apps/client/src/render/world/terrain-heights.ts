@@ -37,6 +37,7 @@ import {
   type GroundField,
 } from './ground-palette';
 import { dropHarbourBed } from './harbour-bed';
+import { hasCastle, levelMoat, moatLevelAt } from './moat';
 import { WATERLINE, softBed, softWater, vertexSoft } from './shore-soft';
 import { BEACH_TYPES, seaFieldOf, type SeaField } from './sea-field';
 import { coveredWater, groundUnderDecks } from './under-decks';
@@ -598,6 +599,8 @@ export interface TerrainHeights {
   readonly surfaceAt: (x: number, z: number) => number;
   /** Water level of the cell containing (x, z), NaN when it is dry. */
   readonly waterLevelAt: (x: number, z: number) => number;
+  /** H1: the level of water that stands between steep banks (`moat.ts`), null elsewhere; missing = there is none. */
+  readonly stillAt?: ((x: number, z: number) => number | null) | undefined;
   /** Biome at a world point. */
   readonly biomeAt: (x: number, z: number) => Biome;
   /** Ground type of the 1 m cell containing (x, z) (`grass` outside). */
@@ -638,7 +641,8 @@ export function createTerrainHeights(
   const biome = decodeBiome(scene);
   const cosmetic = cosmeticHeights(ground);
   const sea = field ? seaFieldOf(ground) : null;
-  const covered = coveredWater(ground, scene.props, sea);
+  const covered = coveredWater(ground, scene.props, sea, scene.floors);
+  const moat = hasCastle(scene);
   const waterGround = groundUnderDecks(ground, covered);
   const soft = softWater(waterGround);
   softenBanks(cosmetic, ground, soft);
@@ -659,6 +663,7 @@ export function createTerrainHeights(
     dropHarbourBed(cosmetic, ground, sea, collision, rawFieldAt, tidalOf(scene));
   const water = waterLevels({ ground: waterGround, fieldAt });
   if (sea) levelSea(water, sea, ground, fieldAt, options.seaLevelM);
+  if (moat) levelMoat(water, ground);
   floodFords(water, cosmetic, waterGround, soft, fieldAt);
   const fordType = palette.indexOf('ford');
   const deckType = palette.map((type) => type === 'bridge' || type === 'boardwalk');
@@ -721,6 +726,7 @@ export function createTerrainHeights(
       return surface;
     },
     waterLevelAt,
+    ...(moat ? { stillAt: moatLevelAt } : {}),
     biomeAt: (x, z) => biomeAt(biome, x, z),
     groundTypeAt: (x, z) => {
       const col = Math.floor(x / cellSize);

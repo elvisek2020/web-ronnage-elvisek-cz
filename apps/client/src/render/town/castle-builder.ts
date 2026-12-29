@@ -4,7 +4,14 @@
  * a wall is written into that wall (`on`), so it goes with it.
  */
 import { CASTLE } from '@ronnage/shared';
-import type { CastlePiece } from './castle-cut';
+import {
+  partOfWorld,
+  slopeOverSea,
+  type CastleOpening,
+  type CastlePart,
+  type CastlePiece,
+  type CastleSlope,
+} from './castle-cut';
 import { TRIP_STEP } from './castle-hooks';
 import type { CastleRoomId, RoomLamp, RoomWindow } from './castle-light';
 import { cutSolid } from './cutaway';
@@ -39,6 +46,8 @@ export const PARAPET_M = 0.4;
 export const PARAPET_HIGH_M = 0.95;
 /** A merlon stands so much over the parapet (m). */
 export const MERLON_M = 0.75;
+/** Coping stones on both (m). */
+const COPING_M = 0.1;
 
 export interface Box {
   readonly x0: number;
@@ -74,6 +83,16 @@ interface NamedWall {
   readonly base: number;
 }
 
+/** What `CastleBuilder.hides` may know besides the box. */
+export interface HiddenShape {
+  readonly base?: number;
+  readonly id?: number;
+  readonly on?: CastlePiece;
+  readonly slope?: CastleSlope;
+  readonly openings?: readonly CastleOpening[];
+  /** What stands out of the box and goes with it. */
+  readonly parts?: readonly CastlePart[];
+}
 /** Writes the castle piece by piece; `pieces` is what ./castle-cut has to know about each. */
 export class CastleBuilder {
   readonly pieces: CastlePiece[] = [];
@@ -84,6 +103,7 @@ export class CastleBuilder {
   /** What hangs in the middle of a room under its roof (a hoop of candles), one writer each: only whoever is in that room sees it (./castle-layer). */
   readonly hung = new Map<CastleRoomId, KitWriter>();
   private readonly walls = new Map<string, NamedWall>();
+  private readonly parts = new Map<number, CastlePart[]>();
   private last = 0;
   private frame: BuildingFrame | null = null;
   private loose = LOOSE_IDS;
@@ -111,21 +131,40 @@ export class CastleBuilder {
     return id;
   }
 
-  /** The piece begun last (or its rim) hides whoever is behind this box (`low` … `high` over its base). */
+  /**
+   * The piece begun last (or its rim) hides whoever is behind this box (`low` … `high` over its base). `shape`: heights over the court, openings and parts in metres
+   * round it. Returns the piece, for what stands `on` it.
+   */
   hides(
     kind: CastlePiece['kind'],
     { x0, x1, z0, z1 }: Box,
     low: number,
     high: number,
-    base = 0,
-    id = this.last,
-  ): void {
-    this.pieces.push({
-      ...{ id, kind, base: COURT + base, cos: 1, sin: 0 },
+    { base = 0, id = this.last, on, slope, openings, parts = [] }: HiddenShape = {},
+  ): CastlePiece {
+    const alongX = x1 - x0 > z1 - z0;
+    const own = parts.map(partOfWorld);
+    const piece: CastlePiece = {
+      ...{ id, kind, base: COURT + base },
       ...{ x: CX + (x0 + x1) / 2, z: CZ + (z0 + z1) / 2 },
       ...{ halfX: (x1 - x0) / 2, halfZ: (z1 - z0) / 2 },
-      ...{ yMin: COURT + base + low, yMax: COURT + base + high },
-    });
+      ...{ yMin: COURT + base + low, yMax: COURT + base + high + (kind === 'rim' ? COPING_M : 0) },
+      ...(on ? { on } : {}),
+      ...(slope ? { slope: slopeOverSea(slope) } : {}),
+      parts: own,
+      ...(openings?.length
+        ? {
+            openings: openings.map(({ from, to, top }) => ({
+              from: from + (alongX ? CX : CZ),
+              to: to + (alongX ? CX : CZ),
+              top: COURT + top,
+            })),
+          }
+        : {}),
+    };
+    this.pieces.push(piece);
+    this.parts.set(id, own);
+    return piece;
   }
 
   room(id: CastleRoomId): KitWriter {
@@ -143,6 +182,11 @@ export class CastleBuilder {
   /** Gives the piece begun last a name for `on`. */
   name(name: string, base = 0, id = this.last): void {
     this.walls.set(name, { id, base });
+  }
+
+  /** Something that stands out of a named piece by more than a hand and goes with it: `box` in metres round the court and over it. */
+  part(name: string, box: CastlePart): void {
+    this.parts.get(this.idOf(name))?.push(partOfWorld(box));
   }
 
   /** Id of a named piece, for whoever has to go with it without being written into it. */
@@ -284,7 +328,8 @@ export function castleWall(
   const alongX = x1 - x0 > z1 - z0;
   const half = (alongX ? x1 - x0 : z1 - z0) / 2;
   const middle = alongX ? (x0 + x1) / 2 : (z0 + z1) / 2;
-  b.begin(base, alongX ? { x: middle, z: z0, rot: 0 } : { x: x0, z: middle, rot: Math.PI / 2 });
+  const at = alongX ? { x: middle, z: z0, rot: 0 } : { x: x0, z: middle, rot: Math.PI / 2 };
+  b.begin(base, at);
   if (name !== undefined) b.name(name, base);
   const outside = rooms.outer ? b.side(rooms.outer) : w;
   const inside = rooms.inner ? b.side(rooms.inner) : w;
@@ -321,12 +366,8 @@ export function castleWall(
   block(from, half, -foot, high);
   for (const window of windows) {
     const x = along(window.at);
-    outside.at(0, 0, t, 0, () =>
-      castleWindow(outside, x, window, rooms.outer === undefined ? window.light : INSIDE),
-    );
-    inside.at(0, 0, -t, Math.PI, () =>
-      castleWindow(inside, -x, window, rooms.inner === undefined ? window.light : INSIDE),
-    );
+    if (rooms.outer) outside.at(0, 0, t, 0, () => castleWindow(outside, x, window, INSIDE));
+    if (rooms.inner) inside.at(0, 0, -t, Math.PI, () => castleWindow(inside, -x, window, INSIDE));
     for (const [room, side] of [
       [rooms.outer, 1],
       [rooms.inner, -1],
@@ -340,8 +381,47 @@ export function castleWall(
     }
   }
   const box = alongX ? { x0, x1, z0: z0 - t, z1: z0 + t } : { x0: x0 - t, x1: x0 + t, z0, z1 };
-  b.hides(kind, box, 0, high, base);
+  const on = b.hides(kind, box, 0, high, {
+    base,
+    openings: doors.map(([at, width, top]) => ({
+      from: at - width / 2,
+      to: at + width / 2,
+      top: base + top,
+    })),
+  });
+  if (windows.length === 0) return;
+  // Seen along the wall its frames and sills hide whoever leans on it: they are a piece of their own, and it is them that go, not the wall. One box from
+  // the first to the last, or they would come and go between two windows.
+  const reach = windows.flatMap(({ at: middle, width }) => [
+    middle - width / 2 - 0.26,
+    middle + width / 2 + 0.26,
+  ]);
+  const [first, last] = [Math.min(...reach), Math.max(...reach)];
+  const [low, top] = [
+    Math.min(...windows.map(({ sill }) => sill)) - 0.16,
+    Math.max(...windows.map(({ sill, high: tall }) => sill + tall)) + 0.17,
+  ];
+  for (const side of [1, -1] as const) {
+    if (side > 0 ? rooms.outer : rooms.inner) continue;
+    b.begin(base, at);
+    for (const window of windows)
+      w.at(0, 0, side * t, side > 0 ? 0 : Math.PI, () =>
+        castleWindow(w, side * along(window.at), window, window.light),
+      );
+    const face = (alongX ? z0 : x0) + side * t;
+    const [near, far] = [
+      Math.min(face, face + side * SILL_M),
+      Math.max(face, face + side * SILL_M),
+    ];
+    const frame = alongX
+      ? { x0: first, x1: last, z0: near, z1: far }
+      : { x0: near, x1: far, z0: first, z1: last };
+    b.hides('rim', frame, low, top, { base, on });
+  }
 }
+
+/** A sill stands out so far (m). */
+const SILL_M = 0.2;
 
 /** Parameter of a pane that is seen from the room (`town-material.ts`). */
 const INSIDE = 0.97;

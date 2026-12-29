@@ -35,6 +35,8 @@ export const FX_MOTES = [
   'leaf',
   'glint',
   'shell',
+  /** K1: a bun or a loaf. */
+  'bread',
 ] as const;
 /** Shapes of the ribbon shader (`render/fx/ribbons.ts`). */
 export const FX_RIBBONS = ['slash', 'bolt', 'helix', 'pillar'] as const;
@@ -73,9 +75,9 @@ export const FxMotesLayerSchema = z.strictObject({
   count: z.int().min(1).max(64),
   /**
    * `out` = away from the middle, `in` = gathers into it, `front` = to where the look faces, `along` = born all along a line
-   * in front of it (`spread_m` = from and to).
+   * in front of it (`spread_m` = from and to), `across` = thrown to the other body of a look that flies, in the bow `gravity` makes of it (K1).
    */
-  way: z.enum(['out', 'in', 'front', 'along']).default('out'),
+  way: z.enum(['out', 'in', 'front', 'along', 'across']).default('out'),
   /** `along`: this far to both sides (m), and how fast it runs down the line (m/s, 0 = everywhere at once). */
   aside_m: Metres.default(0),
   along_mps: z.number().min(0).max(200).default(0),
@@ -304,5 +306,12 @@ export const EffectsVisualsSchema = z.strictObject({
   moments: z.record(z.enum(FX_MOMENTS), Id),
   /** D2: what the companion throws, on its way and where it lands; absent = it is not seen. */
   pebble: z.strictObject({ fly: Id, hit: Id }).optional(),
+  /** K1: something to eat for his friend, and how it looks when it is caught. */
+  food: z
+    .strictObject({
+      bun: z.strictObject({ fly: Id, hit: Id }),
+      loaf: z.strictObject({ fly: Id, hit: Id }),
+    })
+    .optional(),
 });
 export type EffectsVisuals = z.output<typeof EffectsVisualsSchema>;

@@ -7,6 +7,8 @@ export interface CompanionMetrics {
   /** order: COMPANION_ORDERS, result: ok | COMPANION_REJECT_REASONS */
   readonly orders: Counter<'order' | 'result'>;
   readonly pebbles: Counter;
+  /** K1. kind: bun | loaf */
+  readonly food: Counter<'kind'>;
   /** Drops their friend could not reach. */
   readonly brought: Counter;
   /** Came on foot without a journey of the friend: many of them = he gets stuck somewhere. */
@@ -29,6 +31,12 @@ export function createCompanionMetrics(registers: Registry[]): CompanionMetrics 
     pebbles: new Counter({
       name: 'ronnage_companion_pebbles_total',
       help: 'Pebbles thrown by companions (D2)',
+      registers,
+    }),
+    food: new Counter({
+      name: 'ronnage_companion_food_total',
+      help: 'What companions gave their friend to eat: bun or loaf (K1)',
+      labelNames: ['kind'],
       registers,
     }),
     brought: new Counter({

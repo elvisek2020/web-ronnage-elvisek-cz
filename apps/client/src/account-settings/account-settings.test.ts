@@ -11,6 +11,7 @@ import {
 } from '../audio/testing/fake-audio-context';
 import { createChatSettingsStore } from '../chat/chat-settings';
 import { trackingKey } from '../quests/quest-tracking';
+import { thumbKey } from '../skills/thumb-store';
 import {
   AUDIO_CHANNELS,
   DEFAULT_SETTINGS,
@@ -335,6 +336,8 @@ describe('settings that follow the player', () => {
     before.invert(true);
     before.storage.setItem(fogStorageKey(HERO, ZONE), walked(100, 100));
     before.storage.setItem(trackingKey(HERO), tracks('quest.a'));
+    const thumb = JSON.stringify({ v: 1, by: { '': ['skill.a', null, 'skill.b'] } });
+    before.storage.setItem(thumbKey(HERO), thumb);
     const history = old.open();
     await history.signIn(ANNA);
     await later(1000);
@@ -342,6 +345,7 @@ describe('settings that follow the player', () => {
     await fresh.signIn(ANNA);
     expect(fresh.settings.get().camera.invert).toBe(true);
     expect(fresh.storage.getItem(trackingKey(HERO))).toBe(tracks('quest.a'));
+    expect(fresh.storage.getItem(thumbKey(HERO))).toBe(thumb);
     expect(fresh.storage.getItem(fogStorageKey(HERO, ZONE))).toBe(walked(100, 100));
 
     // Another browser with an older history of its own: the account wins, the fog is put together.

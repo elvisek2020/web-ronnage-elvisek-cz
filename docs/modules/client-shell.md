@@ -511,6 +511,8 @@ bundle, testy) klient vypadá jako v M4.3.
   něco udělala).
 - M4.15: Dialogy mají téměř neprůhledný podklad (`--shell-glass-solid`), ve WebKitu jinak prosvítal HUD.
   Nabídka pod otevřeným oknem je skrytá (`visibility`, shell.css) a s jeho zavřením se vrátí.
+- „Zpětná vazba“ přikládá místo a pohled v číslech, nikdy obrázek (`reportContextOf` v `diagnostics/report-view.ts`, [ADR 0019](../adr/0019-bug-reports.md) dodatek). Bere se při
+  otevření dialogu a dialog to hráči řekne. Kdo přidá do pohledu pole, přidá ho i do schématu, do výpisu `reports show` a do panelu správy.
 - M4.15: Nastavení, „Správa hry“ i „Zpětná vazba“ se otevírají **nad** herní nabídkou, která
   zůstává otevřená pod nimi. Zavření (tlačítko, `Esc`, u správy i `F10`) vrátí hráče do nabídky
   a fokus na položku, ze které okno otevřel (`menuItem` si fokus při kliknutí bere sám, Safari ho

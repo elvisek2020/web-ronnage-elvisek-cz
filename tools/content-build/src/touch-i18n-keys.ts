@@ -16,6 +16,9 @@ export const TOUCH_I18N_KEYS = [
   'ui.touch.look',
   'ui.touch.stop',
   'ui.touch.stance',
+  'ui.touch.skills',
+  'ui.touch.thumb_card',
+  'ui.touch.thumb_choose',
   'ui.touch.clear_target',
   'ui.touch.player_menu',
   // The page.
@@ -48,6 +51,8 @@ export const TOUCH_I18N_KEYS = [
   'ui.touch.keys_two_text',
   'ui.touch.keys_look',
   'ui.touch.keys_look_text',
+  'ui.touch.keys_thumb',
+  'ui.touch.keys_thumb_text',
   'ui.touch.keys_pinch',
   'ui.touch.keys_pinch_text',
 ] as const;

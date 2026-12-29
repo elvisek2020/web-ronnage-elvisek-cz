@@ -19,6 +19,8 @@ import type { HotbarEntry } from '@ronnage/protocol';
 import type { Translate } from '../i18n/translator';
 import { catalogItem } from '../inventory/item-catalog';
 import { writeAnswer } from './action-bar';
+import { isTouchMode } from '../input/touch-mode';
+import { resultLines } from '../skills/skill-results';
 import { actionArt, itemArt, skillArt } from './art-icon';
 import { el } from './dom';
 import type { DragLayer } from './drag';
@@ -184,11 +186,16 @@ export function createSkillBook(options: SkillBookOptions): SkillBook {
         'card',
       );
       if (other) writeAnswer(tile, null, { formId: entry.id });
-      const text = skillCardText(entry, skill, t);
+      const results = resultLines(entry, state.own, state.catalog, t);
+      const text = skillCardText(entry, skill, t, results);
       const [level = '', ...stats] = text.meta;
       const meta = el(
         'p',
         { className: 'skill-book__meta' },
+        // A finger has no tooltip at hand; with a mouse the card stays as it was and its tooltip says it.
+        ...(isTouchMode()
+          ? results.map((result) => el('strong', { className: 'skill-book__result', text: result }))
+          : []),
         el('span', { className: 'skill-book__level', text: level }),
         ...stats.map((part) => el('span', { className: 'skill-book__stat', text: part })),
       );

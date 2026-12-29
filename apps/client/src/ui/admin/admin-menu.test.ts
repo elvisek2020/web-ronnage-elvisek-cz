@@ -563,6 +563,26 @@ describe('a reused character name (M4.11)', () => {
 });
 
 describe('bug report inbox (M4.12 §7.4)', () => {
+  it('opens the view of the player, when his report has one', () => {
+    const { emit, panel } = setup();
+    const page = { status: 'new', before: null, reports: [summary(1)], hasMore: false, counts };
+    emit('gm_bug_reports', page);
+    const link = (more: object) => {
+      emit('gm_bug_report', { report: { ...detailOf(1), ...more }, counts });
+      return findAll(find(panel(), byTestId('admin-bug-detail')), byTag('a'))[0];
+    };
+    expect(link({})).toBeUndefined();
+    const view = {
+      camera: { look: 10, tilt: 42, dist: 21.5 },
+      ...{ heading: 90, floorM: 1, time: 0.5, weather: 'rain', quality: 'high' },
+      ...{ touch: false, windows: [] },
+    };
+    const open = link({ view, characterLevel: 7, characterClass: 'class.warden' });
+    expect(open?.getAttribute('href')).toMatch(/^\/\?debug=photo&x=112\..*&turn=80&class=warden$/);
+    expect(open?.getAttribute('target')).toBe('_blank');
+    expect(text(panel())).toContain('"level":7,"class":"class.warden.name"');
+  });
+
   it('lists, shows, marks, updates the row and the badge; untrusted text stays text', () => {
     const { emit, panel, sent, flush } = setup();
     flush();

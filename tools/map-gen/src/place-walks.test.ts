@@ -78,9 +78,9 @@ const KNOWN: Record<string, { why: string; most: number }> = {
   // M6.4
   vista_ridge: { why: 'the walls of Sedlo stand between', most: 5 },
   // H1
-  strazov_bastion: {
+  strazov_lookout: {
     why: 'one looks for the stairs to the walls, they begin beside the gate',
-    most: 13,
+    most: 17,
   },
   'salt_marks 1': { why: 'on the dykes between the salt pans', most: 3 },
   'salt_marks 3': { why: 'on the dykes between the salt pans', most: 3 },
@@ -137,12 +137,12 @@ describe('people are found on foot (M6.5)', () => {
 });
 
 describe('the castle from door to door (H1)', () => {
-  /** Where one comes from: the door of the room, the last step of the stairs, the wall before the bastion, the gap in the moat. */
+  /** Where one comes from: the door of the room, the last step of the stairs, the wall before the bastion, the way through the ward. */
   const FROM: Record<string, Point> = {
     'castle_spoon 1': { x: 931.8, z: 530.5 }, // bunk room
     'castle_spoon 2': { x: 920, z: 588 }, // the way through the ward
     'castle_spoon 3': { x: 920, z: 588 },
-    'castle_spoon 4': { x: 918, z: 568 }, // garden, once one is in
+    'castle_spoon 4': { x: 951.5, z: 591 }, // garden, once one is in
     'castle_spoon 5': { x: 928, z: 557 },
     'castle_spoon 6': { x: 936.6, z: 511 }, // library
     'castle_spoon 7': { x: 980, z: 501 },

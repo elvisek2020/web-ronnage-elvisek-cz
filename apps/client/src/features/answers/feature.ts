@@ -96,12 +96,13 @@ export const answersFeature = defineClientFeature({
       own = null;
       readRules();
     };
+    const ownStats = () => find(OWN_STATS)?.now() ?? null;
     const moments = (nowMs: number, cast: OwnCastNow | null = null): AnswerMoments => {
       const changed = store.changed();
       if (changed.length === 0) return NO_MOMENTS;
       const at = me.dead ? null : me.pose();
       const marks = find(FIGHTS)?.marks.all(nowMs) ?? [];
-      const body = find(OWN_STATS)?.now() ?? null;
+      const body = ownStats();
       const calls: string[] = [];
       const points: Record<string, number> = {};
       for (const { form, place } of changed) {
@@ -116,7 +117,7 @@ export const answersFeature = defineClientFeature({
       return { calls, points };
     };
     // R3.2: only where somebody can answer at all.
-    const strip = store.guide?.question ? createLearnStrip({ t, catalog }) : null;
+    const strip = store.guide?.question ? createLearnStrip({ t, catalog, own: ownStats }) : null;
     let sp: number | null = null;
     let level: number | null = null;
     const lessons = new Signal<[Lesson | null]>();
@@ -165,6 +166,8 @@ export const answersFeature = defineClientFeature({
           const nowMs = performance.now();
           for (const event of events) if (event.src === me.id) runes.hit(event, nowMs);
         },
+        // The words on the card say what a button does in these hands.
+        stats: () => strip?.show(lesson()),
         effects({ entity, list }) {
           if (entity !== me.id) return;
           own = { list, atMs: performance.now() };

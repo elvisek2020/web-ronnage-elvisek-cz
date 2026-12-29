@@ -10,6 +10,7 @@ import {
   TEST_COMPANION_QUEST_ID,
   TEST_ENCOUNTER_ID,
   TEST_ENCOUNTER_QUEST_ID,
+  TEST_FOOD_RULES,
   TEST_FRIEND_AT,
   TEST_FRIEND_ID,
   TEST_HAZARD_RULES,
@@ -603,24 +604,24 @@ describe('the friend is gone', () => {
   });
 });
 
-describe('the pebble', () => {
-  const AT = { x: START.x + 6, z: START.z };
-  /** A creature of the fixture at the friend, who is in trouble. */
-  function trouble(options: Options = {}) {
-    const w = companionWorld(options);
-    const friend = w.together();
-    const { world } = w.sim;
-    const [mob, other] = world.query(Mob) as [EntityId, EntityId];
-    const attack = (one: EntityId, at = AT) => {
-      world.add(one, Position, { ...at, heading: 0 });
-      world.add(one, AutoAttack, { target: friend, seq: 0, repathAtMs: 0, goal: null });
-    };
-    const hurt = (share: number) => world.add(friend, Health, { hp: 200 * share, maxHp: 200 });
-    const thrown = () =>
-      w.log.flatMap((event) => (event.type === 'companions.pebble' ? [event.payload] : []));
-    return { ...w, friend, mob, other, attack, hurt, thrown };
-  }
+const AT = { x: START.x + 6, z: START.z };
+/** A creature of the fixture at the friend, who is in trouble. */
+function trouble(options: Options = {}) {
+  const w = companionWorld(options);
+  const friend = w.together();
+  const { world } = w.sim;
+  const [mob, other] = world.query(Mob) as [EntityId, EntityId];
+  const attack = (one: EntityId, at = AT) => {
+    world.add(one, Position, { ...at, heading: 0 });
+    world.add(one, AutoAttack, { target: friend, seq: 0, repathAtMs: 0, goal: null });
+  };
+  const hurt = (share: number) => world.add(friend, Health, { hp: 200 * share, maxHp: 200 });
+  const thrown = () =>
+    w.log.flatMap((event) => (event.type === 'companions.pebble' ? [event.payload] : []));
+  return { ...w, friend, mob, other, attack, hurt, thrown };
+}
 
+describe('the pebble', () => {
   it('staggers the nearest one below 40 %, once a minute, without a blow or a credit', () => {
     const t = trouble();
     const { world, clock } = t.sim;
@@ -724,7 +725,7 @@ describe('the pebble', () => {
   it('nothing in a private fight, and he keeps off the middle of its arena', () => {
     const FIRE = { x: 66, z: 120 };
     const t = trouble({
-      rules: { waits_off_m: 10 },
+      rules: { waits_off_m: 10, food: TEST_FOOD_RULES },
       change: (content) =>
         withTestEncounter(
           { ...content, balance: { ...content.balance, marks: TEST_MARK_RULES } },
@@ -746,8 +747,9 @@ describe('the pebble', () => {
     expect(Math.hypot(at.x - FIRE.x, at.z - FIRE.z)).toBeGreaterThanOrEqual(
       Math.min(10, TEST_ARENA_M),
     );
-    expect(t.view()?.mood).toBe('with');
+    expect(t.view()).toMatchObject({ mood: 'with', watches: true });
     expect(t.thrown()).toEqual([]);
+    expect(t.log.filter(({ type }) => type === 'companions.food')).toEqual([]);
   });
 });
 
@@ -901,6 +903,208 @@ describe('what he brings', () => {
     w.steps(2);
     expect(w.sim.world.exists(failed)).toBe(false);
     expect([w.pelts(), w.brought()]).toEqual([0, 0]);
+  });
+});
+
+describe('something to eat (K1)', () => {
+  const FED: Options = { rules: { food: TEST_FOOD_RULES } };
+  /** `trouble` with a friend who strikes back, and what he got. */
+  function hungry(options: Options = FED) {
+    const t = trouble(options);
+    const { bus, world } = t.sim;
+    const blow = { crit: false, miss: true, killed: false, dmg: 0 };
+    const deed = (dst = t.mob) =>
+      bus.emit('combat.attack_resolved', { ...blow, src: t.friend, dst });
+    const eaten = () =>
+      t.log.flatMap((event) => (event.type === 'companions.food' ? [event.payload] : []));
+    const hp = () => world.require(t.friend, Health).hp;
+    /** At `share` of his health for one tick, with a deed before it. */
+    const at = (share: number) => {
+      t.hurt(share);
+      deed();
+      t.sim.step();
+    };
+    const stay = (seconds: number, share: number) => {
+      for (let i = 0; i < Math.round((seconds * 1000) / t.sim.tickMs); i++) at(share);
+    };
+    return { ...t, deed, eaten, hp, at, stay };
+  }
+  const kinds = (t: { eaten: () => { kind: string }[] }) => t.eaten().map(({ kind }) => kind);
+
+  it('a bun while a creature is at his friend, once in ten seconds; a loaf when it gets bad, once a minute', () => {
+    const t = hungry();
+    t.attack(t.mob);
+    t.at(0.85);
+    expect(t.eaten()).toEqual([]);
+    t.at(0.7);
+    const entity = t.view()!.entity!;
+    expect(t.eaten()).toEqual([{ owner: t.friend, entity, kind: 'bun', amount: 16 }]);
+    expect(t.hp()).toBe(156);
+    t.stay(9.5, 0.7);
+    expect(kinds(t)).toEqual(['bun']);
+    // It got bad: the loaf does not wait for the next bun.
+    t.at(0.3);
+    expect(kinds(t)).toEqual(['bun', 'loaf']);
+    expect(t.eaten().at(-1)).toMatchObject({ amount: 60 });
+    t.stay(29, 0.3);
+    expect(kinds(t)).toEqual(['bun', 'loaf', 'bun', 'bun']);
+  });
+
+  it('is nobody’s heal and no fight: no source, no hand, nothing in the clock of the fight', () => {
+    const t = hungry();
+    t.attack(t.mob);
+    t.at(0.3);
+    const healed = t.log.flatMap((event) =>
+      event.type === 'vitals.healed' ? [event.payload.source] : [],
+    );
+    expect(healed).toEqual([null]);
+    expect(t.log.some(({ type }) => type === 'skills.healed')).toBe(false);
+  });
+
+  it('one thing at a time: the pebble flies a moment after the loaf', () => {
+    const t = hungry();
+    t.attack(t.mob);
+    t.at(0.3);
+    expect([kinds(t), t.thrown().length]).toEqual([['loaf'], 0]);
+    t.stay(0.8, 0.3);
+    expect(t.thrown()).toEqual([]);
+    t.stay(0.4, 0.3);
+    expect(t.thrown()).toHaveLength(1);
+  });
+
+  it('nothing for whoever does nothing himself, and nothing when nobody is at him', () => {
+    const t = hungry();
+    t.attack(t.mob);
+    // Struck without a break, he only stands there.
+    t.steps(8, () => {
+      t.hurt(0.3);
+      markInCombat(contextOf(t.sim), t.friend, t.mob);
+    });
+    expect(t.eaten()).toEqual([]);
+    t.at(0.3);
+    expect(kinds(t)).toEqual(['loaf']);
+    // Its last blow was long ago.
+    t.sim.world.remove(t.mob, AutoAttack);
+    t.steps(9, () => t.hurt(0.7));
+    t.stay(4, 0.7);
+    expect(kinds(t)).toEqual(['loaf']);
+  });
+
+  it('nor for the dead, through a wall, from far away, nor while he waits or his friend has no connection', () => {
+    const t = hungry({
+      ...FED,
+      cellAt: (x, z) => (x > 69 && x < 70 && z > 100 && z < 140 ? '#' : '.'),
+    });
+    t.attack(t.mob);
+    t.order(t.friend, 'wait');
+    t.stay(1, 0.3);
+    expect(t.eaten()).toEqual([]);
+    t.hurt(1);
+    t.order(t.friend, 'come');
+    t.run(COMPANIONS_COMMANDS.away, null, { entity: t.friend, away: true });
+    t.stay(1, 0.3);
+    t.hurt(1);
+    t.run(COMPANIONS_COMMANDS.away, null, { entity: t.friend, away: false });
+    // Behind the wall, eleven metres from him.
+    t.place(t.friend, { x: 72, z: START.z });
+    t.at(0.3);
+    expect(t.eaten()).toEqual([]);
+    t.hurt(1);
+    t.place(t.friend, START);
+    t.steps(4);
+    applyDamage(contextOf(t.sim), t.friend, 1000, null);
+    t.deed();
+    t.steps(1);
+    expect(t.eaten()).toEqual([]);
+  });
+
+  const strong = (content: ContentBundle): ContentBundle => ({
+    ...content,
+    mobs: { ...content.mobs, [TRADE_MOB.id]: { ...content.mobs[TRADE_MOB.id]!, rank: 'rare' } },
+  });
+  it('beside a strong one only half a loaf', () => {
+    const t = hungry({ ...FED, change: strong });
+    t.attack(t.mob);
+    t.stay(2, 0.6);
+    expect(t.eaten()).toEqual([]);
+    t.at(0.3);
+    expect(t.eaten()).toMatchObject([{ kind: 'loaf', amount: 30 }]);
+  });
+
+  it('a strong one counts also while somebody else holds it, as long as his friend strikes it', () => {
+    const t = hungry({ ...FED, change: strong });
+    markInCombat(contextOf(t.sim), t.friend, t.mob);
+    t.stay(2, 0.6);
+    expect(t.eaten()).toEqual([]);
+  });
+
+  it('nothing on burning ground: first he has to step out of it', () => {
+    const t = hungry({ ...FED, cellAt: (x) => (x > 66 && x < 69 ? '~' : '.') });
+    t.attack(t.mob);
+    t.place(t.friend, { x: 67.5, z: START.z });
+    // Nobody burns in the first moments at a new place.
+    t.stay(5, 1);
+    t.stay(2, 0.3);
+    expect(t.eaten()).toEqual([]);
+    t.place(t.friend, { x: 65, z: START.z });
+    t.stay(3, 0.3);
+    expect(kinds(t)).toEqual(['loaf']);
+  });
+
+  it('creatures of an event: he only watches, says so once, and helps again after it', () => {
+    const t = hungry();
+    const { world } = t.sim;
+    // A pebble says the state again, too.
+    const changes = () => t.said('companions.changed').length - t.thrown().length;
+    world.add(t.mob, EventMob, {} as never);
+    t.attack(t.mob);
+    t.at(0.3);
+    expect(t.view()?.watches).toBe(false);
+    const before = changes();
+    markInCombat(contextOf(t.sim), t.friend, t.mob);
+    t.stay(5, 0.3);
+    expect([t.eaten(), t.view()?.watches, changes() - before]).toEqual([[], true, 1]);
+    // An ordinary one beside it changes nothing.
+    t.attack(t.other);
+    t.stay(1, 0.3);
+    expect(t.eaten()).toEqual([]);
+    world.destroyEntity(t.mob);
+    world.remove(t.other, AutoAttack);
+    t.steps(10);
+    expect([t.view()?.watches, changes() - before]).toEqual([false, 2]);
+    t.attack(t.other);
+    t.at(0.3);
+    expect(kinds(t)).toEqual(['loaf']);
+  });
+
+  it('a new join does not fill his bag', () => {
+    const t = hungry();
+    t.attack(t.mob);
+    t.at(0.3);
+    t.leave('a');
+    const again = t.join('a');
+    t.sim.step();
+    t.order(again, 'whistle');
+    t.steps(8);
+    const { bus, world } = t.sim;
+    world.add(t.mob, AutoAttack, { target: again, seq: 0, repathAtMs: 0, goal: null });
+    world.add(again, Health, { hp: 50, maxHp: 200 });
+    bus.emit('combat.attack_resolved', {
+      ...{ src: again, dst: t.mob, dmg: 0, crit: false, miss: true, killed: false },
+    });
+    t.steps(1);
+    expect(kinds(t).filter((kind) => kind === 'loaf')).toHaveLength(1);
+  });
+
+  it('a content without it: only pebbles, and no fight he would only watch', () => {
+    const t = hungry({});
+    t.sim.world.add(t.other, EventMob, {} as never);
+    t.attack(t.other);
+    t.stay(2, 0.3);
+    expect([t.eaten(), t.view()?.watches]).toEqual([[], false]);
+    t.attack(t.mob);
+    t.at(0.3);
+    expect(t.thrown()).toHaveLength(1);
   });
 });
 

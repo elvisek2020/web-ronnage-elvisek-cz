@@ -90,7 +90,7 @@ Základ:
 - `pnpm check` – vše, co spouští CI (typecheck → lint → boundaries → format:check → content:check →
   assets:check → content:build → test → build → sim:run).
 - `pnpm typecheck` – `tsc` (TS 7) ve všech balíčcích. `pnpm lint` / `pnpm format` – ESLint / Prettier
-  (`pnpm format:check` jen kontroluje; ESLint má haldu 5 GB, výchozí 2 GB na CI runneru nestačí).
+  (`pnpm format:check` jen kontroluje; ESLint má haldu 6 GB, 5 GB už nestačilo).
   `pnpm lint:boundaries` – hranice modulů.
 - `pnpm content:check` / `pnpm content:build` – validace YAML a referencí / zápis
   `content/dist/content.bundle.json`.
@@ -179,7 +179,7 @@ proti `docker compose up -d postgres`; v CI je spouští job `db-tests`.
 - protokol **v11** (`PROTOCOL_VERSION`, `packages/protocol/src/version.ts`),
 - formát obsahu **13** (`CONTENT_FORMAT_VERSION`, `packages/content-schema/src/bundle.ts`),
 - nastavení klienta **verze 8** (`SETTINGS_VERSION`, klíč `ronnage.settings.v1`),
-- poslední migrace **`0026_kotvin_known`** (`apps/server/drizzle`).
+- poslední migrace **`0027_report_view`** (`apps/server/drizzle`).
 
 Co z toho už běží v produkci, říká úvod `README.md`.
 
@@ -753,20 +753,21 @@ Před změnou čti: ADR 0038–0041, 0052, 0060–0063, `docs/modules/discovery.
 - **Hrad Strážov** (H1, ADR 0102, `docs/milestones/H1.md`, `client-castle.md`): **podlahy nad zemí (`map.floors`) zná jen mapa a klient, server o výškách neví.** Jedno místo má jednu podlahu, patra nikdy nad sebou, a podlaha nese **celé buňky** (`createFloorField`), jinak by se u zábradlí propadlo. Uvnitř nikdo neútočí, nikdo (ani klidný)
   nežije do 18,5 m od zvýšené podlahy a nic se nesmí dát použít ani oslovit z podlahy o víc než 2,5 m jinde. Druhá brána by přerušila cestu po hradbách. V klientovi `heightAt` = země s podlahami (nohy, světlo, značky, klik),
   `landAt` = bez nich, **jen pro kameru**. Půdorys je jediný, `packages/shared/src/castle.ts`: generátor podle něj zavírá buňky (`castle.ts`, úplně poslední krok), klient na něm staví (`render/town/castle-*`), `castle.test.ts` na obou stranách
-  hlídá, že co je zavřené, je vidět. Co ustoupí před kamerou, říká `castle-cut.ts`, ne pravidlo Kotvína. Srovnání se starší mapou se ptá `beforeCastle`. Boti do místa s podlahami nechodí.
+  hlídá, že co je zavřené, je vidět. Co ustoupí před kamerou, říká jen `givesWay` (`castle-cut.ts`), ne pravidlo Kotvína: nic, co končí do 1,5 postavy nad jejíma nohama, a nikdy zeď, která nestojí mezi kamerou a postavou. Srovnání se starší mapou se ptá `beforeCastle`. Boti do místa s podlahami nechodí.
+  Příkop je voda s hladinou z půdorysu (`CASTLE.water`, `world/moat.ts`), skálu pod hradem kreslí `castle-crag.ts` a nikdy nesahá na buňku, kde se dá stát; zahrada je v předhradí.
   **Nábytek je pevný** (`CASTLE_FURNITURE` v půdorysu, pak `map:generate`), znak hradu je devět světel, nikdy kotva. Světlo ohňů a oken je předem spočítané ve vrcholech (`castle-light.ts`), proto jsou místnosti teplé i na `low`.
   **Uvnitř** (`client-indoors.md`) je každá podlaha mapy s `room`, ne jen hrad: neprší, lampy místnosti (`registerRoomLight`, nikdy `registerNightLight`) hoří i ve dne, jméno neprojde zdí (`isNameSeen`) a hudba ustoupí; jiná funkce se ptá `INDOORS`.
   **Každý vidí svůj hrad** (`features/castle`, `client-castle-life.md`): úkoly mění jen světla, stůl, ohně a prapory, nikdy zeď ani cestu. Zbroje, Nikdo a nálezy jsou jen obraz klienta; co visí na zdi, zmizí s ní (`render/castle-life/hiders.ts`). Mapy hrad malují až po objevení (`castle-paint.ts`).
   Příběh a slova hradu: bible kapitola 18, `content/quests/castle.yaml`; „Nikdo“ s velkým N je zbroj v čele stolu, hlídači nejsou strážci a **co na hradě ještě není, o tom žádný text nemluví** (`castle.test.ts` v content-build).
 - `beckons: true` mají jen čtyři úkoly hradu: jejich značka nezmizí ani tomu, kdo je přerostl. Oblast na skále má `way_in` (kudy se tam jde), předmět s body v různých výškách `in_order` (vede se v napsaném pořadí, ne k nejbližšímu).
-- Kdo se odhlásil tam, kde dnes stojí zeď, probudí se vedle ní (`balance.movement.saved_place_radius_m`), nikdy na ostrově za obloukem.
+- Kdo se odhlásil tam, kde dnes stojí zeď, probudí se vedle ní (`balance.movement.saved_place_radius_m`), nikdy na ostrově za obloukem, a kdo stál na zemi, ne na podlaze nad ní.
 - **Příliv** (P1, ADR 0095, `docs/modules/tide.md`, obraz `client-tide.md`, nálezy `client-finds.md`, rozhraní `docs/milestones/T1.md`): moře má hodiny, `tideAt(zone.tide, čas světa)` platí stejně v simulaci i v klientovi a **žádná zpráva
   neříká, kdy voda přijde**. Voda jen zdržuje a nese, **nikdy nezavře ani jednu buňku**. Kde platí, říká `map.tide` (`floodedKindAt`, `TideGround.cover`), nikdy druh země `tideflat` nebo `gully`. Křivky stružek a články řetězu jen
   z `tide-lines.ts` (`smoothLine`, `chainLinksOf`). Cenu země, kterou říká jiný modul, dává `registerGroundPrice`. Nálezy jsou objevy druhu `find` (jeden za den, nikdy id oblasti ani kamene).
   **„Mělčina zdržuje, stružka nese“:** v mělčině se do 20. úrovně jen chodí (21 a 22 pomaleji běží, od 23 nic), kdo stojí 4 s v tekoucí stružce, toho proud odveze 12 m/s (`path.ride`, `PlayerState.ride`). Ukončí to každý vlastní krok,
   páčka až od 60° stranou, a nikdy neveze bota ani toho, kdo něco dělá: nový důvod patří do `letsItselfBeCarried` (`tide/current.ts`). Kdo jde vlastním kliknutím a do 2 s vyjde, toho nechá.
   Posunout moře jde jen s hodinami celého světa (`WORLD_CLOCK_OFFSET_S`, jen testy, v produkci 0). Zóna s `tide` potřebuje aspoň jednoho chodce (čas světa jde s nimi, hlídá `content:check`). Člun je oblouk s `look: boat`.
-  Lidé bez nahraného hlasu jsou jmenovitě v `PEOPLE_WITHOUT_VOICE` (společník v `COMPANIONS_WITHOUT_VOICE`), portrét má každý, věci bez malované ikony v `ITEMS_WITHOUT_ART`.
+  Lidé bez nahraného hlasu jsou jmenovitě v `PEOPLE_WITHOUT_VOICE` (dnes nikdo; společník v `COMPANIONS_WITHOUT_VOICE`), portrét má každý, věci bez malované ikony v `ITEMS_WITHOUT_ART` (dnes prázdný).
 - **Obydlené mělčiny** (P2 až P5, `docs/milestones/T2.md`, obraz `client-shoals.md`): na přílivu závisí `zone.spawns[].phase` (přijde jednou za příliv, v boji odejde až po něm), `chain.start_tide`, `step.until` a předmět `under_water`; moduly pod
   `tide` se na moře ptají jen `seaNowIn` a `isUnderSea` ze `spatial`, obě strany jen čistými funkcemi `tide-moments.ts`. Rozhoduj jen v ticku, v `onCreate` moře ještě nemá čas. **Hlavní příběh na fázi, na řetěz ani na druhého hráče nikdy nečeká.**
   - **Pan domácí** sílí s počtem lidí (`mob.fighters`, nejsilnější je zadarmo; počítá se jen ten, kdo udělá aspoň `fair_share` toho, co nejpilnější): žádný přítel jakékoli úrovně nesmí boj prodloužit proti boji o samotě (`landlord.test.ts`). Nový zdroj zranění tvora se ptá `takenDamage` (`vitals/factor.ts`), ne až v `applyDamage`.
@@ -912,17 +913,19 @@ Před změnou čti: ADR 0099, `docs/milestones/D1.md` (kontrakty, hosté, měře
 
 ### Společník (Toník)
 
-Před změnou čti: ADR 0100, `docs/milestones/D2.md` (pravidla, kontrakty, kdo co vlastní), `docs/modules/companions.md`.
+Před změnou čti: ADR 0100, 0104, `docs/milestones/D2.md` (pravidla, kontrakty, kdo co vlastní), `docs/modules/companions.md`.
 
 - `balance.companions.enabled: false` ho uspí a hra je bez něj do posledního řádku záznamů, jen příkaz odmítne. Ptej se `activeCompanions(content)`, v klientovi `bakedCompanionGuide()`. Má ho i host. Člověk, rozhovor, místo i úkol leží v jediném souboru
   `content/companions/tonik.yaml` a k ostatním je přidá content-build, až když je vzhůru (s méně než 100 hláškami ho nepustí).
-- Jde s tím, kdo hraje sám. **Není `Mob`, není ve Schema, vidí ho jen jeho přítel, nebije, nikdo nebije jeho a nic nevlastní.** Kamínek je `applyEffect` bez zdroje, nikdy na silného tvora, soukromý souboj, invazi ani řetěz, a **není to ochromení** (`halts`): „může jednat?“ říká `isStopped`, „otevírá to něco?“ `isStaggered`. Jiná pomoc (léčení, štít) je nový návrh.
-- C→S `companion {do}` (1/s), S→C `companion_state`, `companion_body`, `companion_pebble`, `companion_brought`, `companion_rejected`, jen příteli a bez textu: slova vybírá klient (`companion_line.tonik.<id>`, nejvýš 90 znaků).
+- **Léčí jídlem** (K1, ADR 0104, `balance.companions.food`): buchta 8 %, bochník 30 % (vedle silného 15 % a žádná buchta), jen tomu, kdo v posledních 6 s sám něco dělal, a nic v soukromém souboji, nájezdu ani řetězu (`watches`, rámeček to říká). Kdo a čím pomáhá, rozhoduje pro každého pomocníka jen `helpNow` (`@ronnage/shared`): jedno čekání, jeden strop.
+  Je to `applyHeal` bez zdroje a nikdy není v `combat_events`: ostatní by ho poznali.
+- Jde s tím, kdo hraje sám. **Není `Mob`, není ve Schema, vidí ho jen jeho přítel, nebije, nikdo nebije jeho a nic nevlastní.** Kamínek je `applyEffect` bez zdroje, nikdy na silného tvora, soukromý souboj, invazi ani řetěz, a **není to ochromení** (`halts`): „může jednat?“ říká `isStopped`, „otevírá to něco?“ `isStaggered`. Jiná pomoc (štít, provokace) je nový návrh.
+- C→S `companion {do}` (1/s), S→C `companion_state`, `companion_body`, `companion_pebble`, `companion_food`, `companion_brought`, `companion_rejected`, jen příteli a bez textu: slova vybírá klient (`companion_line.tonik.<id>`, nejvýš 90 znaků).
 - Chodí jen po **své mřížce** (`companions/ground.ts`, `planMove … grid`): žhavá zem, tábory a místa z `refuses` i tekoucí stružky jsou pro něj zeď. Z plochy nakreslené pro přítele sám odejde. Komu se ztratí, k tomu za `late_s` přijde pěšky; nový druh cesty hráče (přesun, svezení) mu nic hlásit
-  nemusí, když ji ohlásí `movement.teleported` nebo `MovePath.ride`. Hodinu lovu smí zlepšit nejvýš o 15 % (`companion-gate.test.ts`), cestu hlídá `companion.test.ts`, soukromí `companion-private.test.ts`.
+  nemusí, když ji ohlásí `movement.teleported` nebo `MovePath.ride`. Hodinu lovu smí zlepšit nejvýš o 15 % (`companion-gate.test.ts`), odloženou postavu a silné tvory hlídá `companion-food.test.ts`, cestu hlídá `companion.test.ts`, soukromí `companion-private.test.ts`.
 - **S druhým členem družiny ve hře jde domů** a zapískat nejde (`registerCompany`, v klientovi `PARTY.hasCompany`); kdo ze hry jen odešel, společnost není. „Srovnat krok“ i „Sejít se“ chtějí někoho ve hře, takže se s ním nikdy nepotkají. Jeho rámeček stojí pod sledovanými úkoly (`ui/companion/companion-place.ts`), jen na nízké stránce vlevo pod družinou;
   velikost rámečku a co kvůli levému sloupci ustoupí, říká jen `ui/friends/friend-column.css`. Funkce klienta se jmenuje `sidekick`. E2E `companion`.
-- **Klient** (`docs/modules/client-companions.md`): co řekne a kdy, rozhoduje jen `companions/talk.ts`; tatáž hláška nikdy dvakrát za večer, ani odpověď (jen slova ke kamínku po 20 minutách), a nová má vždy přednost před včerejší. Kdy nikdo nežertuje, říká společné `createHush` (`features/passing/public.ts`). Úplně umlčet ho jde v nabídce, vypínačem
+- **Klient** (`docs/modules/client-companions.md`): co řekne a kdy, rozhoduje jen `companions/talk.ts`; tatáž hláška nikdy dvakrát za večer, ani odpověď (jen slova ke kamínku po 20 minutách; k jídlu nejvýš jedna za 10 minut), a nová má vždy přednost před včerejší. Kdy nikdo nežertuje, říká společné `createHush` (`features/passing/public.ts`). Úplně umlčet ho jde v nabídce, vypínačem
   `interface.companionWords` nebo „Hlasy“, zůstane jen „Uhni!“ z ploch, které klient zná. Doma ho skrývá `npc/presence.ts`: nikdy nesmí být vidět dva. Nová hláška nic neslibuje, nejmenuje Popeláře před kapitolou 7 ani moře před koncem kapitoly 9
   (`companions.test.ts` v content-build).
 
@@ -1032,7 +1035,7 @@ remainingMs?, reason?}` všem v zóně a novému joinu po `welcome`. Hráč vid�
 Před změnou čti: ADR 0056, `docs/modules/client-account-settings.md`; milník M4.16 (§9).
 
 - Hráče následují části účtu `controls`, `camera`, `view`, `chat`, `audio` (hlasitosti s vypínači), `display` (velikost rozhraní,
-  monitor výkonu) a části postavy `tutorial`, `tracking`, `fog` (`pins` server jen přijímá od starších klientů).
+  monitor výkonu) a části postavy `tutorial`, `tracking`, `thumb` (dovednosti pod palcem), `fog` (`pins` server jen přijímá od starších klientů).
   V zařízení zůstává kvalita grafiky, celá obrazovka a `interface.showMapBots`. Chybějící pole nechá místní hodnotu.
 - `GET|PUT /api/settings` (Bearer, bez brány ověření e-mailu, 30/min na účet a metodu, tělo ≤ 24 kB, limit každé části
   v `ACCOUNT_SETTINGS_SECTIONS` a `CHARACTER_SETTINGS_SECTIONS`), tabulka `account_setting`. Klient posílá **stáří** změny,
@@ -1115,7 +1118,8 @@ M4.11.
 **Hlášení chyb** (pro hráče „Zpětná vazba“, i nápady; id, trasy a CLI si název nechaly)**:** `POST /api/bug-report` (Bearer, bez brány ověření e-mailu, 5/h na účet, gm a admin bez limitu, tělo ≤ 32 kB,
 `BugReportRequestSchema`) → `201 {id}`. Server texty prožene `redactDiagnosticText` (e-maily, tokeny,
 řídicí znaky), i text zapnutého monitoru výkonu (`context.performance`), cizí `characterId` zahodí, **IP ani e-mail neukládá**. Tabulka `bug_report`, úklid po
-`BUG_REPORT_RETENTION_DAYS` (90).
+`BUG_REPORT_RETENTION_DAYS` (90). **Nikdy obrázek:** hlášení nese pohled v číslech (`context.view`, jen čísla a id), úroveň a povolání doplní server a `bugReportViewPath` z toho složí adresu
+režimu fotografie (řádek `open` v `reports show`, tlačítko v panelu správy).
 
 ### Klient a HUD
 
@@ -1188,6 +1192,9 @@ M4.13, M4.14.
   (`bar-size.test.ts`); výšku stránky ber z `--hud-height` (`100vh` v Safari počítá i lišty). Tlačítko, které skládá chat, se nesmí hnout. Rozložení jen přes tokeny (`--slot-size`, `--cluster-top`, `--chat-line`, `--left-floor`, `--cluster-floor`, `--topright-floor`, `--safe-*`, `--kb`), vrstva přes celou
   stránku má `inset: var(--whole-page, 0)`. Tlačítko nařizuje jen přes `PLAYER_ACTIONS`, stav bere z `CombatHud.addView`. **Text s klávesou, myší nebo kliknutím potřebuje i
   `touch.<klíč>`** v `cs.touch.yaml` (překladač ho vezme sám, `content:check` hlídá originál a parametry), slova jen pro prsty `ui.touch.*`.
+- **Tři dovednosti pod palcem** (`ui/touch/skill-buttons.ts`, `client-touch.md`): co na nich leží, říká `thumb` třídy v YAML, pak první tlačítko odpovědi (místo 1), nakonec volba hráče (podržení → karta), která nikdy nezmění jiný kruh. Rozhoduje jen
+  `skills/thumb-places.ts` (`thumbRow`, `withSkill`, `withAnswer`). Blíž než 98 × `--thumb` k Útoku nepatří žádná dovednost. Sledované úkoly nesmí zakrýt: třetí je jen tam, kde nad ní zbude místo (`--grid-third`). Stisk = `SKILLS.use`, nikdy vlastní cesta.
+  Popisky dovedností začínají výsledkem z vlastních čísel (`skills/skill-results.ts`), nový druh účinku tam patří také.
 - Panely oken otevírá `App.openHudWindow`, tedy stejné přepínače jako klávesy. Nastavení má záložky
   (`ShellPanel` = `settings|about`, `openShellPanel(kind, context, variant, {tab?})`), samostatný panel
   Ovládání není. Nastavení, „Správa hry“ i „Zpětná vazba“ se z herní nabídky otevírají **nad ní**
@@ -1240,12 +1247,12 @@ M4.3.1, M6.2 (§18 kola vzhledu, §18.7 opravy).
   `asset.icon_skill_<id>`, `currency.gold` → `asset.icon_ui_gold`); v UI vždy přes `itemArt`/`skillArt`/
   `actionArt` (`ui/art-icon.ts`), vektorová `icon` je náhrada. Nové přidá `pnpm assets:icons`; chybějící je jen
   varování `content:check`. Portréty lidí `asset.portrait_<jméno>` přidá `--kind portrait` (bez nich znak role).
-  Vlastní dílo projektu má v receptu balíčku `own: true` a licenci `LicenseRef-RonnAge`, z OpenArtu `LicenseRef-RonnAge-NC` (jen nekomerční užití, ADR 0086), **nikdy CC0**:
+  Vlastní dílo projektu má v receptu balíčku `own: true` a licenci `LicenseRef-RonnAge`, z OpenArtu `LicenseRef-RonnAge-NC` (jen nekomerční užití, ADR 0086; hlasy přímo z ElevenLabs mají balíček `ronnage_voices_own` bez omezení), **nikdy CC0**:
   veřejně ho uvolnit smí jen majitel projektu.
 - **Hlasy** (ADR 0086, `docs/assets.md` „Hlasy obyvatel“): klip `asset.voice_<jméno>_<first|again|after|road|quest|ember>` (`VOICE_GREETINGS`) nebo `_pass1` (`VOICE_PASSING`), slova v `recipes/voices.yaml` jsou jeden kus textu
   `npc_text.<jméno>.<pozdrav>`. Kdo ten kus textu změní, musí hlas nahrát znovu nebo odebrat (hlídá test). Střihy schválil majitel, neposouvat.
   Moc vysoká špička = tišší klip, nejvýš o 1 dB, nikdy limiter. Nový člověk potřebuje portrét i nahrávku (hlídají testy).
-  Zvuk schválených klipů hlídá otisk `HEARD` (`voices.test.ts`), nikdy ho nepřepisuj.
+  Zvuk schválených klipů hlídá otisk `HEARD` (`voices.test.ts`), nikdy ho nepřepisuj. Klipy z 29. 12. 2026 mají vlastní otisk `OWN_RECORDINGS`.
   Přehrává je jen klient (`docs/modules/client-voice.md`, `audio/speech.ts`): jeden hlas naráz, jen pozdrav a pokřik Popelářů (i slova strážce, `mob_call.<hlas>.<pokřik>`, `voices.calls`, před člověkem v rozhovoru ustoupí), bez klipu ticho, se ztlumenými „Hlasy“ se nic nestahuje.
   **Hlášky lidí, když jdeš kolem** (`features/passing`, čísla `voices.passing`): zřídka, jen z chůze, nikdy v boji, rozhovoru, poplachu, v kouři prohraného řetězu, s oknem ani přes jiný hlas (`audio.speaking`); slova stojí vždy i v bublině,
   která je částí jmenovky. Že náměstí nezačne křičet, hlídá `passing-walks.test.ts`; vypínač `interface.passingWords` je v záložce Zvuk.
@@ -1259,7 +1266,9 @@ M4.3.1, M6.2 (§18 kola vzhledu, §18.7 opravy).
   Skupina `wear` nesmí do žádné fronty na pozadí: stahuje se, co je na obrazovce, a vlastní postava **před** vstupem (`ownCharacterOf`), po `self` už nic.
   Jediná výjimka je `WorldView.expectPeople` (kdo se za chvíli jistě objeví, dnes strážce Hlásky a stíny R3).
   Skrytá přilba = `interface.hideHead` (oko v okně Postava, Nastavení → Rozhraní) → C→S `set_look {hideHead}` (2/s); server ji neukládá, obrana se nemění.
-- Rozpočet: vše ≤ 128 MB (dnes 41,6), hlasy ≤ 10 MB (dnes 6,2), první vstup (skupiny `lobby` + `world` a startovní výbava nejdražší třídy) ≤ 5 MB; moby líně (`lazy`), skupiny
+- **Stavba postavy** (`docs/modules/client-figure.md`, čísla `content/visuals/figure.yaml`): štíhlé, sportovní tělo dělá klient jednou mapou při načtení souboru, soubory se nemění. Platí pro těla, klouby, všechny rodiny i obyvatele; hlavy, rukou
+  a chodidel se nedotkne. Kdo změní `heights`, změní krok (`run_clip_speed_mps`, `CYCLE_M`) a `drop_m` póz vsedě. Hrdinové rodinného filmu: žádné přehnané tvary ani víc kůže.
+- Rozpočet: vše ≤ 128 MB (dnes 44,1), hlasy ≤ 10 MB (dnes 8,35), první vstup (skupiny `lobby` + `world` a startovní výbava nejdražší třídy) ≤ 5 MB; moby líně (`lazy`), skupiny
   `detail` a `region` mimo první vstup. Položka manifestu `planned: true` je zástupce bez souboru, hotový
   milník žádnou nemá. Scratch pro archivy `RONNAGE_ASSET_SCRATCH` (mimo repo).
 - První kvalita bez uložené volby je na tabletu a telefonu `medium`, na počítači `high` (`firstQuality`, `settings/quality.ts`).
@@ -1273,7 +1282,7 @@ M4.3.1, M6.2 (§18 kola vzhledu, §18.7 opravy).
   kreslení ve světě se ptá `isFrameDue` (`util/frame-pace.ts`). Jmenovka světa je vždy `WorldLabel` (`render/label-layer.ts`), nikdy `CSS2DObject`.
 - **Klid** (`features/calm`, `RenderQuality.calmAfterS`, `calmFps`, `coveredFps`): 3 s bez pohybu, doteku a boje na dohled kreslí polovinu snímků, pod nabídkou a velkým oknem 30; první dotyk nebo rána vrátí plný počet hned, v boji nikdy. Co běží, zatímco postava jen stojí, si plný počet vezme přes `PACE.keep`.
   Kdo čte `matrixWorld` věci, která mohla být skrytá, volá `wakeMatrix` (`render/scene-matrices.ts`).
-- Čísla vzhledu světa a postav jsou v `content/visuals/{world,environment,atmosphere,characters,wardrobe}.yaml`.
+- Čísla vzhledu světa a postav jsou v `content/visuals/{world,environment,atmosphere,characters,wardrobe,figure}.yaml`.
   Post-processing jen z three addons. three r187 nemá `PCFSoftShadowMap` (`soft` = PCF s poloměrem z YAML).
 - Vzhled přidává jen klient, nikdy nemění herní geometrii: kolize a cesty patří mapě (viz Svět).
 - **Efekty akcí** (`client-effects.md`): knihovna `render/fx/` kreslí všechny rány, kouzla a okamžiky nejvýš třemi voláními, čísla a podoby jsou v
@@ -1297,7 +1306,7 @@ Před změnou čti: `docs/maps.md`, `docs/CONTRACTS.md` (části „Content“),
 
 - Povinné části bundlu mj. `appearance`, `assets` (generuje `pnpm assets:build`), `visuals`, `tutorial`,
   `maps`, `balance.skills`; nepovinné `audio`, `voices`, `moderation`, `events`, `quests`, `encounters`, `sets`, `walks` (počítá content-build), `zone.tide` s `balance.tide`, `balance.party`, `companions` s `balance.companions`, `visuals.environment`,
-  `visuals.atmosphere`, `visuals.effects`, `balance.world` (bez něj je cestování vypnuté), `balance.chest`, `balance.buckles` a `balance.ai.dormancy`.
+  `visuals.atmosphere`, `visuals.effects`, `visuals.figure`, `balance.world` (bez něj je cestování vypnuté), `balance.chest`, `balance.buckles` a `balance.ai.dormancy`.
 - Mapa: `content/maps/<jméno>.tmj` (id `map.<jméno>`) + `<jméno>.height.png` (16 bit), generuje
   `pnpm map:generate`. content-build ji kompiluje do `ContentBundle.maps`, klient dostane scénu a kolize
   při buildu.
@@ -1361,8 +1370,8 @@ Před změnou čti: ADR 0003, 0020, README (env tabulka, nasazení), `ops/backup
   nebo značkou `desktop-v*` nad commitem v `main`, image `…-downloads:<verze aplikace>`, volitelná služba a profil `downloads` (síť
   `ronnage_downloads`, `RONNAGE_DOWNLOADS_TAG`), ven jen přes nginx klienta `/download/`. Klient aplikaci pozná jen podle
   User-Agentu `RonnAge/<verze>` a jen kvůli nabídce (`apps/client/src/desktop/`). Texty `cs.desktop.yaml`.
-- Návrat ke staršímu image po migraci `0013` jen s ručním rollbackem (README „Před nasazením…“); `0014` až `0026`
-  starší server snese beze změny (po otevření hodností IV až VI už ne za `0025`, viz [P6](docs/milestones/P6.md) §4). `0018` až `0025` při startu čekají na běžící zálohu: nikdy nenasazovat během ní.
+- Návrat ke staršímu image po migraci `0013` jen s ručním rollbackem (README „Před nasazením…“); `0014` až `0027`
+  starší server snese beze změny (po otevření hodností IV až VI už ne za `0025`, viz [P6](docs/milestones/P6.md) §4). `0018` až `0025` a `0027` při startu čekají na běžící zálohu: nikdy nenasazovat během ní.
   **Návrat na 20261227.0700 a starší ale bere úrovně:** starší obsah má strop 20, kdo je na 21 až 23, toho při vstupu uloží jako 20 bez zkušeností (`docs/CONTRACTS.md`, P1).
 
 ## Workflow

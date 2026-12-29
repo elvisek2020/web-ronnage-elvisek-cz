@@ -13,11 +13,13 @@ import {
   ClientErrorEntrySchema,
   bugReportBodyBytes,
   bugReportReference,
+  bugReportViewPath,
   fitBugReportToBodyLimit,
   redactDiagnosticText,
   sanitizeDiagnosticText,
   utf8ByteLength,
   type BugReportRequest,
+  type BugReportView,
 } from './index';
 
 const L = BUG_REPORT_LIMITS;
@@ -345,5 +347,61 @@ describe('redactDiagnosticText', () => {
       expect(once).not.toContain('@c.de');
       expect(once).not.toContain('hrac@example.test');
     }
+  });
+});
+
+describe('what the player saw', () => {
+  const VIEW: BugReportView = {
+    camera: { look: 135.5, tilt: 42, dist: 21.5 },
+    heading: 90,
+    floorM: 12.4,
+    time: 0.93,
+    weather: 'rain',
+    tide: { share: 0.4, rising: true },
+    quality: 'medium',
+    touch: false,
+    windows: ['skills'],
+    target: 'mob.ash_stoker',
+  };
+
+  it('is optional, so an older client still reports', () => {
+    expect(parses(validRequest())).toBe(true);
+    expect(parses(withContext({ view: VIEW }))).toBe(true);
+    const { tide: _tide, target: _target, ...least } = VIEW;
+    expect(parses(withContext({ view: least }))).toBe(true);
+  });
+
+  it('takes numbers in their limits and ids, nothing else', () => {
+    const wrong: Record<string, unknown>[] = [
+      { heading: 361 },
+      { heading: Number.NaN },
+      { time: 1.5 },
+      { floorM: L.maxAbsFloorM + 1 },
+      { camera: { look: 0, tilt: 91, dist: 5 } },
+      { camera: { look: 0, tilt: 9, dist: L.maxCameraDistanceM + 1 } },
+      { tide: { share: 2, rising: false } },
+      { weather: 'rain&hud=1' },
+      { target: 'Někdo jiný' },
+      { windows: ['a b'] },
+      { windows: Array.from({ length: L.maxOpenWindows + 1 }, () => 'skills') },
+      { screenshot: 'data:image/png;base64,AAAA' },
+    ];
+    for (const change of wrong) {
+      const view = { ...VIEW, ...change };
+      expect(parses(withContext({ view })), JSON.stringify(change)).toBe(false);
+    }
+  });
+
+  it('gives the address of the same view', () => {
+    const at = { x: 919.4, z: 540.123 };
+    expect(bugReportViewPath(at, VIEW, 'class.warden')).toBe(
+      '/?debug=photo&x=919.40&z=540.12&h=0&look=135.5&tilt=42&dist=21.5&time=0.93&weather=rain&tide=0.4&rising=1' +
+        '&quality=medium&people=1&figure=idle&turn=314.5&class=warden',
+    );
+    const { tide: _tide, ...inland } = VIEW;
+    const path = bugReportViewPath(at, inland, 'class.<b>');
+    expect(path).not.toMatch(/tide|rising|class/);
+    expect(bugReportViewPath(null, VIEW)).toBeNull();
+    expect(bugReportViewPath(at, null)).toBeNull();
   });
 });

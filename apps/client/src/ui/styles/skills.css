@@ -821,6 +821,15 @@ html.is-touch .skill-book__icon:not(.skill-book__icon--still) {
   height: var(--tap);
 }
 
+/* What it does in the own hands, on a line of its own over the numbers. */
+html.is-touch .skill-book__result {
+  flex: 0 0 calc(100% - 12px);
+  margin-left: 12px;
+  color: #ffe9ad;
+  font-size: 13px;
+  font-weight: 600;
+}
+
 html.is-touch .skill-book__card {
   grid-template-columns: var(--tap) minmax(0, 1fr);
 }

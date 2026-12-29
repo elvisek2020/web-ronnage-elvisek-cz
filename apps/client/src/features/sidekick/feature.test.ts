@@ -15,6 +15,7 @@ import { DEFAULT_SETTINGS, type ClientSettings } from '../../settings';
 import { TEST_WORLD_GUIDE } from '../../world-guide';
 import { type FakeElement, installFakeDocument } from '../../ui/admin/test-dom';
 import { EVENTS } from '../events/public';
+import { FIGHTS } from '../fights/public';
 import { PARTY } from '../party/public';
 import { SMALL_TALK } from '../passing/public';
 import { sidekickFeature } from './feature';
@@ -24,6 +25,9 @@ const drawn = vi.hoisted(() => ({
   unread: false,
   at: { x: 14, z: 10 },
   said: [] as string[],
+  thrown: [] as unknown[],
+  /** How long what he throws is on its way (s). */
+  flightS: 0,
 }));
 vi.mock('../../render/companion/companion-layer', () => ({
   CompanionLayer: class {
@@ -40,7 +44,10 @@ vi.mock('../../render/companion/companion-layer', () => ({
     expect() {}
     hush() {}
     place() {}
-    throwAt() {}
+    throwAt(...args: unknown[]) {
+      drawn.thrown.push(args);
+      return drawn.flightS;
+    }
     setKeepsake() {}
   },
 }));
@@ -53,8 +60,12 @@ let company: boolean;
 let settings: ClientSettings;
 let events: EventStore;
 let part: ClientFeaturePart;
+let shown: unknown[];
+let heard: unknown[];
 let page: HTMLElement;
 let wolf: Partial<MobSnapshot> | null;
+/** The hostile area under the feet of the character. */
+let mark: { id: number } | null;
 
 const self = (more: Partial<PlayerSnapshot> = {}) =>
   part.selfChanged!({ dead: false, hpPct: 100, sitting: false, ...more } as PlayerSnapshot);
@@ -79,7 +90,17 @@ beforeEach(() => {
   nowMs = 1000;
   vi.spyOn(performance, 'now').mockImplementation(() => nowMs);
   vi.spyOn(Date, 'now').mockImplementation(() => 1_790_000_000_000 + nowMs);
-  Object.assign(drawn, { readable: true, unread: false, at: { x: 14, z: 10 }, said: [] });
+  Object.assign(drawn, {
+    readable: true,
+    unread: false,
+    at: { x: 14, z: 10 },
+    said: [],
+    thrown: [],
+    flightS: 0,
+  });
+  mark = null;
+  shown = [];
+  heard = [];
   me = { level: 5, dead: false, fighting: false };
   busy = { speaking: false, large: false, others: false };
   company = false;
@@ -90,6 +111,7 @@ beforeEach(() => {
   const services = new Map<unknown, unknown>([
     [DEVICE_STORAGE, null],
     [EVENTS, events],
+    [FIGHTS, { marks: { warningAt: () => mark }, word: () => null }],
     [PARTY, { hasCompany: () => company }],
     [SMALL_TALK, { stands: () => busy.others, begin: () => undefined }],
   ]);
@@ -99,12 +121,17 @@ beforeEach(() => {
       get speaking() {
         return busy.speaking;
       },
+      soundAt: (...args: unknown[]) => void heard.push(args),
     },
     character: { id: 'one' },
     find: (token: unknown) => services.get(token) ?? null,
     guide: TEST_WORLD_GUIDE,
     hud: { element: page },
-    me: Object.assign(me, { zoneId: 'zone.test', pose: () => ({ x: 10, z: 10, heading: 0 }) }),
+    me: Object.assign(me, {
+      id: 7,
+      zoneId: 'zone.test',
+      pose: () => ({ x: 10, z: 10, heading: 0 }),
+    }),
     nav: { setCompanion: () => undefined },
     notice: () => undefined,
     ready: () => true,
@@ -120,6 +147,7 @@ beforeEach(() => {
     world: {
       addLayer: (create: (ctx: object) => object) => create({}),
       removeLayer: () => undefined,
+      showFloatingText: (...args: unknown[]) => void shown.push(args),
       world: { atmosphere: { state: () => ({ weather: 'clear', timeOfDay: 0.5 }) } },
     },
   } as unknown as WorldContext);
@@ -232,6 +260,97 @@ it('a drop he brought, only when the server says so', () => {
   pass(5000);
   part.messages!.companion_brought!.handle({});
   expect(pass(3000)).toEqual(['brings']);
+});
+
+describe('something to eat (K1)', () => {
+  const eat = (kind: 'bun' | 'loaf', amount = 16) =>
+    part.messages!.companion_food!.handle({ kind, amount });
+  const words = () => frame()!.querySelector('.companion-frame__words')!.textContent;
+
+  it('flies from his hand to his friend, with a green number, a sound and a word; the next bun without the word', () => {
+    eat('bun');
+    expect(drawn.thrown).toEqual([[7, { x: 10, z: 10, heading: 0 }, 'bun']]);
+    expect(shown).toEqual([[7, 'ui.skills.float_heal', 'heal']]);
+    expect(heard).toEqual([['food_throw', { x: 14, z: 10 }]]);
+    expect(pass(250)).toEqual(['bun']);
+    me.fighting = true;
+    pass(10_000);
+    eat('bun');
+    expect(pass(250)).toEqual([]);
+    expect(shown).toHaveLength(2);
+  });
+
+  it('the pebble behind a loaf does not take its words away', () => {
+    eat('loaf', 60);
+    pass(1000);
+    drawn.said = [];
+    part.messages!.companion_pebble!.handle({ target: 3 });
+    expect(pass(250)).toEqual([]);
+    pass(6000);
+    part.messages!.companion_pebble!.handle({ target: 3 });
+    expect(pass(250)).toEqual(['pebble']);
+  });
+
+  it('the green number comes when the bread is caught', () => {
+    drawn.flightS = 0.45;
+    eat('bun');
+    expect([shown.length, heard.length]).toEqual([0, 1]);
+    pass(250);
+    expect(shown).toEqual([]);
+    pass(250);
+    expect(shown).toEqual([[7, 'ui.skills.float_heal', 'heal']]);
+    pass(1000);
+    expect(shown).toHaveLength(1);
+  });
+
+  it('one that landed while the page was hidden is no news, nor one from the world before', () => {
+    drawn.flightS = 0.45;
+    eat('bun');
+    nowMs += 60_000;
+    pass(250);
+    eat('bun');
+    part.roomChanged!(true);
+    pass(1000);
+    expect(shown).toEqual([]);
+  });
+
+  describe('„Uhni!“ stands: nothing he does with his hands takes it away', () => {
+    beforeEach(() => {
+      me.fighting = true;
+      mark = { id: 9 };
+      expect(pass(1250)).toEqual(['ui.companion.warn']);
+    });
+    it.each<[string, () => void]>([
+      ['bun', () => eat('bun')],
+      ['loaf', () => eat('loaf', 60)],
+      ['pebble', () => part.messages!.companion_pebble!.handle({ target: 3 })],
+      ['watches', () => own({ watches: true })],
+    ])('%s: thrown and counted, not a word', (_kind, make) => {
+      make();
+      expect(pass(250)).toEqual([]);
+    });
+    it('and the word is not used up: the next bun has it', () => {
+      eat('bun');
+      expect([drawn.thrown.length, shown.length]).toEqual([1, 1]);
+      pass(10_000);
+      eat('bun');
+      expect(pass(250)).toEqual(['bun']);
+    });
+  });
+
+  it('told to be silent he throws all the same', () => {
+    settings.interface.companionWords = false;
+    eat('loaf', 60);
+    expect([pass(250), shown.length]).toEqual([[], 1]);
+  });
+
+  it('a fight he only watches: a word, and his frame says so as long as it lasts', () => {
+    own({ watches: true });
+    expect(pass(250)).toEqual(['watches']);
+    expect(words()).toBe('ui.companion.watches');
+    own();
+    expect([pass(250), words()]).toEqual([[], 'ui.companion.mood.with']);
+  });
 });
 
 it('a narrow fight right after his last words: a little later all the same', () => {

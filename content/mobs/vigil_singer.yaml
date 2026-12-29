@@ -20,11 +20,11 @@ appearance:
       {
         fight:
           [
-            { text_key: mob_call.vigil.call1 },
-            { text_key: mob_call.vigil.call2 },
-            { text_key: mob_call.vigil.call3 },
+            { text_key: mob_call.vigil_f.call1 },
+            { text_key: mob_call.vigil_f.call2 },
+            { text_key: mob_call.vigil_f.call3 },
           ],
-        flee: { text_key: mob_call.vigil.flee },
+        flee: { text_key: mob_call.vigil_f.flee },
       }
 stats:
   {

@@ -4,10 +4,12 @@ import {
   COMPANION_REJECT_REASONS,
   parseCompanionBody,
   parseCompanionBrought,
+  parseCompanionFood,
   parseCompanionPebble,
   parseCompanionState,
   type CompanionBodyMessage,
   type CompanionBroughtMessage,
+  type CompanionFoodMessage,
   type CompanionPebbleMessage,
   type CompanionRejectedMessage,
   type CompanionRejectReason,
@@ -20,6 +22,8 @@ export const toCompanionBody = (value: unknown): CompanionBodyMessage | null =>
   parseCompanionBody(value);
 export const toCompanionPebble = (value: unknown): CompanionPebbleMessage | null =>
   parseCompanionPebble(value);
+export const toCompanionFood = (value: unknown): CompanionFoodMessage | null =>
+  parseCompanionFood(value);
 export const toCompanionBrought = (value: unknown): CompanionBroughtMessage | null =>
   parseCompanionBrought(value);
 

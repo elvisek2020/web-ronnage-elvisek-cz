@@ -4,7 +4,8 @@
  *
  * 1. Before his quest nobody comes to a whistle (`unknown`). The quest: Toník, Hedvika, „Medová louka“, Toník; from its end on he sits at home as A's companion.
  * 2. The first whistle beside his bench: he gets up at once, stands beside A, follows onto the meadow, waits, comes, goes home.
- * 3. Whistled for from afar he takes `late_s`. The wolves beyond the ford beat A: one pebble flies at one of them. After the revival he comes on foot.
+ * 3. Whistled for from afar he takes `late_s`. The wolves beyond the ford beat A, who strikes back once: something to eat; then A only stands there: one pebble, nothing
+ *    more to eat. After the revival he comes on foot.
  * 4. A leaves by the stone to Kotvín: he comes on foot.
  * 5. „Družina“: the yes of B sends him home and nobody can whistle; while B is out of the game A can, when B is back he goes again, and after the bond he can be called.
  * 6. The camp of the Popeláři: he stays out of it without a place, and is there once A comes out.
@@ -87,6 +88,19 @@ async function meetWolf(a: Joined): Promise<void> {
     if (wolf) await requestMove(a, { x: wolf.x, z: wolf.z });
     await sleep(1_000);
   }
+}
+/** K1: he gives something to eat only to whoever does something himself: A strikes one wolf after the other. */
+async function strikeUntilFed(a: Joined): Promise<void> {
+  const until = Date.now() + COMPANION_LIMITS.beaten;
+  let struck = 0;
+  while (Date.now() < until && a.zone.companion.foods.length === 0 && !ownDead(a)) {
+    const wolf = a.zone.mobs().find(({ dead, targetId }) => !dead && targetId === a.self);
+    if (!wolf) await meetWolf(a);
+    else if (wolf.id !== struck) a.zone.attack((struck = wolf.id));
+    await sleep(500);
+  }
+  const [food] = a.zone.companion.foods;
+  check(food && food.amount > 0, `A got nothing to eat: ${describeOwn(a)}, ${describe(a.zone)()}`);
 }
 /** Whistles and waits until he goes along and stands there. */
 async function whistleFromAfar(a: Joined): Promise<void> {
@@ -201,12 +215,14 @@ export async function runCompanion(options: E2eOptions): Promise<void> {
     await noBody(a.zone);
 
     // 3. ---------------------------------------------------------------------------------------------------
-    log('3. whistled for from afar; the wolves: a pebble, a revival');
+    log('3. whistled for from afar; the wolves: a bun, a pebble, a revival');
     await calmDown(a);
     await whistleFromAfar(a);
     check(!hasHeard(b.zone.companion), `B, who stood there, heard of him: ${describe(b.zone)()}`);
     await walkRoute(a, wolves);
     await meetWolf(a);
+    await strikeUntilFed(a);
+    a.zone.stop();
     const { target } = await waitFor(
       'A: a pebble',
       COMPANION_LIMITS.beaten,
@@ -224,6 +240,8 @@ export async function runCompanion(options: E2eOptions): Promise<void> {
     await respawnInTown(a, 'A');
     await untilState(a.zone, 'on foot', (own) => own.mood === 'comes' && own.reason === 'on_foot');
     await besideA(a, 'has come after the revival');
+    const eaten = a.zone.companion.foods.length;
+    check(eaten <= 2, `A did nothing and got ${eaten} times something to eat`);
     check(a.zone.companion.pebbles.length === 1, 'more than one pebble in a minute');
 
     // 4. ---------------------------------------------------------------------------------------------------

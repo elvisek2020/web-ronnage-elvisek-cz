@@ -132,11 +132,11 @@ describe('creatures that are people', () => {
       `${calls}fight.1.text_key: i18n key "mob_call.no_such_voice.call1" is missing in i18n/cs.yaml`,
       `${calls}flee.text_key: must be mob_call.<voice>.flee`,
     ]);
-    const other = await issuesOf(['voices.yaml', 'ash_raider_f.call1', 'ash_raider_f.call3']);
+    const other = await issuesOf(['voices.yaml', 'ash_raider_f.call1', 'ash_raider_f.call4']);
     expect(other).toEqual([
       // The clip lost its line.
       expect.stringMatching(/asset\.voice_ash_raider_f_call1 has no line/),
-      expect.stringMatching(/ash_raider_f\.call3.*no creature shouts it/),
+      expect.stringMatching(/ash_raider_f\.call4.*no creature shouts it/),
     ]);
     const changed = await issuesOf(['voices.yaml', 'Do ohně s tím!', 'Do vody s tím!']);
     expect(changed).toHaveLength(1);

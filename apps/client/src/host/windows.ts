@@ -55,6 +55,11 @@ export class HostWindows implements Windows {
     return this.parts.some((part) => part.hasFocus?.() === true);
   }
 
+  /** What a report of the player says of his screen. */
+  openIds(): string[] {
+    return this.parts.filter((part) => part.isOpen()).map((part) => part.id);
+  }
+
   /** Asked every frame by the buttons of the windows: one whose feature could not start is just never open. */
   isOpen(id: string): boolean {
     return this.byId.get(id)?.isOpen() === true;

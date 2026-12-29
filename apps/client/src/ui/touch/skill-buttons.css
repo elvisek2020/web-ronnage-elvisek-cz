@@ -1,0 +1,155 @@
+/*
+ * Three skills under the right thumb (ui/touch/skill-buttons.ts), on an arc around „Útok“: 184 left and 46 up from its middle, 137 and
+ * 132, 55 and 192 (× `--thumb`). At least 20 px between two circles and 100 px to „Útok“, so that a thumb on the attack casts none of
+ * them (the first one was at 83 px, a note of the owner). Measured on 13″, 11″, mini and upright (docs/modules/client-touch.md).
+ * Upright with a big interface, or beside the panel of a waystone, the chat ends where the first one stands: it goes only as far as 8 px
+ * from it, and never nearer to „Vzít“ than 10 px.
+ */
+html.is-touch .screen--world {
+  --p1-right: min(
+    196 * var(--thumb),
+    max(
+      178 * var(--thumb),
+      calc(var(--hud-width) - var(--grid-right) - 77 * var(--thumb) - 12px - var(--chat-w) - 8px)
+    )
+  );
+}
+
+.touch-grid--skills {
+  height: calc(281 * var(--thumb));
+}
+
+/* A small iPad with a big interface: the group stands beside the minimap already and the own character would be under these, so they
+   leave the page. */
+.round--p1 {
+  right: calc(var(--p1-right) + 10000 * var(--grid-beside));
+  bottom: calc(58 * var(--thumb));
+}
+
+.round--p2 {
+  right: calc(149 * var(--thumb) + 10000 * var(--grid-beside));
+  bottom: calc(144 * var(--thumb));
+}
+
+/* Where nothing would be left for the tracked quests over it, two remain. */
+.round--p3 {
+  right: calc(67 * var(--thumb) + 10000 * max(var(--grid-beside), 1px - var(--grid-third)));
+  bottom: calc(204 * var(--thumb));
+}
+
+/* The finger that holds one slides on to the card. */
+.round--skill {
+  touch-action: none;
+}
+
+/* A long name grows to the left, on the right „Vzít“ begins. */
+.round--p1 > .round__word {
+  right: 17%;
+  left: auto;
+  min-width: 83%;
+  text-align: center;
+  translate: 0;
+}
+
+/* They stand under a window that needs this place; the places on the bar work there. */
+.screen--world:has(.character-window:not([hidden]), .hud__skills:not([hidden]))
+  .touch-grid--skills {
+  display: none;
+}
+
+.round__seconds {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: max(16px, calc(24 * var(--thumb)));
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-shadow:
+    0 1px 2px rgb(0 0 0 / 95%),
+    0 0 5px rgb(0 0 0 / 90%);
+  pointer-events: none;
+}
+
+.round__sweep[hidden],
+.round__seconds[hidden] {
+  display: none;
+}
+
+/* A folded corner belongs to a square. */
+.round .answer-mark--corner::before {
+  display: none;
+}
+
+.round--skill[aria-disabled='true'] .round__art {
+  filter: saturate(0.6) brightness(0.68);
+}
+
+.round--skill.is-dry .round__art {
+  filter: saturate(0.4) brightness(0.7) hue-rotate(170deg);
+}
+
+/* It is cast now, or the character walks to its enemy. */
+.round--skill.is-on > .round__face {
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 80%),
+    0 0 16px 3px rgb(255 226 150 / 80%),
+    0 4px 12px rgb(0 0 0 / 55%);
+}
+
+/* The target is not ready for it yet. */
+.round--skill.is-waiting .round__art {
+  filter: brightness(0.62);
+}
+
+/* It has come with the new level: found at a glance, until it is used. */
+.round--skill.is-fresh > .round__face {
+  box-shadow:
+    0 0 0 3px #fff3c4,
+    0 0 20px 7px rgb(255 226 150 / 85%);
+}
+
+/* Its card is open. */
+.round--skill.is-held::after {
+  opacity: 1;
+}
+
+/* Its moment: the gold of the calls on the bar (styles/fights.css). */
+.round--skill.is-called::before {
+  position: absolute;
+  inset: -6px;
+  border: 4px solid var(--cast-gold);
+  border-radius: 50%;
+  box-shadow:
+    0 0 20px 5px rgb(255 201 60 / 80%),
+    inset 0 0 8px rgb(255 201 60 / 70%);
+  pointer-events: none;
+  content: '';
+}
+
+.round--skill.is-flash > .round__face {
+  box-shadow:
+    0 0 0 3px #fffbe8,
+    0 0 24px 9px rgb(255 236 176);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .round--skill.is-called::before {
+    animation: answer-calls 0.6s ease-in-out infinite alternate;
+  }
+
+  .round--skill.is-flash > .round__face {
+    animation: answer-flash 0.9s ease-out both;
+  }
+}
+
+@keyframes answer-calls {
+  from {
+    opacity: 0.55;
+  }
+
+  to {
+    scale: 1.05;
+  }
+}

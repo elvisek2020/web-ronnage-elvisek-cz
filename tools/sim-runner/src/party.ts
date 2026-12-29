@@ -43,6 +43,7 @@ import { holdsMark } from './answers-hands';
 import { Dodger, hostileMarks } from './dodge';
 import { buttonsOf, HANDS, nextButton, pressedOf } from './duel';
 import { GEAR_TIERS, tierSet, type GearTier } from './economy';
+import { whistleFor } from './whistle';
 
 export const WARDEN = 'class.warden';
 export const MAGE = 'class.rune_mage';
@@ -79,6 +80,8 @@ export interface PartyFight {
   stepsBack?: boolean;
   /** T2: they press the dear buttons (`Button.dear`) against a named creature too: right where the fight is shorter than the mana. */
   pressesAll?: boolean;
+  /** K1: the first one has whistled for the companion before the creature is there. */
+  companion?: boolean;
   /** Longest fight (s), absent = 240. */
   limitS?: number;
 }
@@ -174,7 +177,9 @@ export function partyFight(options: PartyFight): PartyResult {
   const { world } = sim;
   const tier = GEAR_TIERS.find(({ name }) => name === options.gear)!;
   const levelOf = (i: number): number => options.members?.[i]!.level ?? options.level;
-  sim.enqueue({ type: SPAWN_COMMANDS.populate, actor: null, payload: { zoneId } });
+  const populate = () =>
+    sim.enqueue({ type: SPAWN_COMMANDS.populate, actor: null, payload: { zoneId } });
+  if (!options.companion) populate();
   party.forEach((classId, i) => {
     const worn = options.members?.[i]!.wear ?? tierSet(content, tier, classId as ClassId);
     const items = [
@@ -204,6 +209,11 @@ export function partyFight(options: PartyFight): PartyResult {
   });
   for (const { command, result } of sim.step().commands) {
     if (!result.ok) throw new Error(`${command.type}: ${result.reason}`);
+  }
+  if (options.companion) {
+    whistleFor(sim, findPlayerEntity(world, 'hero-0')!, 'hero-0');
+    populate();
+    sim.step();
   }
   const target = world.query(Mob)[0]!;
   party.forEach((_, i) => {

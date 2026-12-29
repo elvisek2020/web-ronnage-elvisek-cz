@@ -77,3 +77,17 @@ otevření detailu stav nemění. `BugReportRepository` má nové `inbox` a `fin
 `character` kvůli jménu postavy; smazaná postava → bez jména). Panel ukazuje jen prvních 8 znaků
 id účtu, nikdy e-mail ani IP (tabulka je neukládá). CLI `reports` a jeho řazení (`id ASC` při
 shodě času) se nemění; retence 90 dní platí dál.
+
+## Dodatek: co bylo vidět, v číslech (2026-12-29)
+
+Majitel se ptal, jestli by k hlášení pomohl snímek obrazovky. **Obrázek neukládáme:** byl by na něm chat, jména a postavy ostatních, tedy osobní
+údaje, které hlášení mít nemá, a místo čísel by v databázi ležely stovky kilobajtů na zprávu. Hlášení proto nese to, z čeho se tentýž pohled
+dá otevřít znovu:
+
+- nepovinné `context.view`: natočení, sklon a vzdálenost kamery, kam postava stojí čelem, výška podlahy pod ní, denní doba, počasí a stav moře, kvalita grafiky, dotyk nebo myš,
+  id otevřených oken a šablona vybraného tvora (jiný hráč se nikdy neuvádí). Schéma pustí jen čísla v mezích a id, takže se do pole nedá nic napsat ani podstrčit do adresy;
+- úroveň a povolání postavy doplní server z její poslední uložené podoby, klient je neposílá;
+- `bugReportViewPath` z toho složí adresu režimu fotografie (`/?debug=photo&x=…`). Vypíše ji `reports show` (řádek `open`) a v okně „Správa hry“ ji otevře tlačítko „Otevřít tento pohled“.
+  Režim fotografie nepotřebuje účet ani server, takže se pohled dá otevřít i ve vývojové větvi před opravou a po ní.
+
+Hráč to v dialogu vidí napsané. Neplatný pohled klient z hlášení vynechá, zpráva odejde i bez něj. Bod 3 (co se ukládá) platí dál, jen je delší o tato pole: bez jmen, IP a e-mailu.

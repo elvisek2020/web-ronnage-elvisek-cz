@@ -21,10 +21,11 @@ describe('the castle on the maps (H1)', () => {
       null,
     ] as (CastlePaint | null)[]);
     const wrong: string[] = [];
-    for (let x = 895.25; x < 1001; x += 0.5)
+    for (let x = 895.25; x < 1013; x += 0.5)
       for (let z = 489.25; z < 603; z += 0.5) {
         const place = castlePlaceAt(x, z);
-        if (place === null) continue;
+        // The moat is water of the map, painted with every other.
+        if (place === null || place === 'moat') continue;
         const paint = paintAt(x, z);
         if ((place !== 'solid') !== open.has(paint)) wrong.push(`${x},${z}: ${place} as ${paint}`);
       }
@@ -50,7 +51,7 @@ describe('the castle on the maps (H1)', () => {
     const plain = minimapRasterSpec(tinyScene(), size).ops.length;
     const ops = minimapRasterSpec(withCastle, size).ops.slice(plain);
     expect(ops).toHaveLength(boxes.length);
-    expect(ops[0]).toMatchObject({ kind: 'rect', color: CASTLE_COLORS.moat });
+    expect(ops[0]).toMatchObject({ kind: 'rect', color: CASTLE_COLORS.garden });
     expect(castleBoxes(tinyScene())).toEqual([]);
     expect(CASTLE_PAINT_ORDER).toHaveLength(Object.keys(CASTLE_COLORS).length);
   });

@@ -10,7 +10,7 @@ import { type Scene } from 'three';
 import type { RenderQuality } from '../render-quality';
 import { FxStage, type Body, type BodyOf } from './fx-stage';
 import { Looks, type SkillPart } from './looks';
-import { setPebbleThrow } from './pebble';
+import { setThrow, type Thrown } from './pebble';
 
 /** An effect younger than this has just begun: the list comes again whenever anything in it changes (ms). */
 const FRESH_MS = 700;
@@ -32,6 +32,8 @@ const TOOK_M = 4.5;
 const PICKUP_S = 0.3;
 /** D2: a pebble is slow enough to be seen on its way. */
 const PEBBLE_S = 0.3;
+/** K1: a bun is thrown underhand, to be caught. */
+const FOOD_S = 0.45;
 /** An arrival is played this long after it at the latest: the veil goes first (ms). */
 const ARRIVE_WAIT_MS = 6_000;
 
@@ -113,7 +115,7 @@ export class ActionEffects {
     this.looks = new Looks(visuals);
     this.stage = new FxStage(scene, this.looks, world.heightAt, calm);
     this.now = now;
-    setPebbleThrow(scene, (from, entityId) => this.pebble(from, entityId));
+    setThrow(scene, (from, entityId, what) => this.thrown(from, entityId, what));
   }
 
   setQuality(quality: RenderQuality): void {
@@ -388,18 +390,21 @@ export class ActionEffects {
     for (const [key, atMs] of this.gained) if (nowMs - atMs > FRESH_MS) this.gained.delete(key);
   }
 
-  /** D2: a pebble of the companion, who is no entity. */
-  private pebble(from: Body, entityId: number): void {
-    const { pebble } = this.looks.visuals;
+  /** D2: a pebble of the companion, who is no entity; K1: a bun or a loaf for his friend. */
+  private thrown(from: Body, entityId: number, what: Thrown): number {
+    const { food, pebble } = this.looks.visuals;
+    const looks = what === 'pebble' ? pebble : food?.[what];
     const to = this.world.bodyOf(entityId);
-    if (!pebble || !to) return;
+    if (!looks || !to) return 0;
     const nowMs = this.now();
-    const delayS = this.stage.fly(this.looks.get(pebble.fly), from, to, nowMs, {
-      leastS: PEBBLE_S,
+    const strikes = what === 'pebble';
+    const delayS = this.stage.fly(this.looks.get(looks.fly), from, to, nowMs, {
+      leastS: strikes ? PEBBLE_S : FOOD_S,
     });
     const heading = Math.atan2(to.x - from.x, to.z - from.z);
-    const lands = { heading, struck: true, delayS };
-    this.stage.play(this.looks.get(pebble.hit), to, nowMs, lands);
+    const lands = strikes ? { heading, struck: true, delayS } : { heading, entityId, delayS };
+    this.stage.play(this.looks.get(looks.hit), to, nowMs, lands);
+    return delayS;
   }
 
   // --- moments ------------------------------------------------------------------------------------
@@ -533,7 +538,7 @@ export class ActionEffects {
   }
 
   dispose(): void {
-    setPebbleThrow(this.scene, null);
+    setThrow(this.scene, null);
     this.clear();
     this.stage.dispose();
   }

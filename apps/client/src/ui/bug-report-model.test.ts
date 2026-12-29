@@ -104,6 +104,25 @@ describe('buildBugReport', () => {
     }
   });
 
+  it('takes along what the player sees, and rather nothing of it than a report that is refused', () => {
+    const view = {
+      camera: { look: 135.5, tilt: 42, dist: 21.5 },
+      heading: 90,
+      floorM: 12.4,
+      time: 0.93,
+      weather: 'rain',
+      quality: 'medium',
+      touch: false,
+      windows: [],
+    };
+    const body = buildBugReport(input({ view }));
+    expect(body.context.view).toEqual(view);
+    expect(BugReportRequestSchema.safeParse(body).success).toBe(true);
+    for (const broken of [null, undefined, { ...view, floorM: Number.NaN }]) {
+      expect(buildBugReport(input({ view: broken })).context).not.toHaveProperty('view');
+    }
+  });
+
   it('omits the category and viewport and sends nulls outside the world', () => {
     const body = buildBugReport(
       input({ category: null, characterId: null, zoneId: null, position: null, viewport: null }),

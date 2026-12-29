@@ -46,3 +46,10 @@ ui.skillbar:
 
 # R2.2: instead of „Bez života“ in the frame of a target that ran off beaten (`defeat: flee`).
 ui.combat.target_fled: Na útěku
+
+# What a skill does in the own hands (apps/client/src/skills/skill-results.ts), before its numbers. „Asi“: the middle of the spread, no critical blow.
+ui.skill_result:
+  damage: '{times, plural, one {Asi {amount, number, integer} zranění} other {{times}× asi {amount, number, integer} zranění}} běžnému tvorovi tvé úrovně'
+  wound: 'Asi {amount, number, integer} zranění za {seconds, number} s běžnému tvorovi tvé úrovně'
+  heal: 'Uzdraví asi {times, plural, one {} other {{times}× }}{amount, number, integer} zdraví'
+  shield: 'Štít zachytí {times, plural, one {} other {{times}× }}{amount, number, integer} zranění'

@@ -3,7 +3,7 @@
  * his friend hears of him, and Beta beside them of nothing.
  */
 import { COMPANION_ORDERS } from '@ronnage/protocol';
-import { TEST_COMPANION_QUEST_ID } from '@ronnage/sim/testing';
+import { TEST_COMPANION_QUEST_ID, TEST_FOOD_RULES } from '@ronnage/sim/testing';
 import { scene } from './support-trace';
 import { SKILL } from './support-skills';
 import {
@@ -97,6 +97,26 @@ scene(
     await t.step(20);
   },
   { deps: { content: withCompanion(withBrute(TRACE_CONTENT)) } },
+);
+
+scene(
+  'companion-food',
+  'K1: a friend in trouble who strikes back gets a loaf, then a bun: only he hears of it, Beta, who watches both, sees his health go up',
+  async (t) => {
+    const alfa = t.character('Alfa', { x: AT_BRUTE.x, z: AT_BRUTE.z + 6, hp: 30 });
+    t.did(alfa, TEST_COMPANION_QUEST_ID);
+    const a = await t.join(alfa);
+    const b = await t.join(t.character('Beta', { x: 27, z: 50 }));
+    await t.step(3);
+    t.say(a, 'companion', { do: 'whistle' });
+    await t.step(30);
+    const brute = t.mob(BRUTE.id);
+    t.say(b, 'target', { entityId: brute });
+    t.say(a, 'attack', { entityId: brute, seq: 1 });
+    await t.until(a, 'companion_food', 60);
+    await t.step(105);
+  },
+  { deps: { content: withCompanion(withBrute(TRACE_CONTENT), { food: TEST_FOOD_RULES }) } },
 );
 
 scene(

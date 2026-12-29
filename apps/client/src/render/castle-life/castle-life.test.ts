@@ -8,6 +8,7 @@ import { tinyScene } from '../scene-fixture';
 import { castleHook } from '../town/castle-hooks';
 import { sittingSuit, standingSuit } from './armour';
 import { ASK_PAUSE_MS, Garrison, type Suit } from './garrison';
+import { CastleYield, type CastlePiece } from '../town/castle-cut';
 import { GATE_PIECES, isGone, sightPieces } from './hiders';
 import { BARE_CASTLE, CastleLife, type CastleLook } from './layer';
 import { sightsApart, sightsOf, WATCH_STONES } from './sights';
@@ -158,19 +159,24 @@ describe('the pictures', () => {
   it('what hangs on a wall goes with it', () => {
     const lantern = castleHook('gate_lantern');
     const inGate = new Vector3(CASTLE.x, CASTLE.court, CASTLE.z + CASTLE.halfZ);
-    const south = new Vector3(inGate.x, CASTLE.court + 16, inGate.z + 18);
+    const south = new Vector3(inGate.x, CASTLE.court + 32, inGate.z + 18);
     expect(lantern.y).toBeGreaterThan(CASTLE.court + 4);
-    expect(isGone(GATE_PIECES, null, south, inGate)).toBe(true);
+    const ask = (...[pieces, camera, focus]: [readonly CastlePiece[], Vector3, Vector3]) =>
+      isGone(new CastleYield(), pieces, null, camera, focus, 0);
+    expect(ask(GATE_PIECES, south, inGate)).toBe(true);
+    // Along the passage one sees through under the arch.
+    expect(ask(GATE_PIECES, south.clone().setY(CASTLE.court + 16), inGate)).toBe(false);
     const inCourt = new Vector3(CASTLE.x + 20, CASTLE.court, CASTLE.z - 4);
-    expect(isGone(GATE_PIECES, null, south.clone().setX(CASTLE.x + 20), inCourt)).toBe(false);
-    // Seen from the west over the parapet it leans on.
+    expect(ask(GATE_PIECES, south.clone().setX(CASTLE.x + 20), inCourt)).toBe(false);
+    // Whoever stands at the parapet always sees it (the owner's rule), from the court the whole wall may be in the way.
     const { before } = sights[3]!;
     const onWall = new Vector3(before.x, CASTLE.court + CASTLE.walk, before.z);
     const west = new Vector3(before.x - 20, onWall.y + 5, before.z);
-    expect(isGone(sightPieces(sights[3]!), null, west, onWall)).toBe(true);
-    expect(isGone(sightPieces(sights[3]!), null, west.clone().setX(before.x + 20), onWall)).toBe(
-      false,
-    );
+    const pieces = sightPieces(sights[3]!);
+    expect(ask(pieces, west, onWall)).toBe(false);
+    const below = new Vector3(before.x + 6, CASTLE.court, before.z);
+    expect(ask(pieces, west, below)).toBe(true);
+    expect(ask(pieces, west.clone().setX(below.x + 20), below)).toBe(false);
   });
 });
 

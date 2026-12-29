@@ -1,4 +1,5 @@
 import type { Companion, CompanionRules } from '@ronnage/content-schema';
+import type { HelpGiven } from '@ronnage/shared';
 import type { EntityId, SimContext, World } from '../../core';
 import type { NavGrid, Point2 } from '../spatial';
 import type { CompanionChange, CompanionMoodName } from './types';
@@ -30,6 +31,12 @@ export interface Walk {
   readonly marks: Set<EntityId>;
   /** When his friend last walked or fought. Whoever does nothing for long gives the place in the zone to somebody else. */
   busyAtMs: number;
+  /** K1: the last own blow, cast or skill of his friend. Whoever does nothing gets nothing to eat. */
+  deedAtMs: number;
+  /** K1: his friend is in a fight he only watches. */
+  watches: boolean;
+  /** Until then his hand is busy with the last throw. */
+  handAtMs: number;
   /** What he walked on in the last thought: another one (the gullies began to run) ends his way. */
   grid: NavGrid | null;
 }
@@ -44,6 +51,8 @@ export interface CompanionsState {
   readonly friends: Map<string, EntityId>;
   /** By character, only while it is to come. Kept when the character leaves, or a new join would refill his pocket. */
   readonly pebbleAtMs: Map<string, number>;
+  /** K1: the last food by character, kept like the pebble. */
+  readonly given: Map<string, HelpGiven>;
   /** Drops he has in his hands until the bag of his friend has them, with the friend. */
   readonly brings: Map<EntityId, EntityId>;
 }

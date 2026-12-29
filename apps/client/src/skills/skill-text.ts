@@ -268,12 +268,17 @@ export function skillEffectLines(entry: SkillCatalogEntry, t: SkillTextTranslate
 }
 
 /**
- * The full tooltip of a skill: name, level requirement, numbers, description, effects (one line
- * each, joined by the caller with new lines).
+ * The full tooltip of a skill: name, what it does in the own hands (`resultLines`), level requirement, numbers, description,
+ * effects (one line each, joined by the caller with new lines).
  */
-export function skillTooltipLines(entry: SkillCatalogEntry, t: SkillTextTranslate): string[] {
+export function skillTooltipLines(
+  entry: SkillCatalogEntry,
+  t: SkillTextTranslate,
+  results: readonly string[] = [],
+): string[] {
   return [
     t(entry.nameKey),
+    ...results,
     t('ui.skills.level_required', { level: entry.levelRequired }),
     skillStatsLines(entry, t).join(' · '),
     t(entry.descKey),

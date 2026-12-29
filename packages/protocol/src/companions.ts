@@ -60,6 +60,8 @@ export const CompanionStateSchema = z.strictObject({
       leftMs: Left.optional(),
       /** With `stays_out`: which ground (`companion.refuses[].id`). */
       refusal: z.string().min(1).max(32).optional(),
+      /** K1, only with `with`: his friend is in a fight nobody helps in (one's own, an invasion, a chain), so he only watches. */
+      watches: z.literal(true).optional(),
       /** Until he has a pebble again; absent = now. */
       pebbleMs: Left.optional(),
     })
@@ -87,6 +89,16 @@ export type CompanionBodyMessage = z.output<typeof CompanionBodySchema>;
 /** S->C `companion_pebble` (his friend only): it flies from him to this creature, which stands still from this step on. */
 export const CompanionPebbleSchema = z.strictObject({ target: z.number().int().positive() });
 export type CompanionPebbleMessage = z.output<typeof CompanionPebbleSchema>;
+
+/** K1 (ADR 0104): what he gives to eat. */
+export const COMPANION_FOODS = ['bun', 'loaf'] as const;
+export type CompanionFoodKind = (typeof COMPANION_FOODS)[number];
+/** S->C `companion_food` (his friend only): it flies from him to his friend, who has `amount` more health since this step. Nobody else hears of it, `combat_events` neither. */
+export const CompanionFoodSchema = z.strictObject({
+  kind: z.enum(COMPANION_FOODS),
+  amount: z.number().int().positive(),
+});
+export type CompanionFoodMessage = z.output<typeof CompanionFoodSchema>;
 
 /** S->C `companion_brought` (his friend only): a drop the friend could not reach is in the friend's bag, he fetched it. Always behind the `inventory_delta` with it. */
 export const CompanionBroughtSchema = z.strictObject({});
@@ -127,6 +139,7 @@ const checked =
 export const parseCompanionState = checked(CompanionStateSchema);
 export const parseCompanionBody = checked(CompanionBodySchema);
 export const parseCompanionPebble = checked(CompanionPebbleSchema);
+export const parseCompanionFood = checked(CompanionFoodSchema);
 export const parseCompanionBrought = checked(CompanionBroughtSchema);
 
 /** Extended by `ServerMessages` (server-messages.ts). */
@@ -134,6 +147,7 @@ export interface CompanionServerMessages {
   companion_state: CompanionStateMessage;
   companion_body: CompanionBodyMessage;
   companion_pebble: CompanionPebbleMessage;
+  companion_food: CompanionFoodMessage;
   companion_brought: CompanionBroughtMessage;
   companion_rejected: CompanionRejectedMessage;
 }

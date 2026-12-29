@@ -103,6 +103,8 @@ void main() {
   } else {
     float spin = kind > 3.5 && kind < 5.5 ? ( i3.w - 0.5 ) * age * 14.0 + i3.w * 6.28 : ( i3.w - 0.5 ) * 0.7;
     if ( kind > 5.5 ) spin = 0.0;
+    // Something thrown tumbles on its way.
+    if ( kind > 7.5 ) spin = age * 9.0;
     float ss = sin( spin );
     float cc = cos( spin );
     vec2 turned = vec2( cc * corner.x - ss * corner.y, ss * corner.x + cc * corner.y );
@@ -112,7 +114,7 @@ void main() {
     // Rows of the view matrix: how much its x and y lead upwards in the world.
     vHigh = ( at.y - i5.z - carried.y ) / max( size, 0.01 ) + dot( vec2( viewMatrix[ 1 ][ 0 ], viewMatrix[ 1 ][ 1 ] ), turned );
     // Large soft things come towards the camera, so the body in them does not cut them.
-    if ( kind < 0.5 || kind > 6.5 ) mv.xyz *= 1.0 - min( size * 0.7, 1.0 ) / max( - mv.z, 2.0 );
+    if ( kind < 0.5 || ( kind > 6.5 && kind < 7.5 ) ) mv.xyz *= 1.0 - min( size * 0.7, 1.0 ) / max( - mv.z, 2.0 );
   }
   float solid = i4.w;
   vec3 color = i4.rgb;
@@ -171,7 +173,7 @@ void main() {
   } else if ( kind < 6.5 ) { // glint
     float cross_ = exp( - abs( vAt.x ) * 24.0 - abs( vAt.y ) * 3.4 ) + exp( - abs( vAt.y ) * 24.0 - abs( vAt.x ) * 4.2 );
     light = ( cross_ * 0.9 + 0.8 * exp( - r2 * 60.0 ) + 0.14 * exp( - r2 * 6.0 ) ) * ( 1.0 - smoothstep( 0.5, 1.0, r2 ) ) * sin( 3.1416 * sqrt( t ) );
-  } else { // shell
+  } else if ( kind < 7.5 ) { // shell
     float r = sqrt( r2 );
     float rim = ( pow( r, 14.0 ) + 0.06 * r * r * r ) * ( 1.0 - smoothstep( 0.95, 1.0, r ) );
     float sweep = fxBand( vAt.y * 0.5 + 0.5, t * 1.7 - 0.2, 0.16 );
@@ -183,6 +185,11 @@ void main() {
     vec2 cell = abs( dot( one, one ) < dot( two, two ) ? one : two );
     float net = smoothstep( 0.43, 0.49, max( cell.x, dot( cell, vec2( 0.5, 0.8660254 ) ) ) ) * ( 1.0 - smoothstep( 0.9, 0.99, r ) );
     light = ( rim * 0.95 + net * ( 0.04 + 0.6 * sweep ) + 0.05 * sweep * step( r, 0.98 ) ) * in_ * ( 1.0 - smoothstep( 0.5, 1.0, t ) );
+  } else { // bread: an oval crust, lighter above, with two cuts
+    float inside = 1.0 - smoothstep( 0.86, 0.98, length( vAt * vec2( 1.0, 1.45 ) ) );
+    float cut = 1.0 - smoothstep( 0.05, 0.13, abs( abs( vAt.x - vAt.y * 0.5 ) - 0.27 ) );
+    light = inside * ( 0.66 + 0.4 * vAt.y + 0.5 * cut * step( abs( vAt.y ), 0.42 ) );
+    cover = inside / max( light, 0.05 );
   }
   if ( light < 0.004 ) discard;
   float alpha = min( 1.0, light * vColor.a * cover );

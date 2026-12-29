@@ -25,6 +25,8 @@ export function checkEffects(
   };
   for (const [moment, look] of Object.entries(value.moments)) name(['moments', moment], look);
   for (const [part, look] of Object.entries(value.pebble ?? {})) name(['pebble', part], look);
+  for (const [kind, look] of Object.entries(value.food ?? {}))
+    for (const [part, id] of Object.entries(look)) name(['food', kind, part], id);
   for (const [family, skill] of Object.entries(value.families)) parts(['families', family], skill);
   for (const [id, skill] of Object.entries(value.skills)) {
     if (!skills.has(id)) issues.push(issueAt(source, ['skills', id], `unknown skill ${id}`));

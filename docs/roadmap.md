@@ -416,7 +416,7 @@ Pořadí po 25. 12. 2026, každý krok dostane vlastní specifikaci, než začne
 5. **Podvěží:** první oddělené místo (M10), po něm družina (M8) a další kraje (M11).
 6. Úrovně 31–40 až potom.
 
-Vizuální průchod (M6.2.1) a hostinec s úspěchy (M6.6) zatím v pořadí nejsou. Assety mají 41,6 MB ze 128 (limit zvedl vlastník 26. 12. 2026), hlasy 6,2 MB z 10.
+Vizuální průchod (M6.2.1) a hostinec s úspěchy (M6.6) zatím v pořadí nejsou. Assety mají 44,1 MB ze 128 (limit zvedl vlastník 26. 12. 2026), hlasy 8,35 MB z 10.
 
 ### M6.6 Hostinec a úspěchy (návrh)
 
@@ -609,6 +609,7 @@ nové se vloží v tomto pořadí.
 | D2 | Toník, společník pro toho, kdo hraje sám: nebije, mluví, varuje, hodí kamínek, přinese kořist | nejvýš + 15 % k hodině lovu (`companion-gate.test.ts`) | hotovo (E2E `companion`), vydáno ve verzi 20261228.1800, [spec](milestones/D2.md) |
 | H1 | hrad Strážov nad Pobořenou branou: celý se projde, nikdo v něm neútočí, čtyři úkoly | kamarád na úrovni 1 dojde pěšky na věž | hotovo, vydáno ve verzi 20261228.2100, [spec](milestones/H1.md) |
 | HN, PV1 | zkoušky „Nikdo“ (hrad Strážov) a „Naslouchač“ (Podvěží), jen pro správu | pět soubojů majitele s každým na iPadu | hotovo, vydáno ve verzi 20261228.2300, spí, čeká na hru majitele ([jak si to zkusí](milestones/HN-PV1.md#13-jak-si-to-majitel-zkusí)), [spec](milestones/HN-PV1.md) |
+| K1 | tři kulaté dovednosti pod palcem, popisky s výsledkem, Toník léčí | hodina lovu nejvýš o 15 % lepší | hotovo, vydáno ve verzi 20261229.1900. Dál podle domluvy s majitelem z 29. 12.: osm tlačítek místo jedenácti, pes, hvězdičky |
 | M8 | party, přátelé, enchant (F2) | testy šancí se seedem | plán |
 | M8.1 | světový boss, podíl na boji, sezónní akce | scénář `boss` v `sim:run`, kořist podle podílu | plán |
 | M9 | trade, craft, klany (F3), žebříčky, kosmetika | trade bez duplikace (test souběhu) | plán |

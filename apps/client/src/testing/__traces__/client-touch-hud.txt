@@ -54,7 +54,8 @@
 > server auto_attack {"target":22}
   audio.setAutoAttacking(true)
   hud attack and sit: attack
-  hud under the right thumb: ui.basics.attack (runs), ui.touch.next_target, ui.touch.stop
+  hud under the right thumb: ui.basics.attack (runs), ui.touch.next_target, skill.heavy_blow.name, skill.spark_rune.name, skill.iron_skin.name
+  hud under the left thumb: ui.basics.sit, ui.run.running, ui.touch.stop
   = windows: -; target: 22
 > press stop
   = windows: -; target: 22
@@ -66,7 +67,8 @@
 > server auto_attack {"target":null,"reason":"command"}
   audio.setAutoAttacking(false)
   hud attack and sit: -
-  hud under the right thumb: ui.basics.attack, ui.touch.next_target
+  hud under the right thumb: ui.basics.attack, ui.touch.next_target, skill.heavy_blow.name, skill.spark_rune.name, skill.iron_skin.name
+  hud under the left thumb: ui.basics.sit, ui.run.running
   = windows: -; target: 22
 > press ×
   = windows: -; target: 22
@@ -119,13 +121,13 @@
   world.followPath([30,40,80,58], 9, 1, false, null)
   = windows: -; target: -
 > 300 ms pass
-  hud under the right thumb: ui.basics.attack, ui.touch.next_target, ui.touch.stop
+  hud under the left thumb: ui.basics.sit, ui.run.running, ui.touch.stop
   = windows: -; target: -
 > the character is at the drops
   = windows: -; target: -
 > 300 ms pass
   hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(45) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
-  hud under the right thumb: ui.basics.attack, ui.touch.next_target, ui.touch.take, ui.touch.stop
+  hud under the right thumb: ui.basics.attack, ui.touch.next_target, ui.touch.take, skill.heavy_blow.name, skill.spark_rune.name, skill.iron_skin.name
   = windows: -; target: -
 > press take
   = windows: -; target: -
@@ -147,6 +149,61 @@
 > 3100 ms pass (they go again)
   world.setAllDropLabels(false)
   = windows: -; target: -
+
+=== three skills under the thumb
+> tap a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  send attack {"entityId":21,"seq":1}
+  world.expectPath(1)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> press the first skill
+  = windows: -; target: 21
+> let go
+  audio.ui("click")
+  send skill_use {"skillId":"skill.heavy_blow","targetId":21,"seq":2}
+  = windows: -; target: 21
+> server cooldowns {"gcdMs":0,"gcdTotalMs":0,"entries":[{"skillId":"skill.heavy_blow","remainingMs":5000,"totalMs":6000}]}
+  = windows: -; target: 21
+> press held: what it does, and what could lie there
+  = windows: -; target: 21
+> 500 ms pass (the finger rests)
+  hud under the right thumb: ui.basics.attack, ui.touch.next_target, 5 skill.heavy_blow.name, skill.spark_rune.name, skill.iron_skin.name
+  = windows: -; target: 21
+> let go
+  = windows: -; target: 21
+> look at the card
+  reads: skill.heavy_blow.name ui.skills.slot_cooldown(5) skill.heavy_blow.desc ui.skills.mp_cost(6) · ui.skills.cooldown(6) · ui.skills.instant · ui.skills.range(2.5) · ui.skills.target_enemy ui.touch.thumb_choose skill.spark_rune.name skill.iron_skin.name skill.ward_rune.name
+  = windows: -; target: 21
+> button .skill-card__chip
+  audio.ui("click")
+  hud under the right thumb: ui.basics.attack, ui.touch.next_target, skill.spark_rune.name, 5 skill.heavy_blow.name, skill.iron_skin.name
+  = windows: -; target: 21
+> press the other one
+  = windows: -; target: 21
+> let go
+  audio.ui("click")
+  send skill_use {"skillId":"skill.spark_rune","targetId":21,"seq":3}
+  = windows: -; target: 21
+> press held again
+  = windows: -; target: 21
+> 500 ms pass (the finger rests)
+  hud under the right thumb: ui.basics.attack, ui.touch.next_target, skill.spark_rune.name, 4 skill.heavy_blow.name, skill.iron_skin.name
+  = windows: -; target: 21
+> let go
+  = windows: -; target: 21
+> press next target, and the card is gone
+  = windows: -; target: 21
+> let go
+  audio.ui("click")
+  send target {"entityId":22}
+  world.setTarget(22)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target_self
+  = windows: -; target: 22
+> look at the card
+  reads: -
+  = windows: -; target: 22
 
 === the chat starts as its line
 > button .chat__fold

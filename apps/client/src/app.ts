@@ -58,6 +58,7 @@ import { resolveFeatures, TokenMap, type CollisionGrid } from '@ronnage/shared';
 import { ApiError, isApiError, type ApiClient } from './api';
 import { createNullGameAudio, type GameAudio } from './audio';
 import type { ErrorBuffer } from './diagnostics/error-buffer';
+import { reportContextOf } from './diagnostics/report-view';
 import { endsWalk, OwnIntents } from './host/intents'; // M4.20
 import { WorldClock } from './host/clock';
 import { startFeatures, type ClientFeature, type CoreContext } from './host/context';
@@ -855,22 +856,17 @@ export class App {
 
   /**
    * P1: „Zpětná vazba“ (game menu). The context is taken now: the character, the zone of the
-   * connection and the last own position (nulls when not known yet).
+   * connection, the last own position and what the player sees (nulls when not known yet).
    */
   private openBugReport(): void {
     const active = this.screen === 'world' ? this.active : null;
     if (!active) return;
-    const self = active.selfId === null ? undefined : active.players.get(active.selfId);
     const errors = this.deps.errors;
     openBugReportDialog({
       t: this.deps.t,
       overlays: this.deps.hud.overlays,
       clientVersion: __APP_VERSION__,
-      context: {
-        characterId: active.character.id,
-        zoneId: active.zoneId,
-        position: self ? { x: self.x, z: self.z } : null,
-      },
+      context: reportContextOf(active, this.deps.world, this.deps.settings?.get() ?? null),
       errors: () => errors?.entries() ?? [],
       performance: active.monitor.text(), // M4.16: the measurement of the moment it was opened
       submit: (body) =>

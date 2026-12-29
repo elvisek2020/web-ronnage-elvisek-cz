@@ -20,6 +20,18 @@ html.is-touch .screen--world {
     calc(152px - var(--safe-b, 0px) - 100000 * (1px - var(--grid-low))),
     calc(var(--cluster-top) + 3px - 100000 * var(--grid-low))
   );
+  /* 1px where the third skill fits under the minimap and leaves the tracked quests their header and the first of them. */
+  --grid-third: clamp(
+    0px,
+    calc(
+      (
+          var(--hud-height) - var(--topright-bottom) - var(--grid-bottom) - 281 * var(--thumb) -
+            8px - 120px
+        ) *
+        1000
+    ),
+    1px
+  );
   /* 1px where the group does not fit under the minimap (a small iPad with a big interface): it steps to its left. */
   --grid-beside: clamp(
     0px,
@@ -30,7 +42,18 @@ html.is-touch .screen--world {
     1px
   );
   --grid-right: calc(12px + 220 * var(--grid-beside));
-  /* The tracked quests end 8 px over the group (quests/quest-hud.css). */
+  /* The tracked quests end 8 px over the group (quests/quest-hud.css): over the second skill, or the third one. */
+  --topright-floor: max(
+    0px,
+    calc(
+      var(--grid-bottom) + 221 * var(--thumb) + min(60 * var(--thumb), 1000 * var(--grid-third)) +
+        8px - 10000 * var(--grid-beside)
+    )
+  );
+}
+
+/* Beside these windows only the four of before are there (skill-buttons.css). */
+html.is-touch .screen--world:has(.character-window:not([hidden]), .hud__skills:not([hidden])) {
   --topright-floor: max(
     0px,
     calc(var(--grid-bottom) + 195 * var(--thumb) + 8px - 10000 * var(--grid-beside))
@@ -46,7 +69,7 @@ html.is-touch
   --topright-floor: 0px;
   --grid-low: 0px;
   /* The bar of the journey ends before the group (travel/travel.css). */
-  --channel-air: calc(var(--grid-right) + 186 * var(--thumb) + 12px);
+  --channel-air: calc(var(--grid-right) + var(--p1-right) + 78 * var(--thumb) + 12px);
   --grid-right: calc(16px + clamp(184px, calc(var(--hud-width) * 0.235), 300px));
 }
 
@@ -108,11 +131,6 @@ html.is-touch
 .round--take {
   right: calc(109 * var(--thumb));
   bottom: calc(5 * var(--thumb));
-}
-
-.round--stop {
-  right: calc(100 * var(--thumb));
-  bottom: calc(107 * var(--thumb));
 }
 
 /* Gone for the eye at once, for the finger a moment later: a tap that comes just too late is no walk. */

@@ -1,9 +1,9 @@
 /**
- * The buttons under the right thumb: attack, next target, take or talk, stop (docs/modules/client-touch.md „Tlačítka pod
- * palci“). They order what the keys order (`PLAYER_ACTIONS`) and show the state of the bar (`CombatHud.addView`). „Vzít“
- * and „Stát“ come and go in their places, nothing else moves.
+ * The buttons under the right thumb: attack, next target, take or talk (docs/modules/client-touch.md „Tlačítka pod
+ * palci“); the skills around them are `skill-buttons.ts`. They order what the keys order (`PLAYER_ACTIONS`) and show the state of
+ * the bar (`CombatHud.addView`). „Vzít“ comes and goes in its place, nothing else moves.
  */
-import type { Ground, Keys } from '../../host/parts';
+import type { Keys } from '../../host/parts';
 import { KEY_ORDER } from '../../host/parts';
 import { DROPS, PLAYER_ACTIONS } from '../../host/tokens';
 import { timerFraction } from '../../skills/skill-state';
@@ -17,8 +17,6 @@ import type { TouchPart } from './part';
 import { pressable, setAttr } from './press';
 import './action-grid.css';
 
-/** A walk to a place farther than this (m) has a button that ends it. */
-export const LONG_WALK_M = 20;
 /** „Vzít“ held shows the names of all drops for this long (ms). */
 export const LABELS_SHOWN_MS = 3000;
 /** The click that comes after a hold is no order (ms after the finger is up). */
@@ -38,24 +36,7 @@ export function grabKind(keys: Pick<Keys, 'taken'>, dropNear: () => boolean): Gr
   return dropNear() ? 'take' : null;
 }
 
-/**
- * Is there a long walk to end? Once shown for a place it stays until the character is there: a button that goes away
- * under the thumb would let the tap through to the ground.
- */
-export class LongWalk {
-  private to: Ground | null = null;
-  private long = false;
-
-  at(from: Ground | null, to: Ground | null): boolean {
-    const same = to !== null && this.to !== null && to.x === this.to.x && to.z === this.to.z;
-    this.to = to && { x: to.x, z: to.z };
-    if (to === null || from === null) this.long = false;
-    else this.long = (same && this.long) || Math.hypot(to.x - from.x, to.z - from.z) > LONG_WALK_M;
-    return this.long;
-  }
-}
-
-type RoundId = 'attack' | 'next' | 'take' | 'stop';
+type RoundId = 'attack' | 'next' | 'take';
 interface Round {
   readonly button: HTMLButtonElement;
   readonly face: HTMLElement;
@@ -162,14 +143,6 @@ export const actionGrid: TouchPart = (ctx) => {
   };
   show(take, false);
 
-  // --- stop -------------------------------------------------------------------------------------------------
-  const stop = round('stop', t('ui.touch.stop'), () => actions.stop(), 'halt');
-  show(stop, false);
-  const walk = new LongWalk();
-  let fighting = false;
-  let far = false;
-  const showStop = () => show(stop, fighting || far);
-
   const element = el(
     'div',
     {
@@ -179,7 +152,6 @@ export const actionGrid: TouchPart = (ctx) => {
     attack.button,
     next.button,
     take.button,
-    stop.button,
   );
   ctx.hud.element.append(element);
 
@@ -201,8 +173,6 @@ export const actionGrid: TouchPart = (ctx) => {
       sweep.hidden = left === 0;
       if (left > 0) sweep.style.setProperty('--sweep', left.toFixed(3));
       element.classList.toggle('is-dead', state.dead);
-      fighting = model.active;
-      showStop();
     },
   });
 
@@ -214,8 +184,6 @@ export const actionGrid: TouchPart = (ctx) => {
       const from = me.dead ? null : me.pose();
       const radius = ctx.items?.loot.nearestRadiusM ?? 0;
       showGrab(from && grabKind(ctx.keys, () => drops.mine(from, radius)));
-      far = walk.at(from, actions.destination());
-      showStop();
     },
     dispose() {
       giveUp();

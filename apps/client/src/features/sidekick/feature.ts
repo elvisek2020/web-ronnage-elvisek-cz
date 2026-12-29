@@ -10,6 +10,7 @@ import { CompanionStore, isThere } from '../../companions/companion-store';
 import { areasAt, mobsNear } from '../../companions/surroundings';
 import {
   CompanionTalk,
+  WORK,
   type CompanionAnswer,
   type TalkAround,
   type TalkFriend,
@@ -22,6 +23,7 @@ import { DEVICE_STORAGE } from '../../host/tokens';
 import {
   toCompanionBody,
   toCompanionBrought,
+  toCompanionFood,
   toCompanionPebble,
   toCompanionRejected,
   toCompanionState,
@@ -58,6 +60,8 @@ const PACE_MS = 400;
 /** Out of breath he speaks this near (m), at the latest so long after he turned up (ms). */
 const HERE_M = 9;
 const HERE_MS = 8_000;
+/** A number whose bread landed so long ago belongs to nothing any more: the page was hidden (ms). */
+const LATE_MS = 1_000;
 /** The layout of the plates has found a place for his words by then, or none (ms). */
 const ROOM_MS = 300;
 /** Whoever gets up from his bench is drawn a moment later: so long his word waits for the place over his head (ms). */
@@ -68,7 +72,7 @@ export const sidekickFeature = defineClientFeature({
   id: 'sidekick',
   after: ['quests', 'people'],
   create(ctx) {
-    const { around, character, hud, me, nav, notice, send, settings, t, world } = ctx;
+    const { around, audio, character, hud, me, nav, notice, send, settings, t, world } = ctx;
     const refused = on(toCompanionRejected, ({ i18nKey }: { i18nKey: string }) => notice(i18nKey));
     const guide = bakedCompanionGuide();
     const him = guide?.companions[0];
@@ -81,6 +85,7 @@ export const sidekickFeature = defineClientFeature({
           companion_state: on(toCompanionState, () => undefined),
           companion_body: on(toCompanionBody, () => undefined),
           companion_pebble: on(toCompanionPebble, () => undefined),
+          companion_food: on(toCompanionFood, () => undefined),
           companion_brought: on(toCompanionBrought, () => undefined),
           companion_rejected: refused,
         },
@@ -92,6 +97,7 @@ export const sidekickFeature = defineClientFeature({
     const talk = new CompanionTalk(
       {
         ...{ lines: him.lines, rules, random: Math.random },
+        foodWordsEveryS: guide.foodWordsEveryS,
         ...{ store: ctx.use(DEVICE_STORAGE), key: `ronnage.companion.v1.${character.id}` },
       },
       Date.now(),
@@ -110,6 +116,8 @@ export const sidekickFeature = defineClientFeature({
     };
     /** Until when it stands anywhere. */
     let wordsMs = 0;
+    /** Until when words to a loaf stand: a pebble right behind it does not take them away. */
+    let loafMs = 0;
     const mutedVoices = () => {
       const { muted, volume } = settings.get().audio.voice;
       return muted || volume === 0;
@@ -144,7 +152,10 @@ export const sidekickFeature = defineClientFeature({
       isDone: (questId) => quests()?.isDone(questId) === true,
       isOpen: (questId) => quests()?.who()?.active.has(questId) === true,
     };
+    /** „Uhni!“ still stands: it protects his friend, so no word to what he does with his hands takes it away. It is not said then, and may come another time. */
+    const isWarning = (nowMs: number) => words.loud && nowMs < wordsMs;
     const reply = (kind: CompanionAnswer, refusal?: string) => {
+      if (WORK.has(kind) && isWarning(performance.now())) return;
       if (!isSilent()) say(talk.answer(kind, friend, Date.now(), refusal));
     };
     /** A word he keeps until he can be seen: on his last metres after a way on foot, or getting up from his bench. */
@@ -164,6 +175,20 @@ export const sidekickFeature = defineClientFeature({
         weather: sky?.weather ?? null,
         hour: sky ? sky.timeOfDay * 24 : null,
       };
+    };
+
+    // --- something to eat ---------------------------------------------------------------------------------
+    /** Bread on its way: the green number comes when it is caught. */
+    let flying: { readonly amount: number; readonly atMs: number }[] = [];
+    const caught = (amount: number) => {
+      if (me.id !== null)
+        world?.showFloatingText(me.id, t('ui.skills.float_heal', { amount }), 'heal');
+    };
+    const land = (nowMs: number) => {
+      if (!flying.some(({ atMs }) => nowMs >= atMs)) return;
+      for (const { amount, atMs } of flying)
+        if (nowMs >= atMs && nowMs - atMs < LATE_MS) caught(amount);
+      flying = flying.filter(({ atMs }) => nowMs < atMs);
     };
 
     // --- what happened to his friend ----------------------------------------------------------------------
@@ -243,13 +268,15 @@ export const sidekickFeature = defineClientFeature({
         under = placeCompanion(hud.element, frame.element);
       }
       if (him.keepsake !== undefined) layer?.setKeepsake(friend.isDone(him.keepsake));
-      const { mood, refusal } = own;
+      const { mood, refusal, watches } = own;
       frame.render({
         mood,
         wordsKey:
           mood === 'stays_out' && refusal !== undefined
             ? `ui.companion.stays.${refusal}`
-            : `ui.companion.mood.${mood}`,
+            : watches
+              ? 'ui.companion.watches'
+              : `ui.companion.mood.${mood}`,
         pebble: store.hasPebble(nowMs),
       });
       const covered = under.look();
@@ -342,7 +369,17 @@ export const sidekickFeature = defineClientFeature({
           store.threw(guide.pebbleEveryS * 1000, nowMs);
           refresh(nowMs);
           layer?.throwAt(target, around.mob(target));
-          reply('pebble');
+          if (nowMs >= loafMs) reply('pebble');
+        }),
+        // K1: nobody else hears of it, so the number and the sound are here and not among the blows.
+        companion_food: on(toCompanionFood, ({ amount, kind }) => {
+          if (me.id === null) return;
+          const flightS = layer?.throwAt(me.id, me.pose(), kind) ?? 0;
+          audio.soundAt('food_throw', layer?.position() ?? null);
+          if (flightS > 0) flying.push({ amount, atMs: performance.now() + flightS * 1000 });
+          else caught(amount);
+          reply(kind);
+          if (kind === 'loaf') loafMs = wordsMs;
         }),
         companion_brought: on(toCompanionBrought, () => talk.happened('brings', Date.now())),
         companion_rejected: refused,
@@ -360,6 +397,7 @@ export const sidekickFeature = defineClientFeature({
       },
       roomChanged() {
         creatures.clear();
+        flying = [];
         menu.close();
         waiting = null;
       },
@@ -378,6 +416,7 @@ export const sidekickFeature = defineClientFeature({
         level = now;
       },
       frame(nowMs) {
+        land(nowMs);
         if (!store.own) return;
         warn(nowMs);
         // At once, or both would stand there for a moment and push the card and the chat down.

@@ -61,6 +61,7 @@ const door = await import(`${src}/guests/door.ts`).then(
   () => undefined,
 );
 const moderation = store.createMemoryModerationRepository(door);
+const bugReports = store.createMemoryBugReportRepository();
 
 /** Character id -> account id. */
 const owners = new Map();
@@ -166,6 +167,7 @@ const server = createGameServer({
   bots,
   moderation,
   moderationPollIntervalS: 0,
+  bugReports,
   inventory,
   hotbars: store.createMemoryHotbarRepository(),
   stores: new tokensOf.TokenMap()
@@ -194,7 +196,7 @@ const server = createGameServer({
       emailVerifications,
     }),
     composePasswordResetEmail: () => ({}),
-    bugReports: store.createMemoryBugReportRepository(),
+    bugReports,
     moderation,
     accountSettings: store.createMemoryAccountSettingsRepository(characters, accountSettings),
     ...(guests ? { guests: { repository: guests, door, perDay: GUESTS_PER_DAY } } : {}),
@@ -236,6 +238,8 @@ const lab = {
   characters,
   inventory,
   quests,
+  /** What players wrote through „Zpětná vazba“ (`all()`). */
+  bugReports,
   /** The room of the zone, once somebody is in it. */
   async room() {
     const [found] = await matchMaker.query({ name: 'zone' });
@@ -264,6 +268,17 @@ const lab = {
     const questId = companion.quest.id;
     const row = { questId, period: '', xpApplied: true, xp: 0, sp: 0 };
     quests.done.set(id, new Map([[`${questId}|`, row]]));
+  },
+  /** The character has accepted the first `count` side quests of the content (before it comes into the game): a full list of tracked ones. */
+  tracked(id, count) {
+    const rows = Object.values(content.quests.quests)
+      .filter(({ category }) => category === 'side')
+      .slice(0, count)
+      .map(({ id: questId }) => [
+        questId,
+        { questId, period: '', stage: 0, counts: {}, points: {} },
+      ]);
+    quests.active.set(id, new Map(rows));
   },
   /** The plan of the bots of the server (`BotsDirector`). */
   bots,

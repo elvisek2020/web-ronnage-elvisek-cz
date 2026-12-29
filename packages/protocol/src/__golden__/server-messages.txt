@@ -17,6 +17,7 @@ combat_events
 combat_rejected
 companion_body
 companion_brought
+companion_food
 companion_pebble
 companion_rejected
 companion_state

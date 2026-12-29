@@ -18,7 +18,7 @@ import {
 } from '@ronnage/content-schema';
 import type { ContentIssue } from './issues';
 import { issueAt, type Loaded } from './loaded';
-import { mobCallKeys } from './mob-people';
+import { mobCallKeys, tenantCallKeys } from './mob-people';
 import { icuArgumentNames } from './tutorial';
 
 const VOICE_ASSET = /^asset\.voice_/;
@@ -54,7 +54,10 @@ export function checkVoices({
     }
   }
   const shouts = new Set(
-    [...mobs.values()].flatMap(({ value }) => mobCallKeys(value.appearance.person)),
+    [...mobs.values()].flatMap(({ value: { appearance } }) => [
+      ...mobCallKeys(appearance.person),
+      ...tenantCallKeys(appearance.calls),
+    ]),
   );
   const clips = new Set<string>();
   for (const [key, words] of Object.entries(voices.value.lines)) {
@@ -71,7 +74,7 @@ export function checkVoices({
     } else if (voiceCallOf(key) ? !shouts.has(key) : !voiceLineOf(key) || !greetings.has(key)) {
       at(
         voiceCallOf(key)
-          ? 'no creature shouts it (appearance.person.calls)'
+          ? 'no creature shouts it (appearance.person.calls, appearance.calls)'
           : `only the greeting of a dialogue is spoken (npc_text.<name>.${VOICE_GREETINGS.join('|')})`,
       );
       continue;

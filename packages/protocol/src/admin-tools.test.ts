@@ -11,6 +11,7 @@ import {
   GM_BUG_REPORT_STATUSES,
   type GmBugReportCategory,
   type GmBugReportMessage,
+  type GmBugReportView,
   type GmBugReportsMessage,
   type GmClientErrorEntry,
   type GmMaintenanceReason,
@@ -21,6 +22,7 @@ import {
   BUG_REPORT_CATEGORIES,
   BUG_REPORT_LIMITS,
   type BugReportCategory,
+  type BugReportView,
   type ClientErrorEntry,
 } from './bug-report';
 import {
@@ -59,6 +61,7 @@ describe('admin tools (M4.12)', () => {
   it('keeps the spelled-out types equal to their originals', () => {
     expectTypeOf<GmBugReportCategory>().toEqualTypeOf<BugReportCategory>();
     expectTypeOf<GmClientErrorEntry>().toEqualTypeOf<ClientErrorEntry>();
+    expectTypeOf<GmBugReportView>().toEqualTypeOf<BugReportView>();
     expectTypeOf<GmToolsRole>().toEqualTypeOf<AccountRole>();
     expectTypeOf<GmMaintenanceReason>().toEqualTypeOf<MaintenanceReason>();
     expect(BUG_REPORT_CATEGORIES.length).toBe(7);

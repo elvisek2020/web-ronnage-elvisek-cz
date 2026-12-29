@@ -1222,17 +1222,18 @@ areas:
     name_key: area.greenhollow.broken_gate
     kind: landmark
     rect: { x: 840, z: 590, width: 20, depth: 20 }
-  # H1: the castle over Pobořená brána; its north-eastern bastion looks at Bílá stužka. Open from level 1, hence the XP of Kamenný stůl.
-  - id: strazov_bastion
-    name_key: area.greenhollow.strazov_bastion
+  # H1: the castle over Pobořená brána; the terrace on its northern wall looks at Bílá stužka. Open from level 1, hence the XP of Kamenný stůl.
+  - id: strazov_lookout
+    name_key: area.greenhollow.strazov_lookout
     kind: landmark
-    rect: { x: 983, z: 496, width: 10, depth: 10 }
-    vista: { yaw_deg: 222, tilt_deg: 20, distance_m: 70 }
+    rect: { x: 961, z: 493, width: 10, depth: 6.5 }
+    # Along the wall: over the palace one would look into its rooms.
+    vista: { yaw_deg: 104, tilt_deg: 20, distance_m: 48 }
   - id: strazov
     name_key: area.greenhollow.strazov
     kind: landmark
     # From behind the outer gate on: the meadow under the north-western cliff is not the castle (castle.test.ts of tools/map-gen).
-    rect: { x: 909, z: 496, width: 82.5, depth: 108 }
+    rect: { x: 909, z: 493, width: 82.5, depth: 111 }
     discover: { xp: 600 }
     # Everybody north of the way up would be sent into the rock.
     way_in: { x: 850, z: 591, from: { x: 0, z: 0, width: 996, depth: 583 } }

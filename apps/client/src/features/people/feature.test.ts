@@ -7,6 +7,7 @@ import type { WorldContext } from '../../host/context';
 import type { ClientFeaturePart } from '../../host/parts';
 import type { MobSnapshot } from '../../net';
 import { beatenBy, freeGround } from '../../render/figures/free-ground';
+import { hasContent, shippedMobPeople } from '../../render/figures/wardrobe/shipped-fixture';
 import { ENCOUNTERS } from '../encounters/public';
 import { peopleFeature } from './feature';
 
@@ -130,6 +131,21 @@ it('after a hidden page the smoke is old news', () => {
   told.length = 0;
   part.frame!((now = 60_000));
   expect(told).toEqual([]);
+});
+
+it.skipIf(!hasContent)('P2: the Bdělí of the content go into the fog, nothing hisses', () => {
+  const runners = shippedMobPeople().filter(({ person }) => person.defeat === 'flee');
+  people.value = Object.fromEntries(runners.map(({ id, person }) => [id, person]));
+  part = create();
+  const hissing = runners.filter(({ id }, i) => {
+    seen({ id: 100 + i, templateId: id });
+    seen({ id: 100 + i, templateId: id, dead: true });
+    part.frame!((now += 1450));
+    return told.splice(0).includes('smoke 6 8');
+  });
+  const isBdeli = ({ band }: { band?: string }) => band === 'vigil' || band === 'vigil_raiders';
+  expect(runners.filter(isBdeli).map(({ id }) => id)).toContain('mob.vigil_singer');
+  expect(hissing).toEqual(runners.filter((one) => !isBdeli(one)));
 });
 
 it('tells whoever draws a flight where the last blow came from', () => {

@@ -44,6 +44,8 @@ describe('windows of the world HUD (M4.20)', () => {
     expect(windows.largeOpen).toBe(false);
     show('a');
     expect(windows.largeOpen).toBe(true);
+    // Only a report of the player asks which.
+    expect(windows.openIds()).toEqual(['a', 'small']);
     open.delete('a');
     expect(windows.largeOpen).toBe(false);
   });

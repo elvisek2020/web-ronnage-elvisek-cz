@@ -17,6 +17,7 @@ export const TONIK_I18N_KEYS = [
   'ui.companion.mood.with',
   'ui.companion.mood.waits',
   'ui.companion.mood.stays_out',
+  'ui.companion.watches',
   'ui.companion.stays.camp',
   'ui.companion.stays.top',
   'ui.companion.stays.crater',

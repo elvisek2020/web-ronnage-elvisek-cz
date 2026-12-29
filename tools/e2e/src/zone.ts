@@ -115,6 +115,7 @@ import {
   // D2 (companions.ts).
   type CompanionBodyMessage,
   type CompanionOrder,
+  type CompanionFoodMessage,
   type CompanionPebbleMessage,
   type CompanionRejectedMessage,
   type CompanionStateMessage,
@@ -676,6 +677,10 @@ export class ZoneClient {
     room.onMessage(
       'companion_pebble',
       (message: CompanionPebbleMessage) => void companion.pebbles.push(message),
+    );
+    room.onMessage(
+      'companion_food',
+      (message: CompanionFoodMessage) => void companion.foods.push(message),
     );
     room.onMessage('companion_brought', () => void (companion.brought += 1));
     room.onMessage(

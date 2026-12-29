@@ -42,6 +42,8 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
+import { fitBody, fitClothes, type BodyFit } from '../figures/build/body-fit';
+import { bodyParts } from '../figures/build/body-parts';
 import type { RenderCatalog } from './catalog';
 import { assetIdsOfGroup, assetUrl, renderCatalog } from './catalog';
 import { classifyFailure, loadWithRetry, waitForRetry, type LoadFailure } from './load-retry';
@@ -68,6 +70,8 @@ export interface AssetRegistry {
   peekModel(assetId: string): LoadedModel | null;
   /** M6.5: the atlas if it is already loaded, else null. */
   peekAtlas(assetId: string): Texture | null;
+  /** The build of a body (option id of the slot `body`, docs/modules/client-figure.md), null = as its files are. */
+  fit?(body: string): Promise<BodyFit | null>;
   /** Starts loading every asset of a group in the background (errors are swallowed and cached). */
   prefetch(group: AssetLoadGroup): void;
   /** Frees every cached geometry, material and texture (page teardown, tests). */
@@ -350,6 +354,9 @@ export function createAssetRegistry(options: AssetRegistryOptions = {}): AssetRe
   const loadedTextures = new Map<string, Texture>();
   const atlases = new Map<string, Promise<Texture>>();
   const loadedAtlases = new Map<string, Texture>();
+  /** Bodies with a build and the clothes made for them get it as they come in. */
+  const parts = bodyParts(catalog);
+  const fits = new Map<string, BodyFit>();
   let generation = 0;
 
   const injected = internals.loadModel !== undefined || internals.loadTexture !== undefined;
@@ -392,6 +399,12 @@ export function createAssetRegistry(options: AssetRegistryOptions = {}): AssetRe
           // Without its pictures hair still has a colour.
           const lent = await model(paint).catch(() => null);
           if (lent) borrowPictures(materials, lent.scene);
+        }
+        const part = parts.of(assetId);
+        if (part?.kind === 'body') fits.set(part.body, fitBody(parsed.scene, part.figure));
+        else if (part) {
+          const worn = await fit(part.body);
+          if (worn) fitClothes(parsed.scene, worn);
         }
         parsed.scene.updateMatrixWorld(true);
         const loaded: LoadedModel = {
@@ -448,8 +461,18 @@ export function createAssetRegistry(options: AssetRegistryOptions = {}): AssetRe
     return promise;
   };
 
+  /** Any file of the body will do: they share one rest pose. */
+  const fit = async (body: string): Promise<BodyFit | null> => {
+    const files = parts.filesOf(body);
+    const file = files.find((id) => models.has(id)) ?? files[0];
+    if (file === undefined) return null;
+    await model(file);
+    return fits.get(body) ?? null;
+  };
+
   return {
     model,
+    fit,
     texture(assetId) {
       let promise = textures.get(assetId);
       if (!promise) {
@@ -495,6 +518,7 @@ export function createAssetRegistry(options: AssetRegistryOptions = {}): AssetRe
       loadedTextures.clear();
       atlases.clear();
       loadedAtlases.clear();
+      fits.clear();
     },
   };
 }
