@@ -94,8 +94,8 @@ Aplikace je napojí přímo na `WorldView.playWaystoneAwakening` a `CameraRig.pl
   rozhovoru nebo obchodu (`.rl-frame`), a po zavření se vrátí.
 - **Jeden odpočet (M6.3):** `TravelModel.rest(now)` (`{seconds, share}` nebo null) čte panel, atlas (`nav.setTravelRest`) i kontrola
   před odesláním. Nové místo, které cestu nabízí, čte totéž, nikdy si čas nepočítá samo.
-- **Deset kamenů (M6.3):** seznam nemá kámen, u kterého postava stojí (je v nadpisu), a začíná těmi, kam se dá cestovat
-  (`TravelModel.destinations`); kámen na nenalezeném hradě v něm ani v počtu není (`shownWaystones`). Panel leží v obalu `.travel-slot`, který má výšku
+- **Deset kamenů (M6.3):** seznam nemá kámen, u kterého postava stojí (je v nadpisu), a jmenuje jen ty, kam se dá cestovat
+  (`TravelModel.destinations`); poslední tichý řádek řekne, kolik kamenů zbývá objevit (`undiscoveredCount`), bez jmen. Panel leží v obalu `.travel-slot`, který má výšku
   volného místa a je kontejner (`container: travel / size`): pod 220 px (1280 × 720 při měřítku 1,4) zmizí tlačítko „Mapa světa“, protože
   klávesa i tlačítko oken jsou hned pod panelem, a zbylé místo dostanou kameny. Obal nebere myš.
 - **Umístění panelu:** 8 px od pravého okraje, začíná pod podstavcem minimapy (`--topright-bottom`

@@ -8,6 +8,7 @@
 export const WORLD_I18N_KEYS = [
   'ui.travel.panel_title',
   'ui.travel.panel_hint',
+  'ui.travel.find_first',
   'ui.travel.travel_to',
   'ui.travel.channel',
   'ui.travel.channel_hint',

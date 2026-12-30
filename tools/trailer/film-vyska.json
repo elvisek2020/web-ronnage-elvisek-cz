@@ -1,0 +1,251 @@
+{
+  "width": 1080,
+  "height": 1920,
+  "clips": [
+    {
+      "shot": "2",
+      "from": 1.2,
+      "to": 3.4
+    },
+    {
+      "shot": "3",
+      "from": 1.0,
+      "to": 7.3,
+      "fade": 0.5
+    },
+    {
+      "shot": "8",
+      "from": 2.0,
+      "to": 8.442
+    },
+    {
+      "shot": "11",
+      "from": 1.0,
+      "to": 9.584
+    },
+    {
+      "shot": "13a",
+      "from": 1.05,
+      "to": 11.868
+    },
+    {
+      "shot": "16a",
+      "from": 3.6,
+      "to": 13.01
+    },
+    {
+      "shot": "17a",
+      "from": 3.9,
+      "to": 15.294
+    },
+    {
+      "shot": "18a",
+      "from": 7.9,
+      "to": 16.436
+    },
+    {
+      "shot": "20a",
+      "from": 0.75,
+      "to": 17.578
+    },
+    {
+      "shot": "22",
+      "from": 0.55,
+      "to": 21.5
+    },
+    {
+      "shot": "23a",
+      "from": 0.35,
+      "to": 29.0,
+      "fade": 0.5
+    }
+  ],
+  "words": [
+    {
+      "kind": "title",
+      "text": "SLYŠ.",
+      "from": 0.6,
+      "to": 3.0,
+      "fadeIn": 0.25,
+      "fadeOut": 0.6
+    },
+    {
+      "kind": "words",
+      "text": "Po třiceti letech ticha se ozvaly kameny.",
+      "from": 3.55,
+      "to": 7.17
+    },
+    {
+      "kind": "words",
+      "text": "A pak přišel někdo, kdo ty kameny uslyšel.",
+      "from": 10.3,
+      "to": 13.92
+    },
+    {
+      "kind": "words",
+      "text": "A v kronice jedna prázdná stránka.",
+      "from": 17.75,
+      "to": 21.33
+    },
+    {
+      "kind": "words",
+      "text": "Ta je tvoje.",
+      "from": 21.75,
+      "to": 22.95
+    },
+    {
+      "kind": "friend",
+      "text": "„Já bych šel taky. Jen ne hned.“",
+      "from": 23.0,
+      "to": 25.9
+    },
+    {
+      "kind": "end",
+      "lines": ["Hraj hned. Bez registrace.", "ronnage.elvisek.cz"],
+      "from": 25.95,
+      "to": 29.01,
+      "fadeIn": 0.45,
+      "fadeOut": 0
+    }
+  ],
+  "voices": [
+    {
+      "file": "voice:RonnAge_trailer_Zdislav_osa_70s.wav",
+      "at": 0.5,
+      "from": 0.9,
+      "to": 3.0,
+      "room": -9
+    },
+    {
+      "file": "voice:RonnAge_trailer_Zdislav_osa_70s.wav",
+      "at": 3.45,
+      "from": 5.4,
+      "to": 9.37
+    },
+    {
+      "file": "voice:RonnAge_trailer_Zdislav_osa_70s.wav",
+      "at": 10.2,
+      "from": 41.3,
+      "to": 45.27
+    },
+    {
+      "file": "voice:RonnAge_trailer_Zdislav_osa_70s.wav",
+      "at": 17.65,
+      "from": 59.2,
+      "to": 62.6
+    },
+    {
+      "file": "voice:RonnAge_trailer_Zdislav_osa_70s.wav",
+      "at": 21.65,
+      "from": 62.9,
+      "to": 64.67
+    },
+    {
+      "file": "friend",
+      "at": 22.85,
+      "gain": 6
+    }
+  ],
+  "music": [
+    {
+      "file": "music/exploration.m4a",
+      "at": 2.4,
+      "gain": -7,
+      "fadeIn": 1.2,
+      "fadeOut": 0.8,
+      "to": 5.3
+    },
+    {
+      "file": "music/battle.m4a",
+      "at": 7.3,
+      "gain": -6,
+      "fadeIn": 0.05,
+      "fadeOut": 1.4,
+      "from": 6.904,
+      "to": 17.682
+    },
+    {
+      "file": "music/exploration.m4a",
+      "at": 17.9,
+      "gain": -7,
+      "fadeIn": 1.6,
+      "fadeOut": 2.4,
+      "from": 33.0,
+      "to": 44.1
+    }
+  ],
+  "sounds": [
+    {
+      "file": "sfx/bell.m4a",
+      "at": 0.05,
+      "gain": -15,
+      "rate": 0.5,
+      "fadeOut": 1.5,
+      "room": -6
+    },
+    {
+      "file": "ambient/river.m4a",
+      "at": 0,
+      "gain": -25,
+      "rate": 0.7,
+      "to": 4,
+      "fadeIn": 0.3,
+      "fadeOut": 1
+    },
+    {
+      "file": "sfx/gate_wake.m4a",
+      "at": 2.0,
+      "gain": -19,
+      "rate": 0.6,
+      "fadeOut": 0.8,
+      "room": -8
+    },
+    {
+      "file": "ambient/birds.m4a",
+      "at": 3.3,
+      "gain": -22,
+      "to": 4.4,
+      "fadeIn": 0.5,
+      "fadeOut": 0.6
+    },
+    {
+      "file": "sfx/choir.m4a",
+      "at": 16.436,
+      "gain": -9,
+      "rate": 0.6,
+      "room": -6
+    },
+    {
+      "file": "sfx/gate_wake.m4a",
+      "at": 18.4,
+      "gain": -13,
+      "room": -6
+    },
+    {
+      "file": "sfx/rune_shield.m4a",
+      "at": 18.45,
+      "gain": -16,
+      "rate": 0.7,
+      "room": -6
+    },
+    {
+      "file": "ambient/birds.m4a",
+      "at": 21.3,
+      "gain": -20,
+      "from": 10,
+      "to": 17,
+      "fadeIn": 0.6,
+      "fadeOut": 2
+    },
+    {
+      "file": "sfx/bell.m4a",
+      "at": 25.95,
+      "gain": -13,
+      "rate": 0.75,
+      "fadeOut": 0.8,
+      "room": -7
+    }
+  ],
+  "foley": -9,
+  "fadeOut": 1.0
+}

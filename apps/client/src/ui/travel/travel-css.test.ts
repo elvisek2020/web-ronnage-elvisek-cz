@@ -29,7 +29,7 @@ describe('travel.css (M4.13)', () => {
       /\.travel-panel__go \{[^}]*padding: var\(--travel-row-y\) var\(--travel-row-x\); border: 1px solid/u,
     );
     expect(css).toMatch(
-      /\.travel-panel__more \{[^}]*padding: var\(--travel-row-y\) var\(--travel-row-x\); border: 1px solid/u,
+      /\.travel-panel__stone--unknown \{[^}]*padding: var\(--travel-row-y\) var\(--travel-row-x\);/u,
     );
   });
 

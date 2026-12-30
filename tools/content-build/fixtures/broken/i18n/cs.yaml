@@ -977,6 +977,7 @@ error.hotbar_not_usable: x
 # M6.2 (docs/milestones/M6.2.md §14): required world keys.
 ui.travel.panel_title: x
 ui.travel.panel_hint: x
+ui.travel.find_first: x
 ui.travel.travel_to: x
 ui.travel.channel: x
 ui.travel.channel_hint: x

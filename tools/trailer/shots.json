@@ -1,0 +1,345 @@
+[
+  {
+    "id": "2",
+    "name": "Rozpadlá věž v noci",
+    "view": "vista_valley",
+    "seconds": 5,
+    "handle": 1,
+    "time": [0.95, 0.955],
+    "params": {
+      "weather": "clear",
+      "quest": "tower_rune"
+    },
+    "keys": [
+      {
+        "x": 157,
+        "z": 207,
+        "h": 4.6,
+        "look": 214,
+        "tilt": 2,
+        "dist": 14,
+        "fov": 40
+      },
+      {
+        "h": 3.7,
+        "look": 207,
+        "dist": 9
+      }
+    ]
+  },
+  {
+    "id": "3",
+    "name": "Nad údolím",
+    "view": "vista_valley",
+    "seconds": 3.5,
+    "handle": 1,
+    "params": {
+      "weather": "clear",
+      "time": "0.62"
+    },
+    "keys": [
+      {
+        "x": 126,
+        "z": 160,
+        "h": 8,
+        "look": 204,
+        "tilt": 12,
+        "dist": 205,
+        "fov": 45
+      },
+      {
+        "x": 116,
+        "z": 142,
+        "h": 8,
+        "look": 198,
+        "tilt": 11,
+        "dist": 165
+      }
+    ]
+  },
+  {
+    "id": "4",
+    "name": "Náves v Lipovci",
+    "view": "lipovec_noon",
+    "seconds": 3,
+    "handle": 1,
+    "params": {
+      "weather": "clear",
+      "people": "1",
+      "time": "0.45"
+    },
+    "keys": [
+      {
+        "x": 66,
+        "z": 131,
+        "h": 2,
+        "look": 168,
+        "tilt": 27,
+        "dist": 60,
+        "fov": 45
+      },
+      {
+        "x": 66,
+        "z": 127,
+        "h": 2,
+        "look": 158,
+        "tilt": 14,
+        "dist": 28
+      }
+    ]
+  },
+  {
+    "id": "5",
+    "name": "Šerý hvozd za rána",
+    "view": "dusk_forest_morning",
+    "seconds": 2.5,
+    "handle": 1,
+    "keys": [
+      {
+        "x": 757,
+        "z": 120.5,
+        "h": 2.2,
+        "look": 92,
+        "tilt": 2,
+        "dist": 14,
+        "fov": 50
+      },
+      {
+        "x": 772,
+        "z": 119.5,
+        "look": 87
+      }
+    ],
+    "time": [0.285, 0.29]
+  },
+  {
+    "id": "6",
+    "name": "Bílá stužka",
+    "view": "white_ribbon",
+    "seconds": 3,
+    "handle": 1,
+    "params": {
+      "weather": "clear"
+    },
+    "keys": [
+      {
+        "x": 912,
+        "z": 466,
+        "h": 4,
+        "look": 90,
+        "tilt": 2,
+        "dist": 45,
+        "fov": 45
+      },
+      {
+        "x": 936,
+        "z": 466,
+        "h": 24,
+        "look": 90,
+        "tilt": 6
+      }
+    ]
+  },
+  {
+    "id": "7",
+    "name": "Jezero při západu slunce",
+    "view": "lake_sunset",
+    "seconds": 3,
+    "handle": 1,
+    "time": [0.722, 0.728],
+    "params": {
+      "weather": "clear"
+    },
+    "keys": [
+      {
+        "x": 505,
+        "z": 468,
+        "h": 3.4,
+        "look": 272,
+        "tilt": 2.7,
+        "dist": 118,
+        "fov": 37
+      },
+      {
+        "z": 455,
+        "look": 269.5
+      },
+      {
+        "z": 442,
+        "look": 267
+      }
+    ]
+  },
+  {
+    "id": "8",
+    "name": "Hrad Strážov",
+    "view": "white_ribbon",
+    "seconds": 5,
+    "handle": 1,
+    "time": [0.68, 0.69],
+    "params": {
+      "weather": "clear",
+      "people": "1"
+    },
+    "keys": [
+      {
+        "x": 954,
+        "z": 529,
+        "h": 6,
+        "look": 160,
+        "tilt": 15,
+        "dist": 112,
+        "fov": 45
+      },
+      {
+        "look": 98,
+        "tilt": 11,
+        "dist": 100
+      }
+    ]
+  },
+  {
+    "id": "9",
+    "name": "Moře odchází",
+    "view": "tide_brodec",
+    "seconds": 5,
+    "handle": 1,
+    "tide": [1, 0],
+    "params": {
+      "weather": "clear"
+    },
+    "keys": [
+      {
+        "x": 420,
+        "z": 1700,
+        "h": 1.5,
+        "look": 150,
+        "tilt": 14,
+        "dist": 48,
+        "fov": 45
+      }
+    ]
+  },
+  {
+    "id": "10",
+    "name": "Nad střechami Kotvína",
+    "view": "kotvin_aerial",
+    "seconds": 2.5,
+    "handle": 1,
+    "params": {
+      "weather": "clear",
+      "people": "1",
+      "time": "0.42"
+    },
+    "keys": [
+      {
+        "x": 522,
+        "z": 1326,
+        "h": 4,
+        "look": 16,
+        "tilt": 22,
+        "dist": 150,
+        "fov": 45
+      },
+      {
+        "x": 520,
+        "z": 1342,
+        "h": 8,
+        "look": 21,
+        "tilt": 16,
+        "dist": 104
+      }
+    ]
+  },
+  {
+    "id": "11",
+    "name": "Přístav v noci",
+    "view": "kotvin_harbor_night",
+    "seconds": 2.5,
+    "handle": 1,
+    "params": {
+      "weather": "clear",
+      "people": "1",
+      "time": "0.9"
+    },
+    "keys": [
+      {
+        "x": 544,
+        "z": 1408,
+        "h": 2.8,
+        "look": 203,
+        "tilt": 6,
+        "dist": 52,
+        "fov": 45
+      },
+      {
+        "look": 198,
+        "tilt": 5,
+        "dist": 44
+      }
+    ]
+  },
+  {
+    "id": "21",
+    "name": "Černá Hláska",
+    "view": "ash_waste_camp",
+    "seconds": 4,
+    "handle": 1,
+    "lit": true,
+    "params": {
+      "weather": "clear",
+      "time": "0.93"
+    },
+    "keys": [
+      {
+        "x": 744,
+        "z": 598,
+        "h": 13,
+        "look": 34,
+        "tilt": 3,
+        "dist": 44,
+        "fov": 45
+      },
+      {
+        "x": 746,
+        "z": 600,
+        "h": 9,
+        "look": 28,
+        "tilt": 6,
+        "dist": 92
+      }
+    ]
+  },
+  {
+    "id": "22",
+    "name": "Kámen se probouzí",
+    "view": "lipovec_noon",
+    "seconds": 3,
+    "handle": 1,
+    "awake": [],
+    "awaken": {
+      "id": "navrsi",
+      "after": 0.4
+    },
+    "params": {
+      "weather": "clear",
+      "time": "0.92"
+    },
+    "keys": [
+      {
+        "x": 200,
+        "z": 312,
+        "h": 2.6,
+        "look": 334,
+        "tilt": 2,
+        "dist": 12,
+        "fov": 50
+      },
+      {
+        "h": 5.8,
+        "look": 326,
+        "dist": 13.5
+      }
+    ]
+  }
+]

@@ -22,7 +22,6 @@ import {
   RARE_COLOR,
   TOWN_COLOR,
   WAYSTONE_KNOWN_COLOR,
-  WAYSTONE_UNKNOWN_COLOR,
 } from './palette';
 
 /**
@@ -42,7 +41,7 @@ export interface MarkEntity {
 }
 
 /**
- * M6.2 adds `waystone` (a standing stone: known ones turquoise, unknown grey), M4.15 `flag` (where
+ * M6.2 adds `waystone` (a standing stone the character knows), M4.15 `flag` (where
  * the character is walking to), M6 `person` (somebody to talk to: the drawing of the role in a disc),
  * M6.1 `quest` (a quest mark: on a person instead of the role, or the goal of the tracked quest), M4.18
  * `rare` (the rare creature of an own hunt), ADR 0065 `totem` (a totem of the hall of fame), R2.3 `event` (the step of an
@@ -126,8 +125,8 @@ export interface CircleMarkOptions {
   town: { x: number; z: number } | null;
   /** Rim inset in pixels for clamped marks (so the icon stays fully inside). */
   rimInsetPx?: number;
-  /** M6.2: waystones of the zone (`known` = discovered or known by default); inside only. */
-  waystones?: ReadonlyArray<{ id: string; x: number; z: number; known: boolean }>;
+  /** M6.2: the waystones the character knows (`shownWaystones`); inside only. */
+  waystones?: ReadonlyArray<{ id: string; x: number; z: number }>;
   /** M6: the people of the zone (npc guide); inside the circle only, never on the rim. */
   people?: ReadonlyArray<{ id: string; x: number; z: number; role: NpcRole }>;
   /** ADR 0065: the totems of the hall of fame; inside the circle only, spread with the people. */
@@ -259,7 +258,7 @@ export function circleMarks(
     marks.push({
       key: `waystone:${stone.id}`,
       shape: 'waystone',
-      color: stone.known ? WAYSTONE_KNOWN_COLOR : WAYSTONE_UNKNOWN_COLOR,
+      color: WAYSTONE_KNOWN_COLOR,
       faded: false,
       ring: false,
       sx,

@@ -735,7 +735,7 @@
   font-size: 0.9em;
 }
 
-/* Two in a row and short: the grey stone of the legend says „undiscovered“, screen readers get the word. */
+/* Only staff see these: the grey stone of the legend says „undiscovered“, screen readers get the word. */
 .world-atlas__stone--unknown {
   position: relative;
   gap: 0.45em;
@@ -853,6 +853,7 @@
   font-size: 0.85em;
 }
 
+.world-atlas__stones-left,
 .world-atlas__stone-hint,
 .world-atlas__hint {
   margin: 0;

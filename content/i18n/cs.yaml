@@ -1338,6 +1338,7 @@ skill.shell_harden:
 ui.travel:
   panel_title: Cestovní kámen
   panel_hint: Vyber objevený kámen, ke kterému chceš cestovat.
+  find_first: K dalšímu kameni dojdi nejdřív po svých. Pak se tam odsud přeneseš.
   travel_to: 'Cestovat: {name}'
   channel: 'Cesta: {name}'
   channel_hint: Pohyb, útok nebo zásah cestu přeruší.

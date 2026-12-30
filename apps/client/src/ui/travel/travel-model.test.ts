@@ -91,36 +91,19 @@ describe('TravelModel discoveries', () => {
 });
 
 describe('TravelModel destinations (M6.3)', () => {
-  it('lists every other stone, those to travel to first', () => {
+  it('lists the other known stones, of the rest it says only how many there are', () => {
     const m = model();
-    const ids = (here: string) => m.destinations(here).map(({ stone }) => stone.id);
+    const ids = (here: string) => m.destinations(here).map(({ id }) => id);
     const all = ZONE.waystones?.map((stone) => stone.id) ?? [];
-    expect(ids('lipovec')).toEqual(all.filter((id) => id !== 'lipovec'));
+    expect(ids('lipovec')).toEqual([]);
+    expect(m.undiscoveredCount).toBe(all.length - 1);
     const last = all.at(-1) as string;
     m.applyDiscoveries({ waystones: [last], landmarks: [] });
-    expect(ids('lipovec')[0]).toBe(last);
-    expect(m.destinations(last).map(({ known }) => known)).toEqual(
-      all.slice(1).map((_, index) => index === 0),
-    );
-  });
-
-  it('neither names nor counts the stone of a hidden castle before the castle is found (H1)', () => {
-    const stone = { id: 'court', nameKey: 'n', x: 450, z: 450, knownByDefault: false };
-    const castle = {
-      ...{ id: 'castle', nameKey: 'a', kind: 'landmark' as const, levelRange: null, vista: null },
-      ...{ rect: { x: 440, z: 440, width: 20, depth: 20 }, discover: { xp: 600 } },
-      wayIn: { x: 400, z: 400, from: { x: 0, z: 0, width: 512, depth: 512 } },
-    };
-    const zone = {
-      ...ZONE,
-      areas: [castle, ...ZONE.areas],
-      waystones: [...(ZONE.waystones ?? []), stone],
-    };
-    const m = new TravelModel(zone, (key) => key, 5);
-    const lists = () => m.destinations('lipovec').some(({ stone: { id } }) => id === 'court');
-    expect(lists()).toBe(false);
-    m.found({ kind: 'landmark', id: 'castle', xp: 600 });
-    expect(lists()).toBe(true);
+    expect(ids('lipovec')).toEqual([last]);
+    expect(ids(last)).toEqual(['lipovec']);
+    expect(m.undiscoveredCount).toBe(all.length - 2);
+    m.applyDiscoveries({ waystones: all, landmarks: [] });
+    expect(m.undiscoveredCount).toBe(0);
   });
 });
 

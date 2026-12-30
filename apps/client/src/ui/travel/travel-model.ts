@@ -155,16 +155,14 @@ export class TravelModel {
     return stone ? isWaystoneKnown(stone, this.waystoneIds) : false;
   }
 
-  /**
-   * M6.3: the other stones for the panel of the stone `hereId`: where one can travel first, then the
-   * undiscovered ones, each group in content order. With ten stones a small window shows only a few.
-   * A stone in a hidden place nobody found yet is not among them (`shownWaystones`).
-   */
-  destinations(hereId: string): { stone: WorldGuideWaystone; known: boolean }[] {
-    const others = shownWaystones(this.zone, this.waystoneIds, this.landmarkIds)
-      .filter((stone) => stone.id !== hereId)
-      .map((stone) => ({ stone, known: isWaystoneKnown(stone, this.waystoneIds) }));
-    return [...others.filter(({ known }) => known), ...others.filter(({ known }) => !known)];
+  /** M6.3: the stones one can travel to from the stone `hereId`, in content order. */
+  destinations(hereId: string): WorldGuideWaystone[] {
+    return this.knownStones().filter((stone) => stone.id !== hereId);
+  }
+
+  /** How many stones are still to be found; where they stand and what they are called nobody says. */
+  get undiscoveredCount(): number {
+    return this.stones.length - this.knownStones().length;
   }
 
   /** M6.1: the known stone from which a goal is nearest. */
@@ -173,8 +171,8 @@ export class TravelModel {
   }
 
   /** Known stones in content order. */
-  knownStones(): WorldGuideWaystone[] {
-    return this.stones.filter((stone) => isWaystoneKnown(stone, this.waystoneIds));
+  knownStones(): readonly WorldGuideWaystone[] {
+    return shownWaystones(this.zone, this.waystoneIds);
   }
 
   stoneName(id: string | null): string | null {

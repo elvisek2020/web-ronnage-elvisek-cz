@@ -26,8 +26,8 @@ export interface TravelPanelView {
   /** The stone the character stands at: the title says it, the list has the others. */
   hereName: string;
   stones: TravelPanelStone[];
-  /** M6.3: names of the stones still to be found: one row that opens on a click. */
-  undiscovered: string[];
+  /** How many stones are still to be found: one quiet row, without their names. */
+  undiscovered: number;
   /** The stones recharge: seconds left and how far they are (0–1), null when ready. */
   cooldown: TravelRest | null;
   mapKey: string;
@@ -133,7 +133,7 @@ export function createTravelUi(options: TravelUiOptions): TravelUi {
     el('span', { className: 'travel-panel__kind', text: `${t('ui.travel.panel_title')} · ` }),
     panelStone,
   );
-  const panelHint = el('p', { className: 'travel-panel__hint', text: t('ui.travel.panel_hint') });
+  const panelHint = el('p', { className: 'travel-panel__hint' });
   const list = el('ul', { className: 'travel-panel__list' });
   const cooldownText = el('p', { className: 'travel-panel__cooldown-text' });
   const cooldownFill = el('span', { className: 'travel-panel__charge-fill' });
@@ -149,7 +149,6 @@ export function createTravelUi(options: TravelUiOptions): TravelUi {
   );
   /** Buttons of the reachable stones: the countdown runs on them, the rows stay the same nodes. */
   const goButtons: { button: HTMLButtonElement; rest: HTMLElement; levels: string }[] = [];
-  let showUndiscovered = false;
   const mapButton = button('', () => options.openMap(), 'button button--small travel-panel__map');
   // A pointer click must not keep the focus (like the window buttons, hud-menu.ts): Space and the
   // world keys keep working after the map closes. Keyboard activation (`detail` 0) keeps it.
@@ -208,29 +207,12 @@ export function createTravelUi(options: TravelUiOptions): TravelUi {
       if (words) row.title = words;
       return row;
     });
-    if (undiscovered.length > 0) {
-      const names = el(
-        'ul',
-        { className: 'travel-panel__names', attrs: { id: 'travel-undiscovered' } },
-        ...undiscovered.map((name) => el('li', { text: name })),
-      );
-      const more = el('button', {
-        className: 'travel-panel__more',
-        text: t('ui.travel.undiscovered_count', { count: undiscovered.length }),
-        attrs: { type: 'button', 'aria-controls': 'travel-undiscovered' },
-      });
-      const sync = () => {
-        names.hidden = !showUndiscovered;
-        more.setAttribute('aria-expanded', String(showUndiscovered));
-      };
-      more.addEventListener('mousedown', (event) => event.preventDefault());
-      more.addEventListener('click', () => {
-        showUndiscovered = !showUndiscovered;
-        sync();
-      });
-      sync();
+    if (undiscovered > 0) {
       rows.push(
-        el('li', { className: 'travel-panel__stone travel-panel__stone--unknown' }, more, names),
+        el('li', {
+          className: 'travel-panel__stone travel-panel__stone--unknown',
+          text: t('ui.travel.undiscovered_count', { count: undiscovered }),
+        }),
       );
     }
     list.replaceChildren(...rows);
@@ -296,7 +278,6 @@ export function createTravelUi(options: TravelUiOptions): TravelUi {
     showPanel(view) {
       if (!view) {
         panel.hidden = true;
-        showUndiscovered = false;
         listKey = '';
         return;
       }
@@ -311,6 +292,10 @@ export function createTravelUi(options: TravelUiOptions): TravelUi {
       cooldown.hidden = wait === null;
       // One line: how to travel, or how long until then.
       panelHint.hidden = wait !== null;
+      setText(
+        panelHint,
+        t(view.stones.length > 0 ? 'ui.travel.panel_hint' : 'ui.travel.find_first'),
+      );
       if (wait) {
         setText(cooldownText, t('ui.travel.cooldown', { seconds: wait.seconds }));
         cooldownFill.style.transform = `scaleX(${wait.share.toFixed(3)})`;

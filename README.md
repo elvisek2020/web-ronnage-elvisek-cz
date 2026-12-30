@@ -8,7 +8,10 @@ Server je autoritativní (Colyseus 0.18, Node 26). Herní logika žije v čisté
 `packages/sim` a obsah (moby, předměty, skilly, dropy) v YAML souborech validovaných schématem.
 Klient je Vite + three s HTML overlay UI.
 
-**Stav:** aktuální vydání je **20261230.0130** (30. 12. 2026, protokol v11, obsah formátu 13, nastavení klienta 8, bez migrace): osmnáctý cestovní kámen na nádvoří hradu
+**Stav:** aktuální vydání je **20261230.0730** (30. 12. 2026, protokol v11, obsah formátu 13, nastavení klienta 8, bez migrace): mapa neukazuje neobjevené cestovní kameny
+([client-world-map.md](docs/modules/client-world-map.md)).
+
+Vydání **20261230.0130** (30. 12. 2026, bez migrace) přineslo osmnáctý cestovní kámen na nádvoří hradu
 ([H1](docs/milestones/H1.md) §13) a vodopády z hor, které tečou po skále ([client-render-world.md](docs/modules/client-render-world.md)).
 
 Vydání **20261229.2300** (29. 12. 2026, bez migrace) přineslo **nové první oblečení** obou povolání
@@ -1234,6 +1237,7 @@ použije vestavěný vývojový klíč. Produkční compose bez `JWT_SECRET` v `
 | `pnpm --filter @ronnage/server telemetry`   | teplotní mapa pozic hráčů (P1.2): `heat [--since 7d] [--bbox x0,z0,x1,z1] [--format grid\|csv\|json]`, `stats`, `purge` (viz [Telemetrie](#telemetrie-p12))                                                                                                                                                                                                                          |
 | `pnpm loadtest`                             | boti v zóně (`-- --bots 50 --assert-aoi [--attack] [--run 0.5] [--steer 1] [--chat 4] [--loot] [--auto-loot 0.5] [--skills 0.5] [--shop 0.2] [--quests 0.5] [--spread \| --gather kotvin]`, `tools/loadtest/README.md`)                                                                                                                                                              |
 | `node tools/touch-check/check.mjs`          | jen lokálně: hra pod prsty v Chromu, rozměry a obrázky; `node tools/ipad-sim/check.mjs` totéž ve skutečném Safari v simulátoru iPadu ([docs/touch-tools.md](docs/touch-tools.md))                                                                                                                                                                                                    |
+| `node tools/trailer/cut.mjs`                | jen lokálně: natáčení a střih traileru, obrázek pro sdílený odkaz ([docs/trailer-tools.md](docs/trailer-tools.md))                                                                                                                                                                                                                                                                   |
 
 ## Struktura
 
@@ -1568,6 +1572,12 @@ nic navíc.
 - Při výpadku databáze smí údržba i vypnutí čekat na poslední uložení celých `MAINTENANCE_DRAIN_TIMEOUT_S` (20 s).
 - Zkouška po vydání: sledovaný úkol „Kdo nespí“ vede ke Kašparovi, obrazovka smrti neslibuje náměstí, `ronnage_tick_duration_ms` v Grafaně klesne.
 - **Návrat na 20261228.0800** nic nepotřebuje.
+
+**Před nasazením 20261230.0730** (neobjevené cestovní kameny nejsou na mapách; protokol v11, obsah formátu 13, nastavení klienta 8, bez migrace, žádná nová proměnná):
+
+- Změnily se texty a klient: server, klient i boti jen z jednoho commitu (`RONNAGE_TAG`, `check-images.sh`). Soubory `docker-compose*.yml`, `.env` ani skripty v `ops/` se nemění.
+- Zkouška po vydání: nová postava má na mapě jen kámen v Lipovci a řádek „17 kamenů zbývá objevit“, správce vidí v atlasu všechny.
+- **Návrat na 20261230.0130** nic nepotřebuje.
 
 **Před nasazením 20261230.0130** (cestovní kámen na hradě, vodopády; protokol v11, obsah formátu 13, nastavení klienta 8, bez migrace, žádná nová proměnná):
 

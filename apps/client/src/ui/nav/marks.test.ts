@@ -126,7 +126,7 @@ describe('minimap zoom', () => {
 });
 
 describe('waystone marks (M6.2)', () => {
-  it('adds stones inside the circle only, coloured by known state, under the entities', () => {
+  it('adds stones inside the circle only, under the entities', () => {
     const view = { centerX: 100, centerZ: 100, bearing: 0, radiusM: 40, radiusPx: 80 };
     const marks = circleMarks(view, [], {
       selfLevel: 1,
@@ -134,14 +134,12 @@ describe('waystone marks (M6.2)', () => {
       targetId: null,
       town: null,
       waystones: [
-        { id: 'near', x: 110, z: 100, known: true },
-        { id: 'far', x: 300, z: 100, known: true },
-        { id: 'grey', x: 100, z: 120, known: false },
+        { id: 'near', x: 110, z: 100 },
+        { id: 'far', x: 300, z: 100 },
       ],
     });
-    expect(marks.map((mark) => mark.key)).toEqual(['waystone:near', 'waystone:grey']);
+    expect(marks.map((mark) => mark.key)).toEqual(['waystone:near']);
     expect(marks[0]?.shape).toBe('waystone');
-    expect(marks[0]?.color).not.toBe(marks[1]?.color);
   });
 });
 

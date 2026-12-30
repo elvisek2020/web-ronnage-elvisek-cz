@@ -102,6 +102,7 @@ Základ:
   Červený záznam je změněné chování, ne starý soubor: nejdřív důvod pro **každý** řádek, teprve pak `-u`, nikdy naslepo.
 - `node tools/touch-check/check.mjs` a `node tools/ipad-sim/check.mjs` – hra pod prsty v Chromu a ve skutečném Safari v simulátoru iPadu, jen lokálně
   (`docs/touch-tools.md`); s `--mouse --still` a `compare.mjs` důkaz, že se počítač nezměnil ani o bod.
+- `tools/trailer` – natáčení a střih traileru a obrázek sdíleného odkazu `share.jpg`, jen lokálně (`docs/trailer-tools.md`).
 - `node tools/coupling/count.mjs <základ> [vlastní globy…]` – kolik míst v cizích souborech funkce otevřela (při každém sloučení, cíl v `app.ts`
   a `ZoneRoom.ts` je 0).
 - `pnpm build` – content bundle + build serveru (tsup) a klienta (Vite).
@@ -745,7 +746,7 @@ Před změnou čti: ADR 0038–0041, 0052, 0060–0063, `docs/modules/discovery.
 - Známý cestovní kámen odkryje na atlasu celý kraj, ve kterém stojí (`ui/nav/known-regions.ts`), Kotvín až po první návštěvě: jeho kámen postava najde, nebo ji ho naučí dopis rychtáře (`quest.teaches`, bez zkušeností). Je to jen obraz:
   do uložené mlhy se **nikdy** nezapisuje (`NavModel.fog` se ukládá, `shownFog` se kreslí). Skrytá místa zůstávají skrytá.
   Každý kraj má svůj kámen (v Olšinách `olsiny`), v zóně je jich 18 i s nádvořím hradu (`strazov`, `CASTLE_WAYSTONE`, bez bodu oživení). Který je k místu nejblíž, říká `metresFromStone`
-  (i s cestou dolů ze skály), ne vzdušná čára. Co z kamenů smí mapa a seznamy ukázat, říká jen `shownWaystones`: o kameni na nenalezeném hradě mlčí, správci ho na mapách vidí.
+  (i s cestou dolů ze skály), ne vzdušná čára. **Neobjevený kámen mapa, minimapa ani seznam neukáže**, jen počet zbývajících (rozhodnutí uživatele; `shownWaystones`): vede k němu značka úkolu, správci vidí v atlasu všechny.
 - **Co svítí, to pálí, a co pálí, to svítí:** žár prasklin se kreslí jen z buněk `ember` (`render/world/crack-field.ts`, test nad skutečnou
   mapou), v kotli navíc jen tam, kde je maluje mapa (`craterCrack`, bez puklin do 3 m od srdcí kotlů `CRATER_CLEAR`); žíly a srdce sopky (`volcanoLook`) jen v zavřené skále.
 - **Sopka kolem Popelného kotle** (`volcano.ts` v map-gen, `docs/maps.md`) je předposlední krok výšek (po ní už jen hrad): co je otevřené, rozhoduje země před ní (`HeightResult.walked`), proto nic nezavřela. Dřímá, nikdy nevybuchuje.

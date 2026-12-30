@@ -17,9 +17,9 @@ const letters = (count) =>
 
 /**
  * Starts the game of `tree` on three ports from `port` on (client, control, server). `script` = address of a script
- * the page loads first.
+ * the page loads first, `before` = files the server loads first.
  */
-export async function startLab({ tree = TREE, port = 5870, script = '' } = {}) {
+export async function startLab({ tree = TREE, port = 5870, script = '', before = [] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'ronnage-lab-'));
   const env = {
     ...process.env,
@@ -43,7 +43,11 @@ export async function startLab({ tree = TREE, port = 5870, script = '' } = {}) {
   const here = (name) => fileURLToPath(new URL(name, import.meta.url));
   const tsx = `${tree}/apps/server/node_modules/tsx/dist/loader.mjs`;
   const children = [
-    run('server', ['--import', tsx, here('server.mjs')], { LAB_TOKEN: token }),
+    run(
+      'server',
+      [...before.flatMap((file) => ['--import', file]), '--import', tsx, here('server.mjs')],
+      { LAB_TOKEN: token },
+    ),
     run('vite', [here('vite.mjs')]),
   ];
   const end = () => {
@@ -88,7 +92,11 @@ export async function startLab({ tree = TREE, port = 5870, script = '' } = {}) {
  * and the password are made here and only this server in memory ever knows them.
  */
 export function newPlayer({ name = `Dotek${letters(6)}`, classId = 'class.warden' } = {}) {
-  const email = `${name.toLowerCase()}@ronnage.test`;
+  const plain = name
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[^a-z]/gu, '');
+  const email = `${plain}@ronnage.test`;
   const password = randomBytes(12).toString('hex');
   const post = `(path, body, token) => fetch(path, { method: 'POST', credentials: 'include',
     headers: { 'content-type': 'application/json', 'x-ronnage-csrf': '1', ...(token && { authorization: 'Bearer ' + token }) },

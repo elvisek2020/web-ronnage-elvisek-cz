@@ -123,6 +123,12 @@ v domě (stavebnice domy mezi kamerou a cílem zprůhlední) a druhé kolo výtv
 
 Bod pohledu obou záběrů z mola je na x 478 místo 471 ze zadání: tam výhled zakrývala plachetnice a sloupy lamp. Tvorové z `foes` stojí po pěti v řadě, větší má víc místa. `load=1` naloží člun, `far=1` ukáže jen vzdálenou lampu.
 
+## Kamera v ruce nástroje
+
+`globalThis.__ronnagePhotoDrive` (`render/photo/photo-drive.ts`, jen v režimu fotografie) dovolí nástroji `tools/trailer` vést kameru snímek po snímku:
+`pose({x, y, z, look, tilt, dist, fov, time, tide, focus})` ji postaví přesně a hned (`y` je výška nad mořem, `focus` = kolem čeho se kreslí jemně),
+`beacon(lit)` obarví maják na Hlásce, `awake(ids)` řekne, které kameny už jsou vzhůru, `awaken(id)` jeden probudí, `landAt(x, z)` řekne výšku země a `pending()`, kolik práce svět ještě má. Dokud ho nikdo nezavolá, nic se nemění. Viz [trailer-tools.md](../trailer-tools.md).
+
 ## Připravenost
 
 `globalThis.__ronnagePhoto = { ready, view, frame, calls, triangles, fps, resolutionScale }` se

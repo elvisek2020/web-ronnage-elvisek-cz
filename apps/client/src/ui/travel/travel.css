@@ -242,58 +242,10 @@
   background: rgb(255 255 255 / 3%);
 }
 
-/* M6.3: the stones still to be found are one quiet row; a click lists their names. */
+/* How many stones are still to be found: one quiet row, nothing to click. */
 .travel-panel__stone--unknown {
-  flex-direction: column;
-  align-items: stretch;
-  padding: 0;
-}
-
-.travel-panel__more {
-  display: flex;
-  gap: 0.5em;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
   padding: var(--travel-row-y) var(--travel-row-x);
-  border: 1px solid transparent;
-  border-radius: 3px;
-  background: none;
   color: #c4bdae;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.travel-panel__more::after {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  margin-right: 3px;
-  border-right: 1.5px solid currentcolor;
-  border-bottom: 1.5px solid currentcolor;
-  content: '';
-  transform: translateY(-2px) rotate(45deg);
-}
-
-.travel-panel__more[aria-expanded='true']::after {
-  transform: translateY(1px) rotate(225deg);
-}
-
-.travel-panel__more:hover,
-.travel-panel__more:focus-visible {
-  outline: none;
-  color: #e9fbf8;
-  background: rgb(79 227 210 / 10%);
-}
-
-.travel-panel__names {
-  margin: 0;
-  padding: 0 var(--travel-row-x) var(--travel-row-y) calc(var(--travel-row-x) + 8px);
-  color: var(--hud-muted, #a9a294);
-  font-size: 0.92em;
-  line-height: 1.45;
-  list-style: none;
 }
 
 .travel-panel__stone--travel {
@@ -785,11 +737,11 @@ html.is-touch .travel-channel {
 /* --- fingers (M6.7) ---------------------------------------------------------------------------------------- */
 
 /* Every stone is 44 px high, the list scrolls under the finger. */
-html.is-touch :is(.travel-panel__go, .travel-panel__more, .travel-panel__map) {
+html.is-touch :is(.travel-panel__go, .travel-panel__map) {
   min-height: var(--tap);
 }
 
-html.is-touch :is(.travel-panel__go, .travel-panel__more) {
+html.is-touch .travel-panel__go {
   align-items: center;
 }
 

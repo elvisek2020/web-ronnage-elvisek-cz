@@ -223,26 +223,16 @@ export function isWaystoneKnown(
 }
 
 /**
- * The stones a map, a list or a count may show. One that stands in a hidden place high on its rock (`discover` with a `way_in`: the court of
- * the castle Strážov) keeps quiet with it, its name would give the place away; it shows once the place or the stone itself is found.
- * Staff see every stone, they jump there. „Konec světa“ lies open on the flats and was always shown. Pure.
+ * The stones a map or a list may show: those the character knows. Where the others stand is for the one who walks the world
+ * (the owner, 30 December 2026); quests lead to theirs with their own mark. Staff see every stone on the atlas, they jump there. Pure.
  */
 export function shownWaystones(
-  zone: Pick<WorldGuideZone, 'areas' | 'waystones'>,
+  zone: Pick<WorldGuideZone, 'waystones'>,
   waystones: ReadonlySet<string>,
-  landmarks: ReadonlySet<string>,
   isStaff = false,
 ): readonly WorldGuideWaystone[] {
   const stones = zone.waystones ?? [];
-  if (isStaff) return stones;
-  const secret = zone.areas.filter(
-    ({ id, discover, wayIn }) => discover && wayIn && !landmarks.has(id),
-  );
-  return stones.filter(
-    (stone) =>
-      isWaystoneKnown(stone, waystones) ||
-      !secret.some(({ rect }) => inRect(rect, stone.x, stone.z)),
-  );
+  return isStaff ? stones : stones.filter((stone) => isWaystoneKnown(stone, waystones));
 }
 
 /**

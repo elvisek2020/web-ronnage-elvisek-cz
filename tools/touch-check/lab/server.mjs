@@ -27,6 +27,11 @@ const { createBotsApiServer, createBotsDirector } = await import(`${src}/bots/in
 const { buildVerificationEmail, createMailer, createMailTranslator, SERVER_I18N_KEYS } =
   await import(`${src}/mail/index.ts`);
 const { GAME_MODULES } = await import(`${tree}/packages/sim/src/index.ts`);
+const { Mob } = await import(`${tree}/packages/sim/src/modules/spawn/index.ts`);
+const { Brain } = await import(`${tree}/packages/sim/src/modules/ai/index.ts`);
+const { Position } = await import(`${tree}/packages/sim/src/modules/spatial/index.ts`);
+const { Health } = await import(`${tree}/packages/sim/src/modules/vitals/index.ts`);
+const { castingOf } = await import(`${tree}/packages/sim/src/modules/skills/index.ts`);
 const { grantXp } = await import(`${tree}/packages/sim/src/modules/progression/index.ts`);
 const { matchMaker } = await import(
   `${tree}/apps/server/node_modules/@colyseus/core/build/index.mjs`
@@ -251,6 +256,85 @@ const lab = {
     const entity = [...room.byEntity.keys()].at(-1);
     room.sim.enqueue({ type: 'gm.teleport', actor: null, payload: { entity, x, z } });
   },
+  /** The nearest living creature of a kind: `{entity, x, z, hp, casting}`, `casting` = the skill it is about to do. */
+  async creature(templateId, at) {
+    const { world } = (await lab.room()).sim;
+    const all = await lab.creatures(templateId, at);
+    const one = all.find(({ entity }) => (world.get(entity, Health)?.hp ?? 0) > 0);
+    if (!one) return null;
+    const { hp } = world.get(one.entity, Health);
+    return { ...one, hp, casting: castingOf(world, one.entity)?.skillId ?? null };
+  },
+  /**
+   * From now on writes down what happens: `[Date.now(), type, event]` of these types. A second call answers with it and stops.
+   */
+  async listen(types) {
+    if (lab.heard) {
+      const { list, stops } = lab.heard;
+      for (const stop of stops) stop();
+      lab.heard = undefined;
+      return list;
+    }
+    const { bus } = (await lab.room()).sim;
+    const list = [];
+    const hear = (type) => bus.on(type, (event) => list.push([Date.now(), type, { ...event }]));
+    lab.heard = { list, stops: types.map(hear) };
+    return null;
+  },
+  /** Leaves somebody only this share of the health. */
+  async weaken(entity, share) {
+    const { world } = (await lab.room()).sim;
+    const health = world.get(entity, Health);
+    world.add(entity, Health, { ...health, hp: Math.max(1, Math.round(health.maxHp * share)) });
+  },
+  /** The character has come this far in a quest (before it comes into the game). */
+  busy(id, questId, stage = 0) {
+    const row = { questId, period: '', stage, counts: {}, points: {} };
+    quests.active.set(id, new Map([...(quests.active.get(id) ?? []), [questId, row]]));
+  },
+  /** Everybody given is in one party (they are in the game). */
+  async together(entities) {
+    const { sim, byEntity } = await lab.room();
+    const [host, ...others] = entities;
+    for (const guest of others) {
+      const characterId = byEntity.get(guest).record.id;
+      sim.enqueue({ type: 'party.invite', actor: host, payload: { characterId } });
+    }
+  },
+  /** The creatures of one kind, nearest to a place first: `{entity, x, z}`. */
+  async creatures(templateId, { x, z }) {
+    const { world } = (await lab.room()).sim;
+    return world
+      .query(Mob, Position)
+      .filter((entity) => world.get(entity, Mob).templateId === templateId)
+      .map((entity) => ({ entity, ...world.get(entity, Position) }))
+      .sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
+  },
+  /** Gives the nearest creatures of one kind a home at these places, `[x, z, heading]` each, and puts them there. */
+  async settle(templateId, places) {
+    const { world } = (await lab.room()).sim;
+    const [[x, z]] = places;
+    const found = await lab.creatures(templateId, { x, z });
+    return places.map(([homeX, homeZ, heading = 0], n) => {
+      const { entity } = found[n];
+      world.add(entity, Mob, { ...world.get(entity, Mob), homeX, homeZ });
+      world.add(entity, Brain, { ...world.get(entity, Brain), homeX, homeZ });
+      world.add(entity, Position, { x: homeX, z: homeZ, heading });
+      return entity;
+    });
+  },
+  /** Sends every creature within `radius` of a place to live at `[x, z]`, but the kinds in `stay`. */
+  async clear({ x, z, radius, to: [homeX, homeZ], stay = [] }) {
+    const { world } = (await lab.room()).sim;
+    for (const entity of [...world.query(Mob, Position)]) {
+      const at = world.get(entity, Position);
+      const mob = world.get(entity, Mob);
+      if (stay.includes(mob.templateId) || Math.hypot(at.x - x, at.z - z) > radius) continue;
+      world.add(entity, Mob, { ...mob, homeX, homeZ });
+      world.add(entity, Brain, { ...world.get(entity, Brain), homeX, homeZ });
+      world.add(entity, Position, { ...at, x: homeX, z: homeZ });
+    }
+  },
   /** D1: says something to the character that came last, as if the room did (for pictures of what needs more people). */
   async tell(type, payload) {
     const room = await lab.room();
@@ -295,8 +379,8 @@ const lab = {
     grantXp(room.sim, entity, 10_000_000, points, null);
     room.sim.enqueue({ type: 'branches.restore', actor: null, payload: { entity, answer, rank } });
   },
-  /** Puts a character that is not in the game to a place, with a level, things in the bag and gold. */
-  async prepare(id, { x, z, level = 1, gold = 0, things = [] }) {
+  /** Puts a character that is not in the game to a place, with a level, things in the bag, things it wears and gold. */
+  async prepare(id, { x, z, level = 1, gold = 0, things = [], wears = [] }) {
     const accountId = owners.get(id);
     const all = await characters.listByAccount(accountId);
     const one = all.find((character) => character.id === id);
@@ -321,6 +405,10 @@ const lab = {
       qty,
       slot: `bag:${n}`,
     }));
+    for (const itemId of wears) {
+      const slot = `equip:${content.items[itemId].slot}`;
+      ops.push({ op: 'create', itemId, qty: 1, slot });
+    }
     if (gold > 0) ops.push({ op: 'currency', delta: gold });
     if (ops.length === 0) return;
     const given = await inventory.apply({

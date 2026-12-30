@@ -41,6 +41,7 @@ import { photoDream } from './photo-dream';
 import { photoSummit } from './photo-summit';
 import { photoTrial } from './photo-trial';
 import { photoTide } from './photo-tide';
+import { applyPose, checkedPose, type PhotoPose } from './photo-drive';
 import { FpsWindow, PhotoReadinessTracker } from './photo-readiness';
 
 /** The zone photo mode shows (the only zone of M6.2). */
@@ -214,7 +215,13 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
   // M4.14: as in the game, but only around a figure (the landscape presets keep their framing).
   if (params.figure !== 'none') rig.setWalls(world.wallsOnRay);
   const lookAt = new Vector3(params.x, 0, params.z);
+  /** Set by a tool that moves the camera itself (`photo-drive.ts`). */
+  let driven: PhotoPose | null = null;
   const placeTarget = () => {
+    if (driven) {
+      applyPose(rig, driven);
+      return;
+    }
     lookAt.y = world.heightAt(lookAt.x, lookAt.z) + params.h;
     rig.target.copy(lookAt);
   };
@@ -317,7 +324,8 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
   for (const foe of held) foes?.upsert(foe, performance.now());
 
   // P1: the sea over the shoals belongs to the land, so it is on every picture.
-  const tide = photoTide(params.tide, PHOTO_ZONE_ID, {
+  const sea = { ...params.tide };
+  const tide = photoTide(sea, PHOTO_ZONE_ID, {
     ...{ scene: world.scene, t, container },
     quality: () => quality,
   });
@@ -473,7 +481,8 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
         rig.position(cameraPosition),
       );
       folk?.assignLod(lookAt, () => true, quality.shadows);
-      world.focus(rig.target.x, rig.target.z);
+      const focus = driven?.focus ?? rig.target;
+      world.focus(focus.x, focus.z);
       world.updateView(rig.position(cameraPosition), rig.target);
     },
     quality,
@@ -494,6 +503,21 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
     };
   }
   globalThis.__ronnagePhotoFullRes = () => view.setDynamicResolution(false);
+  globalThis.__ronnagePhotoDrive = {
+    pose(pose) {
+      driven = checkedPose(pose);
+      if (pose.time !== null) atmosphere.setTimeOverride(pose.time);
+      if (pose.tide !== null) sea.share = pose.tide;
+      if (view.camera.fov === pose.fov) return;
+      view.camera.fov = pose.fov;
+      view.camera.updateProjectionMatrix();
+    },
+    landAt: (x, z) => world.landAt(x, z),
+    beacon: (lit) => world.setBeacon(lit),
+    awake: (ids) => world.setDiscoveredWaystoneIds(new Set(ids)),
+    awaken: (id) => world.playWaystoneAwakening(id),
+    pending: () => loads.pending() + world.pendingWork(),
+  };
   if (params.fixedRes) view.setDynamicResolution(false);
   view.camera.fov = params.fov;
   view.camera.updateProjectionMatrix();

@@ -145,6 +145,13 @@ a znovu po opravě. Na počítači bez dotykové obrazovky se nic z toho nezapne
 
 Dotykový režim, rozměry a texty pro prsty jsou v [client-touch.md](client-touch.md). Tažení věcí prstem popisuje [client-hud.md](client-hud.md) „Přetahování“, ťuknutí do světa [client-mouse.md](client-mouse.md).
 
+### Sdílený odkaz
+
+Co ukáže Facebook, chat nebo vyhledávač u odkazu na hru, říkají značky v `index.html` (`description`, `og:*`, `twitter:card`). Roboti čtou soubor tak, jak leží, bez
+skriptů, proto jsou texty i celá adresa obrázku přímo v něm a ne v i18n. Obrázek `public/share.jpg` (1200 × 630, do 300 kB) je záběr z režimu fotografie s logem hry, vyrobí
+ho `tools/trailer/share.mjs` ([trailer-tools.md](../trailer-tools.md)). nginx ho vydá každému pravidlem `location /`, jako ikony. Hlídá `ui/share-tags.test.ts`. Facebook si obrázek
+pamatuje podle adresy: po výměně ho nech v jeho nástroji Sharing Debugger načíst znovu.
+
 ## Ikona na ploše
 
 Safari → Sdílet → Zobrazit další → Přidat na plochu udělá z hry ikonu s vlastním oknem. `site.webmanifest` má `id`, `start_url` a `scope` `/`:

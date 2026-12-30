@@ -38,6 +38,7 @@ node tools/touch-check/check.mjs --strict                     # skončí chybou,
 - **Tři dovednosti pod palcem:** `thumb` a `thumb-card`, `-card-2`, `-card-3` (podržená), `-tonik`, `-all` (Toník, dva přátelé mimo hru a pruh události), `-party`, `-stone`, `-talk`, `-bag`, `-answer`, `-answer-go`, jen jmenovitě; postava má od začátku sedm sledovaných
   úkolů (`lab.tracked(id, počet)`). `--level 23` = jiná úroveň postavy než 8.
 - Boti: server laboratoře má i jejich plán (`lab.bots`), služba `apps/bots` se k němu připojí, když dostane `LAB_BOTS_TOKEN` (vnitřní rozhraní na portu + 3).
+  `lab.settle(tvor, [[x, z, směr], …])` přemístí nejbližší tvory jednoho druhu i s domovem, `lab.creatures(tvor, místo)` je vypíše, `lab.clear({x, z, radius, to, stay})` pošle z okolí pryč ostatní, `wears` v `lab.prepare` = co má postava na sobě.
   `lab.staff(id, 'admin')` = admin místo GM. `lab.bugReports.all()` = co přišlo přes „Zpětnou vazbu“.
 - Moře (P1): `WORLD_CLOCK_OFFSET_S` v prostředí nástroje posune čas světa, takže se na vodu nečeká (jeden příliv má 1 488 s).
 - `--class class.rune_mage` = jiné povolání postavy.

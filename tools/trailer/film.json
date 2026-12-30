@@ -1,0 +1,420 @@
+{
+  "width": 1920,
+  "height": 1080,
+  "clips": [
+    {
+      "shot": "2",
+      "from": 1,
+      "to": 5
+    },
+    {
+      "shot": "3",
+      "from": 1,
+      "to": 8.5,
+      "fade": 0.7
+    },
+    {
+      "shot": "4",
+      "from": 1,
+      "to": 11.5
+    },
+    {
+      "shot": "5",
+      "from": 1,
+      "to": 14
+    },
+    {
+      "shot": "6",
+      "from": 1,
+      "to": 17
+    },
+    {
+      "shot": "7",
+      "from": 1,
+      "to": 20
+    },
+    {
+      "shot": "8",
+      "from": 1,
+      "to": 25
+    },
+    {
+      "shot": "9",
+      "from": 1,
+      "to": 30
+    },
+    {
+      "shot": "10",
+      "from": 1,
+      "to": 32.5
+    },
+    {
+      "shot": "11",
+      "from": 1,
+      "to": 35
+    },
+    {
+      "shot": "12a",
+      "from": 1.0,
+      "to": 38.426
+    },
+    {
+      "shot": "16a",
+      "from": 1.5,
+      "to": 40.71
+    },
+    {
+      "shot": "13a",
+      "from": 1.05,
+      "to": 42.994
+    },
+    {
+      "shot": "15a",
+      "from": 1.6,
+      "to": 45.278
+    },
+    {
+      "shot": "14a",
+      "from": 5.85,
+      "to": 47.562
+    },
+    {
+      "shot": "17a",
+      "from": 2.95,
+      "to": 49.846
+    },
+    {
+      "shot": "18a",
+      "from": 8.4,
+      "to": 52.13
+    },
+    {
+      "shot": "19a",
+      "from": 13.55,
+      "to": 53.272
+    },
+    {
+      "shot": "20a",
+      "from": 0.75,
+      "to": 54.414
+    },
+    {
+      "shot": "20a",
+      "from": 4.75,
+      "to": 55.556
+    },
+    {
+      "shot": "21",
+      "from": 1,
+      "to": 59.1,
+      "fade": 0.35
+    },
+    {
+      "shot": "22",
+      "from": 1,
+      "to": 62.4
+    },
+    {
+      "shot": "23a",
+      "from": 0.35,
+      "to": 70,
+      "fade": 0.5
+    }
+  ],
+  "words": [
+    {
+      "kind": "title",
+      "text": "SLYŠ.",
+      "from": 1.0,
+      "to": 3.6,
+      "fadeIn": 0.25,
+      "fadeOut": 0.7
+    },
+    {
+      "kind": "words",
+      "text": "Po třiceti letech ticha se ozvaly kameny.",
+      "from": 5.5,
+      "to": 9.12
+    },
+    {
+      "kind": "words",
+      "text": "Devět kamenů. A nikdo už nevěděl, co říkají.",
+      "from": 9.6,
+      "to": 14.1
+    },
+    {
+      "kind": "words",
+      "text": "Tak jsem začal zapisovat.",
+      "from": 18.0,
+      "to": 20.27
+    },
+    {
+      "kind": "words",
+      "text": "Hrad, na kterém není nic zamčeno.",
+      "from": 20.8,
+      "to": 24.09
+    },
+    {
+      "kind": "words",
+      "text": "Moře, které odchází a zase se vrací.",
+      "from": 25.6,
+      "to": 29.23
+    },
+    {
+      "kind": "words",
+      "text": "Město, kde na lodě čekají i v noci.",
+      "from": 31.0,
+      "to": 34.4
+    },
+    {
+      "kind": "words",
+      "text": "Zapsal jsem vlky.",
+      "from": 36.0,
+      "to": 37.8,
+      "high": true
+    },
+    {
+      "kind": "words",
+      "text": "Zapsal jsem popel.",
+      "from": 38.6,
+      "to": 40.69
+    },
+    {
+      "kind": "words",
+      "text": "A pak přišel někdo, kdo ty kameny uslyšel.",
+      "from": 41.4,
+      "to": 45.02,
+      "high": true
+    },
+    {
+      "kind": "words",
+      "text": "Devět kamenů.",
+      "from": 55.3,
+      "to": 57.24
+    },
+    {
+      "kind": "words",
+      "text": "Jeden hlas.",
+      "from": 57.4,
+      "to": 59.1
+    },
+    {
+      "kind": "words",
+      "text": "A v kronice jedna prázdná stránka.",
+      "from": 59.3,
+      "to": 62.88
+    },
+    {
+      "kind": "words",
+      "text": "Ta je tvoje.",
+      "from": 63.0,
+      "to": 64.42
+    },
+    {
+      "kind": "friend",
+      "text": "„Já bych šel taky. Jen ne hned.“",
+      "from": 64.45,
+      "to": 67.25
+    },
+    {
+      "kind": "end",
+      "lines": ["Hraj hned. Bez registrace.", "ronnage.elvisek.cz"],
+      "from": 67.25,
+      "to": 70.01,
+      "fadeIn": 0.45,
+      "fadeOut": 0
+    }
+  ],
+  "voices": [
+    {
+      "file": "voice:RonnAge_trailer_Zdislav_osa_70s.wav",
+      "at": 0,
+      "from": 0,
+      "to": 4.6,
+      "room": -9
+    },
+    {
+      "file": "voice:RonnAge_trailer_Zdislav_osa_70s.wav",
+      "at": 4.6,
+      "from": 4.6
+    },
+    {
+      "file": "friend",
+      "at": 64.3,
+      "gain": 6
+    }
+  ],
+  "music": [
+    {
+      "file": "music/exploration.m4a",
+      "at": 4.2,
+      "gain": -7,
+      "fadeIn": 1.6,
+      "fadeOut": 2.0,
+      "to": 31.0
+    },
+    {
+      "file": "music/battle.m4a",
+      "at": 32.716,
+      "gain": -6,
+      "fadeIn": 1.2,
+      "fadeOut": 1.6,
+      "from": 6.904,
+      "to": 30.244
+    },
+    {
+      "file": "music/exploration.m4a",
+      "at": 55.7,
+      "gain": -7,
+      "fadeIn": 2.0,
+      "fadeOut": 2.5,
+      "from": 33.0,
+      "to": 47.3
+    }
+  ],
+  "sounds": [
+    {
+      "file": "sfx/bell.m4a",
+      "at": 0.15,
+      "gain": -15,
+      "rate": 0.5,
+      "fadeOut": 1.5,
+      "room": -6
+    },
+    {
+      "file": "ambient/river.m4a",
+      "at": 0,
+      "gain": -25,
+      "rate": 0.7,
+      "to": 5.6,
+      "fadeIn": 0.4,
+      "fadeOut": 1
+    },
+    {
+      "file": "sfx/gate_wake.m4a",
+      "at": 2.5,
+      "gain": -19,
+      "rate": 0.6,
+      "fadeOut": 0.8,
+      "room": -8
+    },
+    {
+      "file": "ambient/birds.m4a",
+      "at": 5.0,
+      "gain": -22,
+      "to": 9.4,
+      "fadeIn": 0.6,
+      "fadeOut": 0.8
+    },
+    {
+      "file": "ambient/river.m4a",
+      "at": 13.9,
+      "gain": -15,
+      "from": 8,
+      "to": 11.3,
+      "fadeIn": 0.4,
+      "fadeOut": 0.3
+    },
+    {
+      "file": "ambient/river.m4a",
+      "at": 17.0,
+      "gain": -25,
+      "rate": 0.55,
+      "from": 20,
+      "to": 21.8,
+      "fadeIn": 0.4,
+      "fadeOut": 0.5
+    },
+    {
+      "file": "ambient/river.m4a",
+      "at": 20.0,
+      "gain": -24,
+      "from": 30,
+      "to": 35.2,
+      "fadeIn": 0.4,
+      "fadeOut": 0.5
+    },
+    {
+      "file": "ambient/river.m4a",
+      "at": 25.0,
+      "gain": -19,
+      "rate": 0.5,
+      "from": 10,
+      "to": 12.6,
+      "fadeIn": 0.3,
+      "fadeOut": 0.9
+    },
+    {
+      "file": "ambient/river.m4a",
+      "at": 32.4,
+      "gain": -23,
+      "rate": 0.5,
+      "from": 40,
+      "to": 41.4,
+      "fadeIn": 0.4,
+      "fadeOut": 0.4
+    },
+    {
+      "file": "sfx/flame_rise.m4a",
+      "at": 32.72,
+      "gain": -20,
+      "rate": 0.8,
+      "fadeIn": 0.8
+    },
+    {
+      "file": "sfx/choir.m4a",
+      "at": 54.414,
+      "gain": -9,
+      "rate": 0.6,
+      "room": -6
+    },
+    {
+      "file": "sfx/gate_open.m4a",
+      "at": 54.414,
+      "gain": -12,
+      "rate": 0.7,
+      "room": -8
+    },
+    {
+      "file": "sfx/flame_roar.m4a",
+      "at": 55.5,
+      "gain": -21,
+      "rate": 0.7,
+      "fadeIn": 0.1,
+      "fadeOut": 1.5,
+      "room": -8
+    },
+    {
+      "file": "sfx/gate_wake.m4a",
+      "at": 59.45,
+      "gain": -13,
+      "room": -6
+    },
+    {
+      "file": "sfx/rune_shield.m4a",
+      "at": 59.5,
+      "gain": -16,
+      "rate": 0.7,
+      "room": -6
+    },
+    {
+      "file": "ambient/birds.m4a",
+      "at": 62.3,
+      "gain": -20,
+      "from": 10,
+      "to": 17.0,
+      "fadeIn": 0.6,
+      "fadeOut": 2
+    },
+    {
+      "file": "sfx/bell.m4a",
+      "at": 67.25,
+      "gain": -13,
+      "rate": 0.75,
+      "fadeOut": 0.8,
+      "room": -7
+    }
+  ],
+  "foley": -9,
+  "fadeOut": 1.0
+}

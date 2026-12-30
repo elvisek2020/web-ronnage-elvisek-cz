@@ -40,7 +40,7 @@ import {
   type MapRights,
   type WorldAtlas,
 } from '../atlas';
-import { isWaystoneKnown, nearestCompassWaystone, shownWaystones } from '../atlas/atlas-model';
+import { nearestCompassWaystone, shownWaystones } from '../atlas/atlas-model';
 import { el, type Screen } from '../dom';
 import type { AtlasThumbnailSource, QuestStore, QuestTarget } from '../../quests/contracts';
 import { shownMetres } from '../../quests/quest-target';
@@ -501,17 +501,8 @@ export function createNavHud(options: NavHudOptions): NavHud {
           find,
           friends,
           companion: companionAt?.() ?? null,
-          waystones: shownWaystones(
-            model.zoneGuide,
-            waystonesKnown,
-            landmarksKnown,
-            mapRights.jump,
-          ).map((stone) => ({
-            id: stone.id,
-            x: stone.x,
-            z: stone.z,
-            known: isWaystoneKnown(stone, waystonesKnown),
-          })),
+          // Known ones, for staff too: nobody jumps from the minimap.
+          waystones: shownWaystones(model.zoneGuide, waystonesKnown),
         }),
     });
   };

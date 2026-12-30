@@ -7,7 +7,7 @@
  * - the explored-area fog as unpainted paper (soft edges), or nothing in photo mode;
  * - DOM labels: regions in Cinzel with level ranges in their difficulty colour, towns (a flame
  *   for respawn towns), landmarks, vistas and discovered hidden places (by zoom, only explored);
- * - a live canvas: waystones (known ones glow and pulse, unknown ones grey), AOI dots and
+ * - a live canvas: waystones (known ones glow and pulse; unknown ones grey, for staff only), AOI dots and
  *   the own marker with a halo; a compass rose and a scale bar;
  * - travel: standing at a known stone (`setNearWaystone`) every other known stone becomes a
  *   button (map click or the side list) → `onTravel(id)`; the server decides.
@@ -832,6 +832,9 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   // M4.17: only the staff test mode walks by the map.
   const routeLegend = legendItem('route', t('ui.route.marker'));
   routeLegend.hidden = true;
+  // Only staff see the stones their character has not found (`shownWaystones`).
+  const unknownLegend = legendItem('waystone-unknown', t('ui.atlas.legend_waystone_unknown'));
+  unknownLegend.hidden = true;
   // M4.18 (docs/milestones/M4.18.md §9): three groups of two even columns.
   const legendGroup = (name: string, ...items: (HTMLElement | null)[]) =>
     el(
@@ -866,7 +869,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     legendGroup(
       'travel',
       legendItem('waystone', t('ui.atlas.legend_waystone')),
-      legendItem('waystone-unknown', t('ui.atlas.legend_waystone_unknown')),
+      unknownLegend,
       portalLegend,
       boatLegend,
       findLegend,
@@ -935,6 +938,8 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   const questList = el('ul', { className: 'world-atlas__quests' });
   questTitle.hidden = true;
   const stoneList = el('ul', { className: 'world-atlas__stones' });
+  /** How many stones the character has not found, never where they are nor what they are called. */
+  const stonesLeft = el('p', { className: 'world-atlas__stones-left' });
   const stoneHint = el('p', { className: 'world-atlas__stone-hint' });
   const hint =
     options.mapKey === undefined
@@ -952,6 +957,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     questList,
     el('h3', { className: 'world-atlas__side-title', text: t('ui.atlas.stones_title') }),
     stoneList,
+    stonesLeft,
     stoneHint,
     el('h3', { className: 'world-atlas__side-title', text: t('ui.atlas.legend_title') }),
     legend,
@@ -994,11 +1000,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   /** The stones recharge (`setTravelRest`). */
   let rest: { readonly seconds: number; readonly share: number } | null = null;
   const readMarks = (): WaystoneMark[] =>
-    waystoneMarks(
-      shownWaystones(guide, waystonesKnown, landmarksKnown, rights.jump),
-      waystonesKnown,
-      nearId,
-    );
+    waystoneMarks(shownWaystones(guide, waystonesKnown, rights.jump), waystonesKnown, nearId);
   let marks: WaystoneMark[] = readMarks();
   let hoverStone: string | null = null;
   /** M4.17: the stone the player clicked: its bubble and its row stay marked. */
@@ -1389,7 +1391,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
         ? t('ui.travel.stand_near')
         : rest
           ? t('ui.travel.cooldown', { seconds: rest.seconds })
-          : t('ui.atlas.travel_hint');
+          : t(trips.length > 0 ? 'ui.atlas.travel_hint' : 'ui.travel.find_first');
     if (stoneHint.textContent !== hint) stoneHint.textContent = hint;
   };
   const travel = (id: string) => {
@@ -1399,7 +1401,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   const renderStoneList = () => {
     stoneList.replaceChildren();
     trips.length = 0;
-    // Known stones first (the one the character stands at on top), unknown ones dimmed below.
+    // Known stones first (the one the character stands at on top), for staff the unknown ones dimmed below.
     const order = { here: 0, travel: 1, known: 1, unknown: 2 } as const;
     const sorted = marks
       .map((mark, index) => ({ mark, index }))
@@ -1456,6 +1458,9 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       }
       stoneList.append(item);
     }
+    const left = stones.length - marks.length;
+    stonesLeft.hidden = left === 0;
+    stonesLeft.textContent = left === 0 ? '' : t('ui.travel.undiscovered_count', { count: left });
     markSelected();
     drawRest();
   };
@@ -2569,6 +2574,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       if (isSame) return;
       viewport.classList.toggle('world-atlas__viewport--walk', next.walk);
       routeLegend.hidden = !next.walk;
+      unknownLegend.hidden = !next.jump;
       if (hint) hint.textContent = t(next.walk ? 'ui.atlas.walk.hint' : 'ui.atlas.hint');
       marks = readMarks();
       renderStoneList();

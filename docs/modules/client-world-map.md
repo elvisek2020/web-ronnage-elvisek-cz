@@ -14,7 +14,7 @@ malovaná mapa ve zlatém rámu: akvarelové barvy podle povrchu a kraje, stíno
 z výškového pole, vrstevnice, stromy a les jako malované koruny se stínem, voda od mělčiny po
 hlubinu s čarami podél břehu, cesty, budovy, názvy krajů v Cinzelu s doporučenými úrovněmi
 v barvě obtížnosti, osady, pamětihodnosti, vyhlídky, objevená skrytá místa, cestovní kameny
-(objevené září a pulzují, neobjevené jsou šedé), body oživení, prozkoumaná místa (neprozkoumané
+(jen objevené, září a pulzují), body oživení, prozkoumaná místa (neprozkoumané
 je čistý papír), tečky z AOI a vlastní postava. Všechno je jen prezentace dat, která
 klient už má (scéna zóny v buildu, `__WORLD_GUIDE__`, stav AOI, objevy ze serveru). Mapa je na dívání
 ([ADR 0061](../adr/0061-maps-for-looking.md)): hráč z ní pošle jen cestu ke kameni (`waystone_travel`). Správce se z ní přesune
@@ -90,7 +90,7 @@ jmen se měří jednou na velikost písma. Název osady se objeví, jakmile je p
 - Postranní sloupec: sledované úkoly, kameny a legenda se posouvají, nápověda (jedna věta) stojí pod nimi a je vidět vždy. Se dvěma sledovanými
   úkoly se od 1280 × 720 vejde vše bez posouvání; kde ne, seznam se dole rozplyne místo uříznutých písmen.
 - **Legenda (M4.18)** má tři skupiny `ui.atlas.group.*`: **Místa** (osada, pamětihodnost, vyhlídka, skryté místo, totem síně slávy, neprozkoumáno), **Cestování**
-  (cestovní a neobjevený kámen, bod oživení, tvoje postava, „Cíl cesty“ jen v super režimu) a **Lidé a úkoly** (lidé a obchody, lidé s úkolem,
+  (cestovní kámen, neobjevený jen u správců, bod oživení, tvoje postava, „Cíl cesty“ jen v super režimu) a **Lidé a úkoly** (lidé a obchody, lidé s úkolem,
   místo úkolu, vzácná kořist, na vlastním řádku přepínač „I snadné úkoly“; bez deníku jen první z nich). Každá dva stejné sloupce, žádný název se
   neláme: nový název musí mít nejvýš 16 písmen. Kameny v seznamu stojí po dvou, jen „Jsi tady“ má celý řádek; název kamene je zároveň tlačítko cesty.
 - **Barvy úrovní (M4.18)** jsou jeden pruh od „velmi snadná“ po „smrtelně nebezpečná“; každý díl má i znak jmenovek (▼ ▼ ● ▲ ▲▲) a název
@@ -149,8 +149,10 @@ jmen se měří jednou na velikost písma. Název osady se objeví, jakmile je p
 
 - **Správci (M4.17):** každý kámen, i neobjevený, je v seznamu tlačítko a v mapě ukáže jméno a „Přesunout se sem“. Úspěch mapu zavře,
   odmítnutí (`gm_result`) se ukáže uvnitř ní (`ui/travel`, `jumpTo`). Běžnou cestu dál nabízí panel u kamene.
-- **Kámen na skrytém místě (H1):** co smí mapa a seznamy ukázat, říká jen `shownWaystones`. Kámen v oblasti s `discover` a `way_in` (nádvoří hradu) se objeví, až
-  postava najde to místo nebo kámen sám; správci ho na obou mapách vidí vždy. Panel kamene o něm mlčí stejně. „Konec světa“ takový není, leží na otevřených mělčinách.
+- **Neobjevené kameny mapa neukazuje** (rozhodnutí majitele, 30. 12. 2026): co smí mapa a seznamy ukázat, říká jen `shownWaystones`, tedy kameny, které postava zná.
+  Zbylé jen spočítá řádek „# kamenů zbývá objevit“ pod seznamem (stejný je v panelu kamene), kde stojí a jak se jmenují, neřekne. Ke kameni, který chce úkol, vede značka úkolu
+  a ve světě má kámen jmenovku „Neobjevený kámen“ ([client-travel.md](client-travel.md)). Správci vidí v atlasu všechny (šedé, i s řádkem v legendě), protože se k nim přesouvají;
+  minimapu mají stejnou jako hráč.
 - **Kraj známého kamene (M4.17):** odkrytý je celý, s měkkým okrajem ([client-nav.md](client-nav.md), `shownFog`). Nově objevený
   se při otevřené mapě, nebo při jejím nejbližším otevření, odkryje od postavy ven za 1,2 s (`UNFOLD_MS`; s omezeným pohybem hned).
 - **Skrytá místa (M4.17):** co stojí na ještě nenalezeném místě (`discover`, 6 m kolem), se do obrazu nenamaluje, takže ho neprozradí
@@ -169,7 +171,7 @@ jmen se měří jednou na velikost písma. Název osady se objeví, jakmile je p
   místa jen v prozkoumané části a od určitého přiblížení, malé oblasti staré úžlabiny až zblízka.
   Úrovně kraje mají barvu obtížnosti nejnižší úrovně kraje vůči vlastní úrovni (`rangeBand`).
 - Živé plátno: plamínky odemčených bodů oživení, kameny (objevené s pulzující září a otáčejícím
-  se runovým kruhem, neobjevené šedé), tečky z AOI, hvězda vzácné kořisti (M4.18), vlastní šipka se svatozáří;
+  se runovým kruhem, neobjevené šedé a jen správcům), tečky z AOI, hvězda vzácné kořisti (M4.18), vlastní šipka se svatozáří;
   kompasová růžice a měřítko; po dobu otevření běží `requestAnimationFrame`.
 - Lidé (M6, `WorldAtlasOptions.people`): od přiblížení 2× (`PERSON_MIN_ZOOM`) v prozkoumaných místech
   kotouč s kresbou role, popisek jméno a role; v legendě „Lidé a obchody“ s nejčastější kresbou. Popisek objeveného kamene
@@ -214,7 +216,7 @@ jmen se měří jednou na velikost písma. Název osady se objeví, jakmile je p
   pohybem stojí) a popisek s cílem na straně, kde není vlastní šipka; ostatní oblasti jsou do zavření tlumené.
 - **Vrstvy:** mapa → oblasti, tečky tvorů (v oblasti slabší), body, kameny a lidé → názvy (DOM) → horní plátno s čísly,
   kruhem a vlastní šipkou. Názvy uhnou šipce, číslům, značkám a sobě navzájem (`clearLabelShift`), bez místa zmizí.
-- **Boční lišta** roste s písmem (`18.6em`), neobjevené kameny jsou v ní jen se šedým kamenem
+- **Boční lišta** roste s písmem (`18.6em`), neobjevené kameny (jen u správců) jsou v ní se šedým kamenem
   (slovo „Neobjeveno“ zůstává čtečkám). Co se nevejde, se posouvá pod měkkým okrajem, řádek nikdy nekončí na hraně.
 - Názvy památek a vyhlídek jsou stojatým Alegreya Sans 14 px s tenkou září: v Cinzelu zmizely háčky nad Ř a Š.
 - Rozmalovaná mapa přechází do mlhy bez hrany. Malování běží z časovače a navíc každý snímek otevřeného atlasu

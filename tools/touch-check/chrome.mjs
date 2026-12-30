@@ -33,8 +33,11 @@ async function takeLock() {
   }
 }
 
-/** Runs `use(browser)` and always ends the browser. `browser.page(size)` = a page with cookies of its own. */
-export async function withChrome(use) {
+/**
+ * Runs `use(browser)` and always ends the browser. `browser.page(size)` = a page with cookies of its own. `flags` = what else
+ * Chrome should be started with.
+ */
+export async function withChrome(use, flags = []) {
   const unlock = await takeLock();
   const profile = mkdtempSync(join(tmpdir(), 'ronnage-chrome-'));
   const child = spawn(
@@ -52,6 +55,7 @@ export async function withChrome(use) {
       '--disable-backgrounding-occluded-windows',
       '--disable-renderer-backgrounding',
       '--disable-background-timer-throttling',
+      ...flags,
       'about:blank',
     ],
     { stdio: ['ignore', 'ignore', 'pipe'] },
@@ -119,7 +123,8 @@ async function connect(address) {
     });
 
   return {
-    async page({ width, height, touch }) {
+    /** `scale` = points of the picture per point of the page, `script` = runs before the page does, `still` = asks for less motion. */
+    async page({ width, height, touch, scale = 1, script = '', still = true }) {
       const { browserContextId } = await send('Target.createBrowserContext');
       const { targetId } = await send('Target.createTarget', {
         url: 'about:blank',
@@ -134,7 +139,7 @@ async function connect(address) {
       await call('Emulation.setDeviceMetricsOverride', {
         width,
         height,
-        deviceScaleFactor: 1,
+        deviceScaleFactor: scale,
         // `mobile` would also change how the page reads its viewport; an iPad is a computer there.
         mobile: false,
       });
@@ -143,9 +148,10 @@ async function connect(address) {
         features: [
           { name: 'pointer', value: touch ? 'coarse' : 'fine' },
           { name: 'any-pointer', value: touch ? 'coarse' : 'fine' },
-          { name: 'prefers-reduced-motion', value: 'reduce' },
+          { name: 'prefers-reduced-motion', value: still ? 'reduce' : 'no-preference' },
         ],
       });
+      if (script) await call('Page.addScriptToEvaluateOnNewDocument', { source: script });
       return pageOf(call, errors, touch, () => send('Target.closeTarget', { targetId }));
     },
   };
@@ -182,6 +188,7 @@ function pageOf(call, errors, touch, close) {
   const page = {
     errors,
     js,
+    call,
     close,
     goto: (url) => call('Page.navigate', { url }),
     async until(expression, what, ms = 30_000) {

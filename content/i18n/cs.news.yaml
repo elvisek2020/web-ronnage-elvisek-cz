@@ -8,6 +8,10 @@ ui.news:
   close: Zavřít
   version: verze {version}
 news:
+  v20261230_0730:
+    title: Cestovní kameny si najdeš po svých
+    l1: Mapa už neprozradí, kde stojí cestovní kámen, ke kterému ještě neznáš cestu. Ukáže jen ty objevené a kolik jich zbývá.
+    l2: Když tě ke kameni posílá úkol, jeho značka tě tam na mapě i na kompasu dovede jako dřív.
   v20261230_0130:
     title: Cestovní kámen na hradě a vodopád se skálou
     l1: Na nádvoří hradu Strážov stojí cestovní kámen, hned mezi studnou a věží. Dojdi k němu jednou pěšky a příště se tam přeneseš odkudkoli.

@@ -184,17 +184,16 @@ export function createWorldTravel(options: WorldTravelOptions): WorldTravel {
     const pose = options.selfPose();
     const goal = (pose && options.questGoal?.(pose)) ?? null;
     const nearest = goal && model.nearestStoneTo(goal);
-    const others = model.destinations(near.id).map(({ stone, known }) => ({
+    const others = model.destinations(near.id).map((stone) => ({
       ...(goal && stone.id === nearest?.id ? { quest: { kind: goal.kind, goal: goal.goal } } : {}),
-      known,
       id: stone.id,
       name: t(stone.nameKey),
       levels: regionLevels(stone.x, stone.z),
     }));
     ui.showPanel({
       hereName: t(near.nameKey),
-      stones: others.filter(({ known }) => known),
-      undiscovered: others.filter(({ known }) => !known).map(({ name }) => name),
+      stones: others,
+      undiscovered: model.undiscoveredCount,
       cooldown: rest,
       mapKey: options.mapKey(),
     });

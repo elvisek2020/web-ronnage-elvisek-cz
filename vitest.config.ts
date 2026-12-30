@@ -20,6 +20,7 @@ const projects = [
   { name: 'bots', dir: 'apps/bots' },
   { name: 'eslint-config', dir: 'tools/eslint-config' },
   { name: 'coupling', dir: 'tools/coupling' },
+  { name: 'trailer', dir: 'tools/trailer' },
 ] as const;
 
 /**
