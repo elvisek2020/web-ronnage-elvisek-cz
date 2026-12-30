@@ -8,7 +8,7 @@ Server je autoritativní (Colyseus 0.18, Node 26). Herní logika žije v čisté
 `packages/sim` a obsah (moby, předměty, skilly, dropy) v YAML souborech validovaných schématem.
 Klient je Vite + three s HTML overlay UI.
 
-**Stav:** aktuální vydání je **20261230.0730** (30. 12. 2026, protokol v11, obsah formátu 13, nastavení klienta 8, bez migrace): mapa neukazuje neobjevené cestovní kameny
+**Stav:** aktuální vydání je **20261230.1200** (30. 12. 2026, protokol v11, obsah formátu 13, nastavení klienta 8, bez migrace): tůň Bílé stužky leží tam, kam voda padá, a mapa neukazuje neobjevené cestovní kameny
 ([client-world-map.md](docs/modules/client-world-map.md)).
 
 Vydání **20261230.0130** (30. 12. 2026, bez migrace) přineslo osmnáctý cestovní kámen na nádvoří hradu
@@ -1572,6 +1572,8 @@ nic navíc.
 - Při výpadku databáze smí údržba i vypnutí čekat na poslední uložení celých `MAINTENANCE_DRAIN_TIMEOUT_S` (20 s).
 - Zkouška po vydání: sledovaný úkol „Kdo nespí“ vede ke Kašparovi, obrazovka smrti neslibuje náměstí, `ronnage_tick_duration_ms` v Grafaně klesne.
 - **Návrat na 20261228.0800** nic nepotřebuje.
+
+**Před nasazením 20261230.1200** (tůň Bílé stužky pod vodopádem; protokol v11, obsah formátu 13, nastavení klienta 8, bez migrace, žádná nová proměnná): nic zvláštního. Kdo se odhlásil tam, kde je teď voda, probudí se na břehu.
 
 **Před nasazením 20261230.0730** (neobjevené cestovní kameny nejsou na mapách; protokol v11, obsah formátu 13, nastavení klienta 8, bez migrace, žádná nová proměnná):
 

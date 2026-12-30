@@ -266,8 +266,9 @@ Výškové pole má vzorek po čtyřech metrech, takže stěna vysoká 40 m se o
 - **Rekvizita `waterfall` říká jen, kam se dívá, jak je široký a o kolik nad jejím místem je hrana. Skálu za ní si hledá klient** (`planCliffFall`): hrana leží co nejdál
   vzadu, kde voda ještě padá volně před zemí a nedopadne na římsu v půli stěny. Mapa se kvůli tomu neměnila.
 - **Voda odněkud teče.** Na hranu přichází potok: u dolního stupně Bílé stužky od paty horního (`above`, vodopád do 90 m za ním, který padá stejným směrem), jinak
-  z pramene 15 m za hranou. Koryto nikdy neteče do kopce ani strměji než 1,3. Od paty jde mělký potůček k nejbližší vodě (`brook`): u Bílé stužky vede po průchozí zemi, proto
-  je po kotníky a kolem něj leží jen ploché kameny do 45 cm.
+  z pramene 15 m za hranou. Koryto nikdy neteče do kopce ani strměji než 1,3. Kde do 1,5 m před patou leží tůň, padá voda
+  na její hladinu a dál nic neteče (Bílá stužka, její tůň leží u paty útesu, `RIBBON_POOL` v map-gen). Jinak jde od paty mělký potůček k nejbližší vodě (`brook`, Lipový vodopád): je po kotníky a kolem něj leží
+  jen ploché kameny do 45 cm.
 - **Skála** (`buildFallCliff`) je jedna síť přes zem: koryto s břehy, zářez v hraně, stěna do 3,5 m za padající vodou a pilíře vedle ní. Stojí jen na zemi, kterou mapa
   zavřela, 0,7 m před první průchozí buňkou končí a do tůně nesahá. Po stranách se v každé výšce vrací dozadu do hory (`crest`, `WRAP_M`), nikdy nestojí jako plášť před ní,
   a k okraji přebírá vzhled útesu: normálu země pod sebou i její kámen (atribut `cragLand`, `merges` v `brokenRockMaterial`), takže nemá čáru, kde končí. Za okrajem zóny leží na trojúhelnících prstence (`landWithMountains`). Tvary bloků a materiál má společné
@@ -275,7 +276,7 @@ Výškové pole má vzorek po čtyřech metrech, takže stěna vysoká 40 m se o
 - **Voda** je síť a shader pobřeží (`buildCoastFall`) s `FALL_OF_MOUNTAINS`: z boku splynou prameny v jednu bílou (jinak řada teček), na `low` není černá, a když kamera stojí
   mezi vodou a skálou, je z ní jen závoj, aby bylo vidět vlastní postavu. Potok visí přes hranu jazykem, který se ztratí mezi prameny, a po peřeji zůstává bílý, aby se voda na hraně
   nelámala. Prameny končí až v zemi, na kterou padají.
-- **Pěna u paty** (`waterfallPool`, `foamLevel`) leží pod všemi prameny, na skálu za nimi vystoupí nejvýš 0,6 m a k břehu řídne.
+- **Pěna u paty** (`waterfallPool`, `foamLevel`) leží na zemi nebo na hladině tůně (`landOrWater`) pod všemi prameny, na skálu za nimi vystoupí nejvýš 0,6 m a k břehu řídne.
 - **Potůček** leží na zemi tak, jak je nakreslená (`drawnLand`: trojúhelníky po metru jsou nad výškou `landAt` až o dlaň), proto jím neprosvítá žádný kámen; v nejhlubší prohlubni má 46 cm.
   Tráva a kytky v něm ani v pěně nerostou (`Waterfalls.isWet` → `coverContext`).
 - **Stromy a balvany, které přidává klient,** v cestě vody ani na její skále nestojí (`fallCorridor` v prstenci i v rozptylu). Strom, který má mapa, zůstává.

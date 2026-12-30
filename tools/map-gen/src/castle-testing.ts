@@ -6,6 +6,7 @@ import { CASTLE_BRIDGE, CASTLE_SOLIDS, CASTLE_WARD_SOLIDS } from '@ronnage/share
 import type { ScatterInstance } from '@ronnage/shared';
 import type { Canvas } from './canvas';
 import type { GeneratedMap } from './index';
+import { putGlenBack } from './ribbon-testing';
 import { scatterFootprint } from './world';
 
 /** `[x, z]` of a trunk, `[x, z, radius]` of a rock. */
@@ -97,14 +98,15 @@ const cellsOf = (canvas: Canvas, [x, z, radiusM]: Rooted): number[] =>
 
 type Finished = Pick<GeneratedMap, 'canvas' | 'north' | 'bare'>;
 
-/** Both canvases of the finished map without the castle: cells of release 20261228.1200. */
+/** Both canvases of the finished map without the castle and with the old pool of Bílá stužka (./ribbon-testing): cells of release 20261228.1200. */
 export function beforeCastle({ canvas, north, bare }: Finished): { canvas: Canvas; north: Canvas } {
-  const blocked = bare.blocked.slice();
+  const [blocked, ground] = [bare.blocked.slice(), bare.ground.slice()];
+  putGlenBack(canvas, { ground, blocked });
   for (const tree of GONE) for (const index of cellsOf(canvas, tree)) blocked[index] = 1;
   const without = (own: Canvas): Canvas =>
     Object.assign(Object.create(own) as Canvas, {
       blocked: blocked.slice(0, own.blocked.length),
-      ground: bare.ground.slice(0, own.ground.length),
+      ground: ground.slice(0, own.ground.length),
     });
   return { canvas: without(canvas), north: without(north) };
 }

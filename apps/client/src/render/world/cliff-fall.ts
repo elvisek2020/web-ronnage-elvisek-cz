@@ -55,6 +55,8 @@ const BROOK_DEPTH_M = 0.1;
 const BROOK_HALF = 0.24;
 /** Columns of its sheet. */
 const BROOK_COLUMNS = 12;
+/** Water this near before the foot is the pool the fall lands in (m). */
+const POOL_M = 1.5;
 /** So far the foot looks for water to run to (m). */
 const BROOK_M = 30;
 
@@ -90,6 +92,14 @@ const pointOf = (prop: MapProp) => {
     prop.z + dirZ * out - dirX * across,
   ];
 };
+
+/** The land, and where water lies on it the surface of that. Pure. */
+export const landOrWater =
+  (landAt: HeightAt, waterLevelAt: HeightAt): HeightAt =>
+  (x, z) => {
+    const level = waterLevelAt(x, z);
+    return Number.isFinite(level) ? Math.max(level, landAt(x, z)) : landAt(x, z);
+  };
 
 /** Metres the water has flown out after falling `drop` metres. */
 const flown = (drop: number) => STREAM_MPS * Math.sqrt((2 * Math.max(drop, 0)) / GRAVITY);
@@ -168,11 +178,15 @@ function planCliffFall(
   const profile = Array.from({ length: (BEHIND_M + BEFORE_M + 5) * 10 }, (_, k) =>
     wide(k / 10 - BEHIND_M - 1, 0, width * 0.32),
   );
-  const {
-    edge,
-    landing,
-    y: footY,
-  } = leap((out) => profile[Math.round((out + BEHIND_M + 1) * 10)] ?? profile.at(-1)!, top, baseY);
+  const { edge, landing, y } = leap(
+    (out) => profile[Math.round((out + BEHIND_M + 1) * 10)] ?? profile.at(-1)!,
+    top,
+    baseY,
+  );
+  // A pool right at the foot takes the water in at its surface, and no brook has to lead there.
+  const pool = waterLevelAt(...point(landing + POOL_M, 0));
+  const inPool = Number.isFinite(pool);
+  const footY = inPool ? Math.max(y, pool + 0.02) : y;
   // Where it comes from, in metres of this fall.
   const from = above ? above.plan.foot : null;
   const start = from
@@ -183,15 +197,15 @@ function planCliffFall(
   const length = edge - start;
   const begins = above ? 0.8 : 0.42;
   const bed: { across: number; y: number }[] = [];
-  let y = top - DEPTH_M;
+  let bottom = top - DEPTH_M;
   // From the edge upwards: never lower than below, never in the land.
   for (let k = 0; k <= count; k++) {
     const t = k / count;
     const bend = Math.sin(t * Math.PI * 2) * Math.sin(t * Math.PI) * Math.min(length * 0.06, 2);
     const across = aside * smooth(0.1, 0.9, t) + bend;
     const half = streamHalf({ width, begins, even: true }, 1 - t, t * length) + 0.3;
-    y = Math.max(y, wide(edge - t * length, across, half) + BED_M);
-    bed.push({ across, y });
+    bottom = Math.max(bottom, wide(edge - t * length, across, half) + BED_M);
+    bed.push({ across, y: bottom });
   }
   // A step of the land becomes a rapid, never a second fall.
   for (let k = count - 1; k > 0; k--)
@@ -218,7 +232,7 @@ function planCliffFall(
     begins,
     even: true,
   };
-  const brook = feeds ? [] : brookOf(prop, landing, waterLevelAt);
+  const brook = feeds || inPool ? [] : brookOf(prop, landing, waterLevelAt);
   const fed = above ? above.plan.width : null;
   return { prop, plan, brook, edge, landing, start, above: above?.prop ?? null, fed, bedAt };
 }
@@ -580,11 +594,15 @@ export function buildCliffWater(
   waterLevelAt: HeightAt,
 ): CoastFallArrays {
   const fall = buildCoastFall(plan);
-  // The strands end in the land they fall on, wherever it lies, and never above it.
+  const surfaceAt = landOrWater(landAt, waterLevelAt);
+  // The strands end in the land or the pool they fall on, wherever it lies, and never above it.
   const positions = [...fall.positions];
   for (let v = 0; v < positions.length; v += 3) {
     if (fall.info[v]! < 0.999) continue;
-    positions[v + 1] = Math.min(positions[v + 1]!, landAt(positions[v]!, positions[v + 2]!) - 0.1);
+    positions[v + 1] = Math.min(
+      positions[v + 1]!,
+      surfaceAt(positions[v]!, positions[v + 2]!) - 0.1,
+    );
   }
   if (brook.length === 0) return { ...fall, positions: Float32Array.from(positions) };
   const run = [...fall.run];

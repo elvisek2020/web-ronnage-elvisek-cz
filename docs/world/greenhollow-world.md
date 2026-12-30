@@ -352,7 +352,7 @@ před regionem, který je obklopuje. Pro region 9 to jsou Černá Hláska (700�
   čepice. Plošinou vede soutěska Bystřiny s kaskádami.
 - **Místa:**
   - **Stanoviště Sedlo** (790,416): kamenná strážnice z hradní sady, cestovní kámen a bod oživení.
-  - ★ **Bílá stužka** (960,470): vodopád z východního masivu, pramen Bystřiny. Má mlžnou tříšť
+  - ★ **Bílá stužka** (tůň 982,470 pod útesem): vodopád z východního masivu, pramen Bystřiny. Má mlžnou tříšť
     a duhu, když je slunce za kamerou.
   - v **Vyhlídka na Hřebeni** (813,375).
   - ? **Orlí římsa** (1000,350): římsa na úbočí masivu. Vedou k ní dvě cesty: kotlinou kolosa a od M4.17 loukou
@@ -598,7 +598,7 @@ s klíčem `sign.<id>`):
 | Řeka     | Šířka  | Tok                                                                                                                |
 | -------- | ------ | ------------------------------------------------------------------------------------------------------------------ |
 | Lipovka  | 4–8 m  | Lipový vodopád → úžlabina (dnešní potok) → Potoční soutěska → (140,320) → (220,385) → (330,430) → jezero (412,462) |
-| Bystřina | 6–10 m | Bílá stužka (960,470) → soutěska na západ → jezero (628,460), kaskády                                              |
+| Bystřina | 6–10 m | Bílá stužka (982,470) → soutěska na západ → jezero (628,460), kaskády                                              |
 | Mlžná    | 6–12 m | výtok z jezera (452,522) → (340,600) → (200,680) → (60,762) → západní okraj (0,790)                                |
 
 **Vrchy a průsmyky** (přebráno z konceptu postupu, šířka průsmyku aspoň 16 m; od ADR 0094 stojí místo tří rovných hřbetů jednotlivé vrchy se stěnou

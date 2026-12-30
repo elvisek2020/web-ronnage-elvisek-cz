@@ -25,7 +25,7 @@ objects:
   - { id: chapel_bell, model: bell, points: [{ x: 112.5, z: 560 }] }
   - { id: hermit_diary, model: book, points: [{ x: 640, z: 241 }] }
   - { id: keepers_chest, model: chest, points: [{ x: 45, z: 898 }] }
-  - { id: ribbon_spring, model: water_ring, points: [{ x: 960, z: 463 }] }
+  - { id: ribbon_spring, model: water_ring, points: [{ x: 974, z: 461 }] }
   - {
       id: circle_stones,
       model: rune_glow,

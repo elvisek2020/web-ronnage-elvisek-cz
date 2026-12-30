@@ -78,6 +78,7 @@ import {
   LAKE,
   PIERS,
   RESPAWN_POINTS,
+  RIBBON_OUTLET,
   RIBBON_POOL,
   ROAD_HALF_WIDTH_M,
   ROADS,
@@ -345,13 +346,21 @@ function paintWater(ctx: Ctx): void {
       }
     },
   );
-  // Bílá stužka: the pool under the fall.
+  // Bílá stužka: the pool under the fall and its outlet to the Bystřina.
+  canvas.forRect(polylineBounds(RIBBON_OUTLET.points, 6), (index, x, z) => {
+    const { distance } = nearestOnPolyline(RIBBON_OUTLET.points, x, z);
+    if (distance < RIBBON_OUTLET.halfWidth) setWater(canvas, index);
+    else if (distance < RIBBON_OUTLET.halfWidth + 2 && canvas.ground[index] !== G.water) {
+      canvas.ground[index] = G.sand;
+      canvas.blocked[index] = 0;
+    }
+  });
   canvas.forRect(
     rect(
-      RIBBON_POOL.x - RIBBON_POOL.rx,
-      RIBBON_POOL.z - RIBBON_POOL.rz,
-      RIBBON_POOL.x + RIBBON_POOL.rx,
-      RIBBON_POOL.z + RIBBON_POOL.rz,
+      RIBBON_POOL.x - RIBBON_POOL.rx * 1.25,
+      RIBBON_POOL.z - RIBBON_POOL.rz * 1.25,
+      RIBBON_POOL.x + RIBBON_POOL.rx * 1.25,
+      RIBBON_POOL.z + RIBBON_POOL.rz * 1.25,
     ),
     (index, x, z) => {
       const e = Math.hypot(
@@ -359,7 +368,7 @@ function paintWater(ctx: Ctx): void {
         (z - RIBBON_POOL.z) / RIBBON_POOL.rz,
       );
       if (e < 1) setWater(canvas, index);
-      else if (e < 1.25) {
+      else if (e < 1.25 && x < RIBBON_POOL.cliff - 6 && canvas.ground[index] !== G.water) {
         canvas.ground[index] = G.sand;
         canvas.blocked[index] = 0;
       }

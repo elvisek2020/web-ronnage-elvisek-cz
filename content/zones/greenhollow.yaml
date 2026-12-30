@@ -1176,7 +1176,8 @@ areas:
     name_key: area.greenhollow.white_ribbon
     kind: landmark
     level_range: { min: 14, max: 16 }
-    rect: { x: 940, z: 455, width: 40, depth: 30 }
+    # Up to the cliff, where the pool lies.
+    rect: { x: 940, z: 455, width: 57, depth: 30 }
   - id: vista_ridge
     name_key: area.greenhollow.vista_ridge
     kind: landmark

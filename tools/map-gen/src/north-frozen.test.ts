@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import { CASTLE_WAYSTONE } from '@ronnage/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { COLS, generateGreenhollow, HEIGHT_SAMPLES, ROWS, type GeneratedMap } from './index';
+import { putGlenBack } from './ribbon-testing';
 
 /**
  * SHA-256 of the north block. M4.17 opened the old land on purpose (docs/milestones/M4.17.md §2, ADR 0060): even
@@ -51,12 +52,15 @@ import { COLS, generateGreenhollow, HEIGHT_SAMPLES, ROWS, type GeneratedMap } fr
  * the level ground before it close the cells under them. The rest is held to the old release by the same
  * test as before (./castle.test.ts, `beforeCastle`).
  * After 20261229.2300 (`CASTLE_WAYSTONE`): `blocked` only, the four cells under the waystone in the court; with them open it is the block of that release again (below).
+ * After 20261230.0730 (the owner's report of 30 December 2026): the pool of Bílá stužka lies at the foot of its cliff, where the water lands, and a
+ * ford crosses its outlet, because nobody passes behind it any more. `ground`, `blocked` and `heights` inside `RIBBON_LAND` only (x 956–1000, z 440–494):
+ * ./ribbon-testing.ts puts the old glen back and every hash of the releases before holds. Biomes unchanged.
  */
 const NORTH_SHA256 = {
-  ground: '869cbb5e82aa59dfb98366a53cd6a7c5842b53104960e1a31a5d5ce2c83cc170',
+  ground: '2d4566d6d0c6158632da7dab5d23bfba26ed26032b3cd59858fd266fe74ae907',
   biome: '7d2cd75df76e2718df20e5755d5032f68e687eb1f17c766ef8339057ae1be1ad',
-  blocked: '37b5cd52c460e481a27899ffe7e6d43d8b2b95fa8fcbd74fc7c30e8e43c63ac2',
-  heights: '4f707ef4d5a1f12787b8816e08b918a13d703052f31b1664127b048674e0a781',
+  blocked: '1a4097afdfd6e9823b8ff3b63cda3222c19835def320c28eb55364addcd91a2c',
+  heights: '8293739877c21b9b4ab92327e9ea10b1453640886af989ae02ac20f0203dcbd0',
 } as const;
 
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
@@ -82,9 +86,10 @@ describe('M6.3 §4.1: the frozen north', () => {
     }).toEqual(NORTH_SHA256);
   });
 
-  it('differs from release 20261229.2300 by nothing but the waystone of the castle', () => {
+  it('differs from release 20261229.2300 by nothing but the waystone of the castle and the pool of Bílá stužka', () => {
     const { north } = generated;
     const blocked = north.blocked.slice();
+    putGlenBack(north, { blocked }, true);
     const { x, z } = CASTLE_WAYSTONE;
     let opened = 0;
     north.forCircle(x, z, 0.6, (index) => {

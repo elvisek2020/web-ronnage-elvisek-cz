@@ -184,9 +184,24 @@ describe.skipIf(!existsSync(BUNDLE_URL))('falls of the mountains on the real map
     expect(at(984).above?.x).toBe(1042);
   });
 
+  it('Bílá stužka lands in its pool: level water from the foot to the outlet, no brook between them', () => {
+    const { plan, brook, landing, prop } = at(984);
+    expect(brook).toEqual([]);
+    expect(at(120).brook.length).toBeGreaterThan(3);
+    const [x, y, z] = plan.foot;
+    const level = heights.waterLevelAt(970, 470);
+    expect(Math.abs(y - level)).toBeLessThan(0.4);
+    for (let px = 963; px < x - 1; px += 0.5)
+      expect(heights.waterLevelAt(px, z), `${px}`).toBeCloseTo(level, 1);
+    // As wide as the falling water right before the foot.
+    for (const share of [-0.4, 0.4])
+      expect(heights.waterLevelAt(x - 3, z + share * plan.width)).toBeCloseTo(level, 1);
+    expect(prop.x - landing).toBeCloseTo(x, 3);
+  });
+
   it('run on from the foot to the next water, so shallow that one walks through', () => {
     for (const fall of falls) {
-      if (fall === at(1042)) continue;
+      if (fall.brook.length === 0) continue;
       const [x, z] = fall.brook.at(-1)!;
       expect(heights.waterLevelAt(x, z), `${fall.prop.x}`).not.toBeNaN();
       const { positions, info } = buildCliffWater(fall, land, heights.waterLevelAt);

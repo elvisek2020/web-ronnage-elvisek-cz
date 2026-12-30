@@ -187,10 +187,24 @@ export const RIVERS: readonly River[] = [
 
 /** Marsh pools (water, blocked): ellipses inside the Mlžná blata, away from the causeway. */
 export const MARSH_POOL_SEED_TAG = 'marsh-pools';
-/** Pool around the drowned chapel and the waterfall pool of Bílá stužka. */
+/** Pool around the drowned chapel. */
 export const CHAPEL_POOL = { x: 108, z: 560, rx: 15, rz: 12 } as const;
 export const CHAPEL_ISLAND = { x: 116, z: 561, r: 4 } as const;
-export const RIBBON_POOL = { x: 970, z: 470, rx: 11, rz: 9 } as const;
+/**
+ * The pool of Bílá stužka lies at the foot of its cliff, where the water lands (the client finds that place, `planCliffFall`): its eastern
+ * edge touches the rock. East of `cliff` the land stays as it is, or the cliff would step back from the pool.
+ */
+export const RIBBON_POOL = { x: 982.5, z: 470, rx: 12.5, rz: 10, cliff: 998 } as const;
+/** Until release 20261230.0730 the pool lay here, ten metres before the cliff: the glen keeps its level ground. */
+export const RIBBON_GLEN = { x: 970, z: 470, rx: 11, rz: 9 } as const;
+/** From the pool to the head of the Bystřina: on the level of the pool, so the river itself stays where it was. */
+export const RIBBON_OUTLET = {
+  points: [
+    { x: 962, z: 470 },
+    { x: 973, z: 470 },
+  ],
+  halfWidth: 3,
+} as const;
 /**
  * The islet: level (`height`) within `top` m, down to the level of the shore line at `beach`, flat to `r`, then
  * bed; land up to `land` m.
@@ -538,6 +552,17 @@ export const RIVER_FORDS: readonly Trail[] = [
     points: [
       { x: 226.9, z: 654.8 },
       { x: 235.2, z: 669.2 },
+    ],
+    halfWidth: 1.75,
+    overWater: 'ford',
+    carve: false,
+  },
+  // One used to pass between the pool of Bílá stužka and its cliff; now the pool reaches the rock.
+  {
+    id: 'ribbon_ford',
+    points: [
+      { x: 965, z: 463.5 },
+      { x: 965, z: 476.5 },
     ],
     halfWidth: 1.75,
     overWater: 'ford',

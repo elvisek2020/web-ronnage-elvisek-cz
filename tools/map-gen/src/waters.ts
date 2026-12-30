@@ -29,6 +29,8 @@ import {
   CHAPEL_POOL,
   LAKE,
   PIERS,
+  RIBBON_GLEN,
+  RIBBON_OUTLET,
   RIBBON_POOL,
   RIVERS,
   ROADS,
@@ -345,6 +347,31 @@ function ellipseCells({ x, z, rx, rz }: { x: number; z: number; rx: number; rz: 
   return cells;
 }
 
+/** The banks of the pool of Bílá stužka blend into the land up to here (m). */
+const RIBBON_BANK_M = 14;
+
+/** Cells of the pool of Bílá stužka and of its outlet. */
+function ribbonCells(): Point[] {
+  const { points, halfWidth } = RIBBON_OUTLET;
+  const cells = ellipseCells(RIBBON_POOL);
+  for (let z = points[0].z - halfWidth + 0.25; z < points[0].z + halfWidth; z += 0.5) {
+    for (let x = points[0].x + 0.25; x < points[1].x; x += 0.5) cells.push({ x, z });
+  }
+  return cells;
+}
+
+/**
+ * The glen of Bílá stužka: level where the pool once lay, and bent over a few metres to the pool of today. Behind `cliff` that bends nothing,
+ * or the wall would step back from the falling water.
+ */
+function settleRibbon(grid: HeightGrid, level: number): void {
+  settlePools(grid, [ellipseCells(RIBBON_GLEN)], [], level);
+  for (const [key, d] of samplesAround(grid, ribbonCells(), RIBBON_BANK_M).distance) {
+    if ((key % grid.n) * HEIGHT_SPACING_M >= RIBBON_POOL.cliff) continue;
+    grid.h[key] = coneClamp(grid.h[key] as number, level, d, 3, RIBBON_BANK_M, BANK_CONE);
+  }
+}
+
 const SETTLE_ROUNDS = 4;
 
 /** Bends the finished land to its waters (see the head of this file). Mutates the grid. */
@@ -361,12 +388,11 @@ export function settleWaters(
   for (const river of rivers) settleRiver(grid, river, seed);
   const pools = marshPools(seed, grid, rivers);
   const bodies = [...pools.map((pool) => pool.cells), ellipseCells(CHAPEL_POOL)];
-  const source = ellipseCells(RIBBON_POOL);
   const bystrina = rivers.find(({ id }) => id === 'bystrina') as RiverProfile;
   // Roads bend the banks and each other, the banks bend the roads: a few rounds settle them all.
   for (let round = 0; round < SETTLE_ROUNDS; round++) {
     for (const river of rivers) settleRiver(grid, river, seed);
-    settlePools(grid, [source], [], bystrina.profile.values[0]);
+    settleRibbon(grid, bystrina.profile.values[0] as number);
     settlePools(grid, bodies, rivers);
     settleRoads(grid, rivers);
   }

@@ -8,6 +8,10 @@ ui.news:
   close: Zavřít
   version: verze {version}
 news:
+  v20261230_1200:
+    title: Bílá stužka padá do své tůně
+    l1: Tůň pod vodopádem za hradem Strážov teď leží přesně tam, kde voda dopadá.
+    l2: Z tůně teče potok do řeky a na druhý břeh se přechází po plochých kamenech.
   v20261230_0730:
     title: Cestovní kameny si najdeš po svých
     l1: Mapa už neprozradí, kde stojí cestovní kámen, ke kterému ještě neznáš cestu. Ukáže jen ty objevené a kolik jich zbývá.

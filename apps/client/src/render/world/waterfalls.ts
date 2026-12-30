@@ -37,6 +37,7 @@ import {
   FOAM_ALONG,
   fallWater,
   foamLevel,
+  landOrWater,
   planCliffFalls,
   type CliffFall,
   type IsOpen,
@@ -302,6 +303,7 @@ export function createWaterfalls(
   // M6.3: a fall of the coast has its own source, strands and pool (`coast-fall.ts`).
   const coast = coastFalls(scene.props);
   const falls = planCliffFalls(scene.props, land.landAt, heightAt, waterLevelAt);
+  const surfaceAt = landOrWater(land.landAt, waterLevelAt);
   const texture: DataTexture = glowTexture();
   const time = { value: 0 };
   const light = { value: new Color(1, 1, 1) };
@@ -398,7 +400,7 @@ export function createWaterfalls(
           together.map(({ plan, prop }) => {
             // The stream of the lower fall begins at the foot of the upper one.
             const below = together.find((other) => other.above === prop);
-            return waterfallPool(plan, foamLevel(land.landAt, plan.foot, below));
+            return waterfallPool(plan, foamLevel(surfaceAt, plan.foot, below));
           }),
           poolMaterial,
           4,

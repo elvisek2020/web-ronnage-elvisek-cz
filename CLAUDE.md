@@ -751,7 +751,7 @@ Před změnou čti: ADR 0038–0041, 0052, 0060–0063, `docs/modules/discovery.
   mapou), v kotli navíc jen tam, kde je maluje mapa (`craterCrack`, bez puklin do 3 m od srdcí kotlů `CRATER_CLEAR`); žíly a srdce sopky (`volcanoLook`) jen v zavřené skále.
 - **Sopka kolem Popelného kotle** (`volcano.ts` v map-gen, `docs/maps.md`) je předposlední krok výšek (po ní už jen hrad): co je otevřené, rozhoduje země před ní (`HeightResult.walked`), proto nic nezavřela. Dřímá, nikdy nevybuchuje.
 - **Vodopád má za sebou skálu a voda k němu odněkud teče:** rekvizita `waterfall` říká jen směr, šířku a výšku hrany, útes, potok i potůček od paty si hledá klient (`world/cliff-fall.ts`,
-  `client-render-world.md` „Vodopády z hor“). Po změně výšek u Bílé stužky nebo Lipového vodopádu spusť `cliff-fall.test.ts`.
+  `client-render-world.md` „Vodopády z hor“). Tůň Bílé stužky leží u paty útesu, kam voda padá. Po změně výšek u ní nebo u Lipového vodopádu spusť `cliff-fall.test.ts`.
 - **Místa z objevů a úkolů jde najít klávesami** (`place-walks.test.ts` v map-gen, výjimky jmenovitě s důvodem) a řeka mezi otevřenými
   břehy má přechod nejdál po 140 m.
 - **Hrad Strážov** (H1, ADR 0102, `docs/milestones/H1.md`, `client-castle.md`): **podlahy nad zemí (`map.floors`) zná jen mapa a klient, server o výškách neví.** Jedno místo má jednu podlahu, patra nikdy nad sebou, a podlaha nese **celé buňky** (`createFloorField`), jinak by se u zábradlí propadlo. Uvnitř nikdo neútočí, nikdo (ani klidný)
