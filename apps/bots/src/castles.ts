@@ -1,31 +1,5 @@
-/**
- * H1 (docs/modules/bots.md): a landmark with floors of its own (`map.floors`) is a castle: narrow walls and rooms, and it belongs to the players. No name of
- * a castle stands here, the next one is left alone as well.
- */
-import type { ContentBundle, Zone, ZoneArea } from '@ronnage/content-schema';
-
-interface Point {
-  readonly x: number;
-  readonly z: number;
-}
-type Rect = ZoneArea['rect'];
-
-const meet = (a: Rect, b: Rect): boolean =>
-  a.x < b.x + b.width && b.x < a.x + a.width && a.z < b.z + b.depth && b.z < a.z + a.depth;
-
-/** The castles of a zone. */
-export function castlesOf({ maps }: Pick<ContentBundle, 'maps'>, zone: Zone): ZoneArea[] {
-  const floors = (zone.map === undefined ? undefined : maps[zone.map])?.floors ?? [];
-  return zone.areas.filter(
-    ({ kind, rect }) => kind === 'landmark' && floors.some((floor) => meet(rect, floor)),
-  );
-}
-
-export const isInCastle = (castles: readonly ZoneArea[], { x, z }: Point): boolean =>
-  castles.some(
-    ({ rect }) =>
-      x >= rect.x && x <= rect.x + rect.width && z >= rect.z && z <= rect.z + rect.depth,
-  );
+/** H1 (docs/modules/bots.md): castles belong to the players (`castlesOf` of @ronnage/content-schema says which landmarks are castles). */
+import { castlesOf, isInCastle, type ContentBundle } from '@ronnage/content-schema';
 
 /** The content without the quests that begin, end or lead there: a bot would stand before a person it never talks to, or gather spoons in the rooms. */
 export function withoutCastles(content: ContentBundle): ContentBundle {

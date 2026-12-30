@@ -68,7 +68,7 @@ now, endsMs: now + waystone_channel_s × 1000}` (vlastní zastavení tedy sesíl
 (`teleport` s důvodem `jump`) a žádné nabíjení nezačne ani nečte. `TravelChannel`, `travel.started`, `travel.ended` i `travelStateOf` nesou `portal: true` a v `to` id portálu.
 Funguje i bez `balance.world`.
 
-`travel.meet` (D1b „Sejít se“, `meet.ts`, [D1 §4.5](../milestones/D1.md)): totéž sesílání odkudkoli, trvá `balance.party.meet.channel_s` a skončí na kruhu u **vlastního známého** kamene nejbližšího místu, kde kamarád stojí na začátku. Odmítnutí jdou jen přes
+`travel.meet` (D1b „Sejít se“, `meet.ts`, [D1 §4.5](../milestones/D1.md)): totéž sesílání odkudkoli, trvá `balance.party.meet.channel_s` a skončí na kruhu u **vlastního známého** kamene nejbližšího místu, kde kamarád stojí na začátku (z kamene na skále se počítá i cesta dolů, `metresFromStone`: kdo stojí pod útesem hradu, k tomu je blíž Sedlo). Odmítnutí jdou jen přes
 `party.rejected` v pořadí `invalid` → `unavailable` → `no_member` → `away` → `dead` → `sitting` → `busy` → `in_combat` → `near` (do `meet.near_m`) → `cooldown {seconds}` → `no_closer` (žádný známý kámen, nebo by byl od kamaráda dál než postava sama). Přeruší ho totéž co kámen a pak nestojí nic.
 Má vlastní hodiny `cooldown_s` podle postavy (nový vstup je nezruší); nabíjení kamenů nečte ani nenastavuje. `TravelChannel`, `travel.started`, `travel.ended` i `travelStateOf` nesou `meet: true`, `from` i `to` je ten kámen.
 

@@ -1235,8 +1235,8 @@ areas:
     # From behind the outer gate on: the meadow under the north-western cliff is not the castle (castle.test.ts of tools/map-gen).
     rect: { x: 909, z: 493, width: 82.5, depth: 111 }
     discover: { xp: 600 }
-    # Everybody north of the way up would be sent into the rock.
-    way_in: { x: 850, z: 591, from: { x: 0, z: 0, width: 996, depth: 583 } }
+    # Everybody north of the way up would be sent into the rock, also from Orlí římsa in the east.
+    way_in: { x: 850, z: 591, from: { x: 0, z: 0, width: 1024, depth: 583 } }
   - id: ash_cauldron
     name_key: area.greenhollow.ash_cauldron
     kind: landmark
@@ -1469,6 +1469,8 @@ waystones:
   # P1
   - { id: brodec, name_key: waystone.brodec.name, x: 450, z: 1657 }
   - { id: cekarna, name_key: waystone.cekarna.name, x: 334, z: 1977 }
+  # The court of the castle Strážov (`CASTLE_WAYSTONE` of @ronnage/shared). One finds it by walking there; no respawn point.
+  - { id: strazov, name_key: waystone.strazov.name, x: 964, z: 539 }
 # R2.4: the arch west of the rock leads to the top of Černá Hláska, another one back down (docs/milestones/R2.md §25). The way
 # up opens with the last quest of chapter 7 and stays open, the way down never asks. `arrive` = `WATCH_ARRIVALS` of tools/map-gen.
 portals:

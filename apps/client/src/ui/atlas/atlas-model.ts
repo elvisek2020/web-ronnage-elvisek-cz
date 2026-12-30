@@ -223,6 +223,29 @@ export function isWaystoneKnown(
 }
 
 /**
+ * The stones a map, a list or a count may show. One that stands in a hidden place high on its rock (`discover` with a `way_in`: the court of
+ * the castle Strážov) keeps quiet with it, its name would give the place away; it shows once the place or the stone itself is found.
+ * Staff see every stone, they jump there. „Konec světa“ lies open on the flats and was always shown. Pure.
+ */
+export function shownWaystones(
+  zone: Pick<WorldGuideZone, 'areas' | 'waystones'>,
+  waystones: ReadonlySet<string>,
+  landmarks: ReadonlySet<string>,
+  isStaff = false,
+): readonly WorldGuideWaystone[] {
+  const stones = zone.waystones ?? [];
+  if (isStaff) return stones;
+  const secret = zone.areas.filter(
+    ({ id, discover, wayIn }) => discover && wayIn && !landmarks.has(id),
+  );
+  return stones.filter(
+    (stone) =>
+      isWaystoneKnown(stone, waystones) ||
+      !secret.some(({ rect }) => inRect(rect, stone.x, stone.z)),
+  );
+}
+
+/**
  * State of each stone: `here` = the stone the character stands at, `travel` = another known stone
  * it can travel to right now (it stands at a known stone), `known`, `unknown`.
  */

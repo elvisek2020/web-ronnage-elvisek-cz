@@ -27,6 +27,7 @@ import {
   scaleBarMetres,
   screenToWorld,
   unlockedRespawnPoints,
+  shownWaystones,
   waystoneMarks,
   worldToScreen,
   zoomAt,
@@ -159,6 +160,24 @@ describe('waystones', () => {
     expect(none).toEqual(['known', 'unknown', 'unknown']);
     const at = waystoneMarks(STONES, new Set(['rakosna']), 'lipovec').map((mark) => mark.state);
     expect(at).toEqual(['here', 'unknown', 'travel']);
+  });
+
+  it('keeps quiet about a stone in a hidden place on a rock until one of them is found; staff see it (H1)', () => {
+    const onRock = { wayIn: { x: 300, z: 300, from: { x: 0, z: 0, width: 512, depth: 512 } } };
+    const hidden = (extra: Partial<WorldGuideArea>) => ({
+      areas: [area('castle', 'landmark', [380, 400, 40, 40], { discover: { xp: 600 }, ...extra })],
+      waystones: STONES,
+    });
+    const ids = (...args: Parameters<typeof shownWaystones>) =>
+      shownWaystones(...args).map(({ id }) => id);
+    const [none, all] = [new Set<string>(), ['lipovec', 'navrsi', 'rakosna']];
+    expect(ids(hidden(onRock), none, none)).toEqual(['lipovec', 'navrsi']);
+    expect(ids(hidden(onRock), none, new Set(['castle']))).toEqual(all);
+    expect(ids(hidden(onRock), new Set(['rakosna']), none)).toEqual(all);
+    expect(ids(hidden(onRock), none, none, true)).toEqual(all);
+    // „Konec světa“ lies open on the flats; a rock with nothing to discover hides nothing.
+    expect(ids(hidden({}), none, none)).toEqual(all);
+    expect(ids(hidden({ ...onRock, discover: null }), none, none)).toEqual(all);
   });
 
   it('finds the nearest known stone within the use radius only', () => {

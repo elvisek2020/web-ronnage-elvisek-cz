@@ -9,7 +9,7 @@
  * - the commands of the tab „Boti“ (`precheck`, `execute`; role, `admin_only`, audit and `gm_result` stay in
  *   ZoneSocial) and `gm_bots` for watching staff.
  */
-import type { ContentBundle } from '@ronnage/content-schema';
+import { castlesOf, isInCastle, type ContentBundle } from '@ronnage/content-schema';
 import {
   BOTS_LIMITS,
   BOTS_STATUS_INTERVAL_MS,
@@ -307,7 +307,10 @@ export class ZoneBots implements SocialBots {
     const region = ({ x, z }: Point) => areaAt(this.wild, x, z);
     const isSafe = (at: Point) => (region(at)?.level_range?.min ?? 1) <= highest;
     if (isSafe(position)) return;
-    const safe = (zone.waystones ?? []).filter(isSafe);
+    const castles = castlesOf(content, zone); // They belong to the players (docs/modules/bots.md).
+    const safe = (zone.waystones ?? []).filter(
+      (stone) => isSafe(stone) && !isInCastle(castles, stone),
+    );
     const chosen = safe.filter((stone) => plan.regions.includes(region(stone)?.id ?? ''));
     const homes: readonly Point[] = chosen.length > 0 ? chosen : safe;
     const slot = director?.slotOf(characterId) ?? 0;

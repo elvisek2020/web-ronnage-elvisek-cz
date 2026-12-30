@@ -25,8 +25,10 @@ import {
   CASTLE_ROAD,
   CASTLE_TERRACE,
   CASTLE_WARD,
+  CASTLE_WAYSTONE,
   castlePlaceAt,
   inCastleRect,
+  metresFromStone,
 } from '@ronnage/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { nearestOnPolyline } from './canvas';
@@ -321,6 +323,78 @@ describe('ways in the castle', () => {
   });
 });
 
+describe('the waystone of the court', () => {
+  it('stands under the sky where the plan says, five metres free around it, nothing between it and the gate', () => {
+    const { canvas } = generated;
+    const { id, x, z } = CASTLE_WAYSTONE;
+    expect(zone.waystones!.find((stone) => stone.id === id)).toMatchObject({ x, z });
+    // Settled by the owner: it is found by walking there, and nobody returns there after a defeat.
+    expect(zone.waystones!.find((stone) => stone.id === id)!.known_by_default).toBe(false);
+    expect(zone.respawn_points!.some(({ waystone }) => waystone === id)).toBe(false);
+    let closed = 0;
+    canvas.forCircle(x, z, 5, (index, cx, cz) => {
+      closed += canvas.blocked[index] as number;
+      expect(floors.at(cx, cz), `${cx}, ${cz}`).toBeNull();
+    });
+    expect(closed).toBe(4);
+    const gate = spot(0, CASTLE.halfZ);
+    for (let t = 0; t < 0.95; t += 0.02) {
+      const at = { x: gate.x + (x - gate.x) * t, z: gate.z + (z - gate.z) * t };
+      expect(canvas.blocked[canvas.indexAt(at.x, at.z)], JSON.stringify(at)).toBe(0);
+    }
+  });
+
+  it('is in nobody\u2019s way: from the gate to both doors of the palace and to the stairs, nor in the round of Lampert', () => {
+    const gate = spot(0, 26);
+    // Middles of the doors (`DOORS`) and the feet of both stairs to the walls.
+    for (const door of [spot(-3.7, -8.4), spot(10, -8.4), spot(-28, 24.5), spot(28, 24.5)])
+      expect(
+        nearestOnPolyline([gate, door], CASTLE_WAYSTONE.x, CASTLE_WAYSTONE.z).distance,
+        JSON.stringify(door),
+      ).toBeGreaterThan(4);
+    const route = zone.npcs.find(({ npc }) => npc === 'npc.night_watch_lampert')!.route!;
+    const at = new Map(route.stops.map((stop) => [stop.id, stop]));
+    let from: Point = route.stops[0]!;
+    for (const { to, via = [] } of route.trips) {
+      const way = [from, ...via, at.get(to)!];
+      // Beyond the landing ring: he never walks through somebody who has just arrived.
+      expect(
+        nearestOnPolyline(way, CASTLE_WAYSTONE.x, CASTLE_WAYSTONE.z).distance,
+        to,
+      ).toBeGreaterThan(content.balance.world!.waystone_arrival_ring_m.max + 1);
+      from = at.get(to)!;
+    }
+  });
+});
+
+describe('the way from the waystone', () => {
+  it('counts the way down: the stone of Sedlo is nearer to what lies under the cliff, the one of the court to what lies before the gate', () => {
+    const rocks = zone.areas.map(({ rect, way_in: way }) => ({ rect, way }));
+    const nearest = (place: Point) =>
+      zone.waystones!.reduce((a, b) =>
+        metresFromStone(b, place, rocks) < metresFromStone(a, place, rocks) ? b : a,
+      ).id;
+    const walk = waysFrom({ x: CASTLE_WAYSTONE.x, z: CASTLE_WAYSTONE.z + 2 });
+    // The spring of Bílá stužka, wolves, the strong ones of the ridge, Orlí římsa.
+    for (const under of [
+      { x: 960, z: 463 },
+      { x: 926, z: 452 },
+      { x: 944, z: 398 },
+      { x: 1000, z: 350 },
+    ]) {
+      expect(nearest(under), JSON.stringify(under)).toBe('sedlo');
+      // One walks at least as far as it says.
+      expect(walk(under)).toBeGreaterThan(metresFromStone(CASTLE_WAYSTONE, under, rocks) * 0.9);
+    }
+    for (const near of [
+      { x: 945, z: 595 },
+      { x: 982, z: 628 },
+      { x: 976, z: 512 },
+    ])
+      expect(nearest(near), JSON.stringify(near)).toBe('strazov');
+  });
+});
+
 describe('the area of the castle', () => {
   const area = () => zone.areas.find(({ id }) => id === 'strazov')!;
   const inArea = (x: number, z: number) => {
@@ -478,6 +552,11 @@ describe('neighbours of the castle', () => {
         id,
         ...at,
         reach: use_radius_m,
+      })),
+      // One finds a stone from farther away than one uses it.
+      ...(zone.waystones ?? []).map(({ id, x, z }) => ({
+        ...{ id: `stone ${id}`, x, z },
+        reach: content.balance.world!.waystone_discover_radius_m,
       })),
       ...content.quests!.objects.flatMap(({ id, points }) =>
         points.map(({ x, z }) => ({

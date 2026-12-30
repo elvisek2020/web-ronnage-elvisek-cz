@@ -5,7 +5,7 @@
  * the castle, and outside `CASTLE_LAND` only the way up to the outer gate is new.
  *
  * `placeCastle` only closes what the rock made steep, never opens land the plan does not name. The walls of the castle itself are drawn by
- * the client from the same plan; what stands here as props is what the old models can do: the ruined wall of the ward, garden, well, lime tree.
+ * the client from the same plan; what stands here as props is what the old models can do: the ruined wall of the ward, garden, well, lime tree, waystone.
  */
 import { MAX_WALKABLE_SLOPE } from '@ronnage/content-schema';
 import {
@@ -14,6 +14,7 @@ import {
   CASTLE_ROAD,
   CASTLE_WARD,
   CASTLE_WARD_SOLIDS,
+  CASTLE_WAYSTONE,
   castlePlaceAt,
   inCastleRect,
 } from '@ronnage/shared';
@@ -23,6 +24,7 @@ import { HEIGHT_SPACING_M, type HeightGrid } from './height-grid';
 import type { Point } from './layout';
 import type { PropSpec } from './prop-spec';
 import { slopeAt, WALK_SLOPE } from './slope-rule';
+import { facingDeg } from './south-canvas';
 import { floodFrom } from './world';
 
 /** What a `rock_large` closes at scale 1 (m), as `ROCK_LARGE_RADIUS_M` of ./index, which imports this file; the test compares the cells. */
@@ -136,6 +138,14 @@ export const castleProps = (): PropSpec[] => [
   { model: 'tree_pine', x: 1006.2, z: 561.5, rotationDeg: 75, scale: 0.95 },
   { model: 'tree_pine', x: 1009.4, z: 560.4, rotationDeg: 200, scale: 0.75 },
   { model: 'tree_pine', x: 1011.4, z: 557.4, rotationDeg: 310, scale: 0.85 },
+  // The waystone looks to the gate; on paving it stands on steps, as in Kotvín. Behind everything older, for the reason above.
+  {
+    ...{ model: 'waystone', style: 'stone_base', x: CASTLE_WAYSTONE.x, z: CASTLE_WAYSTONE.z },
+    rotationDeg: facingDeg(
+      CASTLE.x - CASTLE_WAYSTONE.x,
+      CASTLE.z + CASTLE.halfZ - CASTLE_WAYSTONE.z,
+    ),
+  },
 ];
 
 /** Opens and closes the cells of the plan in every canvas that holds them. Throws where the land of the plan does not hang together. */

@@ -8,7 +8,10 @@ Server je autoritativní (Colyseus 0.18, Node 26). Herní logika žije v čisté
 `packages/sim` a obsah (moby, předměty, skilly, dropy) v YAML souborech validovaných schématem.
 Klient je Vite + three s HTML overlay UI.
 
-**Stav:** aktuální vydání je **20261229.2300** (29. 12. 2026, protokol v11, obsah formátu 13, nastavení klienta 8, bez migrace): **nové první oblečení** obou povolání
+**Stav:** aktuální vydání je **20261230.0130** (30. 12. 2026, protokol v11, obsah formátu 13, nastavení klienta 8, bez migrace): osmnáctý cestovní kámen na nádvoří hradu
+([H1](docs/milestones/H1.md) §13) a vodopády z hor, které tečou po skále ([client-render-world.md](docs/modules/client-render-world.md)).
+
+Vydání **20261229.2300** (29. 12. 2026, bez migrace) přineslo **nové první oblečení** obou povolání
 ([client-armour.md](docs/modules/client-armour.md)) a 41 namluvených vět, které zazní jen ve své chvíli ([client-voice.md](docs/modules/client-voice.md)).
 
 Vydání **20261229.1900** (29. 12. 2026, migrace `0027_report_view`) přineslo **štíhlejší postavy**
@@ -1565,6 +1568,12 @@ nic navíc.
 - Při výpadku databáze smí údržba i vypnutí čekat na poslední uložení celých `MAINTENANCE_DRAIN_TIMEOUT_S` (20 s).
 - Zkouška po vydání: sledovaný úkol „Kdo nespí“ vede ke Kašparovi, obrazovka smrti neslibuje náměstí, `ronnage_tick_duration_ms` v Grafaně klesne.
 - **Návrat na 20261228.0800** nic nepotřebuje.
+
+**Před nasazením 20261230.0130** (cestovní kámen na hradě, vodopády; protokol v11, obsah formátu 13, nastavení klienta 8, bez migrace, žádná nová proměnná):
+
+- Změnila se mapa i obsah: server, klient i boti jen z jednoho commitu (`RONNAGE_TAG`, `check-images.sh`). Soubory `docker-compose*.yml`, `.env` ani skripty v `ops/` se nemění.
+- Zkouška po vydání: na nádvoří hradu stojí kámen „Nádvoří hradu“, po objevení se k němu dá cestovat, po smrti se postava dál probouzí v nejbližší osadě.
+- **Návrat na 20261229.2300** nic nepotřebuje: objevený kámen hradu starší server přeskočí a řádek v databázi zůstane.
 
 **Před nasazením 20261229.2300** (nové první oblečení, věty pro chvíli; protokol v11, obsah formátu 13, nastavení klienta 8, bez migrace, žádná nová proměnná):
 

@@ -1,25 +1,18 @@
 /**
- * M6.2 waterfalls (docs/milestones/M6.2.md §10.5, §10.4): every `waterfall` prop (also the backdrop
- * falls outside the zone, e.g. Lipový vodopád) as a curved sheet of streaming water with a bright
- * lip and foam at its foot, rising spray (one points cloud for all falls), soft mist glows, and on
- * `high` a rainbow in the mist of Bílá stužka (`white_ribbon`) when the sun stands behind the
- * camera. Round 1: the sheets take the same distance/height-ordered fog as everything else (no
- * fog cap), streaks are sized in metres and timed by the real fall, a foam pool churns at every
- * foot.
- * Sized props: `width` = fall width, `height` = drop; the water falls towards the prop's facing
- * (`rot`, heading convention), the sheet spans its local x.
+ * Waterfalls (docs/modules/client-render-world.md „Vodopády z hor“): the falls of the mountains with their rock, stream and brook
+ * (`cliff-fall.ts`), the fall of the coast (`coast-fall.ts`), rising spray (one points cloud for all falls), soft mist glows, and on `high` a
+ * rainbow in the mist of Bílá stužka (`white_ribbon`) when the sun stands behind the camera.
+ * Sized props: `width` = fall width, `height` = drop; the water falls towards the prop's facing (`rot`, heading convention).
  */
 import type { MapProp, WorldGuideArea, ZoneScene } from '@ronnage/content-schema';
 import {
   AdditiveBlending,
   BufferGeometry,
   Color,
-  DodecahedronGeometry,
   DoubleSide,
   Float32BufferAttribute,
   Group,
   Mesh,
-  MeshLambertMaterial,
   Points,
   RingGeometry,
   ShaderMaterial,
@@ -27,14 +20,29 @@ import {
   SpriteMaterial,
   UniformsLib,
   UniformsUtils,
+  Uint32BufferAttribute,
+  Vector2,
   Vector3,
   type DataTexture,
+  type MeshLambertMaterial,
 } from 'three';
 import type { AtmosphereUniforms } from '../atmosphere';
 import { propSize, type HeightAt } from '../props';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { hash01 } from './ground-palette';
+import { WET_BY_VERTEX, brokenRockMaterial } from './broken-rock';
+import {
+  buildCliffWater,
+  buildFallCliff,
+  FOAM_ACROSS,
+  FOAM_ALONG,
+  fallWater,
+  foamLevel,
+  planCliffFalls,
+  type CliffFall,
+  type IsOpen,
+} from './cliff-fall';
 import { glowTexture } from './landmarks';
+import { glslFloat } from './shader-chunks';
 import {
   COAST_FALL_VERTEX,
   FALL_MISTS,
@@ -48,8 +56,6 @@ import {
 } from './coast-fall';
 import { coastFalls, createFallRocks } from './fall-rocks';
 
-const SHEET_COLUMNS = 10;
-const SHEET_ROWS = 18;
 /** Spray particles per metre of fall width (capped per fall). */
 const SPRAY_PER_M = 14;
 const SPRAY_MAX = 260;
@@ -58,241 +64,93 @@ export const FALL_VIEW_M = 850;
 /** The rock beside a fall of the coast is drawn this near (m). */
 const CLIFF_VIEW_M = 380;
 
-/** The sheet starts this far behind the lip, inside the rock it pours from (m). */
-const SHEET_LIP_INSET_M = 0.7;
-/** Round 2: share of the sheet rolling over the lip, widening of the sheet at the foot. */
-const LIP_SHARE = 0.15;
-const SHEET_WIDEN = 1.4;
-/** Sideways curvature of the sheet's bent normal (radians from the middle to an edge). */
-const SHEET_BEND_RAD = 0.55;
+const POOL_RINGS = 7;
+const POOL_SEGMENTS = 36;
 
 /**
- * Sheet geometry of one fall in world space: uv.x across, uv.y from the lip (0) to the foot (1).
- * Round 1: `fallSize` (width, drop in metres) lets the shader scale its streaks to the real size
- * of every fall, `fallNormal` is a bent normal (the sheet curves sideways and tips forward at the
- * foot) for a soft Lambert / Fresnel term.
+ * Foam at the foot of a fall, under all its strands, on the land it runs over (`levelAt`); uv.x = share of the radius, uv.y = metres above the foot. Pure.
  */
-export function waterfallSheet(prop: MapProp, footY: number): BufferGeometry {
-  const { width, height } = propSize(prop);
-  const dirX = Math.sin(prop.rot);
-  const dirZ = Math.cos(prop.rot);
-  // Across = local x turned by rot (perpendicular to the flow).
-  const acrossX = Math.cos(prop.rot);
-  const acrossZ = -Math.sin(prop.rot);
+export function waterfallPool(
+  { foot, dirX, dirZ, width }: Pick<CliffFall['plan'], 'foot' | 'dirX' | 'dirZ' | 'width'>,
+  levelAt: HeightAt,
+): BufferGeometry {
+  const [x, z] = [foot[0] + dirX * width * 0.1, foot[2] + dirZ * width * 0.1];
   const positions: number[] = [];
   const uvs: number[] = [];
-  const sizes: number[] = [];
-  const normals: number[] = [];
-  // Round 2: the top LIP_SHARE of the sheet rolls over the lip on a quarter circle (the water
-  // arrives flowing outwards, then drops), and the sheet widens 1.4× towards the foot.
-  const lipR = Math.min(Math.max(height * 0.09, 1.2), 4);
-  const lipDrop = lipR;
-  for (let j = 0; j <= SHEET_ROWS; j++) {
-    const v = j / SHEET_ROWS;
-    let out: number;
-    let y: number;
-    if (v <= LIP_SHARE) {
-      const theta = (v / LIP_SHARE) * (Math.PI / 2);
-      out = -SHEET_LIP_INSET_M - lipR * 0.6 + lipR * Math.sin(theta);
-      y = footY + height - lipDrop * (1 - Math.cos(theta));
-    } else {
-      // Falls in a parabola from the lip and fans out at the foot.
-      const w = (v - LIP_SHARE) / (1 - LIP_SHARE);
-      out = -SHEET_LIP_INSET_M + lipR * 0.4 + w * 0.8 + w * w * 2.2;
-      y = footY + (height - lipDrop) * (1 - w) - (w > 0.95 ? (w - 0.95) * 4 : 0);
-    }
-    const fan = 1 + v * v * (SHEET_WIDEN - 1);
-    for (let i = 0; i <= SHEET_COLUMNS; i++) {
-      const u = i / SHEET_COLUMNS;
-      const a = (u - 0.5) * width * fan;
-      const bulge = Math.sin(u * Math.PI) * 0.35;
-      positions.push(
-        prop.x + acrossX * a + dirX * (out + bulge),
-        y,
-        prop.z + acrossZ * a + dirZ * (out + bulge),
-      );
-      uvs.push(u, v);
-      sizes.push(width * fan, height);
-      const bend = (u - 0.5) * 2 * SHEET_BEND_RAD;
-      const tip = 0.15 + 0.35 * v;
-      const nx = dirX * Math.cos(bend) + acrossX * Math.sin(bend);
-      const nz = dirZ * Math.cos(bend) + acrossZ * Math.sin(bend);
-      const len = Math.hypot(nx, tip, nz);
-      normals.push(nx / len, tip / len, nz / len);
-    }
-  }
   const index: number[] = [];
-  for (let j = 0; j < SHEET_ROWS; j++) {
-    for (let i = 0; i < SHEET_COLUMNS; i++) {
-      const a = j * (SHEET_COLUMNS + 1) + i;
-      const b = a + 1;
-      const c = a + SHEET_COLUMNS + 1;
-      const d = c + 1;
-      index.push(a, c, d, a, d, b);
+  for (let ring = 0; ring <= POOL_RINGS; ring++) {
+    const share = ring / POOL_RINGS;
+    for (let i = 0; i < POOL_SEGMENTS; i++) {
+      const a = (i / POOL_SEGMENTS) * Math.PI * 2;
+      // Slightly uneven rim (deterministic).
+      const r = share * (0.85 + 0.15 * Math.sin(a * 3 + x * 0.1) * Math.cos(a * 2 + z * 0.1));
+      const across = Math.cos(a) * r * width * FOAM_ACROSS;
+      const along = Math.sin(a) * r * width * FOAM_ALONG;
+      const [px, pz] = [x + dirZ * across + dirX * along, z - dirX * across + dirZ * along];
+      const y = levelAt(px, pz);
+      positions.push(px, y, pz);
+      uvs.push(share, y - foot[1]);
+      if (ring === POOL_RINGS) continue;
+      const k = ring * POOL_SEGMENTS + i;
+      const next = ring * POOL_SEGMENTS + ((i + 1) % POOL_SEGMENTS);
+      index.push(k, next, next + POOL_SEGMENTS, k, next + POOL_SEGMENTS, k + POOL_SEGMENTS);
     }
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
-  geometry.setAttribute('fallSize', new Float32BufferAttribute(sizes, 2));
-  geometry.setAttribute('fallNormal', new Float32BufferAttribute(normals, 3));
   geometry.setIndex(index);
   geometry.computeBoundingSphere();
   return geometry;
 }
 
-/**
- * Round 2: boulders framing a fall (two at the lip beside the sheet, two or three at the plunge
- * pool), lumpy dodecahedra in weathered rock greys, world placed. Deterministic. Pure.
- */
-export function waterfallRocks(prop: MapProp, footY: number): BufferGeometry[] {
-  const { width, height } = propSize(prop);
-  const dirX = Math.sin(prop.rot);
-  const dirZ = Math.cos(prop.rot);
-  const acrossX = Math.cos(prop.rot);
-  const acrossZ = -Math.sin(prop.rot);
-  const seed = Math.round(prop.x * 7 + prop.z * 13);
-  const spots: Array<[number, number, number, number]> = [
-    // [across (m), out (m), y above foot (m), radius (m)]
-    [-width * 0.62, -0.6, height + 0.2, width * 0.32],
-    [width * 0.6, -0.4, height - 0.3, width * 0.28],
-    [-width * 0.75, 2.4, 0.4, width * 0.36],
-    [width * 0.78, 2.9, 0.2, width * 0.3],
-    [width * 0.25, 4.6 + width * 0.3, -0.2, width * 0.18],
-  ];
-  const out: BufferGeometry[] = [];
-  const color = new Color();
-  spots.forEach(([a, o, y, r], k) => {
-    const radius = Math.max(r, 1.2);
-    const rock = new DodecahedronGeometry(1, 1);
-    const position = rock.getAttribute('position');
-    for (let i = 0; i < position.count; i++) {
-      const vx = position.getX(i);
-      const vy = position.getY(i);
-      const vz = position.getZ(i);
-      const lump =
-        0.78 + 0.44 * hash01(Math.round(vx * 9) + k * 31, Math.round(vy * 9 + vz * 5), seed);
-      position.setXYZ(i, vx * lump * radius, vy * lump * radius * 0.72, vz * lump * radius);
-    }
-    rock.rotateY(hash01(k, seed, 3) * Math.PI * 2);
-    rock.translate(prop.x + acrossX * a + dirX * o, footY + y, prop.z + acrossZ * a + dirZ * o);
-    rock.deleteAttribute('uv');
-    rock.computeVertexNormals();
-    const colors = new Float32Array(position.count * 3);
-    color.setHex(0x6d6a63).multiplyScalar(0.8 + 0.3 * hash01(k, seed, 5));
-    for (let i = 0; i < position.count; i++) {
-      // Wet, darker undersides and moss on top.
-      const ny = rock.getAttribute('normal').getY(i);
-      const shade = ny > 0.55 ? 1.05 : ny < -0.2 ? 0.6 : 0.85;
-      colors[i * 3] = color.r * shade * (ny > 0.7 ? 0.8 : 1);
-      colors[i * 3 + 1] = color.g * shade;
-      colors[i * 3 + 2] = color.b * shade * (ny > 0.7 ? 0.75 : 1);
-    }
-    rock.setAttribute('color', new Float32BufferAttribute(colors, 3));
-    out.push(rock);
-  });
+/** The rock of the falls of one mountain. */
+function cliffMesh(
+  falls: readonly CliffFall[],
+  land: FallLand,
+  material: MeshLambertMaterial,
+): Mesh<BufferGeometry, MeshLambertMaterial> {
+  const {
+    positions,
+    shades,
+    wet,
+    land: under,
+    index,
+  } = buildFallCliff(falls, land.landAt, land.isOpen);
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('cragShade', new Float32BufferAttribute(shades, 1));
+  geometry.setAttribute('cragWetness', new Float32BufferAttribute(wet, 1));
+  geometry.setAttribute('cragLand', new Float32BufferAttribute(under, 4));
+  geometry.setIndex(new Uint32BufferAttribute(index, 1));
+  geometry.computeVertexNormals();
+  geometry.computeBoundingSphere();
+  const mesh = new Mesh(geometry, material);
+  mesh.name = 'waterfalls:rock';
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
+}
+
+/** Falls nearer to each other than this share their meshes (m). */
+const TOGETHER_M = 100;
+
+function neighbours(falls: readonly CliffFall[]): CliffFall[][] {
+  const out: CliffFall[][] = [];
+  for (const fall of falls) {
+    const near = out.find((group) =>
+      group.some(({ prop }) => Math.hypot(prop.x - fall.prop.x, prop.z - fall.prop.z) < TOGETHER_M),
+    );
+    if (near) near.push(fall);
+    else out.push([fall]);
+  }
   return out;
 }
-
-/** Foam pool at the foot of a fall: a flat disc (centre + rim ring) with a radial uv. */
-export function waterfallPool(x: number, y: number, z: number, radius: number): BufferGeometry {
-  const segments = 24;
-  const positions: number[] = [x, y, z];
-  const uvs: number[] = [0, 0];
-  for (let i = 0; i < segments; i++) {
-    const a = (i / segments) * Math.PI * 2;
-    // Slightly uneven rim (deterministic).
-    const r = radius * (0.85 + 0.15 * Math.sin(a * 3 + x * 0.1) * Math.cos(a * 2 + z * 0.1));
-    positions.push(x + Math.cos(a) * r, y, z + Math.sin(a) * r);
-    uvs.push(1, a / (Math.PI * 2));
-  }
-  const index: number[] = [];
-  for (let i = 0; i < segments; i++) index.push(0, 1 + ((i + 1) % segments), 1 + i);
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
-  geometry.setIndex(index);
-  geometry.computeBoundingSphere();
-  return geometry;
-}
-
-const SHEET_VERTEX = /* glsl */ `
-#include <common>
-#include <fog_pars_vertex>
-attribute vec2 fallSize;
-attribute vec3 fallNormal;
-varying vec2 vFallUv;
-varying vec2 vFallSize;
-varying vec3 vFallNormal;
-varying vec3 vFallWorld;
-void main() {
-  vFallUv = uv;
-  vFallSize = fallSize;
-  vFallNormal = fallNormal;
-  vec4 world = modelMatrix * vec4( position, 1.0 );
-  vFallWorld = world.xyz;
-  vec4 mvPosition = viewMatrix * world;
-  gl_Position = projectionMatrix * mvPosition;
-  #include <fog_vertex>
-}
-`;
 
 const FALL_NOISE = /* glsl */ `
 float fHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float fNoise(vec2 p) {
   vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
   return mix(mix(fHash(i), fHash(i + vec2(1.0, 0.0)), u.x), mix(fHash(i + vec2(0.0, 1.0)), fHash(i + vec2(1.0, 1.0)), u.x), u.y);
-}
-`;
-
-/**
- * Round 1 sheet: streaks in metres (≈ 0.8 m across, several metres along, about 1:8) that move
- * with the real fall time τ (y = v0·τ + g·τ²/2): features accelerate and stretch as they fall and
- * the pattern never shears over time (the old uv·speed scroll compressed into static). A darker
- * translucent body under bright streaks, a Lambert / Fresnel term from the bent normal, noisy
- * edges, a white lip and a foam band at the foot.
- */
-const SHEET_FRAGMENT = /* glsl */ `
-#include <common>
-#include <fog_pars_fragment>
-uniform float uFallTime;
-uniform vec3 uFallLight;
-uniform vec3 uFallSun;
-varying vec2 vFallUv;
-varying vec2 vFallSize;
-varying vec3 vFallNormal;
-varying vec3 vFallWorld;
-${FALL_NOISE}
-void main() {
-  vec2 m = vFallUv * vFallSize;
-  // Fall time from the lip (s): v0 = 2 m/s, g = 9.8 m/s².
-  float tau = (sqrt(4.0 + 19.6 * m.y) - 2.0) / 9.8;
-  float phase = tau - uFallTime * 0.55;
-  float across = m.x / 0.8;
-  float streak = fNoise(vec2(across, phase * 3.2)) * 0.6
-    + fNoise(vec2(m.x / 0.33 + 3.0, phase * 7.5 + 4.0)) * 0.3
-    + fNoise(vec2(m.x / 2.4 - 7.0, phase * 1.1)) * 0.25;
-  float white = smoothstep(0.5, 0.95, streak);
-  float edgeJitter = 0.06 + 0.07 * fNoise(vec2(m.y / 1.7 - uFallTime * 2.0, 5.0));
-  float edge = smoothstep(0.0, edgeJitter, vFallUv.x) * smoothstep(1.0, 1.0 - edgeJitter, vFallUv.x);
-  float lip = smoothstep(0.06, 0.0, vFallUv.y);
-  float foot = smoothstep(0.8, 1.0, vFallUv.y);
-  // Spray haze thickens towards the foot.
-  float churn = fNoise(vec2(m.x / 0.6, m.y / 0.9 - uFallTime * 3.5));
-  vec3 body = vec3(0.25, 0.42, 0.5);
-  vec3 foam = vec3(0.93, 0.97, 1.0);
-  float whiteAmount = clamp(white * 0.9 + lip + foot * (0.55 + 0.45 * churn), 0.0, 1.0);
-  vec3 water = mix(body, foam, whiteAmount);
-  // Light from the bent normal: soft Lambert plus a sky-bright Fresnel rim.
-  vec3 n = normalize(vFallNormal);
-  vec3 viewDir = normalize(cameraPosition - vFallWorld);
-  float lambert = 0.55 + 0.45 * max(dot(n, uFallSun), 0.0);
-  float fresnel = pow(1.0 - abs(dot(n, viewDir)), 3.0);
-  water = water * lambert + vec3(0.55, 0.68, 0.78) * fresnel * 0.35;
-  float alpha = (0.5 + whiteAmount * 0.45) * edge;
-  alpha *= 0.82 + 0.18 * churn;
-  gl_FragColor = vec4(water * uFallLight, clamp(alpha, 0.0, 0.95));
-  #include <fog_fragment>
 }
 `;
 
@@ -327,7 +185,12 @@ void main() {
     + fNoise(p / 0.25 - vec2(uFallTime * 1.7, uFallTime * 1.1)) * 0.4;
   float foam = smoothstep(0.35, 0.75, churn + (1.0 - r) * 0.35);
   vec3 color = mix(vec3(0.28, 0.45, 0.52), vec3(0.92, 0.96, 1.0), foam);
-  float alpha = smoothstep(1.0, 0.55, r) * (0.55 + 0.4 * foam);
+  // It thins out where it runs up its shore.
+  float alpha = smoothstep(1.0, 0.55, r) * (0.55 + 0.4 * foam) * (1.0 - 0.85 * smoothstep(0.12, 0.5, vPoolUv.y + 0.25 * (churn - 0.5)));
+  // 'low' maps no tones: there it would burn out.
+#if !( defined( USE_FOG ) && defined( FOG_EXP2 ) )
+  color *= 0.84;
+#endif
   gl_FragColor = vec4(color * uFallLight, alpha);
   #include <fog_fragment>
 }
@@ -377,6 +240,11 @@ void main() {
     gl_FragColor.a *= 1.0 - sprayFog;
   #endif
   gl_FragColor.a *= 1.0 - smoothstep( 140.0, 260.0, vSprayDepth );
+  // Right before the camera it would hide the character.
+  gl_FragColor.a *= smoothstep( 2.0, 8.0, vSprayDepth ) * mix( 0.45, 1.0, smoothstep( 14.0, 45.0, vSprayDepth ) );
+#if !( defined( USE_FOG ) && defined( FOG_EXP2 ) )
+  gl_FragColor.a *= 0.4;
+#endif
 }
 `;
 
@@ -406,9 +274,19 @@ export interface WaterfallQuality {
 
 export interface Waterfalls {
   readonly group: Group;
+  /** Whether a point lies in the water at the foot of a fall of the mountains or in its brook: nothing grows there. */
+  readonly isWet: (x: number, z: number) => boolean;
   setQuality(quality: WaterfallQuality): void;
   update(camera: Vector3): void;
   dispose(): void;
+}
+
+/** The land the falls of the mountains lie on. */
+export interface FallLand {
+  /** The drawn land without floors, beyond the zone the mountains around it. */
+  readonly landAt: HeightAt;
+  /** Whether somebody may stand at a point. */
+  readonly isOpen?: IsOpen | undefined;
 }
 
 export function createWaterfalls(
@@ -417,27 +295,17 @@ export function createWaterfalls(
   uniforms: AtmosphereUniforms,
   areas: readonly WorldGuideArea[],
   waterLevelAt: (x: number, z: number) => number = () => Number.NaN,
+  land: FallLand = { landAt: heightAt },
 ): Waterfalls {
   const group = new Group();
   group.name = 'waterfalls';
   // M6.3: a fall of the coast has its own source, strands and pool (`coast-fall.ts`).
   const coast = coastFalls(scene.props);
-  const falls = scene.props.filter((prop) => prop.model === 'waterfall' && !coast.includes(prop));
+  const falls = planCliffFalls(scene.props, land.landAt, heightAt, waterLevelAt);
   const texture: DataTexture = glowTexture();
   const time = { value: 0 };
   const light = { value: new Color(1, 1, 1) };
-  const fogUniforms = UniformsUtils.clone(UniformsLib.fog);
   const sunDir = { value: new Vector3(0, 1, 0) };
-  const sheetMaterial = new ShaderMaterial({
-    vertexShader: SHEET_VERTEX,
-    fragmentShader: SHEET_FRAGMENT,
-    uniforms: { ...fogUniforms, uFallTime: time, uFallLight: light, uFallSun: sunDir },
-    transparent: true,
-    depthWrite: false,
-    side: DoubleSide,
-    fog: true,
-  });
-  sheetMaterial.name = 'waterfalls:sheet';
   const sprayMaterial = new ShaderMaterial({
     vertexShader: SPRAY_VERTEX,
     fragmentShader: SPRAY_FRAGMENT,
@@ -460,48 +328,96 @@ export function createWaterfalls(
     uniforms: { ...UniformsUtils.clone(UniformsLib.fog), uFallTime: time, uFallLight: light },
     transparent: true,
     depthWrite: false,
+    side: DoubleSide,
     polygonOffset: true,
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
     fog: true,
   });
   poolMaterial.name = 'waterfalls:pool';
-  const pools: Mesh[] = [];
-  const sheets: Mesh[] = [];
-  const rockParts: BufferGeometry[] = [];
+  const waterMaterial = (name: string, vertexShader: string, fragmentShader: string) => {
+    const out = new ShaderMaterial({
+      vertexShader,
+      fragmentShader,
+      uniforms: {
+        ...UniformsUtils.clone(UniformsLib.fog),
+        uFallTime: time,
+        uFallLight: light,
+        uFallSun: sunDir,
+      },
+      transparent: true,
+      depthWrite: false,
+      side: DoubleSide,
+      fog: true,
+    });
+    out.name = `waterfalls:${name}`;
+    return out;
+  };
   const sprayPositions: number[] = [];
   const sprayData: number[] = [];
-  const mists: Sprite[] = [];
+  const mists: { sprite: Sprite; opacity: number; prop: MapProp }[] = [];
   let bow: { mesh: Mesh; uniform: { value: number }; x: number; y: number; z: number } | null =
     null;
   const ribbon = areas.find((area) => area.id === 'white_ribbon');
-  for (const [k, prop] of falls.entries()) {
-    const { width, height } = propSize(prop);
-    const footY = heightAt(prop.x, prop.z);
-    const sheet = new Mesh(waterfallSheet(prop, footY), sheetMaterial);
-    sheet.name = 'waterfalls:sheet';
-    sheet.renderOrder = 2;
-    group.add(sheet);
-    sheets.push(sheet);
-    const dirX = Math.sin(prop.rot);
-    const dirZ = Math.cos(prop.rot);
-    const footX = prop.x + dirX * 2.6;
-    const footZ = prop.z + dirZ * 2.6;
-    // Round 1: a churning foam pool at every foot (also the cascade ledge between stacked falls).
-    // Round 2: rocks frame the lip and the plunge pool.
-    rockParts.push(...waterfallRocks(prop, footY));
-    const pool = new Mesh(
-      waterfallPool(footX, footY + 0.12, footZ, Math.max(width * 0.95, 3.5)),
-      poolMaterial,
+  // The falls of the mountains: for every mountain one mesh of rock, one of water and one of foam.
+  const mountains: { meshes: Mesh[]; prop: MapProp }[] = [];
+  if (falls.length > 0) {
+    // On 'low' the land of the zone is pale, the mountains around it are not.
+    const inZone = `step(0.0, min(vCragAt.x, vCragAt.z)) * step(vCragAt.x, ${glslFloat(scene.width_m)}) * step(vCragAt.z, ${glslFloat(scene.depth_m)})`;
+    const rockMaterial = brokenRockMaterial(
+      uniforms,
+      'waterfalls:rock',
+      WET_BY_VERTEX,
+      inZone,
+      true,
     );
-    pool.name = 'waterfalls:pool';
-    pool.renderOrder = 2;
-    group.add(pool);
-    pools.push(pool);
+    for (const together of neighbours(falls)) {
+      const water = waterMaterial('water', COAST_FALL_VERTEX, coastFallFragment(FALL_NOISE));
+      water.defines = { FALL_OF_MOUNTAINS: '' };
+      const { dirX, dirZ } = together[0]!.plan;
+      water.uniforms.uFallWay = { value: new Vector2(dirX, dirZ) };
+      const one = (parts: BufferGeometry[], material: ShaderMaterial, order: number): Mesh => {
+        const geometry = mergeGeometries(parts, false);
+        for (const part of parts) part.dispose();
+        geometry.computeBoundingSphere();
+        const mesh = new Mesh(geometry, material);
+        mesh.name = material.name;
+        mesh.renderOrder = order;
+        return mesh;
+      };
+      const meshes = [
+        cliffMesh(together, land, rockMaterial),
+        one(
+          together.map((fall) =>
+            coastFallGeometry(buildCliffWater(fall, land.landAt, waterLevelAt)),
+          ),
+          water,
+          3,
+        ),
+        one(
+          together.map(({ plan, prop }) => {
+            // The stream of the lower fall begins at the foot of the upper one.
+            const below = together.find((other) => other.above === prop);
+            return waterfallPool(plan, foamLevel(land.landAt, plan.foot, below));
+          }),
+          poolMaterial,
+          4,
+        ),
+      ];
+      for (const mesh of meshes) group.add(mesh);
+      mountains.push({ meshes, prop: together[0]!.prop });
+    }
+  }
+  for (const [k, { prop, plan }] of falls.entries()) {
+    const { width, height } = propSize(prop);
+    const { dirX, dirZ } = plan;
+    const footX = plan.foot[0] + dirX * 0.6;
+    const footY = plan.foot[1];
+    const footZ = plan.foot[2] + dirZ * 0.6;
     const count = Math.min(SPRAY_MAX, Math.round(width * SPRAY_PER_M));
     for (let i = 0; i < count; i++) {
       const seed = ((i * 2654435761 + k * 97) >>> 0) / 4_294_967_296;
-      const across = (seed - 0.5) * width;
+      const across = (seed - 0.5) * width * 0.85;
       sprayPositions.push(
         footX + Math.cos(prop.rot) * across,
         footY + 0.3,
@@ -521,9 +437,9 @@ export function createWaterfalls(
     );
     mist.position.set(footX, footY + Math.min(height * 0.12, 6), footZ);
     mist.scale.setScalar(Math.max(width * 2.4, 14));
-    mist.renderOrder = 2;
+    mist.renderOrder = 4;
     group.add(mist);
-    mists.push(mist);
+    mists.push({ sprite: mist, opacity: 0.32, prop });
     if (
       ribbon &&
       prop.x >= ribbon.rect.x - 20 &&
@@ -565,22 +481,8 @@ export function createWaterfalls(
   if (cliff) group.add(cliff);
   const coastMists: { sprite: Sprite; opacity: number; prop: MapProp }[] = [];
   if (coast.length > 0) {
-    const shared = { uFallTime: time, uFallLight: light, uFallSun: sunDir };
-    const material = (name: string, vertexShader: string, fragmentShader: string) => {
-      const out = new ShaderMaterial({
-        vertexShader,
-        fragmentShader,
-        uniforms: { ...UniformsUtils.clone(UniformsLib.fog), ...shared },
-        transparent: true,
-        depthWrite: false,
-        side: DoubleSide,
-        fog: true,
-      });
-      out.name = `waterfalls:${name}`;
-      return out;
-    };
-    const waterOf = material('coast', COAST_FALL_VERTEX, coastFallFragment(FALL_NOISE));
-    const poolOf = material('coast_pool', POOL_VERTEX, coastPoolFragment(FALL_NOISE));
+    const waterOf = waterMaterial('coast', COAST_FALL_VERTEX, coastFallFragment(FALL_NOISE));
+    const poolOf = waterMaterial('coast_pool', POOL_VERTEX, coastPoolFragment(FALL_NOISE));
     coast.forEach((prop, k) => {
       const { width } = propSize(prop);
       const { plan, poolY } = coastPlans[k]!;
@@ -624,26 +526,6 @@ export function createWaterfalls(
       }
     });
   }
-  let rocks: Mesh | null = null;
-  if (rockParts.length > 0) {
-    const merged = mergeGeometries(rockParts, false);
-    for (const part of rockParts) part.dispose();
-    if (merged) {
-      merged.computeBoundingSphere();
-      rocks = new Mesh(
-        merged,
-        new MeshLambertMaterial({
-          vertexColors: true,
-          flatShading: true,
-          name: 'waterfalls:rocks',
-        }),
-      );
-      rocks.name = 'waterfalls:rocks';
-      rocks.receiveShadow = true;
-      rocks.castShadow = true;
-      group.add(rocks);
-    }
-  }
   let spray: Points | null = null;
   if (sprayPositions.length > 0) {
     const geometry = new BufferGeometry();
@@ -653,7 +535,8 @@ export function createWaterfalls(
     spray = new Points(geometry, sprayMaterial);
     spray.name = 'waterfalls:spray';
     spray.frustumCulled = false;
-    spray.renderOrder = 3;
+    // Over the water it rises from.
+    spray.renderOrder = 5;
     group.add(spray);
   }
   let rainbowOn = false;
@@ -663,24 +546,22 @@ export function createWaterfalls(
 
   return {
     group,
+    isWet: fallWater(falls),
     setQuality(quality) {
       rainbowOn = quality.postProcessing === 'full';
       animated = quality.waterAnimated || quality.postProcessing !== 'none';
     },
     update(camera) {
       if (falls.length + coast.length === 0) return;
-      const nearCoast = (prop: MapProp) =>
+      const isNear = (prop: MapProp) =>
         Math.hypot(prop.x - camera.x, prop.z - camera.z) < FALL_VIEW_M;
-      for (const { mesh, prop } of coastParts) mesh.visible = nearCoast(prop);
+      for (const { mesh, prop } of coastParts) mesh.visible = isNear(prop);
       if (cliff && coast[0]) {
         cliff.visible = Math.hypot(coast[0].x - camera.x, coast[0].z - camera.z) < CLIFF_VIEW_M;
       }
-      for (let k = 0; k < falls.length; k++) {
-        const prop = falls[k] as MapProp;
-        const near = Math.hypot(prop.x - camera.x, prop.z - camera.z) < FALL_VIEW_M;
-        (sheets[k] as Mesh).visible = near;
-        (pools[k] as Mesh).visible = near;
-        (mists[k] as Sprite).visible = near;
+      for (const { meshes, prop } of mountains) {
+        const near = isNear(prop);
+        for (const mesh of meshes) mesh.visible = near;
       }
       if (animated) time.value = uniforms.uTime.value;
       // Light: the key light's brightness, never darker than a moonlit night.
@@ -688,8 +569,16 @@ export function createWaterfalls(
       const k = Math.min(Math.max((sun.r * 0.3 + sun.g * 0.59 + sun.b * 0.11) / 2.2, 0.28), 1.15);
       light.value.setRGB(k, k, k * 1.03);
       sunDir.value.copy(uniforms.uSunDirection.value);
+      for (const { sprite, opacity, prop } of mists) {
+        // Not when the camera stands behind the water, between it and the rock.
+        const out =
+          (camera.x - sprite.position.x) * Math.sin(prop.rot) +
+          (camera.z - sprite.position.z) * Math.cos(prop.rot);
+        sprite.visible = isNear(prop) && out > 0;
+        sprite.material.opacity = opacity * k * Math.min(out / 4, 1);
+      }
       coastMists.forEach(({ sprite, opacity, prop }, i) => {
-        sprite.visible = nearCoast(prop);
+        sprite.visible = isNear(prop);
         sprite.material.opacity = opacity * k * (0.8 + 0.2 * Math.sin(time.value * 0.7 + i * 2.1));
       });
       if (bow) {
@@ -713,17 +602,15 @@ export function createWaterfalls(
       }
     },
     dispose() {
-      for (const sheet of sheets) sheet.geometry.dispose();
-      sheetMaterial.dispose();
+      for (const { meshes } of mountains)
+        for (const mesh of meshes) {
+          mesh.geometry.dispose();
+          (mesh.material as MeshLambertMaterial | ShaderMaterial).dispose();
+        }
       spray?.geometry.dispose();
       sprayMaterial.dispose();
-      for (const pool of pools) pool.geometry.dispose();
       poolMaterial.dispose();
-      if (rocks) {
-        rocks.geometry.dispose();
-        (rocks.material as MeshLambertMaterial).dispose();
-      }
-      for (const mist of mists) mist.material.dispose();
+      for (const { sprite } of mists) sprite.material.dispose();
       for (const { mesh } of coastParts) {
         mesh.geometry.dispose();
         mesh.material.dispose();

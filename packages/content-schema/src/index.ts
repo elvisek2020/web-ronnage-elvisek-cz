@@ -43,6 +43,7 @@ export * from './wardrobe'; // M6.5
 export * from './effects';
 export * from './figure';
 export * from './bundle';
+export * from './castles'; // H1
 export * from './server-i18n';
 export * from './guide';
 export * from './tutorial';

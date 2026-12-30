@@ -744,10 +744,13 @@ Před změnou čti: ADR 0038–0041, 0052, 0060–0063, `docs/modules/discovery.
   nikdy jen do jedné z obou stran.
 - Známý cestovní kámen odkryje na atlasu celý kraj, ve kterém stojí (`ui/nav/known-regions.ts`), Kotvín až po první návštěvě: jeho kámen postava najde, nebo ji ho naučí dopis rychtáře (`quest.teaches`, bez zkušeností). Je to jen obraz:
   do uložené mlhy se **nikdy** nezapisuje (`NavModel.fog` se ukládá, `shownFog` se kreslí). Skrytá místa zůstávají skrytá.
-  Každý kraj má svůj kámen (v Olšinách `olsiny`), v zóně je jich 17.
+  Každý kraj má svůj kámen (v Olšinách `olsiny`), v zóně je jich 18 i s nádvořím hradu (`strazov`, `CASTLE_WAYSTONE`, bez bodu oživení). Který je k místu nejblíž, říká `metresFromStone`
+  (i s cestou dolů ze skály), ne vzdušná čára. Co z kamenů smí mapa a seznamy ukázat, říká jen `shownWaystones`: o kameni na nenalezeném hradě mlčí, správci ho na mapách vidí.
 - **Co svítí, to pálí, a co pálí, to svítí:** žár prasklin se kreslí jen z buněk `ember` (`render/world/crack-field.ts`, test nad skutečnou
   mapou), v kotli navíc jen tam, kde je maluje mapa (`craterCrack`, bez puklin do 3 m od srdcí kotlů `CRATER_CLEAR`); žíly a srdce sopky (`volcanoLook`) jen v zavřené skále.
 - **Sopka kolem Popelného kotle** (`volcano.ts` v map-gen, `docs/maps.md`) je předposlední krok výšek (po ní už jen hrad): co je otevřené, rozhoduje země před ní (`HeightResult.walked`), proto nic nezavřela. Dřímá, nikdy nevybuchuje.
+- **Vodopád má za sebou skálu a voda k němu odněkud teče:** rekvizita `waterfall` říká jen směr, šířku a výšku hrany, útes, potok i potůček od paty si hledá klient (`world/cliff-fall.ts`,
+  `client-render-world.md` „Vodopády z hor“). Po změně výšek u Bílé stužky nebo Lipového vodopádu spusť `cliff-fall.test.ts`.
 - **Místa z objevů a úkolů jde najít klávesami** (`place-walks.test.ts` v map-gen, výjimky jmenovitě s důvodem) a řeka mezi otevřenými
   břehy má přechod nejdál po 140 m.
 - **Hrad Strážov** (H1, ADR 0102, `docs/milestones/H1.md`, `client-castle.md`): **podlahy nad zemí (`map.floors`) zná jen mapa a klient, server o výškách neví.** Jedno místo má jednu podlahu, patra nikdy nad sebou, a podlaha nese **celé buňky** (`createFloorField`), jinak by se u zábradlí propadlo. Uvnitř nikdo neútočí, nikdo (ani klidný)

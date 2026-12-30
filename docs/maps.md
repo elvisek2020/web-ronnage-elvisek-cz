@@ -140,7 +140,8 @@ Třída objektu je id modelu: `tree_pine`, `tree_oak`, `bush`, `rock_small`, `ro
 `waystone`, `tree_giant`, `tree_dead`, `tree_twisted`, `tree_birch`, `reeds`, `ruin_arch`,
 `ruin_wall`, `ruin_column`, `statue_stag`, `standing_stone`, `dock`, `fortress_tower`,
 `fortress_wall`, `palisade`, `campfire`, `tent`, `waterfall`. Mimo zónu smí stát jen `waterfall`
-(vodopády na pozadí; jinak import hlásí `prop outside the zone`). Vlastní vlastnosti
+(vodopády na pozadí; jinak import hlásí `prop outside the zone`). Vodopád stojí tam, odkud se měří jeho výška, útes za ním a potok k jeho hraně
+si najde klient ([client-render-world.md](modules/client-render-world.md#vodopády-z-hor)). Vlastní vlastnosti
 (číselné jsou typu float a volitelné, `label_key` je string):
 
 | Vlastnost      | Význam                                                                                                                                                                                                                                                                                                                                                                                                                                           |
@@ -586,6 +587,8 @@ příkop, předhradí, zahrada, vyhlídka a cesta. Milník: [H1.md](milestones/H
 - **Příkop** (`CASTLE_MOAT`, místo `moat`): dno 24 m, hladina 25,7 m (`CASTLE.water`), před jižní hradbou a kolem jihozápadní bašty. Půdorys říká jen, kam až smí sahat; co z toho je voda, rozhodne výška: buňka pod hladinou je `water` a zavřená,
   strmý břeh je skála, mírný (západ a dolní konec předhradí) louka až k vodě. Hladina musí zůstat pod nejnižším břehem (25,8 m u (900, 576)).
 - **Zahrada** (`CASTLE_GARDEN`) leží od 29. 12. 2026 v předhradí, dřív na dně příkopu. Kdo se odhlásil v té staré, probudí se na nejbližší volné zemi, skoro vždy v předhradí, nikdy na ochozu nad ní (`saved-place.ts`).
+- **Cestovní kámen** (`CASTLE_WAYSTONE`, (964, 539)) stojí na nádvoří mezi studnou a věží, na stupních (`style: stone_base`). Zavírá čtyři buňky, 5 m kolem je volno a od každé podlahy nad nádvořím je dál než 8 m, aby ho nikdo nenašel z hradeb ani ze
+  schodů věže. Není ve `WAYSTONES` (ty rovnají zemi a drží od sebe stromy), jeho rekvizita je úplně poslední. Že se kromě něj nezměnila ani buňka od vydání 20261229.2300, drží `north-frozen.test.ts`. Boti k němu nechodí ([bots.md](modules/bots.md)).
 - **Vyhlídka** (`CASTLE_TERRACE`) stojí na výběžku skály (`SPUR` v `castle-rock.ts`), který pod ní zavírá louku od z 488.
 - **Pruh louky mezi hradem a horou** (x 992–1011, z 545–576) nikam nevedl: hora teď sestupuje až k východní hradbě (`FOOT`) a končí skálou napříč předhradím. Sklep (H2) ho nepotřebuje, má být v novém pásu na východě.
 - **Všechno kromě hradu je do poslední buňky stejné.** `HeightResult.bare` a `GeneratedMap.bare` drží zemi před hradem; `castle.test.ts` hrad i jeho stromy odebere a dostane otisky vydání 20261228.1200. Starší testy se ptají `beforeCastle`.

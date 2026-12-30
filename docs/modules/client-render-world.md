@@ -31,7 +31,7 @@ nízká kvalita zůstává levná (ploché barvy, procedurální modely).
 | Sdílené GLSL         | `world/shader-chunks.ts` – šum, `W_CLOUD`, uniformy atmosféry pod jmény `w*`                                                                                                                                                    |
 | Horský prstenec      | `world/mountain-ring.ts` – `createMountainRing`, `ringHeight`, `buildRingArrays` (M6.3 osm částí s ořezem pohledem, útes za vodopády za okrajem)                                                                                |
 | Voda                 | `world/water-surfaces.ts` (geometrie, hloubka, tok), `world/water-world-material.ts` (shader), `world/water-layer.ts` (vrstva), `world/shore-soft.ts` (čára břehu), `world/ford-slabs.ts` (kameny brodu)                        |
-| Vodopády             | `world/waterfalls.ts` – plachta, tříšť, mlha, duha u Bílé stužky                                                                                                                                                                |
+| Vodopády             | `world/waterfalls.ts` – sítě, tříšť, mlha, duha u Bílé stužky; `world/cliff-fall.ts` – vodopády z hor (kudy teče voda, skála pod ní); `world/broken-rock.ts` – rozbitá skála společná se skálou hradu                           |
 | Vegetace             | `world/scatter-layer.ts` (sektory 128 m, pásma, blízká sada GLB), `world/scatter-merge.ts` (sloučení sektoru), `world/vegetation-models.ts` (procedurální modely)                                                               |
 | Vítr                 | `world/wind.ts` – `windMaterial` (instancované stromy), `mergedVegetationMaterial` (sloučené sektory, skrývání blízkých)                                                                                                        |
 | Průhled korunami     | `world/see-through.ts` – stromy mezi kamerou a postavou, jejím cílem nebo útočníkem ustoupí celé (M6.3)                                                                                                                         |
@@ -255,14 +255,34 @@ surface(x, z) = max(ground, pole − 0,15 m, hladina vody buňky)   ← heightAt
   k hlubšímu zenitu, měkké mraky), sluneční třpyt (ostrý odlesk a kulaté jiskry), dešťové kroužky
   při `uWetness`. Bez `waterDetail` průsvitná voda M4.3. Na předvolbách bez `waterAnimated` vlnky
   zamrznou.
-- Vodopády mají plachtu s proudy (kolo 1: proudy
-  v metrech podle skutečné šířky a výšky pádu, asi 0,8 m napříč a několik metrů po proudu,
-  pohybují se podle skutečného času pádu y = v0·τ + g·τ²/2, takže se nikdy nesmrsknou v šum;
-  tmavší průsvitné tělo pod světlými proudy, Lambert a Fresnel z ohnuté normály, roztřepené
-  okraje, plachta vychází zpoza hrany skály; u paty každého pádu pěnová tůň, i na římse mezi
-  dvěma stupni Bílé stužky; aditivní tříšť slábne s mlhou a vzdáleností, dřív v dálce přidávala
-  barvu mlhy jako bílé skvrny), tříšť (jedny body pro
-  všechny), mlžné sprity a na vysoké kvalitě duhu u Bílé stužky, když slunce svítí do zad kamery.
+- Vodopády: viz [Vodopády z hor](#vodopády-z-hor) a vodopád pobřeží níž. Společná je tříšť (jedny body pro všechny, aditivní, slábne s mlhou
+  a vzdáleností), mlžné sprity a na vysoké kvalitě duha u Bílé stužky, když slunce svítí do zad kamery.
+
+### Vodopády z hor
+
+Hráč z terasy hradu viděl Bílou stužku jako tenkou plachtu ve vzduchu dvacet metrů před útesem, mezi dvěma balvany, a k její hraně nic neteklo.
+Výškové pole má vzorek po čtyřech metrech, takže stěna vysoká 40 m se o deset metrů zaklání, a vodopád nakreslený v místě rekvizity visel před ní.
+
+- **Rekvizita `waterfall` říká jen, kam se dívá, jak je široký a o kolik nad jejím místem je hrana. Skálu za ní si hledá klient** (`planCliffFall`): hrana leží co nejdál
+  vzadu, kde voda ještě padá volně před zemí a nedopadne na římsu v půli stěny. Mapa se kvůli tomu neměnila.
+- **Voda odněkud teče.** Na hranu přichází potok: u dolního stupně Bílé stužky od paty horního (`above`, vodopád do 90 m za ním, který padá stejným směrem), jinak
+  z pramene 15 m za hranou. Koryto nikdy neteče do kopce ani strměji než 1,3. Od paty jde mělký potůček k nejbližší vodě (`brook`): u Bílé stužky vede po průchozí zemi, proto
+  je po kotníky a kolem něj leží jen ploché kameny do 45 cm.
+- **Skála** (`buildFallCliff`) je jedna síť přes zem: koryto s břehy, zářez v hraně, stěna do 3,5 m za padající vodou a pilíře vedle ní. Stojí jen na zemi, kterou mapa
+  zavřela, 0,7 m před první průchozí buňkou končí a do tůně nesahá. Po stranách se v každé výšce vrací dozadu do hory (`crest`, `WRAP_M`), nikdy nestojí jako plášť před ní,
+  a k okraji přebírá vzhled útesu: normálu země pod sebou i její kámen (atribut `cragLand`, `merges` v `brokenRockMaterial`), takže nemá čáru, kde končí. Za okrajem zóny leží na trojúhelnících prstence (`landWithMountains`). Tvary bloků a materiál má společné
+  se skálou pod hradem (`broken-rock.ts`); na `low` je v zóně bledá jako terén, za okrajem hnědá jako prstenec.
+- **Voda** je síť a shader pobřeží (`buildCoastFall`) s `FALL_OF_MOUNTAINS`: z boku splynou prameny v jednu bílou (jinak řada teček), na `low` není černá, a když kamera stojí
+  mezi vodou a skálou, je z ní jen závoj, aby bylo vidět vlastní postavu. Potok visí přes hranu jazykem, který se ztratí mezi prameny, a po peřeji zůstává bílý, aby se voda na hraně
+  nelámala. Prameny končí až v zemi, na kterou padají.
+- **Pěna u paty** (`waterfallPool`, `foamLevel`) leží pod všemi prameny, na skálu za nimi vystoupí nejvýš 0,6 m a k břehu řídne.
+- **Potůček** leží na zemi tak, jak je nakreslená (`drawnLand`: trojúhelníky po metru jsou nad výškou `landAt` až o dlaň), proto jím neprosvítá žádný kámen; v nejhlubší prohlubni má 46 cm.
+  Tráva a kytky v něm ani v pěně nerostou (`Waterfalls.isWet` → `coverContext`).
+- **Stromy a balvany, které přidává klient,** v cestě vody ani na její skále nestojí (`fallCorridor` v prstenci i v rozptylu). Strom, který má mapa, zůstává.
+- **Cena:** Bílá stužka 8,5 tisíce trojúhelníků skály a 4,2 tisíce vody s pěnou, Lipový vodopád 3,9 a 2,2 tisíce. Blízké vodopády mají společnou síť skály, vody a pěny, takže kreslicích
+  volání je o jedno až dvě méně než dřív (white_ribbon 140 → 138, 0,805 → 0,820 M trojúhelníků i se stíny).
+- Hlídá `cliff-fall.test.ts` nad skutečnou mapou: skála za vodou po celé výšce, koryto pod každým metrem potoka, nic nad průchozí buňkou ani tůní,
+  okraj skály vždy v hoře, pěna pod každým pramenem a potůček nikde pod zemí.
 
 ## Vegetace (§10.6)
 
@@ -685,8 +705,7 @@ Specifikace [M6.2.md §18.4](../milestones/M6.2.md), výška [dodatek ADR 0039](
 - **Voda:** hladká čára břehu z rozmazané masky (dnes `softWater`, `softShoreDepth`), hrubé čtverce
   4 × 4 na otevřené vodě, žádná hladina na buňkách útesu, okraj na strmém dně přiléhá k zemi.
   Střední kvalita: `WATER_LITE`.
-- **Vodopády:** přepad přes hranu (čtvrtkruh horních 15 %), plachta se k patě rozšíří 1,4×,
-  rámující balvany, širší a měkčí duha mizící ke koncům.
+- **Vodopády:** širší a měkčí duha mizící ke koncům (plachtu s balvany nahradily [vodopády z hor](#vodopády-z-hor)).
 - **Landmarky:** paprsky 35 m, mizí mezi 250 a 450 m, neobjevené jen do 150 m nebo v noci; obří
   jedle 42 m.
 - **Kontaktní stíny:** rekvizity (domy, hradby, stánky, palisády, stany, věže, zříceniny, kameny)
@@ -875,10 +894,10 @@ pohledy nemění ani o pixel nad šum měření.
 - **Stromy** na střední a vysoké kvalitě jsou listové modely, nebo jejich impostory: hladké vzdálené varianty ani
   skořápky korun se na jihu nekreslí. Impostor má každý strom a složí se, když ho kreslí blízká sada.
 - **Mokrá skála** nemá na strmých stěnách odlesk; řeka za ostrého úhlu nezrcadlí celý obzor (dřív zbělela).
-- **Vodopád pobřeží** nekreslí `waterfallSheet`, ale `coast-fall.ts`: potok jde zářezem v hřebeni (nejnižší místo
+- **Vodopád pobřeží** kreslí `coast-fall.ts`: potok jde zářezem v hřebeni (nejnižší místo
   `heightAt`), ohne se přes hranu a padá volným pádem ve třech pramenech různé šířky a hloubky nad tenkým závojem na mokré
   skále. Vzor žije v sekundách od pramene, takže se pohybuje skutečnou rychlostí a pádem se protahuje. Pod ním vařící
-  pěna, prstence běžící ven a tři mlhy. Kamery staré zóny mají dál původní vodopády.
+  pěna, prstence běžící ven a tři mlhy. Touž vodu mají i [vodopády z hor](#vodopády-z-hor).
 - **Skála vedle něj** (`rock_*` do 21 m, i na nízké kvalitě) jsou štípané bloky: průnik náhodných rovin, 36 % pod
   povrchem ve směru normály svahu, na hraně útesu hlouběji. Barva útesu, mech na vršcích, mokro u vody.
 - **Balvany** na pobřeží berou zvětralou šeď útesu místo růžovobéžové textury (vzdálené `softenFoliage`, blízké `coast-rock.ts`):

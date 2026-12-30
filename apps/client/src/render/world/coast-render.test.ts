@@ -170,11 +170,11 @@ describe('waterfalls', () => {
       ],
     };
     const falls = createWaterfalls(scene, () => 0, fakeAtmosphereUniforms(), []);
-    const sheet = falls.group.getObjectByName('waterfalls:sheet')!;
+    const water = falls.group.getObjectByName('waterfalls:water')!;
     falls.update(new Vector3(143, 5, 60));
-    expect(sheet.visible).toBe(true);
+    expect(water.visible).toBe(true);
     falls.update(new Vector3(143, 5, 60 + FALL_VIEW_M));
-    expect(sheet.visible).toBe(false);
+    expect(water.visible).toBe(false);
     falls.dispose();
   });
 });

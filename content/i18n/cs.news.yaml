@@ -8,6 +8,11 @@ ui.news:
   close: Zavřít
   version: verze {version}
 news:
+  v20261230_0130:
+    title: Cestovní kámen na hradě a vodopád se skálou
+    l1: Na nádvoří hradu Strážov stojí cestovní kámen, hned mezi studnou a věží. Dojdi k němu jednou pěšky a příště se tam přeneseš odkudkoli.
+    l2: Vodopád za hradem teče po skále. Nahoře k němu běží potok a dole mělký potůček, kterým se dá projít až k tůni.
+    l3: Skálu a pramen má i vodopád nad Lipovcem.
   v20261229_2300:
     title: Oblečení hrdiny z balady a věty pro pravou chvíli
     l1: Obě povolání mají nové první oblečení. Strážci patří přiléhavý kabát se zlatým lemem a pláštík, mágovi dlouhá tunika s vyšívaným pasem.

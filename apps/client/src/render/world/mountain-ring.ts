@@ -32,6 +32,7 @@ import {
   type Texture,
 } from 'three';
 import type { AtmosphereUniforms } from '../atmosphere';
+import { fallCorridor } from './cliff-fall';
 import { hash01, valueNoise } from './ground-palette';
 import {
   ATMOSPHERE_UNIFORMS_GLSL,
@@ -650,6 +651,8 @@ export function buildRingForest(arrays: {
   calm?: Float32Array;
   /** Stable segment numbers (default: the order), so new columns never move an old tree. */
   columnIds?: Uint16Array;
+  /** Where no tree stands: the ways of the falls. */
+  isBare?: (x: number, z: number) => boolean;
 }): { positions: Float32Array; normals: Float32Array; colors: Float32Array } | null {
   const cone = new ConeGeometry(1, 1, FOREST_SIDES, 1, true).toNonIndexed();
   const source = cone.getAttribute('position');
@@ -700,6 +703,7 @@ export function buildRingForest(arrays: {
     const jz = (hashInt(key, 96) - 0.5) * 6;
     const x = (arrays.positions[v * 3] as number) + jx;
     const z = (arrays.positions[v * 3 + 2] as number) + jz;
+    if (arrays.isBare?.(x, z)) continue;
     const y = (arrays.positions[v * 3 + 1] as number) - 2;
     const height = 6 + hashInt(key, 97) * 5;
     const radius = height * (0.27 + hashInt(key, 98) * 0.08);
@@ -730,7 +734,13 @@ export function buildRingForest(arrays: {
     }
   }
   cone.dispose();
-  return { positions, normals, colors };
+  // Fewer than picked where a tree would have stood in a fall.
+  const kept = o * 3;
+  return {
+    positions: positions.slice(0, kept),
+    normals: normals.slice(0, kept),
+    colors: colors.slice(0, kept),
+  };
 }
 
 /**
@@ -876,7 +886,7 @@ export function createMountainRing(
     mesh.add(part);
   }
   mesh.userData.ringTextures = textures;
-  const forest = buildRingForest(arrays);
+  const forest = buildRingForest({ ...arrays, isBare: fallCorridor(backdrop) });
   if (forest) {
     const forestMaterial = new MeshLambertMaterial({ vertexColors: true });
     forestMaterial.name = 'terrain:ring_forest';
@@ -905,6 +915,86 @@ export function createMountainRing(
     }
   }
   return mesh;
+}
+
+/** The rock of a fall reaches at most this far from it (m). */
+const FALL_LAND_M = 80;
+/** Edge of a square of `ringLandAt` (m). */
+const LAND_SQUARE_M = 8;
+
+/**
+ * Height of the drawn mountains around the zone near some points: the highest triangle over (x, z), NaN where there is none or farther than
+ * `reach` from all of them. The falls behind the zone lay their rock on it (`cliff-fall.ts`).
+ */
+export function ringLandAt(
+  parts: readonly { readonly positions: ArrayLike<number>; readonly index: ArrayLike<number> }[],
+  near: readonly { readonly x: number; readonly z: number }[],
+  reach: number,
+): (x: number, z: number) => number {
+  const squares = new Map<number, number[][]>();
+  const squareOf = (i: number, j: number) => (i + 4096) * 8192 + j + 4096;
+  const cell = (v: number) => Math.floor(v / LAND_SQUARE_M);
+  for (const { positions, index } of parts)
+    for (let k = 0; k < index.length; k += 3) {
+      const [ax, az] = [positions[index[k]! * 3]!, positions[index[k]! * 3 + 2]!];
+      if (!near.some(({ x, z }) => Math.abs(ax - x) < reach && Math.abs(az - z) < reach)) continue;
+      const corners = [0, 1, 2].flatMap((i) =>
+        [0, 1, 2].map((axis) => positions[index[k + i]! * 3 + axis]!),
+      );
+      const [, , , bx, , bz, cx, , cz] = corners as [
+        ...[number, number, number, number, number, number, number, number, number],
+      ];
+      for (let i = cell(Math.min(ax, bx, cx)); i <= cell(Math.max(ax, bx, cx)); i++)
+        for (let j = cell(Math.min(az, bz, cz)); j <= cell(Math.max(az, bz, cz)); j++) {
+          const list = squares.get(squareOf(i, j));
+          if (list) list.push(corners);
+          else squares.set(squareOf(i, j), [corners]);
+        }
+    }
+  return (x, z) => {
+    let top = Number.NaN;
+    for (const [ax, ay, az, bx, by, bz, cx, cy, cz] of squares.get(squareOf(cell(x), cell(z))) ??
+      []) {
+      const area = (bz! - cz!) * (ax! - cx!) + (cx! - bx!) * (az! - cz!);
+      if (area === 0) continue;
+      const u = ((bz! - cz!) * (x - cx!) + (cx! - bx!) * (z - cz!)) / area;
+      const v = ((cz! - az!) * (x - cx!) + (ax! - cx!) * (z - cz!)) / area;
+      if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6) continue;
+      const y = u * ay! + v * by! + (1 - u - v) * cy!;
+      if (!(y <= top)) top = y;
+    }
+    return top;
+  };
+}
+
+/** The triangles of a ring mesh for `ringLandAt`. */
+const ringParts = (
+  ring: Mesh,
+): { readonly positions: ArrayLike<number>; readonly index: ArrayLike<number> }[] =>
+  [ring, ...ring.children]
+    .filter((part): part is Mesh => part.name === 'terrain:mountain_ring')
+    .map(({ geometry }) => ({
+      positions: geometry.getAttribute('position').array,
+      index: geometry.getIndex()!.array,
+    }));
+
+/** The drawn land of the zone and, near the falls behind it (`backdrop`), of the mountains around it. */
+export function landWithMountains(
+  { groundAt }: { readonly groundAt: (x: number, z: number) => number },
+  ring: Mesh,
+  backdrop: readonly MapProp[],
+  width: number,
+  depth: number,
+): (x: number, z: number) => number {
+  const falls = backdrop.filter((prop) => prop.model === 'waterfall');
+  const ringAt = ringLandAt(ringParts(ring), falls, FALL_LAND_M);
+  return (x, z) => {
+    if (x >= 0 && z >= 0 && x <= width && z <= depth) return groundAt(x, z);
+    const y = ringAt(x, z);
+    return Number.isNaN(y)
+      ? groundAt(Math.min(Math.max(x, 0), width), Math.min(Math.max(z, 0), depth))
+      : y;
+  };
 }
 
 const RING_SHADE = shadeLiftGlsl('vRingWorld', 'vRingNormal');

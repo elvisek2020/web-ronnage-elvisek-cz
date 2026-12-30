@@ -41,7 +41,12 @@ import { coverContext, createGroundCover, type GroundCoverLayer } from './world/
 import { createCropRows } from './world/crop-rows';
 import { createLandmarks, type Landmarks } from './world/landmarks';
 import { createLowStreaks } from './world/low-streaks';
-import { createMountainRing, disposeMountainRing, setRingTextures } from './world/mountain-ring';
+import {
+  createMountainRing,
+  disposeMountainRing,
+  landWithMountains,
+  setRingTextures,
+} from './world/mountain-ring';
 import { NIGHT_LIGHT_MODELS } from './world/region-props';
 import { isBowlFire } from '../encounters/encounter-guide';
 import { createSea, zoneOpenings, type SeaLayer } from './world/sea';
@@ -696,6 +701,10 @@ export function createWorldScene(
           uniforms,
           areas,
           heights.waterLevelAt,
+          {
+            landAt: landWithMountains(heights, ring, backdrop, width, depth),
+            isOpen: reliefGrid ? openIn(reliefGrid) : undefined,
+          },
         );
         // Campfires light their surroundings at night (W4's light pool).
         const lights = zoneScene.props
@@ -736,6 +745,7 @@ export function createWorldScene(
                   zoneScene.props,
                   environment.ground_cover,
                   heights.biomeAt,
+                  waterfalls.isWet,
                 ),
                 assets.registry,
                 // M6.3: the one animation clock, so photo mode `freeze=1` stops the grass too.

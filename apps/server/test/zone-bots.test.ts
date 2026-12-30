@@ -37,6 +37,15 @@ const APART_MAP = compiledTestMap('map.test_apart', 300, 300, [
   { x0: APART.x0 - 4, x1: APART.x0, z0: APART.z0, z1: APART.z1 },
   { x0: APART.x1, x1: APART.x1 + 4, z0: APART.z0, z1: APART.z1 },
 ]);
+/** H1: a landmark with a floor of its own around the first stone. */
+const CASTLE = {
+  ...{ id: 'castle', name_key: 'area.castle', kind: 'landmark' as const },
+  rect: { x: 10, z: 10, width: 20, depth: 20 },
+};
+const CASTLE_MAP = {
+  ...compiledTestMap('map.test_castle', 300, 300, []),
+  floors: [{ x: 12, z: 12, width: 4, depth: 4, y: 5 }],
+};
 const FOOT = { x: 180, z: 115 };
 const PORTALS = [
   { id: 'up', at: { x: 184, z: 115 }, arrive: { x: 235, z: 115 } },
@@ -79,27 +88,31 @@ beforeEach(() => {
   create();
 });
 
-/** `apart` = with the walled ground that only the portal leads to. */
-function create(apart = false): void {
+/** `apart` = with the walled ground that only the portal leads to, `castle` = the stone `low` stands in one. */
+function create(apart = false, castle = false): void {
   const content = combatContent();
   const zone = {
     ...COMBAT_ZONE,
-    areas: WILD.map((rect, i) => ({
-      id: `wild_${i}`,
-      name_key: `area.wild_${i}`,
-      kind: 'wild' as const,
-      level_range: { min: 1 + 5 * i, max: 4 + 5 * i },
-      rect,
-    })),
+    areas: [
+      ...(castle ? [CASTLE] : []),
+      ...WILD.map((rect, i) => ({
+        id: `wild_${i}`,
+        name_key: `area.wild_${i}`,
+        kind: 'wild' as const,
+        level_range: { min: 1 + 5 * i, max: 4 + 5 * i },
+        rect,
+      })),
+    ],
     waystones: STONES,
     ...(apart ? { map: APART_MAP.id, portals: PORTALS } : {}),
+    ...(castle ? { map: CASTLE_MAP.id } : {}),
   } as typeof COMBAT_ZONE;
   bots = new ZoneBots(
     {
       zoneId: COMBAT_ZONE.id,
       content: {
         ...content,
-        maps: { [APART_MAP.id]: APART_MAP },
+        maps: { [APART_MAP.id]: APART_MAP, [CASTLE_MAP.id]: CASTLE_MAP },
         zones: { [COMBAT_ZONE.id]: zone },
         bots: TEST_BOTS,
       },
@@ -264,6 +277,13 @@ describe('the life after a load test', () => {
       for (const b of placed.slice(i + 1))
         expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(2);
     });
+  });
+
+  it('never begins in a castle: that one belongs to the players (H1)', () => {
+    create(false, true);
+    director.want(life());
+    for (let i = 0; i < 9; i++) enter(FAR);
+    expect(new Set(placed.map((at) => nearest(at).id))).toEqual(new Set(['road']));
   });
 
   it('prefers the regions the admin chose', () => {

@@ -75,6 +75,7 @@ import {
   screenToWorld,
   unlockedRespawnPoints,
   viewScale,
+  shownWaystones,
   waystoneMarks,
   worldToScreen,
   zoomAt,
@@ -992,7 +993,13 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   let nearId: string | null = null;
   /** The stones recharge (`setTravelRest`). */
   let rest: { readonly seconds: number; readonly share: number } | null = null;
-  let marks: WaystoneMark[] = waystoneMarks(stones, waystonesKnown, nearId);
+  const readMarks = (): WaystoneMark[] =>
+    waystoneMarks(
+      shownWaystones(guide, waystonesKnown, landmarksKnown, rights.jump),
+      waystonesKnown,
+      nearId,
+    );
+  let marks: WaystoneMark[] = readMarks();
   let hoverStone: string | null = null;
   /** M4.17: the stone the player clicked: its bubble and its row stay marked. */
   let selectedStone: string | null = null;
@@ -1194,7 +1201,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     const scale = viewScale(view, vp);
     const land = { x: worldToScreen(view, vp, 0, 0).sx, w: zoneWidth * scale };
     // M6.3: the names of drawings give way to the others and to the stones.
-    const taken: LabelBox[] = stones.map((stone) => {
+    const taken: LabelBox[] = marks.map(({ stone }) => {
       const { sx, sy } = worldToScreen(view, vp, stone.x, stone.z);
       return { x: sx, y: sy, hw: STONE_CLEAR_PX, hh: STONE_CLEAR_PX };
     });
@@ -1783,8 +1790,8 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       [...persons, ...posts],
       [
         ...(self ? [{ ...worldToScreen(view, vp, self.x, self.z), clear: PERSON_SELF_PX }] : []),
-        ...stones.map(({ x, z }) => ({
-          ...worldToScreen(view, vp, x, z),
+        ...marks.map(({ stone }) => ({
+          ...worldToScreen(view, vp, stone.x, stone.z),
           clear: PERSON_STONE_PX,
         })),
       ],
@@ -2521,7 +2528,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
         [...landmarks].some((id) => !landmarksKnown.has(id));
       waystonesKnown = new Set(waystones);
       landmarksKnown = new Set(landmarks);
-      marks = waystoneMarks(stones, waystonesKnown, nearId);
+      marks = readMarks();
       renderStoneList();
       if (landmarksChanged) {
         buildLabels();
@@ -2532,7 +2539,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     setNearWaystone(id) {
       if (id === nearId) return;
       nearId = id;
-      marks = waystoneMarks(stones, waystonesKnown, nearId);
+      marks = readMarks();
       renderStoneList();
       requestRender();
     },
@@ -2563,7 +2570,9 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       viewport.classList.toggle('world-atlas__viewport--walk', next.walk);
       routeLegend.hidden = !next.walk;
       if (hint) hint.textContent = t(next.walk ? 'ui.atlas.walk.hint' : 'ui.atlas.hint');
+      marks = readMarks();
       renderStoneList();
+      requestRender();
     },
     setDots(next) {
       dots = next;

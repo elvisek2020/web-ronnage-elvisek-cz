@@ -191,6 +191,8 @@ export interface CoverContext {
   readonly cover: GroundCover;
   /** M4.17: the regions, for the undergrowth of the dark woods (none = no stands). */
   readonly biomeAt?: ((x: number, z: number) => Biome) | undefined;
+  /** Water only the client knows: the brooks of the falls. */
+  readonly isWet?: ((x: number, z: number) => boolean) | undefined;
 }
 
 /** Builds the placement context of a zone. Pure. */
@@ -200,6 +202,7 @@ export function coverContext(
   props: readonly MapProp[],
   cover: GroundCover,
   biomeAt?: (x: number, z: number) => Biome,
+  isWet?: (x: number, z: number) => boolean,
 ): CoverContext {
   return {
     field,
@@ -207,6 +210,7 @@ export function coverContext(
     obstacles: coverObstacles(props, cover.cell_m, cover.clearance_m),
     cover,
     biomeAt,
+    isWet,
   };
 }
 
@@ -282,7 +286,7 @@ export function coverCell(ctx: CoverContext, cx: number, cz: number): CoverCell 
         if (crop && !cropStands(x, z)) continue;
         if (gather > 1 && hash01(a, cz, salt + 7) >= coastShare(type, x, z)) continue;
         if (wood && hash01(a, cz, salt + 7) >= standShare(wood, x, z)) continue;
-        if (!coverAllowed(ctx, type, x, z) || onVolcanoWall(x, z)) continue;
+        if (!coverAllowed(ctx, type, x, z) || onVolcanoWall(x, z) || ctx.isWet?.(x, z)) continue;
         if (!list) {
           list = [];
           out.set(key, list);

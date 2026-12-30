@@ -4,6 +4,8 @@
 area.greenhollow.strazov: Hrad Strážov
 area.greenhollow.strazov_bastion: Severovýchodní bašta
 area.greenhollow.strazov_lookout: Vyhlídka na Bílou stužku
+# Not the name of the castle: one finds both within a few steps, and two banners would say the same.
+waystone.strazov.name: Nádvoří hradu
 npc:
   keykeeper_kunhuta: { name: Klíčnice Kunhuta, role: Prostírá pro devět }
   night_watch_lampert: { name: Hlídač Lampert, role: Obchází hradby }

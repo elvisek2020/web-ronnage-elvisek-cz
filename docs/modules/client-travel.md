@@ -81,7 +81,7 @@ Aplikace je napojí přímo na `WorldView.playWaystoneAwakening` a `CameraRig.pl
   Během nabíjení je místo nápovědy jediný řádek s odpočtem a tenký ukazatel; cíl zůstává v plném kontrastu, jen vypnutý, a na
   řádku má zbývající čas. Řádky se při odpočtu nepřekreslují, mění se jen texty.
   Objevený kámen, od kterého je nejblíž k cíli sledovaného úkolu (`WorldTravelOptions.questGoal`, `nearestTo`), nese jeho
-  značku. V nízkém sloupci (místo 300–341 px, např. 1280 × 720) dá tlačítko mapy místo řádku úkolu, klávesa a tlačítko mapy
+  značku. Z kamene na hradě se počítá i cesta dolů (`metresFromStone`, `areas[].way_in`), jinak by ho nesl i pro cíl pod jeho útesem. V nízkém sloupci (místo 300–341 px, např. 1280 × 720) dá tlačítko mapy místo řádku úkolu, klávesa a tlačítko mapy
   jsou vidět hned pod ním.
 - **Šířka panelu (M4.13):** 23,5 % místní šířky HUD (`--hud-width`), nejméně 184 a nejvýš 300 px,
   takže od okna 1280 px při měřítku 1 je každý kámen i nadpis na jednom řádku; v užším HUD se stav
@@ -95,7 +95,7 @@ Aplikace je napojí přímo na `WorldView.playWaystoneAwakening` a `CameraRig.pl
 - **Jeden odpočet (M6.3):** `TravelModel.rest(now)` (`{seconds, share}` nebo null) čte panel, atlas (`nav.setTravelRest`) i kontrola
   před odesláním. Nové místo, které cestu nabízí, čte totéž, nikdy si čas nepočítá samo.
 - **Deset kamenů (M6.3):** seznam nemá kámen, u kterého postava stojí (je v nadpisu), a začíná těmi, kam se dá cestovat
-  (`TravelModel.destinations`). Panel leží v obalu `.travel-slot`, který má výšku
+  (`TravelModel.destinations`); kámen na nenalezeném hradě v něm ani v počtu není (`shownWaystones`). Panel leží v obalu `.travel-slot`, který má výšku
   volného místa a je kontejner (`container: travel / size`): pod 220 px (1280 × 720 při měřítku 1,4) zmizí tlačítko „Mapa světa“, protože
   klávesa i tlačítko oken jsou hned pod panelem, a zbylé místo dostanou kameny. Obal nebere myš.
 - **Umístění panelu:** 8 px od pravého okraje, začíná pod podstavcem minimapy (`--topright-bottom`

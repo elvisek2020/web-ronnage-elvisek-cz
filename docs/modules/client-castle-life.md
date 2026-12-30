@@ -75,7 +75,7 @@ líc a zmizí celý, jakmile je kamera za jeho zdí. Nová věc na zdi = řádek
 ## Mapy
 
 `castleBoxes(scene)` skládá hrad z půdorysu v `@ronnage/shared` (zahrada, nádvoří, zdi, ochoz, místnosti, schody, nábytek, věž). Atlas k němu přidá stín a inkoust, rychlý podklad minimapy ho jen vybarví. Obojí se maluje **až po objevení hradu**, jako
-všechno na skrytých místech; do té doby atlas ukazuje holou skálu. Příkop v obdélnících není: je to voda krajiny a mapy ho malují jako každou jinou, pořád. Jméno stojí vedle kresby v každém přiblížení. Test prochází hrad po půl metru: co je zavřené, je zeď nebo nábytek, co je otevřené, je podlaha.
+všechno na skrytých místech; do té doby atlas ukazuje holou skálu. Příkop v obdélnících není: je to voda krajiny a mapy ho malují jako každou jinou, pořád. Jméno stojí vedle kresby v každém přiblížení. Cestovní kámen nádvoří má na mapách vlastní značku jako každý jiný, z půdorysu se proto nekreslí. Dokud postava hrad nenajde, mlčí o něm atlas, minimapa i seznamy kamenů (`shownWaystones` v `atlas-model.ts`): značka a jméno by skryté místo prozradily. Správci ho na obou mapách vidí vždy. Test prochází hrad po půl metru: co je zavřené, je zeď nebo nábytek, co je otevřené, je podlaha.
 
 ## Zvuky
 

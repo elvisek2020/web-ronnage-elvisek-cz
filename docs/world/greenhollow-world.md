@@ -539,7 +539,10 @@ oživení). Vyplavila ho Mlžná, hlídka ho vytáhla na břeh a večer se rozsv
 
 Pobřežní kámen `kotvin` (508,1299) je v [kapitole 17](#17-pobřeží-m63-a-m64); známý je od začátku jako Lipovec. Další tři
 pobřežní kameny (M6.4) je potřeba najít: `solnicky` (180,1236), `podmajaci` (796,1350) a `utesy` (912,1242, „Vraní útesy“, bez
-bodu oživení). Celkem je kamenů patnáct.
+bodu oživení). Mělčiny přidaly `brodec` a `cekarna`.
+
+Osmnáctý kámen `strazov` („Nádvoří hradu“, 964,539, bez bodu oživení) stojí od 29. 12. 2026 na nádvoří hradu mezi studnou a věží, na stupních jako ten kotvínský. Přál si ho majitel. Najde ho, kdo tam dojde;
+stojí v Hřbetních skalách jako Sedlo, takže na atlasu odkryje tentýž kraj. Do písně o devíti nepatří a devět střílen na něj nemíří. Kdo ho tam dal, zatím žádný text neříká.
 
 **Pravidla** (čísla v `balance.world`, změny jen v YAML):
 
@@ -1523,6 +1526,7 @@ Stavba a čísla: [H1](../milestones/H1.md), texty `content/i18n/cs.castle.yaml`
 - Před třiceti lety světlo na Hlásce **zhaslo** (nezčervenalo, cizí oheň přišel až potom) a poslední hlídači tam běželi. U dolní brány si na chvilku sedli. Probudili se pozdě, všem bylo hanba
   a každý šel jinam. Tak tedy **první hlídka padla u Pobořené brány: únavou.** Prapor tam nechal ležet Lampert.
 - Kunhuta zůstala u polévky. Prostírá pořád pro devět.
+- Na nádvoří stojí cestovní kámen ([kapitola 6](#6-cestovní-kameny)). **Není desátý z devíti:** rody, židle, lžíce i střílny zůstávají u devíti kamenů vnitrozemské hlídky.
 - **Sedlo** hrad celou tu dobu hlásí jako prázdný a kouř z komína hlásí zvlášť. Rostislav to říká sám, jinak by se někdo ptal.
 
 | Kdo                           | Kde                                             | Jak mluví                                                                                              |

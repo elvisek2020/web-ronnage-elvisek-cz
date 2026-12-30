@@ -103,6 +103,25 @@ describe('TravelModel destinations (M6.3)', () => {
       all.slice(1).map((_, index) => index === 0),
     );
   });
+
+  it('neither names nor counts the stone of a hidden castle before the castle is found (H1)', () => {
+    const stone = { id: 'court', nameKey: 'n', x: 450, z: 450, knownByDefault: false };
+    const castle = {
+      ...{ id: 'castle', nameKey: 'a', kind: 'landmark' as const, levelRange: null, vista: null },
+      ...{ rect: { x: 440, z: 440, width: 20, depth: 20 }, discover: { xp: 600 } },
+      wayIn: { x: 400, z: 400, from: { x: 0, z: 0, width: 512, depth: 512 } },
+    };
+    const zone = {
+      ...ZONE,
+      areas: [castle, ...ZONE.areas],
+      waystones: [...(ZONE.waystones ?? []), stone],
+    };
+    const m = new TravelModel(zone, (key) => key, 5);
+    const lists = () => m.destinations('lipovec').some(({ stone: { id } }) => id === 'court');
+    expect(lists()).toBe(false);
+    m.found({ kind: 'landmark', id: 'castle', xp: 600 });
+    expect(lists()).toBe(true);
+  });
 });
 
 describe('TravelModel channel and cooldown', () => {
@@ -261,5 +280,20 @@ describe('nearestTo (M6.1)', () => {
     ];
     expect(nearestTo({ x: 70, z: 10 }, stones)?.id).toBe('b');
     expect(nearestTo({ x: 70, z: 10 }, [])).toBeNull();
+  });
+
+  it('counts the way down from a castle: its court is not nearest to the foot of its cliff', () => {
+    const stones = [
+      { id: 'court', x: 50, z: 50 },
+      { id: 'village', x: 50, z: -80 },
+    ];
+    const rect = { x: 0, z: 0, width: 100, depth: 100 };
+    const wayIn = { x: -40, z: 110, from: { x: -500, z: -500, width: 1000, depth: 600 } };
+    const under = { x: 50, z: -10 };
+    expect(nearestTo(under, stones)?.id).toBe('court');
+    expect(nearestTo(under, stones, [{ rect, wayIn }])?.id).toBe('village');
+    // In the castle itself and on the side of its gate the way is straight.
+    expect(nearestTo({ x: 50, z: 5 }, stones, [{ rect, wayIn }])?.id).toBe('court');
+    expect(nearestTo({ x: 50, z: 130 }, stones, [{ rect, wayIn }])?.id).toBe('court');
   });
 });

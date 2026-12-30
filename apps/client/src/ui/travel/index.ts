@@ -22,7 +22,7 @@ import type { MessageParams, Translate } from '../../i18n/translator';
 import { zoneGuideOf } from '../../world-guide';
 import { isRegionArea } from '../nav/area-tracker';
 import type { QuestGoal } from '../nav/quest-map';
-import { nearestTo, TravelModel, type TravelRest, type TravelText } from './travel-model';
+import { TravelModel, type TravelRest, type TravelText } from './travel-model';
 import { createTravelUi, type DiscoveryToastView } from './travel-ui';
 
 export { TravelModel } from './travel-model';
@@ -183,7 +183,7 @@ export function createWorldTravel(options: WorldTravelOptions): WorldTravel {
     }
     const pose = options.selfPose();
     const goal = (pose && options.questGoal?.(pose)) ?? null;
-    const nearest = goal && nearestTo(goal, model.knownStones());
+    const nearest = goal && model.nearestStoneTo(goal);
     const others = model.destinations(near.id).map(({ stone, known }) => ({
       ...(goal && stone.id === nearest?.id ? { quest: { kind: goal.kind, goal: goal.goal } } : {}),
       known,

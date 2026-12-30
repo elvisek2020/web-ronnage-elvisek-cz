@@ -495,7 +495,7 @@ export const ZoneAreaSchema = z
     vista: AreaVistaSchema.optional(),
     /**
      * H1: a place on a rock. Whoever stands in `from` (and not yet in `rect`) is led to this point first, where the way up begins, not straight into the cliff.
-     * Client only: tracker, compass and maps of a quest.
+     * Client: tracker, compass and maps of a quest. Both sides: how far the way from a waystone in `rect` is (`metresFromStone` of @ronnage/shared).
      */
     way_in: z
       .strictObject({

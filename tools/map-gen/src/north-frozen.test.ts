@@ -6,6 +6,7 @@
  * commit and say so there.
  */
 import { createHash } from 'node:crypto';
+import { CASTLE_WAYSTONE } from '@ronnage/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { COLS, generateGreenhollow, HEIGHT_SAMPLES, ROWS, type GeneratedMap } from './index';
 
@@ -49,11 +50,12 @@ import { COLS, generateGreenhollow, HEIGHT_SAMPLES, ROWS, type GeneratedMap } fr
  * the northern wall; the strip of meadow that ended between castle and mountain (x 992–1011, z 545–576) is mountain, and three boulders on
  * the level ground before it close the cells under them. The rest is held to the old release by the same
  * test as before (./castle.test.ts, `beforeCastle`).
+ * After 20261229.2300 (`CASTLE_WAYSTONE`): `blocked` only, the four cells under the waystone in the court; with them open it is the block of that release again (below).
  */
 const NORTH_SHA256 = {
   ground: '869cbb5e82aa59dfb98366a53cd6a7c5842b53104960e1a31a5d5ce2c83cc170',
   biome: '7d2cd75df76e2718df20e5755d5032f68e687eb1f17c766ef8339057ae1be1ad',
-  blocked: '8105f52a1979ae961c17c0931590bc88eb146f7b2a7a45b8f655322756bd4eb1',
+  blocked: '37b5cd52c460e481a27899ffe7e6d43d8b2b95fa8fcbd74fc7c30e8e43c63ac2',
   heights: '4f707ef4d5a1f12787b8816e08b918a13d703052f31b1664127b048674e0a781',
 } as const;
 
@@ -78,6 +80,21 @@ describe('M6.3 §4.1: the frozen north', () => {
       blocked: sha256(north.blocked),
       heights: sha256(samples),
     }).toEqual(NORTH_SHA256);
+  });
+
+  it('differs from release 20261229.2300 by nothing but the waystone of the castle', () => {
+    const { north } = generated;
+    const blocked = north.blocked.slice();
+    const { x, z } = CASTLE_WAYSTONE;
+    let opened = 0;
+    north.forCircle(x, z, 0.6, (index) => {
+      opened += blocked[index] as number;
+      blocked[index] = 0;
+    });
+    expect(opened).toBe(4);
+    expect(sha256(blocked)).toBe(
+      '8105f52a1979ae961c17c0931590bc88eb146f7b2a7a45b8f655322756bd4eb1',
+    );
   });
 
   it('is finished before the coast begins: not one cell and not one height of it changes there (M6.4)', () => {

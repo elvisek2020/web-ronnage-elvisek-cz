@@ -27,7 +27,7 @@ import {
   type ZoneMap,
 } from '@ronnage/content-schema';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { SCATTER_SEED } from '@ronnage/shared';
+import { CASTLE_WAYSTONE, SCATTER_SEED } from '@ronnage/shared';
 import {
   BIOME_IMAGE,
   BRIDGE,
@@ -688,7 +688,8 @@ describe('M6.2 world rules (docs/milestones/M6.2.md §3)', () => {
 
   it('places one waystone prop per stone with a walkable 4 m circle; respawn points are open', () => {
     const reached = floodFill(nav, cellIndexAt(nav, PLAYER_SPAWN.x, PLAYER_SPAWN.z));
-    for (const stone of [...WAYSTONES, ...SOUTH_WAYSTONES]) {
+    const stones = [...WAYSTONES, ...SOUTH_WAYSTONES, CASTLE_WAYSTONE];
+    for (const stone of stones) {
       const props = map.props.filter(
         (prop) => prop.model === 'waystone' && Math.hypot(prop.x - stone.x, prop.z - stone.z) <= 1,
       );
@@ -706,9 +707,7 @@ describe('M6.2 world rules (docs/milestones/M6.2.md §3)', () => {
         expect(reached[index], `${stone.id} (${x}, ${z})`).toBe(1);
       }
     }
-    expect(map.props.filter((prop) => prop.model === 'waystone')).toHaveLength(
-      WAYSTONES.length + SOUTH_WAYSTONES.length,
-    );
+    expect(map.props.filter((prop) => prop.model === 'waystone')).toHaveLength(stones.length);
     for (const point of [...RESPAWN_POINTS, ...SOUTH_RESPAWN_POINTS]) {
       expect(reached[cellIndexAt(nav, point.point.x, point.point.z)], point.id).toBe(1);
     }

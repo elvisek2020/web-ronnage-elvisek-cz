@@ -9,7 +9,7 @@ import {
   isLandmarkProp,
   stoneCallLevel,
 } from './landmarks';
-import { createWaterfalls, waterfallSheet } from './waterfalls';
+import { createWaterfalls } from './waterfalls';
 import type { ZoneScene } from '@ronnage/content-schema';
 import { fakeAtmosphereUniforms } from './fake-uniforms';
 
@@ -132,18 +132,7 @@ describe('landmarks (M6.2 §10.4)', () => {
 });
 
 describe('waterfalls (M6.2 §10.5)', () => {
-  it('a sheet spans the drop from the lip to the foot', () => {
-    const sheet = waterfallSheet(
-      { model: 'waterfall', x: 0, z: 0, rot: 0, scale: 1, width: 10, height: 30 },
-      5,
-    );
-    sheet.computeBoundingBox();
-    expect(sheet.boundingBox!.max.y).toBeCloseTo(35, 0);
-    expect(sheet.boundingBox!.min.y).toBeLessThan(5.5);
-    sheet.dispose();
-  });
-
-  it('builds sheets, spray and mist and a rainbow only at Bílá stužka', () => {
+  it('builds rock, water, spray and mist and a rainbow only at Bílá stužka', () => {
     const falls = createWaterfalls(scene(), () => 0, uniforms(), [
       {
         id: 'white_ribbon',
@@ -153,7 +142,8 @@ describe('waterfalls (M6.2 §10.5)', () => {
         rect: { x: 10, z: -20, width: 20, depth: 20 },
       },
     ]);
-    expect(falls.group.getObjectByName('waterfalls:sheet')).toBeDefined();
+    expect(falls.group.getObjectByName('waterfalls:rock')).toBeDefined();
+    expect(falls.group.getObjectByName('waterfalls:water')).toBeDefined();
     expect(falls.group.getObjectByName('waterfalls:spray')).toBeDefined();
     const bow = falls.group.getObjectByName('waterfalls:rainbow')!;
     falls.setQuality({ postProcessing: 'full', waterAnimated: true });

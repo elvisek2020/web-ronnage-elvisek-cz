@@ -1,4 +1,5 @@
 import type { Waystone, Zone } from '@ronnage/content-schema';
+import { metresFromStone } from '@ronnage/shared';
 import type { EntityId, SimContext } from '../../core';
 import { InZone, isInsideZone, isWalkable, navGridFor } from '../spatial';
 import { TravelChannel } from './components';
@@ -22,6 +23,12 @@ export function distance(ax: number, az: number, bx: number, bz: number): number
   return Math.sqrt(dx * dx + dz * dz);
 }
 
+/** @internal From a stone to a point: out of a castle by its way down (`metresFromStone`). */
+export function wayFromStone(zone: Zone, stone: Waystone, x: number, z: number): number {
+  const areas = zone.areas.map(({ rect, way_in: way }) => ({ rect, way }));
+  return metresFromStone(stone, { x, z }, areas);
+}
+
 /**
  * @internal The discovered stone nearest to (x, z) within `radius` (ties: content order), or null.
  * `known` = ids the character knows (stored + `known_by_default`).
@@ -37,7 +44,7 @@ export function nearestKnownStone(
   let bestD = Number.POSITIVE_INFINITY;
   for (const stone of zone.waystones ?? []) {
     if (!known.includes(stone.id)) continue;
-    const d = distance(stone.x, stone.z, x, z);
+    const d = wayFromStone(zone, stone, x, z);
     if (d <= radius && d < bestD) {
       best = stone;
       bestD = d;

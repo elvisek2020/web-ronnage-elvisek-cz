@@ -53,6 +53,13 @@ const around = (x0: number, x1: number, z0: number, z1: number): CastleRect => (
 });
 const world = (x0: number, x1: number, z0: number, z1: number): CastleRect => ({ x0, z0, x1, z1 });
 
+/**
+ * The waystone of the court, east of the well: from the passage the right leaf of the gate hides it, the first step into the court shows it
+ * whole. More than 8 m from every raised floor, so nobody finds or uses it from a wall or from the stairs of the tower; the ways from the
+ * gate to both doors of the palace and the round of Lampert pass it by.
+ */
+export const CASTLE_WAYSTONE = { id: 'strazov', x: CASTLE.x + 10, z: CASTLE.z + 10 } as const;
+
 /** Floors are written `[x0, x1, z0, z1]` round the middle of the court, heights over it. */
 type Four = readonly [number, number, number, number];
 const flat = ([x0, x1, z0, z1]: Four, y: number, room?: string): MapFloor => ({
@@ -231,6 +238,7 @@ export const CASTLE_SOLIDS: readonly CastleSolid[] = [
   { id: 'tower', ...around(17.8, 32.4, -0.6, 12.2) },
   { id: 'well', ...around(-1.3, 1.3, 8.7, 11.3) },
   { id: 'lime_tree', ...around(-13.6, -12.2, 3, 4.4) },
+  { id: 'waystone', ...around(9.4, 10.6, 9.4, 10.6) },
 ];
 
 /**

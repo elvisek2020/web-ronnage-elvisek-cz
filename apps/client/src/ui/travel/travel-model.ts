@@ -18,8 +18,9 @@ import type {
   TravelRejectedMessage,
   TravelStateMessage,
 } from '@ronnage/protocol';
+import { metresFromStone } from '@ronnage/shared';
 import type { MessageParams } from '../../i18n/translator';
-import { isWaystoneKnown, nearWaystone } from '../atlas/atlas-model';
+import { isWaystoneKnown, nearWaystone, shownWaystones } from '../atlas/atlas-model';
 
 /** A translated line: i18n key + params (params that are names are already translated). */
 export interface TravelText {
@@ -74,12 +75,14 @@ export const RESPAWN_MATCH_RADIUS_M = 8;
 /** How long after the dead → alive change the respawn position is looked for (ms). */
 export const RESPAWN_WATCH_MS = 4_000;
 
-/** M6.1: the stone closest to a place, null without any. */
+/** M6.1: the stone from which a place is nearest, null without any; out of a castle one first goes down (`metresFromStone`). */
 export function nearestTo<Stone extends { readonly x: number; readonly z: number }>(
   place: { readonly x: number; readonly z: number },
   stones: readonly Stone[],
+  areas: readonly Pick<WorldGuideArea, 'rect' | 'wayIn'>[] = [],
 ): Stone | null {
-  const metres = ({ x, z }: Stone) => Math.hypot(x - place.x, z - place.z);
+  const rocks = areas.flatMap(({ rect, wayIn: way }) => (way ? [{ rect, way }] : []));
+  const metres = (stone: Stone) => metresFromStone(stone, place, rocks);
   return stones.reduce<Stone | null>(
     (best, stone) => (best && metres(best) <= metres(stone) ? best : stone),
     null,
@@ -155,12 +158,18 @@ export class TravelModel {
   /**
    * M6.3: the other stones for the panel of the stone `hereId`: where one can travel first, then the
    * undiscovered ones, each group in content order. With ten stones a small window shows only a few.
+   * A stone in a hidden place nobody found yet is not among them (`shownWaystones`).
    */
   destinations(hereId: string): { stone: WorldGuideWaystone; known: boolean }[] {
-    const others = this.stones
+    const others = shownWaystones(this.zone, this.waystoneIds, this.landmarkIds)
       .filter((stone) => stone.id !== hereId)
       .map((stone) => ({ stone, known: isWaystoneKnown(stone, this.waystoneIds) }));
     return [...others.filter(({ known }) => known), ...others.filter(({ known }) => !known)];
+  }
+
+  /** M6.1: the known stone from which a goal is nearest. */
+  nearestStoneTo(goal: { readonly x: number; readonly z: number }): WorldGuideWaystone | null {
+    return nearestTo(goal, this.knownStones(), this.zone.areas);
   }
 
   /** Known stones in content order. */

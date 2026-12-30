@@ -317,6 +317,30 @@ export function areaAt<A extends RectArea>(areas: readonly A[], x: number, z: nu
   return null;
 }
 
+/** An area on a rock with the point where its way up begins for whoever stands in `from` (`ZoneArea.way_in`). */
+export interface RockArea extends RectArea {
+  way?: { x: number; z: number; from: RectArea['rect'] } | undefined;
+}
+
+/**
+ * How far a place is from a waystone (m): as the crow flies, but out of a castle on a rock over the point where its way up begins, or the
+ * stone in its court would look nearest to the foot of its cliff.
+ */
+export function metresFromStone(
+  stone: { x: number; z: number },
+  place: { x: number; z: number },
+  areas: readonly RockArea[],
+): number {
+  const straight = (a: { x: number; z: number }) => Math.hypot(a.x - place.x, a.z - place.z);
+  for (const { rect, way } of areas) {
+    if (!way || !areaAt([{ rect }], stone.x, stone.z) || areaAt([{ rect }], place.x, place.z))
+      continue;
+    if (!areaAt([{ rect: way.from }], place.x, place.z)) continue;
+    return Math.hypot(stone.x - way.x, stone.z - way.z) + straight(way);
+  }
+  return straight(stone);
+}
+
 /**
  * M4.8 (ADR 0025, docs/milestones/M4.8.md §5.4): HP or MP regenerated in one tick (fractional;
  * `vitals.regen` accumulates it in `RegenCarry` and applies whole points):

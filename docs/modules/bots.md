@@ -223,7 +223,7 @@ Platí pro oba druhy botů; `pnpm loadtest` se tím nemění (`BotConfig.hazards
 - **Vzácného tvora nenapadne nikdo,** ani když ho přivolal lovec a stojí hned vedle; před útočícím bot oživení odejde. Úkoly, které vzácného tvora
   chtějí (`rareHuntsOf`), boti neznají (`src/rare.ts`): svými úlovky by ho přivolali a nechali stát.
 
-- **Hrad patří hráčům** (H1, `src/castles.ts`): landmark s vlastními podlahami (`map.floors`) není bodem zájmu, jeho lidi bot nenavštíví a nevezme úkol, který tam začíná, končí nebo vede. Žádné jméno hradu v kódu není, platí to
+- **Hrad patří hráčům** (H1, `castlesOf` v `@ronnage/content-schema`, `src/castles.ts`): landmark s vlastními podlahami (`map.floors`) není bodem zájmu ani jeho cestovní kámen (procházka služby, `sendHome` serveru), jeho lidi bot nenavštíví a nevezme úkol, který tam začíná, končí nebo vede. Žádné jméno hradu v kódu není, platí to
   i pro příští.
 - **Události patří hráčům** (R2.3): v simulaci bot řetěz nezačne, nezvětší, nemá body a oheň mu nejde uhasit. Bot oživení navíc odejde z místa běžícího kroku a
   nechodí tam (`chainPlaceKey`), úkol s cílem `event` nevezme a tabuli s takovou zakázkou celou vynechá (`withoutEvents`): zakázky dne se losují z celé tabule, jedna

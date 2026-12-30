@@ -7,7 +7,7 @@ import { partyOf, refuseParty, type PartyError } from '../party';
 import { isBot, Player } from '../presence';
 import { InZone, Position } from '../spatial';
 import { blockOf, startChannel } from './commands';
-import { distance, nearestKnownStone, zoneOf } from './helpers';
+import { distance, nearestKnownStone, wayFromStone, zoneOf } from './helpers';
 import { TRAVEL_COMMANDS, type TravelMeetPayload } from './types';
 
 const PayloadSchema = z.strictObject({ member: z.number().int().min(1) });
@@ -59,7 +59,7 @@ export const meetCommand: CommandHandler<TravelMeetPayload> = {
     if (!isSameZone) return refuse('no_closer');
     const known = discoveriesOf(world, content, actor).waystones;
     const stone = nearestKnownStone(zone, known, his.x, his.z, Infinity);
-    if (!stone || distance(stone.x, stone.z, his.x, his.z) >= way) return refuse('no_closer');
+    if (!stone || wayFromStone(zone, stone, his.x, his.z) >= way) return refuse('no_closer');
     return startChannel(ctx, actor, { from: stone.id, to: stone.id, meet: true }, rules.channel_s);
   },
 };

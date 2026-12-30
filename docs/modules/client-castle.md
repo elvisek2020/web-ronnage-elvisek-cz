@@ -12,7 +12,7 @@
 | `castle-ward.ts`                | předhradí: stáje, kovárna, holubník, pramen, chlebový prak                                                                            |
 | `castle-garden.ts`              | zahrada v předhradí: záhony, sluneční hodiny, úly, lavička, růže                                                                      |
 | `castle-terrace.ts`             | vyhlídka na severní hradbě nad Bílou stužkou                                                                                          |
-| `castle-crag.ts`                | skála pod hradem a břeh příkopu: rozbitý povrch přes rovné plochy výškového pole                                                      |
+| `castle-crag.ts`                | skála pod hradem a břeh příkopu: rozbitý povrch přes rovné plochy výškového pole; tvary bloků a materiál `world/broken-rock.ts`       |
 | `render/world/moat.ts`          | hladina příkopu                                                                                                                       |
 | `castle-pieces.ts`              | nábytek: stoly, židle, postele, knihovny, krby, pochodně, sudy … každý ve vlastní soustavě, čelem k +z                                |
 | `castle-rooms.ts`               | co kde v šesti místnostech stojí a visí                                                                                               |

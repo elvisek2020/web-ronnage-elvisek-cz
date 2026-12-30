@@ -4,7 +4,9 @@
  */
 import {
   type BotsLife,
+  castlesOf,
   type ContentBundle,
+  isInCastle,
   type Item,
   questCatalogOf,
   type QuestCatalog,
@@ -25,7 +27,6 @@ import {
   shopWorldOf,
 } from '@ronnage/loadtest/kit';
 import { areaAt, isPlacedFor } from '@ronnage/shared';
-import { castlesOf, isInCastle } from '../castles';
 import { contentForBots, creaturePeopleOf } from '../rare';
 
 /** Half extents, like a rectangle; a round spawn has both equal to its radius. */
@@ -192,7 +193,7 @@ export class LifeWorld {
     const sights = zone.areas.filter((area) => area.kind === 'landmark' && !castles.includes(area));
     this.places = [
       ...signs.values(),
-      ...(zone.waystones ?? []).map(place),
+      ...(zone.waystones ?? []).filter((stone) => !isInCastle(castles, stone)).map(place),
       ...sights.map((area) => place(middle(area))),
     ].filter((at) => this.near(at, 6, () => 0.5) !== null);
     this.towns = this.townAreas.map((area) => place(middle(area)));

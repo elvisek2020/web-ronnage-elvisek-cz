@@ -107,6 +107,22 @@ describe('travel.meet', () => {
     expect(near.meet().ok).toBe(true);
   });
 
+  it('brings nobody to the court of a castle when the friend stands under its cliff', () => {
+    const { a, meet, refusals, w } = apart();
+    const areas = w.ctx.content.zones['zone.test_world']!.areas as unknown[];
+    const from = { x: 0, z: 0, width: 200, depth: 40 };
+    areas.push({
+      ...{ id: 'rock', name_key: 'area.rock', kind: 'landmark' },
+      ...{ rect: { x: 149, z: 10, width: 20, depth: 20 }, way_in: { x: 160, z: 160, from } },
+    });
+    meet();
+    // From the stone in the east it would be 140 m down and as far back: walking there is shorter.
+    expect(refusals()).toEqual(['no_closer']);
+    areas.pop();
+    expect(meet().ok).toBe(true);
+    expect(w.sim.world.exists(a)).toBe(true);
+  });
+
   it('is not there when the content leaves it out', () => {
     const { meet: _none, ...rules } = TEST_PARTY_RULES;
     const w = partyWorld(partyContent(rules));

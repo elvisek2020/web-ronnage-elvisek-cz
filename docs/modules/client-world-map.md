@@ -149,6 +149,8 @@ jmen se měří jednou na velikost písma. Název osady se objeví, jakmile je p
 
 - **Správci (M4.17):** každý kámen, i neobjevený, je v seznamu tlačítko a v mapě ukáže jméno a „Přesunout se sem“. Úspěch mapu zavře,
   odmítnutí (`gm_result`) se ukáže uvnitř ní (`ui/travel`, `jumpTo`). Běžnou cestu dál nabízí panel u kamene.
+- **Kámen na skrytém místě (H1):** co smí mapa a seznamy ukázat, říká jen `shownWaystones`. Kámen v oblasti s `discover` a `way_in` (nádvoří hradu) se objeví, až
+  postava najde to místo nebo kámen sám; správci ho na obou mapách vidí vždy. Panel kamene o něm mlčí stejně. „Konec světa“ takový není, leží na otevřených mělčinách.
 - **Kraj známého kamene (M4.17):** odkrytý je celý, s měkkým okrajem ([client-nav.md](client-nav.md), `shownFog`). Nově objevený
   se při otevřené mapě, nebo při jejím nejbližším otevření, odkryje od postavy ven za 1,2 s (`UNFOLD_MS`; s omezeným pohybem hned).
 - **Skrytá místa (M4.17):** co stojí na ještě nenalezeném místě (`discover`, 6 m kolem), se do obrazu nenamaluje, takže ho neprozradí

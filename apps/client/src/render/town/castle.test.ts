@@ -22,7 +22,7 @@ const { x: CX, z: CZ, court: COURT } = CASTLE;
 
 /** What stands on closed cells of the plan and is not drawn here: things of the map (tools/map-gen castle.ts) and the suits (`render/castle-life`). */
 const BY_THE_MAP = [...CASTLE_SOLIDS, ...CASTLE_FURNITURE].filter(
-  ({ id }) => id === 'well' || id === 'lime_tree' || id.startsWith('suit'),
+  ({ id }) => ['well', 'lime_tree', 'waystone'].includes(id) || id.startsWith('suit'),
 );
 const byTheMap = (x: number, z: number) => BY_THE_MAP.some((solid) => inCastleRect(solid, x, z));
 

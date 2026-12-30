@@ -1,5 +1,5 @@
 import type { WorldGuideArea, ZoneScene } from '@ronnage/content-schema';
-import { CASTLE, CASTLE_FLOORS, castlePlaceAt } from '@ronnage/shared';
+import { CASTLE, CASTLE_FLOORS, CASTLE_WAYSTONE, castlePlaceAt } from '@ronnage/shared';
 import { describe, expect, it } from 'vitest';
 import { tinyScene } from '../../render/scene-fixture';
 import { CASTLE_COLORS } from '../nav/palette';
@@ -26,6 +26,11 @@ describe('the castle on the maps (H1)', () => {
         const place = castlePlaceAt(x, z);
         // The moat is water of the map, painted with every other.
         if (place === null || place === 'moat') continue;
+        // The waystone has a mark of its own (`waystoneMarks`), the court goes on under it.
+        if (Math.hypot(x - CASTLE_WAYSTONE.x, z - CASTLE_WAYSTONE.z) < 0.6) {
+          expect(paintAt(x, z)).toBe('court');
+          continue;
+        }
         const paint = paintAt(x, z);
         if ((place !== 'solid') !== open.has(paint)) wrong.push(`${x},${z}: ${place} as ${paint}`);
       }

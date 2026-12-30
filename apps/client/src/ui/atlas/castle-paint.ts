@@ -69,10 +69,13 @@ export function castleBoxes(scene: Pick<ZoneScene, 'floors'>): CastleBox[] {
       ...{ x0, z0, x1, z1 },
       paint: WARD_HOUSES.has(id) ? 'house' : 'ward_wall',
     })),
-    ...CASTLE_SOLIDS.map(({ id, x0, z0, x1, z1 }): CastleBox => ({
-      ...{ x0, z0, x1, z1 },
-      paint: OWN_PAINT[id] ?? 'wall',
-    })),
+    // The waystone has a mark of its own on every map.
+    ...CASTLE_SOLIDS.filter(({ id }) => id !== 'waystone').map(
+      ({ id, x0, z0, x1, z1 }): CastleBox => ({
+        ...{ x0, z0, x1, z1 },
+        paint: OWN_PAINT[id] ?? 'wall',
+      }),
+    ),
     ...CASTLE_FURNITURE.map(({ x0, z0, x1, z1 }): CastleBox => ({
       ...{ x0, z0, x1, z1 },
       paint: 'furniture',

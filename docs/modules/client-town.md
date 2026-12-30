@@ -77,7 +77,7 @@ nemění: ty patří mapě.
   `town-plan.ts` (`PLACES`): hlásná věž, holubník a výtahová věž Skladu II. Kouř jde jen z domů s rolí
   `house`.
 - Volitelné styly ve stavebnici: `bridge` a `hedge` `stone_base` (most, zahradní zídka), `waystone`
-  `stone_base` (kámen na stupních s runami), `dock` a `quay_wall` `timber` (prkenné molo a jeho hrana).
+  `stone_base` (kámen na stupních s runami, i na nádvoří hradu Strážov), `dock` a `quay_wall` `timber` (prkenné molo a jeho hrana).
 
 ## Shader materiálu
 

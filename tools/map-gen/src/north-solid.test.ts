@@ -8,6 +8,7 @@ import { resolve } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { BIOMES, GROUND_TYPES, MAX_WALKABLE_SLOPE, type Biome } from '@ronnage/content-schema';
 import {
+  CASTLE_WAYSTONE,
   castlePlaceAt,
   CRATER,
   fromSteerUnits,
@@ -425,7 +426,7 @@ describe('waystones', () => {
   it('stand in every region: finding one uncovers its region on the atlas', () => {
     const { canvas } = generated;
     const biomes = new Set(
-      [...WAYSTONES, ...SOUTH_WAYSTONES].map(
+      [...WAYSTONES, ...SOUTH_WAYSTONES, CASTLE_WAYSTONE].map(
         ({ x, z }) => BIOMES[canvas.biome[canvas.indexAt(x, z)] as number],
       ),
     );

@@ -4215,7 +4215,7 @@ Everything else is in [H1.md](milestones/H1.md) §4 and §5, the decision in [AD
 - `ZoneMap.floors?: MapFloor[]` (at most 256, needs `height`): `{ x, z, width, depth, y, ramp?: { axis: 'x' | 'z', to }, room? }`, metres, heights over the sea. Tiled: optional object layer `floors`. `createFloorField(floors)` → `at(x, z)`, `roomAt(x, z)`.
   The server and the simulation never read it; the client gets it with the scene.
 - A floor carries the whole of every cell whose middle lies on it (`createFloorField`), and 5 cm more for places drawn between two steps of the wire.
-- `ZoneArea.way_in?: { x, z, from }` → `WorldGuideArea.wayIn`: client only, quests lead whoever stands in `from` to this point first (`wayInto`).
+- `ZoneArea.way_in?: { x, z, from }` → `WorldGuideArea.wayIn`: quests lead whoever stands in `from` to this point first (client, `wayInto`), and out of the area the way from its waystone counts over it (both sides, `metresFromStone` of `@ronnage/shared`).
 - `QuestObject.in_order?: true` → `QuestHint.inOrder`: `hintToward` answers the first open point, not the nearest. `DialogueCondition.quest_open?`: not finished yet.
 - `KeyOffer.says?`, `Keys.says?()` of the client host: own word and picture of the round button.
 - `WorldScene.heightAt` = land with floors, `WorldScene.landAt` = land alone (camera only).

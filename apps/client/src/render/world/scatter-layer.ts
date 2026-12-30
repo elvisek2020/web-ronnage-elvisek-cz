@@ -52,6 +52,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { AssetRegistry } from '../assets/asset-registry';
 import type { AtmosphereUniforms } from '../atmosphere';
 import { DEFAULT_PROP_SIZE, PROP_SINK_M, instancedPlacement } from '../props';
+import { fallCorridor } from './cliff-fall';
 import { coastRock } from './coast-rock';
 import { hash01, valueNoise } from './ground-palette';
 import { partsBounds, templateParts, type TemplatePart } from './model-instances';
@@ -230,6 +231,8 @@ export type SectorInstances = Map<ScatterKind, Float32Array>;
 export interface ScatterSource {
   readonly heights: TerrainHeights;
   readonly collision: CollisionGrid | null;
+  /** Where the fill of the blocked slopes stays away: the ways of the falls (`cliff-fall.ts`). */
+  readonly isBare?: (x: number, z: number) => boolean;
 }
 
 /** A hand-placed map prop the vegetation layer draws (with its index in `ZoneScene.props`). */
@@ -467,7 +470,7 @@ export function sectorInstances(
         const iz = Math.round(z);
         const px = x + 0.5 + hash01(ix, iz, 61) * (SLOPE_FOREST_STEP_M - 1);
         const pz = z + 0.5 + hash01(ix, iz, 62) * (SLOPE_FOREST_STEP_M - 1);
-        if (!blockedAt(grid, px, pz) || onVolcanoWall(px, pz)) continue;
+        if (!blockedAt(grid, px, pz) || onVolcanoWall(px, pz) || source.isBare?.(px, pz)) continue;
         const ground = heights.groundTypeAt(px, pz);
         if (NO_FILL_GROUND.has(ground) || scatterCleared(px, pz)) continue;
         // No such tree at the water's edge or half on open land, it has no collision (M4.17: the old land too).
@@ -566,6 +569,7 @@ export function sectorInstances(
         const pz = z + 0.5 + hash01(ix, iz, 122) * (CLIFF_ROCK_STEP_M - 1);
         const rock = heights.rockAt(px, pz);
         if (rock < 0.04 || !blockedAt(grid, px, pz) || onVolcanoWall(px, pz)) continue;
+        if (source.isBare?.(px, pz)) continue;
         if (NO_FILL_GROUND.has(heights.groundTypeAt(px, pz))) continue;
         const roll = hash01(ix, iz, 123);
         const face = rock > 0.45;
@@ -989,6 +993,8 @@ export function createScatterLayer(
       });
     }
   }
+  // Neither on the water nor on the rock beside it, which stands out of the land.
+  const isBare = fallCorridor(options.props ?? [], 12);
   const placed = placedBySector(options.props ?? []);
   const looks = new Map<ScatterKind, KindLook | null>();
   /** Round 4: impostor atlas of the far band (created with the first loaded far look). */
@@ -1529,7 +1535,7 @@ export function createScatterLayer(
       if (job) {
         if (!job.data) {
           job.data = sectorInstances(
-            { heights, collision },
+            { heights, collision, isBare },
             job.sx,
             job.sz,
             placed.get(job.sz * 4096 + job.sx),
