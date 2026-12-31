@@ -10,7 +10,12 @@ export {
 } from './forms';
 export { createAuthScreen, type AuthScreenOptions } from './screens/auth-screen';
 export { createCharactersScreen, type CharactersScreenOptions } from './screens/characters-screen';
-export { createMessageScreen, type MessageScreenOptions } from './screens/message-screen';
+export {
+  createMessageScreen,
+  createOutdatedScreen,
+  reloadOnPhone,
+  type MessageScreenOptions,
+} from './screens/message-screen';
 export { createTitleScreen, type TitleScreenOptions } from './screens/title-screen';
 export { createVerifyScreen, type VerifyScreenOptions } from './screens/verify-screen';
 export {

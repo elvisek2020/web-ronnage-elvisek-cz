@@ -188,3 +188,8 @@ ui.touch.keys_thumb: Kulaté dovednosti vpravo
 ui.touch.keys_thumb_text: Ťuknutím dovednost použiješ. Podržením zjistíš, co udělá, a můžeš na její místo dát jinou.
 ui.touch.keys_pinch: Roztažení a sevření prstů
 ui.touch.keys_pinch_text: Přiblíží a oddálí kameru. Mapu přiblížíš tlačítkem +.
+
+# --- An upright tablet in the world (ui/touch/phone/turn-sign.ts) ---
+ui.touch.turn: Otoč tablet naležato
+ui.touch.turn_text: Hra se na tabletu hraje naležato.
+ui.touch.turn_locked: Obraz se neotáčí? Vypni v tabletu zámek otočení.

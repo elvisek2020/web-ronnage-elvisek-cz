@@ -3,13 +3,10 @@
  * the bar, which lies far from both thumbs. They show what the place shows (`skillSlot`) and do what its key does. What lies on
  * them says `skills/thumb-places.ts`: the class, the own answer (R3), or the player, who holds one and slides on to another.
  */
-import type { SkillCatalogEntry } from '@ronnage/content-schema';
 import { ANSWERS } from '../../features/answers/public';
 import { SKILLS } from '../../features/skills/public';
 import { DEVICE_STORAGE } from '../../host/tokens';
 import { buttonOf, classSkillIds } from '../../skills/catalog';
-import { resultLines } from '../../skills/skill-results';
-import { skillStatsLines } from '../../skills/skill-text';
 import {
   THUMB_PLACES,
   thumbRow,
@@ -22,16 +19,16 @@ import { ThumbStore, thumbKey } from '../../skills/thumb-store';
 import {
   skillKnown,
   skillSlot,
-  slotTooltipText,
   writeAnswer,
   type ActionBarState,
   type ActionSlotModel,
 } from '../action-bar';
 import { skillArt } from '../art-icon';
 import { el } from '../dom';
+import { cardSkill } from './card-skill';
 import type { TouchPart } from './part';
 import { pressable, setAttr } from './press';
-import { createSkillCard, type CardSkill } from './skill-card';
+import { createSkillCard } from './skill-card';
 import { bindSlideHold } from './slide-hold';
 import './skill-buttons.css';
 
@@ -39,8 +36,6 @@ import './skill-buttons.css';
 const FRESH_MS = 12_000;
 /** How often it is asked whether the third place fits (ms). */
 const LOOK_MS = 500;
-/** Lines of a slot that speak of the bar, not of the skill. */
-const OF_THE_BAR: readonly string[] = ['ui.skills.slot_clear_hint', 'ui.branch.instead_of'];
 
 interface RoundSkill {
   readonly button: HTMLButtonElement;
@@ -84,21 +79,6 @@ export const skillButtons: TouchPart = (ctx) => {
   };
 
   // --- what a held button says ------------------------------------------------------------------------------
-  const cardSkill = (id: string, entry: SkillCatalogEntry, now: ActionBarState): CardSkill => {
-    const model = { ...skillSlot(now, 1, id), keyHint: null };
-    const about = model.tooltip.filter(({ key }) => !OF_THE_BAR.includes(key));
-    const own = now.own ?? null;
-    return {
-      id,
-      name: t(entry.nameKey),
-      art: () => skillArt(entry.id, entry.icon, 'skill-card__icon', id),
-      tooltip: slotTooltipText({ ...model, tooltip: [] }, catalog, t, null, false, own),
-      results: resultLines(entry, own, catalog, t),
-      text: t(entry.descKey),
-      numbers: skillStatsLines(entry, t).join(' · '),
-      state: about.map(({ key, params }) => t(key, params)).join(' '),
-    };
-  };
   let held = 0;
   const card = createSkillCard(
     ctx.hud.element,
@@ -116,7 +96,7 @@ export const skillButtons: TouchPart = (ctx) => {
     const now = state;
     const of = (one: string) => {
       const entry = buttonOf(catalog, one, formOf);
-      return entry && isKnown(one) ? [cardSkill(one, entry, now)] : [];
+      return entry && isKnown(one) ? [cardSkill(one, entry, now, t)] : [];
     };
     const [own] = of(id);
     if (own) card.open(rounds[place]!.button, own, book.filter((one) => one !== id).flatMap(of));

@@ -77,6 +77,17 @@ function measure() {
     const high = reach(0, -1) + reach(0, 1) + 1;
     if (wide < 44 || high < 44) small.push(`${name} ${wide}×${high}`);
   }
+  // The version is no control, but it may lie over one.
+  const version = document.querySelector('.hud__version');
+  if (version && visible(version)) {
+    const { left, right, top, bottom } = version.getBoundingClientRect();
+    for (const node of document.querySelectorAll(CONTROLS)) {
+      const box = node.getBoundingClientRect();
+      if (!visible(node) || node.closest('[inert]')) continue;
+      if (box.left < right && left < box.right && box.top < bottom && top < box.bottom)
+        covered.push(`${nameOf(node)} by the version`);
+    }
+  }
   const keys = new Set();
   const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (texts.nextNode()) {
@@ -84,6 +95,8 @@ function measure() {
     const text = node.data.replace(/\s+/gu, ' ').trim();
     const host = node.parentElement;
     if (!text || !host || !visible(host) || host.closest('script, style')) continue;
+    // It speaks of the keyboard of the phone itself.
+    if (host.closest('.phone-blind')) continue;
     if (KEY_WORDS.test(text) || /(?:__|-)key\b/u.test(String(host.className)))
       keys.add(text.slice(0, 90));
   }

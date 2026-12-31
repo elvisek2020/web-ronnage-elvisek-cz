@@ -20,3 +20,12 @@ it('a text for fingers stands in for one that exists and asks for nothing it doe
     ['touch.ui.a', 'argument "{who}" is not in "ui.a", nobody gives it'],
   ]);
 });
+
+it('checks a text for a phone in the same way', () => {
+  const catalog = { 'ui.a': 'Klikni na {name}', 'touch.ui.a': 'Ťukni', 'phone.ui.a': '{name}' };
+  expect(checkTouchTexts(catalog)).toEqual([]);
+  expect(checkTouchTexts({ ...catalog, 'phone.ui.a': '{who}', 'phone.ui.gone': 'Nic' })).toEqual([
+    ['phone.ui.a', 'argument "{who}" is not in "ui.a", nobody gives it'],
+    ['phone.ui.gone', 'stands in for "ui.gone", and there is no such text'],
+  ]);
+});

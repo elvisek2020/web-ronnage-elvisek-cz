@@ -41,7 +41,7 @@ const livingClaim = (now: Date) =>
     gt(emailVerificationToken.expiresAt, now),
   );
 
-/** `where` over `account` (one row or many): who may go. */
+/** `where` over `account` (one row or many): who may go. WHEN one goes says `leavesAtOf` (accounts-admin/times.ts): change both, a DB test compares them. */
 function mayGo(db: Pick<Db, 'select'>, { now, noviceBefore }: GuestRemovalRule) {
   const one = { one: sql<number>`1` };
   const claims = db

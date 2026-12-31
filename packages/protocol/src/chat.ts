@@ -58,6 +58,12 @@ import {
   GUESTS_GM_SUCCESS_KEYS,
 } from './gm-guests';
 import {
+  ACCOUNTS_GM_COMMAND_NAMES,
+  ACCOUNTS_GM_COMMAND_SCHEMAS,
+  ACCOUNTS_GM_REJECT_REASONS,
+  ACCOUNTS_GM_SUCCESS_KEYS,
+} from './accounts';
+import {
   GM_TRAVEL_COMMAND_NAMES,
   GM_TRAVEL_COMMAND_SCHEMAS,
   GM_TRAVEL_REJECT_REASONS,
@@ -242,6 +248,8 @@ export const ADMIN_TOOLS_GM_COMMAND_SCHEMAS = adminToolsGmCommandSchemas({
  * - `map_watch` (ADR 0062, staff-map.ts): everybody of the zone on the atlas of staff → `gm_map`.
  * - `travel` (M4.17, docs/milestones/M4.17.md §M4, gm-travel.ts): the own character jumps to any waystone.
  * - `guests` (G1, gm-guests.ts): the door for guests → `gm_guests`.
+ * - `accounts_list|account_show|account_items` (U1, accounts.ts, admin only): people, their characters and things → `gm_accounts`, `gm_account`,
+ *   `gm_account_items`.
  */
 export const GM_COMMAND_NAMES = [
   'kick',
@@ -257,6 +265,8 @@ export const GM_COMMAND_NAMES = [
   ...STAFF_MAP_GM_COMMAND_NAMES,
   // G1: the door for guests (gm-guests.ts).
   ...GUESTS_GM_COMMAND_NAMES,
+  // U1: the people behind the characters (accounts.ts).
+  ...ACCOUNTS_GM_COMMAND_NAMES,
   // R3: staff lends itself an answer (branches.ts).
   ...ANSWER_GM_COMMAND_NAMES,
   // M5.1 (events.ts).
@@ -312,6 +322,8 @@ export const GmCommandSchema = z.discriminatedUnion('cmd', [
   ...STAFF_MAP_GM_COMMAND_SCHEMAS,
   // G1: the door for guests (gm-guests.ts).
   ...GUESTS_GM_COMMAND_SCHEMAS,
+  // U1: the people behind the characters (accounts.ts).
+  ...ACCOUNTS_GM_COMMAND_SCHEMAS,
   // R3: staff lends itself an answer (branches.ts).
   ...ANSWER_GM_COMMAND_SCHEMAS,
   // M5.1: `/gm event start|stop|xp` (events.ts).
@@ -460,6 +472,8 @@ export const GM_REJECT_REASONS = {
   // M4.19 bots (bots.ts).
   ...BOTS_GM_REJECT_REASONS,
   ...STAFF_MAP_GM_REJECT_REASONS,
+  // U1 (accounts.ts).
+  ...ACCOUNTS_GM_REJECT_REASONS,
   // R3: staff lends itself an answer (branches.ts).
   ...ANSWER_GM_REJECT_REASONS,
   // M5.1 event commands (events.ts).
@@ -489,6 +503,8 @@ export const GM_SUCCESS_KEYS = {
   ...STAFF_MAP_GM_SUCCESS_KEYS,
   // G1: the door for guests (gm-guests.ts).
   ...GUESTS_GM_SUCCESS_KEYS,
+  // U1: the people behind the characters (accounts.ts).
+  ...ACCOUNTS_GM_SUCCESS_KEYS,
   // R3: staff lends itself an answer (branches.ts).
   ...ANSWER_GM_SUCCESS_KEYS,
   // M5.1 (events.ts).

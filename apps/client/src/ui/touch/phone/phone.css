@@ -1,0 +1,789 @@
+/*
+ * A phone on its side (docs/modules/client-phone.md): a page 310 to 440 px high. Everything stands under `html.is-phone`, so a tablet and a
+ * computer never see it, and it is the last sheet of the page. The size of the interface is always 1 here (main.ts).
+ *
+ * The world comes first: the middle is free, what is read stands in one row at the top, what is pressed lies in the two lower corners.
+ * Right corner, middles of the circles around the one of „Útok“ (38 px from both edges): 84 px away the three skills, 151 px the outer arc.
+ */
+html.is-phone {
+  --tap: 44px;
+}
+
+html.is-phone .screen--world {
+  /* What a phone without safe edges keeps free by itself. */
+  --rim-x: max(4px, calc(12px - var(--safe-r)));
+  --rim-l: max(4px, calc(12px - var(--safe-l)));
+  --rim-b: max(0px, calc(10px - var(--safe-b)));
+  --stick-l: max(4px, calc(24px - var(--safe-l)));
+  --thumb: 0.7533px;
+  --grid-right: var(--rim-x);
+  --grid-bottom: var(--rim-b);
+  --grid-beside: 0px;
+  --grid-third: 1px;
+  --topright-floor: 0px;
+  --topleft-bottom: 100px;
+  --cluster-stacked: 0px;
+  --cluster-lift: 0px;
+  --row-w: 164px;
+  --lane-w: 300px;
+  --map-size: 84px;
+}
+
+/* A small Android and the smallest iPhone: the own bars end before the frame of the target. */
+@media (width < 680px) {
+  html.is-phone .screen--world {
+    --row-w: 144px;
+  }
+}
+
+/* --- the top row: menu, own bars, target, chat, map ----------------------------------------------------------- */
+.phone-menu {
+  position: absolute;
+  top: 4px;
+  left: var(--rim-l);
+  z-index: 6;
+}
+
+.phone-menu,
+html.is-phone .phone-more {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid rgb(217 180 90 / 45%);
+  border-radius: 10px;
+  background: rgb(16 14 11 / 78%);
+  color: #f3e6c4;
+  cursor: pointer;
+  pointer-events: auto;
+  appearance: none;
+  touch-action: manipulation;
+}
+
+:is(.phone-menu, .phone-more):is(.is-down, [aria-expanded='true']) {
+  border-color: #ffe9ad;
+  background: rgb(98 78 34 / 88%);
+}
+
+/* Something in the drawer waits: a full bag, a quest to hand in. A lost connection is worth more (phone-lanes.css). */
+.phone-menu.is-waiting::after {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #15120f;
+  border-radius: 50%;
+  background: #ffd257;
+  content: '';
+}
+
+.phone-icon {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.phone-drawer {
+  position: absolute;
+  top: 52px;
+  left: var(--rim-l);
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  max-width: calc(100% - var(--rim-l) - var(--rim-x));
+  padding: 8px;
+  border: 1px solid rgb(217 180 90 / 45%);
+  border-radius: 12px;
+  background: rgb(16 14 11 / 94%);
+  pointer-events: auto;
+}
+
+html.is-phone .phone-drawer > .hud__toprow {
+  --party-under: 0px;
+  display: contents;
+}
+
+html.is-phone .phone-drawer .hud-menu {
+  position: static;
+  display: flex;
+  gap: 8px;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html.is-phone .phone-drawer .hud__menu {
+  position: static;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+/* One size for all of them, the word under the drawing. */
+html.is-phone
+  .phone-drawer.phone-drawer
+  :is(.hud-menu__button, .hud__menu-button, .sound-button, .party-entry) {
+  position: relative;
+  inset: auto;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 74px;
+  min-width: 0;
+  height: 56px;
+  min-height: 0;
+  margin: 0;
+  padding: 2px;
+  border: 1px solid rgb(217 180 90 / 45%);
+  border-radius: 9px;
+  background: rgb(42 38 31 / 90%);
+  color: #f3e6c4;
+}
+
+html.is-phone
+  .phone-drawer
+  :is(.hud-menu__button, .hud__menu-button, .sound-button, .party-entry)
+  > svg {
+  width: 24px;
+  height: 24px;
+  transform: none;
+}
+
+html.is-phone .phone-drawer :is(.hud-menu__label, .hud__menu-label) {
+  display: none;
+}
+
+html.is-phone .phone-drawer [data-word]::after {
+  position: static;
+  display: block;
+  width: auto;
+  height: auto;
+  background: none;
+  content: attr(data-word);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 14px;
+}
+
+html.is-phone .phone-drawer .hud-menu__fill {
+  inset: 3px 5px auto auto;
+  font-size: 10px;
+}
+
+html.is-phone .phone-drawer .hud-menu__fill--full {
+  padding: 0 4px;
+  border-radius: 8px;
+  background: #ffd257;
+  color: #1c1405;
+}
+
+html.is-phone .phone-drawer .hud-menu__tip {
+  display: none;
+}
+
+/* Of the box of the status only a connection that is not up is left (phone-lanes.css). */
+html.is-phone .hud__topleft {
+  display: contents;
+}
+
+/* The cluster is taken apart: every part of it stands by itself. */
+html.is-phone .combat-hud,
+html.is-phone .combat-hud__center {
+  position: static;
+  display: contents;
+  transform: none;
+}
+
+html.is-phone .combat-hud::after {
+  display: none;
+}
+
+html.is-phone .vitals {
+  --vital-h: 17px;
+  position: absolute;
+  top: 4px;
+  left: calc(var(--rim-l) + 48px);
+  display: grid;
+  grid-template: 1fr 1fr / 36px 1fr;
+  gap: 2px 0;
+  align-items: center;
+  box-sizing: border-box;
+  width: var(--row-w);
+  height: 44px;
+  padding: 2px 6px 2px 2px;
+  border: 1px solid rgb(217 180 90 / 40%);
+  border-radius: 10px;
+  background: rgb(16 14 11 / 72%);
+}
+
+html.is-phone .vitals > .action-bar__level {
+  grid-area: 1 / 1 / 3 / 2;
+  justify-self: center;
+  width: 34px;
+  height: 34px;
+}
+
+html.is-phone .vitals > .gauge {
+  width: 100%;
+}
+
+html.is-phone .vitals > .gauge--hp {
+  grid-area: 1 / 2;
+}
+
+html.is-phone .vitals > .gauge--mp {
+  grid-area: 2 / 2;
+}
+
+html.is-phone .gauge__cap {
+  display: none;
+}
+
+html.is-phone .gauge {
+  --cap: 0px;
+}
+
+html.is-phone .gauge--mp .gauge__frame,
+html.is-phone .gauge__frame {
+  inset: 0;
+  clip-path: none;
+  border-radius: 3px;
+}
+
+/* Both from the same side: two bars over each other are compared at a glance. */
+html.is-phone .gauge--mp :is(.gauge__fill, .gauge__trail) {
+  clip-path: inset(0 calc((1 - var(--gauge-level, 0)) * 100%) 0 0);
+}
+
+html.is-phone .gauge .gauge__text {
+  font-size: 11.5px;
+}
+
+html.is-phone .effect-row--self {
+  position: absolute;
+  top: 52px;
+  left: calc(var(--rim-l) + 218px);
+  max-width: 116px;
+  margin: 0;
+}
+
+html.is-phone .hud__target.hud__target {
+  top: 4px;
+  min-width: 0;
+  width: 220px;
+  max-width: none;
+  padding: 3px 9px 5px;
+  gap: 2px;
+}
+
+/* Name and health; a cast makes a third line, „Cílí na tebe!“ is seen in the world. */
+html.is-phone .target__now {
+  min-height: 0;
+}
+
+html.is-phone .target__line {
+  display: none;
+}
+
+html.is-phone .target-button {
+  top: 0;
+  left: calc(100% + 4px);
+}
+
+html.is-phone .target-button--menu {
+  right: calc(100% + 4px);
+  left: auto;
+}
+
+/* „⋯“ of a player stands left of the frame; on a small phone the own bars are there. */
+@media (width < 830px) {
+  html.is-phone .target-button--menu {
+    top: 48px;
+    right: auto;
+    left: calc(100% + 4px);
+  }
+}
+
+html.is-phone .nav-compass,
+html.is-phone .nav-minimap__plinth > :not(.nav-minimap__tide) {
+  display: none;
+}
+
+/* The name of the area says its banner and the map; the sea has its line left of the small map, under the button of the chat. */
+html.is-phone .nav-minimap__plinth {
+  display: contents;
+}
+
+html.is-phone .nav-minimap .nav-minimap__tide {
+  position: absolute;
+  top: 50px;
+  right: calc(100% + 6px);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 100px;
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgb(16 14 11 / 72%);
+  font-size: 13px;
+  line-height: 16px;
+  text-align: right;
+  white-space: normal;
+}
+
+html.is-phone .nav-minimap {
+  top: 2px;
+  right: var(--rim-x);
+  width: var(--map-size);
+}
+
+html.is-phone .nav-minimap__frame {
+  width: var(--map-size);
+  height: var(--map-size);
+}
+
+/* --- the left side: the quest, the stick --------------------------------------------------------------------- */
+html.is-phone .hud__left {
+  position: static;
+  display: contents;
+}
+
+html.is-phone .stick-area.stick-area {
+  position: absolute;
+  /* The first centimetre of a phone without safe edges belongs to the gesture „back“, the lowest one to „home“. */
+  inset: 104px auto max(4px, calc(20px - var(--safe-b))) var(--stick-l);
+  width: min(300px, 34%);
+  max-width: none;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+}
+
+/* The outline of the first time says where a thumb may begin: everywhere in it. */
+html.is-phone .stick-area.is-new::before {
+  inset: 0;
+}
+
+/* The open bar and the two buttons beside it take a part of it. */
+html.is-phone .phone-bar-open .stick-area.stick-area {
+  width: min(300px, 34%, calc(100% - 228px - 52px - 294px - 58px - var(--rim-x) - var(--stick-l)));
+}
+
+html.is-phone .hud__chat {
+  position: static;
+  display: contents;
+}
+
+html.is-phone .screen--world .quest-tracker.quest-tracker[data-place] {
+  position: absolute;
+  top: 52px;
+  left: var(--rim-l);
+  width: max-content;
+  min-width: 120px;
+  max-width: 232px;
+  height: 44px;
+  margin: 0;
+}
+
+html.is-phone .quest-tracker__head {
+  width: 100%;
+  height: 44px;
+  border-radius: 10px;
+}
+
+html.is-phone .chat--line .chat__fold {
+  width: 100%;
+  height: 100%;
+}
+
+html.is-phone .chat.chat--line {
+  position: absolute;
+  box-sizing: content-box;
+  top: 4px;
+  right: calc(var(--rim-x) + 90px);
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border: 1px solid rgb(217 180 90 / 45%);
+  border-radius: 10px;
+  background: rgb(16 14 11 / 78%);
+}
+
+html.is-phone .chat--line .chat__bar > :not(.chat__fold) {
+  display: none;
+}
+
+html.is-phone .chat--line .chat__bar {
+  padding: 0;
+}
+
+/* Under the own health and the menu: both are wanted in a fight, also while somebody writes. */
+html.is-phone .screen--world .chat:not(.chat--collapsed) {
+  position: absolute;
+  inset: 52px auto 0 var(--rim-l);
+  z-index: 8;
+  width: 46%;
+  background: rgb(16 14 11 / 94%);
+}
+
+/* It closes in its own corner. */
+html.is-phone .screen--world .chat:not(.chat--collapsed) .chat__fold {
+  position: absolute;
+  inset: 0 0 auto auto;
+  display: grid;
+  grid-template-columns: 1fr;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+
+html.is-phone .chat:not(.chat--collapsed) .chat__fold > .chat__fold-word,
+html.is-phone .chat:not(.chat--collapsed) .quest-tracker {
+  display: none;
+}
+
+html.is-phone .chat:not(.chat--collapsed) .chat__head {
+  padding-right: 44px;
+}
+
+/* All six channels are in sight: how many are unread is a dot here. */
+html.is-phone .chat .chat__tabs {
+  gap: 0;
+  padding: 0;
+}
+
+html.is-phone .chat .chat__tab {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: 4px;
+  font-size: 12.5px;
+}
+
+html.is-phone .chat .chat__badge {
+  position: absolute;
+  top: 7px;
+  right: 1px;
+  width: 7px;
+  min-width: 0;
+  height: 7px;
+  padding: 0;
+  overflow: hidden;
+  background: #ffd257;
+  color: transparent;
+}
+
+/* Who said it is asked by a tap on the line, not on a name 20 px high. */
+html.is-phone .chat__line {
+  position: relative;
+  padding-block: 4px;
+  margin: 0;
+}
+
+html.is-phone button.chat__name {
+  position: static;
+}
+
+html.is-phone button.chat__name::before {
+  inset: 0;
+}
+
+/* --- the right corner ----------------------------------------------------------------------------------------- */
+html.is-phone .touch-grid {
+  width: 0;
+  height: 0;
+}
+
+html.is-phone .round__word {
+  display: none;
+}
+
+html.is-phone .round--p1 {
+  right: 93px;
+  bottom: 6px;
+}
+
+html.is-phone .round--p2 {
+  right: 67px;
+  bottom: 71px;
+}
+
+html.is-phone .round--p3 {
+  right: 0;
+  bottom: 93px;
+}
+
+html.is-phone .round--take {
+  --size: 52px;
+  right: 163px;
+  bottom: 2px;
+}
+
+html.is-phone .round--next {
+  --size: 52px;
+  right: 159px;
+  bottom: 66px;
+}
+
+.round--outer {
+  --size: 50px;
+}
+
+.round--outer.round--skill.round--outer {
+  right: 123px;
+  bottom: 118px;
+}
+
+.round--outer.round--healing.round--healing {
+  right: 71px;
+  bottom: 153px;
+}
+
+.round--outer.round--mana.round--mana {
+  right: 9px;
+  bottom: 164px;
+}
+
+/*
+ * A small iPhone with a row of tabs leaves 265 to 280 px: over the first skill there is no room for a circle under the small map. The map is a
+ * little smaller there and the mana stands left of the next target.
+ */
+@media (height < 312px) {
+  html.is-phone .screen--world {
+    --map-size: 72px;
+  }
+
+  /* Left of the healing draught and over the outer skill: one line. */
+  html.is-phone .nav-minimap .nav-minimap__tide {
+    right: calc(100% + 45px);
+    max-width: none;
+    white-space: nowrap;
+  }
+
+  .round--outer.round--healing.round--healing {
+    right: 63px;
+    bottom: 143px;
+  }
+
+  .round--outer.round--mana.round--mana {
+    right: 223px;
+    bottom: 60px;
+  }
+}
+
+.round__count {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  min-width: 20px;
+  padding: 0 4px;
+  border: 1px solid #b8934a;
+  border-radius: 9px;
+  background: #15120f;
+  color: #fff6dc;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.round__count[hidden] {
+  display: none;
+}
+
+/* Lying: what it does on the left, what could be there on the right. So all skills of the highest level are in sight at 312 px. */
+html.is-phone .skill-card {
+  z-index: 10;
+  display: grid;
+  grid-template: auto 1fr / 196px auto;
+  gap: 0 12px;
+  width: max-content;
+  max-width: calc(100% - 8px);
+  max-height: calc(100% - 4px);
+  padding: 8px 10px;
+  font-size: 12.5px;
+  line-height: 1.25;
+}
+
+html.is-phone .skill-card__about {
+  grid-area: 1 / 1 / 3 / 2;
+  grid-template-columns: 40px 1fr;
+  gap: 4px 8px;
+  min-height: 0;
+}
+
+html.is-phone .skill-card__picture {
+  width: 40px;
+  height: 40px;
+}
+
+html.is-phone .skill-card__name {
+  font-size: 15px;
+  line-height: 1.15;
+}
+
+html.is-phone .skill-card__choose {
+  grid-area: 1 / 2;
+  max-width: 312px;
+  margin: 0 0 4px;
+  padding: 0;
+  border: 0;
+  font-size: 12.5px;
+}
+
+html.is-phone .skill-card__chips {
+  grid-area: 2 / 2;
+  grid-template-columns: repeat(5, 60px);
+  gap: 2px 3px;
+  align-content: start;
+}
+
+html.is-phone .skill-card__chip {
+  gap: 1px;
+  padding: 2px 0 1px;
+}
+
+html.is-phone .skill-card__art {
+  width: 42px;
+  height: 42px;
+}
+
+html.is-phone .skill-card__chip-name {
+  width: 100%;
+  font-size: 10.5px;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+
+html.is-phone .phone-more {
+  position: absolute;
+  right: 228px;
+  bottom: 0;
+}
+
+/* --- the lower middle: only what is asked for ----------------------------------------------------------------- */
+html.is-phone .action-bar,
+html.is-phone .hud__meta {
+  display: none;
+}
+
+/* Sit or stand, and stop, beside the bar: nobody sits down in a hurry. */
+html.is-phone .phone-bar-open .hud__meta {
+  bottom: 29px;
+  left: calc(100% - 228px - 52px - 294px - 8px - var(--rim-x));
+  display: flex;
+  max-width: none;
+  translate: -100% 0;
+}
+
+html.is-phone .stance {
+  flex-direction: column;
+  margin: 0;
+}
+
+/* The stick runs when it is pushed far. */
+html.is-phone .stance__button--run {
+  display: none;
+}
+
+html.is-phone .phone-bar-open .action-bar {
+  position: absolute;
+  bottom: 0;
+  left: calc(100% - 228px - 52px - var(--rim-x));
+  display: grid;
+  grid-template-columns: repeat(5, 44px) 44px;
+  gap: 4px;
+  box-sizing: border-box;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 6px;
+  translate: -100% 0;
+}
+
+html.is-phone .phone-bar-open .action-slot {
+  width: 44px;
+  height: 44px;
+}
+
+html.is-phone .phone-bar-open .bar-dots {
+  display: none;
+}
+
+html.is-phone .phone-bar-open .bar-pages,
+html.is-phone .phone-bar-open .action-bar > .bar-page {
+  position: static;
+  grid-area: 1 / 6 / 3 / 7;
+  width: 44px;
+  height: 100%;
+}
+
+html.is-phone .cast-bar--own {
+  position: absolute;
+  bottom: 2px;
+  left: 45%;
+  width: 224px;
+  margin: 0;
+  translate: -50% 0;
+}
+
+/* It ends before the button of the whole bar. */
+@media (width < 680px) {
+  html.is-phone .cast-bar--own {
+    left: 42%;
+    width: 150px;
+  }
+}
+
+html.is-phone .phone-bar-open .cast-bar--own {
+  bottom: 118px;
+}
+
+/* At the top, in the lane: under the feet it would lie on the very ground it warns of. Fixed, because it stands inside of the own bars. */
+html.is-phone .dodge-word {
+  position: fixed;
+  top: calc(var(--safe-t, 0px) + var(--lane-next));
+  bottom: auto;
+  left: 50%;
+  z-index: 9;
+}
+
+html.is-phone .xpbar {
+  height: 3px;
+  border: 0;
+}
+
+html.is-phone .xpbar > :not(.xpbar__fill) {
+  display: none;
+}
+
+html.is-phone .hud__right {
+  top: 92px;
+  bottom: auto;
+}
+
+/* A window has the page for itself. */
+html.is-phone
+  .screen--world:has(:is(.character-window, .rl-frame, .hud__skills):not([hidden]))
+  :is(.touch-grid, .phone-menu, .stick-area) {
+  display: none;
+}

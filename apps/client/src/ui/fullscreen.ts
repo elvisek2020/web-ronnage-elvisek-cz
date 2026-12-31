@@ -107,7 +107,7 @@ export function createFullscreen(page: FullscreenPage): Fullscreen {
   };
 }
 
-export type InstallHint = 'safari' | 'chromium' | 'ipad';
+export type InstallHint = 'safari' | 'chromium' | 'ipad' | 'iphone';
 
 /**
  * The page has a window of its own: an app of the browser, or the icon on the home screen of an iPad, which says
@@ -130,7 +130,11 @@ export function installHint(
   const { userAgent } = device;
   const safari = /\bVersion\/[\d.]+ (?:Mobile\/\w+ )?Safari\//.test(userAgent);
   // M6.7: only Safari, the menus of the other browsers are different.
-  if (isPad(device)) return safari ? 'ipad' : null;
+  // Its steps on an iPhone are others, and what it brings is more: without the bars the page is a third higher.
+  if (isPad(device)) {
+    if (!safari) return null;
+    return /iPhone|iPod/.test(userAgent) ? 'iphone' : 'ipad';
+  }
   if (client.kind !== 'browser') return null;
   if (/\b(?:OPR|Firefox)\//.test(userAgent)) return null;
   if (/\bChrome\//.test(userAgent)) return 'chromium';

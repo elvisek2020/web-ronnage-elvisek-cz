@@ -6,6 +6,7 @@
  */
 import type { QuestHint } from '@ronnage/content-schema';
 import type { Translate } from '../../i18n/translator';
+import { isPhoneMode } from '../../input/phone-mode';
 import { el } from '../dom';
 import { drawMapText, drawMark, drawSelfArrow, prepareCanvas } from './draw';
 import { drawEventArea } from './event-draw';
@@ -207,7 +208,8 @@ export function createMinimapView(options: MinimapViewOptions): MinimapView {
         for (const mark of frame.marks(radiusPx)) {
           const size = mark.shape === 'flag' ? 5 : MARK_SIZE;
           drawMark(ctx, cx + mark.sx, cy + mark.sy, mark, size);
-          if (mark.clamped && mark.distanceM !== undefined) {
+          // On the small map of a phone the number would lie over the own arrow; the line of the quest says it there.
+          if (mark.clamped && mark.distanceM !== undefined && !isPhoneMode()) {
             const length = Math.hypot(mark.sx, mark.sy) || 1;
             const k = Math.max(0, length - DISTANCE_INSET_PX) / length;
             const text = t('ui.route.distance', { meters: mark.distanceM });

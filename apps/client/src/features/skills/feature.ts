@@ -4,11 +4,12 @@
  */
 import { defineClientFeature } from '../../host/context';
 import { on } from '../../host/messages';
-import { oneWindow } from '../../host/parts';
+import { ESCAPE_ORDER, oneWindow } from '../../host/parts';
 import { BAG, PLAYER_ACTIONS, QUEST_CASTING, QUEST_GUIDE, STEERING } from '../../host/tokens';
 import { isKeyboardWidget, isTypingTarget } from '../../input';
 import { HOTBAR_KEY_ACTIONS, type KeyActionId } from '../../input/keymap';
 import { bindPageKey, pageKeyName } from '../../input/page-key';
+import { isPhoneMode } from '../../input/phone-mode';
 import {
   toCast,
   toCastEnd,
@@ -25,6 +26,7 @@ import { SkillClientState } from '../../skills/skill-state';
 import { attackStyleOf } from '../../ui/action-bar';
 import { SIT_STAND_FIRST_KEY } from '../../ui/rest-model';
 import { createSkillBook } from '../../ui/skill-book';
+import { createPlacePicker } from '../../ui/touch/phone/place-picker';
 import { ANSWERS } from '../answers/public';
 import { OWN_STATS } from '../combat/public';
 import { FIGHTS } from '../fights/public';
@@ -85,6 +87,21 @@ export const skillsFeature = defineClientFeature({
       useSkill: press,
       shown: () => barShown(),
     });
+    // The bar of a phone lies under every window: „Na lištu“ of the book and of the bag asks for the place.
+    const picker = isPhoneMode()
+      ? createPlacePicker({
+          t,
+          screen: hud.element,
+          combat: hud.combat,
+          place(slot, entry, name) {
+            if (!me.online) return;
+            bar.drop(slot, { entry });
+            notice('ui.phone_bar.placed', { name });
+          },
+          clear: (slot) => bar.clear(slot),
+        })
+      : null;
+    if (picker) bar.add = (entry) => picker.open(entry);
     const book = createSkillBook({
       t,
       addToBar: (entry) => bar.add(entry),
@@ -222,11 +239,18 @@ export const skillsFeature = defineClientFeature({
       world?.setRooted(entity, on);
     };
 
+    const own = oneWindow(
+      { id: 'skills', group: 'large', isOpen: () => book.shown, close: () => book.hide() },
+      toggleBook,
+    );
     return {
-      ...oneWindow(
-        { id: 'skills', group: 'large', isOpen: () => book.shown, close: () => book.hide() },
-        toggleBook,
-      ),
+      ...own,
+      ...(picker && {
+        escape: [
+          { order: ESCAPE_ORDER.question, active: () => picker.isOpen, run: () => picker.close() },
+          ...(own.escape ?? []),
+        ],
+      }),
       messages: {
         skills: on(toSkills, (message) => {
           const learned = state.setKnown(message.known);
@@ -286,6 +310,7 @@ export const skillsFeature = defineClientFeature({
           }
         },
         died() {
+          picker?.close();
           // The server says `cast_end died` too.
           state.cast = null;
           state.approach = null;
@@ -303,6 +328,7 @@ export const skillsFeature = defineClientFeature({
       selfReady: () => state.resyncOwner(),
       // Everything comes again from the new room.
       roomChanged() {
+        picker?.close();
         state.resetRoom();
         fresh.forget();
         rooted.clear();
@@ -321,6 +347,7 @@ export const skillsFeature = defineClientFeature({
         refreshBook();
       },
       dispose() {
+        picker?.close();
         bar.dispose();
         pageKey?.dispose();
         fresh.forget();

@@ -60,6 +60,7 @@ import { SHELL_I18N_KEYS } from './shell-i18n-keys';
 import { SKILLS_I18N_KEYS } from './skills-i18n-keys';
 import { STAFF_MAP_I18N_KEYS } from './staff-map-i18n-keys';
 import { STAFF_QUESTS_I18N_KEYS } from './staff-quests-i18n-keys';
+import { STAFF_USERS_I18N_KEYS } from './staff-users-i18n-keys';
 import { STEER_I18N_KEYS } from './steer-i18n-keys';
 import { ATLAS_DIALOGUE_I18N_KEYS } from './atlas-dialogue-i18n-keys'; // M4.17
 // M4.18
@@ -74,6 +75,8 @@ import { PEOPLE_I18N_KEYS } from './people-i18n-keys';
 import { VOICE_I18N_KEYS } from './voice-i18n-keys';
 // M6.7
 import { QUALITY_OFFER_I18N_KEYS } from './quality-offer-i18n-keys';
+import { PHONE_I18N_KEYS } from './phone-i18n-keys';
+import { PHONE_BAR_I18N_KEYS } from './phone-bar-i18n-keys';
 import { TOUCH_I18N_KEYS } from './touch-i18n-keys';
 // R2.1
 import { FIGHTS_I18N_KEYS } from './fights-i18n-keys';
@@ -260,6 +263,7 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     ...FAME_I18N_KEYS,
     ...STAFF_MAP_I18N_KEYS,
     ...STAFF_QUESTS_I18N_KEYS,
+    ...STAFF_USERS_I18N_KEYS,
     // M6.5 (chest-, armour-, people-, voice-i18n-keys.ts).
     ...CHEST_I18N_KEYS,
     ...ARMOUR_I18N_KEYS,
@@ -269,6 +273,8 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     // M6.7 (touch-i18n-keys.ts).
     ...TOUCH_I18N_KEYS,
     ...QUALITY_OFFER_I18N_KEYS,
+    ...PHONE_I18N_KEYS,
+    ...PHONE_BAR_I18N_KEYS,
     // R2.1 (fights-, skillbar-i18n-keys.ts).
     ...FIGHTS_I18N_KEYS,
     ...SKILLBAR_I18N_KEYS,

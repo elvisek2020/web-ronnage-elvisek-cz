@@ -17,6 +17,7 @@
 import type { AdminCatalog } from '@ronnage/content-schema';
 import {
   ACCOUNT_ROLES,
+  ACCOUNTS_QUIET_GM_COMMANDS,
   ADMIN_LIMITS,
   ADMIN_QUIET_GM_COMMANDS,
   BOTS_QUIET_GM_COMMANDS,
@@ -65,9 +66,10 @@ export function maintenanceAllowed(role: AccountRole | null | undefined): boolea
   return role === 'admin';
 }
 
-/** Tabs of the panel in display order (M4.15: „Super režim“ right after „Hráči“; M4.19: „Boti“; „Úkoly“ after „Události“). */
+/** Tabs of the panel in display order (M4.15: „Super režim“ right after „Hráči“; M4.19: „Boti“; „Úkoly“ after „Události“; U1: „Uživatelé“). */
 export const ADMIN_TABS = [
   'players',
+  'accounts',
   'super',
   'bugs',
   'announce',
@@ -77,6 +79,11 @@ export const ADMIN_TABS = [
   'maintenance',
 ] as const;
 export type AdminTab = (typeof ADMIN_TABS)[number];
+
+/** U1: the tabs this role has. „Uživatelé“ does not exist for a gm, the server would only answer `admin_only`. */
+export function tabsOf(role: AccountRole | null | undefined): readonly AdminTab[] {
+  return role === 'admin' ? ADMIN_TABS : ADMIN_TABS.filter((tab) => tab !== 'accounts');
+}
 
 // --- gm_who ---------------------------------------------------------------------------------
 
@@ -383,12 +390,13 @@ export function isQuietCommand(cmd: string): boolean {
   return QUIET_COMMANDS.has(cmd);
 }
 
-/** M4.19 with the read-only commands of the tab „Boti“, the players on the atlas of staff, and the door for guests (G1). */
+/** M4.19 with the read-only commands of the tab „Boti“, the players on the atlas of staff, the door for guests (G1) and the accounts (U1). */
 const QUIET_COMMANDS: ReadonlySet<string> = new Set([
   ...ADMIN_QUIET_GM_COMMANDS,
   ...BOTS_QUIET_GM_COMMANDS,
   ...STAFF_MAP_QUIET_GM_COMMANDS,
   ...GUESTS_QUIET_GM_COMMANDS,
+  ...ACCOUNTS_QUIET_GM_COMMANDS,
 ]);
 
 /**
@@ -522,6 +530,17 @@ export class AdminPendingResults {
     if (index < 0) return null;
     const [entry] = this.pending.splice(index, 1);
     return { payload: entry?.payload ?? null };
+  }
+
+  /** U1: what the oldest waiting command of this name asked; null = none waits, or it is forgotten. */
+  oldest(cmd: GmCommandName, nowMs: number): GmCommandPayload | null {
+    this.expire(nowMs);
+    return this.pending.find((entry) => entry.cmd === cmd)?.payload ?? null;
+  }
+
+  /** U1: such commands go on waiting for their answers, but nobody knows any more what they asked. */
+  forget(cmds: readonly GmCommandName[]): void {
+    for (const entry of this.pending) if (cmds.includes(entry.cmd)) entry.payload = null;
   }
 
   clear(): void {

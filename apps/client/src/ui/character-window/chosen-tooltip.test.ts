@@ -5,7 +5,7 @@ import { bindTouchMode } from '../../input/touch-mode';
 import { TEST_ITEM_CATALOG } from '../../inventory/item-catalog';
 import { InventoryModel } from '../../inventory/inventory-model';
 import { byAttr, byClass, FakeElement, find, installFakeDocument } from '../admin/test-dom';
-import { tooltipWidthOver } from '../inventory/item-tooltip';
+import { phoneTooltipWidthOver, tooltipWidthOver } from '../inventory/item-tooltip';
 import { createCharacterWindow, type CharacterWindowOptions } from './character-window';
 
 /** Left edge and width of the columns, as on an 11″. */
@@ -182,6 +182,10 @@ describe('the tooltip of the bag', () => {
 
   it('is never wider than 280 px and never too slim to read', () => {
     expect([150, 229, 288, 500].map(tooltipWidthOver)).toEqual([220, 245, 280, 280]);
+  });
+
+  it('on a phone leaves the places beside the numbers free', () => {
+    expect([150, 186, 400].map(phoneTooltipWidthOver)).toEqual([156, 192, 280]);
   });
 });
 

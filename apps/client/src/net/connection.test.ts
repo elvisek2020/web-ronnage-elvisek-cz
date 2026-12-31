@@ -9,7 +9,11 @@ import {
 } from '@ronnage/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  HANDHELD_RETRY_MS,
   MAINTENANCE_RETRY_MS,
+  OWN_GHOST_MS,
+  SEAT_KEPT_MS,
+  SILENT_SOCKET_MS,
   ZoneConnection,
   colyseusEndpoint,
   maintenanceRetryDelayMs,
@@ -1324,6 +1328,149 @@ describe('ZoneConnection maintenance (P1.2)', () => {
     await connection.stop();
     room.emit('server_notice', scheduled);
     expect(onServerNotice).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('a phone that is looked at again', () => {
+  /** A room of the SDK as far as the way back needs it; `answers` = the socket lives. */
+  class PhoneRoom extends FakeRoom {
+    answers = true;
+    readonly reconnection = { maxDelay: 5_000 };
+    readonly connection = { close: vi.fn((code?: number) => this.dropHandler(code ?? 0)) };
+    ping(callback: (ms: number) => void): void {
+      if (this.answers) callback(40);
+    }
+  }
+  const DUPLICATE = ERROR_CODES.kicked_duplicate_login;
+  /** Locked for so long; the timers of a page stand still meanwhile. */
+  const away = (connection: ZoneConnection, ms: number) => {
+    connection.pageSeen(false);
+    vi.setSystemTime(Date.now() + ms);
+    connection.pageSeen(true);
+  };
+  const RESUME: unknown = expect.objectContaining({ resume: true });
+  async function inWorld(
+    then: Array<FakeRoom | Error> = [],
+    overrides: Partial<ConnectionOptions> = {},
+  ) {
+    const room = new PhoneRoom();
+    const all = setup([room, ...then], { handheld: true, ...overrides });
+    all.connection.start();
+    await flush();
+    return { room, ...all };
+  }
+
+  it('leaves a socket that answers alone, and looks for a lost seat every second', async () => {
+    const { room, connection, joinOrCreate, statuses } = await inWorld();
+    expect(room.reconnection.maxDelay).toBe(HANDHELD_RETRY_MS);
+    const before = statuses.length;
+    away(connection, SEAT_KEPT_MS * 3);
+    await vi.advanceTimersByTimeAsync(SILENT_SOCKET_MS * 2);
+    expect(room.connection.close).not.toHaveBeenCalled();
+    expect(joinOrCreate).toHaveBeenCalledTimes(1);
+    expect(statuses).toHaveLength(before);
+  });
+
+  it('within 20 s: takes a silent socket for lost, says so and keeps the seat', async () => {
+    const { room, connection, joinOrCreate, statuses } = await inWorld();
+    room.answers = false;
+    away(connection, 10_000);
+    await vi.advanceTimersByTimeAsync(SILENT_SOCKET_MS);
+    expect(room.connection.close).toHaveBeenCalledTimes(1);
+    expect(statuses.at(-1)).toEqual({ kind: 'reconnecting' });
+    // The SDK has its seat back: nobody joined, nobody left.
+    room.reconnectHandler();
+    expect(statuses.at(-1)).toMatchObject({ kind: 'connected' });
+    expect(joinOrCreate).toHaveBeenCalledTimes(1);
+    expect(room.leave).not.toHaveBeenCalled();
+  });
+
+  it('within 20 s: does not disturb the SDK that is looking for the seat already', async () => {
+    const { room, connection, joinOrCreate } = await inWorld();
+    room.dropHandler(1006);
+    away(connection, SEAT_KEPT_MS - 1);
+    await vi.advanceTimersByTimeAsync(SILENT_SOCKET_MS * 2);
+    expect(room.leave).not.toHaveBeenCalled();
+    expect(joinOrCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it('after 20 s: joins anew at once with `resume`, whether the drop was noticed or not', async () => {
+    for (const noticed of [true, false]) {
+      const next = new PhoneRoom();
+      const { room, connection, joinOrCreate, rooms } = await inWorld([next]);
+      room.answers = false;
+      if (noticed) room.dropHandler(1006);
+      away(connection, SEAT_KEPT_MS);
+      await vi.advanceTimersByTimeAsync(noticed ? 0 : SILENT_SOCKET_MS);
+      expect(joinOrCreate).toHaveBeenCalledTimes(2);
+      expect(joinOrCreate).toHaveBeenLastCalledWith(ZONE_ROOM_NAME, RESUME);
+      expect(room.leave).toHaveBeenCalledWith(true);
+      expect(rooms).toEqual([room, null, next]);
+      // The end of the old room says nothing about the new one.
+      room.leaveHandler(4000);
+      expect(connection.connected).toBe(true);
+      await connection.stop();
+    }
+  });
+
+  it('4006: waits until the server has noticed the end of its own old socket', async () => {
+    const next = new PhoneRoom();
+    const { room, connection, ends, joinOrCreate } = await inWorld([
+      codeError(DUPLICATE.code),
+      codeError(DUPLICATE.code),
+      next,
+    ]);
+    room.dropHandler(1006);
+    away(connection, SEAT_KEPT_MS);
+    await vi.advanceTimersByTimeAsync(OWN_GHOST_MS);
+    expect(joinOrCreate).toHaveBeenCalledTimes(4);
+    expect(ends).toEqual([]);
+    expect(connection.connected).toBe(true);
+  });
+
+  it('4006: ends when somebody else really plays, and never takes the character from him', async () => {
+    const { room, connection, ends, joinOrCreate } = await inWorld(
+      Array.from({ length: 12 }, () => codeError(DUPLICATE.code)),
+    );
+    room.dropHandler(1006);
+    away(connection, SEAT_KEPT_MS);
+    await vi.advanceTimersByTimeAsync(OWN_GHOST_MS * 3);
+    expect(ends).toEqual([{ reason: 'kicked_duplicate', errorKey: DUPLICATE.i18nKey }]);
+    for (const [, options] of joinOrCreate.mock.calls.slice(1)) expect(options).toEqual(RESUME);
+    expect(connection.active).toBe(false);
+  });
+
+  it('4006 in the running game ends at once, also right after the return', async () => {
+    const { room, connection, ends } = await inWorld();
+    away(connection, 5_000);
+    room.emit('error', { code: DUPLICATE.code, i18nKey: DUPLICATE.i18nKey });
+    expect(ends.map(({ reason }) => reason)).toEqual(['kicked_duplicate']);
+  });
+
+  it('skips the wait of its own retry, and asks nothing after the end', async () => {
+    const next = new PhoneRoom();
+    const { connection, joinOrCreate } = setup([new Error('offline'), next], { handheld: true });
+    connection.start();
+    await flush();
+    away(connection, 1_000);
+    await flush();
+    expect(joinOrCreate).toHaveBeenCalledTimes(2);
+    next.answers = false;
+    away(connection, 1_000);
+    await connection.stop();
+    await vi.advanceTimersByTimeAsync(SILENT_SOCKET_MS * 2);
+    expect(next.connection.close).not.toHaveBeenCalled();
+    expect(joinOrCreate).toHaveBeenCalledTimes(2);
+  });
+
+  it('a tablet and a computer keep the pace of the SDK and only skip the own wait', async () => {
+    const { room, connection, joinOrCreate } = await inWorld([], { handheld: false });
+    room.answers = false;
+    away(connection, SEAT_KEPT_MS * 2);
+    await vi.advanceTimersByTimeAsync(SILENT_SOCKET_MS * 2);
+    expect(room.reconnection.maxDelay).toBe(5_000);
+    expect(room.connection.close).not.toHaveBeenCalled();
+    expect(joinOrCreate).toHaveBeenCalledTimes(1);
   });
 });
 

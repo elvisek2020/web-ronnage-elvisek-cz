@@ -32,6 +32,7 @@ a odpoví `gm_result`. Hráč s rolí `player` panel nevidí a jeho příkaz by 
 | Katalog                | `admin/admin-catalog.ts` – `bakedAdminCatalog()` z `__ADMIN_CATALOG__` (`adminCatalogOf(bundle)` ve `vite.config.ts`: invaze `{id, nameKey, zone}`, `xpBoostMaxFactor`, od M4.12 `mutePresetsMinutes` a `banPresetsDays`, od kola 2 `maintenancePresetsMinutes` z `content/moderation.yaml` `gm`), `TEST_ADMIN_CATALOG`                                                                                                                                                           |
 | Panel                  | `ui/admin/admin-menu.ts` – `createAdminMenu` (překryv, karty, fronta příkazů, výsledky, karta hráče, schránka), `ui/admin/admin-dialogs.ts` (umlčet, zakázat hru, zrušit zákaz, odpojit, dát předmět), `ui/admin/admin-dom.ts` (tlačítka `.admin-btn`, pole, řádky formulářů, volby), `ui/admin/item-picker.ts` a `item-picker.css` (M4.13, výběr předmětu), `ui/admin/admin.css`; jen pro testy `ui/admin/test-dom.ts` (malý falešný DOM, klientské testy běží v node bez jsdom) |
 | Přehled úkolů          | `admin/quest-overview.ts` – čisté: `overviewOf` (skupiny a oddíly), `filterOverview`, `levelBands`, `rowAfterKey`, `overviewState` (stav vlastní postavy a proč ne), `overviewGoals`; `ui/admin/quests-panel.ts` (místo karty, první pohled ji stáhne), `ui/admin/quests-tab.ts` a `quests-tab.css` (karta, vlastní chunk), `quests/own-log.ts` (vlastní deník pro toho, komu ho `app.ts` nedává)                                                                                 |
+| Uživatelé (U1)         | `admin/accounts.ts`, `ui/admin/accounts-panel.ts`, `ui/admin/accounts-tab.ts` a `accounts-tab.css`, viz [Uživatelé](#uživatelé-u1-jen-admin)                                                                                                                                                                                                                                                                                                                                      |
 | Klávesa                | `input/admin-keys.ts` – `adminKeyAction`, `bindAdminKeys` (akce `admin_menu`, výchozí `F10`)                                                                                                                                                                                                                                                                                                                                                                                      |
 | Napojení               | `app.ts` (`createAdminMenu` při vstupu do světa, `chat.controller.onStatus` → `setRole`, `onRoom` → `setRoom`, `onServerNotice` → `notice`, `toggleAdminMenu`, `staff`, `adminOpen`), `ui/game-menu.ts` (`admin`), `main.ts` (`bindAdminKeys`)                                                                                                                                                                                                                                    |
 
@@ -41,6 +42,7 @@ a odpoví `gm_result`. Hráč s rolí `player` panel nevidí a jeho příkaz by 
   „Správa hry“ v herní nabídce (nad „Zpětná vazba“) i klávesa `F10` fungují jen pro `gm`
   a `admin`. Stisk `F10` hráče se tiše ignoruje.
 - Sesazení (nový `chat_status` s rolí `player`) panel hned zavře a zahodí čekající příkazy.
+- Karta **Uživatelé** (U1) pro `gm` vůbec neexistuje (`tabsOf`), ani v DOM; s rolí admina přijde a zmizí i v otevřeném okně.
 - Karta **Údržba** je jen pro `admin`; `gm` v ní vidí větu `ui.admin.maintenance_admin_only`
   (server by mu stejně odpověděl `admin_only`, auditováno) a pod ní jen pro čtení seznam
   posledních údržeb (kolo 2). Všechno ostatní (včetně zákazu hry
@@ -62,7 +64,7 @@ a odpoví `gm_result`. Hráč s rolí `player` panel nevidí a jeho příkaz by 
   nezavřou); šipky ←/→ přepínají karty, Home/End skočí na první/poslední (kolo 4,
   `tabAfterKey`). Karta a její panel jsou provázané (`aria-controls`, `aria-labelledby`). Fokus po otevření nekreslí rámeček (`data-quiet-focus`),
   dokud správce nestiskne klávesu nebo neklikne; rámeček klávesnice je čárkovaný uvnitř karty,
-  takže se neplete s aktivní kartou. Karty: **Hráči · Super režim (M4.15) · Zpětná vazba (odznak) ·
+  takže se neplete s aktivní kartou. Karty: **Hráči · Uživatelé (jen admin, U1) · Super režim (M4.15) · Zpětná vazba (odznak) ·
   Oznámení · Události · Úkoly · Boti (M4.19) · Údržba**. `open(karta)` otevře okno rovnou na kartě (fokus dostane její záložka). Patička s větami o banu a auditu zmizela (klíče `help_ban`, `help_audit`
   smazány).
 - Jeden vlastní systém tlačítek `.admin-btn` (výchozí sekundární, `--primary` = hlavní odeslání
@@ -214,6 +216,31 @@ a odpoví `gm_result`. Hráč s rolí `player` panel nevidí a jeho příkaz by 
   kartě i `player_lookup` téhož jména (ve frontě, ≥ 550 ms od sebe). Zabanované řádky zmizí při
   příštím `who` (server je odpojil).
 
+### Uživatelé (U1, jen admin)
+
+Lidé za postavami: účty hráčů a hosté, jejich postavy a co mají v batohu a truhlách ([U1](../milestones/U1.md), drát `packages/protocol/src/accounts.ts`). **Je to jediné místo
+hry, kde je vidět e-mail.** Karta jen čte: `accounts_list` → `gm_accounts`, `account_show` → `gm_account`, `account_items` → `gm_account_items`, každý dotaz je řádek auditu.
+
+- **Soubory:** `admin/accounts.ts` (čisté: kontrola tří zpráv `toGm…`, dotazy, stránky, věty o poslední návštěvě, co s kým jde udělat, rozložení věcí), `ui/admin/accounts-panel.ts`
+  (místo karty, první pohled ji stáhne jako „Úkoly“), `ui/admin/accounts-tab.ts` a `accounts-tab.css` (vlastní chunk). Texty `cs.staff-users.yaml`, klíče `staff-users-i18n-keys.ts`.
+- **Nic se nepamatuje.** Všechno drží jen otevřená karta: zavřením okna, ztrátou role, novou místností i odchodem ze světa zmizí i s dotazy ve frontě a s tím, co hledaly
+  (`AdminPendingResults.forget`). Do úložiště prohlížeče, chatu, konzole ani zpětné vazby nejde nic. Odmítnutí proto stojí přímo v kartě, ne v řádku výsledku.
+- **Seznam:** „Hráči | Hosté“, hledání, pořadí (poslední návštěva, nejnovější účty, nejvyšší úroveň) a stránky po 25. Hledání se posílá Enterem nebo 0,7 s po posledním znaku, nikdy po písmenech; přepnutí hráčů a hostů, pořadí i stránka vezmou s sebou to, co už v poli stojí.
+  Řádek: e-mail (host: jméno postavy), role, „ty“, postavy s úrovní, poslední přihlášení, štítky ve hře, zákaz, umlčení, neověřený e-mail; našla-li ho jen smazaná postava, řádek ji jmenuje (`deletedMatch`). Zmizela-li mezitím poslední stránka, karta se zeptá na tu, která je poslední teď (`lastPageOf`). U hostů je nahoře karta „Hosté“ s dveřmi
+  (`guests-card.ts`) a v řádku den, kdy host sám zmizí (co už minulo = při nejbližším úklidu). V nízkém okně (pod 800 px) jsou dveře jeden řádek a co dělají, říká `title` přepínače.
+- **Poslední přihlášení** server zapomíná s klíčem relace (`REFRESH_TOKEN_TTL_S`, proto text žádné číslo neříká). Karta pak řekne „není známé“ a ukáže poslední hru, nikdy si nic nedomýšlí.
+- **Účet:** údaje, umlčení a zákaz (podle pravidla rolí jako karta hráče, `lookupActions`), postavy a společná truhla, smazané postavy dole. Sankce nese jméno postavy a `account`, takže platí
+  pro tenhle účet, i když jméno dnes má někdo jiný; účet bez jediné postavy sankci odsud dostat nemůže a karta to řekne. Přesunout se, Přivolat, Dát předmět a Odpojit má jen postava ve hře.
+  Po sankci a daru se karta zeptá znovu (skrytá až při návratu).
+- **Batoh a truhla** se rozbalí pod postavou, vždy jen jedna. Věci jsou malované ikony v rámečku vzácnosti, název, vzácnost a počet říká `title` (pro prsty podržení) a `aria-label`; na sobě i s místem.
+- **Co už není na obrazovce, to se nekreslí.** Účet a věci se poznají podle id. Odpověď `gm_accounts` hledaný text schválně nenese, proto je na cestě vždy nejvýš jeden dotaz na seznam a jeho
+  odpověď se pozná podle odeslaného příkazu (`AdminPendingResults.oldest`); změní-li se mezitím přání, odpověď se zahodí a karta se zeptá znovu. Rychlé klikání nechá ve frontě jen poslední účet.
+  Bez odpovědi do 13 s to karta řekne a nabídne „Zkusit znovu“.
+- Klávesy: ↑/↓, PageUp/PageDown, Home/End v seznamu, ←/→ mezi hráči a hosty. Pod 900 px stojí detail pod seznamem a posouvá se celá karta (nízké okno je nechá vedle sebe), prsty mají aspoň `--tap`.
+- Obrázky: scény `accounts-…` v `tools/touch-check` nad vymyšlenými lidmi ([touch-tools.md](../touch-tools.md)).
+
+**Na telefonu** (konec `accounts-tab.css`) má seznam přednost: hledání a volby stojí v jednom řádku, souhrnná čísla chybí a stránkování je na konci seznamu, který posouvá prst.
+
 ### Super režim (M4.15)
 
 Zkušební režim **vlastní postavy** pro `gm` i `admin` ([M4.15.md](../milestones/M4.15.md) §6): rychlejší
@@ -278,7 +305,7 @@ Do verze 20261224.1400 „Hlášení chyb“. Hráči tudy posílají chyby i n�
   Odpověď `gm_bug_report` nahradí detail, opraví řádek v seznamu (řádek, který už filtru
   neodpovídá, zůstane ztlumený do příštího obnovení) a počty i odznak.
 - Všechny texty z hlášení (popis, User-Agent, zprávy chyb) jdou jen přes `textContent`. E-maily
-  ani IP adresy panel nikdy nedostane (tabulka je neukládá), jen prvních 8 znaků účtu.
+  ani IP adresy schránka nikdy nedostane (tabulka je neukládá), jen prvních 8 znaků účtu.
 - `bug_report_not_found` (hlášení mezitím smazal úklid) řádek i detail odstraní;
   `bug_reports_disabled` ukáže v kartě místo seznamu text výsledku a skryje odznak.
 
@@ -383,7 +410,7 @@ vlastní šipku.
 
 ## Texty
 
-M4.19: `content/i18n/cs.bots.yaml`, povinné klíče `tools/content-build/src/bots-i18n-keys.ts`.
+U1: `content/i18n/cs.staff-users.yaml`, povinné klíče `staff-users-i18n-keys.ts`. M4.19: `content/i18n/cs.bots.yaml`, povinné klíče `tools/content-build/src/bots-i18n-keys.ts`.
 
 Bloky `ui.admin.*` (M4.10) a `ui.admin.bugs|lookup|ban|duration.*` (M4.12),
 `ui.keybind.action.admin_menu` a `ui.gm.result.*` těsně před `ui.credits` v
@@ -417,6 +444,8 @@ tlačítko vypnuté, stav údržby a násobku), `ui.admin.pick.*` (seznam předm
   minut na `inS`, minuty umlčení, násobek, text oznámení, klíč hledání, invaze, fronta
   s odstupem 550 ms a slučováním čtecích dotazů, párování výsledků s předáním příkazu, „čeká“ jen
   u měnících příkazů, pravidlo rolí, tiché příkazy, klíč trvalého zákazu).
+- `admin/accounts.test.ts` (kontrola zpráv, host bez adresy, dotazy podle schématu, stránky, sankce a akce, věci), `ui/admin/accounts-tab.test.ts` (hledání, co stojí v poli při přepnutí, zmizelá poslední stránka, smazaná postava, jeden dotaz naráz, prázdno,
+  odmítnutí a ticho, hosté, klávesy a fokus, cizí odpověď, batoh, truhly, zapomenutí); „Uživatelé“ v `ui/admin/admin-menu.test.ts` (jen admin, ztráta role, zavření, sankce, nová místnost).
 - `admin/quest-overview.test.ts` (skupiny, co na co čeká, filtr, úrovně, klávesy, stavy a důvody; nad skutečným obsahem je každý úkol právě jednou),
   `ui/admin/quests-tab.test.ts` (řádky, filtr, klávesy, odkaz na jiný úkol, změna deníku), `ui/admin/quests-panel.test.ts` (stažení s prvním pohledem, neúspěch a nový pokus).
 - `admin/item-picker-model.test.ts` (M4.13: kategorie, pořadí, hledání bez diakritiky, počty

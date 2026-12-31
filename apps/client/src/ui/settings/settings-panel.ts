@@ -356,6 +356,8 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
   const autoFollowHintId = `${id}-auto-follow-hint`;
   const autoFollow = createSwitchRow(t('ui.steer.auto_follow'));
   autoFollow.input.setAttribute('aria-describedby', autoFollowHintId);
+  // The stick never turns the camera: a phone shows it only beside a keyboard (phone-windows.css).
+  autoFollow.element.classList.add('settings__for-keys');
   autoFollow.input.addEventListener('change', () =>
     update((s) => withAutoFollow(s, autoFollow.input.checked)),
   );
@@ -384,7 +386,7 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
           invert.element,
           autoFollow.element,
           el('p', {
-            className: 'settings__hint settings__hint--toggle',
+            className: 'settings__hint settings__hint--toggle settings__for-keys',
             text: t('ui.steer.auto_follow_hint'),
             attrs: { id: autoFollowHintId },
           }),

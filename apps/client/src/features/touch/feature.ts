@@ -5,6 +5,9 @@
 import { defineClientFeature } from '../../host/context';
 import { whenTouch } from '../../input/touch-mode';
 import { actionGrid } from '../../ui/touch/action-grid';
+import { phoneDrawer } from '../../ui/touch/phone/drawer';
+import { outerArc } from '../../ui/touch/phone/outer-arc';
+import { playedMark } from '../../ui/touch/phone/played';
 import type { TouchHooks, TouchPart } from '../../ui/touch/part';
 import { skillButtons } from '../../ui/touch/skill-buttons';
 import { slowOffer } from '../../ui/touch/slow-offer';
@@ -19,6 +22,10 @@ const PIECES: readonly TouchPart[] = [
   stick,
   wakeLock,
   slowOffer,
+  // Only on a phone.
+  outerArc,
+  phoneDrawer,
+  playedMark,
 ];
 
 export const touchFeature = defineClientFeature({

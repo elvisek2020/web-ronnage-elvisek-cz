@@ -2,16 +2,19 @@ import { icuArgumentNames } from './tutorial';
 
 /** M6.7: `touch.<key>` stands in for `<key>` while the client is used by fingers (`createTranslator` of the client). */
 export const TOUCH_TEXT_PREFIX = 'touch.';
+/** `phone.<key>` does the same on a phone, before the one for fingers (docs/modules/client-phone.md). */
+export const PHONE_TEXT_PREFIX = 'phone.';
 
 /**
- * Problems of the texts for fingers as `[key, message]`: the original must exist, and only its arguments may be used,
+ * Problems of the texts for fingers and for a phone as `[key, message]`: the original must exist, and only its arguments may be used,
  * because the code knows one text and gives what that one needs.
  */
 export function checkTouchTexts(catalog: Readonly<Record<string, string>>): [string, string][] {
   const problems: [string, string][] = [];
   for (const [key, message] of Object.entries(catalog)) {
-    if (!key.startsWith(TOUCH_TEXT_PREFIX)) continue;
-    const original = key.slice(TOUCH_TEXT_PREFIX.length);
+    const prefix = [TOUCH_TEXT_PREFIX, PHONE_TEXT_PREFIX].find((one) => key.startsWith(one));
+    if (!prefix) continue;
+    const original = key.slice(prefix.length);
     if (!Object.hasOwn(catalog, original)) {
       problems.push([key, `stands in for "${original}", and there is no such text`]);
       continue;

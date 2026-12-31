@@ -42,6 +42,8 @@ import { bindEscapeKey } from './input/escape-key';
 import { bindAdminKeys } from './input/admin-keys';
 import { bindInventoryKeys } from './input/inventory-keys';
 import { actionsByCode } from './input/keymap';
+import { bindPhoneCamera } from './input/phone-camera';
+import { bindPhoneMode, isPhoneMode } from './input/phone-mode';
 import { bindTouchMode, isTouchMode, whenTouch } from './input/touch-mode';
 import { colyseusEndpoint, simulatedLagFromSearch } from './net';
 import { WorldView } from './render';
@@ -63,6 +65,13 @@ import { bakedWorldGuide } from './world-guide';
 import { showHeld, startTouch } from './ui/touch';
 // Last: over the sheet of every window.
 import './ui/touch/touch.css';
+// A phone, over all of that.
+import './ui/touch/phone/phone-lanes.css';
+import './ui/touch/phone/phone-keyboard.css';
+import './ui/touch/phone/phone-windows.css';
+import './ui/touch/phone/phone-map.css';
+import './ui/touch/phone/phone-lobby.css';
+import './ui/touch/phone/phone.css';
 
 function requireElement(id: string): HTMLElement {
   const el = document.getElementById(id);
@@ -80,13 +89,18 @@ function browserStorage(): Storage | null {
 }
 
 keepPageStill({ document, window, touchPoints: navigator.maxTouchPoints });
+bindPhoneMode(document.documentElement, {
+  handheld: isTablet(navigator),
+  screen: window.screen,
+  search: window.location.search,
+});
 // M6.7: before the first text, fingers have some of their own.
 bindTouchMode({
   root: document.documentElement,
   window,
   touchPoints: navigator.maxTouchPoints,
   finePointer: window.matchMedia('(any-pointer: fine)').matches,
-  tablet: isTablet(navigator),
+  tablet: isTablet(navigator) || isPhoneMode(),
   search: window.location.search,
   gameKey: (code) => actionsByCode(settings.get().controls.bindings).has(code),
   isTyping: isTypingTarget,
@@ -109,7 +123,8 @@ const chatSettings = createChatSettingsStore({ storage });
 
 /** M4.5: HUD scale (`.hud { zoom: var(--ui-scale) }` in hud.css; CSSOM, not an inline attribute). */
 function applyUiScale(scale: number): void {
-  document.documentElement.style.setProperty('--ui-scale', String(scale));
+  // On a phone the size of a button is the size of a thumb; the choice of the account stays as it is.
+  document.documentElement.style.setProperty('--ui-scale', String(isPhoneMode() ? 1 : scale));
 }
 applyUiScale(settings.get().interface.uiScale);
 const audio = createGameAudio({
@@ -128,6 +143,7 @@ let world: WorldView | null = null;
 try {
   world = new WorldView(viewport, t, renderQualityOf(settings.get().graphics));
   bindWheelZoom(viewport, world.rig);
+  if (isPhoneMode()) bindPhoneCamera(window, world.rig);
 } catch {
   hud.showError('error.webgl_unavailable');
 }

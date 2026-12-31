@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { bindPhoneMode } from '../../input/phone-mode';
 import { bindKeyboard, keyboardLift, type KeyboardPage } from './keyboard';
 import type { TouchPage } from './page';
+import { BLIND_NOTE_MS } from './phone/blind-note';
+import { byClass, findAll, installFakeDocument, type FakeElement } from '../admin/test-dom';
 
 /** A field with its place on a page that is not pushed; `inside` = the boxes `closest` finds. */
 class Field {
@@ -23,7 +26,7 @@ class Field {
 let win: { scrollY: number };
 
 /** An iPad on its side, 1210 × 702. */
-function setup() {
+function setup(touch = {} as TouchPage) {
   const viewport = Object.assign(new EventTarget(), { height: 702, scale: 1 });
   const vars = new Map<string, string>();
   const classes = new Set<string>();
@@ -43,7 +46,7 @@ function setup() {
     scrollTo: vi.fn((_x: number, y: number) => void (window.scrollY = y)),
   };
   win = window;
-  bindKeyboard({} as TouchPage, { document: doc, window } as unknown as KeyboardPage);
+  bindKeyboard(touch, { document: doc, window } as unknown as KeyboardPage);
   return {
     vars,
     classes,
@@ -218,4 +221,87 @@ it('the sheet moves only what one writes into', () => {
   );
   for (const stays of ['.action-bar', '.hud__cluster', '#viewport', '.screen--world'])
     expect(css).not.toContain(stays);
+});
+
+it('says after a keyboard that left nothing of the page what helps, once before the world and once in it', () => {
+  const phone = (on: boolean) =>
+    bindPhoneMode({ classList: { toggle: () => on } } as unknown as HTMLElement, {
+      handheld: on,
+      screen: { width: 390, height: 844 },
+      search: '',
+    });
+  phone(true);
+  try {
+    installFakeDocument();
+    const hud = document.createElement('div') as unknown as FakeElement;
+    let inWorld = false;
+    Object.assign(hud, { querySelector: () => (inWorld ? hud : null) });
+    const page = setup({ hud, t: (key: string) => key } as unknown as TouchPage);
+    const notes = () => findAll(hud, byClass('phone-blind')).map((note) => note.textContent);
+    const write = (left: number) => {
+      page.focus(new Field('.screen--center', 120));
+      page.covers(702 - left);
+      page.focus(null);
+      page.say('focusout');
+    };
+    // 42 px are little, but one row is seen.
+    write(42);
+    page.covers(0);
+    expect(notes()).toEqual([]);
+    // Safari on an iPhone 17e with a row of tabs: more than the page is covered.
+    write(-8);
+    expect(notes()).toEqual([]);
+    page.covers(0);
+    expect(notes()).toEqual(['ui.phone.blind']);
+    // The next word takes it away, and it is said once.
+    write(-8);
+    expect(notes()).toEqual([]);
+    page.covers(0);
+    expect(notes()).toEqual([]);
+    inWorld = true;
+    write(-8);
+    page.covers(0);
+    expect(notes()).toEqual(['ui.phone.blind_world']);
+    vi.advanceTimersByTime(BLIND_NOTE_MS);
+    expect(notes()).toEqual([]);
+  } finally {
+    phone(false);
+  }
+});
+
+it('knows the lower keyboard of a phone on its side and moves the window of the shop, not the page', () => {
+  const phone = (on: boolean) =>
+    bindPhoneMode({ classList: { toggle: () => on } } as unknown as HTMLElement, {
+      handheld: true,
+      screen: { width: 440, height: 956 },
+      search: on ? '' : '?phone=0',
+    });
+  phone(true);
+  try {
+    const page = setup();
+    page.focus(new Field('.chat, .hud__left', 600));
+    // 702 px high here: less than 0.3 of it is a small bar, more is a keyboard.
+    page.covers(200);
+    expect(page.classes.has('has-keyboard')).toBe(false);
+    page.covers(220);
+    expect([...page.classes]).toEqual(['has-keyboard', 'in-chat']);
+    expect([page.window.scrollY, page.vars.get('--kb-push')]).toEqual([0, '0px']);
+    // Safari on an iPhone 18 Pro Max leaves 92 px of its page, or 42 with a row of tabs.
+    page.covers(702 - 92);
+    expect([...page.classes]).toEqual(['has-keyboard', 'in-chat', 'kb-one-row']);
+    page.covers(702 - 42);
+    expect([...page.classes]).toEqual(['has-keyboard', 'in-chat', 'kb-one-row', 'kb-field-only']);
+    page.covers(220);
+    expect([...page.classes]).toEqual(['has-keyboard', 'in-chat']);
+    page.focus(new Field('.hud__character-slot', 600));
+    page.say('focusin');
+    vi.runAllTimers();
+    // 600 + 40 of air, and 482 are free.
+    expect([page.window.scrollY, page.vars.get('--kb-push')]).toEqual([0, '158px']);
+    page.focus(null);
+    page.covers(0);
+    expect(page.vars.get('--kb-push')).toBe('0px');
+  } finally {
+    phone(false);
+  }
 });

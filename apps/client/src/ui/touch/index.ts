@@ -7,6 +7,7 @@ import { bindHold } from './hold';
 import { bindKeyboard } from './keyboard';
 import { bindLostPicture } from './lost-picture';
 import type { TouchPage } from './page';
+import { bindTurnSign } from './phone/turn-sign';
 import { bindSecondFinger } from './second-finger';
 import { bindWindowButtons } from './window-buttons';
 
@@ -18,4 +19,5 @@ export function startTouch(page: TouchPage): void {
   bindKeyboard(page);
   bindWindowButtons(page);
   bindLostPicture(page);
+  bindTurnSign(page);
 }

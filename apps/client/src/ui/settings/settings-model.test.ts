@@ -6,6 +6,7 @@ import {
 } from '../../settings/settings-schema';
 import {
   INTERFACE_TOGGLES,
+  interfaceToggles,
   SENSITIVITY_RANGE,
   VOLUME_RANGE,
   keyOverviewModel,
@@ -36,6 +37,15 @@ describe('status box toggle (M4.11)', () => {
     expect(INTERFACE_TOGGLES.map((entry) => entry.toggle)).toEqual([
       'showStatus',
       'showCompass',
+      'showMinimap',
+      'minimapRotate',
+      'hideHead',
+    ]);
+  });
+
+  it('a phone offers only what is on its screen', () => {
+    expect(interfaceToggles(false)).toBe(INTERFACE_TOGGLES);
+    expect(interfaceToggles(true).map((entry) => entry.toggle)).toEqual([
       'showMinimap',
       'minimapRotate',
       'hideHead',

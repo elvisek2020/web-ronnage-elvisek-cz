@@ -16,6 +16,7 @@ import { parseArgs } from 'node:util';
 import { withChrome } from './chrome.mjs';
 import { newPlayer, say, sleep, startLab, TREE } from './lab/lab.mjs';
 import { LEAST_PX, MEASURE, MOVING, STILL } from './measure.mjs';
+import { PHONE_SIZES, PHONES, phoneFingers, phoneScenes, phoneSheet } from './phone.mjs';
 
 /** Pages of iPads in Safari and on the home screen (docs/milestones/M6.7.md §3), then computers. */
 const TOUCH_SIZES = {
@@ -24,8 +25,9 @@ const TOUCH_SIZES = {
   11: [1210, 702],
   '11-air': [1180, 677],
   mini: [1133, 612],
-  portrait: [834, 1078],
 };
+/** Upright a sign covers the world (ui/touch/phone/turn-sign.ts): for the screens before it, only by name. */
+const UPRIGHT_SIZES = { portrait: [834, 1078] };
 /** The game without any bar of Safari, only by name: what the tab „Odpověď“ has to fit into (docs/milestones/P6.md §5.3). */
 const FULL_SIZES = { 'full-13': [1373, 922], 'full-11': [1194, 834], 'full-mini': [1133, 744] };
 const MOUSE_SIZES = { 1920: [1920, 1080], 1440: [1440, 900], 1280: [1280, 720], 1024: [1024, 768] };
@@ -46,6 +48,7 @@ const { values: options } = parseArgs({
     mouse: { type: 'boolean', default: false },
     still: { type: 'boolean', default: false },
     fingers: { type: 'boolean', default: false },
+    sheets: { type: 'boolean', default: false },
     strict: { type: 'boolean', default: false },
   },
 });
@@ -62,7 +65,9 @@ if (options['open-ranks'] !== undefined) {
   writeFileSync(process.env.RONNAGE_CONTENT_BUNDLE, JSON.stringify(bundle));
 }
 
-const SIZES = options.mouse ? MOUSE_SIZES : { ...TOUCH_SIZES, ...FULL_SIZES };
+const SIZES = options.mouse
+  ? MOUSE_SIZES
+  : { ...TOUCH_SIZES, ...UPRIGHT_SIZES, ...FULL_SIZES, ...PHONE_SIZES };
 
 /** Beside the keeper of the chests in Lipovec, with things for the bag, the shop and the chest. */
 const PLACE = {
@@ -90,8 +95,20 @@ const closeWindow = async (page) => {
     await sleep(500);
   }
 };
-const menuButton = (id) => async (page) => {
-  await page.pressOn(`[data-testid="hud-menu-${id}"]`);
+/** A button of the HUD; on a phone it lies in the drawer (ui/touch/phone/drawer.ts). */
+const hudButton = async (page, testId) => {
+  const selector = `[data-testid="${testId}"]`;
+  if (!(await page.at(selector)) && (await page.at('[data-testid="phone-menu"]'))) {
+    await page.pressOn('[data-testid="phone-menu"]');
+    await sleep(250);
+  }
+  await page.pressOn(selector);
+};
+const menuButton = (id) => (page) => hudButton(page, `hud-menu-${id}`);
+/** On a phone the book covers the button that opened it. */
+const closeBook = async (page) => {
+  if (await page.at('[data-testid="hud-menu-skills"]')) await menuButton('skills')(page);
+  else await overlayGone(page);
 };
 const overlayGone = async (page) => {
   await page.key('Escape');
@@ -117,9 +134,15 @@ const goBack = () => goTo(PLACE.x, PLACE.z);
 
 /** Nobody is signed in yet, one after the other. */
 const SIGNED_OUT = {
-  entry: async (page) => {
-    await page.pressOn('.title__menu button');
+  // Only a phone has something between „Hrát“ and the choice (ui/touch/phone/welcome.ts).
+  welcome: async (page) => {
+    await page.pressOn('.title__menu [data-item="play"]');
     // A tree from before guests (`--tree`) has the form right behind „Hrát“.
+    await page.until(page.probe('.phone-welcome, .entry, .tabs__tab', ''), 'the choice');
+  },
+  entry: async (page) => {
+    if (!(await page.at('.phone-welcome, .entry, .tabs__tab'))) await SIGNED_OUT.welcome(page);
+    if (await page.at('.phone-welcome')) await page.pressOn('[data-testid="phone-play-here"]');
     await page.until(page.probe('.entry, .tabs__tab', ''), 'the choice');
   },
   login: async (page) => {
@@ -144,17 +167,17 @@ const GUEST = {
     await page.goto(lab.base);
     await SIGNED_OUT.entry(page);
     await page.pressOn('[data-item="guest"]');
-    await page.until(page.probe('.lobby-area--guest', ''), 'the creation');
+    await page.until(`!!document.querySelector('.lobby-area--guest')`, 'the creation');
     await sleep(2000);
   },
   'guest-hud': async (page) => {
     await page.pressOn('[data-testid="lobby-create-submit"]');
-    await page.until(page.probe('.chat__silent', ''), 'the chat', 90_000);
+    await page.until(`!!document.querySelector('.chat__silent')`, 'the chat', 90_000);
     await page.until(`!${page.probe('.world-loading__entry', '')}`, 'the world', 90_000);
-    if (!options.mouse) await page.js(SAFE);
+    if (!options.mouse && !(await page.js(IS_PHONE))) await page.js(SAFE);
     await sleep(6000);
   },
-  'guest-menu': (page) => page.pressOn('[data-testid="hud-menu-button"]'),
+  'guest-menu': (page) => hudButton(page, 'hud-menu-button'),
   'guest-lobby': async (page) => {
     await page.pressOn('.overlay button', 'Opustit svět');
     await page.until(page.probe('.lobby-guest', ''), 'the lobby');
@@ -198,6 +221,7 @@ const EARLY = {
   },
   news: { open: (page) => page.pressOn('.title__news'), close: overlayGone },
   about: { open: panelOf('O hře'), close: overlayGone },
+  'title-settings': { open: panelOf('Nastavení'), close: overlayGone },
   logout: { open: panelOf('Odhlásit'), close: overlayGone },
   lobby: {
     open: async (page) => {
@@ -250,6 +274,79 @@ const lessonAt = (answer, rank, points) => ({
   },
 });
 
+const shownThing = (page, selector) => page.until(page.probe(selector, ''), selector, 8000);
+const SEARCH = '[data-testid="admin-accounts-search"]';
+const ACCOUNTS = {
+  'accounts-list': {
+    open: async (page) => {
+      await hudButton(page, 'hud-menu-button');
+      await page.pressOn('.overlay button', 'Správa hry');
+      await page.pressOn('.admin__tabs button', 'Uživatelé');
+      await shownThing(page, '.admin-accounts__row');
+    },
+  },
+  // The one with a deleted character and an answer of everything.
+  'accounts-one': {
+    open: async (page) => {
+      const row = '.admin-accounts__row[data-account="a0000001-0000-4000-8000-000000000000"]';
+      await page.js(`document.querySelector('${row}').scrollIntoView({ block: 'center' })`);
+      await page.pressOn(row);
+      await shownThing(page, '.admin-accounts__character');
+    },
+  },
+  'accounts-bag': {
+    open: async (page) => {
+      const button = '.admin-accounts__detail [data-action="place-bag"]';
+      await page.js(`document.querySelector('${button}').scrollIntoView({ block: 'center' })`);
+      await page.pressOn(button);
+      await shownThing(page, '.admin-accounts__things');
+      await page.js(
+        `document.querySelector('.admin-accounts__place').scrollIntoView({ block: 'end' })`,
+      );
+    },
+  },
+  'accounts-shared': {
+    open: async (page) => {
+      const button = '.admin-accounts__detail [data-action="place-shared"]';
+      await page.js(`document.querySelector('${button}').scrollIntoView({ block: 'center' })`);
+      await page.pressOn(button);
+      await page.until(page.probe('.admin-accounts__place', 'V truhle'), 'the chest', 8000);
+      await page.js(
+        `document.querySelector('.admin-accounts__place').scrollIntoView({ block: 'end' })`,
+      );
+    },
+  },
+  // One of the three hits is there because of a deleted character, and its row says so.
+  'accounts-search': {
+    open: async (page) => {
+      await page.js(`document.querySelector('${SEARCH}').scrollIntoView({ block: 'center' })`);
+      await page.js(`document.querySelector('${SEARCH}').focus()`);
+      await page.call('Input.insertText', { text: 'kvido' });
+      await page.key('Enter');
+      await shownThing(page, '.admin-accounts__found');
+    },
+    close: async (page) => {
+      await page.js(`document.querySelector('${SEARCH}').value = ''`);
+      await page.js(`document.querySelector('${SEARCH}').focus()`);
+      await page.key('Enter');
+    },
+  },
+  'accounts-guests': {
+    open: async (page) => {
+      const guests = '.admin-accounts [data-kind="guest"]';
+      await page.js(`document.querySelector('${guests}').scrollIntoView({ block: 'center' })`);
+      await page.pressOn(guests);
+      await page.until(page.probe('.admin-accounts__row', 'Host'), 'the guests', 8000);
+      await page.pressOn('.admin-accounts__row', 'Host');
+      await shownThing(page, '.admin-accounts__character');
+    },
+    close: async (page) => {
+      await overlayGone(page);
+      await overlayGone(page);
+    },
+  },
+};
+
 const WORLD = {
   // The name of the place has gone by then.
   hud: { open: () => sleep(5000) },
@@ -279,13 +376,13 @@ const WORLD = {
       await closeWindow(page);
     },
   },
-  skills: { open: menuButton('skills'), close: menuButton('skills') },
+  skills: { open: menuButton('skills'), close: closeBook },
   quests: { open: menuButton('quests'), close: closeWindow },
   map: { open: menuButton('map'), close: overlayGone },
-  menu: { open: (page) => page.pressOn('[data-testid="hud-menu-button"]'), close: overlayGone },
+  menu: { open: (page) => hudButton(page, 'hud-menu-button'), close: overlayGone },
   settings: {
     open: async (page) => {
-      await page.pressOn('[data-testid="hud-menu-button"]');
+      await hudButton(page, 'hud-menu-button');
       await page.pressOn('.overlay button', 'Nastavení');
     },
     close: async (page) => {
@@ -299,7 +396,7 @@ const WORLD = {
   'settings-camera': settingsTab('camera'),
   feedback: {
     open: async (page) => {
-      await page.pressOn('[data-testid="hud-menu-button"]');
+      await hudButton(page, 'hud-menu-button');
       await page.pressOn('.overlay button', 'Zpětná vazba');
     },
     close: async (page) => {
@@ -398,7 +495,7 @@ const WORLD = {
       await sleep(6000);
       await menuButton('skills')(page);
     },
-    close: menuButton('skills'),
+    close: closeBook,
   },
   // D2: his frame and what can be asked of him; only with a content where companions are awake (`RONNAGE_CONTENT_BUNDLE`).
   companion: {
@@ -419,7 +516,7 @@ const WORLD = {
   // R3: „Správa hry“, the answer staff lends itself.
   staff: {
     open: async (page) => {
-      await page.pressOn('[data-testid="hud-menu-button"]');
+      await hudButton(page, 'hud-menu-button');
       await page.pressOn('.overlay button', 'Správa hry');
       await page.pressOn('.admin__tabs button', 'Super režim');
       await page.js(`document.querySelector('.admin-answer').scrollIntoView({ block: 'end' })`);
@@ -429,6 +526,8 @@ const WORLD = {
       await overlayGone(page);
     },
   },
+  // U1: the tab „Uživatelé“ over made-up people, one step after the other; the character belongs to an admin.
+  ...ACCOUNTS,
   offer: {
     open: async (page) => {
       await goTo(64, 129);
@@ -623,7 +722,7 @@ const PARTY = {
   'party-window': {
     open: async (page) => {
       await tell('party_state', FRIENDS);
-      await page.pressOn('[data-testid="party-entry"]');
+      await hudButton(page, 'party-entry');
       await sleep(300);
       const people = PEOPLE.map((name, n) => ({
         ...{ name, classId: n % 2 ? 'class.warden' : 'class.rune_mage', level: 3 * n + 1 },
@@ -638,7 +737,7 @@ const PARTY = {
   },
   'party-alone': {
     open: async (page) => {
-      await page.pressOn('[data-testid="party-entry"]');
+      await hudButton(page, 'party-entry');
       await sleep(300);
       const people = PEOPLE.map((name, n) => ({ name, classId: 'class.warden', level: n + 1 }));
       await tell('party_list', { people });
@@ -681,7 +780,9 @@ const holdSkill = (place) => async (page) => {
 };
 /** Somewhere no button is: the card goes, nobody walks. */
 const cardGone = async (page) => {
-  await page.press({ x: 100, y: 400 });
+  const [width, height] = await page.js('[innerWidth, innerHeight]');
+  // On an iPad this is over the stick; a phone has the card beside the buttons, left of it only the stick.
+  await page.press(height < 500 ? { x: width * 0.1, y: height * 0.96 } : { x: 100, y: 400 });
   await page.until(`!${page.probe('.skill-card', '')}`, 'no card', 3000);
 };
 const banner = (phase) =>
@@ -731,6 +832,13 @@ const THUMB = {
   'thumb-answer-go': lentAnswer('go', 3),
 };
 
+/** Only with a size of a phone. */
+const PHONE = phoneScenes({
+  // The laboratory starts later (at the end of this file).
+  lab: { control: (body) => lab.control(body) },
+  ...{ tell, scenes: { PARTY, WORLD }, plate, hudButton, closeWindow, cardGone, goTo, goBack },
+});
+
 const chosen = (all, names) => {
   if (names === undefined) return Object.keys(all);
   const picked = names.split(',');
@@ -746,7 +854,8 @@ async function enterWorld(page, base, name, isStaff = false, hasCompanion = fals
   await sleep(300);
   const id = await page.js(player.script);
   await lab.control(`return lab.prepare(${JSON.stringify(id)}, ${JSON.stringify(PLACE)})`);
-  if (isStaff) await lab.control(`lab.staff(${JSON.stringify(id)})`);
+  if (isStaff) await lab.control(`lab.staff(${JSON.stringify(id)}, ${JSON.stringify(isStaff)})`);
+  if (isStaff === 'admin') await lab.control(`lab.people(${JSON.stringify(id)})`);
   if (hasCompanion) await lab.control(`lab.companion(${JSON.stringify(id)})`);
   if (quests > 0) await lab.control(`lab.tracked(${JSON.stringify(id)}, ${quests})`);
   const settings = {
@@ -758,6 +867,8 @@ async function enterWorld(page, base, name, isStaff = false, hasCompanion = fals
     `localStorage.setItem('ronnage.settings.v1', ${JSON.stringify(JSON.stringify(settings))})`,
   );
 }
+/** A phone has its own edges (`safe` in phone.mjs). */
+const IS_PHONE = `document.documentElement.classList.contains('is-phone')`;
 /** What an iPad keeps for itself at the lower edge; `env(safe-area-inset-bottom)` is 0 in this Chrome. */
 const SAFE = `(() => {
   const style = document.createElement('style');
@@ -770,16 +881,16 @@ const inWorld = async (page) => {
     'the world',
     90_000,
   );
-  if (!options.mouse) await page.js(SAFE);
+  if (!options.mouse && !(await page.js(IS_PHONE))) await page.js(SAFE);
 };
 
 let wrong = 0;
 /** What was said of this size already: the HUD stands under most windows. */
 let said = new Set();
-async function look(page, size, scene) {
+async function look(page, size, scene, keepsFocus = false) {
   if (options.out) {
     if (options.still) await page.js(STILL);
-    await page.js('document.activeElement?.blur()');
+    if (!keepsFocus) await page.js('document.activeElement?.blur()');
     await sleep(100);
     await page.picture(join(options.out, `${size}-${scene}.png`));
     await page.js(MOVING);
@@ -800,6 +911,10 @@ async function look(page, size, scene) {
   list('outside the page', outside);
   list('covered', covered);
   list('names a key or a mouse', keys);
+  if (options.sheets && size in PHONES) {
+    const picture = (name) => page.picture(join(options.out, `${size}-${name}.png`));
+    wrong += await phoneSheet(page, scene, options.out ? picture : undefined);
+  }
 }
 
 /** The pictures of one size: before the world, then every window of it. */
@@ -825,10 +940,13 @@ async function visit(page, size, scenes) {
   const [isStaff, hasCompanion] = ['staff', 'companion'].map((kind) =>
     scenes.some((scene) => scene.startsWith(kind)),
   );
+  const role = scenes.some((scene) => scene.startsWith('accounts')) ? 'admin' : isStaff && 'gm';
   const isThumb = scenes.some((scene) => scene.startsWith('thumb'));
   await enterWorld(
-    ...[page, lab.base, `Dotekov${letter}`, isStaff, hasCompanion || isThumb, isThumb ? 7 : 0],
+    ...[page, lab.base, `Dotekov${letter}`, role, hasCompanion || isThumb, isThumb ? 7 : 0],
   );
+  // Somebody has played here: the title of an iPhone has the note about its home screen.
+  if (size in PHONES) await page.js(`localStorage.setItem('ronnage.played.v1', '1')`);
   await page.goto(`${lab.base}/?debug=render`);
   for (const [scene, { open, close }] of Object.entries(EARLY)) {
     const wanted = scenes.includes(scene);
@@ -844,12 +962,13 @@ async function visit(page, size, scenes) {
   await page.pressOn('button', 'Vstoupit do světa');
   await inWorld(page);
   await sleep(1500);
-  for (const [scene, { open, close }] of Object.entries({ ...WORLD, ...PARTY, ...THUMB })) {
+  const inside = Object.entries({ ...WORLD, ...PARTY, ...THUMB, ...PHONE });
+  for (const [scene, { open, close, keepsFocus }] of inside) {
     if (!scenes.includes(scene)) continue;
     try {
       await open(page);
       await sleep(900);
-      await look(page, size, scene);
+      await look(page, size, scene, keepsFocus);
       await close?.(page);
     } catch (error) {
       wrong += 1;
@@ -861,13 +980,15 @@ async function visit(page, size, scenes) {
 }
 
 /** What fingers do: one line per question, for a person to read. */
-async function fingers(page, [width, height]) {
+async function fingers(page, size) {
+  const [width, height] = SIZES[size];
   await enterWorld(page, lab.base);
   await page.goto(`${lab.base}/?debug=render`);
   await page.pressOn('.title__menu button');
   await page.pressOn('button', 'Vstoupit do světa');
   await inWorld(page);
   await sleep(1500);
+  if (size in PHONES) return phoneFingers(page, [width, height], PHONES[size].safe);
   // Bare ground left below the character.
   const x = width * 0.42;
   const y = height * 0.66;
@@ -907,16 +1028,23 @@ async function fingers(page, [width, height]) {
 
 if (options.out) mkdirSync(options.out, { recursive: true });
 const sizes = chosen(SIZES, options.sizes).filter(
-  (size) => options.sizes !== undefined || !(size in FULL_SIZES),
+  (size) =>
+    options.sizes !== undefined ||
+    !(size in UPRIGHT_SIZES || size in FULL_SIZES || size in PHONE_SIZES),
 );
-const all = { ...SIGNED_OUT, ...GUEST, ...EARLY, ...WORLD, ...PARTY, ...THUMB };
+const all = { ...SIGNED_OUT, ...GUEST, ...EARLY, ...WORLD, ...PARTY, ...THUMB, ...PHONE };
 // Another player for the rest: only by name.
 if (options.scenes === undefined) {
   delete all.staff;
+  for (const name of Object.keys(ACCOUNTS)) delete all[name];
   delete all.companion;
   for (const name of ['lesson', 'lesson-open', 'lesson-all', 'skills-answer', 'answer-deep'])
     delete all[name];
   for (const scene of Object.keys({ ...PARTY, ...THUMB })) delete all[scene];
+  // The server ends with some of them, so those come only by name.
+  const isPhone = sizes.every((size) => size in PHONES);
+  for (const [scene, { ends, named }] of Object.entries(PHONE))
+    if (ends || named || !isPhone) delete all[scene];
 }
 const scenes = chosen(all, options.scenes);
 const lab = await startLab({ tree: options.tree, port: Number(options.port) });
@@ -924,9 +1052,10 @@ try {
   await withChrome(async (browser) => {
     for (const size of sizes) {
       const [width, height] = SIZES[size];
-      const page = await browser.page({ width, height, touch: !options.mouse });
+      const phone = PHONES[size] ?? null;
+      const page = await browser.page({ width, height, touch: !options.mouse, phone });
       try {
-        if (options.fingers) await fingers(page, SIZES[size]);
+        if (options.fingers) await fingers(page, size);
         else await visit(page, size, scenes);
       } finally {
         if (page.errors.length > 0) {

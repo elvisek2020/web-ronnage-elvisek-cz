@@ -5,6 +5,7 @@
  */
 import type { Translate } from '../../i18n/translator';
 import type { GearSetView, TooltipText, TooltipView } from '../../inventory/tooltip-model';
+import { isPhoneMode } from '../../input/phone-mode';
 import { itemArt } from '../art-icon';
 import { el } from '../dom';
 import { renderGearSet, renderGearSetChanges } from './gear-set-view';
@@ -102,6 +103,8 @@ export function renderTooltip(view: TooltipView, t: Translate): HTMLElement {
 /** Width of a tooltip that lies over a column of this width: its own 280 px, in a slim column a little wider than it. Pure. */
 export const tooltipWidthOver = (columnPx: number): number =>
   Math.min(280, Math.max(220, columnPx + 16));
+/** On a phone it is the column itself: the places of the gear are right beside it. Pure. */
+export const phoneTooltipWidthOver = (columnPx: number): number => Math.min(280, columnPx + 6);
 
 export interface TooltipHost {
   readonly element: HTMLElement;
@@ -160,7 +163,8 @@ export function createTooltipHost(container: HTMLElement, t: Translate): Tooltip
     shownFor = anchor;
     element.replaceChildren(content);
     const at = measure(over);
-    const width = tooltipWidthOver(at.right - at.left);
+    const column = at.right - at.left;
+    const width = isPhoneMode() ? phoneTooltipWidthOver(column) : tooltipWidthOver(column);
     element.style.width = `${width}px`;
     element.hidden = false;
     place(

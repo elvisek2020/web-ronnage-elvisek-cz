@@ -21,6 +21,9 @@ export const TOUCH_I18N_KEYS = [
   'ui.touch.thumb_choose',
   'ui.touch.clear_target',
   'ui.touch.player_menu',
+  'ui.touch.turn',
+  'ui.touch.turn_text',
+  'ui.touch.turn_locked',
   // The page.
   'ui.touch.picture_lost',
   'ui.touch.picture_reload',

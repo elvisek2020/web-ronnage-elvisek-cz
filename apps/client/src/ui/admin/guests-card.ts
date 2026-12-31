@@ -28,6 +28,8 @@ export function createGuestsCard(
       if (shown) command({ cmd: 'guests', open: !shown.open });
     },
   );
+  // A low window has no room for the hint under the switch (accounts-tab.css).
+  open.element.setAttribute('title', t('ui.admin.guests.hint'));
   const element = el(
     'section',
     { className: 'admin__card' },

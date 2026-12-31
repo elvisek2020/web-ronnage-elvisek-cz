@@ -1,0 +1,98 @@
+=== the drawer
+> look at the drawer
+  drawer: shut
+  its button: ui.phone.menu
+  = windows: -; target: -
+> the button
+  = windows: -; target: -
+> let go
+  audio.ui("click")
+  = windows: -; target: -
+> look at the drawer
+  drawer: open
+  its button: ui.phone.menu
+  = windows: -; target: -
+> a window
+  = windows: -; target: -
+> let go
+  people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
+  totems.setPlatesHidden(true)
+  audio.ui("menu_open")
+  hud scrim: is-on
+  hud chat: chat--covered
+  = windows: quests; target: -
+> look at the drawer
+  drawer: shut
+  its button: ui.phone.menu
+  = windows: quests; target: -
+> key Escape
+  audio.ui("menu_close")
+  people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  the key is taken
+  hud scrim: -
+  hud chat: -
+  = windows: -; target: -
+> server died {"killerId":21}
+  audio.died()
+  hud death: ui.death.killed
+  = windows: -; target: -
+> listeners and timers of the page
+  window: blur blur* contextmenu error focusin focusin* keydown keydown keydown keydown keydown keydown* keydown* keydown* keydown* keydown* keydown* keydown* keydown* keydown* keyup keyup* mousedown online pagehide pageshow pointercancel* pointerdown pointerdown* pointerdown* pointerdown* pointerdown* pointerdown* pointermove* pointerup* pointerup* resize resize resize storage unhandledrejection wheel wheel* wheel*
+  document: fullscreenchange fullscreenchange fullscreenchange visibilitychange visibilitychange visibilitychange visibilitychange visibilitychange visibilitychange
+  timers: 6, frames: 2
+  listeners of the sound: 1
+  = windows: -; target: -
+
+=== the outer circles
+> server hotbar {"slots":[{"type":"skill","id":"skill.heavy_blow"},{"type":"draught","id":"healing"},null,null,null,null,null,null,null,null]}
+  = windows: -; target: -
+> look at the circles
+  phone-skill: -
+  phone-healing: ui.draught.healing
+  phone-mana: -
+  = windows: -; target: -
+> the draught
+  = windows: -; target: -
+> let go
+  audio.ui("click")
+  send item_use {"instanceId":"00000000-0000-4000-8000-000000000001"}
+  = windows: -; target: -
+> held: what it is, and what could lie there
+  = windows: -; target: -
+> 500 ms pass (the finger rests)
+  = windows: -; target: -
+> let go
+  = windows: -; target: -
+> look at the card
+  reads: ui.draught.healing ui.draught.hint ui.hotbar_item.tooltip_use(item.draught.name) ui.hotbar_item.count_title(3) ui.touch.thumb_choose skill.ward_rune.name
+  = windows: -; target: -
+> button .skill-card__chip
+  audio.ui("click")
+  hud under the right thumb: ui.basics.attack, ui.touch.next_target, skill.heavy_blow.name, skill.spark_rune.name, skill.iron_skin.name, , 
+  = windows: -; target: -
+> look at the circles
+  phone-skill: -
+  phone-healing: skill.ward_rune.name
+  phone-mana: -
+  = windows: -; target: -
+> what lies there now
+  = windows: -; target: -
+> let go
+  audio.ui("click")
+  send skill_use {"skillId":"skill.ward_rune"}
+  = windows: -; target: -
+> the whole bar
+  = windows: -; target: -
+> let go
+  audio.ui("click")
+  hud screen: screen screen--world phone-bar-open
+  = windows: -; target: -
+> listeners and timers of the page
+  window: blur blur* contextmenu error focusin focusin* keydown keydown keydown keydown keydown keydown* keydown* keydown* keydown* keydown* keydown* keydown* keydown* keydown* keyup keyup* mousedown online pagehide pageshow pointercancel* pointerdown pointerdown* pointerdown* pointerdown* pointerdown* pointerdown* pointerdown* pointermove* pointerup* pointerup* resize resize resize storage unhandledrejection wheel wheel* wheel*
+  document: fullscreenchange fullscreenchange fullscreenchange visibilitychange visibilitychange visibilitychange visibilitychange visibilitychange visibilitychange
+  timers: 6, frames: 2
+  listeners of the sound: 1
+  = windows: -; target: -

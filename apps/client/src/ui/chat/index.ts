@@ -10,6 +10,7 @@
  * (default H; the world input ignores that action) live here too.
  */
 import './chat.css';
+import { isPhoneMode } from '../../input/phone-mode';
 import type { SuperStateMessage } from '@ronnage/protocol';
 import type { ChatMaskFilter } from '@ronnage/shared';
 import type { MessageParams, Translate } from '../../i18n/translator';
@@ -82,7 +83,12 @@ export interface ChatUi {
 
 export function createChatUi(options: ChatUiOptions): ChatUi {
   const { t, overlays, settings } = options;
-  const collapse = new ChatCollapseModel(chatSettingsCollapseStorage(settings));
+  const collapse = new ChatCollapseModel(
+    // On a phone the open chat covers half of the page: it begins closed and the choice of the account stays.
+    isPhoneMode()
+      ? { load: () => true, save: () => undefined }
+      : chatSettingsCollapseStorage(settings),
+  );
   const controller = new ChatController({
     t,
     send: options.send,

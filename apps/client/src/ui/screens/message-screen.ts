@@ -1,4 +1,5 @@
 import type { Translate } from '../../i18n/translator';
+import { isPhoneMode } from '../../input/phone-mode';
 import { createLogo } from '../backdrop';
 import { button, el, type Screen } from '../dom';
 import type { FormError } from '../forms';
@@ -12,6 +13,14 @@ export interface MessageScreenOptions {
   noteKey?: string;
   action?: { labelKey: string; run: () => void };
 }
+
+/**
+ * For a page older than the server: the icon on the home screen of a phone has no reload of its own, elsewhere the browser has it. Only ever
+ * from a press: a page that loads itself again could do so for ever.
+ */
+const reloadPage = () => window.location.reload();
+export const reloadOnPhone = () => (isPhoneMode() ? { reload: reloadPage } : {});
+export const RELOAD_KEY = 'ui.outdated.reload';
 
 /** Centered panel with a single message: loading, or an error with a retry button. */
 export function createMessageScreen(options: MessageScreenOptions): Screen {
@@ -39,3 +48,12 @@ export function createMessageScreen(options: MessageScreenOptions): Screen {
   );
   return { element };
 }
+
+/** The server does not talk to this page any more: a new one is all that helps. */
+export const createOutdatedScreen = (t: Translate): Screen =>
+  createMessageScreen({
+    t,
+    message: { i18nKey: 'error.outdated_client' },
+    error: true,
+    ...(isPhoneMode() ? { action: { labelKey: RELOAD_KEY, run: reloadPage } } : {}),
+  });

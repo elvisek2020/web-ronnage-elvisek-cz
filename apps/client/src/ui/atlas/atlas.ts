@@ -26,6 +26,7 @@ import { totemsOf, type FameTotem } from '../../fame/totems';
 import type { QuestHuntView, QuestTarget } from '../../quests/contracts';
 import { distanceText, metresTo } from '../../quests/quest-target';
 import { isFrameDue } from '../../util/frame-pace';
+import { isPhoneMode } from '../../input/phone-mode';
 import { button, el } from '../dom';
 import { icon } from '../icons';
 import { questMark, scrollFade } from '../ledger';
@@ -53,12 +54,22 @@ import {
 import { roleIcon } from '../nav/role-icons';
 import { totemIcon } from '../nav/totem-mark';
 import {
+  mapDrawer,
+  PHONE_MAP_MAX_ZOOM,
+  PHONE_MAP_PEOPLE_PX_PER_M,
+  PHONE_MAP_PLACE_ZOOM,
+  PHONE_MAP_PX_PER_M,
+} from '../touch/phone/map-drawer';
+import {
+  ATLAS_MAX_ZOOM,
+  ATLAS_MIN_ZOOM,
   atlasClickAction,
   atlasLabels,
   clampToViewport,
   clampView,
   clearLabelPlace,
   exploredShare,
+  fitScale,
   localPointOf,
   maxZoomFor,
   leadingPlaces,
@@ -68,6 +79,7 @@ import {
   commonRoles,
   peopleAt,
   personShown,
+  pinchView,
   placeView,
   panBy,
   rangeBand,
@@ -82,6 +94,7 @@ import {
   type AtlasLabel,
   type AtlasView,
   type AtlasViewport,
+  type FingerPair,
   type LabelBox as ScreenLabel,
   type LabelObstacle,
   type WaystoneMark,
@@ -950,18 +963,26 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     close.textContent = key ? t('ui.nav.map_close_key', { key }) : t('ui.atlas.close');
   };
   if (options.mapKey !== undefined) setMapKey(options.mapKey);
-  const sideScroll = el(
-    'div',
-    { className: 'world-atlas__side-scroll' },
-    questTitle,
-    questList,
+  const legendTitle = el('h3', {
+    className: 'world-atlas__side-title',
+    text: t('ui.atlas.legend_title'),
+  });
+  const stonePart = [
     el('h3', { className: 'world-atlas__side-title', text: t('ui.atlas.stones_title') }),
     stoneList,
     stonesLeft,
     stoneHint,
-    el('h3', { className: 'world-atlas__side-title', text: t('ui.atlas.legend_title') }),
-    legend,
-    cons,
+  ];
+  // A phone: the stones first, what the signs mean only when somebody asks (docs/modules/client-phone.md).
+  const folded = isPhoneMode()
+    ? el('details', { className: 'phone-legend' }, el('summary', {}, legendTitle), legend, cons)
+    : null;
+  const sideScroll = el(
+    'div',
+    { className: 'world-atlas__side-scroll' },
+    ...(folded
+      ? [...stonePart, questTitle, questList, folded]
+      : [questTitle, questList, ...stonePart, legendTitle, legend, cons]),
   );
   // M6.1: soft edges while there is more: a row never ends at a line.
   const sideFade = scrollFade(sideScroll);
@@ -972,6 +993,8 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     // M4.14: never scrolled away.
     el('div', { className: 'world-atlas__side-foot' }, hint),
   );
+  const drawer = isPhoneMode() ? mapDrawer(t, side) : null;
+  if (drawer) centre.after(drawer.button);
   const element = el(
     'div',
     { className: 'world-atlas' },
@@ -985,6 +1008,9 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   let open = false;
   let releaseWorld: (() => void) | null = null;
   let view: AtlasView = { cx: zoneWidth / 2, cz: zoneDepth / 2, zoom: 1 };
+  /** People are drawn from this zoom on. */
+  let peopleZoom = PERSON_MIN_ZOOM;
+  const leastPxPerM = isPhoneMode() ? PHONE_MAP_PX_PER_M : 0;
   let viewInitialised = false;
   let vp: AtlasViewport = { width: 0, height: 0, zoneWidth, zoneDepth };
   let self: { x: number; z: number; heading: number } | null = null;
@@ -1218,7 +1244,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       if (!visible) continue;
       if (label.drawing) {
         beside.push({ label, node });
-        const people = label.kind === 'town' && view.zoom >= PERSON_MIN_ZOOM;
+        const people = label.kind === 'town' && view.zoom >= peopleZoom;
         node.classList.toggle('world-atlas__label--above', people);
         continue;
       }
@@ -1226,7 +1252,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       // M6.3: a name stays on the land, not half on the parchment beside it.
       const sx = insideSheet(at, sizeOfLabel(node).hw, land, NAME_INSET_PX);
       // M6: among the drawings of its people the name of a town would be one more thing to untangle.
-      const above = label.kind === 'town' && view.zoom >= PERSON_MIN_ZOOM;
+      const above = label.kind === 'town' && view.zoom >= peopleZoom;
       node.classList.toggle('world-atlas__label--above', above);
       const top = worldToScreen(view, vp, label.x, label.topZ).sy - TOWN_NAME_PX;
       const y = above ? Math.min(sy, Math.max(top, TOWN_NAME_EDGE_PX)) : sy;
@@ -1786,10 +1812,14 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     posts: Placed<{ totem: FameTotem }>[];
   } => {
     const persons = people
-      .filter(({ id, x, z }) => personShown(view.zoom, markOf(id)) && revealedAt(x, z))
+      .filter(
+        ({ id, x, z }) =>
+          personShown(view.zoom >= peopleZoom ? PERSON_MIN_ZOOM : ATLAS_MIN_ZOOM, markOf(id)) &&
+          revealedAt(x, z),
+      )
       .map((person) => ({ person, ...worldToScreen(view, vp, person.x, person.z) }));
     const posts = totems
-      .filter(({ x, z }) => view.zoom >= PERSON_MIN_ZOOM && revealedAt(x, z))
+      .filter(({ x, z }) => view.zoom >= peopleZoom && revealedAt(x, z))
       .map((totem) => ({ totem, ...worldToScreen(view, vp, totem.x, totem.z) }));
     spreadPeople(
       [...persons, ...posts],
@@ -2068,7 +2098,13 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     const height = viewport.clientHeight;
     if (width === vp.width && height === vp.height) return;
     vp = { width, height, zoneWidth, zoneDepth };
-    vp.maxZoom = maxZoomFor(vp, pxPerM);
+    vp.maxZoom = maxZoomFor(
+      vp,
+      pxPerM,
+      undefined,
+      isPhoneMode() ? PHONE_MAP_MAX_ZOOM : ATLAS_MAX_ZOOM,
+    );
+    if (isPhoneMode()) peopleZoom = PHONE_MAP_PEOPLE_PX_PER_M / fitScale(vp);
     if (width > 0 && height > 0) {
       if (!viewInitialised) {
         viewInitialised = true;
@@ -2084,13 +2120,17 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     if (placePending && shownPlace) {
       placePending = false;
       centrePending = false;
-      view = placeView({ x: shownPlace.x, z: shownPlace.z, radiusM: radiusOf(shownPlace) }, vp);
+      view = placeView(
+        { x: shownPlace.x, z: shownPlace.z, radiusM: radiusOf(shownPlace) },
+        vp,
+        isPhoneMode() ? PHONE_MAP_PLACE_ZOOM : undefined,
+      );
       drawnView = '';
       return;
     }
     if (!centrePending || !self) return;
     centrePending = false;
-    view = openingView(view, self, vp);
+    view = openingView(view, self, vp, leastPxPerM);
     drawnView = '';
   };
 
@@ -2109,7 +2149,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
 
   function focusSelf() {
     measure();
-    if (self) setView(openingView(view, self, vp));
+    if (self) setView(openingView(view, self, vp, leastPxPerM));
   }
 
   // --- input --------------------------------------------------------------------------------
@@ -2360,6 +2400,34 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     }
   };
 
+  /** A phone: the fingers on the map, and where the first two of them went down. */
+  const fingers = new Map<number, { sx: number; sy: number }>();
+  let pinch: { readonly view: AtlasView; readonly at: FingerPair } | null = null;
+  const pairOf = (): FingerPair | null => {
+    const [a, b] = [...fingers.values()];
+    return a && b ? [a, b] : null;
+  };
+  /** True = two fingers have the map, one alone waits until they are gone. */
+  const byTwoFingers = (event: PointerEvent): boolean => {
+    if (!isPhoneMode() || event.pointerType !== 'touch') return false;
+    if (event.type === 'pointerdown' || fingers.has(event.pointerId)) {
+      fingers.set(event.pointerId, localPoint(event));
+    }
+    if (event.type === 'pointerup' || event.type === 'pointercancel') {
+      fingers.delete(event.pointerId);
+    }
+    const pair = pairOf();
+    if (event.type === 'pointerdown' && pair) {
+      drag = null;
+      pinch = { view, at: pair };
+      showTooltip(null, 0, 0, false);
+    }
+    if (!pinch) return false;
+    if (pair && event.type === 'pointermove') setView(pinchView(pinch.view, vp, pinch.at, pair));
+    if (fingers.size === 0) pinch = null;
+    return true;
+  };
+
   /** `sx`/`sy`: start of the drag in viewport px (`localPoint`). */
   let drag: { id: number; sx: number; sy: number; moved: boolean; view: AtlasView } | null = null;
 
@@ -2367,10 +2435,12 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     // Ctrl + click is the right click of a Mac (`contextmenu` follows).
     if (event.button !== 0 || event.ctrlKey) return;
     measure();
-    drag = { id: event.pointerId, ...localPoint(event), moved: false, view };
     viewport.setPointerCapture?.(event.pointerId);
+    if (byTwoFingers(event)) return;
+    drag = { id: event.pointerId, ...localPoint(event), moved: false, view };
   };
   const onPointerMove = (event: PointerEvent) => {
+    if (byTwoFingers(event)) return;
     const { sx, sy } = localPoint(event);
     if (drag && drag.id === event.pointerId) {
       const dx = sx - drag.sx;
@@ -2390,6 +2460,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     requestRender();
   };
   const onPointerUp = (event: PointerEvent) => {
+    if (byTwoFingers(event)) return;
     if (!drag || drag.id !== event.pointerId) return;
     const wasDrag = drag.moved || event.type === 'pointercancel';
     drag = null;
@@ -2465,6 +2536,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   const sideObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(sideFade) : null;
   sideObserver?.observe(sideScroll);
   sideObserver?.observe(stoneList);
+  if (folded) sideObserver?.observe(folded);
 
   buildLabels();
   renderStoneList();
@@ -2489,6 +2561,8 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     open() {
       if (disposed) return;
       if (!open) centrePending = true;
+      // At a stone one opens the map for its list.
+      if (!open) drawer?.show(nearId !== null);
       labelSizesKey = '';
       open = true;
       element.hidden = false;

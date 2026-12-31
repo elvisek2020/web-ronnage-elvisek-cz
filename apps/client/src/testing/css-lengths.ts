@@ -12,6 +12,8 @@ export interface SheetPage {
   readonly scale?: number;
   /** What the tablet keeps at the bottom, px of the screen. */
   readonly safe?: number;
+  /** What a phone on its side keeps left and right. */
+  readonly sides?: number;
 }
 
 const read = (file: string): string =>
@@ -22,9 +24,10 @@ export function rulesOf(file: string, selector: string, media: string | null = n
   let css = read(file);
   if (media === null) css = css.replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*\s*\}/g, '');
   else {
-    const at = css.indexOf(`@media ${media} {`);
-    if (at < 0) throw new Error(`${file}: no @media ${media}`);
-    css = css.slice(at + `@media ${media} {`.length, css.indexOf('\n}', at));
+    // A sheet may have several of them.
+    const bodies = css.split(`@media ${media} {`).slice(1);
+    if (bodies.length === 0) throw new Error(`${file}: no @media ${media}`);
+    css = bodies.map((body) => body.slice(0, body.indexOf('\n}'))).join('\n');
   }
   const wanted = selector.replace(/\s+/g, ' ');
   return [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
@@ -44,13 +47,13 @@ export const tokensOf = (...bodies: readonly string[]): Map<string, string> =>
 
 /** Reads `text` in local px of the page. */
 export function lengthOf(text: string, tokens: ReadonlyMap<string, string>, page: SheetPage) {
-  const { width, height, scale = 1, safe = 0 } = page;
+  const { width, height, scale = 1, safe = 0, sides = 0 } = page;
   const given = new Map([
     ['--ui-scale', scale],
     ['--safe-b', safe / scale],
     ['--safe-t', 0],
-    ['--safe-l', 0],
-    ['--safe-r', 0],
+    ['--safe-l', sides / scale],
+    ['--safe-r', sides / scale],
   ]);
   const known = new Map<string, number>();
   const parts = (source: string) =>

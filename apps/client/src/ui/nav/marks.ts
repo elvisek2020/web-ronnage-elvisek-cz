@@ -212,6 +212,19 @@ export const personStyle = (
 ): Pick<MarkStyle, 'shape' | 'role' | 'quest'> =>
   quest ? { shape: 'quest', quest } : { shape: 'person', role };
 
+/** Marks of a quest that runs, not of one that is only offered. */
+const RUNNING: ReadonlySet<QuestMarkKind> = new Set(['ready', 'main_run', 'daily_run', 'active']);
+
+/** The small map of a phone: people of the running quests alone. */
+export const peopleOfQuests = <T extends { readonly id: string }>(
+  people: readonly T[],
+  marks: ReadonlyMap<string, QuestMarkKind> | undefined,
+): T[] =>
+  people.filter(({ id }) => {
+    const mark = marks?.get(id);
+    return mark !== undefined && RUNNING.has(mark);
+  });
+
 /** M6.1: rim inset of the goal of a quest (its drawing is 20 px wide). */
 const GOAL_INSET_PX = 12;
 

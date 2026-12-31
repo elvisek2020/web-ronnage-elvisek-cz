@@ -91,6 +91,8 @@ export interface AboutPanelOptions {
   version: string;
   /** ADR 0054: line about the desktop app (`createDesktopLine`), below the version. */
   desktopLine?: HTMLElement | null;
+  /** The word about a larger screen and its link, only on a phone (`phoneAdvice`). */
+  phoneAdvice?: HTMLElement | null;
   close: () => void;
 }
 
@@ -108,6 +110,7 @@ export function createAboutPanel(options: AboutPanelOptions): Screen {
     'div',
     {},
     ...model.story.map((text) => el('p', { className: 'about__text', text })),
+    options.phoneAdvice,
     el('h3', { className: 'shell-panel__heading', text: model.authorsTitle }),
     el(
       'ul',

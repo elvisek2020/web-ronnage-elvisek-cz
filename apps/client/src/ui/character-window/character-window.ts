@@ -31,6 +31,7 @@ import { buckleSum, stepName } from '../../buckles/buckle-model';
 import { ownBuckles, type WornBuckles } from '../../buckles/own-buckles';
 import { onOwnStep, ownStep } from '../../party/own-body';
 import type { MessageParams, Translate } from '../../i18n/translator';
+import { isPhoneMode } from '../../input/phone-mode';
 import { isTouchMode } from '../../input/touch-mode';
 import type { InventoryHotbarHooks } from '../../inventory/inventory-controller';
 import { bakedGearSets } from '../../inventory/gear-sets';
@@ -478,7 +479,9 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
       tooltip.hide();
     } else if (byFinger) {
       // What belongs on the body is seen on the figure, so its words lie over the stats.
-      const over = item.slot === null ? equipment.element : statsView.element;
+      // On a phone everything does: beside the numbers there is only the worn gear.
+      const isWorn = item.slot !== null || isPhoneMode();
+      const over = isWorn ? statsView.element : equipment.element;
       tooltip.showOver(tooltipFor(entry, item), anchor.element, over);
     } else tooltip.show(tooltipFor(entry, item), anchor.element);
 

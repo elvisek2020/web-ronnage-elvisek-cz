@@ -123,8 +123,11 @@ async function connect(address) {
     });
 
   return {
-    /** `scale` = points of the picture per point of the page, `script` = runs before the page does, `still` = asks for less motion. */
-    async page({ width, height, touch, scale = 1, script = '', still = true }) {
+    /**
+     * `scale` = points of the picture per point of the page, `script` = runs before the page does, `still` = asks for less motion,
+     * `phone` = the page is on this phone (`PHONES` in phone.mjs).
+     */
+    async page({ width, height, touch, scale = 1, script = '', still = true, phone = null }) {
       const { browserContextId } = await send('Target.createBrowserContext');
       const { targetId } = await send('Target.createTarget', {
         url: 'about:blank',
@@ -142,7 +145,23 @@ async function connect(address) {
         deviceScaleFactor: scale,
         // `mobile` would also change how the page reads its viewport; an iPad is a computer there.
         mobile: false,
+        ...(phone && {
+          screenWidth: width > height ? phone.screen[0] : Math.min(...phone.screen),
+          screenHeight: width > height ? phone.screen[1] : Math.max(...phone.screen),
+          screenOrientation:
+            width > height
+              ? { type: 'landscapePrimary', angle: 90 }
+              : { type: 'portraitPrimary', angle: 0 },
+        }),
       });
+      if (phone) {
+        const [top, right, bottom, left] = phone.safe;
+        await call('Emulation.setSafeAreaInsetsOverride', {
+          insets: { top, right, bottom, left },
+        });
+        const { userAgent, platform } = phone;
+        await call('Emulation.setUserAgentOverride', { userAgent, platform });
+      }
       await call('Emulation.setTouchEmulationEnabled', { enabled: touch, maxTouchPoints: 5 });
       await call('Emulation.setEmulatedMedia', {
         features: [

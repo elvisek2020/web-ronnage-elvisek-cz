@@ -1,0 +1,88 @@
+# The tab „Uživatelé“ of „Správa hry“ (docs/milestones/U1.md, docs/modules/client-admin.md): the people behind the characters, only an admin ever sees
+# it. The loader merges this file with cs.yaml. Gender-neutral. Required keys: tools/content-build/src/staff-users-i18n-keys.ts.
+ui.admin.tab_accounts: Uživatelé
+ui.admin.accounts:
+  failed: Uživatele se nepodařilo načíst.
+  no_answer: Server neodpověděl.
+  retry: Zkusit znovu
+  kinds: Koho ukázat
+  kind:
+    player: Hráči
+    guest: Hosté
+  search: Hledat uživatele
+  search_player: E-mail nebo jméno postavy
+  search_guest: Jméno postavy
+  orders: Pořadí
+  order:
+    seen: Podle poslední návštěvy
+    created: Od nejnovějších účtů
+    level: Podle nejvyšší úrovně
+  refresh: Obnovit
+  # The accounts of players, whatever is searched for.
+  numbers: 'Nových hráčů za 7 dní: {new, number} · za posledních 24 hodin tu bylo hráčů: {active, number}'
+  # List.
+  list: Seznam uživatelů
+  range: '{from, number}–{to, number} z {total, number}'
+  previous: Předchozí
+  next: Další
+  nobody_player: Zatím tu není žádný účet.
+  nobody_guest: Teď tu není uložený žádný host.
+  no_match: Tomu nikdo neodpovídá.
+  clear_search: Zrušit hledání
+  short: '{name} ({level})'
+  no_character: bez postavy
+  # Why a search found the row, when nothing else in it says so.
+  found_deleted: 'smazaná postava {name}'
+  guest_without_character: Host bez postavy
+  unverified: neověřený e-mail
+  row_login: 'Přihlášení {at, date, medium} {at, time, short}'
+  # The server has forgotten the sign-in, the last game it knows.
+  row_played: 'Přihlášení není známé, poslední hra {at, date, medium}'
+  row_unknown: Přihlášení není známé
+  leaves: 'zmizí {at, date, medium}'
+  # His time is over, the server clears up now and then.
+  leaves_soon: zmizí při nejbližším úklidu
+  leaves_unknown: kdy zmizí, není známé
+  # One account.
+  detail: Vybraný účet
+  choose: Vyber účet ze seznamu.
+  email: E-mail
+  copy_email: Zkopíruje celou adresu.
+  role: Role
+  login: Přihlášení
+  login_unknown: není známé (server si ho pamatuje jen po omezenou dobu)
+  played: Poslední hra
+  played_now: právě teď
+  played_never: zatím žádná
+  created: Účet založen
+  goes: Zmizí
+  # A guest goes with the key of his browser.
+  goes_later: až po delší době bez návštěvy
+  goes_soon: při nejbližším úklidu
+  goes_unknown: není známo kdy
+  sanctions: Sankce
+  no_sanctions: žádná neplatí
+  ref: Id účtu
+  nobody_to_name: Sankce se tu dává přes jméno postavy a tenhle účet žádnou nemá. Jde to jen z konzole serveru.
+  characters: Postavy
+  deleted: Smazané postavy
+  level: 'Úroveň {level}'
+  last_in_world: 'naposledy ve hře {at, date, medium} {at, time, short}'
+  never_in_world: ve světě ještě nikdy
+  deleted_at: 'smazaná {at, date, medium} {at, time, short}'
+  # Buttons: how many stacks lie there, how many pieces are worn.
+  bag: 'Batoh ({bag}) a výbava ({worn})'
+  chest: 'Truhla ({count})'
+  shared: Společná truhla účtu
+  shared_things: 'Otevřít ({count})'
+  shared_never: Zatím ji nikdo neotevřel.
+  # Things.
+  worn: Na sobě
+  worn_nothing: Nic.
+  in_bag: 'V batohu {count} z {slots}'
+  in_chest: 'V truhle {count} z {slots}'
+  empty: Nic tu není.
+ui.gm.result.account_not_found: Tenhle účet už neexistuje.
+ui.gm.result.accounts_listed: '{count, plural, one {Nalezen # účet.} few {Nalezeny # účty.} other {Nalezeno # účtů.}}'
+ui.gm.result.account_shown: Účet je načtený.
+ui.gm.result.account_items_shown: Věci jsou načtené.

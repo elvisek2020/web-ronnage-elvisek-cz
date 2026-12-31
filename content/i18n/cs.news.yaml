@@ -8,6 +8,14 @@ ui.news:
   close: Zavřít
   version: verze {version}
 news:
+  v20261231_2100:
+    title: RonnAge i na telefonu
+    l1: Hra se dá hrát na telefonu, naležato. Vlevo dole chodíš palcem, vpravo dole máš velký Útok a kolem něj dovednosti a lektvary.
+    l2: Střed obrazovky zůstává volný. Celou lištu otevřou čtyři čtverečky, ostatní je v nabídce vlevo nahoře.
+    l3: Postava, obchod, úkoly, truhla i mapa mají na telefonu celou stránku. Mapu přiblížíš dvěma prsty.
+    l4: Když telefon zamkneš nebo ti někdo zavolá, hra po návratu hned hledá spojení a vrátí tě k tvé postavě.
+    l5: Nejlíp se RonnAge pořád hraje na počítači nebo iPadu. Odkaz si tam pošleš rovnou z telefonu.
+    l6: Když držíš iPad ve světě na výšku, hra tě požádá, ať ho otočíš naležato.
   v20261231_1000:
     title: Klidnější obraz a rychlejší hra
     l1: Kamera při běhu neposkakuje po hrbolech. Zblízka i nízko u země jde za postavou klidně a zatáčí stejně rychle jako dřív.

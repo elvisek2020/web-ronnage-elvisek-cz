@@ -1,0 +1,82 @@
+# A phone (docs/modules/client-phone.md). The loader merges this file with cs.yaml. Required keys: tools/content-build/src/phone-i18n-keys.ts.
+ui.phone.menu: Nabídka
+# The same button while the bag is full or a quest can be handed in.
+ui.phone.menu_waits: 'Nabídka, něco v ní čeká'
+ui.phone.more: Celá lišta
+ui.phone.outer: Další dovednosti a lektvary
+# The card of one of them, held.
+ui.phone.outer_card: Místo na vnějším oblouku
+ui.phone.turn: Otoč telefon naležato
+ui.phone.turn_text: Hra se na telefonu hraje naležato.
+ui.phone.game_menu: Hra
+ui.phone.turn_button: Otočit
+# Android, after it left the full screen (ui/touch/phone/full-page.ts).
+ui.phone.full_back: Zpět na celou obrazovku
+ui.phone.turn_locked: Obraz se neotáčí? Vypni v telefonu zámek otočení.
+# Once per phone, between „Hrát“ and „Jak chceš hrát?“ (ui/touch/phone/welcome.ts), and in „O hře“.
+ui.phone.best: Nejlíp se RonnAge hraje na počítači nebo iPadu.
+ui.phone.best_text: Na větší obrazovce je toho víc vidět a líp se ovládá. Na telefonu hra funguje taky, hraje se naležato.
+ui.phone.play_here: Hrát tady na telefonu
+ui.phone.send_link: Poslat odkaz do počítače
+ui.phone.link_shared: Odkaz je předaný. Otevři ho na počítači nebo iPadu.
+ui.phone.link_copied: Odkaz je zkopírovaný. Pošli si ho a otevři na počítači nebo iPadu.
+ui.phone.link_failed: Odkaz se nepodařilo poslat ani zkopírovat. Napiš na počítači do prohlížeče {address}
+# After a keyboard that left nothing of the page: a small iPhone with a row of tabs (ui/touch/phone/blind-note.ts).
+ui.phone.blind: Klávesnice zakryla celou stránku. Otoč telefon na výšku, nebo zavři ostatní karty prohlížeče.
+ui.phone.blind_world: Klávesnice zakryla celou stránku. Zavři ostatní karty prohlížeče a uvidíš, co píšeš.
+ui.phone.blind_close: Zavřít upozornění
+# The map: the drawer with the stones, the tracked quests and the legend.
+ui.phone.map_list: Kameny a úkoly
+# Asked by the settings (`ui.fullscreen.install_<hint>`) and, after the first game, by the note on the title screen.
+ui.fullscreen.install_iphone: 'Bez lišt prohlížeče uvidíš ze světa víc: naležato ťukni na Sdílet a dole zvol Přidat na plochu. V ikoně se jednou přihlásíš znovu.'
+# A page older than the server.
+ui.outdated.reload: Načíst novou verzi
+
+# `phone.<key>` is the same text as `<key>` on a phone; it wins over `touch.<key>` (docs/modules/client-phone.md). Only what sends a player
+# to a place a phone does not have, or says it in fewer words. `content:check` wants the original and no parameter it does not have.
+phone.system.welcome: Vítej v RonnAge! Chat otevřeš tlačítkem vpravo nahoře, příkaz /help ukáže, co všechno umí.
+# The first steps stand in a small card: one sentence, at most 70 characters (phone-words.test.ts).
+phone.ui.tutorial.step.move.text: Táhni palcem vlevo dole a postava půjde za ním.
+phone.ui.tutorial.step.talk.text: Ťukni na člověka a postava k němu dojde.
+phone.ui.tutorial.step.run.title: Běh a kamera
+phone.ui.tutorial.step.run.text: Palec dál od středu je běh, dva prsty otáčejí kameru.
+phone.ui.tutorial.step.target.text: Kulatý zaměřovač vpravo vybere nejbližšího tvora.
+phone.ui.tutorial.step.attack.text: 'Na Medové louce ťukni {click_attack, select, second_click {dvakrát } other {}}na tvora, nebo na velký Útok.'
+phone.ui.tutorial.step.map.text: Ťukni na mapku vpravo nahoře a uvidíš celý svět.
+phone.ui.tutorial.step.character.text: V nabídce vlevo nahoře je Postava s výbavou a batohem.
+# New skills after a high level: two lines in the middle of the picture, the places are seen on the bar itself.
+phone.ui.skillbar.arrived: '{count, plural, one {Nová dovednost na liště: {list}} few {# nové dovednosti na liště. Otevřou ji čtyři čtverečky vpravo dole.} other {# nových dovedností na liště. Otevřou ji čtyři čtverečky vpravo dole.}}'
+# At a waystone one button opens the map, which has the stones.
+phone.ui.travel.open_map: Cestovat
+phone.ui.travel.cooldown: 'Kameny se nabíjejí: {seconds} s'
+# The frame of a friend and of the companion, 196 px wide.
+phone.ui.party.sign.lost: Bez spojení
+phone.ui.companion.mood.home: Zapískej
+phone.ui.skillbar.guide: Celou lištu otevřou čtyři čtverečky vpravo dole.
+# Attack, sit and the bar.
+phone.ui.basics.book_attack: Největší kulaté tlačítko vpravo dole.
+phone.ui.basics.book_sit: Tlačítko s ohněm vedle otevřené celé lišty.
+phone.ui.rest.stand_first: 'Nejdřív vstaň: otevři celou lištu a ťukni na tlačítko s ohněm vedle ní.'
+phone.error.hotbar_basic_action: Útok má velké tlačítko vpravo dole, sednutí je vedle otevřené celé lišty.
+phone.ui.skills.book_hint: Dovednost přidáš tlačítkem Na lištu. Odebereš ji v celé liště, když ji podržíš a přesuneš mimo.
+phone.ui.skills.bar_full: Lišta je plná. Otevři celou lištu a některou dovednost podržením a přesunem mimo ni odeber.
+phone.ui.hotbar_item.bar_full: Lišta je plná. Otevři celou lištu a něco z ní podržením a přesunem mimo ni odeber.
+phone.ui.skills.slot_empty_hint: Volná pozice. Dovednost sem dáš v knize dovedností tlačítkem Na lištu.
+phone.ui.skills.slot_empty_hint_unbound: Volná pozice. Dovednost sem dáš v knize dovedností tlačítkem Na lištu.
+phone.ui.character_window.hint: Ťuknutím předmět vybereš, dvojím ťuknutím ho nasadíš nebo použiješ.
+# The chest and the bag are never seen beside each other: the golden button carries a thing over.
+phone.ui.chest.empty_hint: Na kartě Batoh vyber věc a ulož ji zlatým tlačítkem. Celou hromádku přesune i dvojí ťuknutí.
+phone.ui.chest.gold: Zlaťáky
+phone.ui.chest.gold_shared: Společné zlaťáky
+# Settings.
+phone.ui.settings_panel.sensitivity_hint: Platí pro otáčení dvěma prsty.
+phone.ui.fullscreen.hint_locked: Celou obrazovku ukončíš stejným přepínačem.
+phone.ui.keys.always_run_toggle: Platí pro chůzi ťuknutím. Na páčce rozhoduje palec, malé vychýlení je chůze, větší běh.
+phone.ui.interface.always_run_hint: Platí pro chůzi ťuknutím. Na páčce rozhoduje palec, malé vychýlení je chůze, větší běh.
+phone.ui.monitor.setting_hint: Ukáže plynulost obrazu, vykreslování, odezvu serveru a kdo je okolo. Měření se přiloží i ke zpětné vazbě.
+phone.ui.touch.measured: Telefon
+phone.ui.touch.keys_stick_text: Polož palec kamkoli vlevo dole a táhni. Malé vychýlení je chůze, větší běh.
+phone.ui.touch.keys_hold_text: Ukáže jméno nebo popis, tvora jen vybere, u hráče otevře nabídku. V celé liště tak věc zvedneš a přesuneš.
+phone.ui.touch.keys_thumb_text: Ťuknutím dovednost použiješ, podržením zjistíš, co udělá. Čtyři čtverečky vedle nich otevřou celou lištu a u ní tlačítko s ohněm, kterým si sedneš nebo vstaneš.
+phone.ui.touch.keys_pinch_text: Přiblíží a oddálí kameru. V otevřené mapě stejně přiblížíš a posuneš mapu.
+phone.ui.touch.keys_page_text: Je na konci celé lišty a ukáže její druhou stránku. Další ťuknutí ukáže zase první.

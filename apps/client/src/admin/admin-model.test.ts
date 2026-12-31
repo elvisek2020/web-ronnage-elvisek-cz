@@ -20,6 +20,7 @@ import {
   rowSlots,
   searchKey,
   sortWhoRows,
+  tabsOf,
   toAdminGmResult,
   toGmWho,
   whoStatus,
@@ -156,9 +157,10 @@ describe('gm_who guard and rows', () => {
     ]);
   });
 
-  it('tabs: players, bugs, announce, events, quests, bots, maintenance', () => {
+  it('tabs in their order; „Uživatelé“ exists for an admin only (U1)', () => {
     expect(ADMIN_TABS).toEqual([
       'players',
+      'accounts',
       'super',
       'bugs',
       'announce',
@@ -167,6 +169,8 @@ describe('gm_who guard and rows', () => {
       'bots',
       'maintenance',
     ]);
+    expect(tabsOf('admin')).toEqual(ADMIN_TABS);
+    expect(tabsOf('gm')).toEqual(ADMIN_TABS.filter((tab) => tab !== 'accounts'));
   });
 });
 
@@ -293,7 +297,10 @@ describe('M4.12 helpers', () => {
 
   it('quiet commands are the read-only panel commands', () => {
     expect(
-      ['who', 'player_lookup', 'bug_reports_list', 'bug_report_show'].every(isQuietCommand),
+      [
+        ...['who', 'player_lookup', 'bug_reports_list', 'bug_report_show'],
+        ...['accounts_list', 'account_show', 'account_items'],
+      ].every(isQuietCommand),
     ).toBe(true);
     for (const cmd of ['ban', 'unban', 'mute', 'bug_report_mark', 'announce']) {
       expect(isQuietCommand(cmd)).toBe(false);

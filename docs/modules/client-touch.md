@@ -241,7 +241,7 @@ okně 10 px, jinde nula. Úvod, přihlášení a lobby mají obrázek až do kra
 `bindWindowButtons` (jen `navigator.standalone`) porovná `outerWidth` a `outerHeight` se `screen`, který na iPadu vždy říká rozměry na výšku, a `html.in-window`
 nastaví `--window-buttons` 72 px: ustoupí řada s „Herní nabídkou“ a nadpis lobby. Ikona přes celou obrazovku má na 13″ `outer` 1376 × 1032, tedy přesně `screen`.
 
-**Ikona na ploše.** `installHint` vrací `'ipad'` jen v Safari a mimo ikonu. Text je v Nastavení a na úvodní obrazovce, tam s ×, po kterém se už
+**Ikona na ploše.** `installHint` vrací `'ipad'` jen v Safari a mimo ikonu (iPhone `'iphone'`, [client-phone.md](client-phone.md)). Text je v Nastavení a na úvodní obrazovce, tam s ×, po kterém se už
 neukáže (`ronnage.install.v1`, jen v zařízení). Přihlášení v ikoně: [client-shell.md](client-shell.md#ikona-na-ploše).
 
 **Ztracený obraz.** Tablet, kterému dojde paměť, vezme stránce WebGL. `watchContext` (`render/lost-context.ts`) to spočítá a řekne; přes celou stránku se položí
@@ -470,7 +470,7 @@ nejhoršího 1 %, zahřívání, úsporný režim a jak dlouho stránka přežij
 ## Návrat z pozadí
 
 Tablet stránky na pozadí po čase zastaví. Když se hra v dotykovém režimu vrátí dopředu a zrovna čeká na další pokus o spojení, zkusí to
-hned (`App.visibilityChanged` → `ZoneConnection.retryNow`). Pravidla serveru se nemění.
+hned (`App.visibilityChanged` → `ZoneConnection.pageSeen`). Pravidla serveru se nemění. Telefon se navíc zeptá, jestli spojení ještě žije ([client-phone.md](client-phone.md)).
 
 ## Testy
 
@@ -493,6 +493,6 @@ hned (`App.visibilityChanged` → `ZoneConnection.retryNow`). Pravidla serveru s
 
 ## Omezení
 
-- Pro telefony se rozložení nedělá, režim se na nich ale zapne také.
+- Telefon má rozložení vlastní ([client-phone.md](client-phone.md)), tenhle režim na něm platí celý.
 - Panel správy se pro prsty nezvětšuje, kromě karty „Půjčená odpověď“ (R3).
 - Nikde není nastavení režimu pro hráče, jen adresa.

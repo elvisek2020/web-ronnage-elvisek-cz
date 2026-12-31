@@ -8,7 +8,10 @@ Server je autoritativní (Colyseus 0.18, Node 26). Herní logika žije v čisté
 `packages/sim` a obsah (moby, předměty, skilly, dropy) v YAML souborech validovaných schématem.
 Klient je Vite + three s HTML overlay UI.
 
-**Stav:** aktuální vydání je **20261231.1000** (31. 12. 2026, protokol v11, obsah formátu 13, nastavení klienta 8, bez migrace): **klidný a rychlejší obraz** podle zpětné vazby prvních hráčů.
+**Stav:** aktuální vydání je **20261231.2100** (31. 12. 2026, protokol v11, obsah formátu 13, nastavení klienta 8, bez migrace): **hra na telefonu** naležato s vlastním rozložením a uvítáním
+([client-phone.md](docs/modules/client-phone.md), [ADR 0105](docs/adr/0105-a-phone-has-its-own-layout.md)) a záložka **„Uživatelé“** ve „Správě hry“ jen pro admina ([U1](docs/milestones/U1.md), [ADR 0106](docs/adr/0106-admin-sees-accounts.md)).
+
+Vydání **20261231.1000** (31. 12. 2026, bez migrace) přineslo **klidný a rychlejší obraz** podle zpětné vazby prvních hráčů.
 Svět na střední a vysoké kvalitě nedoskakuje, kamera nekopíruje hrboly ([client-camera.md](docs/modules/client-camera.md)), snímky na střední a vysoké kvalitě jsou levnější ([client-render-world.md](docs/modules/client-render-world.md))
 a počítač, který nestíhá, dostane nabídku nižší kvality ([client-shell.md](docs/modules/client-shell.md)).
 
@@ -541,6 +544,16 @@ Specifikace a měření v [docs/milestones/R2.md](docs/milestones/R2.md), pravid
 - **Texty** v prvních krocích, v nápovědách i v Nastavení mluví o prstech. Přehled gest je v Nastavení → Ovládání, „Prsty“.
 
 Pravidla v [client-touch.md](docs/modules/client-touch.md), specifikace v [docs/milestones/M6.7.md](docs/milestones/M6.7.md), zkušební nástroje v [docs/touch-tools.md](docs/touch-tools.md).
+
+### Hra na telefonu
+
+Vydaná 31. 12. 2026 ve verzi 20261231.2100 (jen klient a texty: protokol, databáze ani server se kvůli ní nemění). Tablet a počítač hrají beze změny, jen iPad držený ve světě na výšku teď také požádá o otočení.
+
+- **Naležato a s výhledem:** střed stránky je volný, vlevo dole páčka, vpravo dole kruhy, celá lišta za jedním tlačítkem ([ADR 0105](docs/adr/0105-a-phone-has-its-own-layout.md)). Okna jsou listy přes celou stránku.
+- **Uvítání** jednou řekne, že se hra nejlíp hraje na počítači nebo iPadu, a pošle tam odkaz.
+- **Návrat po zamčení** telefonu hned hledá spojení.
+
+Pravidla, rozměry a meze v [client-phone.md](docs/modules/client-phone.md).
 
 ### Průchozí starý svět, mapy a rozhovory (M4.17)
 
@@ -1577,6 +1590,13 @@ nic navíc.
 - Zkouška po vydání: sledovaný úkol „Kdo nespí“ vede ke Kašparovi, obrazovka smrti neslibuje náměstí, `ronnage_tick_duration_ms` v Grafaně klesne.
 - **Návrat na 20261228.0800** nic nepotřebuje.
 
+**Před nasazením 20261231.2100** (hra na telefonu, „Uživatelé“ ve „Správě hry“; protokol v11, obsah formátu 13, nastavení klienta 8, bez migrace, žádná nová proměnná):
+
+- Změnil se server, klient i texty: všechny image jen z jednoho commitu (`RONNAGE_TAG`, `check-images.sh`). Soubory `docker-compose*.yml`, `.env` ani skripty v `ops/` se nemění.
+- Záložka „Uživatelé“ jen čte. E-mail v ní uvidí jen role `admin`, do logu ani do auditu se nezapíše, každý dotaz má v auditu řádek.
+- Zkouška po vydání: na telefonu se poprvé ukáže uvítání a hra běží naležato, na iPadu a počítači se nezměnilo nic, admin má v F10 záložku „Uživatelé“ a GM ne.
+- **Návrat na 20261231.1000** nic nepotřebuje.
+
 **Před nasazením 20261231.1000** (klidný a rychlejší obraz; protokol v11, obsah formátu 13, nastavení klienta 8, bez migrace, žádná nová proměnná):
 
 - Změnil se jen klient a texty, otisk obsahu je ale nový: server, klient i boti jen z jednoho commitu (`RONNAGE_TAG`, `check-images.sh`). Soubory `docker-compose*.yml`, `.env` ani skripty v `ops/` se nemění.
@@ -2517,6 +2537,7 @@ Další pořadí, zdůvodnění a zásobník nápadů jsou v [docs/roadmap.md](d
 | HN+PV1 | dvě zkoušky na Hlásce, jen pro správu: „Nikdo“ (vodit ho pod lustr) a „Naslouchač“ (když ztichne, dát ruce pryč) ([spec](docs/milestones/HN-PV1.md), [ADR 0103](docs/adr/0103-a-skin-that-opens.md))                                                                                                                        | pět soubojů majitele s každým na iPadu                                                                             | hotové, vydáno 20261228.2300, spí; čeká na hru majitele (návod v §13)                                                                                      |
 | L1     | ★ první dojem z tvorby postavy: obličeje s vlastní barvou a pohledem, postoj, večerní světlo, kamera na obličej, „Kým se staneš“ a opravené prosté oblečení ([lobby](docs/modules/client-shell.md#lobby-a-náhled-postavy))                                                                                                  | první osoba na obrazovce dřív než dosud, první vstup ≤ 5 MB, ve světě žádné zpomalení                              | hotovo, vydáno 20261228.2300, čeká na pohled na skutečném iPadu                                                                                            |
 | K1     | tři kulaté dovednosti pod pravým palcem, popisky s výsledkem a Toník, který léčí buchtou ([dotyk](docs/modules/client-touch.md), [společníci](docs/modules/companions.md), [ADR 0104](docs/adr/0104-one-helper-at-a-time.md))                                                                                               | hodina lovu nejvýš o 15 % lepší, kruhy nezakryjí úkoly                                                             | hotovo, vydáno 20261229.1900, čeká na pár večerů majitele; potom osm tlačítek                                                                              |
+| U1     | „Uživatelé“ ve „Správě hry“ jen pro admina: účty s e-mailem a posledním přihlášením, postavy, batohy a truhly, hosté ([spec](docs/milestones/U1.md), [ADR 0106](docs/adr/0106-admin-sees-accounts.md))                                                                                                                      | adresa neopustí server jinudy (test), stránka z 5 000 účtů do 0,3 s                                                | vydáno 31. 12. 2026 (20261231.2100)                                                                                                                        |
 | M8     | party, přátelé, enchant (F2)                                                                                                                                                                                                                                                                                                | testy šancí se seedem                                                                                              | plán                                                                                                                                                       |
 | M8.1   | světový boss, podíl na boji, sezónní akce                                                                                                                                                                                                                                                                                   | scénář `boss` v `sim:run`, kořist podle podílu                                                                     | plán                                                                                                                                                       |
 | M9     | trade, craft, klany (F3), žebříčky, kosmetika                                                                                                                                                                                                                                                                               | trade bez duplikace (test souběhu)                                                                                 | plán                                                                                                                                                       |

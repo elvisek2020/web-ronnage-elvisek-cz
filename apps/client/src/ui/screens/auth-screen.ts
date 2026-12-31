@@ -4,7 +4,9 @@ import type { Translate } from '../../i18n/translator';
 import { createLogo } from '../backdrop';
 import { button, el, errorBox, field, showError, type Screen } from '../dom';
 import { errorOf, validateAuthForm, type AuthMode, type FormError } from '../forms';
+import { isPhoneMode } from '../../input/phone-mode';
 import { icon } from '../icons';
+import { endWriting } from '../touch/keyboard';
 
 export interface AuthScreenOptions {
   t: Translate;
@@ -85,6 +87,10 @@ export function createAuthScreen(options: AuthScreenOptions): Screen {
     autocomplete: 'new-password',
     maxlength: String(AUTH_LIMITS.passwordMaxLength),
   });
+  // Sideways the keyboard of a phone leaves one row, without the labels over it (phone-keyboard.css).
+  if (isPhoneMode())
+    for (const { wrapper, input } of [email, password, confirm])
+      input.placeholder = wrapper.textContent ?? '';
   const hint = el('p', {
     className: 'field__hint',
     text: t('ui.auth.password_hint', { min: AUTH_LIMITS.passwordMinLength }),
@@ -171,6 +177,7 @@ export function createAuthScreen(options: AuthScreenOptions): Screen {
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     if (busy) return;
+    endWriting();
     const result = validateAuthForm(mode, {
       email: email.input.value,
       password: password.input.value,
@@ -194,7 +201,7 @@ export function createAuthScreen(options: AuthScreenOptions): Screen {
         if (options.guest?.() && isApiError(failure) && failure.code === 'email_taken') {
           submit.before(taken);
         }
-        password.input.select();
+        if (!isPhoneMode()) password.input.select();
       })
       .finally(() => {
         busy = false;

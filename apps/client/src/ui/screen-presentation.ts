@@ -9,6 +9,7 @@ import type { AudioScreen } from '../audio/types';
 export type ShellScreen =
   | 'boot'
   | 'title'
+  | 'phone_welcome'
   | 'entry'
   | 'guest_new'
   | 'auth'
@@ -40,6 +41,7 @@ export function screenPresentation(screen: ShellScreen): ScreenPresentation {
       return { art: null, audio: 'world', worldRendering: true };
     case 'boot':
     case 'title':
+    case 'phone_welcome':
     case 'entry':
     case 'auth':
     case 'verify':

@@ -30,14 +30,14 @@ Vedle je batoh a mezi nimi list s vybranou věcí. **Žádný optimistický stav
 Rám, sloupce, buňky i list mají třídy obchodu (`.shop-window`, `.shop-cell`, `.deal-paper`), takže obě okna vypadají a zmenšují se stejně. **Změna `ui/shop/shop.css` mění i truhly**,
 prohlédni obojí. Kolik je místa, říká jen `@container rl-room`:
 
-| Místnost (místní px)     | Rozložení                                                                                                                    |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| od 1 500 × 780           | tři sloupce, okno 1 340 × 744, pod batohem „Máš na sobě“                                                                     |
-| 1 001 a víc              | tři sloupce; od 1 240 px je vidět celá truhla (8 × 6) i celý batoh bez posouvání                                             |
-| do 1 000                 | dva sloupce, „Batoh“ je třetí záložka na místě truhly                                                                        |
-| 561–1 000 a výška od 760 | tablet na výšku: nahoře truhla a list, pod nimi batoh přes celou šířku                                                       |
-| do 560                   | šířka telefonu: truhla (nebo batoh) nahoře, list pod ní; hlavička bez cechu a věty                                           |
-| výška do 330             | telefon naležato: bez hledání a srovnání, zlaťáky se posouvají celé. Hra na telefonu zatím není cíl, jen se nesmí rozpadnout |
+| Místnost (místní px)     | Rozložení                                                                                                                                                |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| od 1 500 × 780           | tři sloupce, okno 1 340 × 744, pod batohem „Máš na sobě“                                                                                                 |
+| 1 001 a víc              | tři sloupce; od 1 240 px je vidět celá truhla (8 × 6) i celý batoh bez posouvání                                                                         |
+| do 1 000                 | dva sloupce, „Batoh“ je třetí záložka na místě truhly                                                                                                    |
+| 561–1 000 a výška od 760 | tablet na výšku: nahoře truhla a list, pod nimi batoh přes celou šířku                                                                                   |
+| do 560                   | šířka telefonu: truhla (nebo batoh) nahoře, list pod ní; hlavička bez cechu a věty                                                                       |
+| výška do 330             | nízké okno mimo telefon: bez hledání a srovnání, zlaťáky se posouvají celé. Telefon je má v jedné řadě dole ([client-phone.md](client-phone.md) „Okna“). |
 
 Do 860 px šířky ukazuje počet míst jen otevřená záložka (při hledání všechny), jinak by se „Batoh“ schoval za list.
 

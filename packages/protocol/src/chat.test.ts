@@ -99,6 +99,10 @@ describe('chat (protocol v7)', () => {
       { cmd: 'map_watch', on: true },
       { cmd: 'guests' },
       { cmd: 'guests', open: false },
+      // U1 (accounts.ts)
+      { cmd: 'accounts_list', kind: 'player', order: 'seen', offset: 0, limit: 25 },
+      { cmd: 'account_show', account: '0b7e3c1a-4c55-4a5e-9d0e-6f1b2a3c4d5e' },
+      { cmd: 'account_items', account: '0b7e3c1a-4c55-4a5e-9d0e-6f1b2a3c4d5e', place: 'shared' },
       { cmd: 'answer', answer: 'go', rank: 2 },
       // M4.10 (admin.ts)
       { cmd: 'who' },

@@ -1,0 +1,87 @@
+/* A phone or a tablet held upright in the world (turn-sign.ts): over everything, windows and the veil of a lost picture included. */
+.turn-sign {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 24px calc(24px + var(--kb));
+  background: rgb(9 12 14 / 96%);
+  text-align: center;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.turn-sign > p {
+  max-width: 300px;
+  margin: 0;
+}
+
+.turn-sign__picture {
+  flex: 0 1 150px;
+  width: 150px;
+  min-height: 60px;
+  margin-bottom: 8px;
+  fill: none;
+  stroke: #ffe9ad;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.turn-sign__goal {
+  stroke: rgb(217 180 90 / 45%);
+  stroke-dasharray: 5 6;
+}
+
+.turn-sign__phone {
+  fill: rgb(16 14 11 / 88%);
+  transform-origin: 60px 60px;
+  animation: turn-sign 2.8s ease-in-out infinite;
+}
+
+.turn-sign .turn-sign__title {
+  color: var(--shell-gold);
+  font-family: var(--shell-serif);
+  font-size: 22px;
+}
+
+.turn-sign__text {
+  font-size: 16px;
+}
+
+.turn-sign__locked {
+  color: var(--hud-muted);
+  font-size: 14px;
+}
+
+.turn-sign .turn-sign__button.button {
+  min-width: 160px;
+  min-height: 48px;
+  margin-top: 8px;
+}
+
+@keyframes turn-sign {
+  0%,
+  20% {
+    transform: rotate(0deg);
+  }
+
+  55%,
+  88% {
+    transform: rotate(90deg);
+  }
+
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turn-sign__phone {
+    animation: none;
+  }
+}

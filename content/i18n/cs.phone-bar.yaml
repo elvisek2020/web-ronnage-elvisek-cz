@@ -1,0 +1,13 @@
+# „Na lištu“ on a phone (docs/modules/client-phone.md). The loader merges this file with cs.yaml. Required keys:
+# tools/content-build/src/phone-bar-i18n-keys.ts.
+ui.phone_bar.title: Místo na liště
+ui.phone_bar.close: Zavřít
+ui.phone_bar.hint_place: Ťukni na místo na liště. Co tam leží, uhne na první volné.
+ui.phone_bar.hint_full: Lišta je plná. Co na vybraném místě leží, z ní zmizí.
+ui.phone_bar.hint_move: Na liště už leží. Ťuknutím jinam se přesune.
+ui.phone_bar.hint_clear: Ťukni na místo, které se má uvolnit.
+ui.phone_bar.clear: Uvolnit místo
+ui.phone_bar.pages: Stránky lišty
+ui.phone_bar.page: '{page}. stránka'
+ui.phone_bar.place: '{place}. místo: {what}'
+ui.phone_bar.placed: 'Na liště: {name}'

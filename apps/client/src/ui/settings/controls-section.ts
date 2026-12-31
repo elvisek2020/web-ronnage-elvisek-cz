@@ -17,6 +17,7 @@
 import type { Translate } from '../../i18n/translator';
 import { bakedItemCatalog } from '../../inventory/item-catalog';
 import { beginKeyCapture } from '../../input/key-capture';
+import { isPhoneMode } from '../../input/phone-mode';
 import { isTouchMode } from '../../input/touch-mode';
 import {
   KEY_SETS,
@@ -37,7 +38,7 @@ import { createRadioRow, createSwitchRow } from './switch-row';
 import {
   CLICK_ATTACK_OPTIONS,
   IDLE,
-  INTERFACE_TOGGLES,
+  interfaceToggles,
   SLOT_LABEL_KEYS,
   UI_SCALE_RANGE,
   activeKeySet,
@@ -542,7 +543,7 @@ export function createInterfaceSection(
   });
 
   const toggles = new Map<InterfaceToggle, HTMLInputElement>();
-  const toggleElements = INTERFACE_TOGGLES.flatMap(({ toggle: id, labelKey, hintKey }) => {
+  const toggleElements = interfaceToggles().flatMap(({ toggle: id, labelKey, hintKey }) => {
     const view = createSwitchRow(t(labelKey));
     view.input.setAttribute('data-testid', `setting-${id}`);
     view.input.addEventListener('change', () =>
@@ -561,26 +562,28 @@ export function createInterfaceSection(
     return [view.element, hint];
   });
 
+  const scaleCard = settingsCard(t('ui.interface.ui_scale'), [
+    el(
+      'div',
+      { className: 'settings__row settings__row--camera' },
+      el('label', {
+        className: 'settings__label',
+        text: t('ui.interface.ui_scale'),
+        attrs: { for: scale.id },
+      }),
+      scale,
+      scaleValue,
+    ),
+    el('p', { className: 'settings__hint', text: t('ui.settings_panel.ui_scale_hint') }),
+  ]);
   const element = el(
     'fieldset',
     { className: 'settings__section' },
     el('legend', { className: 'settings__legend', text: t('ui.interface.section_interface') }),
     settingsColumns(
       [
-        settingsCard(t('ui.interface.ui_scale'), [
-          el(
-            'div',
-            { className: 'settings__row settings__row--camera' },
-            el('label', {
-              className: 'settings__label',
-              text: t('ui.interface.ui_scale'),
-              attrs: { for: scale.id },
-            }),
-            scale,
-            scaleValue,
-          ),
-          el('p', { className: 'settings__hint', text: t('ui.settings_panel.ui_scale_hint') }),
-        ]),
+        // On a phone it is always 1 (main.ts).
+        ...(isPhoneMode() ? [] : [scaleCard]),
         settingsCard(t('ui.settings_panel.display'), [
           el('div', { className: 'settings__toggles' }, ...toggleElements),
         ]),

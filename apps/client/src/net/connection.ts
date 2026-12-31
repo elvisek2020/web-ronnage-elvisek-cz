@@ -133,6 +133,10 @@ export interface RoomLike {
   send(type: string, payload?: unknown): void;
   /** M4.5: Colyseus protocol-level ping (round trip in ms); absent in test fakes. */
   ping?(callback: (ms: number) => void): void;
+  /** How the SDK looks for its seat after a drop (phone only, `ConnectionOptions.handheld`). */
+  readonly reconnection?: { maxDelay: number };
+  /** The socket under the room (phone only): what to do with one that is silent. */
+  readonly connection?: { close(code?: number): void };
 }
 
 export interface ClientLike {
@@ -225,6 +229,11 @@ export interface ConnectionOptions {
    */
   simulatedLagMs?: number;
   createClient?: (endpoint: string) => ClientLike;
+  /**
+   * A phone (docs/modules/client-phone.md „Návrat po zamčení“): it is locked and called all the time, so the way back is looked for faster
+   * and `pageSeen` asks whether the socket still lives.
+   */
+  handheld?: boolean;
   /** Returns [0, 1); jitters reconnect delays so clients do not reconnect in lockstep. */
   random?: () => number;
 }
@@ -239,6 +248,17 @@ const RETRY_BASE_MS = 1_000;
 const RETRY_MAX_MS = 15_000;
 /** P1.2: base delay between join attempts while the zone is closed for maintenance. */
 export const MAINTENANCE_RETRY_MS = 15_000;
+
+/** A phone: the longest wait of the SDK between two tries for the kept seat (its own is 5 s). */
+export const HANDHELD_RETRY_MS = 1_000;
+/** A phone that is looked at again: a socket that does not answer this long is a dead one. */
+export const SILENT_SOCKET_MS = 2_500;
+/** As long the server keeps the seat of a lost connection (`RECONNECT_WINDOW_S`); later only a new join helps. */
+export const SEAT_KEPT_MS = 20_000;
+/** As long it may take the server to notice that the old socket of this phone is dead: until then „somebody else plays“ is this phone itself. */
+export const OWN_GHOST_MS = 12_000;
+/** `CloseCode.MAY_TRY_RECONNECT` of Colyseus: the SDK takes the socket for lost at once and looks for its seat. */
+const MAY_TRY_RECONNECT = 4010;
 
 /** P1.2: 0.8–1.2 × MAINTENANCE_RETRY_MS, so clients do not rejoin in lockstep after maintenance. */
 export function maintenanceRetryDelayMs(random: () => number = Math.random): number {
@@ -377,6 +397,13 @@ export class ZoneConnection {
    * and retries after `maintenanceRetryDelayMs` instead of the exponential backoff.
    */
   private maintenance = false;
+  /** The SDK is looking for the seat of `room`. */
+  private dropped = false;
+  /** Epoch ms since when nobody looks at the page. */
+  private unseenSinceMs = Date.now();
+  /** Epoch ms: until then a 4006 is the own old connection (`OWN_GHOST_MS`). */
+  private ghostUntilMs = 0;
+  private silence: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private readonly options: ConnectionOptions) {
     const createClient = options.createClient ?? ((endpoint: string) => new Client(endpoint));
@@ -441,6 +468,46 @@ export class ZoneConnection {
     void this.join(this.generation, false, true);
   }
 
+  /** The page went out of sight, or is looked at again. */
+  pageSeen(seen: boolean): void {
+    if (seen) this.comeBack(Date.now() - this.unseenSinceMs);
+    else this.unseenSinceMs = Date.now();
+  }
+
+  /**
+   * The player looks at the page again after `awayMs`. On a phone the socket is often dead by then and nobody says so: asks it, and
+   * whoever was away longer than the server keeps the seat joins anew at once.
+   */
+  private comeBack(awayMs: number): void {
+    if (this.stopped) return;
+    if (this.options.handheld) this.ghostUntilMs = Date.now() + OWN_GHOST_MS;
+    if (this.retryTimer !== null || !this.options.handheld) {
+      this.retryNow();
+      return;
+    }
+    const room = this.room;
+    if (!room) return;
+    this.clearSilence();
+    if (this.dropped) {
+      if (awayMs >= SEAT_KEPT_MS) this.joinAnew(room);
+      return;
+    }
+    this.silence = setTimeout(() => {
+      this.silence = null;
+      if (this.room !== room) return;
+      if (!this.dropped) room.connection?.close(MAY_TRY_RECONNECT);
+      if (this.room === room && this.dropped && awayMs >= SEAT_KEPT_MS) this.joinAnew(room);
+    }, SILENT_SOCKET_MS);
+    if (!this.ping(() => this.clearSilence())) this.clearSilence();
+  }
+
+  /** Gives up the seat the SDK is looking for and asks for a new one, never one that somebody else plays (`resume`). */
+  private joinAnew(room: RoomLike): void {
+    this.setRoom(null);
+    void room.leave(true).catch(() => {});
+    void this.join(this.generation, false, true);
+  }
+
   /** Consented leave: the server despawns the character at once. */
   async stop(): Promise<void> {
     this.stopped = true;
@@ -490,6 +557,8 @@ export class ZoneConnection {
     }
     this.attempt = 0;
     this.maintenance = false;
+    this.ghostUntilMs = 0;
+    if (this.options.handheld && room.reconnection) room.reconnection.maxDelay = HANDHELD_RETRY_MS;
     const lag = this.options.simulatedLagMs ?? 0;
     const transport = lag > 0 ? withSimulatedLag(room, lag) : room;
     this.watch(room, transport);
@@ -521,6 +590,14 @@ export class ZoneConnection {
       if (generation !== this.generation) return;
       if (renewed) await this.join(generation, true, resume);
       else this.end('unauthorized', ERROR_CODES.unauthorized.i18nKey);
+      return;
+    }
+    if (
+      code === ERROR_CODES.kicked_duplicate_login.code &&
+      resume &&
+      Date.now() < this.ghostUntilMs
+    ) {
+      this.fail(SERVER_UNAVAILABLE_KEY);
       return;
     }
     const reason = typeof code === 'number' ? END_BY_JOIN_CODE.get(code) : undefined;
@@ -675,10 +752,12 @@ export class ZoneConnection {
         void room.leave(true).catch(() => {});
         return;
       }
+      this.dropped = true;
       this.options.onStatus({ kind: 'reconnecting' });
     });
     room.onReconnect(() => {
       if (current()) {
+        this.dropped = false;
         this.options.onStatus({ kind: 'connected', serverVersion: this.serverVersion });
       }
     });
@@ -703,6 +782,8 @@ export class ZoneConnection {
     // M4.6: calls still queued by the lag simulation belong to the old room.
     this.transport?.dispose?.();
     this.room = room;
+    this.dropped = false;
+    this.clearSilence();
     this.transport = transport;
     this.pings = transport?.ping ? new SharedPing((answer) => transport.ping?.(answer)) : null;
     this.options.onRoom?.(room);
@@ -753,6 +834,11 @@ export class ZoneConnection {
     this.clearRetry();
     this.options.onStatus({ kind: 'disconnected', errorKey, retryInMs: null });
     this.options.onEnd?.({ reason, errorKey });
+  }
+
+  private clearSilence(): void {
+    if (this.silence) clearTimeout(this.silence);
+    this.silence = null;
   }
 
   private clearRetry(): void {

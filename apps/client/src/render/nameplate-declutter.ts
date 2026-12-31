@@ -42,6 +42,7 @@
  * name in a crowd.
  */
 import { MathUtils, Matrix4, Object3D, Vector3, type Camera } from 'three';
+import { isPhoneMode } from '../input/phone-mode';
 import {
   easeShift,
   LABEL_NO_ROOM,
@@ -475,12 +476,13 @@ export class NameplateDeclutter {
         state.slideX += (goal.x - state.slideX) * step;
         state.slideY += (goal.y - state.slideY) * step;
       } else {
-        under = this.covered(
+        const drawn = [
           rect.left,
           rect.top - state.current,
           rect.right,
           rect.bottom - state.current,
-        );
+        ] as const;
+        under = this.covered(...drawn) || (isPhoneMode() && this.overOwn(...drawn));
       }
       const value = translateValue(state.current + entry.lift - state.slideY, state.slideX);
       if (value !== state.written) {
@@ -662,7 +664,10 @@ export class NameplateDeclutter {
         : (plate.right - plate.left) / 2 + (body.right - body.left) + OWN_GAP_PX;
     const home =
       freePlace(plate, body, size, taken, present, sideways) ??
-      (taken === occluders ? null : freePlace(plate, body, size, occluders, present, sideways));
+      // On the low page of a phone it would hide half of the own character: there the name rather goes.
+      (taken === occluders || isPhoneMode()
+        ? null
+        : freePlace(plate, body, size, occluders, present, sideways));
     // Only a plate that has to move also looks for a place clear of its neighbours.
     if (home === null) return keep ? (this.placeAtOwn(plate, size, present, others) ?? HOME) : null;
     if (home.x === 0 && home.y === 0) return home;
@@ -744,6 +749,12 @@ export class NameplateDeclutter {
       if (left < o.right && o.left < right && top < o.bottom && o.top < bottom) return true;
     }
     return false;
+  }
+
+  /** On a phone a name may not lie over the own character (docs/modules/client-phone.md); its own plate is not shown there. */
+  private overOwn(left: number, top: number, right: number, bottom: number): boolean {
+    const own = this.ownBody;
+    return own !== null && lieOver({ left, top, right, bottom }, own);
   }
 
   /**

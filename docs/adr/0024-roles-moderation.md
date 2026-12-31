@@ -111,3 +111,7 @@ Rozhodnutí uživatele „ban ať můžou dávat i GM“, zapsané v ADR
 Kdo si místo v zóně zamluvil těsně před umlčením (Colyseus ho drží 15 s) a použil ho až po něm, přinesl si profil bez umlčení a psal dál až do dalšího
 pollu (nález prava-1). Místnost si proto pamatuje poslední umlčení a jeho zrušení ze hry i s časem (`muteNews`, 10 minut) a po každém `self` jím opraví profil, který
 je starší, stejně jako to u banu dělá `bannedSince`. Poll, který mezitím přečetl databázi, poznámku přepíše: změna z CLI má pravdu.
+
+## Dodatek U1 (2026-12-31)
+
+„Nikdy e-mail“ má jednu výjimku: záložku „Uživatelé“ jen pro `admin` ([ADR 0106](0106-admin-sees-accounts.md)).

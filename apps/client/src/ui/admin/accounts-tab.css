@@ -1,0 +1,382 @@
+/*
+ * The tab „Uživatelé“ of „Správa hry“ (ui/admin/accounts-tab.ts), an own chunk. List and page are the split of the inbox (`.admin__bugs`, admin.css),
+ * a thing is a place of the bag (`.inv-slot`, inventory.css); here is only what differs.
+ */
+
+.admin-accounts {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.7em;
+  min-height: 0;
+}
+
+/* --- filter ------------------------------------------------------------------------------------ */
+
+.admin-accounts__filter {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 0.6em 0.9em;
+  align-items: center;
+}
+
+.admin-accounts__filter > .admin-input {
+  flex: 1 1 12em;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.admin-accounts__filter > .admin-select-box {
+  flex: 0 1 15em;
+}
+
+.admin-accounts__kinds {
+  gap: 0.35em;
+}
+
+.admin-accounts__kinds > .admin-btn[aria-checked='true'] {
+  border-color: var(--hud-accent);
+  background: rgb(217 180 90 / 14%);
+  color: var(--hud-accent);
+}
+
+/* The switch keeps its places while the numbers are on their way. */
+.admin-accounts__count {
+  min-width: 2ch;
+  color: var(--admin-muted);
+  font-size: 0.88em;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  text-align: right;
+}
+
+/* The panel scrolls, so a ring outside of the field would be cut off at its edge. */
+.admin-accounts__filter :is(.admin-input, .admin-select):focus-visible {
+  outline-offset: -2px;
+}
+
+.admin-accounts__numbers {
+  flex: none;
+  min-height: 1.4em;
+}
+
+.admin-accounts__door {
+  flex: none;
+}
+
+/* --- list -------------------------------------------------------------------------------------- */
+
+.admin-accounts__list {
+  overflow: hidden;
+}
+
+.admin-accounts__rows {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: color-mix(in srgb, var(--hud-fg) 30%, transparent) transparent;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+
+/* A long address ends with dots instead of making the list wider. */
+.admin-accounts__row {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Rows of the question before, until the answer is here. */
+.admin-accounts__rows--old {
+  opacity: 0.55;
+}
+
+.admin-accounts__who {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.admin-accounts__who > .admin__tag {
+  flex: none;
+}
+
+.admin-accounts__name {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-accounts__chips {
+  display: flex;
+  flex: none;
+  gap: 0.35em;
+}
+
+.admin-accounts__characters {
+  overflow: hidden;
+  font-size: 0.92em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-accounts__found {
+  color: var(--admin-muted);
+  font-style: italic;
+}
+
+.admin-accounts__list > .admin__bug-more {
+  flex: none;
+  border-top: 1px solid var(--shell-edge);
+}
+
+.admin-accounts__said {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7em;
+  align-items: center;
+  padding: 1.5em 1em;
+  text-align: center;
+}
+
+.admin-accounts .admin-btn[aria-disabled='true'] {
+  border-color: color-mix(in srgb, var(--shell-edge) 70%, transparent);
+  background: transparent;
+  color: color-mix(in srgb, var(--hud-fg) 42%, transparent);
+  cursor: not-allowed;
+}
+
+/* --- one account ------------------------------------------------------------------------------- */
+
+.admin-accounts__detail {
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.admin-accounts__detail > * {
+  flex: none;
+  margin: 0;
+}
+
+.admin-accounts__title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-accounts__fields dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2em 0.6em;
+  align-items: baseline;
+}
+
+/* The game itself lets nobody mark a text (client-shell.md); an address has to be read and carried away. */
+.admin-accounts__fields .admin__mono {
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.admin-accounts__fields .admin__link {
+  flex: none;
+  white-space: nowrap;
+}
+
+.admin-accounts__people {
+  display: grid;
+  gap: 0.6em;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-accounts__character {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45em;
+  padding: 0.6em 0.8em;
+  border: 1px solid var(--shell-edge);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 3%);
+}
+
+.admin-accounts__character > .admin__muted {
+  margin: 0;
+}
+
+.admin-accounts__character--deleted {
+  border-style: dashed;
+  background: none;
+}
+
+.admin-accounts__character--deleted > .admin__card-head {
+  opacity: 0.6;
+}
+
+.admin-accounts__open[aria-expanded='true'] {
+  border-color: var(--hud-accent);
+  background: rgb(217 180 90 / 14%);
+  color: var(--hud-accent);
+}
+
+/* --- things ------------------------------------------------------------------------------------ */
+
+.admin-accounts__place {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45em;
+  align-items: flex-start;
+  padding-top: 0.5em;
+  border-top: 1px solid var(--shell-edge);
+}
+
+.admin-accounts__things {
+  --slot: 2.9em;
+
+  display: grid;
+  grid-template-columns: repeat(auto-fill, var(--slot));
+  gap: 0.3em;
+  align-self: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-accounts__thing {
+  box-sizing: border-box;
+  cursor: default;
+}
+
+/* --- small windows ----------------------------------------------------------------------------- */
+
+/* The search has a line of its own, else „Obnovit“ would stand there alone. */
+@container (width < 900px) {
+  .admin-accounts__filter > .admin-input {
+    flex-basis: 100%;
+    order: 1;
+  }
+
+  .admin-accounts__filter > .admin-select-box {
+    flex: 1 1 11em;
+  }
+}
+
+/* A low window has no room for the account under the list (admin.css), only beside it. */
+@media (height < 800px) {
+  @container (560px <= width < 900px) {
+    .admin-accounts__split {
+      grid-template-rows: minmax(0, 1fr);
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    }
+  }
+}
+
+/* The door is one line there, else it would take the place of the guests. What the switch does, its `title` says. */
+@media (height < 800px) {
+  .admin-accounts__door > .admin__card {
+    flex-flow: row wrap;
+    gap: 0.3em 1.2em;
+    align-items: center;
+    padding: 0.3em 0.4em 0.3em 1em;
+  }
+
+  .admin-accounts__door .admin__card-head {
+    flex: 1 1 24em;
+  }
+
+  .admin-accounts__door .admin-switch {
+    padding: 0.35em 0.8em;
+  }
+
+  .admin-accounts__door .admin-switch__hint {
+    display: none;
+  }
+
+  .admin-accounts__list > .admin__bug-more {
+    padding-block: 0.3em;
+  }
+}
+
+/* The account stands under the list: as long as it is, and the whole tab scrolls. */
+@media (height >= 800px) {
+  @container (width < 900px) {
+    .admin-accounts {
+      flex: none;
+    }
+
+    .admin-accounts__split {
+      flex: none;
+      grid-template-rows: 20em auto;
+    }
+  }
+}
+
+/* The size of a phone: likewise. */
+@container (width < 560px) {
+  .admin-accounts {
+    flex: none;
+  }
+
+  .admin-accounts__split {
+    flex: none;
+    grid-template-rows: 20em auto;
+  }
+}
+
+/* --- fingers ----------------------------------------------------------------------------------- */
+
+html.is-touch
+  .admin-accounts
+  :is(.admin-btn, .admin-input, .admin-select, .admin-switch, .admin-accounts__row) {
+  min-height: var(--tap);
+}
+
+/* „kopírovat“ stands in a line of text: the place for the finger is larger than the word. */
+html.is-touch .admin-accounts__fields .admin__link {
+  position: relative;
+}
+
+html.is-touch .admin-accounts__fields .admin__link::after {
+  position: absolute;
+  inset: calc((1.2em - var(--tap)) / 2) -0.8em;
+  content: '';
+}
+
+/*
+ * A phone held sideways has room for the list or for all that stands above it, not for both: one row of tools, no numbers,
+ * and the pages stand at the end of the list, which scrolls with them.
+ */
+html.is-phone .admin-accounts__filter {
+  flex-wrap: nowrap;
+  gap: 0.5em;
+}
+
+html.is-phone .admin-accounts__filter > .admin-input {
+  flex: 1 1 8em;
+  order: 0;
+}
+
+html.is-phone .admin-accounts__filter > .admin-select-box {
+  flex: 0 1 12em;
+  min-width: 0;
+}
+
+html.is-phone .admin-accounts__numbers {
+  display: none;
+}
+
+html.is-phone .admin-accounts__split {
+  flex: 1;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+
+html.is-phone .admin-accounts__list {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+html.is-phone .admin-accounts__rows {
+  flex: none;
+  overflow: visible;
+}

@@ -1,0 +1,55 @@
+/* „Klávesnice zakryla celou stránku.“ (blind-note.ts): before the world at the lower edge, in it in the lane at the top. */
+.phone-blind {
+  position: absolute;
+  /* Between the button of the sign-in and the line of the system. */
+  bottom: max(4px, calc(var(--safe-b) - 8px));
+  left: 50%;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(560px, calc(100% - var(--safe-l) - var(--safe-r) - 16px));
+  border: 1px solid rgb(217 180 90 / 55%);
+  border-radius: 10px;
+  background: rgb(16 14 11 / 94%);
+  color: #f3e6c4;
+  pointer-events: auto;
+  translate: -50% 0;
+}
+
+.phone-blind__text {
+  margin: 0;
+  padding: 6px 0 6px 12px;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.phone-blind__close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.phone-blind__close .icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* Between the own bars and the button of the chat. A fight needs that place. */
+html.is-phone .hud:has(.screen--world) .phone-blind {
+  top: calc(4px + var(--safe-t));
+  bottom: auto;
+  max-width: min(330px, calc(100% - var(--safe-l) - var(--safe-r) - 436px));
+}
+
+html.is-phone .hud:has(.screen--world .hud__target:not([hidden])) .phone-blind {
+  display: none;
+}

@@ -36,6 +36,9 @@ event_reward
 event_state
 find_found
 finds
+gm_account
+gm_account_items
+gm_accounts
 gm_announcements
 gm_bots
 gm_bots_reports

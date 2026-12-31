@@ -829,7 +829,7 @@ health, oneHit}`; řízení při přesunu klávesami zastaví přes
 
 ### Správa hry (GM příkazy a panel)
 
-Před změnou čti: ADR 0024, 0037, 0045, `docs/modules/gm.md`, `client-admin.md`, `chat.md`; milníky
+Před změnou čti: ADR 0024, 0037, 0045, 0106, `docs/modules/gm.md`, `client-admin.md`, `chat.md`; milníky
 M4.10, M4.12, M4.13.
 
 - `gm_command` je Zod unie podle `cmd` (`chat.ts`, `admin.ts`, `admin-tools.ts`; schémata z posledního
@@ -861,7 +861,9 @@ status}` (→ `gm_bug_report`), `announce_history {}` (→ `gm_announcements`, �
 - Ban = stejná transakce jako CLI (`account_sanction`, `banned_until` se jen prodlužuje, zneplatnění
   relací, audit), pak 4008 všem spojením účtu, i čekajícímu na obnovení a teprve vstupujícímu
   (`ZoneSocial.bannedSince`). `/gm ban` v chatu není (jen dialog panelu nebo CLI).
-- Nikde e-mail ani IP. Chybějící repozitář v `ZoneRoomDeps` = `maintenance_disabled`,
+- **Uživatelé** (U1, ADR 0106, `docs/milestones/U1.md`): `accounts_list`, `account_show`, `account_items` jen pro admina, jen čtou a odpověď (`gm_accounts`, `gm_account`, `gm_account_items`) dostane jen tazatel. **Jediné místo, kde ven odejde cizí e-mail**; adresa ani hledaný text
+  nikdy do auditu, logu, metrik ani `gm_result` (`accountsAuditParams`), zástupná adresa hosta nikdy nikam, bot tam není. Poslední přihlášení se počítá z relací (`accounts-admin/times.ts`), kdy host odejde, musí souhlasit s `GuestRepository.removable`: kdo mění jedno, mění obojí. Klient `admin/accounts.ts`, `ui/admin/accounts-tab.ts` (vlastní chunk, `client-admin.md`): nic si nepamatuje, na cestě je nejvýš jeden dotaz na seznam.
+- Jinde nikdy e-mail ani IP. Chybějící repozitář v `ZoneRoomDeps` = `maintenance_disabled`,
   `bug_reports_disabled`, u `who` `error`.
 - **Super režim** (`rooms/zone-super.ts`, jen vlastní postava, gm i admin): `gm_command super_mode {speed?,
 health?, oneHit?}` (rychlost × `moderation.gm.super_speed_factor` 3, nekonečné HP a MP, zabití moba ranou);
@@ -1141,7 +1143,7 @@ M4.13, M4.14.
 - Nastavení: `ClientSettingsSchema` (`apps/client/src/settings/settings-schema.ts`), při načtení se
   platné hodnoty zachrání po polích, novější verze se ignoruje, výsledek i každé `set()` validuje Zod;
   změny se projeví hned. Jen v prohlížeči jsou i `ronnage.chat.v1`, `ronnage.tutorial.v1.*`,
-  `ronnage.mapfog.v1.*` (mřížka 128 × 128), `ronnage.quests.v1.*`, `ronnage.dodge.v1.*` a `ronnage.crust.v1.*` (kolikrát už bylo „Uhni!“ a „Na kůru!“) a `ronnage.slow.v1` (odpověď na nabídku nižší kvality).
+  `ronnage.mapfog.v1.*` (mřížka 128 × 128), `ronnage.quests.v1.*`, `ronnage.dodge.v1.*`, `ronnage.crust.v1.*` (kolikrát už bylo „Uhni!“ a „Na kůru!“), `ronnage.slow.v1` (odpověď na nabídku nižší kvality), na telefonu `ronnage.phone_welcome.v1` (uvítání přečteno), `ronnage.phone_arc.v1.*` (volba vnějších kruhů) a `ronnage.played.v1` (už se tu hrálo).
 - Pořadí `Esc` (jeden posluchač v capture fázi `input/escape-key.ts`, čistá funkce `ui/escape.ts`): zavřít
   tažení → horní překryv → herní nabídku → otázku a soupis v obchodu → obchod i s rozhovorem → rozhovor →
   otázku „Zahodit úkol?“ → okno Úkoly → síň slávy → knihu dovedností → okno Postava → zrušit cíl → otevřít nabídku.
@@ -1189,6 +1191,14 @@ M4.13, M4.14.
 - **Prsty a Safari** (`input/browser-gestures.ts`, `client-shell.md`): označování textu a zvětšení stránky dvěma prsty jsou vypnuté. Nikdy
   neposlouchej `gesturestart`/`gesturechange` na `document` ani `body`: Safari pak ztrácí kliknutí rychlých ťuknutí.
 - Stav, na kterém záleží, ber ze zprávy nebo ze `selfChanged`, nikdy z `frame`: skrytá karta žádný snímek nekreslí.
+- **Telefon ve světě** (ADR 0105, `docs/modules/client-phone.md`): hraje se naležato, přednost má výhled. **Nový díl obrazovky světa potřebuje řádek v `PHONE_PARTS`** (`ui/touch/phone/parts.ts`), jinak spadne záznam klienta, a místo ve
+  `phone.css` nebo `phone-lanes.css`; rozměry hlídá `parts.test.ts`. V boji nesmí nic zakrýt postavu, její cíl ani plochu na zemi. Kruhy drží 12 bodů od sebe. Text, který posílá na místo, které telefon nemá, potřebuje `phone.<klíč>`. Zkouška
+  `tools/touch-check --sizes phone-tabs,phone-small,phone-android`.
+- **Okno na telefonu** je list přes celou stránku (`phone-windows.css`, mapa `phone-map.css`): nové okno i panel vyzkoušej `tools/touch-check --sheets` (jeden prst posouvá každý seznam, klávesnice nezakryje pole)
+  a dej mu scénu. Přes otevřené okno nic ze světa neleží, krátká slova stojí v jeho hlavičce.
+- **Telefon mimo svět** (ADR 0105, `docs/modules/client-phone.md`): rozhoduje jen `isPhoneMode()`, tablet ani počítač nesmí z toho vidět ani bod. Mezi „Hrát“ a „Jak chceš hrát?“ jednou uvítání `phone_welcome`
+  s odkazem do počítače. Naležato nechá klávesnice iPhonu jen 92 bodů, s řadou karet 42: nový formulář patří do `phone-keyboard.css` (`kb-one-row`, `kb-field-only`) a odeslání ho zavře (`endWriting`).
+  Návrat po zamčení řeší `ZoneConnection.pageSeen` (jen `handheld`): 4006 do 12 s po něm je vlastní staré spojení, potom konec.
 - **Dotykový režim** (M6.7, ADR 0087, `docs/modules/client-touch.md`): jeden stav `input/touch-mode.ts`, v CSS jen `html.is-touch`, v kódu `isTouchMode()` a `whenTouch()`,
   zkouška `?touch=1|0`. **Bez něj se na počítači nesmí změnit bod obrazu ani řádek záznamu.** Jedno pravidlo: ťuknutí věc udělá, podržení (0,4 s) o ní řekne (`title`),
   s tažením ji nese. Dva tažené prsty = kamera (roztažení a sevření = přiblížení, `input/pinch.ts`), jeden nic, jen vlevo dole páčka (`steer` jako WASD, kamera se za ní netočí). Místo na ťuknutí má aspoň 44 px (`--tap`),

@@ -4,6 +4,7 @@
 // Beside the game it listens on a control port: POST a body of JavaScript, it runs with `lab` and answers JSON. Any
 // page open in a browser of this Mac can reach the port, so it hears only who knows the token of this start.
 import http from 'node:http';
+import { madeUpPeople, ownAccount, PLAYING } from './people.mjs';
 
 const tree = process.env.LAB_TREE;
 const port = Number(process.env.LAB_PORT);
@@ -55,6 +56,8 @@ const characters = store.createMemoryCharacterRepository({
   accounts,
 });
 const emailVerifications = store.createMemoryEmailVerificationRepository(accounts);
+/** How long a sign-in lasts here. */
+const REFRESH_TTL_S = 2_592_000;
 // G1: guests, unless the tree is one from before them (`--tree`).
 const GUESTS_PER_DAY = 5000;
 const door = await import(`${src}/guests/door.ts`).then(
@@ -65,7 +68,24 @@ const door = await import(`${src}/guests/door.ts`).then(
     }),
   () => undefined,
 );
-const moderation = store.createMemoryModerationRepository(door);
+// U1: made-up accounts for „Uživatelé“ (`lab.people`), unless the tree is one from before them.
+const { accountsAdminRulesOf, AccountsDesk } = await import(`${src}/accounts-admin/index.ts`).catch(
+  () => ({}),
+);
+const people =
+  accountsAdminRulesOf &&
+  store.createMemoryAccountsAdminRepository(accountsAdminRulesOf(content, REFRESH_TTL_S));
+// One of them plays, as far as the tab can tell: nobody else is in this world.
+if (AccountsDesk) {
+  const { present } = AccountsDesk.prototype;
+  AccountsDesk.prototype.present = function () {
+    const found = present.call(this);
+    found.accounts.add(PLAYING.account);
+    found.levels.set(PLAYING.character, PLAYING.level);
+    return found;
+  };
+}
+const moderation = store.createMemoryModerationRepository(door, people);
 const bugReports = store.createMemoryBugReportRepository();
 
 /** Character id -> account id. */
@@ -77,7 +97,10 @@ const inventory = store.createMemoryInventoryRepository(inventoryRulesOf(content
 const create = characters.create.bind(characters);
 characters.create = async (input, limit) => {
   const result = await create(input, limit);
-  if (result.ok) owners.set(result.character.id, input.accountId);
+  if (result.ok) {
+    owners.set(result.character.id, input.accountId);
+    lab.names.set(result.character.id, result.character.name);
+  }
   return result;
 };
 const guests =
@@ -213,7 +236,7 @@ const server = createGameServer({
     logger,
     settings: {
       serverVersion: APP_VERSION,
-      refreshTokenTtlS: 2_592_000,
+      refreshTokenTtlS: REFRESH_TTL_S,
       refreshReuseGraceS: 10,
       cookieSecure: 'auto',
       rateLimits: scaleRateLimits(DEFAULT_HTTP_RATE_LIMITS, 100),
@@ -344,6 +367,15 @@ const lab = {
   staff(id, role = 'gm') {
     moderation.setRole(owners.get(id), role);
   },
+  /** U1: fills „Uživatelé“ with made-up people and the account of this character. */
+  people(id) {
+    for (const account of madeUpPeople(content)) people.add(account);
+    const accountId = owners.get(id);
+    const { email, createdAt } = accounts.peek(accountId);
+    people.add(ownAccount(content, { accountId, email, createdAt, id, name: lab.names.get(id) }));
+  },
+  /** Character id -> name. */
+  names: new Map(),
   /** D2: the character has finished the quest of its companion (before it comes into the game); throws while he sleeps. */
   companion(id) {
     const [companion] = Object.values(

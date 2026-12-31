@@ -14,7 +14,7 @@ export interface SkillBar {
   clear(slot: number): void;
   /** A row of the book, a thing of the bag or another place is let go over it. */
   drop(slot: number, payload: DragPayload): void;
-  /** „Na lištu“: the first free place. */
+  /** „Na lištu“: the first free place; on a phone the player picks one (`ui/touch/phone/place-picker.ts`). */
   add(entry: HotbarEntry): void;
 }
 

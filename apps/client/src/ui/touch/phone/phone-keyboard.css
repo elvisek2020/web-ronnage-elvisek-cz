@@ -1,0 +1,362 @@
+/*
+ * Writing on a phone (docs/modules/client-phone.md): the keyboard takes about 200 px of a page 310 to 440 px high, so what is left belongs to
+ * the field. `--kb` and the classes: ui/touch/keyboard.ts, what a tablet does: ui/touch/keyboard.css.
+ */
+
+/* Safari on an iPhone makes long lines larger than the sheet says as soon as the phone lies on its side. */
+html.is-phone {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* Safari brings the page nearer for a field with smaller letters, and leaves it there. */
+html.is-phone.is-phone.is-phone.is-phone :is(input, textarea, select) {
+  font-size: 16px;
+}
+
+/* --- the chat: the line one writes and over it the last one or two, up to the small map --- */
+html.is-phone.has-keyboard.in-chat .screen--world .chat:not(.chat--collapsed) {
+  inset: auto 96px calc(var(--kb-local) - var(--safe-b)) 0;
+  width: auto;
+  height: auto;
+  border-radius: 10px 10px 0 0;
+}
+
+/* Whole lines only, one to three of them: half a line above the field reads like a fault. 104 px = the small map and the row for writing. */
+html.is-phone.has-keyboard.in-chat .screen--world .chat .chat__body {
+  flex: none;
+}
+
+html.is-phone.has-keyboard.in-chat .screen--world .chat .chat__list {
+  --line: calc(1.35em + 1px);
+
+  flex: none;
+  height: var(--line);
+  height: clamp(
+    var(--line),
+    round(down, 100dvh - var(--kb-local) - 104px, var(--line)),
+    3 * var(--line)
+  );
+  padding-block: 0;
+}
+
+html.is-phone.has-keyboard.in-chat .screen--world .chat .chat__head {
+  display: none;
+}
+
+/* The key of the keyboard ends it. */
+html.is-phone.has-keyboard.in-chat .screen--world .chat .chat__fold {
+  display: none;
+}
+
+/* 42 px are left (keyboard.ts): only the row one writes into. */
+html.is-phone.kb-field-only.in-chat .screen--world .chat .chat__body {
+  display: none;
+}
+
+html.is-phone.kb-field-only.in-chat .screen--world .chat .chat__bar {
+  height: calc(100dvh - var(--kb-local));
+  min-height: 34px;
+  max-height: 52px;
+  padding: 0 4px;
+  border: 0;
+}
+
+html.is-phone.kb-field-only.in-chat .screen--world .chat .chat__bar > * {
+  height: 100%;
+  min-height: 0;
+}
+
+/* --- a dialog on its side: its header with the buttons and the field, as high as the keyboard leaves it --- */
+@media (orientation: landscape) {
+  /*
+   * The sign-in and the registration: 112 to 180 px are left. One row says which form it is and what is wrong or wanted, the other holds every
+   * field with its label and the button, so the arrows of the keyboard reach them all.
+   */
+  html.is-phone.has-keyboard .screen--center.screen--shell:has(> .panel > .tabs) {
+    padding: 4px 8px;
+  }
+
+  html.is-phone.has-keyboard .screen--center.screen--shell > .panel:has(> .tabs) {
+    --fields: 2;
+
+    grid-template-rows: 30px auto;
+    grid-template-columns: repeat(var(--fields), minmax(0, 1fr)) auto;
+    gap: 4px 10px;
+    align-items: end;
+    max-width: 780px;
+    padding: 4px 12px 8px;
+  }
+
+  html.is-phone.has-keyboard
+    .screen--center.screen--shell
+    > .panel:has(> .form > .field ~ .field ~ .field:not([hidden])) {
+    --fields: 3;
+  }
+
+  html.is-phone.has-keyboard .screen--center.screen--shell > .panel:has(> .tabs) > .tabs {
+    grid-area: 1 / 1 / auto / var(--fields);
+    margin: 0;
+  }
+
+  html.is-phone.has-keyboard .screen--center.screen--shell > .panel > .tabs > .tabs__tab {
+    min-height: 0;
+    padding: 3px 4px;
+  }
+
+  html.is-phone.has-keyboard .screen--center.screen--shell > .panel:has(> .tabs) > .form {
+    display: contents;
+  }
+
+  html.is-phone.has-keyboard .screen--center.screen--shell > .panel:has(> .tabs) > .auth__home,
+  html.is-phone.has-keyboard
+    .screen--center.screen--shell
+    > .panel:has(> .tabs)
+    > .form
+    > :not(.field, .field__hint, .form__error, .button--primary),
+  html.is-phone.has-keyboard
+    .screen--center.screen--shell
+    > .panel
+    > .form:has(> .form__error:not([hidden]))
+    > .field__hint {
+    display: none;
+  }
+
+  html.is-phone.has-keyboard
+    .screen--center.screen--shell
+    > .panel:has(> .tabs)
+    > .form
+    > :is(.field__hint, .form__error) {
+    grid-area: 1 / var(--fields) / auto / -1;
+    align-self: center;
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.15;
+  }
+
+  html.is-phone.has-keyboard .screen--center.screen--shell > .panel:has(> .tabs) .field {
+    grid-row: 2;
+    gap: 2px;
+  }
+
+  html.is-phone.has-keyboard .screen--center.screen--shell > .panel:has(> .tabs) .field__input {
+    height: 42px;
+    padding-block: 4px;
+  }
+
+  html.is-phone.has-keyboard
+    .screen--center.screen--shell
+    > .panel:has(> .tabs)
+    > .form.form.form
+    > .button--primary {
+    grid-row: 2;
+    grid-column: -2;
+    min-height: 42px;
+    padding: 4px 14px;
+  }
+
+  html.is-phone.has-keyboard .screen--center.screen--shell > .panel:has(> .tabs) input {
+    scroll-margin: 0;
+  }
+
+  /* 92 px or less: the row of the fields alone, and at 42 px without the labels; the fields say it themselves. */
+  html.is-phone.kb-one-row .screen--center.screen--shell:has(> .panel > .tabs) {
+    padding-block: 0;
+  }
+
+  html.is-phone.kb-one-row .screen--center.screen--shell > .panel:has(> .tabs) {
+    grid-template-rows: 0 auto;
+    row-gap: 0;
+    padding-block: 2px 4px;
+  }
+
+  html.is-phone.kb-one-row .screen--center.screen--shell > .panel:has(> .tabs) > .tabs,
+  html.is-phone.kb-one-row
+    .screen--center.screen--shell
+    > .panel:has(> .tabs)
+    > .form
+    > :is(.field__hint, .form__error) {
+    display: none;
+  }
+
+  html.is-phone.kb-field-only .screen--center.screen--shell > .panel:has(> .tabs) {
+    padding-block: 0;
+    border-block: 0;
+  }
+
+  html.is-phone.kb-field-only
+    .screen--center.screen--shell
+    > .panel:has(> .tabs)
+    .field__label.field__label {
+    display: none;
+  }
+
+  html.is-phone.kb-field-only .screen--center.screen--shell > .panel:has(> .tabs) .field__input,
+  html.is-phone.kb-field-only
+    .screen--center.screen--shell
+    > .panel:has(> .tabs)
+    > .form.form.form
+    > .button--primary {
+    height: calc(100dvh - var(--kb-local) - 6px);
+    min-height: 30px;
+    max-height: 42px;
+    margin-block: 3px;
+  }
+
+  html.is-phone.has-keyboard .hud__overlays .overlay__dialog.overlay__dialog {
+    max-height: calc(100dvh - var(--kb-local));
+    padding-block: 2px 4px;
+    overflow-y: auto;
+  }
+
+  html.is-phone.has-keyboard .overlay__dialog .shell-panel__body.shell-panel__body {
+    mask: none;
+  }
+
+  html.is-phone.has-keyboard
+    .overlay__dialog
+    .form:has(> .field > .field__input:focus)
+    > :not(:focus-within, .shell-panel__actions, .delete-dialog__prompt, .name-dialog__message),
+  html.is-phone.has-keyboard
+    .overlay__dialog
+    :is(.bug-report__text, .chat-report__note, .delete-dialog__input):focus
+    ~ *,
+  html.is-phone.has-keyboard
+    .overlay__dialog
+    .field:has(> :is(.bug-report__text, .chat-report__note, .delete-dialog__input):focus)
+    > .field__label,
+  html.is-phone.has-keyboard .overlay__dialog .delete-dialog__messages {
+    display: none;
+  }
+
+  html.is-phone.has-keyboard .overlay__dialog .delete-dialog__form .shell-panel__body {
+    gap: 4px;
+  }
+
+  html.is-phone.has-keyboard .overlay__dialog .field > textarea.field__input:focus {
+    min-height: 0;
+    height: min(160px, calc(100dvh - var(--kb-local) - 54px));
+    max-height: none;
+    padding-block: 4px;
+    line-height: 20px;
+    resize: none;
+  }
+
+  /* The question of a dialog and its buttons come back with the end of the word; its field and what to write stay. */
+  html.is-phone.kb-one-row
+    .overlay__dialog:has(.field__input:focus):not(:has(> .name-dialog))
+    :is(.shell-panel__title, .shell-panel__actions) {
+    display: none;
+  }
+
+  html.is-phone.kb-one-row .overlay__dialog .field > textarea.field__input:focus {
+    height: calc(100dvh - var(--kb-local) - 8px);
+  }
+
+  /* What to write to delete a character, and where, in one line. */
+  html.is-phone.kb-field-only .overlay__dialog .delete-dialog__form > .form {
+    display: flex;
+    flex-direction: row;
+    gap: 10px;
+    align-items: center;
+  }
+
+  html.is-phone.kb-field-only .overlay__dialog .delete-dialog__prompt {
+    margin: 0;
+    white-space: nowrap;
+  }
+
+  html.is-phone.kb-field-only .overlay__dialog .delete-dialog__form .field {
+    flex: 1;
+  }
+
+  html.is-phone.kb-field-only .overlay__dialog .field > .delete-dialog__input {
+    height: calc(100dvh - var(--kb-local) - 8px);
+    min-height: 30px;
+    padding-block: 2px;
+  }
+
+  html.is-phone.has-keyboard .overlay__dialog .delete-dialog__prompt {
+    margin: 0;
+  }
+
+  html.is-phone.has-keyboard:not(.kb-field-only) .overlay__dialog .field > .delete-dialog__input {
+    height: 36px;
+    min-height: 0;
+  }
+
+  html.is-phone.kb-field-only .overlay__dialog .name-dialog .field > .field__input {
+    height: 36px;
+    min-height: 0;
+  }
+
+  /* „Správa hry“: the tabs come back after the word. */
+  html.is-phone.has-keyboard .admin > :is(.admin__header, .admin__tabbar),
+  html.is-phone.has-keyboard .admin-dialog > :is(.admin__title, .admin-dialog__actions),
+  html.is-phone.has-keyboard .item-picker :is(.item-picker__chips, .admin__label) {
+    display: none;
+  }
+
+  html.is-phone.kb-field-only .hud__overlays .overlay__dialog.overlay__dialog:has(> .admin) {
+    padding-block: 0;
+  }
+
+  html.is-phone.has-keyboard .overlay__dialog > .admin {
+    grid-template-rows: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  html.is-phone.is-phone.is-phone.kb-field-only
+    :is(.admin, .admin-dialog)
+    :is(.admin-btn, .admin-input, input) {
+    height: 36px;
+    min-height: 0;
+  }
+
+  /* „Vyber si jméno“ has no header: the buttons stand beside the field. */
+  html.is-phone.has-keyboard .overlay__dialog:has(> .name-dialog) {
+    width: min(100%, 640px);
+  }
+
+  html.is-phone.has-keyboard .name-dialog > .shell-panel__title {
+    display: none;
+  }
+
+  html.is-phone.has-keyboard .name-dialog > .form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    align-items: end;
+  }
+
+  html.is-phone.has-keyboard .name-dialog .shell-panel__actions {
+    order: 1;
+    margin: 0;
+  }
+
+  html.is-phone.has-keyboard .name-dialog .name-dialog__message {
+    grid-column: 1 / -1;
+    order: 2;
+  }
+}
+
+/* How many, in the shop and at the chest: the window goes up until the field and the buttons under it are seen. */
+html.is-phone.has-keyboard .hud__character-slot {
+  translate: 0 calc(-1 * var(--kb-push, 0px));
+}
+
+/* The rows of counts and the search are as high as what is left. */
+html.is-phone.kb-field-only
+  :is(.deal-qty__step, .deal-qty__quick, .sale-row__qty)
+  :is(button, input):is(button, input):is(button, input),
+html.is-phone.kb-field-only .chest-window .chest-tools > .chest-search {
+  height: 36px;
+  min-height: 0;
+}
+
+/* Short words would lie on the field: the window has gone up under them. */
+html.is-phone.has-keyboard
+  .screen--world:has(:is(.character-window, .rl-frame, .hud__skills):not([hidden]))
+  :is(.hud__notice, .hud__toast) {
+  visibility: hidden;
+}

@@ -15,6 +15,8 @@ const DEVICES = {
   13: { name: 'iPad Pro 13-inch', short: 1032 },
   11: { name: 'iPad Pro 11-inch', short: 834 },
   mini: { name: 'iPad mini', short: 744 },
+  phone: { name: 'iPhone 18 Pro Max', short: 440 },
+  'phone-small': { name: 'iPhone 17e', short: 390 },
 };
 export const PAD_NAMES = Object.keys(DEVICES);
 /** `UIDeviceOrientation`: upright, and on its side with the page like in the hand. */

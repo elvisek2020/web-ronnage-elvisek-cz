@@ -1,0 +1,688 @@
+/*
+ * The screens before the world on a phone held sideways (docs/modules/client-phone.md): the title, the ways in, the forms, the lobby. The
+ * pages are 750 to 832 px wide and 306 to 420 px high. Upright the rules of a narrow page stay (lobby.css, guest.css).
+ */
+@media (orientation: landscape) {
+  /* --- the title and „Jak chceš hrát?“: the logo at the left, the menu beside it ---------------------------------- */
+  html.is-phone .title.title.title {
+    grid-template: 1fr auto auto 1fr / minmax(190px, 240px) minmax(0, 340px);
+    gap: 6px 28px;
+    align-items: center;
+    justify-content: start;
+    padding: 8px 14px calc(8px + var(--safe-b));
+  }
+
+  html.is-phone .title .title__brand {
+    grid-area: 2 / 1;
+    justify-self: stretch;
+  }
+
+  html.is-phone .title .logo__tagline {
+    display: block;
+    padding: 0;
+    font-size: 13px;
+  }
+
+  html.is-phone .title.title.title .title__account {
+    position: static;
+    grid-area: 3 / 1;
+    align-self: start;
+    font-size: 12px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* Never out at the top, where nobody could scroll to it. */
+  html.is-phone .title.title.title .title__main {
+    grid-area: 1 / 2 / -1;
+    align-self: safe center;
+    gap: 6px;
+  }
+
+  /* The version and „Novinky“ stand in the corner beside the menu, never on it. */
+  html.is-phone .title.title.title:not(.entry) {
+    padding-right: 140px;
+  }
+
+  html.is-phone .title.title.title .title__menu {
+    gap: 5px;
+  }
+
+  html.is-phone .title .menu-item {
+    min-height: 44px;
+    padding-block: 6px;
+    font-size: 16px;
+  }
+
+  html.is-phone .title .title__toggles {
+    top: 8px;
+    right: 10px;
+  }
+
+  html.is-phone .title .round-toggle {
+    width: 44px;
+    height: 44px;
+  }
+
+  html.is-phone .title .title__toggle-note {
+    font-size: 12px;
+  }
+
+  html.is-phone .entry .entry__title {
+    font-size: 20px;
+  }
+
+  html.is-phone .entry .entry__note {
+    margin-top: 2px;
+    font-size: 13px;
+    line-height: 1.35;
+  }
+
+  /* --- the forms: one low, wide panel, the fields beside each other ----------------------------------------------- */
+  html.is-phone .screen--center.screen--shell {
+    padding: 8px 8px calc(8px + var(--safe-b));
+  }
+
+  html.is-phone .screen--center.screen--shell > .panel {
+    max-width: 640px;
+    padding: 10px 16px 12px;
+  }
+
+  html.is-phone .screen--center.screen--shell .panel__title--logo {
+    margin: 0;
+  }
+
+  html.is-phone .screen--center.screen--shell .field__input {
+    font-size: 16px;
+  }
+
+  html.is-phone .screen--center.screen--shell .panel__subtitle {
+    margin: 4px 0 8px;
+  }
+
+  /* Signing in: the logo, the two tabs and the way back are one row. */
+  html.is-phone .screen--center.screen--shell > .panel:has(> .tabs) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 8px 14px;
+    align-items: center;
+  }
+
+  html.is-phone .screen--center.screen--shell > .panel > .tabs {
+    margin: 0;
+  }
+
+  html.is-phone .screen--center.screen--shell > .panel:has(> .tabs) > .panel__subtitle {
+    display: none;
+  }
+
+  html.is-phone .screen--center.screen--shell > .panel > .auth__home {
+    grid-area: 1 / 3;
+    width: auto;
+    margin: 0;
+  }
+
+  html.is-phone .screen--center.screen--shell > .panel > .form {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    align-items: end;
+  }
+
+  html.is-phone .screen--center.screen--shell > .panel > .form > :not(.field) {
+    grid-column: 1 / -1;
+    order: 1;
+    margin: 0;
+  }
+
+  html.is-phone .screen--center.screen--shell > .panel > .form > .auth__guest {
+    order: -1;
+  }
+
+  /* One field or three: the button takes the free place beside the last one. */
+  html.is-phone
+    .screen--center.screen--shell
+    > .panel
+    > .form:not(:has(> .field ~ .field))
+    > .button--primary,
+  html.is-phone
+    .screen--center.screen--shell
+    > .panel
+    > .form:has(> .field ~ .field ~ .field:not([hidden]))
+    > .button--primary {
+    grid-column: auto;
+    order: 0;
+  }
+
+  /* These two have a heading of their own and much to say. */
+  html.is-phone .screen--center.screen--shell > .verify > .logo,
+  html.is-phone .screen--center.screen--shell > .reset > .panel__title--logo {
+    display: none;
+  }
+
+  html.is-phone .screen--center.screen--shell > .verify .panel__title {
+    font-size: 20px;
+  }
+
+  html.is-phone .screen--center.screen--shell > .verify > p {
+    margin: 4px 0;
+    font-size: 14px;
+    line-height: 1.35;
+  }
+
+  html.is-phone .verify .verify__actions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-top: 8px;
+  }
+
+  html.is-phone .verify .verify__actions > .button {
+    grid-column: auto;
+    padding: 6px 8px;
+  }
+
+  /* The title says the version; on the other pages it would lie over the panel. */
+  html.is-phone .hud:has(.entry, .screen--center, .screen--lobby) .hud__version {
+    visibility: hidden;
+  }
+
+  /* --- the lobby: the figure at the left over the whole height, what is chosen at the right ------------------------- */
+  html.is-phone .hud:has(.screen--lobby) {
+    --lobby-side: clamp(330px, 44vw, 420px);
+  }
+
+  html.is-phone .hud:has(.screen--lobby[data-view='create']) {
+    --lobby-side: clamp(390px, 50vw, 460px);
+  }
+
+  html.is-phone .screen--lobby[data-view] > .lobby {
+    grid-template: 44px minmax(0, 1fr) / minmax(0, 1fr) var(--lobby-side);
+    grid-template-areas: 'head side' 'stage side';
+    grid-auto-rows: auto;
+    gap: 0 10px;
+    align-content: stretch;
+    justify-content: stretch;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    padding: 8px 8px calc(8px + var(--safe-b));
+    overflow: hidden;
+  }
+
+  /* The dark wood of the painting belongs under the choices: it is mirrored, so its platform is under the figure. */
+  html.is-phone .hud:has(.screen--lobby[data-view]) .backdrop--lobby .backdrop__art {
+    --stage-x: calc((100cqw + var(--safe-l) - var(--safe-r) - var(--lobby-side) - 10px) / 2);
+    --art-scale: 1.5;
+
+    translate: calc(var(--stage-x) - 68cqw) 11cqh;
+    scale: calc(-1 * var(--art-scale)) var(--art-scale);
+  }
+
+  html.is-phone .hud:has(.screen--lobby[data-shot='face']) .backdrop--lobby .backdrop__art {
+    --art-scale: 2.05;
+
+    translate: calc(var(--stage-x) - 68cqw) 25cqh;
+  }
+
+  html.is-phone .hud:has(.screen--lobby[data-view]) .backdrop--lobby .backdrop__shade {
+    background: linear-gradient(270deg, rgb(4 7 9 / 78%) 40%, rgb(4 7 9 / 0%) 64%);
+  }
+
+  html.is-phone .lobby .lobby__header {
+    z-index: 1;
+    align-content: center;
+    padding-left: 52px;
+    pointer-events: none;
+  }
+
+  html.is-phone .lobby .lobby__title {
+    font-size: 18px;
+  }
+
+  html.is-phone .lobby .lobby__slots {
+    font-size: 12px;
+  }
+
+  html.is-phone .lobby .lobby__empty,
+  html.is-phone .screen--lobby[data-view='create'] .lobby__slots {
+    display: none;
+  }
+
+  /* The way back: an arrow in the corner, its words are for a reader. */
+  html.is-phone .lobby .lobby__footer {
+    z-index: 2;
+    grid-area: head;
+    align-self: center;
+    justify-self: start;
+  }
+
+  html.is-phone .lobby .lobby__way-back {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
+  }
+
+  html.is-phone .lobby .lobby__way-back[hidden] {
+    display: none;
+  }
+
+  html.is-phone .lobby .lobby__way-back span,
+  html.is-phone .lobby .lobby__caption {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  html.is-phone .lobby .lobby__notices {
+    grid-area: stage;
+  }
+
+  html.is-phone .screen--lobby[data-view] .lobby__stage {
+    position: relative;
+    top: 0;
+    z-index: 0;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    background: none;
+  }
+
+  html.is-phone .screen--lobby[data-view] .lobby__stage::before,
+  html.is-phone .screen--lobby[data-view] .lobby__stage::after {
+    content: none;
+  }
+
+  html.is-phone .lobby .lobby__preview {
+    position: fixed;
+  }
+
+  html.is-phone .lobby .lobby__shot {
+    right: 0;
+    bottom: 0;
+  }
+
+  html.is-phone .lobby .lobby__shot .icon {
+    width: 24px;
+    height: 24px;
+  }
+
+  html.is-phone .lobby .lobby__ahead {
+    max-width: calc(100% - 100px);
+    font-size: 12px;
+  }
+
+  /* --- the list: the cards scroll, the way into the world stays --------------------------------------------------- */
+  html.is-phone .lobby div.lobby__view:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    grid-area: side;
+    gap: 8px;
+    min-height: 0;
+  }
+
+  html.is-phone .lobby .lobby__characters {
+    flex: 1 1 0;
+    gap: 6px;
+    margin: -4px;
+    padding: 4px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  html.is-phone .lobby .lobby-list {
+    gap: 6px;
+  }
+
+  html.is-phone .lobby :is(.lobby-list__option, .lobby-new) {
+    gap: 10px;
+    min-height: 60px;
+    padding-block: 4px;
+  }
+
+  html.is-phone .lobby .lobby-list__name,
+  html.is-phone .lobby .lobby-new__name {
+    font-size: 16px;
+  }
+
+  html.is-phone .lobby .lobby-list__option .lobby-list__meta {
+    font-size: 12px;
+  }
+
+  html.is-phone .lobby .lobby-list__place {
+    font-size: 12px;
+  }
+
+  html.is-phone .lobby :is(.lobby-list__delete, .lobby-list__row-trash) {
+    right: 6px;
+    width: 44px;
+    height: 44px;
+  }
+
+  html.is-phone .lobby :is(.lobby-list__option .class-emblem, .lobby-new__plus) {
+    width: 38px;
+    height: 38px;
+  }
+
+  html.is-phone .lobby .lobby__enter-bar {
+    position: static;
+    flex: none;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  html.is-phone .lobby .lobby__enter {
+    min-height: 48px;
+    padding-block: 8px;
+  }
+
+  /* --- the creation: class and look in one column that scrolls, the name and the button under it --------------------- */
+  html.is-phone .lobby form.lobby__view:not([hidden]) {
+    --name-row: 60px;
+
+    display: flex;
+    flex-direction: column;
+    grid-area: side;
+    gap: 8px;
+    min-height: 0;
+    margin-bottom: var(--name-row);
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-color: rgb(217 180 90 / 45%) transparent;
+    scrollbar-width: thin;
+  }
+
+  html.is-phone .lobby :is(.lobby-area--class, .lobby-area--look) {
+    flex: none;
+    align-self: stretch;
+    gap: 8px;
+    max-height: none;
+    margin: 0;
+    padding: 8px 10px 10px;
+    box-shadow: none;
+  }
+
+  html.is-phone .lobby .lobby-area__title {
+    font-size: 15px;
+  }
+
+  /* „Povolání“ or „Vzhled“ (create-tabs.ts), the heading of either is its tab. */
+  html.is-phone .lobby .phone-tabs {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    flex: none;
+    margin: 0;
+    border-radius: 10px 10px 0 0;
+    background: rgb(12 15 18 / 96%);
+  }
+
+  html.is-phone .lobby .phone-tabs > .tabs__tab {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  html.is-phone .lobby form[data-part='class'] > .lobby-area--look,
+  html.is-phone .lobby form[data-part='look'] > .lobby-area--class,
+  html.is-phone .lobby form[data-part] > .lobby-area > .lobby-area__title {
+    display: none;
+  }
+
+  html.is-phone .lobby .class-cards {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+
+  html.is-phone .lobby .class-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 4px 8px;
+    align-content: start;
+    padding: 7px 8px;
+  }
+
+  html.is-phone .lobby .class-card__text {
+    display: contents;
+  }
+
+  html.is-phone .lobby .class-card .class-emblem {
+    width: 32px;
+    height: 32px;
+  }
+
+  html.is-phone .lobby .class-card__description {
+    grid-column: 1 / -1;
+    font-size: 12px;
+    line-height: 1.3;
+  }
+
+  html.is-phone .lobby .road:not([hidden]) {
+    flex-direction: row;
+    gap: 10px;
+    align-items: center;
+    margin: 0;
+  }
+
+  html.is-phone .lobby .road > .appearance__options {
+    flex: 1;
+  }
+
+  html.is-phone .lobby .appearance {
+    gap: 8px;
+  }
+
+  /* „Náhodně“ first: under all the rows nobody would find it. */
+  html.is-phone .lobby .appearance__tools {
+    order: -1;
+  }
+
+  html.is-phone .lobby .appearance__rows {
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    mask-image: none;
+  }
+
+  html.is-phone .lobby .appearance__slot--pair {
+    display: flex;
+    gap: 4px;
+    align-items: stretch;
+  }
+
+  html.is-phone .lobby .appearance__chip {
+    height: 44px;
+    font-size: 13px;
+  }
+
+  html.is-phone .lobby .appearance__options--swatches {
+    gap: 0;
+    margin-inline: -6px;
+  }
+
+  html.is-phone .lobby .appearance__option--swatch {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+  }
+
+  html.is-phone .lobby .appearance__swatch {
+    width: 32px;
+    height: 32px;
+  }
+
+  /* Out of the box that scrolls (its containing block is the screen), up over the keyboard with it. */
+  html.is-phone .lobby :is(.lobby-area--name:not(.lobby-area--guest), .lobby-guest__go) {
+    position: absolute;
+    right: 8px;
+    bottom: calc(8px + max(var(--safe-b), var(--kb)));
+    z-index: 3;
+    display: flex;
+    flex-direction: row;
+    gap: 8px;
+    align-items: center;
+    width: var(--lobby-side);
+    height: 52px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  /* While the name is written there is nothing to choose, and little room. */
+  html.is-phone.has-keyboard
+    .lobby
+    :is(.phone-tabs, .lobby-area--class, .lobby-area--look, .lobby__shot) {
+    visibility: hidden;
+  }
+
+  html.is-phone.has-keyboard .lobby .lobby-area--name:not(.lobby-area--guest) {
+    bottom: calc(4px + var(--kb));
+  }
+
+  /* The row alone: at 42 px it takes all that is left (keyboard.ts). */
+  html.is-phone.kb-field-only .lobby .lobby-area--name:not(.lobby-area--guest) {
+    bottom: calc(1px + var(--kb));
+    height: calc(100dvh - var(--kb) - 2px);
+    max-height: 48px;
+  }
+
+  html.is-phone.kb-field-only
+    .lobby
+    .lobby-area--name
+    :is(.lobby-name__row, .lobby-name__input, .lobby-name__submit) {
+    height: 100%;
+    min-height: 0;
+  }
+
+  html.is-phone.kb-field-only .lobby .lobby-area--name .lobby-name__message {
+    display: none;
+  }
+
+  html.is-phone .lobby .lobby-area--name > .lobby-area__title {
+    display: none;
+  }
+
+  html.is-phone .lobby .lobby-name__row {
+    flex: 1;
+    flex-wrap: nowrap;
+  }
+
+  html.is-phone .lobby .lobby-name__input {
+    height: 48px;
+    background: rgb(12 15 18 / 94%);
+  }
+
+  html.is-phone .lobby .lobby-name__submit {
+    flex: none;
+    min-height: 48px;
+    padding-inline: 18px;
+    font-size: 16px;
+  }
+
+  /* The rule while somebody writes, and what is wrong: right over the field. */
+  html.is-phone .lobby .lobby-name__message {
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    left: 0;
+    min-height: 0;
+    padding: 6px 10px;
+    border: 1px solid var(--shell-edge);
+    border-radius: 8px;
+    background: rgb(12 15 18);
+  }
+
+  html.is-phone
+    .lobby
+    .lobby-area--name:not(:focus-within)
+    .lobby-name__message:has(.lobby-name__error[hidden]) {
+    display: none;
+  }
+
+  /* The last row can still be scrolled out from under the message. */
+  html.is-phone .lobby form.lobby__view:has(.lobby-name__error:not([hidden])) {
+    padding-bottom: 52px;
+  }
+
+  html.is-phone .lobby .lobby-area--guest {
+    display: contents;
+  }
+
+  html.is-phone .lobby .lobby-area--guest > .lobby-name__rule {
+    padding: 4px 10px;
+    background: none;
+    font-size: 12px;
+  }
+
+  html.is-phone .lobby .lobby-guest__go .lobby-name__submit {
+    flex: 1;
+    width: auto;
+  }
+}
+
+/* A low page sideways: under „Pokračovat“ the others stand in pairs, so there is room for the note about the home screen. */
+@media (orientation: landscape) and (height < 340px) and (width >= 660px) {
+  html.is-phone .title.title.title:not(.entry) .title__menu {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  html.is-phone .title:not(.entry) .title__menu > .menu-item--primary,
+  html.is-phone .title:not(.entry) .title__menu > .menu-item:nth-child(even):last-child {
+    grid-column: 1 / -1;
+  }
+
+  html.is-phone .title:not(.entry) .title__menu > .menu-item:not(.menu-item--primary) {
+    gap: 8px;
+    padding-inline: 10px;
+    font-size: 15px;
+  }
+}
+
+/* --- upright: 360 to 440 px wide; the rules of a narrow page (lobby.css, guest.css) and these ------------------------- */
+@media (orientation: portrait) {
+  html.is-phone .lobby .phone-tabs {
+    display: none;
+  }
+
+  /* The logo at the left, the two round buttons at the right of it. */
+  html.is-phone .title .title__brand {
+    justify-self: start;
+    max-width: calc(100% - 116px);
+    text-align: left;
+  }
+
+  html.is-phone .title .title__brand .logo {
+    align-items: flex-start;
+  }
+
+  html.is-phone .title .title__brand .logo__image {
+    width: 100%;
+    max-width: 215px;
+    height: auto;
+  }
+
+  html.is-phone .title.title .title__account {
+    position: static;
+    grid-row: 3;
+    grid-column: 1;
+    max-width: calc(100% - 118px);
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* The name is written over the keyboard; the lower edge it sticks to otherwise is under it. */
+  html.is-phone.has-keyboard .lobby .lobby-area--name:not(.lobby-area--guest) {
+    position: fixed;
+    right: 8px;
+    bottom: calc(var(--kb) + 6px);
+    left: 8px;
+    width: auto;
+  }
+}

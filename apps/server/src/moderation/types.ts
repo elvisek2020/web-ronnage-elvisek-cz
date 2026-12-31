@@ -12,6 +12,7 @@
  * implementations (`test/moderation-repository-cases.ts`).
  */
 import type { AccountRole, ChatMessageChannel, ReportCategory } from '@ronnage/protocol';
+import type { AccountsAdminRepository } from '../accounts-admin/types';
 import type { PasswordChanges } from '../auth/password-changes';
 import type { GuestDoor } from '../guests/types';
 import type {
@@ -207,6 +208,8 @@ export interface ModerationRepository {
   readonly passwordChanges: PasswordChanges;
   /** G1 (ADR 0098): the door for guests, here for the same reason. `joinProfile` tells it who joins (`note`). */
   readonly guests: GuestDoor;
+  /** U1 (ADR 0106): the accounts for „Uživatelé“ in „Správa hry“, here for the same reason; only reads. Absent (CLI, tests) = `error`. */
+  readonly people?: AccountsAdminRepository;
   /** Status + block list of an account; null when the account does not exist. */
   joinProfile(accountId: string, now: Date): Promise<JoinModerationProfile | null>;
   /**

@@ -147,6 +147,9 @@ describe('own window of the browser', () => {
     const mobile = 'Mozilla/5.0 (iPad; CPU OS 27_3 like Mac OS X) AppleWebKit/605.1.15';
     expect(pad(`${mobile} Version/27.3 Mobile/15E148 Safari/604.1`)).toBe('ipad');
     expect(pad(`${mobile} CriOS/140.0 Mobile/15E148 Safari/604.1`)).toBeNull();
+    const phone = mobile.replace('iPad; CPU', 'iPhone; CPU iPhone');
+    expect(pad(`${phone} Version/27.3 Mobile/15E148 Safari/604.1`)).toBe('iphone');
+    expect(pad(`${phone} Version/27.3 Mobile/15E148 Safari/604.1`, true)).toBeNull();
   });
 
   it('is its own window as an app of the browser and as an icon on an iPad', () => {

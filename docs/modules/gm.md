@@ -253,7 +253,27 @@ Boj, vzdálenost, nabíjení ani objevení nerozhodují. Metrika `ronnage_gm_com
 
 Test `zone-staff-map.test.ts`, E2E scénář `admin` (krok 2).
 
+## Uživatelé (U1)
+
+Jen `admin`, `gm` dostane `admin_only` s auditem. Rozhodnutí [ADR 0106](../adr/0106-admin-sees-accounts.md) (proč adresa smí ven právě tady), význam čísel [U1 §4](../milestones/U1.md), protokol `accounts.ts`, záložka [client-admin.md](client-admin.md).
+
+| `cmd`                                                | Odpověď těsně před `gm_result ok`                                                            | Audit (`params`)                        |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `accounts_list {kind, order, query?, offset, limit}` | `gm_accounts`: stránka, `total` a počty všech; `ok {count}` = řádky stránky                  | `{kind, order, offset, search: ano/ne}` |
+| `account_show {account}`                             | `gm_account`: účet, postavy (i smazané, nejvýš 30), společná truhla                          | cíl = účet, popisek = 8 znaků id        |
+| `account_items {account, character?, place}`         | `gm_account_items`: batoh s výbavou, truhla postavy nebo společná (nikdy otevřená = prázdná) | cíl = účet, `{place, character?}`       |
+
+Tok v `ZoneSocial.accountsCommand`: role a ban z DB → `admin_only` → **řádek auditu** → čtení (`AccountsDesk`) → odpověď jen tazateli. Neznámý účet, bot nebo cizí postava = druhý řádek a `account_not_found`, chyba čtení = druhý řádek a `error`.
+Čtení může chvíli trvat, proto se role těsně před odesláním porovná ještě jednou s tím, co ví místnost: kdo mezitím přestal být adminem, dostane druhý řádek a `admin_only` nebo `forbidden`, nikdy odpověď.
+
+- **Adresa ani hledaný text nesmí do auditu, logu, metrik ani `gm_result`.** Parametry auditu dělá `accountsAuditParams`, nikdy celý příkaz; chyba databáze jde do logu jen přes `loggableError`. Hlídá to `zone-room-accounts.test.ts`.
+- Kdo je ve hře a na jaké je úrovni, říká místnost, všechno ostatní databáze (`ModerationRepository.people`; bez ní, tedy v CLI, `error`).
+- Nic se nezamyká a nic nemění. Nová změna účtu patří mezi sankce, ne sem.
+
 ## Testy
+
+Server (U1): `zone-room-accounts.test.ts` (role, pořadí auditu a čtení, kdo odpověď dostane, co nikam neunikne, pomalá databáze, role ztracená během čtení), společné případy `accounts-admin-cases.ts` nad pamětí (`accounts-admin.test.ts`) i PostgreSQL
+(`accounts-admin.db.test.ts`, navíc shoda `leavesAt` s úklidem a zámky hry), protokol `accounts.test.ts`.
 
 Server (M4.17): `zone-room-staff-travel.test.ts` (gm i admin k neobjevenému kameni a hned zpět, hráč a sesazený správce
 `forbidden`, neznámý kámen a cizí zóna, selhání auditu, přerušení běžné cesty, mrtvá postava); E2E scénář `admin`.

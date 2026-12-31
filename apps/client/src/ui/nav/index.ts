@@ -24,6 +24,7 @@ import type { ZoneInfo } from '@ronnage/protocol';
 import { openGullies, type QuestMarkKind } from '@ronnage/shared';
 import type { Translate } from '../../i18n/translator';
 import { primaryKeyText } from '../../input/keymap';
+import { isPhoneMode } from '../../input/phone-mode';
 import { totemsOf, type FameTotem } from '../../fame/totems';
 import { bakedNpcGuide, npcsOfZone, placed } from '../../npc/npc-guide';
 import type { WalkerSource } from '../../npc/walkers';
@@ -62,6 +63,7 @@ import {
   circleMarks,
   entityMarkStyle,
   minimapRadiusM,
+  peopleOfQuests,
   stepMinimapZoom,
   type MarkEntity,
 } from './marks';
@@ -492,8 +494,9 @@ export function createNavHud(options: NavHudOptions): NavHud {
           targetId: source.targetId(),
           town: model.zoneGuide.town,
           destination: source.destination(),
-          people: peopleHere(),
-          totems,
+          // 84 px of a phone hold no town: only who has something to do with a running quest.
+          people: isPhoneMode() ? peopleOfQuests(peopleHere(), questMarks) : peopleHere(),
+          totems: isPhoneMode() ? [] : totems,
           questMarks,
           goal: goals.next,
           rares: quests ? rareSightings(quests) : [],

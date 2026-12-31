@@ -99,6 +99,7 @@ import { primaryKeyText, type KeyActionId } from './input/keymap';
 import { keysNoticeLines } from './input/keys-notice'; // M4.16
 import { TimedAttackSender } from './input/attack-intent';
 import { createPlayerActions, type PlayerActions } from './input/player-actions'; // M6.7
+import { isPhoneMode } from './input/phone-mode';
 import { isTouchMode } from './input/touch-mode';
 import { RunIntentSender } from './input/run-intent';
 import { SteerController, isObeying, type SteerSend } from './input/steer-controller';
@@ -181,6 +182,7 @@ import {
   type AuthMode,
   createCharactersScreen,
   createMessageScreen,
+  createOutdatedScreen,
   createTitleScreen,
   createWorldHud,
   errorOf,
@@ -188,6 +190,7 @@ import {
   LONG_NOTICE_MS,
   openGameMenu,
   openShellPanel,
+  reloadOnPhone,
   screenPresentation,
   type FormError,
   type GameMenu,
@@ -208,6 +211,7 @@ import {
 import type { AccountSettings, AccountSettingsApi } from './account-settings/contracts'; // M4.16
 import type { Fullscreen, InstallHint } from './ui/fullscreen'; // M4.16
 import { createInstallNote } from './ui/touch/install-note';
+import { welcomePhone } from './ui/touch/phone/welcome';
 import { createChatUi, type ChatUi } from './ui/chat';
 // M5: inventory, equipment and ground loot.
 import { InventoryController } from './inventory/inventory-controller';
@@ -638,9 +642,7 @@ export class App {
       return;
     }
     if (meta.value.protocolVersion !== PROTOCOL_VERSION) {
-      // The server runs a newer (or older) protocol: only a reload with a fresh build helps
-      // (the message asks the player to reload the page).
-      this.showMessage({ i18nKey: 'error.outdated_client' });
+      this.deps.hud.show(createOutdatedScreen(this.deps.t));
       return;
     }
     this.retryAttempt = 0;
@@ -737,7 +739,7 @@ export class App {
     this.pageVisible = !hidden;
     // M4.16: the tab may never come back. M6.7: a tablet stops its pages in the background.
     if (hidden) this.accountSettings?.flush();
-    else if (isTouchMode()) this.active?.connection.retryNow();
+    if (isTouchMode()) this.active?.connection.pageSeen(!hidden);
     this.syncNavActive();
   }
 
@@ -1286,7 +1288,10 @@ export class App {
         play: () => {
           if (signedIn) this.showAccount();
           else if (this.sessionLost) this.showSignIn(this.sessionLost);
-          else this.guests.showEntry();
+          else
+            welcomePhone(this.shellHost(), this.deps.navStorage ?? null, () =>
+              this.guests.showEntry(),
+            );
         },
         logout: () => (guest ? this.guests.askLogout() : this.askLogout()),
         openPanel: (panel: ShellPanel) => openShellPanel(panel, this.shellContext(), 'side'),
@@ -2071,6 +2076,7 @@ export class App {
     };
     const connection = new ZoneConnection({
       endpoint: this.deps.endpoint,
+      handheld: isPhoneMode(),
       credentials: async () => {
         const accessToken = await this.session.freshAccessToken();
         return accessToken ? { accessToken, characterId: character.id } : null;
@@ -3376,7 +3382,7 @@ export class App {
       case 'outdated':
         // Only a reload helps; the game menu still offers leaving.
         this.dropLoading(active);
-        active.hud.showEnded(end.errorKey, {});
+        active.hud.showEnded(end.errorKey, reloadOnPhone());
         return;
       case 'email_not_verified':
         this.emailNotVerified();

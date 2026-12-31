@@ -1,0 +1,891 @@
+/*
+ * Windows and overlays of a phone: every one of them is a sheet over the whole safe page (docs/modules/client-phone.md): one header row of
+ * about 44 px, and under it a body that scrolls inside. Iron or glass runs on to the edges of the page (`--sheet-edge`), what is read and
+ * pressed stays inside the safe area. The rooms are 750 to 832 px wide and 306 to 420 px high.
+ */
+html.is-phone {
+  /* Further than any safe edge; the page cuts it. */
+  --sheet-edge: 0 0 0 100px;
+  --sheet-ground: #101316;
+}
+
+/* --- where the windows of the world stand ---------------------------------------------------------------------- */
+html.is-phone .hud__character-slot {
+  inset: 0;
+}
+
+/* Nothing of the HUD stays under a sheet, neither to be seen nor to be hit. */
+html.is-phone
+  .screen--world:has(:is(.character-window, .rl-frame, .hud__skills):not([hidden]))
+  :is(
+    .hud__target,
+    .hud__right,
+    .nav-hud,
+    .chat,
+    .quest-tracker,
+    .effect-row--self,
+    .action-bar,
+    .phone-more,
+    .phone-drawer,
+    .loot-toasts,
+    .tutorial-panel,
+    .travel-panel,
+    .event-banner,
+    .nav-banner,
+    .discovery-toasts,
+    .hud__friends
+  ) {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* The own health stays as a line on the upper edge: a bag does not close by itself when somebody hits. */
+html.is-phone
+  .screen--world:has(:is(.character-window, .rl-frame, .hud__skills):not([hidden]))
+  .vitals {
+  top: 0;
+  left: 0;
+  z-index: 9;
+  display: block;
+  width: 100%;
+  height: 3px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  pointer-events: none;
+}
+
+html.is-phone
+  .screen--world:has(:is(.character-window, .rl-frame, .hud__skills):not([hidden]))
+  .vitals
+  > :not(.gauge--hp),
+html.is-phone
+  .screen--world:has(:is(.character-window, .rl-frame, .hud__skills):not([hidden]))
+  .vitals
+  .gauge__text {
+  display: none;
+}
+
+html.is-phone
+  .screen--world:has(:is(.character-window, .rl-frame, .hud__skills):not([hidden]))
+  .vitals
+  > .gauge--hp {
+  height: 3px;
+  filter: none;
+  pointer-events: none;
+}
+
+html.is-phone
+  .screen--world:has(:is(.character-window, .rl-frame, .hud__skills):not([hidden]))
+  .vitals
+  :is(.gauge__frame, .gauge__core) {
+  inset: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+/* Short words over a window stand in its header, between the name and the purse or the ×. Questions wait until it is closed. */
+html.is-phone
+  .screen--world:has(:is(.character-window, .rl-frame, .hud__skills):not([hidden]))
+  :is(.hud__notice, .hud__toast).hud__panel.hud__panel.hud__panel {
+  top: 2px;
+  right: 56px;
+  left: auto;
+  z-index: 9;
+  align-content: center;
+  max-width: 300px;
+  height: 40px;
+  margin: 0;
+  padding: 2px 10px;
+  overflow: hidden;
+  font-size: 12.5px;
+  line-height: 17px;
+  text-align: left;
+  translate: none;
+  transform: none;
+}
+
+/* The words of the person make room, the purse does not. */
+html.is-phone
+  .screen--world:has(:is(.shop-window, .chest-window):not([hidden]))
+  :is(.hud__notice, .hud__toast).hud__panel.hud__panel.hud__panel {
+  right: 142px;
+  max-width: 272px;
+}
+
+html.is-phone .screen--world:has(.hud__toast:not([hidden])) .shop-quip {
+  visibility: hidden;
+}
+
+/* What a quest brought, said where it was handed in: beside the name of the person. */
+html.is-phone
+  .screen--world:has(:is(.character-window, .rl-frame, .hud__skills):not([hidden]))
+  .quest-complete {
+  right: 56px;
+  left: auto;
+  background: var(--sheet-ground);
+  translate: none;
+  mask: none;
+}
+
+html.is-phone
+  .screen--world:has(:is(.character-window, .rl-frame, .hud__skills):not([hidden]))
+  .hud__notice:has(.hud__notice-actions:not(:empty)) {
+  visibility: hidden;
+}
+
+/* --- „Postava“: numbers, figure, bag -------------------------------------------------------------------------- */
+html.is-phone .character-window.character-window {
+  --slot: 44px;
+  --cw-gap: 10px;
+  --cw-text: 13px;
+  --cw-line: 18px;
+  inset: 0;
+  grid-template: 44px minmax(0, 1fr) / minmax(0, 1fr);
+  gap: 0;
+  max-width: none;
+  max-height: none;
+  padding: 0 4px 3px;
+  overflow: hidden;
+  border: 0;
+  background: var(--sheet-ground);
+  box-shadow: var(--sheet-edge) var(--sheet-ground);
+}
+
+html.is-phone .character-window .character-window__head {
+  position: static;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+}
+
+html.is-phone .character-window .character-window__close {
+  width: 44px;
+  height: 40px;
+  margin: 0;
+}
+
+html.is-phone .character-window :is(.character-window__heading, .cw-stats__delta) {
+  font-size: 12px;
+}
+
+html.is-phone .character-window .inv-slot__qty {
+  font-size: 12px;
+}
+
+html.is-phone .character-window .character-window__body {
+  grid-template: minmax(0, 1fr) / minmax(150px, 186px) auto minmax(0, 1fr);
+  min-height: 0;
+}
+
+html.is-phone .character-window .character-window__stats {
+  grid-area: auto;
+  justify-content: flex-start;
+  padding-right: 2px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+/* As wide as the words of each column: „Obratnost“ is the longest. */
+html.is-phone .character-window .cw-stats__attributes {
+  grid-template-columns: repeat(2, auto);
+  gap: 0 8px;
+  font-size: 12px;
+}
+
+html.is-phone .character-window .cw-stats__attributes .cw-stats__row {
+  gap: 2px;
+}
+
+html.is-phone .character-window .cw-stats__attributes .cw-stats__value {
+  font-size: 13px;
+}
+
+html.is-phone .character-window .character-window__figure {
+  grid-template-columns: 44px 132px 44px;
+  gap: 4px;
+  min-height: 0;
+}
+
+html.is-phone .character-window .character-window__bag {
+  min-height: 0;
+}
+
+html.is-phone .character-window .character-window__grid {
+  flex: 1 1 0;
+  grid-template-columns: repeat(auto-fill, var(--slot));
+  align-content: start;
+  justify-content: space-between;
+  min-height: 0;
+  max-height: none;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+html.is-phone .character-window .cw-bag__actions {
+  flex: 0 0 auto;
+  margin-top: 4px;
+  padding-top: 4px;
+}
+
+/* A tapped thing shows its buttons by itself, and there is no bar to drag it to: the words leave their room to the places. */
+html.is-phone .character-window .cw-bag__hint:not(.cw-bag__hint--dead) {
+  display: none;
+}
+
+html.is-phone .character-window .cw-bag__buttons .button {
+  min-height: 44px;
+  font-size: 13px;
+}
+
+/* What is said of a thing lies over the numbers alone: the places of the gear beside them stay free (`tooltipWidthOver`). */
+html.is-phone .hud__character-slot > .item-tooltip {
+  box-sizing: border-box;
+  padding: 8px;
+  font-size: 12.5px;
+  line-height: 1.3;
+  max-height: 100%;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+/* --- „Kniha dovedností“ ------------------------------------------------------------------------------------------ */
+html.is-phone .screen--world .hud__skills {
+  inset: 0;
+  z-index: 6;
+  box-sizing: border-box;
+  width: auto;
+  max-width: none;
+  max-height: none;
+  padding: 0 4px 4px;
+  border: 0;
+  border-radius: 0;
+  background: var(--sheet-ground);
+  box-shadow: var(--sheet-edge) var(--sheet-ground);
+}
+
+/* Three cards beside each other; its button stands at the end of the name. */
+html.is-phone .hud__skills .skill-book__hint {
+  display: none;
+}
+
+html.is-phone .hud__skills .skill-book__section {
+  margin: 4px 0;
+}
+
+html.is-phone .hud__skills .skill-book__card {
+  grid-template:
+    'icon name foot' auto
+    'icon meta foot' auto
+    'desc desc desc' auto / 44px minmax(0, 1fr) auto;
+}
+
+html.is-phone .hud__skills .skill-book__card:has(> .skill-book__rule) {
+  grid-template-areas: 'icon name foot' 'icon meta foot' 'desc desc desc' 'rule rule rule';
+}
+
+html.is-phone .hud__skills :is(.skill-book__meta, .skill-book__slots) {
+  font-size: 12px;
+}
+
+html.is-phone .hud__skills .skill-book__foot {
+  flex-direction: column;
+  gap: 2px;
+  align-self: start;
+  margin: 0;
+}
+
+html.is-phone .hud__skills .skill-book__head {
+  top: 0;
+  z-index: 2;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  background: var(--sheet-ground);
+}
+
+/* The least page, a small iPhone with a row of tabs, is 280 px high: the reward of three things still fits. */
+@container rl-room (max-height: 300px) {
+  html.is-phone .quest-window .jr-reward .rl-ink-h {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  html.is-phone
+    .quest-window
+    .jr-page:not(.jr-page--done, .jr-trophy)
+    > .jr-reward
+    .rl-rewards--row {
+    gap: 1px;
+    font-size: 13px;
+    line-height: 1.1;
+  }
+}
+
+/* --- the ledger family: one plain plate, no corners and no clasps ------------------------------------------------ */
+html.is-phone .rl-frame.rl-frame.rl-frame {
+  --fs: 14.5px;
+  --fs-s: 13px;
+  --gap: 6px;
+  --pad: 4px;
+  --slot: 44px;
+  inset: 0;
+  width: auto;
+  max-width: none;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  margin: 0;
+}
+
+html.is-phone .rl-frame .rl-frame__plate {
+  border: 0;
+  border-radius: 0;
+  background: var(--sheet-ground);
+  box-shadow: var(--sheet-edge) var(--sheet-ground);
+}
+
+html.is-phone .rl-frame :is(.rl-corner, .rl-clasp) {
+  display: none;
+}
+
+html.is-phone .rl-frame .rl-close {
+  width: 44px;
+  height: 40px;
+  min-height: 40px;
+}
+
+/* What a finger hits is the whole header. */
+html.is-phone .rl-frame:not(.npc-dialogue) .rl-close {
+  position: relative;
+}
+
+html.is-phone .rl-frame .rl-close::before {
+  position: absolute;
+  inset: -4px;
+  content: '';
+}
+
+html.is-phone .rl-frame .rl-tab__count {
+  font-size: 12px;
+}
+
+/* --- the talk --- */
+html.is-phone .rl-frame.npc-dialogue.npc-dialogue {
+  --tap: 44px;
+  --side: 150px;
+}
+
+html.is-phone .npc-dialogue > .rl-close {
+  top: 2px;
+  right: 4px;
+}
+
+html.is-phone .npc-dialogue .dlg-side {
+  gap: 14px;
+  padding: 0;
+}
+
+html.is-phone .npc-dialogue .dlg-face {
+  margin-top: 0;
+}
+
+html.is-phone .npc-dialogue .dlg-head {
+  flex-wrap: nowrap;
+  min-height: 40px;
+  padding-right: 52px;
+}
+
+html.is-phone .npc-dialogue .dlg-paper--say .rl-paper__body {
+  min-height: 0;
+  padding: 0.7em 1em 0.6em;
+}
+
+html.is-phone .npc-dialogue .dlg-paper--quest .rl-paper__body {
+  padding: 0.7em 0.8em 0.6em 1em;
+}
+
+/* --- the old lamp: what one answers is always seen, the words above it scroll --- */
+html.is-phone .lamp-window .lamp-halves {
+  padding-bottom: 0;
+}
+
+html.is-phone .lamp-window .lamp-half__actions {
+  position: sticky;
+  bottom: 0;
+  padding: 6px 0 4px;
+  background: #1c1812;
+}
+
+html.is-phone .lamp-window .lamp-half--go .lamp-half__actions {
+  background: #080e12;
+}
+
+html.is-phone .lamp-window .lamp-half {
+  padding-bottom: 4px;
+}
+
+/* --- shop and chest --- */
+html.is-phone .rl-frame:is(.shop-window, .chest-window) .shop-head {
+  min-height: 42px;
+  margin: 0 0 4px;
+  padding-left: 54px;
+}
+
+html.is-phone .rl-frame:is(.shop-window, .chest-window) .shop-head::after {
+  display: none;
+}
+
+html.is-phone .rl-frame:is(.shop-window, .chest-window) .rl-niche--shop {
+  top: 2px;
+  left: 4px;
+  --nw: 40px;
+  --nh: 42px;
+}
+
+html.is-phone .rl-frame.rl-frame:is(.shop-window, .chest-window) {
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+}
+
+/* How many: one row, whatever the phone. */
+html.is-phone .deal-paper .deal-qty {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+html.is-phone .deal-paper .deal-qty :is(.deal-qty__step, .deal-qty__quick) {
+  flex-wrap: nowrap;
+  gap: 3px;
+  min-width: 0;
+}
+
+html.is-phone .deal-paper .deal-qty .deal-qty__step input {
+  width: 44px;
+  min-width: 0;
+}
+
+html.is-phone .deal-paper .deal-qty .deal-qty__quick button {
+  padding-inline: 2px;
+  white-space: nowrap;
+}
+
+/* On a narrow phone „−“ says one. */
+@container rl-room (max-width: 760px) {
+  html.is-phone .shop-window:not(.chest-window) .deal-qty__quick button:first-child {
+    display: none;
+  }
+}
+
+/* On a low page the purse in the header and the price on the button say it; the thing needs the line. */
+@container rl-room (max-height: 340px) {
+  html.is-phone .shop-window .deal-paper .deal-sum:not([hidden]) {
+    display: none;
+  }
+}
+
+/* The chest: the search and „Srovnat“ stand beside its money, so every row above belongs to the things, on the lowest page as well. */
+html.is-phone .chest-window:not([data-tab='bag']) .shop-wares {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(84px, 1fr) auto auto;
+}
+
+html.is-phone .chest-window .shop-wares > * {
+  grid-column: 1 / -1;
+}
+
+html.is-phone .chest-window .shop-wares > .shop-grid {
+  grid-row: 3;
+}
+
+html.is-phone .chest-window .chest-tools {
+  display: contents;
+}
+
+html.is-phone .chest-window .chest-tools > * {
+  grid-row: 4;
+  align-self: center;
+  margin: 4px 0 6px;
+}
+
+html.is-phone .chest-window .chest-tools > .chest-search {
+  margin-left: 8px;
+}
+
+html.is-phone .chest-window .chest-tools > .rl-btn {
+  margin-left: 6px;
+  padding-inline: 10px;
+}
+
+html.is-phone .chest-window .chest-gold {
+  grid-row: 4;
+  grid-column: 3;
+  align-self: center;
+  gap: 8px;
+  margin: 4px 8px 6px 6px;
+  padding-inline: 10px;
+}
+
+/* The list to sell: the quick choices in one row that slides, the rest of the leaf is the list. */
+html.is-phone .shop-window .sale-picks {
+  flex: none;
+  flex-wrap: nowrap;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+
+html.is-phone .shop-window .sale-pick {
+  flex: none;
+  padding-inline: 0.6em;
+}
+
+/* The golden button says the sum. */
+html.is-phone .shop-window .deal-paper--sale .deal-sum {
+  display: none;
+}
+
+/* --- „Úkoly“ --- */
+html.is-phone .quest-window .jr-head {
+  padding-left: 4px;
+}
+
+html.is-phone .quest-window .twig__button {
+  inset: -3px 0;
+}
+
+html.is-phone .quest-window .jr-paper > .rl-paper__body {
+  padding: 0.7em 0.6em 0.6em 0.9em;
+}
+
+/* What the quest brings stands beside its name and its goals: read without scrolling. The way is a line, the picture of it is the map. */
+html.is-phone .quest-window .jr-page:not(.jr-page--done, .jr-trophy) {
+  display: grid;
+  grid-template: 'head reward' auto 'cols reward' 1fr / minmax(0, 1fr) 142px;
+  gap: 4px 12px;
+}
+
+html.is-phone .quest-window .jr-page:not(.jr-page--done, .jr-trophy) > .jr-page__head {
+  grid-area: head;
+  gap: 8px;
+}
+
+html.is-phone .quest-window .jr-page:not(.jr-page--done, .jr-trophy) > .jr-cols {
+  display: flex;
+  flex-direction: column;
+  grid-area: cols;
+  gap: 5px;
+  align-items: stretch;
+}
+
+html.is-phone .quest-window .jr-page:not(.jr-page--done, .jr-trophy) .jr-map__view {
+  display: none;
+}
+
+html.is-phone .quest-window .jr-page:not(.jr-page--done, .jr-trophy) .jr-map figcaption {
+  margin: 0;
+}
+
+html.is-phone .quest-window .jr-page:not(.jr-page--done, .jr-trophy) .jr-map__way {
+  display: inline;
+}
+
+html.is-phone .quest-window .jr-page:not(.jr-page--done, .jr-trophy) .jr-map__dot {
+  display: inline;
+}
+
+html.is-phone .quest-window .jr-page:not(.jr-page--done, .jr-trophy) > .jr-reward {
+  grid-area: reward;
+  align-self: start;
+  margin: 0;
+  padding-left: 10px;
+  border-left: 1px solid var(--rl-ink-line);
+}
+
+html.is-phone .quest-window .jr-reward .rl-rewards--row {
+  display: grid;
+  gap: 4px;
+}
+
+html.is-phone .quest-window .jr-reward :is(.rl-rewards .rl-slot, .jr-choice__item) {
+  --slot: 30px;
+}
+
+html.is-phone .quest-window .jr-reward .jr-choice {
+  display: grid;
+  gap: 3px;
+  margin-top: 5px;
+  font-size: 13px;
+}
+
+/* --- „Síň slávy“, „Družina“, the shelf --- */
+html.is-phone .rl-frame :is(.fame-head, .party-head) {
+  align-items: center;
+  padding: 0 0 2px 4px;
+}
+
+html.is-phone .fame-window > .rl-tabs {
+  margin-bottom: 4px;
+}
+
+html.is-phone .party-window .rl-btn {
+  min-height: 44px;
+}
+
+/* The shelf and what is written about the thing stand beside each other. */
+html.is-phone .rl-frame.rl-frame.find-shelf {
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1.25fr) minmax(0, 1fr);
+}
+
+html.is-phone .find-shelf .find-shelf__head {
+  grid-column: 1 / -1;
+  align-items: center;
+  padding: 0 0 0 4px;
+}
+
+html.is-phone .find-shelf .find-niche {
+  height: 56px;
+}
+
+/* --- overlays over the world and over the title -------------------------------------------------------------------- */
+html.is-phone
+  .overlay__dialog:has(
+    > :is(.settings--tabbed, .shell-panel--fixed, .game-menu, .world-atlas, .admin),
+    > .admin-dialog > .item-picker
+  ) {
+  position: absolute;
+  /* What stands over the content of one sheet must not stand over the next one. */
+  isolation: isolate;
+  inset: 0;
+  box-sizing: border-box;
+  align-self: stretch;
+  justify-self: stretch;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: calc(2px + var(--safe-t)) calc(6px + var(--safe-r)) calc(4px + var(--safe-b))
+    calc(6px + var(--safe-l));
+  border: 0;
+  border-radius: 0;
+  background: var(--sheet-ground);
+  box-shadow: none;
+  backdrop-filter: none;
+  font-size: 15px;
+}
+
+/* The buttons that end a panel stand in its header: the lowest row of the page belongs to the content. */
+html.is-phone .overlay__dialog > :is(.settings--tabbed, .shell-panel--fixed) {
+  position: relative;
+  flex: 1 1 auto;
+}
+
+html.is-phone .overlay__dialog > :is(.settings--tabbed, .shell-panel--fixed) .shell-panel__title {
+  flex: none;
+  margin: 0;
+  font-size: 19px;
+  line-height: 44px;
+}
+
+html.is-phone .overlay__dialog > :is(.settings--tabbed, .shell-panel--fixed) .shell-panel__actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  margin: 0;
+}
+
+/* Upright the tabs are a strip over the panel, as in every narrow one (settings-tabs.css). */
+@media (orientation: landscape) {
+  html.is-phone .settings--tabbed .settings__layout {
+    margin-top: 4px;
+    grid-template-columns: 11.5rem minmax(0, 1fr);
+    gap: 0 0.8rem;
+  }
+}
+
+/* The settings are a panel of their own kind with the same header. */
+html.is-phone .settings--tabbed .settings__title {
+  flex: none;
+  margin: 0;
+  font-size: 19px;
+  line-height: 44px;
+}
+
+html.is-phone .settings--tabbed .settings__footer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+html.is-phone .settings--tabbed .settings__tab-heading {
+  display: none;
+}
+
+/* Upright a header has room for one button beside the title: two of them stand under the content. */
+@media (orientation: portrait) {
+  html.is-phone
+    .overlay__dialog
+    > .shell-panel--fixed
+    .shell-panel__actions.shell-panel__actions:has(> :nth-child(2)),
+  html.is-phone .settings--tabbed .settings__footer.settings__footer {
+    position: static;
+    flex: none;
+    justify-content: flex-end;
+    margin-top: 8px;
+  }
+}
+
+/* The menu: two columns, nothing to scroll. */
+html.is-phone .game-menu__title {
+  margin: 0 0 8px;
+  font-size: 19px;
+  line-height: 44px;
+}
+
+html.is-phone .game-menu__list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+html.is-phone .game-menu .menu-item {
+  min-height: 52px;
+}
+
+/* What a phone does not have, or only beside a keyboard: the tables of the keys, and what the camera does for them. */
+html.is-phone:not(.has-keys) .settings--tabbed .settings__for-keys,
+html.is-phone:not(.has-keys) .settings--tabbed .settings__card:has(> .settings__keys),
+html.is-phone:not(.has-keys) .settings--tabbed .settings__card:has(> .keybind__actions) {
+  display: none;
+}
+
+/* The version of the game: „O hře“ says it, and under a panel it would lie on its text. */
+html.is-phone .hud:has(.hud__overlays > .overlay) .hud__version {
+  visibility: hidden;
+}
+
+/* „Správa hry“: usable, not pretty. Its tabs are one row that slides, beside the button that closes it. */
+html.is-phone .overlay__dialog > .admin {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+html.is-phone .overlay__dialog > .admin > .admin__header {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+html.is-phone .overlay__dialog > .admin > .admin__header > .admin__title {
+  display: none;
+}
+
+html.is-phone .admin > .admin__tabbar {
+  flex: none;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  margin-right: 116px;
+}
+
+/* What the last command did takes a row of its own, once there is something. */
+html.is-phone .admin .admin__result {
+  position: static;
+  max-width: none;
+}
+
+html.is-phone .admin .admin__tabs {
+  flex-wrap: nowrap;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+
+html.is-phone .admin .admin__tabs > * {
+  flex: none;
+  padding-inline: 10px;
+}
+
+html.is-phone :is(.admin, .admin-dialog) :is(.admin-btn, .admin-input) {
+  min-height: 44px;
+}
+
+/* „Dát předmět“: the title with its buttons, the search and one sliding row of kinds; the rest is the list. */
+html.is-phone .admin-dialog:has(> .item-picker) {
+  position: relative;
+  flex: 1;
+  gap: 6px;
+}
+
+html.is-phone .admin-dialog:has(> .item-picker) > .admin__title {
+  line-height: 44px;
+}
+
+html.is-phone .admin-dialog:has(> .item-picker) > .admin-dialog__actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  margin: 0;
+}
+
+html.is-phone .admin-dialog > .item-picker,
+html.is-phone .item-picker .admin-pick__box {
+  flex: 1 1 0;
+}
+
+html.is-phone .item-picker .item-picker__chips {
+  flex-wrap: nowrap;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+
+html.is-phone .item-picker .item-picker__chips > .admin-btn {
+  flex: none;
+}
+
+/* --- small switches of the chat --- */
+html.is-phone :is(.chat-settings__choice, .chat-report__choice) {
+  min-height: 46px;
+}
+
+html.is-phone .chat-settings__toggles .settings__checkbox {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  appearance: none;
+}
+
+html.is-phone .chat-settings__toggles .settings__checkbox::before {
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--hud-accent);
+  border-radius: 4px;
+  color: #17130a;
+  font-weight: 700;
+  font-size: 17px;
+  line-height: 19px;
+  text-align: center;
+  content: '';
+}
+
+html.is-phone .chat-settings__toggles .settings__checkbox:checked::before {
+  background: var(--hud-accent);
+  content: '✓';
+}

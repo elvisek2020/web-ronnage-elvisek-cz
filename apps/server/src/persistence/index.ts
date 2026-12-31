@@ -85,4 +85,12 @@ export { createMemoryHallOfFameRepository } from './memory-hall-of-fame';
 // G1 (ADR 0098): guests.
 export { createGuestRepository } from './guests';
 export { createMemoryGuestRepository, type MemoryGuestRepository } from './memory-guests';
+// U1 (ADR 0106): people for the admin menu.
+export { createAccountsAdminRepository } from './accounts-admin';
+export {
+  createMemoryAccountsAdminRepository,
+  type MemoryAccount,
+  type MemoryAccountCharacter,
+  type MemoryAccountsAdminRepository,
+} from './memory-accounts-admin';
 export * as schema from './schema';

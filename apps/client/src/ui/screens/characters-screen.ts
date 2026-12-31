@@ -1,6 +1,7 @@
 import type { ItemCatalog } from '@ronnage/content-schema';
 import type { CharacterSummary, MetaResponse } from '@ronnage/protocol';
 import type { MessageParams, Translate } from '../../i18n/translator';
+import { isPhoneMode } from '../../input/phone-mode';
 import { createCharacterPreview, type CharacterPreview } from '../../render/character-preview';
 import { qualityProfile, type SettingsStore } from '../../settings';
 import { SAVING_FPS } from '../../settings/quality';
@@ -451,6 +452,8 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
     frame.scrollTop = 0;
     if (creating) {
       createView?.focus();
+      // Upright on a phone the page would stay at the class, with the figure out of sight.
+      if (isPhoneMode()) frame.scrollTop = 0;
     } else {
       selectView?.refresh();
       selectView?.focusNew();

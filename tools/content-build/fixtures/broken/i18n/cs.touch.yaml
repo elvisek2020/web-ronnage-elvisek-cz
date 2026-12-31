@@ -47,3 +47,6 @@ ui.touch.keys_look: x
 ui.touch.keys_look_text: x
 ui.touch.keys_pinch: x
 ui.touch.keys_pinch_text: x
+ui.touch.turn: x
+ui.touch.turn_text: x
+ui.touch.turn_locked: x

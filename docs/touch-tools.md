@@ -25,16 +25,26 @@ node tools/touch-check/check.mjs --fingers --sizes 13         # ťuknutí, taže
 node tools/touch-check/check.mjs --strict                     # skončí chybou, když něco nesedí
 ```
 
-- **Rozměry** `13` (1373 × 889), `13-home` (ikona na ploše), `11` (Safari s víc kartami), `11-air`, `mini`, `portrait`. S `--mouse` 1920, 1440, 1280, 1024.
-- **Obrazovky před světem** `entry` („Jak chceš hrát?“), `login`, `register`, `title`, `news`, `about`, `logout`, `lobby`, `delete`, `create`.
+- **Rozměry** `13` (1373 × 889), `13-home` (ikona na ploše), `11` (Safari s víc kartami), `11-air`, `mini`. Jen jménem `portrait` (svět na výšku kryje výzva k otočení) a telefony `phone…`. S `--mouse` 1920, 1440, 1280, 1024.
+- **Obrazovky před světem** `welcome` (uvítání telefonu, jinde rovnou `entry`), `entry` („Jak chceš hrát?“), `login`, `register`, `title`, `news`, `about`, `title-settings`, `logout`, `lobby`, `delete`, `create`.
 - **Host** (G1) `guest-new`, `guest-hud`, `guest-menu`, `guest-lobby`, `guest-title`, `guest-logout`, `guest-form`, `guest-question`, `guest-turned`, `guest-name`:
   jeden skutečný host od „Hrát“ po vlastní jméno, jeden krok po druhém. Laboratoř e-mail neověřuje, takže je hráčem hned.
+- **Telefon** (`phone.mjs`): rozměry `phone-tabs`, `phone`, `phone-home`, `phone-small`, `phone-least` (malý iPhone s řadou karet, 280 bodů), `phone-android` a na výšku `phone-upright`, `phone-upright-small` nastaví i obrazovku, prohlížeč a okraje telefonu, jinak by
+  hra telefon nepoznala. Jen s nimi jsou scény `phone-drawer`, `-bar`, `-pick`, `-outer-card`, `-chat`, `-chat-write` (nakreslená klávesnice), `-event`, `-notice`, `-target`, `-fight`, `-fight-bar`, `-fight-all`, `-mark`
+  (ohlášená rána a vlastní sesílání), `-stones`, `-tide`, `-quest-done`, `-discovery`, `-refused`, `-window-toast`, `-level`, `-dead`. `phone-lost` a `phone-lost-long` ukončí server: jen jmenovitě, s jedním rozměrem a jako poslední.
+  Okna: `phone-window-all` (co všechno může přijít, když je okno otevřené), `-shop-toast`, `-talk-done`, `-quests-side`, `-quests-contracts`, `-quests-done`, `-quest-drop`, `-map-list`, `-report`, `-chat-settings`.
+  Jen jmenovitě `phone-lamp` (karta u staré lampy), `phone-smith` (potřebuje obsah s probuzenými přezkami), `staff-tab-1` až `-7` a `staff-give`.
+  **`--sheets`** v každé scéně telefonu potáhne každý seznam jedním prstem a každé pole ukáže nad nakreslenou klávesnicí (iPhone 288 bodů, změřeno; Android 200, odhad), a vypíše, co se nehnulo nebo není vidět.
+  `--fingers` na telefonu zkusí páčku, druhý prst, kameru, karty kruhů a zásuvku.
+  Úvodní nabídka (`title`, `guest-title`) má na iPhonu i poznámku o ikoně, jako po první hře. Verze hry není ovládací prvek, ale když leží přes nějaký, nástroj to řekne („by the version“).
 - `LAB_SMTP_PORT=<port>` = laboratoř posílá e-maily do `tools/mail-sink` na 127.0.0.1 a ověření vyžaduje. Tak jde proti ní pustit i E2E
   (`pnpm e2e -- guest --base-url http://127.0.0.1:5870`, `RONNAGE_E2E_MAIL_SINK_URL`).
 - **Okna** `hud`, `bag` (`-thing`, `-worn`, `-destroy`), `skills`, `quests`, `map`, `menu`, `settings` (`-audio`, `-interface`, `-controls`, `-camera`), `feedback`,
   `answer` (R3: půjčená odpověď na liště i pod palcem), `staff` (karta správce) a `lesson` (záložka „Odpověď“ u Alžběty; postava pak má nejvyšší úroveň) a `companion` (rámeček a nabídka Toníka; `companion-food` = letí bochník a rámeček říká „Jen kouká“), všechny jen jmenovitě přes `--scenes`, `answer-deep` (půjčená šestka), `skills-answer` (karta odpovědi v knize), `lesson-open` a `lesson-all` (P6, s `--open-ranks 6`), `talk`, `offer`, `shop` (`-sale`), `chest` (`-thing`, `-gold`), `stone`, `fame`, `finds` (police v Brodci), `map-stone`, `quests-task`. Družina (D1) má `party`, `party-steps`, `party-signs`, `party-menu`, `party-target`, `party-sheet`, `party-card`, `party-window`, `party-alone`, `party-offer` a `party-map`, jen jmenovitě
   a jen nad obsahem, kde je vzhůru (`balance.party.enabled: true`, jako v repu): kamarády řekne klientovi laboratoř sama (`lab.tell(zpráva, obsah)`), druhý hráč není potřeba. Nové okno = řádek v tabulce `WORLD` (`check.mjs`); kam nejde dojít, tam postavu
   přenese `goTo` (`lab.move`).
+- **„Uživatelé“ ve správě hry (U1):** `accounts-list`, `accounts-one`, `accounts-bag`, `accounts-shared`, `accounts-search`, `accounts-guests`, jen jmenovitě a všechny v tomhle pořadí (jedna navazuje na druhou).
+  Postava patří adminovi a lidé jsou vymyšlení (`lab/people.mjs`, vždy tytéž, `lab.people(id)`); jeden z nich se tváří, že je ve hře.
 - **Tři dovednosti pod palcem:** `thumb` a `thumb-card`, `-card-2`, `-card-3` (podržená), `-tonik`, `-all` (Toník, dva přátelé mimo hru a pruh události), `-party`, `-stone`, `-talk`, `-bag`, `-answer`, `-answer-go`, jen jmenovitě; postava má od začátku sedm sledovaných
   úkolů (`lab.tracked(id, počet)`). `--level 23` = jiná úroveň postavy než 8.
 - Boti: server laboratoře má i jejich plán (`lab.bots`), služba `apps/bots` se k němu připojí, když dostane `LAB_BOTS_TOKEN` (vnitřní rozhraní na portu + 3).

@@ -1,0 +1,156 @@
+/*
+ * „Nejlíp se RonnAge hraje na počítači nebo iPadu.“ (welcome.ts): one card with the picture of the shared link. Upright the picture stands over the
+ * words, sideways beside them; the smallest page is 280 px high.
+ */
+.phone-welcome {
+  display: grid;
+  /* The answer of the link makes the card longer, and nothing may move under the finger: it hangs from above. */
+  place-items: start center;
+  align-content: start;
+  padding: max(12px, calc((100dvh - 600px) / 2)) 12px calc(12px + var(--safe-b));
+  overflow: hidden auto;
+  pointer-events: auto;
+}
+
+.phone-welcome__card {
+  display: grid;
+  width: min(100%, 420px);
+  overflow: hidden;
+  border: 1px solid var(--shell-edge);
+  border-radius: 12px;
+  background: rgb(12 15 18 / 94%);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 55%);
+}
+
+.phone-welcome__picture {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: rgb(22 27 30);
+}
+
+.phone-welcome__words {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+}
+
+.phone-welcome__title {
+  margin: 0;
+  color: var(--shell-gold);
+  font-family: var(--shell-serif);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.phone-welcome__text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.phone-welcome__actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.phone-welcome__actions .button {
+  min-height: 48px;
+  font-size: 16px;
+}
+
+.phone-welcome__actions .button--ghost {
+  min-height: 44px;
+  border-color: transparent;
+  color: var(--hud-muted);
+  font-size: 15px;
+}
+
+.phone-link__answer {
+  margin: 0;
+  color: var(--shell-gold);
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.phone-link__answer:empty {
+  display: none;
+}
+
+/* The version of the game would lie over the card. */
+html.is-phone .hud:has(.phone-welcome) .hud__version {
+  visibility: hidden;
+}
+
+@media (orientation: landscape) {
+  .phone-welcome {
+    padding: max(8px, calc((100dvh - 300px) / 2)) 8px calc(8px + var(--safe-b));
+  }
+
+  .phone-welcome__card:has(> .phone-welcome__picture) {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    width: min(100%, 780px);
+  }
+
+  /* As high as the words beside it, with the whole logo at its left. */
+  .phone-welcome__picture {
+    height: 100%;
+    min-height: 0;
+    object-fit: cover;
+    object-position: 4% 100%;
+  }
+
+  .phone-welcome__words {
+    gap: 8px;
+    padding: 14px 16px 10px;
+  }
+
+  .phone-welcome__title {
+    font-size: 18px;
+  }
+
+  .phone-welcome__text {
+    font-size: 14px;
+    line-height: 1.4;
+  }
+
+  /* A height of their own: after the phone is turned Safari keeps rows as high as the words were in a narrower column on the way. */
+  .phone-welcome__actions {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-auto-rows: 44px;
+  }
+
+  .phone-welcome__actions .button {
+    padding: 6px 8px;
+    font-size: 15px;
+  }
+
+  .phone-welcome__actions .button--primary {
+    grid-column: 1 / -1;
+  }
+}
+
+/* --- the same in „O hře“ --- */
+.phone-advice {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin: 12px 0;
+  padding: 12px 14px;
+  border-left: 3px solid var(--hud-accent);
+  border-radius: 6px;
+  background: rgb(217 180 90 / 9%);
+}
+
+.phone-advice > .about__text {
+  margin: 0;
+}
+
+.phone-advice .button {
+  min-height: 44px;
+}

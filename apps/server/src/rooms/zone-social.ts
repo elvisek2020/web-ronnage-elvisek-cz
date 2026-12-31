@@ -60,6 +60,13 @@ import {
 import { characterNameKey } from '@ronnage/shared';
 import type { Command, EntityId, TickReport } from '@ronnage/sim';
 import {
+  type AccountsAnswer,
+  accountsAuditParams,
+  type AccountsCommand,
+  AccountsDesk,
+  isAccountsCommand,
+} from '../accounts-admin';
+import {
   type ChatDirectory,
   type ChatParticipant,
   type ChatSender,
@@ -288,6 +295,8 @@ export type SocialAdminOutcome =
  * `gm_result` stay in ZoneSocial; ZoneAdmin only reads the room and talks to the P1.2 repository.
  */
 export interface SocialAdmin {
+  /** U1: current level of an entity. */
+  levelOf(entity: EntityId): number;
   /** `gm_who` for the zone (sorted, capped at `ADMIN_LIMITS.maxWhoEntries`). */
   who(): GmWhoMessage;
   /** Decides the audit result of a maintenance command (nothing is written). */
@@ -504,6 +513,8 @@ type SocialTarget = RecentSender & { readonly bot?: true };
 export class ZoneSocial {
   /** Null when the bundle has no `moderation` part (chat disabled). */
   readonly chat: ChatService | null;
+  /** U1: null without `repository.people`. */
+  private readonly accounts: AccountsDesk | null;
   /** Queued teleports waiting for their TickReport outcome. */
   private readonly teleports = new Map<Command, PendingTeleport>();
   /** M4.17: queued staff trips to a waystone, likewise. */
@@ -539,6 +550,15 @@ export class ZoneSocial {
     private readonly host: ZoneSocialHost,
   ) {
     this.chat = deps.rules ? new ChatService(deps.rules, deps.now) : null;
+    const { people } = deps.repository;
+    this.accounts = people
+      ? new AccountsDesk(
+          people,
+          { members: () => host.members(), levelOf: (entity) => host.admin?.levelOf(entity) },
+          { bannedUntil: bannedUntilOf, mutedUntil: (mute) => mutedUntilOf(mute, deps.now()) },
+          deps.now,
+        )
+      : null;
     if (!deps.rules) {
       deps.log.warn('content has no moderation part: chat, block and report are disabled');
     }
@@ -953,6 +973,12 @@ export class ZoneSocial {
       return;
     }
 
+    // U1 (docs/milestones/U1.md): people behind the characters, admin only.
+    if (isAccountsCommand(payload)) {
+      await this.accountsCommand(run, payload);
+      return;
+    }
+
     // 2. Target: online (kick, teleport, summon, give); M4.12 mute/unmute also offline.
     const typed = payload.target;
     const online = this.memberByName(typed);
@@ -1034,6 +1060,51 @@ export class ZoneSocial {
         this.teleport(run, target);
         return;
     }
+  }
+
+  /**
+   * U1 (ADR 0106) `accounts_list`, `account_show`, `account_items`: a `gm` gets `admin_only`; for an admin the audit row first, then the read, then
+   * the answer to him alone. Nobody there, a read that failed, or a role lost while it ran: a second row. `run.params` and the log never hold an address or the search text.
+   */
+  private async accountsCommand(run: GmRun, payload: AccountsCommand): Promise<void> {
+    const target =
+      payload.cmd === 'accounts_list'
+        ? null
+        : { accountId: payload.account, label: payload.account.slice(0, 8) };
+    if (run.role !== 'admin') {
+      if (await this.audit(run, target, 'admin_only', false)) this.gmFinish(run, 'admin_only');
+      return;
+    }
+    if (!this.accounts) {
+      if (await this.audit(run, target, 'error', false)) this.gmFinish(run, 'error');
+      return;
+    }
+    if (!(await this.audit(run, target, 'ok', true))) return;
+    let answer: AccountsAnswer | null;
+    try {
+      answer = await this.accounts.answer(payload);
+    } catch (err) {
+      this.deps.log.error({ err: loggableError(err), cmd: run.cmd }, 'gm accounts: read failed');
+      await this.auditFailure(run, target, 'error');
+      this.gmFinish(run, 'error');
+      return;
+    }
+    // The database may have taken seconds, and the room may know by now that he is no admin any more.
+    const { role } = run.gm.social;
+    if (role !== 'admin') {
+      const reason = isStaff(role) ? 'admin_only' : 'forbidden';
+      run.role = role;
+      await this.auditFailure(run, target, reason);
+      this.gmFinish(run, reason);
+      return;
+    }
+    if (answer === null) {
+      await this.auditFailure(run, target, 'account_not_found');
+      this.gmFinish(run, 'account_not_found');
+      return;
+    }
+    if (this.host.isLive(run.gm)) run.gm.client.send(answer.type, answer.message);
+    this.gmFinish(run, 'ok', answer.count === undefined ? undefined : { count: answer.count });
   }
 
   /**
@@ -2390,6 +2461,7 @@ type GmTravelRejectReason = keyof typeof GM_TRAVEL_REJECT_REASONS;
 
 /** The GM payload without `cmd` (audit params: reason, minutes, text). */
 function paramsOf(payload: GmCommandPayload): Record<string, unknown> {
+  if (isAccountsCommand(payload)) return accountsAuditParams(payload); // U1: never the search text
   const { cmd: _cmd, ...rest } = payload;
   return { ...rest };
 }

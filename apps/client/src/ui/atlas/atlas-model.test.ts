@@ -35,6 +35,7 @@ import {
   commonRoles,
   peopleAt,
   personShown,
+  pinchView,
   placeView,
 } from './atlas-model';
 
@@ -372,6 +373,39 @@ describe('opening view and clicks (M4.15)', () => {
       const view = openingView({ cx: 500, cz: 500, zoom: 1 }, self, vp);
       expect(worldToScreen(view, vp, self.x, self.z)).toEqual({ sx: 600, sy: 400 });
     }
+  });
+
+  it('opens on a small page at the asked scale, not at three times the zone (a phone)', () => {
+    const small: AtlasViewport = { ...vp, width: 956, height: 330, maxZoom: 16 };
+    const near = openingView({ cx: 10, cz: 10, zoom: 1 }, point, small, 1.5);
+    const a = worldToScreen(near, small, 500, 600);
+    const b = worldToScreen(near, small, 600, 600);
+    expect(a).toEqual({ sx: 478, sy: 165 });
+    expect(b.sx - a.sx).toBeCloseTo(150, 6);
+  });
+
+  it('two fingers apart come nearer, and what was between them stays there', () => {
+    const from = { cx: 500, cz: 600, zoom: 3 };
+    const start = [
+      { sx: 500, sy: 300 },
+      { sx: 600, sy: 300 },
+    ] as const;
+    const under = screenToWorld(from, vp, 550, 300);
+    const apart = pinchView(from, vp, start, [
+      { sx: 450, sy: 320 },
+      { sx: 650, sy: 320 },
+    ]);
+    expect(apart.zoom).toBeCloseTo(6, 6);
+    const now = worldToScreen(apart, vp, under.x, under.z);
+    expect(now.sx).toBeCloseTo(550, 6);
+    expect(now.sy).toBeCloseTo(320, 6);
+    // Along each other they only move the map.
+    const along = pinchView(from, vp, start, [
+      { sx: 540, sy: 300 },
+      { sx: 640, sy: 300 },
+    ]);
+    expect(along.zoom).toBe(3);
+    expect(worldToScreen(along, vp, under.x, under.z).sx).toBeCloseTo(590, 6);
   });
 
   const left = (

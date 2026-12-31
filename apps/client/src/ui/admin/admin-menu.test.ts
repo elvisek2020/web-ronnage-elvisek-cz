@@ -4,6 +4,7 @@ import { TEST_ADMIN_CATALOG } from '../../admin/admin-catalog';
 import { ADMIN_RESULT_OK_MS } from '../../admin/admin-model';
 import { TEST_ITEM_CATALOG } from '../../inventory/item-catalog';
 import type { OverlayHost, OverlayOptions } from '../overlay';
+import { accountId, accountOf, accountsPage } from '../../admin/accounts-fixture';
 import { gmBots, gmReport, RUNNING } from '../../admin/bots-fixture';
 import { createAdminMenu, tabAfterKey, type AdminMenuOptions, type AdminRoom } from './admin-menu';
 import {
@@ -250,6 +251,100 @@ describe('the card „Hosté“ of the players tab (G1)', () => {
       'ui.admin.guests.title',
     ]);
     expect(rest.map(text)).toEqual(['ui.admin.guests.off']);
+  });
+});
+
+describe('the tab „Uživatelé“ (U1)', () => {
+  const ACCOUNTS = ['accounts_list', 'account_show', 'account_items'];
+  const tabOf = (root: FakeElement) => findAll(root, byAttr('data-tab', 'accounts'));
+  const rows = (root: FakeElement) => findAll(root, byClass('admin-accounts__row'));
+  async function onTab() {
+    const all = setup('admin');
+    all.flush();
+    all.sent.length = 0;
+    tabOf(all.panel())[0]?.click();
+    // Its chunk comes with the first look.
+    await vi.waitFor(() => find(all.panel(), byTestId('admin-accounts-list')));
+    all.flush();
+    return all;
+  }
+
+  it('is there for an admin only and goes with the role, and everything it knew with it', async () => {
+    const gm = setup('gm');
+    expect(tabOf(gm.panel())).toEqual([]);
+    gm.menu.close();
+    gm.menu.open('accounts');
+    expect(find(gm.top(), byAttr('aria-selected', 'true')).getAttribute('data-tab')).toBe(
+      'players',
+    );
+
+    const { emit, menu, panel, sent, flush } = await onTab();
+    expect(sent).toEqual([
+      { cmd: 'accounts_list', kind: 'player', order: 'seen', offset: 0, limit: 25 },
+    ]);
+    emit('gm_accounts', accountsPage());
+    emit('gm_result', { cmd: 'accounts_list', ok: true, params: { count: 2 } });
+    expect(rows(panel())).toHaveLength(2);
+    // The tab says it, no line of the panel does.
+    expect(find(panel(), byTestId('admin-result')).textContent).toBe('');
+    rows(panel())[0]?.click();
+    sent.length = 0;
+    menu.setRole('gm');
+    expect(tabOf(panel())).toEqual([]);
+    expect(panel().textContent).not.toContain('ronnage.test');
+    expect(find(panel(), byAttr('aria-selected', 'true')).getAttribute('data-tab')).toBe('players');
+    flush();
+    expect(sent.filter(({ cmd }) => ACCOUNTS.includes(cmd))).toEqual([]);
+  });
+
+  it('a closed panel has forgotten all of it, the question that waits and the answer on its way', async () => {
+    const { emit, menu, sent, flush, top } = await onTab();
+    menu.close();
+    menu.open('accounts');
+    await vi.waitFor(() => find(top(), byTestId('admin-accounts-list')));
+    vi.advanceTimersByTime(3_000);
+    // The answer to the panel before.
+    emit('gm_accounts', accountsPage());
+    emit('gm_result', { cmd: 'accounts_list', ok: true });
+    expect(rows(top())).toEqual([]);
+    emit('gm_accounts', accountsPage());
+    emit('gm_result', { cmd: 'accounts_list', ok: true });
+    expect(rows(top())).toHaveLength(2);
+    // Two rows at once: only the second one is asked for once there is a turn.
+    sent.length = 0;
+    for (const row of rows(top())) row.click();
+    find(top(), byTestId('admin-accounts-refresh')).click();
+    menu.close();
+    flush();
+    expect(sent.filter(({ cmd }) => ACCOUNTS.includes(cmd))).toEqual([
+      { cmd: 'account_show', account: accountId(1) },
+    ]);
+  });
+
+  it('a sanction asks again for what is on screen; a new room starts anew', async () => {
+    const { emit, menu, room, panel, sent, flush } = await onTab();
+    emit('gm_accounts', accountsPage());
+    emit('gm_result', { cmd: 'accounts_list', ok: true });
+    rows(panel())[0]?.click();
+    flush();
+    emit('gm_account', accountOf(1, { mutedUntil: 0 }));
+    emit('gm_result', { cmd: 'account_show', ok: true });
+    sent.length = 0;
+    find(panel(), (node) => node.textContent === 'ui.admin.action_unmute').click();
+    flush();
+    expect(sent).toEqual([{ cmd: 'unmute', target: 'Miki1', account: accountId(1).slice(0, 8) }]);
+    emit('gm_result', { cmd: 'unmute', ok: true, params: { name: 'Miki1' } });
+    flush();
+    expect(sent.slice(1).map(({ cmd }) => cmd)).toEqual(['who', 'accounts_list', 'account_show']);
+
+    menu.setRoom(null);
+    expect(panel().textContent).not.toContain('ronnage.test');
+    sent.length = 0;
+    menu.setRoom(room);
+    await vi.waitFor(() => find(panel(), byTestId('admin-accounts-list')));
+    flush();
+    expect(sent.map(({ cmd }) => cmd)).toContain('accounts_list');
+    expect(rows(panel())).toEqual([]);
   });
 });
 

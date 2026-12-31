@@ -1,0 +1,237 @@
+/*
+ * The picture of the bar over a window of a phone (place-picker.ts): the thing in the hand, ten places, the other page. Over the item card
+ * and everything else in the world, the shade reaches the edges of the page.
+ */
+.phone-place {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+}
+
+.phone-place .overlay__scrim {
+  inset: var(--whole-page, 0);
+  background: rgb(3 5 7 / 66%);
+}
+
+.phone-place .overlay__dialog {
+  box-sizing: border-box;
+  width: auto;
+  max-width: 100%;
+  max-height: 100%;
+  padding: 6px 8px 12px 12px;
+  border-color: rgb(217 180 90 / 45%);
+  background: #101316;
+  backdrop-filter: none;
+}
+
+.phone-place__sheet {
+  display: grid;
+  gap: 10px;
+  outline: none;
+}
+
+.phone-place__head {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  gap: 10px;
+  align-items: center;
+}
+
+.phone-place__face,
+.phone-place__slot {
+  position: relative;
+  display: grid;
+  box-sizing: border-box;
+  place-items: center;
+  border: 1px solid rgb(217 180 90 / 40%);
+  border-radius: 8px;
+  background: #1b1f22;
+  color: #f3e6c4;
+}
+
+.phone-place__face {
+  width: 44px;
+  height: 44px;
+  border-color: #ffe9ad;
+}
+
+.phone-place__words {
+  /* The longest sentence takes two lines on every page: the places do not move with the words. */
+  width: 0;
+  min-width: 100%;
+}
+
+.phone-place__name {
+  display: block;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 19px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.phone-place__hint {
+  margin: 0;
+  min-height: 17px;
+  color: #cfc7b4;
+  font-size: 13px;
+  line-height: 17px;
+}
+
+.phone-place__close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #f3e6c4;
+}
+
+.phone-place__close > .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.phone-place__body {
+  display: flex;
+  gap: 14px;
+  padding-right: 4px;
+}
+
+.phone-place__grid {
+  display: grid;
+  grid-template-columns: repeat(5, 60px);
+  gap: 8px;
+}
+
+.phone-place__slot {
+  width: 60px;
+  height: 60px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  touch-action: manipulation;
+}
+
+.phone-place__slot[hidden],
+.phone-place__pages[hidden] {
+  display: none;
+}
+
+.phone-place__art {
+  display: grid;
+  place-items: center;
+  width: 84%;
+  height: 84%;
+}
+
+.phone-place__art :is(img, svg) {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.phone-place__slot.is-empty {
+  border-style: dashed;
+  background: rgb(255 255 255 / 4%);
+}
+
+.phone-place__slot.is-locked > .phone-place__art {
+  opacity: 0.45;
+}
+
+/* Where the thing lies now. */
+.phone-place__slot.is-own {
+  border: 2px solid #ffe9ad;
+  box-shadow: 0 0 10px rgb(255 217 120 / 45%);
+}
+
+.phone-place__slot.is-down,
+.phone-place__page.is-down {
+  border-color: #ffe9ad;
+  background: rgb(98 78 34 / 88%);
+}
+
+.phone-place__count {
+  position: absolute;
+  right: 4px;
+  bottom: 2px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow:
+    0 0 3px #000,
+    0 0 3px #000;
+}
+
+.phone-place__best {
+  position: absolute;
+  bottom: 2px;
+  left: 3px;
+  width: 15px;
+  height: 15px;
+  fill: currentcolor;
+  color: #d9b45a;
+}
+
+.phone-place__side {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 116px;
+}
+
+.phone-place__pages {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.phone-place__page {
+  height: 48px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid rgb(217 180 90 / 45%);
+  background: #1b1f22;
+  color: #cfc7b4;
+  font-size: 17px;
+}
+
+.phone-place__page:first-child {
+  border-radius: 8px 0 0 8px;
+}
+
+.phone-place__page:last-child {
+  border-left: 0;
+  border-radius: 0 8px 8px 0;
+}
+
+.phone-place__page[aria-pressed='true'] {
+  background: #d9b45a;
+  color: #1c1810;
+  font-weight: 700;
+}
+
+.phone-place .phone-place__free {
+  min-height: 48px;
+  margin: 0;
+  padding: 4px 6px;
+  font-size: 13px;
+  line-height: 16px;
+}
+
+/* The next tap clears a place: what can be taken away says so, a free one has nothing to give. */
+.phone-place .is-clearing .phone-place__free,
+.phone-place__sheet.is-clearing .phone-place__slot:not(.is-empty) {
+  border-color: #e0605a;
+}
+
+.phone-place .is-clearing .phone-place__free {
+  background: rgb(120 38 32 / 80%);
+}
+
+.phone-place__sheet.is-clearing .phone-place__slot.is-empty {
+  opacity: 0.45;
+}

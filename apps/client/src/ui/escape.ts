@@ -44,7 +44,7 @@ export type EscapeAction =
 
 export function escapeAction(state: EscapeState): EscapeAction {
   if (state.overlayOpen) return 'close_overlay';
-  if (state.screen === 'entry') return 'back_to_title';
+  if (state.screen === 'entry' || state.screen === 'phone_welcome') return 'back_to_title';
   if (state.screen === 'auth') return state.authPending === true ? 'none' : 'back_to_title';
   if (state.screen !== 'world' || state.textEntry === true) return 'none';
   if (state.menuOpen) return 'close_menu';

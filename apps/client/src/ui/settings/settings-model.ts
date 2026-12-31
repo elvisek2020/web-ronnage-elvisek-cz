@@ -47,6 +47,7 @@ import {
   type KeySetId,
   type KeySlots,
 } from '../../input/keymap';
+import { isPhoneMode } from '../../input/phone-mode';
 import { needsReload } from '../../settings/quality';
 import { fixedControlKeysKey, isFixedKey } from '../controls-model';
 import type { MessageParams } from '../../i18n/translator';
@@ -278,6 +279,12 @@ export const INTERFACE_TOGGLES: ReadonlyArray<{
   // M6.5: also at the head place of the window „Postava“.
   { toggle: 'hideHead', labelKey: 'ui.armour.hide_head', hintKey: 'ui.armour.hide_head_hint' },
 ];
+
+/** The status box and the compass are not on the screen of a phone (ui/touch/phone/parts.ts). */
+const NOT_ON_A_PHONE: ReadonlySet<InterfaceToggle> = new Set(['showStatus', 'showCompass']);
+
+export const interfaceToggles = (phone = isPhoneMode()): typeof INTERFACE_TOGGLES =>
+  phone ? INTERFACE_TOGGLES.filter(({ toggle }) => !NOT_ON_A_PHONE.has(toggle)) : INTERFACE_TOGGLES;
 
 /** A binding slot: action and slot index (0 = primary, 1 = secondary). */
 export interface SlotRef {

@@ -14,6 +14,7 @@
 import { randomUUID } from 'node:crypto';
 import { ADMIN_TOOLS_LIMITS } from '@ronnage/protocol';
 import { characterNameKey } from '@ronnage/shared';
+import type { AccountsAdminRepository } from '../accounts-admin/types';
 import { PasswordChanges } from '../auth/password-changes';
 import type { AccountKind } from '../auth/types';
 import { createGuestDoor } from '../guests/door';
@@ -98,9 +99,10 @@ function isActive(sanction: SanctionRecord, now: Date): boolean {
   );
 }
 
-/** `guests` = the door for guests; the default one is open and has no place. */
+/** `guests` = the door for guests; the default one is open and has no place. `people` = the accounts for the admin menu. */
 export function createMemoryModerationRepository(
   guests: GuestDoor = createGuestDoor(),
+  people?: AccountsAdminRepository,
 ): MemoryModerationRepository {
   const roles = new Map<string, AccountRole>();
   const bans = new Map<string, Date | null>();
@@ -219,6 +221,7 @@ export function createMemoryModerationRepository(
   return {
     passwordChanges: new PasswordChanges(),
     guests,
+    ...(people ? { people } : {}),
 
     setBot(accountId) {
       kinds.set(accountId, 'bot');

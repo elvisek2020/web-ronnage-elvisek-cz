@@ -1,6 +1,6 @@
 import { beforeEach, expect, it } from 'vitest';
 import { installFakeDocument, type FakeElement } from '../admin/test-dom';
-import { createInstallNote, INSTALL_NOTE_KEY } from './install-note';
+import { createInstallNote, INSTALL_NOTE_KEY, PLAYED_KEY } from './install-note';
 
 beforeEach(() => installFakeDocument());
 
@@ -43,4 +43,17 @@ it('says nothing on a computer and in the icon, and works without a storage', ()
 it('G1: tells a guest to get an account first', () => {
   const note = createInstallNote({ t, hint: 'ipad', storage: null, guest: true });
   expect((note as unknown as FakeElement).textContent).toContain('ui.guest.install_note');
+});
+
+it('tells an iPhone in its own words, and only after the first game', () => {
+  const storage = memory();
+  const make = (guest = false) =>
+    createInstallNote({ t, hint: 'iphone', storage, guest }) as unknown as FakeElement | null;
+  expect(make()).toBeNull();
+  storage.setItem(PLAYED_KEY, '1');
+  expect(make()?.textContent).toContain('ui.fullscreen.install_iphone');
+  // The icon does not know the guest of the browser.
+  expect(make(true)?.textContent).toContain('ui.guest.install_note');
+  make()?.children.at(-1)?.click();
+  expect(make()).toBeNull();
 });

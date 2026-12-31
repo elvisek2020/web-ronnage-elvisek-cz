@@ -276,6 +276,10 @@ export const BOT_SERVER_MESSAGES = {
   gm_bots_reports: 'ignored',
   gm_map: 'ignored', // atlas of staff
   gm_guests: 'ignored', // G1
+  // U1
+  gm_accounts: 'ignored',
+  gm_account: 'ignored',
+  gm_account_items: 'ignored',
   // M6.5
   chest_open: 'ignored',
   chest_delta: 'ignored',

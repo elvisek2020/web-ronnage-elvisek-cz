@@ -568,8 +568,7 @@ Seřazeno podle poměru hodnoty a úsilí, v závorce hodnota 1–5 a úsilí.
 25. Klientská telemetrie FPS se souhlasem (2, S): až bude potřeba ladit výkon grafiky.
 
 **Zaparkováno:** cesta po silnicích na vzdálené místo (s cestovními kameny ztrácí hodnotu
-a usnadňuje boty), rozložení pro telefony (mobil je non-goal PRD; tablet řeší M6.7), postih XP za smrt (až s daty
-z telemetrie), serverová mlha mapy před více zónami.
+a usnadňuje boty), postih XP za smrt (až s daty z telemetrie), serverová mlha mapy před více zónami.
 
 ## 4. Řádky pro tabulku milníků v README
 

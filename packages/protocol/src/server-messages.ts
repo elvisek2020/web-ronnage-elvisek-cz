@@ -19,6 +19,7 @@ import type { BuckleServerMessages } from './buckles'; // V3
 import type { PartyServerMessages } from './party'; // D1
 import type { CompanionServerMessages } from './companions'; // D2
 import type { GuestsServerMessages } from './gm-guests'; // G1
+import type { AccountsServerMessages } from './accounts'; // U1
 import type { EventChainServerMessages } from './event-chains';
 import type { FightServerMessages } from './fights';
 import type { HazardServerMessages } from './hazards';
@@ -441,6 +442,7 @@ export interface ServerMessages
     LampServerMessages,
     BuckleServerMessages,
     GuestsServerMessages,
+    AccountsServerMessages,
     PartyServerMessages,
     CompanionServerMessages {
   welcome: WelcomeMessage;

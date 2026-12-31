@@ -1,5 +1,6 @@
 import { Object3D, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { bindPhoneMode } from '../input/phone-mode';
 import { LABEL_GAP_PX, LABEL_PRIORITY } from './label-layout';
 import { MAX_SLIDE_PX } from './label-slide';
 import { AGGRO_MARKER_PX } from './mobs';
@@ -645,6 +646,24 @@ describe('NameplateDeclutter', () => {
       }
       expect(seen).toEqual(seen.map(() => 0));
     });
+  });
+
+  it('on a phone no name lies over the own character', () => {
+    const page = { classList: { toggle: () => true } } as unknown as Pick<HTMLElement, 'classList'>;
+    const device = { handheld: false, screen: { width: 956, height: 440 } };
+    const ownAt = { x: 0, y: 0, z: -1.6, heightM: 1.8, ringM: 0.9 };
+    // A creature before it, whose plate reaches over the character, and one far enough away.
+    const hiddenOf = (search: string) => {
+      bindPhoneMode(page, { ...device, search });
+      const declutter = new NameplateDeclutter();
+      declutter.setOwnFigure(ownAt);
+      const creatures = [plate(3, -0.6), plate(4, 6)];
+      run(declutter, creatures, 90);
+      bindPhoneMode(page, { ...device, search: '?phone=0' });
+      return creatures.map(({ id }) => declutter.underHud(id));
+    };
+    expect(hiddenOf('?phone=0')).toEqual([false, false]);
+    expect(hiddenOf('?phone=1')).toEqual([true, false]);
   });
 
   it('the prompt stands beside the own character, not on it, and never goes away (M6)', () => {

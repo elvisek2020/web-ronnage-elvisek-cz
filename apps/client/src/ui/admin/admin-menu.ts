@@ -4,12 +4,14 @@
  * (gm, admin; role from `chat_status`). A modal overlay (Esc, the close button, the scrim or `F10`
  * close it) with a fixed height (only the tab body scrolls); the header holds the title, the result
  * line of the last command (one line, never a row of its own) and „Zavřít“; the focus starts on the
- * first tab (←/→ switch tabs). Eight tabs:
+ * first tab (←/→ switch tabs). Nine tabs, eight for a gm:
  * - Hráči: `who` on open and „Obnovit“ (never polled) → the `gm_who` table; every row's actions
  *   stay on ONE line: „Sankce…“ (opens the chooser with mute/unmute, kick, ban by the rank rule) |
  *   teleport, summon, „Dát předmět…“ (always last, at the right edge). The lookup (`player_lookup` →
  *   `gm_player`, works for offline characters) shows a card „Hráč mimo hru: Jméno“ with state chips,
  *   the sanction history (source „GM Jméno“ / „konzole (CLI)“) and actions; on top the card „Hosté“ (G1, `guests-card.ts`);
+ * - Uživatelé (U1, admin only, `accounts-panel.ts`, `accounts-tab.ts`): `accounts_list` → `gm_accounts`, `account_show` → `gm_account`,
+ *   `account_items` → `gm_account_items`; nothing of it outlives the open panel;
  * - Super režim (M4.15, `super-tab.ts`): the three switches of the own character's test mode
  *   (`super_mode`); they show the server's `super_state`, handed over by the app (`setSuper`);
  * - Zpětná vazba: the inbox of bug reports and ideas (`bug_reports_list` → `gm_bug_reports`, `bug_report_show` /
@@ -37,6 +39,7 @@
 import './admin.css';
 import type { AdminCatalog, ItemCatalog, WorldGuide } from '@ronnage/content-schema';
 import {
+  ACCOUNTS_GM_COMMAND_NAMES,
   CHAT_LIMITS,
   GM_BUG_REPORT_FILTERS,
   MAINTENANCE_REASONS,
@@ -117,6 +120,7 @@ import {
   parseXpFactor,
   rowSlots,
   sortWhoRows,
+  tabsOf,
   toAdminGmResult,
   toGmWho,
   whoStatus,
@@ -145,6 +149,7 @@ import { bakedWorldGuide } from '../../world-guide';
 import { bannerAfterNotice, HIDDEN_BANNER, type BannerState } from '../maintenance-model';
 import { el } from '../dom';
 import type { OverlayHandle, OverlayHost } from '../overlay';
+import { ACCOUNTS_MESSAGES, createAccountsPanel, type AccountsPanel } from './accounts-panel';
 import {
   accountOf,
   GUEST_BAN_KEY,
@@ -252,24 +257,30 @@ let panelSeq = 0;
  * Round 4: the tab a key moves to from `from` (←/→ wrap around, Home/End = first/last), null for
  * any other key.
  */
-export function tabAfterKey(from: AdminTab, key: string): AdminTab | null {
-  const last = ADMIN_TABS.length - 1;
-  const index = ADMIN_TABS.indexOf(from);
+export function tabAfterKey(
+  from: AdminTab,
+  key: string,
+  tabs: readonly AdminTab[] = ADMIN_TABS,
+): AdminTab | null {
+  const last = tabs.length - 1;
+  const index = tabs.indexOf(from);
   const target =
     key === 'ArrowRight'
-      ? (index + 1) % ADMIN_TABS.length
+      ? (index + 1) % tabs.length
       : key === 'ArrowLeft'
-        ? (index + last) % ADMIN_TABS.length
+        ? (index + last) % tabs.length
         : key === 'Home'
           ? 0
           : key === 'End'
             ? last
             : -1;
-  return target < 0 ? null : (ADMIN_TABS[target] ?? null);
+  return target < 0 ? null : (tabs[target] ?? null);
 }
 
 /** Successful commands after which the players table (and an open lookup card) is asked again. */
 const SANCTION_COMMANDS: ReadonlySet<string> = new Set(['ban', 'unban', 'mute', 'unmute', 'kick']);
+const isAccountsCommand = (cmd: string) =>
+  (ACCOUNTS_GM_COMMAND_NAMES as readonly string[]).includes(cmd);
 
 export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
   const { t } = options;
@@ -367,6 +378,12 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
       superTimer = null;
       renderSuper();
     }, ADMIN_PENDING_TIMEOUT_MS + 50);
+  };
+
+  /** U1: a search text may be an address, so none waits here once nobody looks at the accounts. */
+  const forgetAccounts = () => {
+    for (const cmd of ACCOUNTS_GM_COMMAND_NAMES) queue.drop(cmd);
+    pending.forget(ACCOUNTS_GM_COMMAND_NAMES);
   };
 
   /** M4.19: `gm_bots` comes while the tab is on screen, and to the end of a load test. */
@@ -471,13 +488,18 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
         options.announce?.(result.i18nKey, resultParams(result.params) ?? {}, false);
     }
     if (result.cmd.startsWith('bots_')) view?.renderBots(result.ok && result.cmd === 'bots_life');
-    if (isQuietCommand(result.cmd) && result.ok) view?.settle();
+    if (payload && isAccountsCommand(result.cmd)) view?.accounts.answered(payload, result.ok, text);
+    // U1: „Uživatelé“ says a refusal where the answer would stand.
+    if (isAccountsCommand(result.cmd) || (isQuietCommand(result.cmd) && result.ok)) view?.settle();
     else view?.showResult(text, result.ok);
     // A changed account (sanction, kick) is asked for again once: the table and an open card.
     if (result.ok && SANCTION_COMMANDS.has(result.cmd) && handle) {
       command({ cmd: 'who' });
       // The same account again: the name alone may belong to somebody else (M4.11).
       if (lookup && lookupWanted !== null) actions.askLookup(lookup.name, lookup.accountRef);
+    }
+    if (result.ok && (SANCTION_COMMANDS.has(result.cmd) || result.cmd === 'give')) {
+      view?.accounts.changed();
     }
     // Round 2: a sent announcement / a changed maintenance window refreshes its history.
     if (result.ok && result.cmd === 'announce' && handle) command({ cmd: 'announce_history' });
@@ -492,8 +514,9 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
 
   // --- panel --------------------------------------------------------------------------------
 
-  const open = (tab: AdminTab = ADMIN_TABS[0]) => {
+  const open = (wanted: AdminTab = ADMIN_TABS[0]) => {
     if (destroyed || !isStaffRole(role)) return;
+    const tab = tabsOf(role).includes(wanted) ? wanted : ADMIN_TABS[0];
     if (handle) {
       view?.selectTab(tab);
       return;
@@ -512,6 +535,7 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
       tab,
       options,
       actions,
+      drop: (cmd) => queue.drop(cmd),
       close: () => handle?.close(),
       superState: () => superState,
       superBusy: () => queue.has('super_mode') || pending.waitingFor('super_mode', now()),
@@ -537,6 +561,7 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
         handle = null;
         view?.dispose();
         view = null;
+        forgetAccounts();
         unsubscribeEvents?.();
         unsubscribeEvents = null;
         shownTab = null;
@@ -566,6 +591,7 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
     setRole(next) {
       const changed = next !== role;
       role = next;
+      if (next !== 'admin') forgetAccounts();
       if (!isStaffRole(next)) {
         close();
         queue.clear();
@@ -601,6 +627,7 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
       view?.renderAnnouncements();
       view?.renderMaintenance();
       renderSuper();
+      view?.accounts.restart(next !== null);
       if (!next) return;
       const current = next;
       const listen = (type: string, handler: (payload: unknown) => void) =>
@@ -697,7 +724,13 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
       listen('gm_guests', (payload) => {
         guests = toGmGuests(payload) ?? guests;
         view?.renderPlayers();
+        view?.accounts.renderGuests();
       });
+      for (const type of ACCOUNTS_MESSAGES) {
+        listen(type, (payload) =>
+          view?.accounts.hear(type, payload, pending.oldest('accounts_list', now())),
+        );
+      }
       // Round 4: a new room (rejoin, resumed connection) while the panel is open asks its data
       // again – the players, the inbox and the history of the tab on screen – instead of leaving
       // empty lists until the next tab switch.
@@ -740,6 +773,8 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
 
 interface PanelView {
   readonly element: HTMLElement;
+  /** U1: the tab „Uživatelé“. */
+  readonly accounts: AccountsPanel;
   renderPlayers(): void;
   renderLookup(): void;
   renderBugs(): void;
@@ -785,6 +820,8 @@ interface PanelContext {
   tab: AdminTab;
   options: AdminMenuOptions;
   actions: PanelActions;
+  /** Forgets the commands of this name that wait for their turn. */
+  drop: (cmd: GmCommandPayload['cmd']) => void;
   superState: () => SuperStateMessage;
   /** M4.15: a `super_mode` waits for its slot or its answer. */
   superBusy: () => boolean;
@@ -807,6 +844,7 @@ interface PanelContext {
 
 const TAB_LABELS: Record<AdminTab, string> = {
   players: 'ui.admin.tab_players',
+  accounts: 'ui.admin.tab_accounts',
   super: 'ui.admin.super.tab',
   bugs: 'ui.admin.bugs.tab',
   announce: 'ui.admin.tab_announce',
@@ -2138,9 +2176,17 @@ function buildPanel(context: PanelContext): PanelView {
   // --- quests -------------------------------------------------------------------------------
   const questsPanel = createQuestsPanel({ t, items: options.items });
 
+  // --- accounts (U1) ------------------------------------------------------------------------
+  const accounts = createAccountsPanel({
+    ...{ t, items: options.items, now: context.now, command, drop: context.drop, actionButton },
+    viewer: () => ({ role, ownName: options.ownName }),
+    guests: context.guests,
+  });
+
   // --- tabs ---------------------------------------------------------------------------------
   const panels: Record<AdminTab, HTMLElement> = {
     players: playersPanel,
+    accounts: accounts.element,
     super: superTab.element,
     bugs: bugsPanel,
     announce: announcePanel,
@@ -2184,7 +2230,7 @@ function buildPanel(context: PanelContext): PanelView {
     // ←/→ move between the tabs (the focus follows), Home/End jump to the first/last, as a tab
     // list should.
     node.addEventListener('keydown', (event) => {
-      const next = tabAfterKey(id, event.key);
+      const next = tabAfterKey(id, event.key, tabsOf(role));
       if (next === null) return;
       event.preventDefault();
       selectTab(next);
@@ -2193,12 +2239,16 @@ function buildPanel(context: PanelContext): PanelView {
     // The focus starts on the shown tab, never on „Zavřít“ (Enter/Space would close the window).
     if (id === context.tab) node.setAttribute('data-autofocus', '');
     tabButtons.set(id, node);
-    tabList.append(node);
     panels[id].setAttribute('role', 'tabpanel');
     panels[id].setAttribute('id', panelId(id));
     panels[id].setAttribute('aria-labelledby', tabId(id));
     panels[id].setAttribute('data-panel', id);
   }
+  /** The other ones are not even in the page. */
+  const placeTabs = () => {
+    tabList.replaceChildren(...tabsOf(role).flatMap((id) => tabButtons.get(id) ?? []));
+  };
+  placeTabs();
   const selectTab = (id: AdminTab) => {
     const changed = id !== tab;
     tab = id;
@@ -2212,6 +2262,7 @@ function buildPanel(context: PanelContext): PanelView {
     // Round 2: an answer belongs to the tab it came from.
     if (changed) clearResult();
     if (id === 'quests') questsPanel.show();
+    accounts.show(id === 'accounts');
     actions.tabShown(id);
   };
 
@@ -2251,6 +2302,7 @@ function buildPanel(context: PanelContext): PanelView {
 
   return {
     element,
+    accounts,
     renderSuper,
     renderBots,
     selectTab,
@@ -2262,6 +2314,12 @@ function buildPanel(context: PanelContext): PanelView {
     renderAnnouncements,
     setRole(next) {
       role = next;
+      placeTabs();
+      if (!tabsOf(role).includes(tab)) {
+        selectTab(ADMIN_TABS[0]);
+        tabButtons.get(ADMIN_TABS[0])?.focus();
+      }
+      accounts.restart(role === 'admin');
       renderPlayers();
       renderLookup();
       renderMaintenance();
@@ -2270,6 +2328,7 @@ function buildPanel(context: PanelContext): PanelView {
     dispose() {
       stopResultTimer();
       questsPanel.dispose();
+      accounts.dispose();
     },
     focusReport(id) {
       bugRows.querySelector<HTMLElement>(`[data-report="${id}"]`)?.focus();

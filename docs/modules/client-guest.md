@@ -21,7 +21,7 @@ Kdo přijde poprvé, stiskne „Hrát“, vybere povolání a je ve světě. Roz
 
 ## Cesta
 
-1. **„Hrát“** vede na `entry`, když `meta.guests` je. Server bez hostů má za „Hrát“ rovnou formulář jako dřív. `guests.open` false = místo prvního tlačítka věta. Stav dveří
+1. **„Hrát“** vede na `entry`, když `meta.guests` je (na telefonu poprvé přes [uvítání](client-phone.md#uvítání)). Server bez hostů má za „Hrát“ rovnou formulář jako dřív. `guests.open` false = místo prvního tlačítka věta. Stav dveří
    obnovuje každé otevření titulní obrazovky.
 2. **Vytvoření** posílá `POST /api/guest` až po jednom pokusu o obnovení relace: mezitím se mohla přihlásit jiná karta a nový host by jí vzal cookie. V ikoně na ploše iPadu
    `icon_sign_in` znamená „nikdo tu není“, ne chybu. Vyčerpaný denní limit adresy (429 na hodiny) řekne `error.guest_limit`, ne „příliš mnoho pokusů“.

@@ -1,0 +1,25 @@
+# Required keys of phone-i18n-keys.ts, so that the broken fixture reports only its own faults.
+ui.phone.menu: x
+ui.phone.menu_waits: x
+ui.phone.game_menu: x
+ui.phone.more: x
+ui.phone.outer: x
+ui.phone.outer_card: x
+ui.phone.turn: x
+ui.phone.turn_text: x
+ui.phone.turn_button: x
+ui.phone.turn_locked: x
+ui.outdated.reload: x
+ui.phone.best: x
+ui.phone.best_text: x
+ui.phone.play_here: x
+ui.phone.send_link: x
+ui.phone.link_shared: x
+ui.phone.link_copied: x
+ui.phone.link_failed: x
+ui.phone.map_list: x
+ui.phone.blind: x
+ui.phone.blind_world: x
+ui.phone.blind_close: x
+ui.phone.full_back: x
+ui.fullscreen.install_iphone: x

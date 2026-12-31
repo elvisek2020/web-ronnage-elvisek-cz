@@ -4358,3 +4358,14 @@ Decision: ADR 0019, addition of 29 December 2026 (numbers instead of a picture).
 - **DB, migration `0027_report_view`:** `bug_report.character_level integer`, `character_class text`, `view jsonb`, all nullable, no backfill. An older server ignores them.
 - **`gm_bug_report.report`** + `characterLevel?`, `characterClass?`, `view?` (absent = unknown). CLI `reports show` prints them and the line `open` with the address; `--json` has the fields.
 - **Client:** `reportContextOf` (`diagnostics/report-view.ts`), `HostWindows.openIds()`, `bugViewRows` (`admin/admin-bugs.ts`).
+
+## U1 contracts: accounts for the admin (additive in v11; content 13, database and settings unchanged)
+
+Spec: [`docs/milestones/U1.md`](milestones/U1.md), decision [ADR 0106](adr/0106-admin-sees-accounts.md).
+
+- **C→S `gm_command`** (`accounts.ts`, admin only, a `gm` gets `admin_only`): `accounts_list {kind player|guest, order seen|created|level, query? ≤ 64, offset ≤ 100 000, limit 1–50}`, `account_show {account}`, `account_items {account, character?, place bag|chest|shared}`.
+  Whole ids here, 8 characters (`ref`) in the commands of M4.12. New reason `account_not_found` (unknown, a bot, or a character of somebody else).
+- **S→C, only to who asked, right before `gm_result ok`:** `gm_accounts`, `gm_account`, `gm_account_items`. The only messages with an e-mail address of somebody else; `null` for a guest. Times are epoch ms; `bannedUntil` and `mutedUntil` as in `gm_player` (0 = for ever).
+  A row of a search has `deletedMatch` (a name) when only a deleted character explains the hit. Whoever is no admin any more when the read is done gets `admin_only` or `forbidden` and a second audit row instead.
+- **Server:** `AccountsAdminRepository {list, show, items}` (read-only) = `ModerationRepository.people?`; `createModerationRepository(db, door, people)`, `createMemoryModerationRepository(door, people)`; `createAccountsAdminRepository(db, accountsAdminRulesOf(content, REFRESH_TOKEN_TTL_S))`;
+  `SocialAdmin.levelOf`. Audit `params` of `accounts_list`: `{kind, order, offset, search}`, never the text.

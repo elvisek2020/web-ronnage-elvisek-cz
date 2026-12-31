@@ -114,3 +114,7 @@ reason}` (1–3650 dní, `null` = natrvalo, důvod povinný) a `unban {target}`.
   sloupec `bug_report.status_changed_by` a migraci (po sloučení další volné číslo, 0012 a 0013 už mají M6.2 a M4.11, tedy např.
   `0014_m4_12_*`), což kolo úprav vzhledu nedělá.
 - Protokol, server, databáze, obsah ani nastavení klienta se v kole 3 nemění.
+
+## Dodatek U1 (2026-12-31)
+
+„Nikdy e-mail“ má jednu výjimku: záložku „Uživatelé“ jen pro `admin` ([ADR 0106](0106-admin-sees-accounts.md)).

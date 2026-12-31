@@ -614,8 +614,10 @@ function setText(element: HTMLElement, text: string): void {
 }
 
 /** The drawing of a slot (M4.15: painted, the vector icon until it has loaded), null when free. */
-function slotArt(model: ActionSlotModel): HTMLElement | null {
-  const className = 'action-slot__icon';
+export function slotArt(
+  model: ActionSlotModel,
+  className = 'action-slot__icon',
+): HTMLElement | null {
   if (model.item) return itemArt(model.item.itemId, model.item.icon, className);
   if (model.skillIcon && model.skillId)
     return skillArt(model.formId ?? model.skillId, model.skillIcon, className, model.skillId);

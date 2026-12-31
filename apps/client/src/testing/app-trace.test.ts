@@ -69,6 +69,7 @@ import {
   SETTINGS_VERSION,
 } from '../settings/settings-schema';
 import type * as AtlasPaint from '../ui/atlas/atlas-paint';
+import { withoutPlace } from '../ui/touch/phone/parts';
 import {
   closePage,
   dispatch,
@@ -116,6 +117,9 @@ import {
   words,
   type WorldDouble,
 } from './recorder';
+
+/** Parts of the screen of the world that no scene of any file may show without a place on a phone (ui/touch/phone/parts.ts). */
+const homeless = new Set<string>();
 
 /** What the replaced modules reach for; every page puts its own things in. */
 const seam: {
@@ -911,6 +915,8 @@ class Play {
     if (document.hidden) return;
     this.page.frame();
     this.world.frame();
+    const screen = this.page.hud.querySelector<TraceElement>('.screen--world');
+    if (screen) for (const name of withoutPlace(screen)) homeless.add(name);
   }
 
   /** One action of the scene: what happens, a frame, then what the player sees. */
@@ -1564,7 +1570,11 @@ const BEFORE: Readonly<Record<string, Before>> = {
 // --- scenes -----------------------------------------------------------------------------------------------
 
 describe('client trace (M4.20)', () => {
-  afterEach(() => closePage());
+  afterEach(() => {
+    closePage();
+    // A new part needs a line in `PHONE_PARTS`, and a look at it on a phone (docs/modules/client-phone.md).
+    expect([...homeless]).toEqual([]);
+  });
 
   const file = (name: string, scenes: (trace: Trace) => Promise<void>) => {
     it(name, async () => {
@@ -4690,6 +4700,65 @@ describe('client trace (M4.20)', () => {
     play = await world(trace, 'a computer waits for its turn');
     await play.act('look at the mode', () => mode(play));
     await sleep(play);
+  });
+
+  /** The phone (docs/modules/client-phone.md): the drawer, the outer circles and what each of them does. */
+  file('phone', async (trace) => {
+    const phone = { search: '?phone=1&touch=1' };
+    let play = await world(trace, 'the drawer', phone);
+    /** A tap on a button; `ms` = the finger rests on it. */
+    const press = async (what: string, id: string, ms = 60) => {
+      const button = play.page.hud.querySelector<TraceElement>(`[data-testid="${id}"]`);
+      if (!button) throw new Error(`there is no ${id}`);
+      const finger = { pointerType: 'touch', pointerId: 1, isPrimary: true, button: 0 };
+      await play.act(what, () => dispatch(button, 'pointerdown', finger));
+      if (ms > 60) await play.wait(ms, 'the finger rests');
+      await play.act('let go', () => {
+        dispatch(button, 'pointerup', finger);
+        dispatch(button, 'click', { detail: 1 });
+      });
+    };
+    const drawer = () =>
+      play.act('look at the drawer', () => {
+        const part = play.page.hud.querySelector<TraceElement>('.phone-drawer');
+        const button = play.page.hud.querySelector<TraceElement>('.phone-menu');
+        trace.log(`drawer: ${part?.hidden === false ? 'open' : 'shut'}`);
+        trace.log(`its button: ${button?.getAttribute('aria-label')}`);
+      });
+    await drawer();
+    await press('the button', 'phone-menu');
+    await drawer();
+    await press('a window', 'hud-menu-quests');
+    await drawer();
+    await play.press('Escape');
+    await play.say('died', { killerId: WOLF });
+    await play.leftovers();
+
+    play = await world(trace, 'the outer circles', phone);
+    const circles = () =>
+      play.act('look at the circles', () => {
+        for (const id of ['phone-skill', 'phone-healing', 'phone-mana']) {
+          const one = play.page.hud.querySelector<TraceElement>(`[data-testid="${id}"]`);
+          const isOff = one?.classList.contains('is-off') ?? true;
+          trace.log(`${id}: ${isOff ? '-' : one?.getAttribute('aria-label')}`);
+        }
+      });
+    await play.say('hotbar', {
+      slots: [
+        { type: 'skill', id: 'skill.heavy_blow' },
+        { type: 'draught', id: 'healing' },
+        ...new Array<null>(8).fill(null),
+      ],
+    });
+    await circles();
+    await press('the draught', 'phone-healing');
+    await press('held: what it is, and what could lie there', 'phone-healing', 500);
+    await play.look('the card', '.skill-card');
+    await play.button('.skill-card__chip');
+    await circles();
+    await press('what lies there now', 'phone-healing');
+    await press('the whole bar', 'phone-more');
+    await play.leftovers();
   });
 
   /** R2.1 (docs/milestones/R2.md §6): marks on the ground, casts that can be broken, getting up and stepping aside. */

@@ -11,6 +11,7 @@
 import { ADMIN_TOOLS_LIMITS, type ReportCategory } from '@ronnage/protocol';
 import { characterNameKey } from '@ronnage/shared';
 import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm';
+import type { AccountsAdminRepository } from '../accounts-admin/types';
 import { PasswordChanges } from '../auth/password-changes';
 import { createGuestDoor } from '../guests/door';
 import type { GuestDoor } from '../guests/types';
@@ -56,7 +57,7 @@ type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
  * A timestamp of a raw SQL expression: drizzle's node-postgres driver returns timestamptz values
  * outside typed columns as strings.
  */
-function toDate(value: unknown): Date | null {
+export function toDate(value: unknown): Date | null {
   if (value === null || value === undefined) return null;
   if (value instanceof Date) return value;
   if (typeof value !== 'string' && typeof value !== 'number') return null;
@@ -65,7 +66,7 @@ function toDate(value: unknown): Date | null {
 }
 
 /** SQL condition: the sanction row is of `kind` and active at `now`. */
-function activeSanction(kind: SanctionKind, now: Date) {
+export function activeSanction(kind: SanctionKind, now: Date) {
   return and(
     eq(accountSanction.kind, kind),
     isNull(accountSanction.revokedAt),
@@ -74,12 +75,12 @@ function activeSanction(kind: SanctionKind, now: Date) {
 }
 
 /** `banned_until` only when it lies in the future. */
-function futureBan(bannedUntil: Date | null, now: Date): Date | null {
+export function futureBan(bannedUntil: Date | null, now: Date): Date | null {
   return bannedUntil !== null && bannedUntil.getTime() > now.getTime() ? bannedUntil : null;
 }
 
 /** The active mute with the latest end (a `null` end = permanent wins). */
-function latestMute(ends: readonly (Date | null)[]): ActiveMute | null {
+export function latestMute(ends: readonly (Date | null)[]): ActiveMute | null {
   if (ends.length === 0) return null;
   let latest = -Infinity;
   for (const end of ends) {
@@ -210,10 +211,11 @@ async function revokeActive(
   return revoked.length;
 }
 
-/** `guests` = the door of this process (index.ts); the CLI lets nobody in and leaves it out. */
+/** `guests` = the door of this process, `people` = the accounts for the admin menu (index.ts); the CLI needs neither and leaves them out. */
 export function createModerationRepository(
   db: Db,
   guests: GuestDoor = createGuestDoor(),
+  people?: AccountsAdminRepository,
 ): ModerationAdminRepository {
   async function blocksOf(accountId: string): Promise<BlockRecord[]> {
     const rows = await db
@@ -231,6 +233,7 @@ export function createModerationRepository(
   return {
     passwordChanges: new PasswordChanges(),
     guests,
+    ...(people ? { people } : {}),
 
     async joinProfile(accountId, now) {
       if (!isUuid(accountId)) return null;

@@ -11,6 +11,7 @@ import type { ItemCatalog } from '@ronnage/content-schema';
 import type { MetaResponse } from '@ronnage/protocol';
 import type { Appearance } from '@ronnage/shared';
 import type { Translate } from '../../i18n/translator';
+import { isPhoneMode } from '../../input/phone-mode';
 import { createAppearancePanel } from '../appearance-panel';
 import { el, errorBox, showError } from '../dom';
 import { errorOf, nameRulesOf, validateCharacterForm, type FormError } from '../forms';
@@ -18,6 +19,8 @@ import { classEmblem } from './class-emblem';
 import { openingClassOf } from './people';
 import type { RoadGear } from './promise';
 import { createRoadView } from './road-view';
+import { endWriting } from '../touch/keyboard';
+import { phoneCreateTabs } from '../touch/phone/create-tabs';
 
 export interface CreateViewOptions {
   t: Translate;
@@ -186,6 +189,12 @@ export function createCreateView(options: CreateViewOptions): CreateView {
       'aria-describedby': 'character-name-rule character-name-error',
     },
   });
+  // Held sideways, a phone has no room for the heading of this area (phone-lobby.css).
+  if (isPhoneMode()) {
+    input.placeholder = nameTitle;
+    // No words to choose from over the keyboard: a name is in no dictionary, and the row is as high as a field.
+    input.setAttribute('autocorrect', 'off');
+  }
   const submit = el('button', {
     className: 'button button--primary lobby-name__submit',
     text: t(guest ? 'ui.guest.enter' : 'ui.characters.create'),
@@ -209,22 +218,27 @@ export function createCreateView(options: CreateViewOptions): CreateView {
     else input.removeAttribute('aria-invalid');
   };
 
+  const roadRow = road?.element ?? null;
+  const classArea = area(
+    1,
+    classTitle,
+    'lobby-area--class',
+    'lobby-create-class',
+    classes,
+    roadRow,
+  );
+  const lookTitle = t('ui.appearance.title');
+  const lookArea = appearance
+    ? area(2, lookTitle, 'lobby-area--look', 'lobby-create-look', appearance.element)
+    : null;
   const form = el(
     'form',
     {
       className: 'lobby__view',
       attrs: { novalidate: '', 'data-testid': 'lobby-create' },
     },
-    area(1, classTitle, 'lobby-area--class', 'lobby-create-class', classes, road?.element ?? null),
-    appearance
-      ? area(
-          2,
-          t('ui.appearance.title'),
-          'lobby-area--look',
-          'lobby-create-look',
-          appearance.element,
-        )
-      : null,
+    classArea,
+    lookArea,
     guest
       ? el(
           'section',
@@ -245,6 +259,14 @@ export function createCreateView(options: CreateViewOptions): CreateView {
         ),
   );
 
+  if (isPhoneMode() && lookArea)
+    form.prepend(
+      phoneCreateTabs(form, t('ui.characters.title_create'), [
+        { id: 'class', label: classTitle, panel: classArea },
+        { id: 'look', label: lookTitle, panel: lookArea },
+      ]),
+    );
+
   // Live feedback once the player has typed something; the server re-checks everything.
   input.addEventListener('input', () => {
     if (input.value.trim() === '') {
@@ -260,6 +282,7 @@ export function createCreateView(options: CreateViewOptions): CreateView {
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     if (busy) return;
+    endWriting();
     const classId = selectedClass();
     const result =
       guest && classId !== null
@@ -267,7 +290,7 @@ export function createCreateView(options: CreateViewOptions): CreateView {
         : validateCharacterForm(input.value, classId, meta);
     if (!result.ok) {
       showMessage(result.error, result.field === 'name');
-      if (result.field === 'name') input.focus();
+      if (result.field === 'name' && !isPhoneMode()) input.focus();
       return;
     }
     busy = true;
@@ -283,7 +306,7 @@ export function createCreateView(options: CreateViewOptions): CreateView {
         options.onBusy(false);
         // A disabled button drops the focus to the page: give it back, so Enter, Tab and Esc work.
         if (document.activeElement === document.body && form.isConnected && !form.hidden) {
-          (guest ? submit : input).focus();
+          (guest || isPhoneMode() ? submit : input).focus();
         }
       });
   });

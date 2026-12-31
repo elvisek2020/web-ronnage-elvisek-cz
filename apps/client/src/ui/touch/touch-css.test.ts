@@ -42,7 +42,25 @@ describe('sheets of the touch control', () => {
       '--tap: max(36px, calc(44px / var(--ui-scale, 1)));',
     );
     const imports = [...read('main.ts').matchAll(/^import .*?'(\.[^']+)';$/gm)].map(([, at]) => at);
-    expect(imports.at(-1)).toBe('./ui/touch/touch.css');
+    // Behind it only the sheets of a phone.
+    const after = imports.slice(imports.indexOf('./ui/touch/touch.css') + 1);
+    expect(imports).toContain('./ui/touch/touch.css');
+    expect(after.filter((file) => !file?.startsWith('./ui/touch/phone/'))).toEqual([]);
+    expect(after.at(-1)).toBe('./ui/touch/phone/phone.css');
+  });
+
+  it('a sheet of a phone reaches only a phone, or what exists only there', () => {
+    const own =
+      /^(?:html\.is-phone(?![\w-])|:?(?:is\()?\.(?:phone-|round--outer|round__count|turn-sign))/;
+    const sheets = readdirSync(`${src}/ui/touch/phone`).filter((file) => file.endsWith('.css'));
+    expect(sheets).toContain('phone.css');
+    for (const file of sheets)
+      expect(
+        selectors(read(`ui/touch/phone/${file}`)).filter(
+          (one) => !own.test(one) && !/^(?:\d|from$|to$)/.test(one),
+        ),
+        file,
+      ).toEqual([]);
   });
 
   it('the edges of a tablet are zero on a computer', () => {

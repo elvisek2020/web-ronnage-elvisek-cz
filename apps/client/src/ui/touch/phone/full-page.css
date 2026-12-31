@@ -1,0 +1,14 @@
+/* „Zpět na celou obrazovku“ (full-page.ts): between the stick and the round buttons, where nothing else stands. */
+.phone-full-back {
+  position: absolute;
+  bottom: calc(10px + var(--safe-b));
+  left: 50%;
+  z-index: 7;
+  min-height: 44px;
+  border-color: rgb(217 180 90 / 55%);
+  background: rgb(16 14 11 / 92%);
+  color: var(--shell-gold);
+  font-size: 14px;
+  pointer-events: auto;
+  translate: -50% 0;
+}

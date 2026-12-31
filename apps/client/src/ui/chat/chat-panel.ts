@@ -33,6 +33,7 @@ import {
 import type { ChatSettingsStore } from '../../chat/chat-settings';
 import type { StickyChannel } from '../../chat/slash-commands';
 import type { Translate } from '../../i18n/translator';
+import { isPhoneMode } from '../../input/phone-mode';
 import { isTouchMode, whenTouch } from '../../input/touch-mode';
 import { WORLD_THROUGH_ATTRIBUTE } from '../../input/world-through';
 import { el } from '../dom';
@@ -523,7 +524,7 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
       count.hidden = badge === '';
       button.replaceChildren(
         ...(line ? [] : [word]),
-        chatIcon(line ? 'expand' : 'collapse'),
+        chatIcon(line ? (isPhoneMode() ? 'bubble' : 'expand') : 'collapse'),
         count,
       );
     }

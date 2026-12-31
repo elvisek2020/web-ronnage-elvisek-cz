@@ -401,10 +401,11 @@ export function maxZoomFor(
   vp: Omit<AtlasViewport, 'maxZoom'>,
   pxPerM: number,
   oversample = 3.2,
+  most = ATLAS_MAX_ZOOM,
 ): number {
   const fit = fitScale(vp);
-  if (!(fit > 0)) return ATLAS_MAX_ZOOM;
-  return Math.max(ATLAS_MIN_ZOOM, Math.min(ATLAS_MAX_ZOOM, (pxPerM * oversample) / fit));
+  if (!(fit > 0)) return most;
+  return Math.max(ATLAS_MIN_ZOOM, Math.min(most, (pxPerM * oversample) / fit));
 }
 
 /** CSS px per metre at zoom 1 (the whole zone fits the viewport). */
@@ -513,14 +514,38 @@ export function zoomAt(
   );
 }
 
-/** M4.15: the view of an opening atlas: the own character in the middle, the last zoom or closer. */
+/**
+ * M4.15: the view of an opening atlas: the own character in the middle, the last zoom or closer. `leastPxPerM` = not smaller than
+ * that, whatever the page: on a phone the whole zone is so small that three times as near would still be one heap of signs.
+ */
 export function openingView(
   last: AtlasView,
   self: { x: number; z: number },
   vp: AtlasViewport,
+  leastPxPerM = 0,
 ): AtlasView {
-  const zoom = Math.max(last.zoom, ATLAS_OPEN_ZOOM);
+  const zoom = Math.max(last.zoom, ATLAS_OPEN_ZOOM, leastPxPerM / fitScale(vp));
   return clampView({ cx: self.x, cz: self.z, zoom }, vp);
+}
+
+/** Two fingers on the map: where they went down and where they are now (viewport px). */
+export type FingerPair = readonly [
+  { readonly sx: number; readonly sy: number },
+  { readonly sx: number; readonly sy: number },
+];
+
+/** The view after two fingers moved apart, together or along: what was under their middle stays there. `from` = as they went down. */
+export function pinchView(
+  from: AtlasView,
+  vp: AtlasViewport,
+  start: FingerPair,
+  now: FingerPair,
+): AtlasView {
+  const spread = ([a, b]: FingerPair) => Math.max(1, Math.hypot(a.sx - b.sx, a.sy - b.sy));
+  const middle = ([a, b]: FingerPair) => ({ sx: (a.sx + b.sx) / 2, sy: (a.sy + b.sy) / 2 });
+  const [at, to] = [middle(start), middle(now)];
+  const near = zoomAt(from, vp, spread(now) / spread(start), at.sx, at.sy);
+  return panBy(near, vp, to.sx - at.sx, to.sy - at.sy);
 }
 
 /** M4.15: a screen point pulled inside the viewport (`inset` px from its edges). */
@@ -567,9 +592,10 @@ const FOCUS_SHARE = 0.4;
 export function placeView(
   target: { x: number; z: number; radiusM: number },
   vp: AtlasViewport,
+  nearest = PLACE_MAX_ZOOM,
 ): AtlasView {
   const wanted = (Math.min(vp.width, vp.height) * FOCUS_SHARE) / (2 * Math.max(target.radiusM, 1));
-  const zoom = Math.max(PERSON_MIN_ZOOM, Math.min(wanted / fitScale(vp), PLACE_MAX_ZOOM));
+  const zoom = Math.max(PERSON_MIN_ZOOM, Math.min(wanted / fitScale(vp), nearest));
   return clampView({ cx: target.x, cz: target.z, zoom }, vp);
 }
 /** Not closer than this: the way there should stay in sight. */

@@ -1,4 +1,7 @@
-/** One line on the title screen: how an iPad puts the game on its home screen. With × it is gone for good. */
+/**
+ * One line on the title screen: how an iPad or an iPhone puts the game on its home screen. With × it is gone for good. An iPhone hears of it
+ * only after its first game: on the first visit it would stand before „Hrát“ for somebody who does not know yet what he would keep.
+ */
 import type { Translate } from '../../i18n/translator';
 import { el } from '../dom';
 import type { InstallHint } from '../fullscreen';
@@ -16,6 +19,9 @@ export interface InstallNoteOptions {
 /** Of the device, not of the account: every iPad has a home screen of its own. */
 export const INSTALL_NOTE_KEY = 'ronnage.install.v1';
 
+/** Somebody has played on this device (`phone/played.ts`). */
+export const PLAYED_KEY = 'ronnage.played.v1';
+
 /** Null = nothing to say: another browser, the icon itself, or the player closed it once. */
 export function createInstallNote({
   t,
@@ -23,7 +29,8 @@ export function createInstallNote({
   storage,
   guest = false,
 }: InstallNoteOptions): HTMLElement | null {
-  if (hint !== 'ipad' || storage?.getItem(INSTALL_NOTE_KEY)) return null;
+  if ((hint !== 'ipad' && hint !== 'iphone') || storage?.getItem(INSTALL_NOTE_KEY)) return null;
+  if (hint === 'iphone' && !storage?.getItem(PLAYED_KEY)) return null;
   const label = t('ui.touch.install_close');
   const close = el(
     'button',
@@ -38,7 +45,7 @@ export function createInstallNote({
     { className: 'install-note', attrs: { 'data-testid': 'install-note' } },
     el('p', {
       className: 'install-note__text',
-      text: t(guest ? 'ui.guest.install_note' : 'ui.fullscreen.install_ipad'),
+      text: t(guest ? 'ui.guest.install_note' : `ui.fullscreen.install_${hint}`),
     }),
     close,
   );

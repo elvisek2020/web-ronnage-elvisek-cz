@@ -12,6 +12,7 @@ import { noticeMsOf } from '../notice-time';
 import { createProgressHud, type ProgressHud } from '../progress-hud';
 // M4.11: top-left column (menu button + status box), its layout tokens and the window buttons.
 import '../styles/hud-layout.css';
+import { RELOAD_KEY } from './message-screen';
 
 export interface WorldHudOptions {
   t: Translate;
@@ -44,6 +45,8 @@ export interface EndedActions {
   rejoin?: () => void;
   /** "Zpět na výběr postavy". */
   back?: () => void;
+  /** "Načíst novou verzi": only a new page helps. An icon on a home screen has no reload of its own. */
+  reload?: () => void;
 }
 
 export interface WorldHud extends Screen {
@@ -465,6 +468,9 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
       }
       if (actions.back) {
         noticeActions.append(button(t('ui.world.back_to_characters'), actions.back, 'button'));
+      }
+      if (actions.reload) {
+        noticeActions.append(button(t(RELOAD_KEY), actions.reload, 'button button--primary'));
       }
     },
   };

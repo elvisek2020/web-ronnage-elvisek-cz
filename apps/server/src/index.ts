@@ -5,6 +5,7 @@
  * the metrics listener and the database pool.
  */
 import { GAME_MODULES } from '@ronnage/sim';
+import { accountsAdminRulesOf } from './accounts-admin';
 import { createGameServer, listen } from './app';
 import { type Config, DEV_JWT_SECRET, loadConfig } from './config';
 import { loadContent, startZoneId } from './content';
@@ -29,6 +30,7 @@ import { createMaintenanceMonitor } from './maintenance';
 import { createMetrics, createMetricsServer } from './metrics';
 import {
   createAccountRepository,
+  createAccountsAdminRepository,
   createAccountSettingsRepository,
   createBotRepository,
   createBugReportRepository,
@@ -96,7 +98,15 @@ async function main(config: Config, log: Logger): Promise<void> {
     saveOpen: saveGuestsOpen(database.db),
     counts: guests,
   });
-  const moderation = createModerationRepository(database.db, guestDoor);
+  const moderation = createModerationRepository(
+    database.db,
+    guestDoor,
+    // U1 (ADR 0106): people, their characters and things for the admin.
+    createAccountsAdminRepository(
+      database.db,
+      accountsAdminRulesOf(content, config.REFRESH_TOKEN_TTL_S),
+    ),
+  );
   // M5 (ADR 0027): the InventoryService (every item/currency movement = one transaction + ledger).
   const inventory = createInventoryRepository(database.db, inventoryRulesOf(content), {
     logger: log,

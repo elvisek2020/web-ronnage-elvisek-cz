@@ -220,6 +220,11 @@ export class ZoneAdmin implements SocialAdmin {
     this.areas = (Object.hasOwn(zones, deps.zoneId) ? zones[deps.zoneId]?.areas : undefined) ?? [];
   }
 
+  /** U1: the level „Uživatelé“ shows of somebody in the world. */
+  levelOf(entity: EntityId): number {
+    return this.host.levelOf(entity);
+  }
+
   /** `gm_who`: the live members of the zone (sorted, at most `ADMIN_LIMITS.maxWhoEntries`). */
   who(): GmWhoMessage {
     const nowMs = this.deps.now();

@@ -25,6 +25,7 @@ import { menuItem } from './menu-item';
 import { bindMenuKeys, type OverlayHandle, type OverlayHost, type OverlayVariant } from './overlay';
 import { createSettingsPanel } from './settings/settings-panel';
 import type { SettingsTabId } from './settings/settings-tabs';
+import { phoneAdvice } from './touch/phone/welcome';
 
 export type ShellPanel = 'settings' | 'about' | 'news';
 
@@ -99,6 +100,7 @@ export function openShellPanel(
               context.desktop?.open();
             },
           }),
+        phoneAdvice: phoneAdvice(t),
         close,
       });
       break;

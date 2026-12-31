@@ -52,4 +52,31 @@ describe('createTranslator', () => {
     expect(words('ui.b')).toBe('Batoh');
     expect(words('ui.missing')).toBe('ui.missing');
   });
+
+  it('takes the text of a phone before the one for fingers, and only on a phone', () => {
+    let phone = false;
+    const words = createTranslator(
+      'cs',
+      {
+        'ui.a': 'Klikni',
+        'touch.ui.a': 'Ťukni vlevo dole',
+        'phone.ui.a': 'Ťukni vpravo nahoře',
+        'ui.b': 'Klikni sem',
+        'touch.ui.b': 'Ťukni sem',
+        'ui.c': 'Batoh',
+        'phone.ui.c': 'Batoh v nabídce',
+      },
+      () => true,
+      () => phone,
+    );
+    expect(words('ui.a')).toBe('Ťukni vlevo dole');
+    expect(words('ui.c')).toBe('Batoh');
+    phone = true;
+    expect(['ui.a', 'ui.b', 'ui.c', 'ui.d'].map((key) => words(key))).toEqual([
+      'Ťukni vpravo nahoře',
+      'Ťukni sem',
+      'Batoh v nabídce',
+      'ui.d',
+    ]);
+  });
 });

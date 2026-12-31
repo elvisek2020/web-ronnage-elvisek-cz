@@ -1,0 +1,911 @@
+/*
+ * What comes and goes in the world of a phone: notices, banners, cards, frames of friends (docs/modules/client-phone.md). Three places, all
+ * around the character: the lane in the middle at the top (the place of the target frame, under it while there is a target), a row of frames
+ * under the line of the quest, and the lower middle over the own cast bar. In the lane big things take turns, short words stand under them.
+ */
+html.is-phone .screen--world {
+  --lane-first: 4px;
+  /* The line of a connection that is not up. */
+  --line-h: 0px;
+  --lane-top: calc(var(--lane-first) + var(--line-h));
+  --lane-x: 50%;
+  /* Between the own bars and the button of the chat. */
+  --lane-wide: min(330px, calc(var(--hud-width, 100vw) - 436px));
+  --maintenance-banner-h: 28px;
+  --event-banner-h: 44px;
+  --event-reward-h: 58px;
+  /* Where the next thing of the lane begins. */
+  --lane-next: calc(var(--lane-top) + var(--events-top, 0px) + var(--event-stack-h, 0px));
+  --area-banner-top: var(--lane-next);
+  /* The circles stay where the thumb knows them, also at a waystone (touch/action-grid.css). */
+  --grid-right: var(--rim-x) !important;
+  --under-area: 0px;
+}
+
+html.is-phone .screen--world:has(.hud__target:not([hidden])) {
+  --lane-first: 52px;
+}
+
+html.is-phone .screen--world:has(.hud__target:not([hidden]) .effect-row--target:not([hidden])) {
+  --lane-first: 72px;
+}
+
+/* Not up: said under the target and by the button of the menu, for as long as it lasts. The screen of the maintenance says its own. */
+html.is-phone
+  .screen--world:has(
+    .hud__status[data-state]:not([data-state='connected'], [data-state='maintenance'])
+  ) {
+  --line-h: 30px;
+}
+
+html.is-phone .screen--world .hud__topleft > .hud__info {
+  display: none;
+}
+
+html.is-phone
+  .screen--world
+  .hud__topleft:has(
+    .hud__status[data-state]:not([data-state='connected'], [data-state='maintenance'])
+  )
+  > .hud__info {
+  position: absolute;
+  top: var(--lane-first);
+  left: var(--lane-x);
+  z-index: 8;
+  display: block;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 0;
+  max-width: var(--lane-wide);
+  height: 26px;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--hud-wait);
+  border-radius: 13px;
+  background: rgb(16 20 24 / 92%);
+  clip-path: none;
+  font-size: 13px;
+  line-height: 24px;
+  translate: -50% 0;
+}
+
+html.is-phone .hud__info > :not(.hud__status) {
+  display: none;
+}
+
+html.is-phone .hud__status-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html.is-phone
+  .screen--world:has(
+    .hud__status[data-state]:not([data-state='connected'], [data-state='maintenance'])
+  )
+  .phone-menu::after {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #15120f;
+  border-radius: 50%;
+  background: var(--hud-bad);
+  content: '';
+}
+
+/* A longer row of own effects ends inside the lane on a small phone. */
+html.is-phone .screen--world:has(.effect-row--self:not([hidden]) > .effect-icon:nth-child(2)) {
+  --lane-x: min(max(50%, 494px), calc(100% - 138px - var(--lane-wide) / 2));
+}
+
+html.is-phone .screen--world:has(.nav-banner--visible) {
+  --under-area: 46px;
+}
+
+/* The banners never push the target. */
+html.is-phone .screen--world .hud__target.hud__target {
+  top: 4px;
+}
+
+/* From the top down; the place of the row is in phone.css. */
+html.is-phone .screen--world .effect-row--self {
+  bottom: auto;
+  flex-wrap: wrap;
+}
+
+/* „Uhni!“ is alone in the lane while it stands there. */
+html.is-phone
+  .screen--world:has(.dodge-word:not([hidden]))
+  :is(.hud__toast, .event-banner, .event-reward, .discovery-toasts, .nav-banner) {
+  visibility: hidden;
+}
+
+/* A page of 265 to 280 px has room for one line between the target and the own head: in a fight a short word stands there instead of the event. */
+@media (height < 312px) {
+  html.is-phone
+    .screen--world:has(.hud__target:not([hidden])):has(
+      :is(.hud__notice, .hud__toast):not([hidden])
+    ) {
+    --lane-next: calc(var(--lane-top) + var(--events-top, 0px));
+  }
+
+  html.is-phone
+    .screen--world:has(.hud__target:not([hidden])):has(:is(.hud__notice, .hud__toast):not([hidden]))
+    .event-banner {
+    visibility: hidden;
+  }
+}
+
+html.is-phone .effect-row--target .effect-icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* --- short words ---------------------------------------------------------------------------------------------- */
+html.is-phone .screen--world .hud__notice.hud__notice.hud__notice,
+html.is-phone .screen--world .hud__toast.hud__toast.hud__toast {
+  top: var(--lane-next);
+  left: var(--lane-x);
+  z-index: 8;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: var(--lane-wide);
+  margin-top: var(--under-area);
+  padding: 4px 12px;
+  background: rgb(16 20 24 / 84%);
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+html.is-phone .screen--world .hud__notice.hud__notice.hud__notice:not([hidden]) ~ .hud__toast {
+  margin-top: calc(var(--under-area) + 46px);
+}
+
+html.is-phone
+  .screen--world
+  .hud__notice.hud__notice.hud__notice:not([hidden]):has(.hud__notice-actions:not(:empty))
+  ~ .hud__toast {
+  margin-top: calc(var(--under-area) + 96px);
+}
+
+html.is-phone .hud__notice-actions:not(:empty) {
+  flex-wrap: nowrap;
+  margin: 4px 0 2px;
+}
+
+html.is-phone .hud__notice-actions .button {
+  padding: 4px 9px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+html.is-phone .screen--world .slow-offer.slow-offer.slow-offer {
+  gap: 4px;
+  padding: 6px 10px;
+}
+
+/* --- banners of events, fights and of the server --------------------------------------------------------------- */
+html.is-phone :is(.event-banner, .event-reward, .encounter-banner) {
+  left: var(--lane-x);
+  width: var(--lane-wide);
+  min-width: 0;
+}
+
+html.is-phone .screen--world :is(.event-banner, .encounter-banner) {
+  top: calc(var(--lane-top) + var(--events-top));
+  height: calc(var(--event-banner-h) - 4px);
+}
+
+html.is-phone .screen--world .event-banner {
+  grid-template-rows: auto auto;
+  gap: 0;
+  align-content: center;
+  padding: 1px 10px 3px;
+}
+
+html.is-phone .event-banner__label {
+  display: none;
+}
+
+html.is-phone .screen--world .event-banner__title {
+  font-size: 13px;
+  line-height: 17px;
+}
+
+html.is-phone .screen--world .event-banner__status {
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* The own part is the line along the lower edge, as with two banners at once (styles/events.css). */
+html.is-phone .event-banner__contribution {
+  position: absolute;
+  inset: auto 0 0;
+  display: block;
+  height: 3px;
+}
+
+html.is-phone .event-banner__bar {
+  height: 3px;
+  border-radius: 0;
+}
+
+html.is-phone :is(.event-banner__share, .event-banner__note) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* A raid and the step of a chain: one under the other, a line each. In a fight one of them is a line as well: the character stands under it. */
+html.is-phone .screen--world:has(.hud__target:not([hidden])):not([data-event-banner='2']) {
+  --event-banner-h: 24px;
+}
+
+html.is-phone .screen--world:has(.hud__target:not([hidden])) .event-banner,
+html.is-phone .screen--world[data-event-banner='2'] .event-banner {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 20px;
+  padding: 0 10px 2px;
+}
+
+html.is-phone .screen--world[data-event-banner='2'] .event-banner--chain {
+  margin-top: 21px;
+}
+
+/* How much is left is worth more than the whole name. */
+html.is-phone .screen--world[data-event-banner='2'] .event-banner__head,
+html.is-phone .screen--world:has(.hud__target:not([hidden])) .event-banner__head {
+  flex: 1;
+  min-width: 0;
+}
+
+html.is-phone .screen--world[data-event-banner='2'] .event-banner__status,
+html.is-phone .screen--world:has(.hud__target:not([hidden])) .event-banner__status {
+  flex: none;
+}
+
+/* A small phone: the numbers alone, two letters of a name say nothing. */
+@media (width < 860px) {
+  html.is-phone
+    .screen--world:has(.hud__target:not([hidden])):not([data-event-banner='2'])
+    .event-banner__head {
+    display: none;
+  }
+
+  html.is-phone
+    .screen--world:has(.hud__target:not([hidden])):not([data-event-banner='2'])
+    .event-banner {
+    justify-content: center;
+  }
+}
+
+html.is-phone .screen--world .event-reward {
+  top: calc(var(--lane-top) + var(--events-top));
+  max-height: none;
+  padding: 2px 10px 4px;
+}
+
+html.is-phone .screen--world[data-event-banner] .event-reward {
+  top: calc(var(--lane-top) + var(--events-top) + var(--event-banner-h));
+}
+
+html.is-phone .event-reward__title {
+  font-size: 13px;
+  line-height: 17px;
+}
+
+html.is-phone .event-reward__name {
+  display: none;
+}
+
+html.is-phone :is(.event-reward__details, .event-reward__forfeited) {
+  font-size: 12px;
+}
+
+html.is-phone .event-reward__line {
+  display: inline;
+}
+
+html.is-phone .event-reward__icon {
+  width: 16px;
+  height: 16px;
+}
+
+html.is-phone .encounter-banner {
+  grid-template-rows: auto auto;
+  gap: 0;
+  padding: 0 18px 2px;
+}
+
+/* With the health of the creature in it: then there is no target frame over it. */
+html.is-phone
+  .screen--world:has(.encounter-banner:not([hidden]) .encounter-banner__body:not([hidden])) {
+  --event-banner-h: 60px;
+}
+
+html.is-phone .encounter-banner:has(.encounter-banner__body:not([hidden])) {
+  grid-template-rows: auto auto auto;
+}
+
+html.is-phone .encounter-banner__draughts {
+  right: 4px;
+}
+
+html.is-phone .encounter-banner__label {
+  display: none;
+}
+
+html.is-phone .encounter-banner__title {
+  font-size: 14px;
+  line-height: 18px;
+}
+
+html.is-phone .encounter-banner__status {
+  font-size: 12px;
+  line-height: 17px;
+}
+
+html.is-phone .screen--world .maintenance-banner {
+  top: var(--lane-top);
+  left: var(--lane-x);
+  flex-direction: row;
+  gap: 8px;
+  align-items: center;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 0;
+  max-width: var(--lane-wide);
+  height: 25px;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+html.is-phone .maintenance-banner__title {
+  font-size: 13px;
+}
+
+/* Why and what is saved is in the chat as well. */
+html.is-phone .maintenance-banner__details {
+  display: none;
+}
+
+/* --- names of places, discoveries, finished quests, finds ------------------------------------------------------ */
+html.is-phone .screen--world .nav-banner {
+  left: var(--lane-x);
+  max-width: var(--lane-wide);
+}
+
+html.is-phone .screen--world .nav-banner__title {
+  font-size: 18px;
+  white-space: nowrap;
+}
+
+html.is-phone .screen--world .nav-banner__title::after {
+  margin-top: 2px;
+}
+
+html.is-phone .screen--world .nav-banner__subtitle {
+  margin-top: 2px;
+  font-size: 12px;
+}
+
+html.is-phone .screen--world .discovery-toasts {
+  top: var(--lane-next);
+  left: var(--lane-x);
+  width: var(--lane-wide);
+}
+
+html.is-phone .discovery-toast {
+  padding-top: 0;
+}
+
+html.is-phone .discovery-toast::before {
+  inset: 2px 0;
+  border-radius: 30px;
+  background: rgb(10 9 8 / 50%);
+  box-shadow: 0 0 16px 10px rgb(10 9 8 / 50%);
+}
+
+html.is-phone .screen--world .discovery-toast__ring {
+  display: none;
+}
+
+html.is-phone .discovery-toast__kicker {
+  font-size: 12px;
+  letter-spacing: 0.3em;
+}
+
+html.is-phone .discovery-toast__name {
+  margin: 0;
+  font-size: 19px;
+}
+
+html.is-phone .discovery-toast__text {
+  margin: 1px 0 0;
+  font-size: 12.5px;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+html.is-phone .screen--world :is(.quest-complete, .finale, .find-card) {
+  top: 4px;
+  gap: 8px;
+  max-width: calc(100% - 436px);
+  padding: 4px 12px 6px 8px;
+  font-size: 12.5px;
+}
+
+html.is-phone .wreath {
+  width: 56px;
+  height: 56px;
+}
+
+html.is-phone .quest-complete h2 {
+  font-size: 17px;
+}
+
+html.is-phone .quest-complete__loot {
+  gap: 2px 0.9em;
+}
+
+html.is-phone .quest-complete__loot li {
+  --slot: 22px;
+}
+
+html.is-phone .screen--world .finale {
+  max-width: calc(100% - 290px);
+}
+
+html.is-phone .find-card__art {
+  width: 40px;
+  height: 40px;
+}
+
+/* --- cards that ask or teach ----------------------------------------------------------------------------------- */
+/* The first steps are read in the first fight as well, so they stand at the side, under the line of the quest and the frames of friends.
+   One sentence, how many there are, and the button that ends them. The stick may begin under them and beside them. */
+html.is-phone .screen--world {
+  --friends-h: 0px;
+}
+
+html.is-phone .screen--world:has(.hud__friends .friend-frame) {
+  --friends-h: 50px;
+}
+
+html.is-phone .screen--world:has(.hud__friends .party-frame ~ .party-frame),
+html.is-phone .screen--world:has(.hud__friends .party-frame):has(.hud__friends .companion-frame) {
+  --friends-h: 100px;
+}
+
+html.is-phone .hud__tutorial {
+  position: absolute;
+  top: calc(100px + var(--friends-h));
+  left: var(--rim-l);
+  z-index: 5;
+  display: block;
+  width: 252px;
+  margin: 0;
+}
+
+html.is-phone .hud__tutorial .tutorial-panel {
+  display: grid;
+  grid-template: auto auto / minmax(0, 1fr) 44px;
+  gap: 0;
+  align-items: center;
+  min-height: 44px;
+  max-height: none;
+  padding: 4px 0 4px 10px;
+  overflow: hidden;
+}
+
+html.is-phone .tutorial-panel__head {
+  display: contents;
+}
+
+html.is-phone :is(.tutorial-panel__title, .tutorial-panel__heading) {
+  display: none;
+}
+
+html.is-phone .tutorial-panel__progress {
+  grid-area: 2 / 1;
+  justify-self: start;
+  font-size: 11.5px;
+  line-height: 14px;
+}
+
+html.is-phone .tutorial-panel__dismiss {
+  grid-area: 1 / 2 / 3 / 3;
+  align-self: start;
+  width: 44px;
+  height: 44px;
+  margin: -4px 0 0;
+}
+
+html.is-phone .tutorial-panel__text {
+  grid-area: 1 / 1;
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 17px;
+}
+
+/* An invitation waits at the side, in the place of the first steps and the frames: in the middle it would hide the own character. */
+html.is-phone .screen--world .party-card {
+  top: 100px;
+  left: var(--rim-l);
+  z-index: 7;
+  gap: 6px;
+  width: 252px;
+  padding: 6px 8px 9px;
+  transform: none;
+  translate: none;
+}
+
+html.is-phone
+  .screen--world:has(.party-card:not([hidden]))
+  :is(.hud__tutorial, .hud__friends, .stick-area.is-new) {
+  visibility: hidden;
+}
+
+html.is-phone .party-card__who {
+  gap: 8px;
+}
+
+html.is-phone .party-card__who .class-emblem {
+  width: 32px;
+  height: 32px;
+}
+
+html.is-phone .party-card__text {
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+html.is-phone .party-card__text > small {
+  font-size: 12px;
+}
+
+html.is-phone .party-card__answers {
+  gap: 8px;
+}
+
+html.is-phone .party-card__answers > button {
+  min-height: 44px;
+  font-size: 14px;
+}
+
+/* One big thing at a time in the lane. */
+html.is-phone .screen--world[data-quest-moment],
+html.is-phone .screen--world:has(.nav-banner--visible),
+html.is-phone .screen--world:has(.discovery-toast--in),
+html.is-phone .screen--world:has(.find-card),
+html.is-phone .screen--world:has(.hud__notice:not([hidden])) {
+  --lane-cards: hidden;
+}
+
+html.is-phone .travel-slot {
+  visibility: var(--lane-cards, visible);
+}
+
+/* Nobody travels out of a fight, and under the target the stones would lie over the own character. */
+html.is-phone .screen--world:has(.hud__target:not([hidden])) .travel-slot,
+html.is-phone
+  .screen--world:has(.hud__death:not([hidden]))
+  :is(.hud__tutorial, .hud__friends, .party-card, .travel-slot, .chat) {
+  display: none;
+}
+
+/* Over the frames of friends: a high one reaches down to them on a small phone. */
+html.is-phone .hud__events {
+  z-index: 6;
+}
+
+html.is-phone .hud__death {
+  z-index: 9;
+  gap: 4px;
+  min-width: 300px;
+  max-width: 380px;
+  padding: 10px 18px 12px;
+}
+
+html.is-phone .death__title {
+  font-size: 19px;
+}
+
+/* --- a waystone: one button that opens the map, which has the stones --------------------------------------------- */
+/* Less than one line: the quests look for a column here (quests/tracker-place.ts) and stay at the left, the companion as well. */
+html.is-phone .screen--world .hud__right {
+  inset: 0 0 auto;
+  width: auto;
+  height: 20px;
+}
+
+html.is-phone .travel-slot {
+  position: absolute;
+  top: var(--lane-next);
+  left: var(--lane-x);
+  width: max-content;
+  translate: -50% 0;
+}
+
+html.is-phone .screen--world .travel-panel.travel-panel:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+  width: auto !important;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html.is-phone :is(.travel-panel__header, .travel-panel__hint, .travel-panel__list) {
+  display: none !important;
+}
+
+html.is-phone .screen--world .travel-panel .travel-panel__map {
+  display: block;
+  order: -1;
+  width: auto;
+  min-width: 132px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 20px;
+  border: 1px solid #7fd8cf;
+  border-radius: 22px;
+  background: rgb(10 38 38 / 90%);
+  color: #d6fff9;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+html.is-phone .travel-panel__cooldown {
+  width: max-content;
+  margin: 0;
+  padding: 0 10px 3px;
+  border-radius: 8px;
+  background: rgb(16 20 24 / 78%);
+}
+
+html.is-phone .travel-panel__cooldown-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* What is said there stands under the button. */
+html.is-phone .screen--world:has(.travel-panel:not([hidden])) :is(.hud__notice, .hud__toast) {
+  --under-area: 48px;
+}
+
+/* --- the lower middle ------------------------------------------------------------------------------------------ */
+html.is-phone .travel-channel.travel-channel {
+  bottom: 6px;
+  left: 50%;
+  flex-direction: column-reverse;
+  gap: 2px;
+  width: 220px;
+}
+
+/* They end before the button of the whole bar, also on a small phone, and stand as low as the bar of an own cast lets them. */
+html.is-phone .loot-toasts.loot-toasts {
+  right: calc(228px + 44px + var(--rim-x) + 10px);
+  bottom: 6px;
+  left: auto;
+  gap: 2px;
+  align-items: flex-end;
+  transform: none;
+  translate: none;
+}
+
+html.is-phone .screen--world:has(.cast-bar--own:not([hidden])) .loot-toasts.loot-toasts {
+  bottom: 34px;
+}
+
+html.is-phone .screen--world.phone-bar-open .loot-toasts.loot-toasts {
+  bottom: 116px;
+}
+
+/* With the bar open in a fight there is no room for them beside the character, and an announced blow has to be seen whole; the journal in
+   the chat has them. */
+html.is-phone .screen--world:has(.dodge-word:not([hidden])) .loot-toasts,
+html.is-phone .screen--world.phone-bar-open:has(.hud__target:not([hidden])) .loot-toasts {
+  visibility: hidden;
+}
+
+html.is-phone .loot-toast {
+  padding: 1px 10px 1px 4px;
+  font-size: 13px;
+}
+
+html.is-phone .loot-toast__icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* --- friends and the companion: under the line of the quest, over the first centimetre of the stick --------------- */
+/* Two under each other, a third one beside them: the row ends before the own character. */
+html.is-phone .hud__friends {
+  position: absolute;
+  top: 100px;
+  left: var(--rim-l);
+  z-index: 5;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(2, auto);
+  gap: 4px;
+  margin: 0;
+}
+
+html.is-phone :is(.hud__friends > .party-frames, .party-frames__list) {
+  display: contents;
+}
+
+html.is-phone .friend-frame {
+  width: 196px;
+  /* 44 px to tap between its edges. */
+  height: 46px;
+  border-left-width: 3px;
+}
+
+html.is-phone .hud__friends:has(.party-frame ~ .party-frame):has(.companion-frame) .friend-frame {
+  width: 158px;
+}
+
+@media (width < 680px) {
+  html.is-phone .hud__friends:has(.party-frame ~ .party-frame):has(.companion-frame) .friend-frame {
+    width: 134px;
+  }
+}
+
+/* There the whole frame is the whistle. */
+html.is-phone .hud__friends:has(.party-frame ~ .party-frame) .companion-frame__call {
+  display: none;
+}
+
+html.is-phone :is(.party-frame__body, .companion-frame__body) {
+  column-gap: 7px;
+  padding-left: 4px;
+}
+
+html.is-phone :is(.party-frame .class-emblem, .companion-frame__sign) {
+  width: 28px;
+  height: 28px;
+}
+
+html.is-phone .party-frame .class-emblem__icon {
+  width: 15px;
+  height: 15px;
+}
+
+html.is-phone .party-frame__sign:not(:empty) {
+  width: 16px;
+  height: 16px;
+}
+
+html.is-phone :is(.party-frame__name, .companion-frame__name) {
+  font-size: 12.5px;
+}
+
+html.is-phone .party-frame__level {
+  font-size: 12px;
+}
+
+/* The arrow stays, how far it is says the map: the bars need the room. */
+html.is-phone .party-frame__way {
+  font-size: 0;
+}
+
+html.is-phone :is(.party-frame__menu, .companion-frame__menu) {
+  width: 44px;
+  margin-left: -8px;
+}
+
+/* Over the frames: beside them stands the character. */
+html.is-phone .party-menu {
+  left: 0;
+  width: 320px;
+  max-height: calc(var(--hud-height) - 104px);
+  padding: 8px;
+}
+
+html.is-phone .hud__friends .companion-menu {
+  max-height: calc(var(--hud-height) - 104px);
+  overflow-y: auto;
+}
+
+/* One card at a time. */
+html.is-phone .screen--world:has(.tutorial-panel:not([hidden])) .party-note {
+  display: none;
+}
+
+html.is-phone .party-note {
+  top: calc(100% + 6px);
+  left: 0;
+  width: 252px;
+}
+
+/* --- numbers for whoever asked for them ------------------------------------------------------------------------- */
+html.is-phone .screen--world > .perf.perf {
+  bottom: 4px;
+  left: 4px;
+  width: 236px;
+}
+
+/* --- words in the world ------------------------------------------------------------------------------------------ */
+/* What is in a plate, never the plate: its place is written in px of the page (render/label-layer.ts), its size is measured outside. */
+html.is-phone .nameplate > * {
+  zoom: 0.86;
+}
+
+/* The own name says nothing new and stands where the numbers of a fight are. */
+html.is-phone .nameplate--self {
+  display: none;
+}
+
+/* One line for a creature and for a person: the second one stood on whoever is behind them. */
+html.is-phone .nameplate--mob,
+html.is-phone .nameplate--player:not(.nameplate--self) {
+  display: grid;
+  grid-template-columns: repeat(5, auto);
+  gap: 0;
+  align-items: baseline;
+}
+
+html.is-phone .nameplate:is(.nameplate--mob, .nameplate--player) > .nameplate__level {
+  margin-left: 6px;
+}
+
+html.is-phone .nameplate > .nameplate__hp {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
+html.is-phone .npc-plate__body {
+  display: flex;
+  flex-direction: row-reverse;
+  gap: 5px;
+  align-items: center;
+  padding: 1px 14px 2px;
+}
+
+/* The drawing says what somebody does, the word is in the talk. */
+html.is-phone .npc-plate__body:has(> .npc-plate__name) > .npc-plate__role {
+  gap: 0;
+  font-size: 0;
+}
+
+/* The round button says „promluvit“; the plate only shows who would answer. */
+html.is-phone .npc-plate:has(.npc-plate__body) .npc-plate__prompt {
+  display: none;
+}
+
+html.is-phone .npc-plate:has(.npc-plate__prompt:not([hidden])) > .npc-plate__body {
+  background: linear-gradient(90deg, transparent, rgb(62 47 22 / 92%) 16% 84%, transparent);
+  color: #ffe19a;
+}
+
+/* --- the silence of a fight: thinner slabs, or they lie on the words of the lane ---------------------------------- */
+html.is-phone .silence {
+  --silence-w: 14px;
+}
+
+html.is-phone .silence__word:not(.is-long) {
+  font-size: 32px;
+}
+
+html.is-phone .silence__word.is-long {
+  font-size: 19px;
+}
+
+/* The small second line would be too small to read. */
+html.is-phone :is(.nameplate__level:not(:empty), .nameplate__waystone) {
+  font-size: 12.5px;
+}

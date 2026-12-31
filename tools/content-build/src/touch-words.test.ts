@@ -34,6 +34,7 @@ const RIGHT: readonly (readonly [RegExp, string])[] = [
   [/^ui\.shop\.sell_hint$/, 'the line of keys, shown once a key was pressed'],
   [/^email\./, 'a mail does not know where it is read'],
   [/^ui\.desktop\./, 'the application for a computer'],
+  [/^ui\.phone\.blind(?:_world)?$/, 'the keyboard of the phone itself, which covers the page'],
   [/^find\.lone_handle\./, 'the handle of a door'],
 ];
 
