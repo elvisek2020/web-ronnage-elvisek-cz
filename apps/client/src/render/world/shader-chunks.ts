@@ -64,20 +64,33 @@ export const ROCK_COOL_Y: readonly [number, number] = [55, 120];
 export const zoomNoiseGlsl = (at: string, i: string, f: string): string =>
   `mix(wNoise(${at} * exp2(-${i}) + 3.3), wNoise(${at} * exp2(-${i} - 1.0) + 3.3), ${f})`;
 
-/** The four corners of a cell worked out in the shader. */
+/**
+ * The four corners of a cell worked out in the shader. `wHash4` is `wHash` of the corners (x.x, y.x), (x.y, y.x), (x.x, y.y), (x.y, y.y): they share
+ * their columns and rows, which saves half of the work. The sum stays a `dot`: added in another order a corner right where `fract` jumps would move.
+ */
 const COMPUTED_NOISE_GLSL = `
+vec4 wHash4(vec4 a, vec4 b) {
+  vec4 za = a + 33.33;
+  vec4 zb = b + 33.33;
+  vec4 s = vec4(dot(vec3(a.x, b.x, a.x), vec3(zb.x, za.xx)), dot(vec3(a.y, b.y, a.y), vec3(zb.y, za.yy)),
+                dot(vec3(a.z, b.z, a.z), vec3(zb.z, za.zz)), dot(vec3(a.w, b.w, a.w), vec3(zb.w, za.ww)));
+  vec4 as = a + s;
+  return fract((as + (b + s)) * as);
+}
 float wNoise(vec2 p) {
   vec2 i = floor(p);
   vec2 f = fract(p);
   vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(wHash(i), wHash(i + vec2(1.0, 0.0)), u.x),
-             mix(wHash(i + vec2(0.0, 1.0)), wHash(i + vec2(1.0, 1.0)), u.x), u.y);
+  vec4 c = fract(vec4(i, i + 1.0) * 0.1031);
+  vec4 h = wHash4(c.xzxz, c.yyww);
+  vec2 m = mix(h.xz, h.yw, u.x);
+  return mix(m.x, m.y, u.y);
 }`;
 
 /** The same corners read from `noiseTexture()` in one tap: the filter of the card mixes them. */
-const BAKED_NOISE_GLSL = `
+const bakedNoise = (name: string): string => `
 uniform sampler2D wNoiseMap;
-float wNoise(vec2 p) {
+float ${name}(vec2 p) {
   vec2 i = floor(p);
   vec2 f = p - i;
   return textureLod(wNoiseMap, (i + 0.5 + f * f * (3.0 - 2.0 * f)) / ${NOISE_CELLS}.0, 0.0).r;
@@ -209,9 +222,13 @@ float wCreviceQ(vec3 p, vec3 N, float px) {
 export const WORLD_NOISE_GLSL = noiseChunk(COMPUTED_NOISE_GLSL);
 /**
  * The same for the solid ground (near tiles, far mesh, mountain ring), which asks for noise a dozen times a point: from a small texture. Needs
- * `bindNoise`. Water keeps the computed one, its slow waves would show the coarser steps of the filter.
+ * `bindNoise`. Water keeps the computed one for its waves, which would show the coarser steps of the filter, and reads only broad patches from
+ * the texture (`SLOW_NOISE_GLSL`).
  */
-export const GROUND_NOISE_GLSL = noiseChunk(BAKED_NOISE_GLSL);
+export const GROUND_NOISE_GLSL = noiseChunk(bakedNoise('wNoise'));
+
+/** The same read as `wNoiseSlow`, beside the computed one. Needs `bindNoise`. Never for a value that ends in a hard edge (`floor`, `step`). */
+export const SLOW_NOISE_GLSL = bakedNoise('wNoiseSlow');
 
 /** Names of the atmosphere uniforms the world shaders read. */
 const ATMOSPHERE_UNIFORM_NAMES = [
@@ -301,13 +318,15 @@ const SHADE_DUST: readonly [number, number, number] = [1.12, 0.98, 0.84];
 export function shadeLiftGlsl(world: string, normal: string): { ambient: string; fog: string } {
   const luma = 'vec3(0.2126, 0.7152, 0.0722)';
   const steep = `(1.0 - smoothstep(0.6, 0.88, normalize(${normal}).y))`;
+  // Flat ground, which is most of the picture, has nothing to lift.
+  const ifSteep = `if (normalize(${normal}).y < 0.88) {`;
   const band = ([from, to]: readonly [number, number]) =>
     `smoothstep(${glslFloat(from)}, ${glslFloat(to)}, length(cameraPosition - ${world}))`;
   const onlyHeightFog = (lines: readonly string[]) =>
     ['#if defined( USE_FOG ) && defined( FOG_EXP2 )', ...lines, '#endif'].join('\n');
   return {
     ambient: onlyHeightFog([
-      '{',
+      ifSteep,
       `  float shadeSky = dot(reflectedLight.indirectDiffuse, ${luma});`,
       `  float shadeShadow = shadeSky / max(shadeSky + 2.0 * dot(reflectedLight.directDiffuse, ${luma}), 1e-5);`,
       `  float shadeAlbedo = dot(diffuseColor.rgb, ${luma});`,
@@ -327,7 +346,7 @@ export function shadeLiftGlsl(world: string, normal: string): { ambient: string;
       onlyHeightFog(['vec3 shadeClear = gl_FragColor.rgb;']),
       '#include <fog_fragment>',
       onlyHeightFog([
-        '{',
+        ifSteep,
         `  vec3 shadeDust = mix(fogTarget, dot(fogTarget, ${luma}) * ${glslVec3(...SHADE_DUST)}, ${glslFloat(SHADE_FOG_DUST)} * (1.0 - ${glslFloat(SHADE_NIGHT_HUE)} * clamp(wNightLights, 0.0, 1.0)));`,
         `  float shadeNear = ${steep} * (1.0 - ${band(SHADE_FOG_M)});`,
         `  gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(shadeClear, shadeDust, min(fogFactor, ${glslFloat(SHADE_FOG_CAP)})), shadeNear);`,

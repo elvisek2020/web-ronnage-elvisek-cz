@@ -35,7 +35,7 @@ verze. Skript smyčky ladění čte příznak připravenosti a ukládá snímky 
 - Kamera: `x`, `z` = bod pohledu (m), jeho výška = terén + `h` (výchozí 1,5 m); `look` = směr
   pohledu ve stupních (0 = +z/jih, 90 = +x/východ, 180 = sever, 270 = západ); `tilt` = sklon
   dolů (2–90°, 90 = přesně shora); `dist` = vzdálenost kamery (1–900 m); `fov` = svislý úhel (20–90°, výchozí
-  45). Kamera nikdy neklesne pod terén + 1,5 m (`CameraRig.setGround`).
+  45). Od 1,5 m nad terénem ji zem odtlačuje, pod 0,6 m neklesne ([client-camera.md](client-camera.md)).
 - `time` = čas dne 0–1, `weather` = `clear|cloudy|rain|fog|ashstorm`.
 - `quality` = `low|medium|high` (výchozí uložené nastavení), `hud=1` ukáže statistiky (čas,
   počasí, biom, expozice, kreslicí volání, trojúhelníky, fps, řetězec postprocessingu).

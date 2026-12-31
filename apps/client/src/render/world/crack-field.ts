@@ -193,6 +193,12 @@ export function crackGlow(distance: number, fray = 0): number {
 export const TERRAIN_CRACKS_BOX = { value: new Vector4() };
 export const TERRAIN_CRACKS: { value: Texture | null } = { value: null };
 
+/** Where the shown cracks lie (m), null without any. */
+export function cracksRect(): { x0: number; z0: number; x1: number; z1: number } | null {
+  const { x, y, z, w } = TERRAIN_CRACKS_BOX.value;
+  return z > 0 ? { x0: x, z0: y, x1: x + 1 / z, z1: y + 1 / w } : null;
+}
+
 /** Puts the cracks of a map into the terrain materials; returns what takes them out again. */
 export function showCracks(ground: GroundField): () => void {
   const field = bakeCrackField(ground);

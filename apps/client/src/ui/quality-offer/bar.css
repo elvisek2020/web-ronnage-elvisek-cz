@@ -1,0 +1,88 @@
+/* The offer of a lower quality (ui/quality-offer/bar.ts): stands where the short notices do (`.hud__toast`, ui/hud.css); those move under it. */
+.hud__toast.quality-offer {
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  width: max-content;
+  /* Centred between two cards of the first steps (`.hud__tutorial`, 12 + 300 px and 8 px of air): a narrow HUD puts the button on a row of its own. */
+  max-width: clamp(240px, calc(var(--hud-width) - 640px), 440px);
+  padding: 8px 38px 8px 12px;
+  text-align: left;
+}
+
+.hud__toast.quality-offer[hidden] {
+  display: none;
+}
+
+.quality-offer__text {
+  flex: 1 1 215px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.quality-offer__take {
+  flex: none;
+  white-space: nowrap;
+}
+
+.quality-offer__close {
+  position: absolute;
+  top: 14px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--hud-muted);
+  cursor: pointer;
+}
+
+.quality-offer__close:hover {
+  background: var(--hud-line);
+  color: var(--hud-fg);
+}
+
+.quality-offer__close:focus-visible {
+  outline: 2px solid var(--hud-accent);
+  outline-offset: 1px;
+}
+
+.quality-offer__close .icon {
+  display: block;
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+}
+
+.screen--world:has(> .quality-offer:not([hidden])) .hud__toast:not(.quality-offer) {
+  /* 36 px more where the button has its own row, 18 px more for a third line of the sentence. */
+  translate: 0 calc(62px + clamp(0px, calc((1080px - var(--hud-width)) * 1000), 54px));
+}
+
+/* It waits behind an open window and the wreath of a quest. */
+.screen--world:is(
+    :has(> .rl-scrim.is-on),
+    :has(:is(.character-window, .rl-frame, .hud__skills):not([hidden])),
+    [data-quest-moment]
+  )
+  > .quality-offer {
+  display: none;
+}
+
+.screen--world:is(
+    :has(> .rl-scrim.is-on),
+    :has(:is(.character-window, .rl-frame, .hud__skills):not([hidden])),
+    [data-quest-moment]
+  )
+  .hud__toast:not(.quality-offer) {
+  translate: none;
+}

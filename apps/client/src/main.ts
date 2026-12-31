@@ -42,12 +42,13 @@ import { bindEscapeKey } from './input/escape-key';
 import { bindAdminKeys } from './input/admin-keys';
 import { bindInventoryKeys } from './input/inventory-keys';
 import { actionsByCode } from './input/keymap';
-import { bindTouchMode, whenTouch } from './input/touch-mode';
+import { bindTouchMode, isTouchMode, whenTouch } from './input/touch-mode';
 import { colyseusEndpoint, simulatedLagFromSearch } from './net';
 import { WorldView } from './render';
 import {
   createSettingsStore,
   firstQuality,
+  rememberChosenQuality,
   renderQualityOf,
   scaleDragPixels,
   scaleTiltPixels,
@@ -98,7 +99,12 @@ document.title = t('app.title');
 const synced = createSyncedStorage(browserStorage());
 const { storage } = synced;
 dropMapPins(storage); // M4.18: the map pin is gone
-const settings = createSettingsStore({ storage, firstQuality: firstQuality(navigator) });
+const first = firstQuality(navigator);
+const settings = rememberChosenQuality(
+  createSettingsStore({ storage, firstQuality: first }),
+  storage,
+  { first, fingers: isTouchMode },
+);
 const chatSettings = createChatSettingsStore({ storage });
 
 /** M4.5: HUD scale (`.hud { zoom: var(--ui-scale) }` in hud.css; CSSOM, not an inline attribute). */

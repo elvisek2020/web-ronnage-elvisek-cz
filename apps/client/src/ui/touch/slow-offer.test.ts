@@ -3,7 +3,8 @@ import type { WorldContext } from '../../host/context';
 import { DEFAULT_SETTINGS, type ClientSettings } from '../../settings/settings-schema';
 import { byClass, findAll, installFakeDocument, type FakeElement } from '../admin/test-dom';
 import { el } from '../dom';
-import { SLOW_OFFER_KEY, slowOffer } from './slow-offer';
+import { SLOW_OFFER_KEY } from '../../settings/quality-answers';
+import { slowOffer } from './slow-offer';
 
 /** A visit of the world on a slow tablet; the same `store` = the same device. */
 function visit(store = new Map<string, string>(), quality: 'low' | 'medium' | 'high' = 'high') {

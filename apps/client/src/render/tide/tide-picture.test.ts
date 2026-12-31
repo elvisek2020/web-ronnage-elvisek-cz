@@ -2,16 +2,17 @@
 import { existsSync, readFileSync } from 'node:fs';
 import type { ZoneScene, ZoneTide } from '@ronnage/content-schema';
 import { chainLinksOf, openGullies, openTideGround, type TideGround } from '@ronnage/shared';
-import { Matrix4, Vector3 } from 'three';
+import { Matrix4, ShaderLib, Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { decodeGround } from '../world/ground-palette';
 import { fakeField } from '../world/fake-environment';
+import { fakeAtmosphereUniforms } from '../world/fake-uniforms';
 import { MIN_SIDE_M, seaSidesOf } from '../world/sea-field';
 import { linkMatrix, RODS, rodSpots } from './chain';
 import { chainLightOf, DARK, LIGHT_AHEAD, LIGHT_BEHIND, lightAt, PULL_MS } from './chain-light';
 import { lowWaterOf } from './low-water';
 import { buildSheet, CURRENT, SHEET_DEEP_M, SHEET_DRY_M, SHEET_STEP_M } from './sheet-geometry';
-import { isQuay, LOOK, swap } from './sheet-material';
+import { createSheetMaterial, isQuay, LOOK, swap, tideUniforms } from './sheet-material';
 import { drawnGround, SHORE_STEP_M, shoreFieldOf } from './shore-field';
 
 const flat = (
@@ -46,6 +47,23 @@ describe('the light on the chain', () => {
     expect(lightAt(0.5 + LIGHT_AHEAD, 0.5)).toBe(0);
     expect(lightAt(0.5 - LIGHT_BEHIND, 0.5)).toBe(0);
     expect(lightAt(0.5, null)).toBe(0);
+  });
+});
+
+describe('the shader of the sheet', () => {
+  const { vertexShader, fragmentShader } = ShaderLib.lambert;
+  const shader = { uniforms: {} as Record<string, unknown>, vertexShader, fragmentShader };
+  const water = createSheetMaterial(fakeAtmosphereUniforms(), tideUniforms(), true);
+  water.material.onBeforeCompile(shader as never, undefined as never);
+  const main = shader.fragmentShader.slice(shader.fragmentShader.indexOf('void main()'));
+
+  it('leaves dry sand before it asks for a noise', () => {
+    expect(main).toContain('discard;');
+    expect(main.indexOf('discard;')).toBeLessThan(main.search(/wNoise|waterRippleGrad\(/));
+    expect(shader.uniforms.wNoiseMap).toBeDefined();
+  });
+  it('lets the foam glow where there is no water to mirror the sky', () => {
+    expect(main.indexOf('tideFoam * wNightLights')).toBeLessThan(main.indexOf('if (waterMirrors)'));
   });
 });
 

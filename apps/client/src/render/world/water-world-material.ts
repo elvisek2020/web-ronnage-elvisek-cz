@@ -16,8 +16,10 @@ import { Color, MeshLambertMaterial } from 'three';
 import type { AtmosphereUniforms } from '../atmosphere';
 import {
   ATMOSPHERE_UNIFORMS_GLSL,
+  SLOW_NOISE_GLSL,
   WORLD_NOISE_GLSL,
   bindAtmosphereUniforms,
+  bindNoise,
   glslFloat as f,
 } from './shader-chunks';
 import { SOUTH_CAMERA, southAt } from './south-look';
@@ -27,6 +29,7 @@ import {
   SEA_GLITTER_GLSL,
   SEA_GRAD_GLSL,
   SEA_PARS_GLSL,
+  SEA_RIPPLE_GLSL,
   harbourGlsl,
 } from './sea-shader';
 import { WATER_ATTRIBUTES, WATER_DRIFT, WATER_SHORE_DEPTH } from './water-surfaces';
@@ -47,6 +50,10 @@ export const DEFAULT_WATER_DETAIL: WaterDetail = {
 
 /** Horizontal run (m) of the shore band between the waterline and the first bed vertex. */
 const SHORE_RUN_M = 0.75;
+/** Share of the foam band the noise tears off or adds. */
+const FOAM_TORN = 0.9;
+/** Height of the sun (y of its direction) between which its glitter comes in. */
+const SUN_UP: readonly [number, number] = [-0.02, 0.12];
 /** Seconds of one flow phase (two phases cross-fade so ripples never stretch). */
 const FLOW_PERIOD_S = 6;
 
@@ -96,19 +103,52 @@ const VERTEX_BODY = [
 const SEA_VERTEX_HEAD = `\nattribute vec3 ${WATER_ATTRIBUTES.sea};\nvarying vec3 vWaterSea;`;
 const SEA_VERTEX_BODY = `\nvWaterSea = ${WATER_ATTRIBUTES.sea};`;
 
-/** Ripple height (two noise octaves) at p advected by `offset`. */
+/**
+ * Slope of the ripples (two noise octaves) at p: how much higher they are a step `e` along x and along z. The three points mostly lie in one cell
+ * of the noise, so they share its corners (`wNoise3`); only where a step leaves the cell the next ones are worked out too.
+ */
 const RIPPLE_GLSL = `
-float waterRipple(vec2 p) {
-#ifdef WATER_LITE
-  return wNoise(p);
-#else
-  return wNoise(p) * 0.6 + wNoise(p * 1.9 + 3.1) * 0.4;
-#endif
+vec3 wNoise3(vec2 p, float e) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 g = f + e;
+  vec2 over = step(1.0, g);
+  g -= over;
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  vec2 v = g * g * (3.0 - 2.0 * g);
+  vec4 c = fract(vec4(i, i + 1.0) * 0.1031);
+  vec4 h = wHash4(c.xzxz, c.yyww);
+  vec4 hx = h;
+  vec4 hz = h;
+  if (over.x + over.y > 0.0) {
+    vec2 last = fract((i + 2.0) * 0.1031);
+    vec4 k = wHash4(vec4(last.xx, c.xz), vec4(c.yw, last.yy));
+    if (over.x > 0.0) hx = vec4(h.y, k.x, h.w, k.y);
+    if (over.y > 0.0) hz = vec4(h.zw, k.zw);
+  }
+  vec4 along = mix(vec4(h.xz, hx.xz), vec4(h.yw, hx.yw), vec4(u.xx, v.xx));
+  vec2 beside = mix(hz.xz, hz.yw, u.x);
+  return mix(vec3(along.xz, beside.x), vec3(along.yw, beside.y), vec3(u.yy, v.y));
 }
 vec2 waterRippleGrad(vec2 p) {
   float e = 0.1;
-  float h = waterRipple(p);
-  return vec2(waterRipple(p + vec2(e, 0.0)) - h, waterRipple(p + vec2(0.0, e)) - h) / e;
+#ifdef WATER_LITE
+  vec3 h = wNoise3(p, e);
+#else
+  vec3 h = wNoise3(p, e) * 0.6 + wNoise3(p * 1.9 + 3.1, e * 1.9) * 0.4;
+#endif
+  return (h.yz - h.x) / e;
+}
+// \`wFbm\` of the slow noise, for the clouds in the water.
+float waterFbm(vec2 p) {
+  float sum = 0.0;
+  float amp = 0.5;
+  for (int i = 0; i < 4; i++) {
+    sum += amp * wNoiseSlow(p);
+    p = mat2(1.6, 1.2, -1.2, 1.6) * p + 7.13;
+    amp *= 0.5;
+  }
+  return sum / 0.9375;
 }
 // keep = share of the cells with a drop.
 float waterRainRings(vec2 p, float t, float keep) {
@@ -129,6 +169,9 @@ function colorCode(sea: boolean): string {
   return [
     '#include <color_fragment>',
     'float waterT = wTime;',
+    // The sheet over the shoals (`tide/sheet-material.ts`) lies over dry sand too, where nothing mirrors or glitters.
+    'bool waterMirrors = true;',
+    'bool waterGlitters = true;',
     'vec2 waterVel = vWaterFlow.xy * uWaterFlowScale;',
     // Two flow phases cross-fade: offsets stay bounded (no stretching), seams hidden by the fade.
     `float waterPh0 = fract(waterT / ${f(FLOW_PERIOD_S)});`,
@@ -137,37 +180,50 @@ function colorCode(sea: boolean): string {
     `vec2 waterOff0 = waterVel * (waterPh0 * ${f(FLOW_PERIOD_S)});`,
     `vec2 waterOff1 = waterVel * (waterPh1 * ${f(FLOW_PERIOD_S)}) + vec2(4.7, 1.9);`,
     'vec2 waterP = vWaterWorld.xz / uWaterRipple.x;',
-    'vec2 waterGrad = mix(waterRippleGrad(waterP - waterOff0 / uWaterRipple.x), waterRippleGrad(waterP - waterOff1 / uWaterRipple.x), waterMix);',
+    'vec2 waterGrad = vec2(0.0);',
+    // Far out on the sea a ripple is finer than a pixel and nothing is left of it (`seaRipple`).
+    sea ? `${SEA_RIPPLE_GLSL}\nif (seaRipple > 0.0 || seaW < 1.0) {` : '{',
+    'waterGrad = mix(waterRippleGrad(waterP - waterOff0 / uWaterRipple.x), waterRippleGrad(waterP - waterOff1 / uWaterRipple.x), waterMix);',
     // Round 2: the fine ripple layer only without WATER_LITE (medium skips it: fill rate).
     '#ifndef WATER_LITE',
     'waterGrad += waterRippleGrad(waterP * 2.7 + waterT * 0.11) * 0.35;',
     '#endif',
+    '}',
     sea ? SEA_GRAD_GLSL : '',
     // Round 4: a wider shallow band (the tint reaches further out before the deep colour).
     'float waterDepthT = smoothstep(0.1, 1.0, max(vWaterDepth, 0.0));',
     'vec3 waterColor = mix(uWaterShallow, uWaterDeep, waterDepthT);',
     'float waterAlpha = mix(uWaterOpacity.x, uWaterOpacity.y, waterDepthT);',
-    'float waterFoamN = wNoise(vWaterWorld.xz * 1.4 - waterOff0 * 1.2);',
-    `float waterFoam = 1.0 - smoothstep(0.0, uWaterFoamWidth, ${sea ? 'vWaterDepth + seaLap' : 'vWaterDepth'} + (waterFoamN - 0.5) * uWaterFoamWidth * 0.9);`,
-    'waterFoam *= 0.6 + 0.4 * wNoise(vWaterWorld.xz * 3.1 + waterOff1 * 1.5);',
+    `float waterShore = ${sea ? 'vWaterDepth + seaLap' : 'vWaterDepth'};`,
+    'float waterFoam = 0.0;',
+    // Every noise below is asked for only where the picture shows it: most water is far from a shore and no rapid.
+    `if (waterShore < uWaterFoamWidth * ${f(1 + FOAM_TORN / 2)}) {`,
+    '  float waterFoamN = wNoise(vWaterWorld.xz * 1.4 - waterOff0 * 1.2);',
+    `  waterFoam = 1.0 - smoothstep(0.0, uWaterFoamWidth, waterShore + (waterFoamN - 0.5) * uWaterFoamWidth * ${f(FOAM_TORN)});`,
+    '  waterFoam *= 0.6 + 0.4 * wNoise(vWaterWorld.xz * 3.1 + waterOff1 * 1.5);',
     // Round 4: the wider foam band breaks into patches (~2 m) instead of a solid rim.
-    'waterFoam *= 0.25 + 0.75 * smoothstep(0.3, 0.7, wNoise(vWaterWorld.xz * 0.45 + waterOff0 * 0.25));',
+    '  waterFoam *= 0.25 + 0.75 * smoothstep(0.3, 0.7, wNoise(vWaterWorld.xz * 0.45 + waterOff0 * 0.25));',
+    '}',
     // White water on rapids: streaks along the flow.
     // M6.3: the river of the coast runs south: long thin streaks instead of round blotches.
     `float waterSouth = ${southAt('vWaterWorld.z')};`,
-    'vec2 waterStreak = mix(vec2(1.7), vec2(3.1, 0.62), waterSouth);',
-    'float waterRapidsN = mix(wNoise((vWaterWorld.xz - waterOff0) * waterStreak), wNoise((vWaterWorld.xz - waterOff1) * waterStreak), waterMix);',
-    'float waterRapids = vWaterFlow.z * smoothstep(0.55, 0.85, waterRapidsN * 0.7 + wNoise(vWaterWorld.xz * 4.1 + waterT * 0.7) * 0.3) * mix(0.85, 0.5, waterSouth);',
-    'waterFoam = max(waterFoam, waterRapids);',
+    'if (vWaterFlow.z > 0.0) {',
+    '  vec2 waterStreak = mix(vec2(1.7), vec2(3.1, 0.62), waterSouth);',
+    '  float waterRapidsN = mix(wNoise((vWaterWorld.xz - waterOff0) * waterStreak), wNoise((vWaterWorld.xz - waterOff1) * waterStreak), waterMix);',
+    '  float waterRapids = vWaterFlow.z * smoothstep(0.55, 0.85, waterRapidsN * 0.7 + wNoise(vWaterWorld.xz * 4.1 + waterT * 0.7) * 0.3) * mix(0.85, 0.5, waterSouth);',
+    '  waterFoam = max(waterFoam, waterRapids);',
+    '}',
     // The Stříbrnice: green-brown shallows, a deep dark middle, a dark wet line at the banks and
     // only little white, or the river is one pale band.
-    'vec3 waterStream = mix(vec3(0.12, 0.19, 0.15), vec3(0.018, 0.06, 0.072), smoothstep(0.22, 0.85, vWaterDepth));',
-    'waterStream *= 0.82 + 0.36 * wNoise(vWaterWorld.xz * vec2(0.5, 0.17) - waterOff0 * 0.3);',
-    'waterStream *= 1.0 - 0.55 * (1.0 - smoothstep(0.02, 0.17, vWaterDepth));',
     `float waterRiver = waterSouth${sea ? ' * (1.0 - seaW)' : ''};`,
-    'waterColor = mix(waterColor, waterStream, waterRiver * 0.94);',
-    'waterAlpha = mix(waterAlpha, max(waterAlpha, 0.9), waterRiver * smoothstep(0.1, 0.5, vWaterDepth));',
-    'waterFoam *= 1.0 - 0.55 * waterRiver;',
+    'if (waterRiver > 0.0) {',
+    '  vec3 waterStream = mix(vec3(0.12, 0.19, 0.15), vec3(0.018, 0.06, 0.072), smoothstep(0.22, 0.85, vWaterDepth));',
+    '  waterStream *= 0.82 + 0.36 * wNoise(vWaterWorld.xz * vec2(0.5, 0.17) - waterOff0 * 0.3);',
+    '  waterStream *= 1.0 - 0.55 * (1.0 - smoothstep(0.02, 0.17, vWaterDepth));',
+    '  waterColor = mix(waterColor, waterStream, waterRiver * 0.94);',
+    '  waterAlpha = mix(waterAlpha, max(waterAlpha, 0.9), waterRiver * smoothstep(0.1, 0.5, vWaterDepth));',
+    '  waterFoam *= 1.0 - 0.55 * waterRiver;',
+    '}',
     'waterColor = mix(waterColor, uWaterFoam, waterFoam);',
     'waterAlpha = max(waterAlpha, waterFoam * 0.92);',
     sea ? SEA_COLOR_GLSL : '',
@@ -191,7 +247,7 @@ function colorCode(sea: boolean): string {
     'vec3 waterKey = waterHorizon / max(dot(waterHorizon, vec3(0.2126, 0.7152, 0.0722)), 0.02);',
     'waterColor *= mix(vec3(1.0), clamp(waterKey, vec3(0.3), vec3(1.8)), 0.55);',
     'diffuseColor.rgb *= waterColor;',
-    `float waterEdge = smoothstep(-0.015, 0.01, ${sea ? 'vWaterDepth + seaLap' : 'vWaterDepth'});`,
+    'float waterEdge = smoothstep(-0.015, 0.01, waterShore);',
     'diffuseColor.a *= waterAlpha * waterEdge;',
   ].join('\n');
 }
@@ -202,13 +258,25 @@ const NORMAL_CODE = [
   'normal = normalize((viewMatrix * vec4(waterNormalW, 0.0)).xyz);',
 ].join('\n');
 
+/**
+ * The shadow of the clouds on this point, worked out once: the sun light of three's loop (`CLOUD_LIGHT_HOOK` of `height-fog.ts`) and the glitter
+ * both ask for it, three noises each time.
+ */
+const SUN_CODE = [
+  'float waterCloud = 1.0;',
+  '#if defined( USE_FOG ) && defined( FOG_EXP2 )',
+  'waterCloud = ronnageCloudShadowAt(vFogWorldPosition);',
+  '#define ronnageCloudShadowAt(p) waterCloud',
+  '#endif',
+  '#include <lights_fragment_begin>',
+  '#undef ronnageCloudShadowAt',
+].join('\n');
+
 /** Sky reflection and sun glitter; `sea` flattens the fresnel of rough water and its glitter. */
 const lightsCode = (sea: boolean): string =>
   [
     '#include <lights_fragment_end>',
     '{',
-    // Diffuse sun light is cloud-shadowed by W4's fog chunk already; the glitter follows it.
-    '  float waterCloud = W_CLOUD(vWaterWorld.xz);',
     '  vec3 waterV = normalize(cameraPosition - vWaterWorld);',
     '  float waterNV = clamp(dot(waterNormalW, waterV), 0.0, 1.0);',
     // M6.3: rough open water never becomes a mirror at a grazing angle (mean slope of the waves).
@@ -216,27 +284,30 @@ const lightsCode = (sea: boolean): string =>
     '  float waterFresnel = 0.04 + 0.96 * pow(1.0 - min(waterNV, 1.0), 4.0);',
     '  vec3 waterR = reflect(-waterV, waterNormalW);',
     // Round 3: the real sky of the day cycle (horizon → zenith) plus the sun-glow lobe.
+    // The Stříbrnice keeps its blue-green: a river that mirrors the bright horizon turned white.
+    `  float waterCoast = ${southAt('vWaterWorld.z')}${sea ? ' * (1.0 - seaW)' : ''};`,
+    '  waterFresnel = mix(waterFresnel, min(waterFresnel, 0.24), waterCoast);',
+    '  if (waterMirrors) {',
     '  vec3 waterSkyColor = mix(uWaterHorizon, uWaterZenith, smoothstep(0.0, 0.6, waterR.y));',
     '  waterSkyColor += uWaterGlow * pow(max(dot(waterR, wSunDirection), 0.0), 8.0) * 1.4;',
     '  vec2 waterCloudUv = waterR.xz / max(waterR.y, 0.08) * 40.0 + vWaterWorld.xz * 0.15 + wCloudOffset * 0.3;',
     '#ifdef WATER_LITE',
-    '  float waterCloudN = wNoise(waterCloudUv / 60.0) * 0.65 + wNoise(waterCloudUv / 29.0 + 3.0) * 0.35;',
+    '  float waterCloudN = wNoiseSlow(waterCloudUv / 60.0) * 0.65 + wNoiseSlow(waterCloudUv / 29.0 + 3.0) * 0.35;',
     '#else',
-    '  float waterCloudN = wFbm(waterCloudUv / 60.0);',
+    '  float waterCloudN = waterFbm(waterCloudUv / 60.0);',
     '#endif',
     '  float waterClouds = smoothstep(0.45, 0.85, waterCloudN) * clamp(wCloudCoverage + 0.25, 0.0, 1.0);',
     '  waterSkyColor = mix(waterSkyColor, uWaterHorizon * 1.15 + 0.02, waterClouds * 0.3);',
     // M6.3: colours of the sky are inverse tone mapped (very bright, over-saturated): the wide sea
     // reflects them compressed, below the bloom threshold and in the hue the sky shows.
     sea ? '  waterSkyColor = mix(waterSkyColor, seaSoft(waterSkyColor), seaW);' : '',
-    // The Stříbrnice keeps its blue-green: a river that mirrors the bright horizon turned white.
-    `  float waterCoast = ${southAt('vWaterWorld.z')}${sea ? ' * (1.0 - seaW)' : ''};`,
     '  waterSkyColor = mix(waterSkyColor, waterSkyColor / (1.0 + waterSkyColor * 2.6), waterCoast);',
-    '  waterFresnel = mix(waterFresnel, min(waterFresnel, 0.24), waterCoast);',
     '  totalEmissiveRadiance += waterSkyColor * waterFresnel * 0.95;',
+    '  }',
     // M6.3: only on the water: past the waterline a pale ghost of the sheet lay on the bank.
     '  diffuseColor.a = min(diffuseColor.a + waterFresnel * 0.6 * waterEdge, 1.0);',
     // Sun glitter: a sharp highlight and sparkling glints on the ripples.
+    `  if (waterGlitters && wSunDirection.y > ${f(SUN_UP[0])}) {`,
     '  vec3 waterH = normalize(wSunDirection + waterV);',
     '  float waterNH = clamp(dot(waterNormalW, waterH), 0.0, 1.0);',
     '  float waterSpec = pow(waterNH, 220.0) * 2.5 + pow(waterNH, 40.0) * 0.12;',
@@ -248,10 +319,11 @@ const lightsCode = (sea: boolean): string =>
     '  float waterGlint = step(0.988, wHash(floor(waterGlintCell))) * waterGlintDot * pow(waterNH, 12.0) * 1.6;',
     '#endif',
     sea ? `  float waterTime = wTime;\n${SEA_GLITTER_GLSL}` : '',
-    '  float waterSun = (waterSpec + waterGlint) * waterCloud * smoothstep(-0.02, 0.12, wSunDirection.y);',
+    `  float waterSun = (waterSpec + waterGlint) * waterCloud * smoothstep(${f(SUN_UP[0])}, ${f(SUN_UP[1])}, wSunDirection.y);`,
     '  totalEmissiveRadiance += wSunColor * waterSun;',
-    '  totalEmissiveRadiance += vec3(0.9, 0.95, 1.0) * waterRain * 0.15;',
     '  diffuseColor.a = min(diffuseColor.a + waterSun * 0.4 * waterEdge, 1.0);',
+    '  }',
+    '  totalEmissiveRadiance += vec3(0.9, 0.95, 1.0) * waterRain * 0.15;',
     '}',
   ].join('\n');
 
@@ -287,6 +359,7 @@ export function createWorldWaterMaterial(
   material.customProgramCacheKey = () => `water-world${sea ? ':sea' : ''}${lite ? ':lite' : ''}`;
   material.onBeforeCompile = (shader) => {
     bindAtmosphereUniforms(shader, options.uniforms);
+    bindNoise(shader);
     // The material clock (frozen in photo mode / without animation) instead of the global time.
     shader.uniforms.wTime = time;
     for (const [name, uniform] of Object.entries(uniforms)) shader.uniforms[name] = uniform;
@@ -319,12 +392,14 @@ export function createWorldWaterMaterial(
           'varying vec3 vWaterWorld;',
           ATMOSPHERE_UNIFORMS_GLSL,
           WORLD_NOISE_GLSL,
+          SLOW_NOISE_GLSL,
           RIPPLE_GLSL,
           sea ? SEA_PARS_GLSL : '',
         ].join('\n'),
       )
       .replace('#include <color_fragment>', colorCode(sea))
       .replace('#include <normal_fragment_maps>', NORMAL_CODE)
+      .replace('#include <lights_fragment_begin>', SUN_CODE)
       .replace('#include <lights_fragment_end>', lightsCode(sea));
     if (sea) {
       shader.fragmentShader = shader.fragmentShader.replace(

@@ -680,6 +680,14 @@ describe('HUD sizes under the UI scale', () => {
     expect(art).toContain('scale: var(--art-scale);');
   });
 
+  it('the offer of a lower quality fits between the first steps and their mirror image', () => {
+    const offer = flat(rule(css('./quality-offer/bar.css'), '.hud__toast.quality-offer'));
+    expect(offer).toContain('max-width: clamp(240px, calc(var(--hud-width) - 640px), 440px);');
+    // 12 px from the edge and 300 px wide on both sides leave 8 px of air; 240 px is what a narrower card leaves.
+    expect(rule(css('./hud.css'), '.hud__left')).toContain('left: 12px;');
+    expect(flat(rule(css('./hud.css'), '.hud__tutorial'))).toContain('min(300px, calc(');
+  });
+
   it('shows notices under the target frame, not behind it', () => {
     const messages = rule(
       css('./hud.css'),

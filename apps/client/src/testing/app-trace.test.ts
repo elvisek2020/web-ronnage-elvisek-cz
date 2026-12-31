@@ -7611,6 +7611,42 @@ describe('client trace (M4.20)', () => {
     await play.leftovers();
   });
 
+  /** A slow computer is offered a lower quality, once each (`features/quality-offer`). */
+  file('quality-offer', async (trace) => {
+    const answered = () => trace.log(`answered: ${localStorage.getItem('ronnage.slow.v1') ?? '-'}`);
+    const look = async (why: string) => {
+      await play.wait(1100, why);
+      await play.look('the offer', '.quality-offer');
+    };
+    let play = await world(trace, 'too slow while a window is open');
+    play.world.slowRate = 25;
+    await play.press('KeyC');
+    await look('it waits');
+    await play.press('KeyC');
+    await look('nothing is open');
+    answered();
+    await play.button('.quality-offer__take');
+    play.world.slowRate = null;
+    await look('measured again');
+    play.world.slowRate = 28;
+    await look('the lower one is too much, too');
+    await play.button('.quality-offer__close');
+    await look('nobody asks again');
+    answered();
+    await play.leftovers();
+
+    play = await world(trace, 'the player chose this quality himself', {
+      settings: { version: 8, graphics: { quality: 'medium' } },
+    });
+    answered();
+    play.world.slowRate = 20;
+    await look('nobody asks');
+
+    play = await world(trace, 'fingers have an offer of their own', { search: '?touch=1' });
+    play.world.slowRate = 20;
+    await look('not this one');
+  });
+
   /** How many pictures a second are enough (`features/calm`). */
   file('calm', async (trace) => {
     const play = await world(trace, 'nobody does anything');

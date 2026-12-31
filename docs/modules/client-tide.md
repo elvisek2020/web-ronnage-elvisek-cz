@@ -30,6 +30,8 @@ Hotových je všech třináct bodů zadání.
 
 - **Příliv je jedno číslo** (`uTideShare`). Hladina = `sea_m[0] + (sea_m[1] − sea_m[0]) × podíl × zdvih`, výšku a zdvih nese vrchol.
 - Nad suchou zemí leží síť 11 cm nad mapou (zadání mělo 3,5 cm). Kreslený terén se od ní mezi vrcholy liší o 4 až 5 cm na obě strany a s menší hodnotou jím prosvítal suchý písek.
+- **Suchý písek se nekreslí:** kde by síť nebyla vidět (nad filmem i pěnou), bod skončí dřív, než se zeptá na jediný šum (`SHORE` v `sheet-material.ts`). Kdo změní,
+  jak daleko šum posouvá čáru vody, pěnu nebo film, změní to ve `FRAY_M`, jinak podmínka okraj uřízne. Na filmu bez vody se nepočítá odraz oblohy ani třpyt.
 - **Slunce se třpytí jen na vodě** a slaběji než na otevřeném moři (`LOOK.glitter`), v noci o víc než polovinu. Odraz nebe je na mělčině omezený (`mirrorMost`), jinak má voda z nízkého úhlu barvu písku.
 - **Kde voda končí, rozhoduje bod obrazu, ne vrchol sítě** (`tideShoreAt`, `shore-field.ts`). Pata břehu leží mezi vrcholy po 4 m, takže čára vody dřív běžela po čtvercích sítě jako schody a pěna, která se ptala
   na sklon trojúhelníku, končila rovnou čarou. Textura 257 × 160 bodů stojí čtyři čtení na bod a žádný trojúhelník. Křivka patu břehu zvedne nejvýš o 17 cm, voda proto končí až o metr a půl dřív než u serveru; `levelAt` a brodění se jí neptají.

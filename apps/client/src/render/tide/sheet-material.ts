@@ -110,7 +110,13 @@ vTide = vec4(aTide.x, tideLevel, aTide.y, aTide.z);
 float quayTop = ${f(LOOK.quayLowM)} + 9.0 * ${step(LOOK.quayEdgeM, 'aTide.w - aTide.x')};
 transformed.y = max(tideLevel, (aTide.x > ${f(LOOK.quayM)} ? min(aTide.x, quayTop) : aTide.x) + ${f(LOOK.liftM)});`;
 
-const COLOUR = `
+/** The noise that frays the edges (0–1), and so far it moves the edge of the water, the foam on it and the end of the film (m, to both sides). */
+const FRAY_M = { water: 0.015, foam: 0.025, film: 0.05 } as const;
+/** The middle of the foam lies so far over the waterline (m). */
+const FOAM_AT_M = 0.02;
+
+/** Where the water ends; before everything else, because most of the sheet lies over dry sand for half of the time and nothing of it is seen there. */
+const SHORE = `
 // A narrow ridge between vertices 4 m apart is a row of diamonds. There the water closes over the smoothed ground instead, without foam along their edges.
 vec4 tideShore = tideShoreAt(vWaterWorld.xz);
 // Beside a pier the sheet does not climb over the ground, so its water has to end where that really comes out.
@@ -119,8 +125,12 @@ float tideAround = tideShore.z - tideShore.x;
 float tideRidge = (1.0 - ${step(LOOK.ridgeM, 'tideAround')}) * ${step(LOOK.edgeM, 'tideAround')};
 float tideD = vTide.y - mix(tideShore.x, tideShore.z + ${f(LOOK.ridgeLiftM)}, tideRidge);
 float tideShown = ${SHOWN};
+if (tideShown <= 0.0 || (tideD < ${f(FOAM_AT_M - FRAY_M.foam - LOOK.foamM)} && tideShore.x > ${f(LOOK.filmM[1] + FRAY_M.film)})) discard;
+#include <color_fragment>`;
+
+const COLOUR = `
 float tideN = wNoise(vWaterWorld.xz / 1.7) * 0.6 + wNoise(vWaterWorld.xz / 5.3 + 4.0) * 0.4;
-float tideWet = smoothstep(0.0, 0.03, tideD + 0.03 * (tideN - 0.5));
+float tideWet = smoothstep(0.0, 0.03, tideD + ${f(2 * FRAY_M.water)} * (tideN - 0.5));
 vec3 tideWater = mix(${rgb(LOOK.shallow)}, ${rgb(LOOK.deep)}, ${step(LOOK.colourM, 'mix(tideD, vTide.y - tideShore.z, 0.75)')});
 tideWater *= 1.0 - ${f(LOOK.night)} * wNightLights;
 float tideA = mix(${f(LOOK.alpha[0])}, ${f(LOOK.alpha[1])}, ${step(LOOK.alphaM, 'tideD')});
@@ -128,28 +138,37 @@ float tideA = mix(${f(LOOK.alpha[0])}, ${f(LOOK.alpha[1])}, ${step(LOOK.alphaM, 
 float tideBand = 0.0;
 float tidePool = 0.0;
 if (tideWet < 1.0) {
+  tideBand = 1.0 - ${step(LOOK.filmM, `tideShore.x + ${f(2 * FRAY_M.film)} * (tideN - 0.5)`)};
   // Where the tide runs out along the beach of Kotvín the rise fades with one line of the map, so the wet sand has to fray there.
-  tideBand = (1.0 - ${step(LOOK.filmM, 'tideShore.x + 0.1 * (tideN - 0.5)')}) * ${step(LOOK.frayedRise, `vTide.z - ${f(LOOK.frayBy)} * wNoise(vWaterWorld.xz / 13.0 + 7.0)`)};
+  if (vTide.z < ${f(LOOK.frayedRise[1] + LOOK.frayBy)}) tideBand *= ${step(LOOK.frayedRise, `vTide.z - ${f(LOOK.frayBy)} * wNoiseSlow(vWaterWorld.xz / 13.0 + 7.0)`)};
   // Beside a pier the sheet dives under the ground, and a film would end there along a ruler.
   tideBand *= 1.0 - ${step(LOOK.quayDry, 'tideShore.w')};
-  float tideRipple = 0.5 + 0.5 * sin((vWaterWorld.x * 0.55 + vWaterWorld.z + 5.0 * wNoise(vWaterWorld.xz / 9.0)) * 5.2);
-  tideRipple = mix(tideRipple, 0.5, smoothstep(0.12, 0.45, seaPx));
-  tidePool = smoothstep(0.56, 0.66, wNoise(vWaterWorld.xz / vec2(11.0, 6.0) + 2.0) * 0.72 + 0.28 * tideN);
-  tidePool = max(tidePool, 0.55 * smoothstep(0.55, 0.9, tideRipple) * smoothstep(0.42, 0.6, wNoise(vWaterWorld.xz / 15.0)));
-  tidePool *= 1.0 - ${step(LOOK.poolM, 'tideShore.x')};
+  if (tideShore.x < ${f(LOOK.poolM[1])}) {
+    tidePool = smoothstep(0.56, 0.66, wNoiseSlow(vWaterWorld.xz / vec2(11.0, 6.0) + 2.0) * 0.72 + 0.28 * tideN);
+    float tideRipple = smoothstep(0.42, 0.6, wNoiseSlow(vWaterWorld.xz / 15.0));
+    if (tideRipple > 0.0) {
+      float tideComb = 0.5 + 0.5 * sin((vWaterWorld.x * 0.55 + vWaterWorld.z + 5.0 * wNoiseSlow(vWaterWorld.xz / 9.0)) * 5.2);
+      tideRipple *= smoothstep(0.55, 0.9, mix(tideComb, 0.5, smoothstep(0.12, 0.45, seaPx)));
+    }
+    tidePool = max(tidePool, 0.55 * tideRipple) * (1.0 - ${step(LOOK.poolM, 'tideShore.x')});
+  }
 }
 vec3 tideFilm = mix(${rgb(LOOK.sand)}, ${rgb(LOOK.pool)}, tidePool) * (1.0 - ${f(LOOK.night)} * wNightLights);
 waterColor = mix(tideFilm, tideWater, tideWet);
 waterAlpha = mix(tideBand * mix(${f(LOOK.filmAlpha[0])}, ${f(LOOK.filmAlpha[1])}, tidePool), tideA, tideWet);
 // The edge of the water: lace that the noise tears.
-float tideFoam = 1.0 - smoothstep(0.0, clamp(tideShore.y * ${f(LOOK.foamWideM)}, 0.004, ${f(LOOK.foamM)}), abs(tideD - 0.02 + 0.05 * (tideN - 0.5)));
-tideFoam *= smoothstep(0.3, 0.62, wNoise(vWaterWorld.xz * 0.9 + waterT * 0.05)) * ${step(LOOK.foamFromM, 'vTide.y')};
-tideFoam *= mix(mix(${f(LOOK.foamFlat[0])}, ${f(LOOK.foamFlat[1])}, wNightLights), 1.0, ${step(LOOK.foamSlope, 'tideShore.y')}) * (1.0 - ${step(LOOK.foamWall, 'tideShore.y')}) * ${step(LOOK.foamShoreM, 'tideAround')};
+float tideFoam = 1.0 - smoothstep(0.0, clamp(tideShore.y * ${f(LOOK.foamWideM)}, 0.004, ${f(LOOK.foamM)}), abs(tideD - ${f(FOAM_AT_M)} + ${f(2 * FRAY_M.foam)} * (tideN - 0.5)));
+if (tideFoam > 0.0) {
+  tideFoam *= smoothstep(0.3, 0.62, wNoise(vWaterWorld.xz * 0.9 + waterT * 0.05)) * ${step(LOOK.foamFromM, 'vTide.y')};
+  tideFoam *= mix(mix(${f(LOOK.foamFlat[0])}, ${f(LOOK.foamFlat[1])}, wNightLights), 1.0, ${step(LOOK.foamSlope, 'tideShore.y')}) * (1.0 - ${step(LOOK.foamWall, 'tideShore.y')}) * ${step(LOOK.foamShoreM, 'tideAround')};
+}
 waterColor = mix(waterColor, uWaterFoam * 0.9 * (1.0 - ${f(LOOK.night)} * wNightLights), tideFoam * 0.85);
 waterAlpha = max(waterAlpha, tideFoam * 0.85);
 float tideMirror = max(tideWet, tidePool);
 // The sun glitters on water; a film on sand has no waves to do it.
 float tideGlitter = tideWet * smoothstep(0.02, 0.2, tideD);
+waterMirrors = tideMirror > 0.0;
+waterGlitters = tideGlitter > 0.0;
 diffuseColor.rgb *= waterColor;`;
 
 /** `source` with `from` replaced once; the material above changed when it is not there. */
@@ -215,10 +234,11 @@ export function createSheetMaterial(
       'vWaterFlow.xy * uWaterFlowScale',
       'vWaterFlow.xy * uWaterFlowScale * uTideRun',
     );
+    code = swap(code, '#include <color_fragment>', SHORE);
     code = swap(code, 'diffuseColor.rgb *= waterColor;', COLOUR);
     code = swap(
       code,
-      'float waterEdge = smoothstep(-0.015, 0.01, vWaterDepth + seaLap);',
+      'float waterEdge = smoothstep(-0.015, 0.01, waterShore);',
       'float waterEdge = tideMirror * tideShown;',
     );
     code = swap(
@@ -229,7 +249,12 @@ export function createSheetMaterial(
     code = swap(
       code,
       'totalEmissiveRadiance += waterSkyColor * waterFresnel * 0.95;',
-      `totalEmissiveRadiance += waterSkyColor * max(min(waterFresnel, mix(${f(LOOK.mirrorMost[0])}, ${f(LOOK.mirrorMost[1])}, smoothstep(0.05, 0.6, tideD))) * tideWet, ${f(LOOK.poolMirror)} * tidePool * (1.0 - tideWet)) * 0.95;\ntotalEmissiveRadiance += ${rgb(LOOK.glow)} * tideFoam * wNightLights * 1.3;`,
+      `totalEmissiveRadiance += waterSkyColor * max(min(waterFresnel, mix(${f(LOOK.mirrorMost[0])}, ${f(LOOK.mirrorMost[1])}, smoothstep(0.05, 0.6, tideD))) * tideWet, ${f(LOOK.poolMirror)} * tidePool * (1.0 - tideWet)) * 0.95;`,
+    );
+    code = swap(
+      code,
+      'if (waterMirrors) {',
+      `totalEmissiveRadiance += ${rgb(LOOK.glow)} * tideFoam * wNightLights * 1.3;\nif (waterMirrors) {`,
     );
     code = swap(
       code,

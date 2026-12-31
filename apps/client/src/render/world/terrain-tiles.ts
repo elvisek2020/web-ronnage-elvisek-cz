@@ -654,11 +654,13 @@ export function buildTileArrays(
 }
 
 /**
- * What a tile needs of the shader: `old` = the land north of the coast, `coast` = also its meadows, regions and crops, `town` = also the paving
- * and the ground of the walled town. A smaller shader draws the same picture faster; `tileLand` only leaves out what would do nothing there.
+ * What a tile needs of the shader: `old` = the land north of the coast, `coast` = also its meadows and banks, `wild` = also everything that is
+ * rare: Slaniska, Vraní útesy, the crops, the volcano and the burning cracks, `town` = instead of the fire the paving and the ground of the walled
+ * town. A smaller shader draws the same picture faster; `tileLand` only leaves out what would do nothing there. Each land is one more program to
+ * compile behind the loading screen, so there are only four.
  */
-export type TileLand = 'old' | 'coast' | 'town';
-export const TILE_LANDS: readonly TileLand[] = ['old', 'coast', 'town'];
+export type TileLand = 'old' | 'coast' | 'wild' | 'town';
+export const TILE_LANDS: readonly TileLand[] = ['old', 'coast', 'wild', 'town'];
 
 /** A rectangle on the ground (m). */
 export interface GroundRect {
@@ -668,22 +670,48 @@ export interface GroundRect {
   readonly z1: number;
 }
 
-/** The land of a built tile; `towns` = where paving or town ground may be drawn. Pure. */
+/**
+ * Order of the ground among the opaque things (`renderOrder`; whatever stands on it has 0). Trees, houses and people cover up to a third of the
+ * land on the picture, and its shader is the dearest of them: drawn after them, a card leaves the covered points out. So the tiles come last, the
+ * nearest first, then the far mesh and the mountains behind them. See-through things are drawn after all of this anyway.
+ */
+export const LAND_ORDER = { tiles: 1, far: 2, ring: 3 } as const;
+
+/** `renderOrder` of a tile so many metres from the focus. Pure. */
+export const tileOrder = (distanceM: number): number =>
+  LAND_ORDER.tiles + Math.min(distanceM / 10_000, 0.9);
+
+/** Whether two rectangles touch. Pure. */
+export const rectsTouch = (a: GroundRect, b: GroundRect): boolean =>
+  a.x1 >= b.x0 && a.x0 <= b.x1 && a.z1 >= b.z0 && a.z0 <= b.z1;
+
+const tileRect = (tx: number, tz: number): GroundRect => ({
+  x0: tx * TERRAIN_TILE_M,
+  z0: tz * TERRAIN_TILE_M,
+  x1: (tx + 1) * TERRAIN_TILE_M,
+  z1: (tz + 1) * TERRAIN_TILE_M,
+});
+
+/** Whether the volcano or a burning crack may reach a tile. Pure. */
+export const tileBurns = (tx: number, tz: number, fires: readonly GroundRect[]): boolean =>
+  fires.some((rect) => rectsTouch(tileRect(tx, tz), rect));
+
+/** The land of a built tile; `towns` = where paving or town ground may be drawn, `fires` = where the volcano and the cracks reach. Pure. */
 export function tileLand(
   { tx, tz }: { readonly tx: number; readonly tz: number },
   { region, splatB }: Pick<TileArrays, 'region' | 'splatB'>,
   plan: TerrainChannelPlan,
   towns: readonly GroundRect[],
+  fires: readonly GroundRect[] = [],
 ): TileLand {
-  const x0 = tx * TERRAIN_TILE_M;
-  const z0 = tz * TERRAIN_TILE_M;
-  const x1 = x0 + TERRAIN_TILE_M;
-  const z1 = z0 + TERRAIN_TILE_M;
-  if (towns.some((t) => x1 >= t.x0 && x0 <= t.x1 && z1 >= t.z0 && z0 <= t.z1)) return 'town';
-  if (z1 > SOUTH_FROM_Z || region.some((share) => share > 0)) return 'coast';
+  const tile = tileRect(tx, tz);
+  if (towns.some((rect) => rectsTouch(tile, rect))) return 'town';
+  if (tileBurns(tx, tz, fires)) return 'wild';
+  // Shares of a vertex: Slaniska, Vraní útesy, the whole coast (and one spare).
+  if (region.some((share, i) => share > 0 && i % 4 < 2)) return 'wild';
   if (hasFieldShare(plan))
-    for (let i = 3; i < splatB.length; i += 4) if ((splatB[i] as number) > 0) return 'coast';
-  return 'old';
+    for (let i = 3; i < splatB.length; i += 4) if ((splatB[i] as number) > 0) return 'wild';
+  return tile.z1 > SOUTH_FROM_Z || region.some((share) => share > 0) ? 'coast' : 'old';
 }
 
 /** Attribute names of the tile geometry (the material reads them). */

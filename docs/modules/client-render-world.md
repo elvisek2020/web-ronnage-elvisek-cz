@@ -27,7 +27,7 @@ nízká kvalita zůstává levná (ploché barvy, procedurální modely).
 | Dlaždice terénu      | `world/terrain-tiles.ts` – `planTerrainChannels`, `buildTileArrays` (64 m, krok 1 nebo 2 m, lemy), `buildFarArrays` (celé pole 257²)                                                                                            |
 | Správa terénu        | `world/world-terrain.ts` – `createWorldTerrain`, `wantedTiles`: líné dlaždice, ≤ 1 za snímek, uvolnění za 1,3 × dosahem, maska vzdálené sítě                                                                                    |
 | Materiály terénu     | `world/terrain-world-material.ts` – kanálový shader (≤ 8 samplerů), skalní stěny, sníh, žhnoucí pukliny, mokro; vzdálená síť; plochý `low`                                                                                      |
-| Šum země             | `world/noise-texture.ts` – `noiseTexture`, `noiseHash`: textura 1024 × 1024 buněk, ze které čtou šum dlaždice, vzdálená síť a horský prstenec                                                                                   |
+| Šum země             | `world/noise-texture.ts` – `noiseTexture`, `noiseHash`: textura 1024 × 1024 buněk, ze které čtou šum dlaždice, vzdálená síť a horský prstenec, voda a list přílivu jen široké skvrny                                            |
 | Sdílené GLSL         | `world/shader-chunks.ts` – šum, `W_CLOUD`, uniformy atmosféry pod jmény `w*`                                                                                                                                                    |
 | Horský prstenec      | `world/mountain-ring.ts` – `createMountainRing`, `ringHeight`, `buildRingArrays` (M6.3 osm částí s ořezem pohledem, útes za vodopády za okrajem)                                                                                |
 | Voda                 | `world/water-surfaces.ts` (geometrie, hloubka, tok), `world/water-world-material.ts` (shader), `world/water-layer.ts` (vrstva), `world/shore-soft.ts` (čára břehu), `world/ford-slabs.ts` (kameny brodu)                        |
@@ -35,6 +35,7 @@ nízká kvalita zůstává levná (ploché barvy, procedurální modely).
 | Vegetace             | `world/scatter-layer.ts` (sektory 128 m, pásma, blízká sada GLB), `world/scatter-merge.ts` (sloučení sektoru), `world/vegetation-models.ts` (procedurální modely)                                                               |
 | Vítr                 | `world/wind.ts` – `windMaterial` (instancované stromy), `mergedVegetationMaterial` (sloučené sektory, skrývání blízkých)                                                                                                        |
 | Průhled korunami     | `world/see-through.ts` – stromy mezi kamerou a postavou, jejím cílem nebo útočníkem ustoupí celé (M6.3)                                                                                                                         |
+| Výměna podob         | `world/plant-forms.ts` – kolik je z rostliny vidět vzdálené a blízké podoby, prořídnutí v dálce (čisté funkce a jejich dvojčata v GLSL)                                                                                         |
 | Impostory stromů     | `world/tree-impostors.ts` – `createImpostorAtlas`, `impostorGeometry`, `impostorFrame` (kolo 4: atlas z blízkých GLB, vzdálené stromy po 2 trojúhelnících)                                                                      |
 | Světelné tůně        | `world/light-pools.ts` – `lightPoolGeometry`, `lightPoolMesh` (kolo 4: teplé světlo na zemi pod okny, lucernami a lampami)                                                                                                      |
 | Nové rekvizity       | `world/region-props.ts` (procedurální náhrady 18 modelů), `props.ts` (záře částí, `propBaseY`), `world/prop-layer.ts` (GLB vzhledy, líná skupina `region`)                                                                      |
@@ -152,13 +153,23 @@ surface(x, z) = max(ground, pole − 0,15 m, hladina vody buňky)   ← heightAt
   0,1–0,17 m/px); vlastní světlá a tmavá kresba textury slábne s vzdáleností (60 % od 40 m)
   a barva se tam opírá o paletu, makro vrstvu (`macro_tile_m` 90, síla 0,45) a ±6% posun
   odstínu na 40–150 m. Hranice povrchů jsou měkčí (`blend_noise_m` 6, `blend_sharpness` 4).
-- **Šum země:** bod louky se ptá šumu asi čtrnáctkrát a každý dotaz dřív počítal čtyři hashe. Dlaždice, vzdálená síť a horský prstenec (`GROUND_NOISE_GLSL`)
-  ho proto čtou jedním vzorkem z malé textury (`noise-texture.ts`, 1 MB, počítá se jednou při startu). Drží přesně hodnoty `wHash` pro buňky −128 až 895, takže všechno
-  s buňkou od 2 m leží, kde leželo; jemnější zrno se opakuje po 1024 buňkách a je jiné, ale stejného druhu. Hash se zaokrouhluje jako na kartách Applu: v pár buňkách rozhoduje
-  o skoku z 1 na 0 poslední bit. Voda, solné pánve a drobné věci dál počítají (`WORLD_NOISE_GLSL`).
-- **Shader podle kraje:** `tileLand` pozná z dat dlaždice, co může potřebovat: `old` (sever bez polí), `coast` (louky, kraje a pole), `town` (navíc dlažba a půda města).
-  Každý má vlastní materiál a menší program. Vynechává se jen to, co by v dlaždici nic neudělalo. Skrytá smítka `terrain:speck:*` drží všechny tři podoby
-  přeložené už za načítací obrazovkou, jinak by na hranici kraje chyběla zem. Nový kus shaderu, který kreslí i mimo dosavadní meze, patří i do `tileLand`.
+- **Šum země:** dlaždice, vzdálená síť a horský prstenec (`GROUND_NOISE_GLSL`) čtou šum jedním vzorkem z malé textury (`noise-texture.ts`, 1 MB, počítá se
+  jednou při startu) místo čtyř hashů. Drží přesně hodnoty `wHash` pro buňky −128 až 895, takže všechno s buňkou od 2 m leží, kde leželo; jemnější zrno se
+  opakuje po 1024 buňkách a je jiné, ale stejného druhu. Hash se zaokrouhluje jako na kartách Applu: v pár buňkách rozhoduje o skoku z 1 na 0 poslední bit.
+  Voda, solné pánve a drobné věci dál počítají (`WORLD_NOISE_GLSL`): `wHash4` počítá čtyři rohy buňky naráz, protože sdílejí řádky a sloupce. Z téže textury čte voda
+  jen skvrny široké metry až desítky metrů (`wNoiseSlow`), ne vlny ani nic, co končí ostrou hranou (fáze příboje): na nich by byly vidět kroky filtru.
+- **Co bod země nepočítá:** šum široký desítky metrů (makro vrstva, posun odstínu, suché a svěží louky: `vTerrainBroad`) a stín mraků (`cloudShadowPerVertex`)
+  spočítají vrcholy, mezi dvěma (1 až 2 m) je to rovná čára. Kde leží jediný povrch (`terrainWhole`), není hranice, tedy ani její šum. Jemné zrno, trsy,
+  posun odstínu, sníh, šum říms a zvednutí stínu skal se počítají jen tam, kde nejsou nulové: podmínka se vždy rovná místu, kde výraz sám skončí na nule,
+  proto se obraz nemění. Nový výraz piš stejně a do podmínky nebal nic, co sahá dál (praskliny kotle svítí i za světlem na jeho dně).
+  Čtení textur ve větvi má vždy vlastní derivace (`textureGrad` z `terrainWorldDx`, `terrainWorldDy`).
+- **Shader podle kraje:** `tileLand` pozná z dat dlaždice, co může potřebovat: `old` (sever bez polí), `coast` (louky a břehy pobřeží), `wild` (navíc Slaniska, Vraní
+  útesy, pole, sopka a žhavé praskliny), `town` (jako `wild`, místo ohně dlažba a půda města). Každý má vlastní materiál a menší program: i kus shaderu, který se
+  v dlaždici nikdy neprovede, něco stojí. Vynechává se jen to, co by v dlaždici nic neudělalo. Kam sahá oheň, říkají `VOLCANO_RECT` a `cracksRect` (`tileBurns`),
+  podle nich má dva programy i `low`. Skrytá smítka `terrain:speck:*` drží všechny podoby přeložené už za načítací obrazovkou, jinak by na hranici kraje chyběla
+  zem. Další kraj je další program k překladu, proto jsou jen čtyři. Nový kus shaderu, který kreslí i mimo dosavadní meze, patří i do `tileLand`.
+- **Pořadí kreslení** (`LAND_ORDER`, `tileOrder`): země se kreslí až po všem, co na ní stojí, nejbližší dlaždice první, pak vzdálená síť a horský prstenec. Stromy, domy a lidé
+  zakrývají až třetinu nakreslené země a její shader je nejdražší; takhle karta zakryté body vynechá. Průhledné věci jdou vždy až po tom všem.
 - **Efekty:** strmé stěny (normála y pod 0,86→0,7 se šumem: římsy s trávou a sutí) dostanou
   skutečné triplanární mapování skály (váhy |N|⁴, stěny s malou vahou se nevzorkují, takže
   většina pixelů bere 1–2 vzorky), slabé zvlněné vrstvy (žádné drážky kolem kuželů), svislé
@@ -194,14 +205,12 @@ surface(x, z) = max(ground, pole − 0,15 m, hladina vody buňky)   ← heightAt
   na 4 s se rozšíří a rozzáří (bloom na vysoké kvalitě) a pak se usadí; zároveň spustí výtrysk
   atmosféry `Atmosphere.playAwakening` (W4) a písmo kolem kamene (`awaken` v [client-effects.md](client-effects.md)). `setDiscoveredWaystoneIds(ids)` je totéž co
   `setDiscoveredWaystones` podle id kamenů (volá ho cestování po každé zprávě `discoveries`).
-- Konstruktor `WorldView` předá kameře `CameraRig.setGround(heightAt)` (kamera míří na terén
-  a nezanoří se pod něj) a `main.ts` předá vstupu `groundHeight` (klik trefí svah).
+- Konstruktor `WorldView` předá kameře `CameraRig.setGround(landAt)` a `setFooting(heightAt)` (země bez podlah a to, na čem postava stojí, viz
+  [client-camera.md](client-camera.md)) a `main.ts` předá vstupu `groundHeight` (klik trefí svah).
 - **Kamera 10–90° (M4.14, ADR 0047, `render/camera-rig.ts`):** `apply` počítá vektor „nahoru“
   z natočení a náklonu, takže pohled přesně shora je stabilní a nahoře na obrazovce je směr
-  pohledu. Kopec mezi postavou a kamerou pohled nejdřív zvedne (`neededLift`, nejvýš
-  `CAMERA_MAX_LIFT` 15°, hned), zbytek kameru přitáhne (`neededPull`, 24 vzorků paprsku a půlení
-  intervalu, do ~0,1 s); obojí se vrací rychlostí 4 1/s v `advance(dtS)` a kamera je vždy aspoň
-  1,5 m nad terénem. Vlastní náklon a přiblížení hráče (`currentPitch`, `currentDistance`) se tím
+  pohledu. Kopec mezi postavou a kamerou pohled nejdřív zvedne (nejvýš `CAMERA_MAX_LIFT` 15°), zbytek
+  kameru přitáhne; jak se to tlumí a jak blízko k zemi smí, je v [client-camera.md](client-camera.md). Vlastní náklon a přiblížení hráče (`currentPitch`, `currentDistance`) se tím
   nemění. Přitažená kamera pod 6 m míří na hruď místo na nohy, aby nezmizela hlava.
 - **Budovy v nízkém pohledu (M4.14, `render/world/camera-walls.ts`):** pod náklonem
   `WALL_FREE_PITCH` 25° by kamera stála za domem nebo za hradbou. `cameraWallsOf` udělá z domů,
@@ -255,6 +264,9 @@ surface(x, z) = max(ground, pole − 0,15 m, hladina vody buňky)   ← heightAt
   k hlubšímu zenitu, měkké mraky), sluneční třpyt (ostrý odlesk a kulaté jiskry), dešťové kroužky
   při `uWetness`. Bez `waterDetail` průsvitná voda M4.3. Na předvolbách bez `waterAnimated` vlnky
   zamrznou.
+- **Bod vody se ptá jen na to, co na něm může být vidět:** každý šum pěny, peřejí, řeky, příboje, čepic i třpytu je v podmínce, která platí jen tam, kde
+  by jeho výsledek něco změnil (hloubka, vzdálenost od břehu, velikost bodu, směr ke slunci). Kdo přidá další, dá ho do podmínky také a derivace
+  (`dFdx`) spočítá před ní. Sklon vlnky bere tři výšky z rohů jedné buňky (`wNoise3`) a stín mraků se počítá jednou pro světlo i třpyt (`SUN_CODE`).
 - Vodopády: viz [Vodopády z hor](#vodopády-z-hor) a vodopád pobřeží níž. Společná je tříšť (jedny body pro všechny, aditivní, slábne s mlhou
   a vzdáleností), mlžné sprity a na vysoké kvalitě duha u Bílé stužky, když slunce svítí do zad kamery.
 
@@ -310,24 +322,51 @@ Výškové pole má vzorek po čtyřech metrech, takže stěna vysoká 40 m se o
   vynechá (`PropLayerOptions.skipModels`). Úžlabina tak místo stovek volání po 32 m kusech zabere
   pár sloučených sektorů.
 - Střední a vzdálené pásmo je jeden sloučený mesh na sektor (jedno volání, ořez po sektorech).
-  Rostliny, které kreslí blízká sada, shader sloučeného sektoru zhroutí do bodu (poloměr
-  `wNearHide`), druhy bez blízkého vzhledu se nikdy neskryjí. Blízká sada bere jen hotové sektory, proto
+  Rostliny, které kreslí blízká sada, shader sloučeného sektoru zhroutí do bodu
+  (`plantNear`), druhy bez blízkého vzhledu se nikdy neskryjí. Blízká sada bere jen hotové sektory, proto
   ji přestaví i **každý dostavěný sektor v dosahu** (M6.3): dřív po vstupu do hry nebo cestě kamenem chyběly
   stromy kolem stojící postavy, i když kmeny blokovaly, a objevily se až po několika krocích.
+- **Vzdálená podoba se v blízkou mění bod po bodu (`plant-forms.ts`, střední a vysoká kvalita):** posledních 7 m před okrajem blízkého kruhu
+  (`CHANGE_M`; strom a kámen do `treeLodDistanceM`, keř a rákosí do 26 m od kamery) kreslí obě podoby opačný vzorek, takže rostlinu pokryjí vždy právě
+  jednou. Podíl dává jen okamžitá vzdálenost rostliny, proto stojící postavě nic nebliká a cesta zpět vypadá stejně. Stejnými metry stromu vyroste od paty
+  stín a začne se hýbat. Blízká sada se přestaví po 1,5 m (kamera 3 m) a sahá vždy o tolik dál, takže přestavba není vidět; kde je plná
+  (`NEAR_MAX`), jde poloměr plynule s ní (`nextReach`).
+  - **Obě podoby musí mít stejnou barvu.** Impostor na sebe nevrhá stín, proto mu přímé světlo na odvrácené straně ubírá `OWN_SHADE` podle druhu. Keř a rákosí se
+    při pohledu shora zakloní a zvětší jako vejce své velikosti. Tmavé listy keře zezelenají mezi 19 a 33 m od kamery, u modelu i u obrázku stejným
+    předpisem (`GREEN_BUSH_M`, `greenLeaves`), proto ve 26 m není výměna vidět.
+    Kdo změní modely, světlo nebo `softenFoliage`, změří obě podoby znovu.
+  - **Sektor nic nemění naráz:** s impostory kreslí ve středním i vzdáleném pásmu tytéž rostliny, kameny vždy jako vzdálené GLB. V dálce ubývají po jedné podle
+    pořadí a vlastní vzdálenosti (`farShare`: na střední od 50 do 110 m na 67 %). Naráz se dál mění jen skořápky korun za `propViewM`.
 - **Průhled korunami (M6.3, `see-through.ts`):** strom ustoupí **celý**, když kmen nebo koruna zasahuje do kužele
   od kamery k postavě (u ní široký 9,5 m), k vybranému cíli nebo k mobovi, který na postavu útočí (3,5 m, nejvýš čtyři,
   `MobFigures.collectFoes`), a také když stojí do 12–16 m **před** kamerou (strom za
   ní nic neskrývá, zůstane celý i se stínem, který hází do záběru; `BEHIND_M`). Z koruny zůstane 12 % pixelů, kmen se
   **rovně uřízne**: zbude pařez s kořeny a světlým kotoučem s letokruhy. Keře, rákosí a běžné kameny
-  zůstávají celé (`SEE_LOW_M`). Podíl se počítá ve vertex shaderu z paty rostliny (`wSeeFoot`: střed nejnižších bodů
+  zůstávají celé (`SEE_LOW_M`). Podíl se počítá z paty rostliny (střed nejnižších bodů
   modelu, ne jeho počátek), nic se neřadí a nestojí to volání navíc. Kruh cíle se otevírá plynule (`lookThrough`). Co stojí za
   postavou, zůstává. Jen do 46 m od kamery (záběry krajiny se nemění), v celém světě a na každé kvalitě.
   - **Kotouč pařezu** (`tree-stump.ts`): dodaný kmen je dutá slupka kůry, proto dostane každá síť s materiálem `Bark` víčko přes
     průřez 0,45 m nad nejnižším kořenem (× měřítko stromu = 0,5–0,9 m). V celém stromu ho nikdo nevidí. Nahoře shader kůru zahodí,
     nic se nestlačuje: dřívější „pokles“ složil kořeny do hvězdy jako spadlý stan. Sloučené stromy (nízká kvalita) svou velikost
     v shaderu neznají, jejich kmen klesne na 0,7 m i s plochým vrškem (`sinks`).
-  - **Stín ustupujícího stromu** zesvětlá na 35 % (`treeShadowMaterial`, vlastní hloubkový materiál). Podíl se tam počítá z kamery
-    hráče (`SeeThrough.eye`): `cameraPosition` je při kreslení stínů slunce.
+  - **Stín ustupujícího stromu se stáhne k pařezu** (`treeShadowMaterial`, vlastní hloubkový materiál), nikdy nezmizí naráz a nikdy se nerozpadne
+    na vzorek (ležel na zemi jako síť). Koruna a kmen ustupují při běhu asi 0,4 s (`SEE_CROWN`), stín začíná dřív a končí později (`SEE_SHADOW`), oba rovnoměrně.
+    **Dlouhý přechod platí jen za pohybu:** když postava i kamera stojí, stáhne se za 0,9 s na krátký (`SEE_REST`, `wSeeMotion`), jinak by kolem stojící
+    postavy zůstávaly stromy jako síť. Kmen se ve stínu stahuje k okraji pařezu (`PlantForm.stem`), ne do středu, jinak by pařez ležel ve vlastním stínu.
+    Světlý řez se objeví, až když kmen nad ním mizí (`SEE_PALE`).
+    Velikost stínu dává jen `seeShadowSize`; další důvod, proč má být menší, je tam další činitel. Koruna si bere vlastní odstín z téhož staženého
+    místa (`seeLightPlace`), proto při tom nezesvětlá. Podíl se počítá z kamery hráče (`SeeThrough.eye`): `cameraPosition` je při kreslení stínů slunce.
+  - **Jak moc strom ustoupil, je jedno číslo pro celý strom:** blízkým stromům ho jednou za snímek spočítá procesor (`treeGone`, `giveWay`
+    v `scatter-layer.ts`) a shader ho dostane v barvě instance: x = odstín, y = kolik je pryč, z = velikost stínu (`NEAR_SEE_COLOR`). Dřív se na totéž ptal
+    každý vrchol, a ve stínech znovu. Barvu instance blízkého stromu proto nikdo nesmí číst jako barvu. Sloučené stromy nízké kvality
+    počítají dál ve vrcholech (`seeTreeShare`), obě znění drží stejné vzorce: měň obojí.
+  - **Listy, kmen a nízké rostliny mají každý svůj program** (`WindPart`, `SeePart`): co se rostliny netýká (letokruhy listů, kruhy kmene, průhled keře), v něm není.
+  - **Blízká sada se kreslí před zemí** (`NEAR_ORDER`): body země jsou drahé a co koruna nebo kmen zakryje, se nepočítá.
+  - **Otázka „patří tento bod do kruhu?“ byla nejdražší na celém snímku** (listy leží v mnoha vrstvách): bod listu se ptá, jen když na něj kruh dosáhne
+    (`vSeeReach`, rezerva je velikost největšího listu modelu, `leafReach`) a strom není celý pryč. Obraz je bod po bodu stejný, mýtiny na střední kvalitě 13,2 → 10,8 ms a bažina 14,1 → 11,3 ms (Mac, 1080p, celý snímek).
+- **`flat` hodnoty bere karta z prvního rohu trojúhelníku** (`render/flat-shading.ts`, `WEBGL_provoking_vertex`): WebGL jinak chce poslední, a prohlížeč
+  ve Windows pak každý takový trojúhelník (rostliny, impostory, kameny, domy) prohání geometry shaderem. Hodnota `flat` proto musí být ve všech třech
+  rozích stejná.
 - Vítr: posun ve světových souřadnicích po matici instance, roste s výškou nad kotvou (`h^1,5`),
   pomalý závan a rychlé chvění listí, směr a síla z `uWind` atmosféry plus stálý vánek. Přepínač
   `quality.vegetationWind` (bez rekompilace). Stíny se nehýbou.
@@ -403,7 +442,7 @@ všechno, co svítí, se jednou za `breath_s` pomalu nadechne a zase pohasne, a 
   pevné, hlídá `solid-props.test.ts` nad skutečnou mapou.
 - Balvany stěn a jejich pat nevrhají stín (záporný odstín v datech sektoru): terén žádný nevrhá, takže jejich stín ležel jako
   tmavá skvrna na dně kotle.
-- Strom, který ustoupí postavě, ztratí stín celý (`SEE_SHADOW`), prořídlý stín ležel na zemi jako síť.
+- Strom, který ustoupí postavě, nakonec ztratí celý stín kromě stínu pařezu; prořídlý stín ležel na zemi jako síť. Od 30. 12. 2026 se stahuje plynule.
 - Květy vřesu jsou drobné, v řídkých skupinách (dřív půlmetrové růžové kaluže).
 
 ## Tvorové M6.2
@@ -639,6 +678,7 @@ prvního Popeláře a každý nový kraj. Řeší to tři věci, od obecné ke k
    Hotové programy se už nezahazují (three je ruší s posledním materiálem, takže druhý vlk, který přišel po odchodu prvního, čekal znovu).
 2. **Co se objeví až v boji, nakreslí se jednou za clonou** (`render/warm-draw.ts`, `drawOnceCovered`): jiskry, znaky a stužky efektů, plochy, sloup, kořist, prameny kolem
    bojujících, kouř a oblouk. Shader sám nestačí, karta dokončuje program až prvním kreslením. Nová věc, která na sebe čeká skrytá, sem patří.
+   Stejně blízké rostliny: listí, kmeny a nízké rostliny mají vlastní programy a u místa vstupu nemusí stát ani jedna, proto má každý díl skryté smítko `scatter:speck:*`.
    Seznam věci nedrží (`WeakRef`): každý vstup do světa si vyrobí vlastní a staré smí zmizet.
 3. **Kdo za chvíli přijde, je připravený** (`render/expected-bodies.ts`, `WorldView.expectPeople(kdo, šablony)`): funkce řekne, které lidské tvory postava za chvíli uvidí. Každý se
    vyrobí jednou mimo obraz: stáhnou se jeho soubory, spojí se oblečení, přeloží shadery, nahrají textury (jedna na snímek) a dvakrát se nakreslí hluboko pod zemí
@@ -700,7 +740,7 @@ Specifikace [M6.2.md §18.4](../milestones/M6.2.md), výška [dodatek ADR 0039](
   vzhled), lesy i na strmějších svazích a na březích staré úžlabiny, keře kolem startovního
   města. Detail vegetace se počítá od bodu ve čtvrtině cesty od kamery k ohnisku
   (`SCATTER_LOD_PULL`), takže popředí vyhlídek má GLB stromy. Keře a rákosí mají GLB vzhled jen do
-  22 m (`LOW_PLANT_FLAG`, alfa-testované listy dál černají).
+  26 m (`LOW_PLANT_FLAG`, alfa-testované listy dál černají).
 - **Paleta:** olivová tráva, zemité cesty, tlumený vřes s růžovými tečkami, textury si nechají
   40 % vlastní sytosti; tráva má tři tóny podle šumu 85 m a zakřivení (alfa barvy vrcholu).
 - **Voda:** hladká čára břehu z rozmazané masky (dnes `softWater`, `softShoreDepth`), hrubé čtverce
@@ -740,8 +780,8 @@ a vody), ne geometrie.
 ## Kolo vzhledu 3 (M6.2 §18.5)
 
 - Stromy: střední pásmo nikdy nekreslí procedurální náhrady, dokud se GLB varianty druhu
-  načítají (`looksPending`); kruh plných GLB stromů je kolem cíle kamery (postavy), vysoká 150
-  rostlin do 38 m, střední 90 do 28 m. Vzdálené GLB varianty mají laloky, šum laloků, tmavší
+  načítají (`looksPending`); kruh plných GLB stromů je kolem cíle kamery (postavy), vysoká
+  do 48 m (od 30. 12. 2026, dřív 38; tráva do 46 m), střední do 34 m. Vzdálené GLB varianty mají laloky, šum laloků, tmavší
   spodek a světlejší vršek a tmavě hnědé kmeny (recept `far_tree`: `sub_lobes`, `lobe_noise`,
   `top_light`, `star`); procedurální koruny `lobedCrown` a `firCrown` stejného stylu. Vzdálené
   pásmo ředí každý druh hustotou předvolby.
@@ -765,13 +805,11 @@ a vody), ne geometrie.
   řádků podle druhu, albedo + normály v prostoru kamery), kreslí se rendererem scény mimo snímek
   (`activeRenderer()` v `renderer.ts`). Vzdálené stromy jsou čtverce natočené ke kameře (2
   trojúhelníky), mezi dvěma nejbližšími pohledy se míchá, normály se vrací do světa a svítí model
-  Lambert (slunce, obloha, stíny mraků, mlha, přijaté stíny). Střední pásmo GLB končí na max(40 m,
-  `treeLodDistanceM` + 4 m) a i ve středním sektoru je impostorem každý strom dál než tato mez
-  od cíle I od kamery (sektor se znovu rozdělí po posunu o 18 m). `low` kreslí procedurální modely
+  Lambert (slunce, obloha, stíny mraků, mlha, přijaté stíny). Kdy který strom je impostor, říká jeho vlastní vzdálenost ([Vegetace](#vegetace-106)). `low` kreslí procedurální modely
   jako dřív, bez rendereru (testy) atlas není.
 - **Pásma od kamery:** vzdálenost sektoru = min(k cíli, ke kameře); blízká sada GLB má druhý kruh
-  kolem kamery (stejný poloměr, společný strop, `wNearHideCam`). Stropy: vysoká 190 rostlin (do
-  38 m), střední 120 do 34 m.
+  kolem kamery (stejný poloměr, společný strop, `wNearAt`). Stropy: vysoká 190 rostlin (do
+  48 m), střední 120 do 34 m.
 - **Kůra:** bříza `#a9a292` (dříve `#d9d4c6`), pokroucený strom `#5a4c40` (dříve bledě fialová),
   procedurální `C.birch`/`C.barkGrey` tmavší; každá kůra má albedo 0,15–0,45 lineárně.
 - **Skála:** spáry na třetině tmavosti, vrstvy 7,5 m s proměnlivou roztečí a úklonem (bez drobného
@@ -893,7 +931,7 @@ pohledy nemění ani o pixel nad šum měření.
   barvu mlhy: při západu z nich byly papírové výstřižky, v noci díry v obloze.
 - **Koruny stromů:** ztlumená limetková, víc světla ve stínu, po setmění bez záře (materiály listí i impostory).
 - **Stromy** na střední a vysoké kvalitě jsou listové modely, nebo jejich impostory: hladké vzdálené varianty ani
-  skořápky korun se na jihu nekreslí. Impostor má každý strom a složí se, když ho kreslí blízká sada.
+  skořápky korun se na jihu nekreslí. Impostor má každý strom a ustoupí blízké sadě.
 - **Mokrá skála** nemá na strmých stěnách odlesk; řeka za ostrého úhlu nezrcadlí celý obzor (dřív zbělela).
 - **Vodopád pobřeží** kreslí `coast-fall.ts`: potok jde zářezem v hřebeni (nejnižší místo
   `heightAt`), ohne se přes hranu a padá volným pádem ve třech pramenech různé šířky a hloubky nad tenkým závojem na mokré
@@ -905,8 +943,8 @@ pohledy nemění ani o pixel nad šum měření.
   šedé boky, mech jen v ostrůvcích na plochách vzhůru, tmavá pata a vlastní stín. Co je vyšší než asi 0,4 m, blokuje
   (`rock_small` má poloměr kolize stejný jako půdorys).
 - **Keře v dálce jsou keře (celý svět):** dál než 26 m od kamery (`LOW_NEAR_M`) se místo listového modelu kreslil hladký zelený oblý
-  tvar a vypadal jako balvan, kterému se vyhýbá. Teď je to impostor z téhož atlasu (řádky 15–17, `IMPOSTOR_KIND_ROWS.bush`), při
-  pohledu shora se zakloní ke kameře a jeho skoro černé listy dostanou zeleň keře (jinak byly v louce díry). Keře zůstávají průchozí.
+  tvar a vypadal jako balvan, kterému se vyhýbá. Teď je to impostor z téhož atlasu (řádky 15 a 16, `IMPOSTOR_KIND_ROWS.bush`, rákosí 17), při
+  pohledu shora se zakloní ke kameře a jeho skoro černé listy cestou do dálky dostanou zeleň keře (jinak byly v louce díry). Keře zůstávají průchozí.
 - **Hřebeny:** strmé stěny (normála y < 0,64) nenesou balvany, stromy svahů stojí ve skupinách (`ledgeWoods`), skála má
   široké nakloněné lavice a suť u paty (`COAST_BEDS_GLSL`, blízké dlaždice i vzdálená síť) a hřebeny za městem o něco víc oparu.
 - **Řeka** má zelenohnědou mělčinu, tmavý střed, tmavou linku u břehu a málo bílé.
@@ -919,6 +957,12 @@ pohledy nemění ani o pixel nad šum měření.
   trsy a pokryv stojí tam, kde je zem pro ně namalovaná. Pokryv `ground_cover` má na pobřeží trojnásobek kandidátů
   a `coastShare` je soustředí do ostrůvků; sever se nemění. Vrstva `field` je v pořadí solí vždy poslední: podle abecedy by posunula
   rostliny celého starého světa.
+- **Pokryv roste, nedoskakuje** (`ground-cover.ts`, 30. 12. 2026): každá rostlina má podle svého `rank` vlastní vzdálenost, ve které má
+  poloviční velikost (`coverGone`, od poloviny okna po jeho okraj), a shader ji zvětšuje podle vzdálenosti od postavy v tomto snímku na úseku
+  `COVER_GROW` (35 % poloměru, 8,4 m na střední a 13,3 m na vysoké). Instance se skládají znovu jen na čarách po 2 m a okno sahá o 1,4 m dál, než je co
+  vidět, takže přestavba nezmění ani bod. Stojí to asi o polovinu víc instancí na střední a o 40 % na vysoké, volání ani programů nepřibylo. Kde by viditelný
+  pokryv přesáhl 200 tisíc trojúhelníků (jen nejhustší louky pobřeží na vysoké), okno se zmenší (nejvýš z 38 na 30 m) a mění se jen pohybem,
+  0,25 m na metr. `coverSize` a text shaderu musí říkat totéž.
 - **Trsy** (`meadow-patches.ts`, dohled 190 m vysoká, 120 m střední, nízká nic) rostou jen na trávě, mimo hradby
   a stopy rekvizit, hustěji u vody a na okrajích hájů; na konci dohledu zajedou do země.
 - **Velikost pixelu** pro vzory louky se bere ze vzdálenosti, ne z derivací: ty skáčou mezi trojúhelníky terénu.
@@ -943,6 +987,7 @@ Stejná oprava listí, deště a mokrých skal by prospěla i starým krajům; �
   před chrámem mají řadu kostek kolem, před kamenným mostem se dlažba láme do hlíny s loužemi. Jen střední a vysoká kvalita.
 - **Hladší okraj stínů** (`render/soft-shadows.ts`, `smoothShadows`): blízké dlaždice a stavebnice města berou na
   vysoké kvalitě 12 vzorků stínové mapy místo pěti; na světlé dlažbě byl šum three vidět jako jemné tečky.
+  Nejdřív se ptají pěti na okraji kruhu, a když se shodnou (střed světla nebo stínu), zbylých sedm už ne. Portrét bere vždy všech šestnáct.
   Text chunku three hlídá test, při neshodě zůstane původní.
 - Výškové pole má vzorek po 4 m, proto u zdí vyčníval z vody dlážděný klín. `dropHarbourBed` spustí kreslené dno na
   −4 m; pohne jen vrcholy aspoň 1,6 m od každé průchozí buňky. Kde dno odkrývá příliv (molo v Brodci), spustí i ty blíž, na které

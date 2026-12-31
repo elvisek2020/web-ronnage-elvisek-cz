@@ -29,7 +29,7 @@ import {
   UnsignedByteType,
   type Texture,
 } from 'three';
-import type { AtmosphereUniforms } from '../atmosphere';
+import { cloudShadowPerVertex, type AtmosphereUniforms } from '../atmosphere';
 import {
   CROP_ACROSS,
   CROP_BALK_M,
@@ -133,6 +133,10 @@ const SNOW_COLOR = new Color(0.86, 0.9, 0.95);
 const MACRO_ROTATION_DEG = 37;
 /** The macro sample is read this many times blurrier than its own scale. */
 const MACRO_BLUR = 6;
+/** Flatter ground than this has neither rock nor less snow, whatever the ledge noise says. */
+const FLAT_GROUND_Y = 0.935;
+/** Below this height (m) the snow line never comes: its noise is ±6 m, its lower edge 4 m. */
+const SNOW_FROM_M = SNOW_LINE_M - 10;
 /** Metres per pixel where texture detail fades to the macro tap and the palette (round 1). */
 const FAR_DETAIL_PX: readonly [number, number] = [0.1, 0.17];
 /** Stochastic tiling: rotation of the second detail tap and the size of its blobs (m). */
@@ -199,6 +203,26 @@ export function tileChannels(
 const COMPONENTS = ['x', 'y', 'z', 'w'] as const;
 const weightOf = (c: number) => `${c < 4 ? 'vSplatA' : 'vSplatB'}.${COMPONENTS[c % 4] ?? 'x'}`;
 
+/** Where anything of a tile reads `terrainFine` (GLSL condition). */
+const fineGlsl = (has: { regions: boolean; crops: boolean; paved: boolean }): string =>
+  [
+    `terrainPx < 0.09 || vMisc.x > 0.0 || vTerrainWorld.y > ${f(SNOW_FROM_M)}`,
+    ...(has.regions ? ['vRegion.x + vRegion.y > 0.0'] : []),
+    ...(has.crops ? ['vSplatB.w > 0.01'] : []),
+    ...(has.paved ? ['terrainTown > 0.5'] : []),
+  ].join(' || ');
+
+/** M4.17: the floor of the cauldron is charred, the more the nearer to its middle (`TERRAIN_CRATER`), and the volcano around it is dark. */
+const FIRE_COLOR: readonly string[] = [
+  'if (distance(terrainWp, uCrater.xy) < uCrater.z * 1.12 + 4.5 && uCrater.z > 0.0) {',
+  '  float craterD = distance(terrainWp, uCrater.xy) + (wNoise(terrainWp / 9.0) - 0.5) * 9.0;',
+  '  float craterChar = (1.0 - smoothstep(uCrater.z * 0.35, uCrater.z * 1.12, craterD)) * smoothstep(0.75, 0.92, terrainN.y);',
+  `  terrainAlbedo *= mix(vec3(1.0), ${glslVec3(CRATER_CHAR * 1.08, CRATER_CHAR, CRATER_CHAR * 0.95)} * (0.75 + 0.5 * wNoise(terrainWp / 2.7)), craterChar);`,
+  '}',
+  volcanoColorGlsl('terrainAlbedo', 'vTerrainWorld', 'wNoise', ROCK_LIGHT),
+  'terrainSnow *= 1.0 - cone.w * step(cone.z, 75.0);',
+];
+
 /** Fragment code replacing `#include <map_fragment>` of the tile material (exported for tests). */
 export function tileFragmentCode(
   channels: readonly TileChannel[],
@@ -213,24 +237,28 @@ export function tileFragmentCode(
   works: SaltWorks | null = null,
   /** False = no crops anywhere on it (`tileLand`). */
   fields = true,
+  /** False = neither the volcano nor the burning cracks. */
+  fire = true,
+  /** False = a coast without Slaniska and Vraní útesy. */
+  regions = true,
 ): string {
   const angle = (MACRO_ROTATION_DEG * Math.PI) / 180;
   const cos = Math.cos(angle).toFixed(5);
   const sin = Math.sin(angle).toFixed(5);
   const macro = detail.macro_tile_m;
+  const crops = fields && hasFieldShare({ textures: channels });
   const lines = [
     'vec2 terrainWp = vTerrainWorld.xz;',
-    'vec2 terrainDx = dFdx(terrainWp);',
-    'vec2 terrainDy = dFdy(terrainWp);',
+    // Derivatives before any branch; everything that needs one is a multiple of these two.
+    'vec3 terrainWorldDx = dFdx(vTerrainWorld);',
+    'vec3 terrainWorldDy = dFdy(vTerrainWorld);',
+    'vec2 terrainDx = terrainWorldDx.xz;',
+    'vec2 terrainDy = terrainWorldDy.xz;',
     'vec3 terrainN = normalize(vTerrainNormal);',
-    // Round 4: the flat normal of the drawn triangle (derivatives before any branch): steep rock
-    // leans towards it, so cliffs break into chunky lit/shadowed facets instead of smooth clay.
-    'vec3 terrainFacetN = normalize(cross(dFdx(vTerrainWorld), dFdy(vTerrainWorld)));',
-    'terrainFacetN *= dot(terrainFacetN, terrainN) < 0.0 ? -1.0 : 1.0;',
     `vec2 terrainMacroUv = mat2(${cos}, ${sin}, -${sin}, ${cos}) * terrainWp / ${f(macro)};`,
     `vec2 terrainMacroDx = terrainDx * ${f(MACRO_BLUR / macro)};`,
     `vec2 terrainMacroDy = terrainDy * ${f(MACRO_BLUR / macro)};`,
-    `float terrainMacroNoise = wNoise(terrainWp / ${f(macro * 0.6)} + 17.3) * 0.65 + wNoise(terrainWp / ${f(macro * 0.29)} + 3.7) * 0.35;`,
+    'float terrainMacroNoise = vTerrainBroad.x;',
     `float terrainMacroMix = clamp(${f(detail.macro_strength)} * (0.4 + 1.2 * terrainMacroNoise), 0.0, 1.0);`,
     // Round 1: metres per pixel decide how much texture detail is worth sampling. Beyond ~130 m
     // (terrainPx > 0.1) the rotated second tap stops and the colour leans on the palette.
@@ -242,9 +270,15 @@ export function tileFragmentCode(
     `vec2 terrainRotWp = mat2(${BOMB_COS}, ${BOMB_SIN}, -${BOMB_SIN}, ${BOMB_COS}) * terrainWp + vec2(13.7, 41.3);`,
     `vec2 terrainRotDx = mat2(${BOMB_COS}, ${BOMB_SIN}, -${BOMB_SIN}, ${BOMB_COS}) * terrainDx;`,
     `vec2 terrainRotDy = mat2(${BOMB_COS}, ${BOMB_SIN}, -${BOMB_SIN}, ${BOMB_COS}) * terrainDy;`,
-    `float terrainBomb = smoothstep(0.38, 0.62, wNoise(terrainWp / ${f(BOMB_CELL_M)} + 5.3));`,
-    // Round 2: one fine fray noise shared by every channel border (near only).
-    'float terrainFray = terrainPx < 0.08 ? wNoise(terrainWp / 0.7) : 0.5;',
+    '#ifndef TERRAIN_LITE',
+    'float terrainBomb = 0.0;',
+    `if (terrainFar < 0.999) terrainBomb = smoothstep(0.38, 0.62, wNoise(terrainWp / ${f(BOMB_CELL_M)} + 5.3));`,
+    '#endif',
+    // Most of the land is one channel alone: there is no border to blend, so nothing asks for its noise.
+    `bool terrainWhole = max(max(max(vSplatA.x, vSplatA.y), max(vSplatA.z, vSplatA.w)), max(max(vSplatB.x, vSplatB.y), max(vSplatB.z, vSplatB.w))) > ${f(1 - MIN_WEIGHT)};`,
+    // Round 2: one fine fray noise shared by every channel border (near only) and by the drawings of the coast.
+    'float terrainFray = 0.5;',
+    `if (terrainPx < 0.08${coast || paving || fields ? '' : ' && !terrainWhole'}) terrainFray = wNoise(terrainWp / 0.7);`,
     'vec3 terrainBase = vec3(0.0);',
     'vec3 terrainAcc = vec3(0.0);',
     'float terrainWsum = 0.0;',
@@ -283,7 +317,7 @@ export function tileFragmentCode(
         `  vec3 mac = textureGrad(uTerrainTex${c}, terrainMacroUv, terrainMacroDx, terrainMacroDy).rgb;`,
         // Near only: the rotated second tap (the mip chain already averages far texels).
         '#ifndef TERRAIN_LITE',
-        '  if (terrainFar < 0.999 && terrainBomb > 0.001) {',
+        '  if (terrainBomb > 0.001) {',
         `    vec3 texB = textureGrad(uTerrainTex${c}, terrainRotWp / ${tile}, terrainRotDx / ${tile}, terrainRotDy / ${tile}).rgb;`,
         '    tex = mix(tex, texB, terrainBomb * (1.0 - terrainFar));',
         '  }',
@@ -297,18 +331,23 @@ export function tileFragmentCode(
         // Far away the colour leans on the palette (no texture-tinted mud at 100 m+).
         `  vec3 albedo = mix(tex * (${f(Number(target.toFixed(5)))} / ${mean}), ${base} * grain, max(${f(detail.palette_mix)}, terrainGrainFade));`,
         `  albedo *= mix(1.0, dot(mac, ${LUMA}) / ${mean}, terrainMacroMix);`,
-        `  float height = ${w} * (${f(1 - BORDER_NOISE / 2)} + ${f(BORDER_NOISE)} * ${noise}) + (grain - 1.0) * ${grainPull};`,
+        '  float blend = 1.0;',
+        '  if (!terrainWhole) {',
+        `    float height = ${w} * (${f(1 - BORDER_NOISE / 2)} + ${f(BORDER_NOISE)} * ${noise}) + (grain - 1.0) * ${grainPull};`,
       );
     } else {
       lines.push(
         `  vec3 albedo = ${base} * (0.9 + 0.2 * terrainMacroNoise);`,
-        `  float height = ${w} * (${f(1 - BORDER_NOISE / 2)} + ${f(BORDER_NOISE)} * ${noise});`,
+        '  float blend = 1.0;',
+        '  if (!terrainWhole) {',
+        `    float height = ${w} * (${f(1 - BORDER_NOISE / 2)} + ${f(BORDER_NOISE)} * ${noise});`,
       );
     }
     lines.push(
       paving
-        ? `  float blend = pow(max(height, 0.0001) * mix(1.0, 2.4, terrainTown), ${sharpness});`
-        : `  float blend = pow(max(height, 0.0001), ${sharpness});`,
+        ? `    blend = pow(max(height, 0.0001) * mix(1.0, 2.4, terrainTown), ${sharpness});`
+        : `    blend = pow(max(height, 0.0001), ${sharpness});`,
+      '  }',
       ...(paved ? ['  terrainPave = blend;'] : []),
       '  terrainAcc += albedo * blend;',
       '  terrainWsum += blend;',
@@ -326,26 +365,34 @@ export function tileFragmentCode(
     `float terrainTint = clamp(length(vColor.rgb - terrainBase) / max(length(terrainBase), 0.01) * 2.5 - 0.35, 0.0, 1.0);`,
     `vec3 terrainTinted = vColor.rgb * (dot(terrainRaw, ${LUMA}) / max(dot(terrainBase, ${LUMA}), 0.004));`,
     'vec3 terrainAlbedo = mix(terrainRaw * terrainShift, terrainTinted, terrainTint);',
-    'float terrainFine = wNoise(terrainWp * 7.0) * 0.6 + wNoise(terrainWp * 17.0 + 3.1) * 0.4;',
+    // Fine grain: far from the camera only snow, crops, stones and the regions of the coast ask for it.
+    'float terrainFine = 0.5;',
+    `if (${fineGlsl({ regions: coast !== null && regions, crops, paved: paving !== null })}) terrainFine = wNoise(terrainWp * 7.0) * 0.6 + wNoise(terrainWp * 17.0 + 3.1) * 0.4;`,
     'terrainAlbedo *= 1.0 + (terrainFine - 0.5) * 0.22 * (1.0 - smoothstep(0.015, 0.09, terrainPx));',
     // Mid-distance hue jitter (±6 %, 40–150 m): broad meadows never read as one flat colour.
-    'float terrainHue = (wNoise(terrainWp / 29.0 + 11.0) - 0.5) * 0.12 * smoothstep(0.03, 0.1, terrainPx);',
-    'terrainAlbedo *= vec3(1.0 + terrainHue, 1.0 + terrainHue * 0.35, 1.0 - terrainHue * 0.6);',
+    'if (terrainPx > 0.03) {',
+    '  float terrainHue = (vTerrainBroad.y - 0.5) * 0.12 * smoothstep(0.03, 0.1, terrainPx);',
+    '  terrainAlbedo *= vec3(1.0 + terrainHue, 1.0 + terrainHue * 0.35, 1.0 - terrainHue * 0.6);',
+    '}',
     // Round 2: three-tone macro hue of green ground (60–120 m noise plus the vertex lushness in
     // the colour alpha: hollows lush, crests dry), so meadows are never one lime colour.
     'float terrainGreen = clamp((terrainAlbedo.g - max(terrainAlbedo.r, terrainAlbedo.b)) / max(terrainAlbedo.g, 0.01) * 3.0, 0.0, 1.0);',
-    'float terrainLush = wNoise(terrainWp / 85.0) * 0.85 + (vColor.a - 0.5) * 1.1 + 0.075;',
-    `vec3 terrainTone = mix(mix(${glslVec3(...GRASS_DRY)}, vec3(1.0), smoothstep(0.15, 0.5, terrainLush)), ${glslVec3(...GRASS_LUSH)}, smoothstep(0.5, 0.85, terrainLush));`,
-    'terrainAlbedo *= mix(vec3(1.0), terrainTone, terrainGreen);',
+    'if (terrainGreen > 0.0) {',
+    '  float terrainLush = vTerrainBroad.z * 0.85 + (vColor.a - 0.5) * 1.1 + 0.075;',
+    `  vec3 terrainTone = mix(mix(${glslVec3(...GRASS_DRY)}, vec3(1.0), smoothstep(0.15, 0.5, terrainLush)), ${glslVec3(...GRASS_LUSH)}, smoothstep(0.5, 0.85, terrainLush));`,
+    '  terrainAlbedo *= mix(vec3(1.0), terrainTone, terrainGreen);',
     // Round 4: distance-stable grass tufts and streaks past the ground cover: noise whose cell
     // follows the pixel footprint (two octaves cross-faded by log2 of metres per pixel), squashed
     // along x, so far meadows show clumps instead of felt.
-    'float terrainTuftL = log2(max(terrainPx, 0.004) * 9.0);',
-    'float terrainTuftI = floor(terrainTuftL);',
-    'float terrainTuftF = terrainTuftL - terrainTuftI;',
-    'vec2 terrainTuftP = terrainWp * vec2(0.55, 1.0);',
-    `float terrainTuft = ${zoomNoiseGlsl('terrainTuftP', 'terrainTuftI', 'terrainTuftF')};`,
-    `terrainAlbedo *= 1.0 + (terrainTuft - 0.5) * ${f(GRASS_TUFT)} * terrainGreen * smoothstep(0.02, 0.06, terrainPx);`,
+    '  if (terrainPx > 0.02) {',
+    '    float terrainTuftL = log2(terrainPx * 9.0);',
+    '    float terrainTuftI = floor(terrainTuftL);',
+    '    float terrainTuftF = terrainTuftL - terrainTuftI;',
+    '    vec2 terrainTuftP = terrainWp * vec2(0.55, 1.0);',
+    `    float terrainTuft = ${zoomNoiseGlsl('terrainTuftP', 'terrainTuftI', 'terrainTuftF')};`,
+    `    terrainAlbedo *= 1.0 + (terrainTuft - 0.5) * ${f(GRASS_TUFT)} * terrainGreen * smoothstep(0.02, 0.06, terrainPx);`,
+    '  }',
+    '}',
     // Heather flecks on the muted heath (pink sprigs, never a solid magenta field).
     `float terrainHeath = 1.0 - smoothstep(0.012, 0.03, distance(vColor.rgb, ${glslVec3(...HEATH_LINEAR)})) - 8.0 * vMisc.y;`,
     'if (terrainHeath > 0.01 && terrainPx < 0.08) {',
@@ -354,32 +401,41 @@ export function tileFragmentCode(
     `  terrainAlbedo = mix(terrainAlbedo, ${glslVec3(...HEATH_FLECK)}, terrainHeath * terrainFleck * 0.6);`,
     '}',
   );
-  if (fields && hasFieldShare({ textures: channels })) lines.push(FIELD_GLSL);
+  if (crops) lines.push(FIELD_GLSL);
   if (paving) lines.push(pavingColorGlsl(paving.layout));
   if (paving && town) lines.push(townGroundGlsl(town));
-  if (coast) lines.push(coastGroundGlsl(paving !== null), regionGroundGlsl(works));
+  if (coast) lines.push(coastGroundGlsl(paving !== null));
+  if (coast && regions) lines.push(regionGroundGlsl(works));
   // Slope rock (round 1): true triplanar mapping (weights |N|^4; faces with a tiny weight are
   // skipped, so most pixels take 1–2 taps), warped faint strata, grass/scree on ledges and dark
-  // crevices where the normal bends quickly. Derivatives are taken before any branch.
+  // crevices where the normal bends quickly.
   const rock = channels[rockChannel];
   const rockTile = f((rock?.tileM ?? 6) * 1.6);
   const rockBaseGlsl = glslVec3(...(rock?.base ?? [0.26, 0.26, 0.24]));
   lines.push(
-    'float terrainLedgeNoise = wNoise(terrainWp / 3.7 + 2.9);',
+    // It frays the edge of rock and snow by ±0.07 of the normal: on ground flatter than that nobody asks for it.
+    'float terrainLedgeNoise = 0.5;',
+    `if (terrainN.y < ${f(FLAT_GROUND_Y)}) terrainLedgeNoise = wNoise(terrainWp / 3.7 + 2.9);`,
     // Round 3: a walkway cell only suppresses rock on gentle slopes (steep faces above a path
     // stay rock instead of a pale dirt smear).
     'float terrainRock = (1.0 - smoothstep(0.7, 0.86, terrainN.y + (terrainLedgeNoise - 0.5) * 0.14)) * (1.0 - vMisc.w * smoothstep(0.45, 0.7, terrainN.y));',
     // M6.3: the cut bank of a river is earth and gravel, not a strip of cliff.
     ...(coast ? ['terrainRock *= 1.0 - 0.92 * terrainBank;'] : []),
-    'vec3 terrainTriW = pow(abs(terrainN), vec3(4.0));',
-    'terrainTriW /= dot(terrainTriW, vec3(1.0));',
-    `vec3 terrainRp = vTerrainWorld / ${rockTile};`,
-    'vec3 terrainRdx = dFdx(terrainRp);',
-    'vec3 terrainRdy = dFdy(terrainRp);',
-    'float terrainCurv = length(fwidth(terrainN)) / max(terrainPx, 0.002);',
+    'vec3 terrainBend = fwidth(terrainN);',
     // Round 2: metres per pixel on any face (steep faces have tiny xz derivatives).
-    'float terrainWorldPx = max(length(fwidth(vTerrainWorld)), terrainPx);',
+    'float terrainWorldPx = max(length(abs(terrainWorldDx) + abs(terrainWorldDy)), terrainPx);',
     'if (terrainRock > 0.01) {',
+    '  float terrainCurv = length(terrainBend) / max(terrainPx, 0.002);',
+    // Round 4: the flat normal of the drawn triangle: steep rock leans towards it, so cliffs break
+    // into chunky lit/shadowed facets instead of smooth clay.
+    '  vec3 terrainFacetN = normalize(cross(terrainWorldDx, terrainWorldDy));',
+    '  terrainFacetN *= dot(terrainFacetN, terrainN) < 0.0 ? -1.0 : 1.0;',
+    '  vec3 terrainTriW = terrainN * terrainN;',
+    '  terrainTriW *= terrainTriW;',
+    '  terrainTriW /= dot(terrainTriW, vec3(1.0));',
+    `  vec3 terrainRp = vTerrainWorld / ${rockTile};`,
+    `  vec3 terrainRdx = terrainWorldDx / ${rockTile};`,
+    `  vec3 terrainRdy = terrainWorldDy / ${rockTile};`,
   );
   if (rock?.texture) {
     const mean = f(Number(rock.mean.toFixed(5)));
@@ -435,7 +491,7 @@ export function tileFragmentCode(
     `  float rockLuma = dot(rockAlbedo, ${LUMA}) / max(dot(${rockBaseGlsl}, ${LUMA}), 0.01);`,
     '  float rockPalN = wNoise(terrainWp / 41.0 + 5.3);',
     '  rockAlbedo = wRockPalette(vTerrainWorld, rockPalN) * rockLuma;',
-    ...(coast
+    ...(coast && regions
       ? [
           '  rockAlbedo = wRegionRock(rockAlbedo, vRegion.xy, vTerrainWorld, terrainN, terrainWorldPx);',
         ]
@@ -461,15 +517,18 @@ export function tileFragmentCode(
     '}',
     ...(coast ? [coastRockGlsl(coast)] : []),
     // Snow: above the snow line on flat enough ground, and on `snow` cells.
-    `float terrainSnowLine = ${f(SNOW_LINE_M)} + (wNoise(terrainWp / 23.0) - 0.5) * 12.0;`,
-    // Higher up, snow clings to ever steeper faces.
-    'float terrainSnowHigh = smoothstep(terrainSnowLine - 4.0, terrainSnowLine + 6.0, vTerrainWorld.y);',
-    // Round 2: snow settles on ledges and gentle faces, never as streaks down vertical walls.
-    // Round 3: the raw normal (no bump), stricter: no white smears on pillar tops and walls.
-    'float terrainSnowSlope = smoothstep(0.7, 0.86, terrainN.y + (terrainLedgeNoise - 0.5) * 0.1 + 0.1 * smoothstep(terrainSnowLine, terrainSnowLine + 40.0, vTerrainWorld.y));',
     // Round 3: `snow` cells only whiten gentle ground (a vertical face above a snow cell stays
     // rock: no white smears down the pillar tops).
-    'terrainSnow = max(vMisc.x * smoothstep(0.4, 0.65, terrainN.y), terrainSnowHigh * terrainSnowSlope);',
+    'terrainSnow = vMisc.x * smoothstep(0.4, 0.65, terrainN.y);',
+    `if (vTerrainWorld.y > ${f(SNOW_FROM_M)}) {`,
+    `  float terrainSnowLine = ${f(SNOW_LINE_M)} + (wNoise(terrainWp / 23.0) - 0.5) * 12.0;`,
+    // Higher up, snow clings to ever steeper faces.
+    '  float terrainSnowHigh = smoothstep(terrainSnowLine - 4.0, terrainSnowLine + 6.0, vTerrainWorld.y);',
+    // Round 2: snow settles on ledges and gentle faces, never as streaks down vertical walls.
+    // Round 3: the raw normal (no bump), stricter: no white smears on pillar tops and walls.
+    '  float terrainSnowSlope = smoothstep(0.7, 0.86, terrainN.y + (terrainLedgeNoise - 0.5) * 0.1 + 0.1 * smoothstep(terrainSnowLine, terrainSnowLine + 40.0, vTerrainWorld.y));',
+    '  terrainSnow = max(terrainSnow, terrainSnowHigh * terrainSnowSlope);',
+    '}',
     `terrainAlbedo = mix(terrainAlbedo, ${glslVec3(SNOW_COLOR.r, SNOW_COLOR.g, SNOW_COLOR.b)} * (0.92 + 0.12 * terrainFine), terrainSnow);`,
     // Wet ground (rain, mud, shores) darkens; the sheen follows after the lights.
     // Round 4: 0.65 (was 0.5): the wet shore band (terrain-tiles `shoreWetness`) reads at
@@ -478,14 +537,7 @@ export function tileFragmentCode(
     'terrainGloss = vMisc.z * 0.65 * (1.0 - terrainDry);',
     'terrainWet = clamp(max(terrainGloss, wWetness * (1.0 - terrainSnow)), 0.0, 1.0);',
     'terrainAlbedo *= mix(1.0, 0.58, terrainWet);',
-    // M4.17: the floor of the cauldron is charred, the more the nearer to its middle (`TERRAIN_CRATER`).
-    'if (uCrater.z > 0.0) {',
-    '  float craterD = distance(terrainWp, uCrater.xy) + (wNoise(terrainWp / 9.0) - 0.5) * 9.0;',
-    '  float craterChar = (1.0 - smoothstep(uCrater.z * 0.35, uCrater.z * 1.12, craterD)) * smoothstep(0.75, 0.92, terrainN.y);',
-    `  terrainAlbedo *= mix(vec3(1.0), ${glslVec3(CRATER_CHAR * 1.08, CRATER_CHAR, CRATER_CHAR * 0.95)} * (0.75 + 0.5 * wNoise(terrainWp / 2.7)), craterChar);`,
-    '}',
-    volcanoColorGlsl('terrainAlbedo', 'vTerrainWorld', 'wNoise', ROCK_LIGHT),
-    'terrainSnow *= 1.0 - cone.w * step(cone.z, 75.0);',
+    ...(fire ? FIRE_COLOR : []),
     // M6.3: a puddle is dark, smooth and shows the sky.
     ...(paving && town
       ? [
@@ -552,21 +604,21 @@ const FIELD_GLSL = [
 /** Emissive ember cracks and the floor of the cauldron (after `#include <emissivemap_fragment>`). */
 const EMBER_GLSL = [
   volcanoGlowGlsl('totalEmissiveRadiance', 'vTerrainWorld', 'wNoise'),
-  'if (uCrater.z > 0.0) {',
+  'if (uCrater.z > 0.0 && distance(vTerrainWorld.xz, uCrater.xy) < uCrater.z) {',
   '  float craterIn = 1.0 - smoothstep(uCrater.z * 0.1, uCrater.z, distance(vTerrainWorld.xz, uCrater.xy));',
   '  craterIn *= 0.6 + 0.8 * wNoise(vTerrainWorld.xz / 6.0 + 4.0);',
   `  totalEmissiveRadiance += ${glslVec3(EMBER_COLOR.r, EMBER_COLOR.g * 0.62, EMBER_COLOR.b * 0.6)} * craterIn * (0.9 + 0.1 * sin(wTime * 0.9)) * mix(${f(CRATER_LIGHT)}, ${f(CRATER_LIGHT * 0.55)}, wNightLights);`,
-  '  if (craterNet.y > 0.0) {',
+  '}',
+  'if (craterNet.y > 0.0) {',
   // A frayed thin line, hotter in the middle, with a glow of about a metre on the crust beside it.
-  '    float craterFray = (wNoise(vTerrainWorld.xz * 1.7) - 0.5) * 0.34 + (wNoise(vTerrainWorld.xz * 5.1 + 7.0) - 0.5) * 0.2;',
-  '    float craterD = max(craterNet.x + craterFray, 0.0);',
+  '  float craterFray = (wNoise(vTerrainWorld.xz * 1.7) - 0.5) * 0.34 + (wNoise(vTerrainWorld.xz * 5.1 + 7.0) - 0.5) * 0.2;',
+  '  float craterD = max(craterNet.x + craterFray, 0.0);',
   // M4.18: the map paints a crack from half of it on; below that the crust is closed and dark.
-  '    float craterAlive = smoothstep(0.44, 0.6, craterNet.y);',
-  '    float craterLine = (1.0 - smoothstep(0.05, 0.27, craterD)) * craterAlive;',
-  '    float craterGlow = exp(-craterD * 1.7) * craterNet.y;',
-  '    float craterPulse = 0.78 + 0.22 * sin(wTime * 1.3 + wNoise(vTerrainWorld.xz * 0.13) * 6.2831);',
-  `    totalEmissiveRadiance += ${glslVec3(EMBER_COLOR.r, EMBER_COLOR.g, EMBER_COLOR.b)} * (craterLine * ${f(EMBER_GLOW * 0.8)} + craterGlow * 0.42) * craterPulse;`,
-  '  }',
+  '  float craterAlive = smoothstep(0.44, 0.6, craterNet.y);',
+  '  float craterLine = (1.0 - smoothstep(0.05, 0.27, craterD)) * craterAlive;',
+  '  float craterGlow = exp(-craterD * 1.7) * craterNet.y;',
+  '  float craterPulse = 0.78 + 0.22 * sin(wTime * 1.3 + wNoise(vTerrainWorld.xz * 0.13) * 6.2831);',
+  `  totalEmissiveRadiance += ${glslVec3(EMBER_COLOR.r, EMBER_COLOR.g, EMBER_COLOR.b)} * (craterLine * ${f(EMBER_GLOW * 0.8)} + craterGlow * 0.42) * craterPulse;`,
   '}',
   // M4.18: in the waste exactly the cells that burn (`crack-field.ts`).
   crackFieldGlsl('vTerrainWorld.xz'),
@@ -589,8 +641,8 @@ const MUD_SHINE = { ground: 0.05, pool: 0.14 } as const;
 /** Cloud shadows and the wet / snow sun sheen (after `#include <lights_fragment_end>`). */
 const LIGHTS_GLSL = [
   // The sun's diffuse light is already cloud-shadowed by W4's fog chunk; the sheen follows it.
-  'float terrainCloud = W_CLOUD(vTerrainWorld.xz);',
   'if (terrainWet + terrainSnow > 0.01) {',
+  '  float terrainCloud = W_CLOUD(vTerrainWorld.xz);',
   '  vec3 terrainV = normalize(cameraPosition - vTerrainWorld);',
   '  vec3 terrainH = normalize(wSunDirection + terrainV);',
   '  float terrainSpec = pow(max(dot(normalize(vTerrainNormal), terrainH), 0.0), 64.0);',
@@ -629,6 +681,8 @@ const VERTEX_HEAD = [
   'varying vec3 vRegion;',
   'varying vec3 vTerrainWorld;',
   'varying vec3 vTerrainNormal;',
+  'varying vec3 vTerrainBroad;',
+  GROUND_NOISE_GLSL,
 ].join('\n');
 
 const VERTEX_BODY = [
@@ -639,6 +693,9 @@ const VERTEX_BODY = [
   // Terrain meshes are not transformed: model space = world space.
   'vTerrainWorld = position;',
   'vTerrainNormal = normal;',
+  // Noise tens of metres wide is a straight line between two vertices: they ask for it, not every pixel.
+  'vec2 broadP = position.xz;',
+  'vTerrainBroad = vec3(wNoise(broadP / terrainMacroM.x + 17.3) * 0.65 + wNoise(broadP / terrainMacroM.y + 3.7) * 0.35, wNoise(broadP / 29.0 + 11.0), wNoise(broadP / 85.0));',
 ].join('\n');
 
 const FRAGMENT_HEAD = [
@@ -648,6 +705,8 @@ const FRAGMENT_HEAD = [
   'varying vec3 vRegion;',
   'varying vec3 vTerrainWorld;',
   'varying vec3 vTerrainNormal;',
+  // x = macro noise, y = noise of the hue, z = dry crests and lush hollows.
+  'varying vec3 vTerrainBroad;',
   ATMOSPHERE_UNIFORMS_GLSL,
   GROUND_NOISE_GLSL,
   COAST_BEDS_GLSL,
@@ -669,6 +728,10 @@ export interface TerrainMaterialOptions {
   readonly town?: { readonly mask: TownGroundMask; readonly texture: Texture } | null;
   /** False = tiles without crops. */
   readonly fields?: boolean;
+  /** False = tiles of the coast without a share of Slaniska or Vraní útesy. */
+  readonly regions?: boolean;
+  /** False = tiles the volcano and the burning cracks never reach. */
+  readonly fire?: boolean;
 }
 
 /**
@@ -693,6 +756,8 @@ export function createTileMaterial(
       texture.needsUpdate = true;
     }
   }
+  const fire = options.fire ?? true;
+  const regions = options.regions ?? true;
   const code = tileFragmentCode(
     channels,
     detail,
@@ -702,6 +767,8 @@ export function createTileMaterial(
     options.town?.mask ?? null,
     options.works ?? null,
     options.fields ?? true,
+    fire,
+    regions,
   );
   const key = `terrain-world:${codeHash(code)}`;
   material.customProgramCacheKey = () =>
@@ -713,11 +780,16 @@ export function createTileMaterial(
       if (channel.texture) shader.uniforms[`uTerrainTex${c}`] = { value: channel.texture };
     });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${VERTEX_HEAD}`)
+      .replace(
+        '#include <common>',
+        `#include <common>\nconst vec2 terrainMacroM = vec2(${f(detail.macro_tile_m * 0.6)}, ${f(detail.macro_tile_m * 0.29)});\n${VERTEX_HEAD}`,
+      )
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERTEX_BODY}`);
-    bindCrater(shader);
-    shader.uniforms.uCracksBox = TERRAIN_CRACKS_BOX;
-    shader.uniforms.uCracks = TERRAIN_CRACKS;
+    if (fire) {
+      bindCrater(shader);
+      shader.uniforms.uCracksBox = TERRAIN_CRACKS_BOX;
+      shader.uniforms.uCracks = TERRAIN_CRACKS;
+    }
     if (options.town) shader.uniforms[TOWN_GROUND_UNIFORM] = { value: options.town.texture };
     const samplers = [
       ...channels.map((channel, c) =>
@@ -729,11 +801,11 @@ export function createTileMaterial(
     shader.fragmentShader = smoothShadows(shader.fragmentShader, '!defined( TERRAIN_LITE )')
       .replace(
         '#include <common>',
-        `#include <common>\n${FRAGMENT_HEAD}\n${CRATER_PARS_GLSL}\n${CRACK_PARS_GLSL}\n${samplers}`,
+        `#include <common>\n${FRAGMENT_HEAD}\n${fire ? `${CRATER_PARS_GLSL}\n${CRACK_PARS_GLSL}\n` : ''}${samplers}`,
       )
       .replace(
         '#include <map_fragment>',
-        `float terrainSnow = 0.0;\nfloat terrainWet = 0.0;\nfloat terrainDry = 0.0;\nfloat terrainFilm = 0.0;\nfloat terrainGloss = 0.0;\nfloat terrainMirror = 0.0;\nvec3 terrainBump = vec3(0.0);\n${craterNetGlsl('vTerrainWorld.xz')}\n{\n${code}\n}`,
+        `float terrainSnow = 0.0;\nfloat terrainWet = 0.0;\nfloat terrainDry = 0.0;\nfloat terrainFilm = 0.0;\nfloat terrainGloss = 0.0;\nfloat terrainMirror = 0.0;\nvec3 terrainBump = vec3(0.0);\n${fire ? craterNetGlsl('vTerrainWorld.xz') : ''}\n{\n${code}\n}`,
       )
       // Round 2: the rock bump bends the shading normal (view space).
       .replace(
@@ -742,12 +814,16 @@ export function createTileMaterial(
       )
       // The vertex colour is consumed by the channel shift above.
       .replace('#include <color_fragment>', '')
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${EMBER_GLSL}`)
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>\n${fire ? EMBER_GLSL : ''}`,
+      )
       .replace(
         '#include <lights_fragment_end>',
-        `#include <lights_fragment_end>\n${LIGHTS_GLSL}\n${REGION_FILM_GLSL}\n${SHADE.ambient}`,
+        `#include <lights_fragment_end>\n${LIGHTS_GLSL}\n${regions ? REGION_FILM_GLSL : ''}\n${SHADE.ambient}`,
       )
       .replace('#include <fog_fragment>', SHADE.fog);
+    cloudShadowPerVertex(shader, 'position');
   };
   return material;
 }
@@ -766,18 +842,27 @@ export function setTerrainLite(material: MeshLambertMaterial, lite: boolean): vo
   material.needsUpdate = true;
 }
 
+/** M4.17: the volcano and the cracks on `low`: they do not glow there, so they are painted. */
+const FLAT_FIRE_GLSL = `#include <emissivemap_fragment>\n${craterNetGlsl('vCraterAt.xz')}\n${crackFieldGlsl('vCraterAt.xz')}\nfloat crackPaint = max((1.0 - smoothstep(0.34, 0.5, crackD)) * (1.0 - craterOwn), (1.0 - smoothstep(0.22, 0.36, craterNet.x)) * smoothstep(0.3, 0.6, craterNet.y));\ndiffuseColor.rgb *= 1.0 - 0.8 * crackPaint;\ntotalEmissiveRadiance += ${glslVec3(...LOW_CRACK)} * crackPaint;\nif (uCrater.z > 0.0) diffuseColor.rgb *= mix(vec3(0.52, 0.42, 0.38), vec3(1.0), smoothstep(uCrater.z * 0.3, uCrater.z * 1.1, distance(vCraterAt.xz, uCrater.xy)));\n${volcanoColorGlsl('diffuseColor.rgb', 'vCraterAt', 'wNoise', ROCK_LIGHT)}\n${volcanoGlowGlsl('totalEmissiveRadiance', 'vCraterAt', 'wNoise')}`;
+
 /** `low` near tiles: flat-shaded vertex colours (the look before M4.3). */
-export function createFlatTileMaterial(uniforms: AtmosphereUniforms): MeshLambertMaterial {
+export function createFlatTileMaterial(
+  uniforms: AtmosphereUniforms,
+  /** False = tiles the volcano and the burning cracks never reach. */
+  fire = true,
+): MeshLambertMaterial {
   const material = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
   material.name = 'terrain:flat';
   // M6.3: the skirt of a tile takes the light of the ground above it. Flat shading lit the hanging
   // faces from the side, so a seam between two levels of detail showed as a dashed black line.
-  material.customProgramCacheKey = () => 'terrain-flat';
+  material.customProgramCacheKey = () => (fire ? 'terrain-flat:fire' : 'terrain-flat');
   material.onBeforeCompile = (shader) => {
     bindAtmosphereUniforms(shader, uniforms);
-    bindCrater(shader);
-    shader.uniforms.uCracksBox = TERRAIN_CRACKS_BOX;
-    shader.uniforms.uCracks = TERRAIN_CRACKS;
+    if (fire) {
+      bindCrater(shader);
+      shader.uniforms.uCracksBox = TERRAIN_CRACKS_BOX;
+      shader.uniforms.uCracks = TERRAIN_CRACKS;
+    }
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -790,12 +875,11 @@ export function createFlatTileMaterial(uniforms: AtmosphereUniforms): MeshLamber
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nvarying vec3 vSkirtNormal;\nvarying vec3 vCraterAt;\n${ATMOSPHERE_UNIFORMS_GLSL}\n${WORLD_NOISE_GLSL}\n${CRATER_PARS_GLSL}\n${CRACK_PARS_GLSL}`,
+        `#include <common>\nvarying vec3 vSkirtNormal;\nvarying vec3 vCraterAt;\n${ATMOSPHERE_UNIFORMS_GLSL}\n${WORLD_NOISE_GLSL}\n${fire ? `${CRATER_PARS_GLSL}\n${CRACK_PARS_GLSL}` : ''}`,
       )
-      // M4.17: cracks do not glow here, so they are painted.
       .replace(
         '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>\n${craterNetGlsl('vCraterAt.xz')}\n${crackFieldGlsl('vCraterAt.xz')}\nfloat crackPaint = max((1.0 - smoothstep(0.34, 0.5, crackD)) * (1.0 - craterOwn), (1.0 - smoothstep(0.22, 0.36, craterNet.x)) * smoothstep(0.3, 0.6, craterNet.y));\ndiffuseColor.rgb *= 1.0 - 0.8 * crackPaint;\ntotalEmissiveRadiance += ${glslVec3(...LOW_CRACK)} * crackPaint;\nif (uCrater.z > 0.0) diffuseColor.rgb *= mix(vec3(0.52, 0.42, 0.38), vec3(1.0), smoothstep(uCrater.z * 0.3, uCrater.z * 1.1, distance(vCraterAt.xz, uCrater.xy)));\n${volcanoColorGlsl('diffuseColor.rgb', 'vCraterAt', 'wNoise', ROCK_LIGHT)}\n${volcanoGlowGlsl('totalEmissiveRadiance', 'vCraterAt', 'wNoise')}`,
+        fire ? FLAT_FIRE_GLSL : '#include <emissivemap_fragment>',
       )
       .replace(
         '#include <normal_fragment_begin>',

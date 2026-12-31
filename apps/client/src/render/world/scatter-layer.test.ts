@@ -1,7 +1,16 @@
 import { SCATTER_SEED, scatterCell, scatterCleared } from '@ronnage/shared';
+import {
+  Matrix4,
+  Scene,
+  Vector3,
+  type InstancedBufferAttribute,
+  type InstancedMesh,
+  type Object3D,
+} from 'three';
 import { describe, expect, it } from 'vitest';
 import { encodeGroundRuns, type ZoneScene } from '@ronnage/content-schema';
 import { encodeHeightField, hillsScene } from '../scene-fixture';
+import { drawCovered } from '../warm-draw';
 import { allWorldModels, fakeRegistry, fakeWorldVisuals } from './fake-assets';
 import { fakeAtmosphereUniforms } from './fake-uniforms';
 import { createTerrainHeights } from './terrain-heights';
@@ -130,6 +139,82 @@ describe('vegetation scatter (M6.2 §10.6)', () => {
     expect(layer.loadingKinds()).toBe(0);
     expect(layer.pending()).toBe(0);
     expect(layer.stats().meshes).toBeGreaterThan(waiting);
+    layer.dispose();
+  });
+
+  it('tells every part of a near tree once a frame how far it gives way, and nothing while nobody moves', async () => {
+    const layer = createScatterLayer(heights, {
+      uniforms: fakeAtmosphereUniforms(),
+      registry: fakeRegistry(allWorldModels()),
+      visuals: fakeWorldVisuals(),
+    });
+    layer.setQuality({ ...quality, propModels: true });
+    const [x, z] = [64, 64];
+    for (let i = 0; i < 60; i++) {
+      layer.update(x, z, x, z);
+      await Promise.resolve();
+    }
+    const near = layer.group.getObjectByName('scatter:near')?.children as InstancedMesh[];
+    const trees = near.filter((mesh) => mesh.name.startsWith('scatter:near:tree_'));
+    expect(trees.length).toBeGreaterThan(0);
+    // Drawn before the ground.
+    for (const mesh of near) expect(mesh.renderOrder).toBeLessThan(0);
+    // Every part of a tree reads the same numbers.
+    const buffers = new Map<string, unknown>();
+    for (const mesh of trees) {
+      expect(buffers.get(mesh.name) ?? mesh.instanceColor).toBe(mesh.instanceColor);
+      buffers.set(mesh.name, mesh.instanceColor);
+    }
+    const mesh = trees[0] as InstancedMesh;
+    const place = new Matrix4();
+    mesh.getMatrixAt(0, place);
+    const at = new Vector3().setFromMatrixPosition(place);
+    const looks = mesh.instanceColor as InstancedBufferAttribute;
+    const shade = looks.getX(0);
+    // The tree stands between the camera and the character.
+    const camera = new Vector3(at.x, at.y + 12, at.z + 14);
+    const focus = new Vector3(at.x, at.y, at.z - 6);
+    layer.lookThrough(camera, focus, [], 1);
+    expect([looks.getX(0), looks.getY(0), looks.getZ(0)]).toEqual([shade, 1, 0]);
+    const written = looks.version;
+    layer.lookThrough(camera, focus, [], 1);
+    expect(looks.version).toBe(written);
+    // … and now behind it.
+    layer.lookThrough(camera, new Vector3(at.x, at.y, at.z + 10), [], 1);
+    expect([looks.getX(0), looks.getY(0), looks.getZ(0)]).toEqual([shade, 0, 1]);
+    layer.dispose();
+  });
+
+  it('has the shaders of every near plant made behind the loading screen, also where none stands near', async () => {
+    const layer = createScatterLayer(heights, {
+      uniforms: fakeAtmosphereUniforms(),
+      registry: fakeRegistry(allWorldModels()),
+      visuals: fakeWorldVisuals(),
+    });
+    layer.setQuality({ ...quality, propModels: true });
+    for (let i = 0; i < 60; i++) {
+      layer.update(64, 64);
+      await Promise.resolve();
+    }
+    const specks = layer.group.children.filter((one) =>
+      one.name.startsWith('scatter:speck:'),
+    ) as InstancedMesh[];
+    const near = layer.group.getObjectByName('scatter:near')?.children as InstancedMesh[];
+    expect(near.length).toBeGreaterThan(0);
+    for (const mesh of near) {
+      const speck = specks.find((one) => one.material === mesh.material);
+      expect(speck, mesh.name).toBeDefined();
+      // The same program: the light, the shade of its own and the shadow it throws belong to it.
+      expect(speck?.receiveShadow).toBe(mesh.receiveShadow);
+      expect(speck?.instanceColor?.itemSize).toBe(mesh.instanceColor?.itemSize);
+      expect(speck?.customDepthMaterial).toBe(mesh.customDepthMaterial);
+      expect(speck?.visible).toBe(false);
+    }
+    const scene = new Scene().add(layer.group);
+    const drawn: Object3D[] = [];
+    drawCovered(scene, () => drawn.push(...specks.filter((one) => one.visible)));
+    expect(drawn).toHaveLength(specks.length);
+    expect(specks.some((one) => one.visible)).toBe(false);
     layer.dispose();
   });
 

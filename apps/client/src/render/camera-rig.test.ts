@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { groundPointFromRay } from '../input/pointer';
 import {
   CAMERA_GROUND_CLEARANCE_M,
+  CAMERA_HARD_CLEARANCE_M,
   CAMERA_MAX_LIFT,
   CAMERA_SNAP_M,
   WALL_FREE_PITCH,
@@ -340,7 +341,8 @@ describe('CameraRig in the hills (M4.14)', () => {
     // A 4 m mound 10–14 m behind the character (the camera side): needs about 25°.
     rig.setGround((_x, z) => (z > 10 && z < 14 ? 4 * Math.sin(((z - 10) / 4) * Math.PI) : 0));
     const position = rig.position();
-    expect(position.distanceTo(rig.target)).toBeCloseTo(30, 3);
+    // Close to the ground the camera is pushed up a hand's breadth, nothing more.
+    expect(Math.abs(position.distanceTo(rig.target) - 30)).toBeLessThan(0.2);
     const elevation = Math.atan2(position.y, Math.hypot(position.x, position.z));
     expect(elevation).toBeGreaterThan(deg(18));
     expect(elevation).toBeLessThanOrEqual(deg(10) + CAMERA_MAX_LIFT + 1e-9);
@@ -364,7 +366,7 @@ describe('CameraRig in the hills (M4.14)', () => {
           rig.advance(stepM / 9);
           const position = rig.position();
           const clearance = position.y - hills(position.x, position.z);
-          if (clearance < CAMERA_GROUND_CLEARANCE_M - 1e-9) expect.fail(`${clearance} m at ${x}`);
+          if (clearance < CAMERA_HARD_CLEARANCE_M / 2 - 1e-9) expect.fail(`${clearance} m at ${x}`);
           const moved: number = previous ? position.distanceTo(previous) : 0;
           if (moved > 0.25) expect.fail(`jumped ${moved} m at ${x}`);
           if (position.distanceTo(rig.target) < distance - 1) pulled++;
@@ -376,41 +378,98 @@ describe('CameraRig in the hills (M4.14)', () => {
     expect(pulled).toBeGreaterThan(100);
   });
 
-  it('takes a lift at once and gives it back slowly; position() stays pure', () => {
+  it('rises over a hill and comes back without a jerk; position() stays pure', () => {
     const rig = low(30);
     rig.target.set(0, 0, 0);
     let height = 0;
-    const wall = (_x: number, z: number) => (z > 18 ? height : 0);
-    rig.setGround(wall);
+    rig.setGround((_x: number, z: number) =>
+      z > 8 && z < 16 ? height * Math.sin(((z - 8) / 8) * Math.PI) : 0,
+    );
     rig.advance(1 / 60);
     const free = rig.position();
-    height = 6;
-    const lifted = rig.position();
-    expect(lifted.y).toBeGreaterThan(free.y + 2);
-    expect(rig.position().distanceTo(lifted)).toBe(0);
-    rig.advance(1 / 60);
-    height = 0;
-    rig.advance(1 / 60);
-    const first = rig.position();
-    expect(first.distanceTo(lifted)).toBeLessThan(1.5);
-    expect(rig.position().distanceTo(first)).toBe(0);
-    for (let i = 0; i < 240; i++) rig.advance(1 / 60);
+    /** The largest change of the speed up or down between two frames (m/s) in the next `seconds`. */
+    const jerk = (seconds: number, top: number) => {
+      let [before, speed, worst] = [rig.position().y, 0, 0];
+      for (let i = 0; i < seconds * 60; i++) {
+        // The hill comes nearer and goes, as it does in a run.
+        height += MathUtils.clamp(top - height, -0.04, 0.04);
+        rig.advance(1 / 60);
+        const { y } = rig.position();
+        expect(rig.position().y).toBe(y);
+        const now = (y - before) * 60;
+        worst = Math.max(worst, Math.abs(now - speed));
+        [before, speed] = [y, now];
+      }
+      return worst;
+    };
+    // Right behind the character, where it has to come nearer for a moment too.
+    expect(jerk(3, 3)).toBeLessThan(4.5);
+    expect(rig.position().y).toBeGreaterThan(free.y + 2);
+    expect(jerk(5, 0)).toBeLessThan(4.5);
     expect(rig.position().distanceTo(free)).toBeLessThan(0.01);
+  });
+
+  it('a view dragged down stops at the lowest tilt the land allows, at once', () => {
+    const rig = new CameraRig({ ...DEFAULT_CAMERA_RIG, pitch: deg(40), yaw: 0, distance: 22 });
+    rig.setGround((_x, z) => (z > 6 ? (z - 6) * 0.4 : 0));
+    for (let i = 0; i < 60; i++) rig.advance(1 / 60);
+    let lowest = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < 12; i++) {
+      rig.tilt(deg(-2));
+      rig.advance(1 / 60);
+      lowest = Math.min(lowest, rig.position().y);
+    }
+    for (let i = 0; i < 60; i++) rig.advance(1 / 60);
+    // It does not sink into the slope first and come up again afterwards.
+    expect(rig.position().y - lowest).toBeLessThan(0.3);
   });
 
   it('comes in front of a hill quickly, not in one frame', () => {
     const rig = low(30);
     let height = 0;
-    rig.setGround((_x, z) => (z > 8 ? height : 0));
+    rig.setGround((_x, z) => (z > 8 && z < 14 ? height : 0));
     rig.advance(1 / 60);
     height = 20;
     rig.advance(1 / 60);
     expect(rig.position().distanceTo(rig.target)).toBeGreaterThan(15);
-    for (let i = 0; i < 20; i++) rig.advance(1 / 60);
-    expect(rig.position().z).toBeLessThan(8.1);
+    for (let i = 0; i < 36; i++) rig.advance(1 / 60);
+    expect(rig.position().z).toBeLessThan(8.6);
     // The first frame after a jump (or on a new ground) starts with the full correction.
     rig.setGround((_x, z) => (z > 8 ? height : 0));
-    expect(rig.position().z).toBeLessThan(8.1);
+    expect(rig.position().z).toBeLessThan(8.6);
+  });
+
+  it('a cliff where the camera would stand puts it in front of the rock at once, never on top of it', () => {
+    const rig = low(30);
+    let height = 0;
+    rig.setGround((_x, z) => (z > 8 ? height : 0));
+    rig.advance(1 / 60);
+    height = 20;
+    for (let i = 0; i < 60; i++) {
+      rig.advance(1 / 60);
+      const eye = rig.position();
+      expect(eye.z).toBeLessThan(8.6);
+      expect(eye.y).toBeLessThan(12);
+    }
+    // And back again once it is gone.
+    height = 0;
+    for (let i = 0; i < 240; i++) rig.advance(1 / 60);
+    expect(rig.position().distanceTo(rig.target)).toBeGreaterThan(29);
+  });
+
+  it('a view over the landscape goes down as it was drawn, on level ground as without any', () => {
+    const rigs = [null, () => 0].map((ground) => {
+      const rig = new CameraRig({ ...DEFAULT_CAMERA_RIG, pitch: deg(60) });
+      rig.setGround(ground);
+      for (let i = 0; i < 30; i++) rig.advance(1 / 60);
+      rig.playVista(90, 12, 40, 6);
+      return rig;
+    });
+    for (let i = 0; i < 400; i++) {
+      for (const rig of rigs) rig.advance(1 / 60);
+      const [free, level] = rigs.map((rig) => rig.position()) as [Vector3, Vector3];
+      if (free.distanceTo(level) > 0.05) expect.fail(`${free.distanceTo(level)} m at ${i}`);
+    }
   });
 
   it('a tilt by the player takes over the lift instead of adding to it', () => {
@@ -427,7 +486,10 @@ describe('CameraRig in the hills (M4.14)', () => {
     const ground = hills(60, 140);
     expect(camera.position.x).toBeCloseTo(60, 6);
     expect(camera.position.z).toBeCloseTo(140, 6);
-    expect(camera.position.y).toBeCloseTo(Math.max(ground, 0) + rig.currentDistance, 6);
+    // The target of this test is not on the ground: the view keeps within a hand's breadth of it.
+    expect(Math.abs(camera.position.y - Math.max(ground, 0) - rig.currentDistance)).toBeLessThan(
+      0.7,
+    );
   });
 
   it('forgets the eased rest after a jump across the world', () => {

@@ -49,6 +49,10 @@ const SHARP_FPS = 57;
 /** A size above 1 that was too much is not tried again for so long (s). */
 export const SHARP_AGAIN_S = 1800;
 
+/** Share of 60 pictures a second that is drawn at most; `maxFps` = what the settings allow, null = as many as the screen shows. */
+export const paceOf = (maxFps: number | null): number =>
+  maxFps === null ? 1 : Math.min(1, maxFps / FULL_FPS);
+
 export class DynamicResolution {
   private scaleValue = 1;
   private elapsed = 0;
@@ -91,7 +95,7 @@ export class DynamicResolution {
   fit(ratioCap: number, deviceRatio: number, maxFps: number | null = null): void {
     const finest = maxFps === null ? SHARP_RATIO : 0;
     this.most = Math.max(1, Math.min(finest, deviceRatio) / Math.min(ratioCap, deviceRatio));
-    this.pace = maxFps === null ? 1 : Math.min(1, maxFps / FULL_FPS);
+    this.pace = paceOf(maxFps);
     this.tooMuch = Infinity;
     this.tooMuchS = 0;
   }

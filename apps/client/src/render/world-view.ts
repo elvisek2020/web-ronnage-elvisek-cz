@@ -42,7 +42,7 @@ import {
   CameraFollow,
   type CameraFollowIntent,
 } from './camera-follow';
-import { CameraRig } from './camera-rig';
+import { CameraRig, TARGET_FOLLOW_RATE } from './camera-rig';
 import { arrivalViewAt } from './arrival-view';
 import { ChatBubbles } from './chat-bubbles';
 import { setSharedTextureMaxPx } from './assets/asset-registry';
@@ -87,8 +87,6 @@ import { SelfPlace, WorldReadiness, type ReadinessOutcome } from './world-readin
 import { createWorldScene, type WorldScene, type ZoneLayout } from './world-scene';
 import { SEE_POINTS } from './world/see-through';
 
-/** How quickly the camera catches up with the own character (1/s). */
-const CAMERA_FOLLOW_RATE = 6;
 /** How often the animation level of detail is re-assigned (s). */
 const LOD_INTERVAL_S = 0.25;
 /** M4.15: props this close must have their final look before the loading screen goes away (m). */
@@ -213,6 +211,7 @@ export class WorldView {
     this.world = createWorldScene((key) => t(key));
     // M6.2 (W4): the camera looks at the terrain and never dips below it (H1: floors over it are no hill).
     this.rig.setGround((x, z) => this.world.landAt(x, z));
+    this.rig.setFooting((x, z) => this.world.heightAt(x, z));
     this.rig.setWalls(this.world.wallsOnRay); // M4.14: a low view does not end behind a house
     setSharedTextureMaxPx(this.quality.textureMaxPx);
     this.world.setQuality(this.quality);
@@ -332,10 +331,10 @@ export class WorldView {
     return this.view.renderStats();
   }
 
-  /** M6.7: what a tablet says about the picture: its scale now, whether that helps, how often and when it was lost. */
+  /** What the device says about the picture: its scale now, whether that is enough (fingers: `strained`), how often and when it was lost. */
   get picture(): Pick<
     RenderView,
-    'resolutionScale' | 'strained' | 'picturesLost' | 'onPictureLost'
+    'resolutionScale' | 'strained' | 'slowRate' | 'picturesLost' | 'onPictureLost'
   > {
     return this.view;
   }
@@ -1431,7 +1430,7 @@ export class WorldView {
     this.marker.update(dtS);
 
     const focus = this.players.selfPosition(this.selfPosition) ? this.selfPosition : this.home;
-    this.rig.followTarget(focus, dtS, CAMERA_FOLLOW_RATE);
+    this.rig.followTarget(focus, dtS, TARGET_FOLLOW_RATE);
     this.world.focus(this.rig.target.x, this.rig.target.z);
     // M4.3.1: sky, ground cover, tree LOD and roof fade follow the camera and the own figure.
     // M6.3: trees in front of the target and of attackers give way too, not only of the character.

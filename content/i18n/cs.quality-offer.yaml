@@ -1,0 +1,10 @@
+# A computer with a mouse that is too slow for its quality is offered a lower one (docs/modules/client-shell.md „Když počítač nestíhá“).
+# Fingers have words of their own (`ui.touch.slow*`). Required keys: tools/content-build/src/quality-offer-i18n-keys.ts.
+ui.quality_offer:
+  # One sentence: no numbers, no blame.
+  text: Na tomto počítači běží hra pomalu, s nižší kvalitou grafiky poběží plynuleji.
+  take: Snížit kvalitu
+  # The small × beside it.
+  close: Nechat kvalitu, jak je
+  # After the button; {quality} = `ui.settings.quality_*`.
+  taken: 'Kvalita grafiky: {quality}. Změnit ji jde kdykoli v Nastavení na záložce Grafika.'

@@ -133,6 +133,7 @@ se přidává do scény první) funkcí `ronnageCloudShadowAt(p)` – stín mrak
 slunce. Kolo 1: paprsek ke mrakům začíná ve výšce bodu (strmé stěny dostanou šikmé stíny místo
 svislých pruhů, dřív měl celý sloupec pixelů jedno xz) a při nízkém slunci stíny slábnou
 (smoothstep 0,05–0,3 výšky slunce). `ronnageCloudShadow(xz)` (y = 0) zůstává pro `W_CLOUD`. Platí pro každý osvětlený materiál s výškovou mlhou (terén, rekvizity, postavy).
+Blízké dlaždice země mají vrcholy po 1 až 2 m, proto stín mraku počítají ony (`cloudShadowPerVertex`) a bod ho jen přečte; mrak je široký stovky metrů.
 Vlastní shadery W3 berou stejný vzor přes `CLOUD_SHADOW_GLSL` (strážený `#ifndef`, bez
 dvojí definice). Při zatažené obloze stíny mizí (všude stín).
 

@@ -1141,7 +1141,7 @@ M4.13, M4.14.
 - Nastavení: `ClientSettingsSchema` (`apps/client/src/settings/settings-schema.ts`), při načtení se
   platné hodnoty zachrání po polích, novější verze se ignoruje, výsledek i každé `set()` validuje Zod;
   změny se projeví hned. Jen v prohlížeči jsou i `ronnage.chat.v1`, `ronnage.tutorial.v1.*`,
-  `ronnage.mapfog.v1.*` (mřížka 128 × 128), `ronnage.quests.v1.*`, `ronnage.dodge.v1.*` a `ronnage.crust.v1.*` (kolikrát už bylo „Uhni!“ a „Na kůru!“).
+  `ronnage.mapfog.v1.*` (mřížka 128 × 128), `ronnage.quests.v1.*`, `ronnage.dodge.v1.*` a `ronnage.crust.v1.*` (kolikrát už bylo „Uhni!“ a „Na kůru!“) a `ronnage.slow.v1` (odpověď na nabídku nižší kvality).
 - Pořadí `Esc` (jeden posluchač v capture fázi `input/escape-key.ts`, čistá funkce `ui/escape.ts`): zavřít
   tažení → horní překryv → herní nabídku → otázku a soupis v obchodu → obchod i s rozhovorem → rozhovor →
   otázku „Zahodit úkol?“ → okno Úkoly → síň slávy → knihu dovedností → okno Postava → zrušit cíl → otevřít nabídku.
@@ -1173,7 +1173,7 @@ M4.13, M4.14.
   `App.toggleCharacterWindow('character'|'bag'|'button')`; s knihou dovedností se vylučují. Postavu kreslí
   druhý malý WebGL kontext (`render/character-preview.ts`), při zavřeném okně stojí; ve světě smí být
   nejvýš dva kontexty. Jen zobrazuje zprávy serveru, žádný optimistický stav. Vybraný kus z batohu si postava v okně jen zkusí („Zkoušíš“), nic se neposílá.
-- Kamera (`render/camera-rig.ts`): vektor „nahoru“ se počítá z natočení a náklonu (90° je stabilní), při
+- Kamera (`render/camera-rig.ts`, `docs/modules/client-camera.md`): **nekopíruje hrboly**, výška pohledu je průměr země kolem nohou a nahoru a dolů má vlastní tempo (hlídá `camera-ride.test.ts`, i že se u skal obraz nerozřízne o zem); vektor „nahoru“ se počítá z natočení a náklonu (90° je stabilní), při
   nízkém náklonu ji kopce a pod 25° i budovy (`render/world/camera-walls.ts`) zvednou nebo přitáhnou, domy a hradby Kotvína se místo toho rozplynou (`render/town/building-fade.ts`, i na `low`) a stromy v celém světě
   ustoupí celé před postavou, jejím cílem i útočníkem (`render/world/see-through.ts`, zůstane pařez);
   `currentPitch` hráče se tím nemění.
@@ -1219,7 +1219,7 @@ M4.13, M4.14.
   se jím přesouvají ke kamenům (`admin/map-rights.ts`, podruhé `App.moveFromMap`). Pravý nedělá nic, špendlík není. Každé otevření mapy ukáže postavu uprostřed (`openingView`). Cíl
   cesty drží jediný stav `route-target.ts`: značka na zemi, minimapa, mapa i kompas čtou jen ten. Klik do mapy na
   člověka, kámen nebo ruinu pošle postavu **vedle** (`npc/map-walk.ts`), server by střed odmítl.
-- „Monitor výkonu“ (`interface.monitor`, `ui/perf-monitor/`) je jediný přepínač výkonu a odezvy: vypnutý nic neměří.
+- „Monitor výkonu“ (`interface.monitor`, `ui/perf-monitor/`) je jediný přepínač výkonu a odezvy: vypnutý nic neukazuje ani nezapisuje (délku snímku měří `renderer.ts` vždy, kvůli velikosti obrazu a nabídce nižší kvality).
   Tik serveru (`server_perf`, každé 2 s) dostává jen spojení s rolí gm nebo admin, nikdy hráč. „Celá obrazovka“ se
   neukládá, přepínač ukazuje skutečnost (`ui/fullscreen.ts`, pravidla v `docs/modules/desktop.md`).
 - Zvuk jen přes rozhraní `GameAudio` (`audio/types.ts`). `AudioContext` vzniká a obnovuje se v události
@@ -1276,7 +1276,8 @@ M4.3.1, M6.2 (§18 kola vzhledu, §18.7 opravy).
 - Rozpočet: vše ≤ 128 MB (dnes 45,2), hlasy ≤ 10 MB (dnes 9,35), první vstup (skupiny `lobby` + `world` a startovní výbava nejdražší třídy) ≤ 5 MB; moby líně (`lazy`), skupiny
   `detail` a `region` mimo první vstup. Položka manifestu `planned: true` je zástupce bez souboru, hotový
   milník žádnou nemá. Scratch pro archivy `RONNAGE_ASSET_SCRATCH` (mimo repo).
-- První kvalita bez uložené volby je na tabletu a telefonu `medium`, na počítači `high` (`firstQuality`, `settings/quality.ts`).
+- První kvalita bez uložené volby je na tabletu a telefonu `medium`, na počítači `high` (`firstQuality`, `settings/quality.ts`). Pomalému počítači nižší nabídne `features/quality-offer`, **volbu hráče nikdy nepřepíše
+  ani se na ni neptá**: kdo mění kvalitu z kódu, volá `takeOfferedQuality`.
 - Kvalita `low|medium|high` (`settings/quality.ts`, přepínače v `RenderQuality`) se celá mění za běhu;
   obnovit stránku by potřeboval jen antialias plátna (`usesCanvasAntialias`), který dnes žádná předvolba
   nepoužívá (hrany od `medium` vyhlazuje post-processing). `low` = procedurální postavy a rekvizity, terén

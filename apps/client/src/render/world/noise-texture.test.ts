@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { shaderNoise } from './coast-ground';
 import { NOISE_CELLS, NOISE_CELLS_BELOW, noiseCells, noiseHash } from './noise-texture';
-import { GROUND_NOISE_GLSL, WORLD_NOISE_GLSL } from './shader-chunks';
+import { SEA_GRAD_GLSL } from './sea-shader';
+import { GROUND_NOISE_GLSL, SLOW_NOISE_GLSL, WORLD_NOISE_GLSL } from './shader-chunks';
 
 describe('noise texture', () => {
   const cells = noiseCells();
@@ -36,9 +37,20 @@ describe('noise texture', () => {
 
   it('changes nothing but the way to the noise', () => {
     const without = (glsl: string) =>
-      glsl.replace('uniform sampler2D wNoiseMap;\n', '').replace(/float wNoise\([\s\S]*?\n}/, '');
+      glsl
+        .replace('uniform sampler2D wNoiseMap;\n', '')
+        .replace(/vec4 wHash4\([\s\S]*?\n}\n/, '')
+        .replace(/float wNoise\([\s\S]*?\n}/, '');
     expect(GROUND_NOISE_GLSL).toContain('textureLod(wNoiseMap');
     expect(WORLD_NOISE_GLSL).not.toContain('wNoiseMap');
     expect(without(GROUND_NOISE_GLSL)).toBe(without(WORLD_NOISE_GLSL));
+    // The water has both, so their names must differ.
+    expect(GROUND_NOISE_GLSL).toContain(SLOW_NOISE_GLSL.replace('wNoiseSlow', 'wNoise'));
+  });
+
+  it('is not asked for the phase of the breakers, whose hard front would be a staircase', () => {
+    const phase = /float seaAlong = [^;]*;/.exec(SEA_GRAD_GLSL)?.[0];
+    expect(phase).toContain('wNoise(');
+    expect(phase).not.toContain('wNoiseSlow');
   });
 });

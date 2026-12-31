@@ -3,6 +3,7 @@ import { fakeWorldVisuals } from './fake-assets';
 import { hillsScene, tinyScene } from '../scene-fixture';
 import { createTerrainHeights } from './terrain-heights';
 import {
+  LAND_ORDER,
   TERRAIN_TILE_M,
   buildFarArrays,
   buildTileArrays,
@@ -10,6 +11,7 @@ import {
   tileDistance,
   tileGeometry,
   tileLand,
+  tileOrder,
   tileStepFor,
 } from './terrain-tiles';
 
@@ -42,8 +44,10 @@ describe('the land of a tile', () => {
     if (index >= 0) out[index] = 1;
     return out;
   };
+  const towns = [{ x0: 300, z0: 1300, x1: 400, z1: 1400 }];
+  const fires = [{ x0: 300, z0: 600, x1: 400, z1: 700 }];
   const land = (tz: number, region = bytes(), splatB = bytes()) =>
-    tileLand({ tx: 4, tz }, { region, splatB }, plan, [{ x0: 300, z0: 1300, x1: 400, z1: 1400 }]);
+    tileLand({ tx: 4, tz }, { region, splatB }, plan, towns, fires);
 
   it('is old where nothing of the coast can be drawn', () => {
     expect(land(3)).toBe('old');
@@ -52,16 +56,31 @@ describe('the land of a tile', () => {
     expect(land(14)).toBe('old');
   });
 
-  it('is coast with the smallest share of a region or of a field', () => {
-    for (const channel of [4, 5, 6]) expect(land(3, bytes(channel))).toBe('coast');
-    expect(land(3, bytes(), bytes(7))).toBe('coast');
+  it('is coast with the smallest share of a meadow, wild with that of a region or of a field', () => {
+    expect(land(3, bytes(6))).toBe('coast');
+    for (const channel of [4, 5]) expect(land(3, bytes(channel))).toBe('wild');
+    expect(land(3, bytes(), bytes(7))).toBe('wild');
     // The other weights are common channels.
     expect(land(3, bytes(), bytes(6))).toBe('old');
+  });
+
+  it('is wild where the volcano and the burning cracks reach', () => {
+    expect([8, 9, 10, 11].map((tz) => land(tz))).toEqual(['old', 'wild', 'wild', 'old']);
   });
 
   it('is town where it touches the paving', () => {
     expect(land(20)).toBe('town');
     expect(land(19)).toBe('coast');
+  });
+});
+
+describe('order of the ground', () => {
+  it('draws the tiles after what stands on them, the nearest first, and the distance last', () => {
+    const orders = [0, 40, 300, 9_000, 1e6].map(tileOrder);
+    expect([...orders].sort((a, b) => a - b)).toEqual(orders);
+    expect(orders[0]).toBeGreaterThan(0);
+    expect(orders.at(-1)).toBeLessThan(LAND_ORDER.far);
+    expect(LAND_ORDER.far).toBeLessThan(LAND_ORDER.ring);
   });
 });
 

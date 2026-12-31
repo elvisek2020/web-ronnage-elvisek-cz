@@ -10,6 +10,11 @@ import { ShaderChunk } from 'three';
 
 const SAMPLES = 12;
 const STILL_SAMPLES = 16;
+/**
+ * The last places lie on the rim of the disc, all around it: when they agree, the point is in the middle of light or of shade and the other seven
+ * would say the same. A portrait (`STILL_SAMPLES`) asks for all of them.
+ */
+const RIM_SAMPLES = 5;
 const INCLUDE = '#include <shadowmap_pars_fragment>';
 /** The sum of five taps in the PCF variant of `getShadow` (three r187). */
 const FIVE_TAPS = /shadow = \(\s*(?:texture\( shadowMap, vec3\([^;]*?\) \)\s*\+?\s*){5}\) \* 0\.2;/;
@@ -22,15 +27,25 @@ export function smoothShadowChunk(
 ): string | null {
   const chunk = ShaderChunk.shadowmap_pars_fragment;
   if (!FIVE_TAPS.test(chunk)) return null;
+  const taps = (from: number, to: number) => `for ( int i = ${from}; i < ${to}; i ++ ) {
+					shadow += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, ${samples}, ${angle} ) * radius, shadowCoord.z ) );
+				}`;
+  const all = `${taps(0, samples)}
+				shadow /= ${samples}.0;`;
   return chunk.replace(
     FIVE_TAPS,
     (five) => `
 				#if ${condition}
 				shadow = 0.0;
-				for ( int i = 0; i < ${samples}; i ++ ) {
-					shadow += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, ${samples}, ${angle} ) * radius, shadowCoord.z ) );
-				}
-				shadow /= ${samples}.0;
+				${
+          samples > SAMPLES
+            ? all
+            : `${taps(samples - RIM_SAMPLES, samples)}
+				if ( shadow > 0.0 && shadow < ${RIM_SAMPLES}.0 ) {
+					${taps(0, samples - RIM_SAMPLES)}
+					shadow /= ${samples}.0;
+				} else shadow /= ${RIM_SAMPLES}.0;`
+        }
 				#else
 				${five}
 				#endif`,

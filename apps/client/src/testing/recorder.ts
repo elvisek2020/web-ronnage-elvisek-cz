@@ -118,6 +118,8 @@ export interface WorldDouble {
   clickDropName(id: number): void;
   /** The time the sky shows (M6.5). */
   skyMs(): number;
+  /** Pictures a second of a computer that is too slow (`WorldView.picture`), null = fast enough. */
+  slowRate: number | null;
   /** One frame: the hook of the app, then what the plates would show on the key. */
   frame(): void;
   /** Point of the screen above a point of the ground. */
@@ -439,6 +441,9 @@ export function createWorldDouble(
     picture: {
       resolutionScale: 1,
       strained: false,
+      get slowRate() {
+        return double.slowRate;
+      },
       picturesLost: 0,
       onPictureLost: () => undefined,
     },
@@ -503,6 +508,7 @@ export function createWorldDouble(
     view: recorder<WorldView>(trace, 'world', answers),
     pose: null,
     skyMs: () => skyMs(),
+    slowRate: null,
     get targetId() {
       return target;
     },

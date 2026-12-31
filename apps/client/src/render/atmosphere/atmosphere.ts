@@ -112,6 +112,8 @@ const MOON_DISC_HDR = 4;
 const AWAKENING_HDR = 2.4;
 /** Largest sun-shadow half extent when the camera is far away (m). */
 const MAX_SHADOW_EXTENT_M = 75;
+/** The character may go this far before the grid of the shadow map is counted from a new place (m). */
+const SHADOW_ANCHOR_M = 60;
 /** Round 4: share of the shadow half-size the box leans forward along the view. */
 const SHADOW_LEAN = 0.35;
 /** Night tint mixed into the colour grade with the stars (cool moonlight). */
@@ -319,6 +321,8 @@ function createDynamicAtmosphere(
 
   /** Round 4: the shadow box leans forward along the view (no texels wasted behind the camera). */
   const shadowLean = { x: 0, z: 0 };
+  /** The grid of the shadow map is counted from here, near the character (`snapShadowCenter`). */
+  const shadowAnchor = new Vector3();
   const placeShadow = () => {
     const texel = (shadowExtent * 2) / sun.shadow.mapSize.x;
     snapShadowCenter(
@@ -327,8 +331,12 @@ function createDynamicAtmosphere(
       lightDir,
       texel,
       shadowCenter,
+      focusGround,
+      shadowAnchor,
     );
-    shadowCenter.y += focusGround;
+    // The new one lies on the old grid, so the shadows stay where they are.
+    const far = Math.hypot(focusPoint.x - shadowAnchor.x, focusPoint.z - shadowAnchor.z);
+    if (far > SHADOW_ANCHOR_M) shadowAnchor.copy(shadowCenter);
     sun.target.position.copy(shadowCenter);
     sun.position.copy(shadowCenter).addScaledVector(lightDir, SUN_DISTANCE);
     moon.target.position.copy(shadowCenter);

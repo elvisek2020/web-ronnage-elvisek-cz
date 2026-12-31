@@ -2,6 +2,7 @@ import { ShaderChunk, ShaderLib, UniformsLib, UniformsUtils } from 'three';
 import { describe, expect, it } from 'vitest';
 import {
   CLOUD_SHADOW_GLSL,
+  cloudShadowPerVertex,
   heightFogAmount,
   heightFogInstalled,
   heightFogUniforms,
@@ -35,6 +36,20 @@ describe('height fog chunk patch (M6.2 §11.4)', () => {
 
   it('guards the shared cloud GLSL against double inclusion', () => {
     expect(CLOUD_SHADOW_GLSL).toContain('#ifndef RONNAGE_CLOUD_GLSL');
+  });
+
+  it('lets the vertices of the land work out the shadow of the clouds', () => {
+    installHeightFog();
+    const shader = {
+      vertexShader: '#include <common>\nvoid main() {\n#include <fog_vertex>\n}',
+      fragmentShader: '#include <common>\nvoid main() {\n#include <lights_fragment_begin>\n}',
+    };
+    cloudShadowPerVertex(shader, 'position');
+    expect(shader.vertexShader).toContain('vCloudShadow = ronnageCloudShadowAt( position );');
+    expect(shader.fragmentShader).toContain('directLight.color *= vCloudShadow;');
+    expect(shader.fragmentShader).not.toContain('ronnageCloudShadowAt');
+    // Everything else of the lights is the text of the chunk.
+    expect(shader.fragmentShader).toContain('RE_Direct( directLight');
   });
 
   it('thins with height and keeps a distance haze', () => {

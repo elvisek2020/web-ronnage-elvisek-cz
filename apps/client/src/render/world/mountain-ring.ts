@@ -46,6 +46,7 @@ import {
 import { REGION_FIELD_GLSL } from './region-ground';
 import type { SeaOpening, SeaSides } from './sea-field';
 import { fadeIntoSky } from './south-look';
+import { LAND_ORDER } from './terrain-tiles';
 import { SNOW_LINE_M } from './terrain-world-material';
 
 /** Width of the ring beyond the zone edge (m). */
@@ -879,10 +880,12 @@ export function createMountainRing(
   const mesh = new Mesh(chunks[0] ?? new BufferGeometry(), material);
   mesh.name = 'terrain:mountain_ring';
   mesh.receiveShadow = true;
+  mesh.renderOrder = LAND_ORDER.ring;
   for (const geometry of chunks.slice(1)) {
     const part = new Mesh(geometry, material);
     part.name = 'terrain:mountain_ring';
     part.receiveShadow = true;
+    part.renderOrder = LAND_ORDER.ring;
     mesh.add(part);
   }
   mesh.userData.ringTextures = textures;
@@ -911,6 +914,7 @@ export function createMountainRing(
       const forestMesh = new Mesh(geometry, forestMaterial);
       forestMesh.name = 'terrain:ring_forest';
       forestMesh.receiveShadow = true;
+      forestMesh.renderOrder = LAND_ORDER.far;
       mesh.add(forestMesh);
     }
   }

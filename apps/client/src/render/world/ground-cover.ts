@@ -3,10 +3,13 @@
  * ferns, mushrooms and pebbles from `environment.ground_cover`, scattered deterministically per
  * cover cell on the ground types that list them, kept `clearance_m` away from paths, water and
  * blocking props. Only a window around the camera focus is drawn (quality `groundCoverDistanceM`),
- * thinned by `groundCoverDensity` and with distance, faded out at the window edge.
+ * thinned by `groundCoverDensity` and with distance.
  *
- * Rendering: one `InstancedMesh` per cover asset (and material) for the whole window; the instance
- * matrices are rebuilt only when the focus moved half a cover cell, never per frame. Nothing is
+ * Every plant has a place of its own in the window where it is half grown (`coverGone`), and the vertex
+ * shader sizes it by the distance to the character of this very frame: plants grow out of the ground,
+ * nothing pops. One `InstancedMesh` per cover asset (and material) for the whole window; the instances are
+ * rebuilt only when the focus crosses a grid line of half a cover cell, and the window reaches half a
+ * step further than anything can be seen, so a rebuild never changes the picture. Nothing is
  * fetched while the density is 0 (`low`). Placement maths is pure and unit-tested. M6.3: layers of the
  * ground type `field` are standing grain, drawn as the procedural tuft of `crop-model.ts` on the ripe
  * strips (`per_m2`, `scale` and `tint` still come from the YAML layer).
@@ -15,6 +18,7 @@ import type { Biome, GroundCover, GroundType, MapProp, PropModel } from '@ronnag
 import {
   Color,
   Group,
+  InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
   Mesh,
@@ -42,7 +46,7 @@ export interface CoverField {
   readonly cells: Uint8Array;
 }
 
-/** Most cover triangles drawn at once (spec budget on `high`). */
+/** Most triangles of seen cover (spec budget on `high`); more = the window gets smaller. What waits around it comes on top. */
 export const MAX_COVER_TRIANGLES = 200_000;
 /** Ground types nothing grows on or next to (within `clearance_m`). */
 export const COVER_FREE_GROUND: ReadonlySet<GroundType> = new Set([
@@ -53,8 +57,12 @@ export const COVER_FREE_GROUND: ReadonlySet<GroundType> = new Set([
 ]);
 /** Share of instances kept at the window edge (linear from half the radius on). */
 export const COVER_FAR_KEEP = 0.25;
-/** Instances shrink to nothing over the outer share of the window (no hard edge). */
+/** A plant grows from nothing to its full size over this share of the window radius. */
+export const COVER_GROW = 0.35;
+/** Everything has shrunk to nothing at the window edge, over this outer share (no hard edge). */
 export const COVER_EDGE_FADE = 0.2;
+/** A window over the triangle budget changes its radius by so much per metre the character moves. */
+const REACH_PER_M = 0.25;
 /** Brightness jitter of an instance (±). */
 const COVER_SHADE_JITTER = 0.06;
 /** Height-weighted wind sway (m of sideways shift per m of height at full gust). */
@@ -330,23 +338,37 @@ export function coverWindowCells(
   return cells;
 }
 
-/** Share of instances kept at distance `d` of a window of `radius` (1 inside half the radius). Pure. */
-export function coverDistanceKeep(d: number, radius: number): number {
-  if (d >= radius) return 0;
-  const half = radius / 2;
-  if (d <= half) return 1;
-  return 1 - ((d - half) / half) * (1 - COVER_FAR_KEEP);
+/**
+ * Where a plant is half grown, as a share of the window radius: `rank` (0–1 among the plants of this
+ * density) spreads them from half the radius to its edge, so that a quarter (`COVER_FAR_KEEP`) is left there. Pure.
+ */
+export function coverGone(rank: number): number {
+  return Math.min(1, 0.5 + (0.5 * (1 - rank)) / (1 - COVER_FAR_KEEP));
 }
 
-/** Scale factor at the window edge (smooth shrink over the outer `COVER_EDGE_FADE`). Pure. */
-export function coverEdgeScale(d: number, radius: number): number {
-  const start = radius * (1 - COVER_EDGE_FADE);
-  if (d <= start) return 1;
-  const t = Math.min((d - start) / (radius - start), 1);
-  return 1 - t * t * (3 - 2 * t);
+/** Where a plant begins to grow, as a share of the window radius: nothing of it is seen further out. Pure. */
+export function coverBegins(gone: number): number {
+  return Math.min(1, gone + COVER_GROW / 2);
 }
 
-/** One drawn instance (output of `coverInstances`). */
+const smooth = (from: number, to: number, value: number): number => {
+  const t = Math.min(Math.max((value - from) / (to - from), 0), 1);
+  return t * t * (3 - 2 * t);
+};
+
+/** Size of a plant (0–1) at distance `d` from the character; the vertex shader of `growCover` says the same. Pure. */
+export function coverSize(d: number, radius: number, gone: number): number {
+  const at = d / radius;
+  return (
+    (1 - smooth(gone - COVER_GROW / 2, gone + COVER_GROW / 2, at)) *
+    (1 - smooth(1 - COVER_EDGE_FADE, 1, at))
+  );
+}
+
+const stepTowards = (from: number, to: number, most: number): number =>
+  from < to ? Math.min(from + most, to) : Math.max(from - most, to);
+
+/** One placed instance (output of `coverInstances`). */
 export interface CoverInstance {
   readonly x: number;
   readonly y: number;
@@ -354,11 +376,15 @@ export interface CoverInstance {
   readonly yaw: number;
   readonly scale: number;
   readonly shade: number;
+  /** `coverGone` of its rank. */
+  readonly gone: number;
+  /** The radius of the window in which it just begins to be seen from (x, z) (m). */
+  readonly needs: number;
 }
 
 /**
- * Instances drawn around (x, z): candidates of every window cell kept by `rank < density × keep(d)
- * × factor`, scaled by the edge fade. `factor` (0–1) is the triangle-budget thinning. Pure.
+ * Every plant that can be seen from anywhere within `slack` metres of (x, z), full size: candidates of the
+ * window cells with `rank < density`, as far out as each of them begins to grow. Pure.
  */
 export function coverInstances(
   ctx: CoverContext,
@@ -366,21 +392,24 @@ export function coverInstances(
   z: number,
   radius: number,
   density: number,
-  factor = 1,
+  slack = 0,
   cellOf: (cx: number, cz: number) => CoverCell = (cx, cz) => coverCell(ctx, cx, cz),
 ): Map<string, CoverInstance[]> {
   const result = new Map<string, CoverInstance[]>();
   if (!(density > 0) || !(radius > 0)) return result;
-  for (const [cx, cz] of coverWindowCells(x, z, radius, ctx.cover.cell_m)) {
+  for (const [cx, cz] of coverWindowCells(x, z, radius + slack, ctx.cover.cell_m)) {
     for (const [asset, values] of cellOf(cx, cz)) {
       // A thinned grain field reads as weeds: it keeps more of its tufts than the meadow.
       const share = asset === CROP_COVER ? (1 + density) / 2 : density;
       for (let i = 0; i < values.length; i += COVER_STRIDE) {
+        const rank = (values[i + 6] as number) / share;
+        if (rank >= 1) continue;
         const ix = values[i] as number;
         const iz = values[i + 2] as number;
+        const gone = coverGone(rank);
+        const begins = coverBegins(gone);
         const d = Math.hypot(ix - x, iz - z);
-        const rank = values[i + 6] as number;
-        if (rank >= share * factor * coverDistanceKeep(d, radius)) continue;
+        if (d >= begins * radius + slack) continue;
         let list = result.get(asset);
         if (!list) {
           list = [];
@@ -391,13 +420,39 @@ export function coverInstances(
           y: values[i + 1] as number,
           z: iz,
           yaw: values[i + 3] as number,
-          scale: (values[i + 4] as number) * coverEdgeScale(d, radius),
+          scale: values[i + 4] as number,
           shade: values[i + 5] as number,
+          gone,
+          needs: d / begins,
         });
       }
     }
   }
   return result;
+}
+
+/** Steps of the radius `coverReach` looks at. */
+const REACH_STEPS = 64;
+
+/** The widest window, at most `radius`, whose seen plants stay within the triangle budget. Pure. */
+export function coverReach(
+  instances: ReadonlyMap<string, readonly CoverInstance[]>,
+  trianglesOf: (asset: string) => number,
+  radius: number,
+): number {
+  const rings = new Float64Array(REACH_STEPS);
+  let seen = 0;
+  for (const [asset, list] of instances) {
+    const triangles = trianglesOf(asset);
+    for (const { needs } of list) {
+      if (needs >= radius) continue;
+      rings[Math.floor((needs / radius) * REACH_STEPS)]! += triangles;
+      seen += triangles;
+    }
+  }
+  let step = REACH_STEPS;
+  while (step > 1 && seen > MAX_COVER_TRIANGLES) seen -= rings[--step]!;
+  return (radius * step) / REACH_STEPS;
 }
 
 /** Unique cover asset ids of a config (load order = first appearance). Pure. */
@@ -430,20 +485,36 @@ interface CoverPart {
   readonly triangles: number;
 }
 
-/** Wind sway of the instanced cover (height-weighted, phase from the instance position). */
-function addCoverSway(material: Material, sway: { value: number }): void {
+/** What the shader of the cover hears every frame. */
+interface CoverUniforms {
+  /** Seconds, for the wind. */
+  readonly uCoverTime: { value: number };
+  /** The character (x, z) and the radius of the window (m). */
+  readonly uCoverFocus: { value: Vector3 };
+}
+
+const glsl = (value: number) => value.toFixed(3);
+
+/** Size by the distance to the character (`coverSize`) and wind sway (height-weighted, phase from the instance position). */
+function growCover(material: Material, uniforms: CoverUniforms): void {
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.uCoverTime = sway;
+    Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uCoverTime;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform float uCoverTime;\nuniform vec3 uCoverFocus;\nattribute float coverGone;',
+      )
       .replace(
         '#include <begin_vertex>',
         [
           '#include <begin_vertex>',
           '#ifdef USE_INSTANCING',
+          '  float coverAt = distance(instanceMatrix[3].xz, uCoverFocus.xy) / uCoverFocus.z;',
+          `  transformed *= (1.0 - smoothstep(coverGone - ${glsl(COVER_GROW / 2)}, coverGone + ${glsl(COVER_GROW / 2)}, coverAt))`,
+          `    * (1.0 - smoothstep(${glsl(1 - COVER_EDGE_FADE)}, 1.0, coverAt));`,
           '  float coverPhase = instanceMatrix[3].x * 0.43 + instanceMatrix[3].z * 0.31;',
           '  float coverGust = sin(uCoverTime * 1.6 + coverPhase) * 0.6 + sin(uCoverTime * 2.7 + coverPhase * 1.7) * 0.4;',
-          `  float coverBend = coverGust * ${COVER_SWAY.toFixed(3)} * max(transformed.y, 0.0);`,
+          `  float coverBend = coverGust * ${glsl(COVER_SWAY)} * max(transformed.y, 0.0);`,
           '  transformed.x += coverBend;',
           '  transformed.z += coverBend * 0.6;',
           '#endif',
@@ -454,10 +525,10 @@ function addCoverSway(material: Material, sway: { value: number }): void {
 }
 
 /** The standing grain as a cover part. */
-function cropPart(sway: { value: number }): CoverPart {
+function cropPart(uniforms: CoverUniforms): CoverPart {
   const geometry = cropGeometry();
   const material = cropMaterial();
-  addCoverSway(material, sway);
+  growCover(material, uniforms);
   // Both sides of a stalk take the light of its up-facing normal (three would flip it on back faces).
   const compile = material.onBeforeCompile.bind(material);
   material.onBeforeCompile = (shader, renderer) => {
@@ -472,7 +543,7 @@ function cropPart(sway: { value: number }): CoverPart {
 }
 
 /** Bakes a loaded model into parts, one per material (meshes sharing a material are merged). */
-function coverParts(model: LoadedModel, sway: { value: number }): CoverPart[] {
+function coverParts(model: LoadedModel, uniforms: CoverUniforms): CoverPart[] {
   model.scene.updateMatrixWorld(true);
   const byMaterial = new Map<Material, BufferGeometry[]>();
   model.scene.traverse((object) => {
@@ -494,7 +565,7 @@ function coverParts(model: LoadedModel, sway: { value: number }): CoverPart[] {
     if (!geometry) continue;
     const material = source.clone();
     material.name = `cover:${model.assetId}`;
-    addCoverSway(material, sway);
+    growCover(material, uniforms);
     for (const piece of geometries) if (piece !== geometry) piece.dispose();
     const index = geometry.getIndex();
     const triangles = (index ? index.count : geometry.getAttribute('position').count) / 3;
@@ -513,9 +584,9 @@ export interface GroundCoverLayer {
   readonly group: Group;
   /** Density/distance/animation of the quality preset; fetches the models on first use. */
   setQuality(quality: GroundCoverQuality): void;
-  /** Once per frame with the camera focus; rebuilds instances only after half a cell of movement. */
+  /** Once per frame with the camera focus; rebuilds instances only when it crosses a grid line (a quarter of a cell). */
   update(focus: Vector3): void;
-  /** Instances and triangles drawn now (debug and tests). */
+  /** Instances and triangles sent to the card now, also those too far to have any size (debug and tests). */
   stats(): { instances: number; triangles: number; drawCalls: number };
   dispose(): void;
 }
@@ -532,7 +603,10 @@ export function createGroundCover(
   const group = new Group();
   group.name = 'ground-cover';
   const assets = coverAssets(ctx.cover);
-  const sway = { value: 0 };
+  const uniforms: CoverUniforms = {
+    uCoverTime: { value: 0 },
+    uCoverFocus: { value: new Vector3(0, 0, 1) },
+  };
   const parts = new Map<string, CoverPart[]>();
   const meshes = new Map<CoverPart, InstancedMesh>();
   const cells = new Map<number, CoverCell>();
@@ -541,7 +615,17 @@ export function createGroundCover(
   let animated = false;
   let loading = false;
   let disposed = false;
-  let builtKey: string | null = null;
+  let builtCol = NaN;
+  let builtRow = NaN;
+  /** Radius of the window now and the one the budget allows here; they differ only where the cover is very dense. */
+  let reach = 0;
+  let allowed = 0;
+  /** Something else than the place changed (quality, a model came): the window is made anew at once. */
+  let stale = true;
+  const at = uniforms.uCoverFocus.value;
+  /** The grid step, and how far the character can be from the middle of its square (m). */
+  const step = ctx.cover.cell_m / 4;
+  const slack = step * Math.SQRT1_2;
   const matrix = new Matrix4();
   const rotation = new Quaternion();
   const up = new Vector3(0, 1, 0);
@@ -565,13 +649,13 @@ export function createGroundCover(
     if (loading) return;
     loading = true;
     registry.prefetch('detail');
-    if (ctx.cover.layers.field) parts.set(CROP_COVER, [cropPart(sway)]);
+    if (ctx.cover.layers.field) parts.set(CROP_COVER, [cropPart(uniforms)]);
     for (const asset of assets) {
       registry.model(asset).then(
         (model) => {
           if (disposed) return;
-          parts.set(asset, coverParts(model, sway));
-          builtKey = null;
+          parts.set(asset, coverParts(model, uniforms));
+          stale = true;
         },
         // Missing or failing cover models are simply not drawn.
         () => {},
@@ -585,8 +669,15 @@ export function createGroundCover(
     if (mesh) {
       mesh.removeFromParent();
       mesh.dispose();
+      // Frees the smaller `coverGone` on the card; the few points of the model go up again with the next draw.
+      part.geometry.dispose();
     }
-    mesh = new InstancedMesh(part.geometry, part.material, Math.ceil(capacity * 1.25) + 16);
+    const room = Math.ceil(capacity * 1.25) + 16;
+    mesh = new InstancedMesh(part.geometry, part.material, room);
+    part.geometry.setAttribute(
+      'coverGone',
+      new InstancedBufferAttribute(new Float32Array(room), 1),
+    );
     mesh.name = `ground-cover:${part.material.name}`;
     mesh.frustumCulled = false;
     mesh.castShadow = false;
@@ -596,23 +687,19 @@ export function createGroundCover(
     return mesh;
   };
 
-  const rebuild = (x: number, z: number) => {
-    let instances = coverInstances(ctx, x, z, radius, density, 1, cellOf);
+  const trianglesOf = (asset: string): number => {
     let triangles = 0;
-    for (const [asset, list] of instances) {
-      for (const part of parts.get(asset) ?? []) triangles += part.triangles * list.length;
-    }
-    if (triangles > MAX_COVER_TRIANGLES) {
-      instances = coverInstances(
-        ctx,
-        x,
-        z,
-        radius,
-        density,
-        MAX_COVER_TRIANGLES / triangles,
-        cellOf,
-      );
-    }
+    for (const part of parts.get(asset) ?? []) triangles += part.triangles;
+    return triangles;
+  };
+
+  const rebuild = (x: number, z: number) => {
+    let instances = coverInstances(ctx, x, z, radius, density, slack, cellOf);
+    allowed = coverReach(instances, trianglesOf, radius);
+    if (stale) reach = allowed;
+    // The wider of the two: until the next grid line the window may be anything between them.
+    const widest = Math.max(reach, allowed);
+    if (widest < radius) instances = coverInstances(ctx, x, z, widest, density, slack, cellOf);
     drawn = { instances: 0, triangles: 0, drawCalls: 0 };
     const used = new Set<InstancedMesh>();
     for (const [asset, list] of instances) {
@@ -620,7 +707,9 @@ export function createGroundCover(
       for (const part of parts.get(asset) ?? []) {
         if (list.length === 0) continue;
         const mesh = meshFor(part, list.length);
+        const gone = part.geometry.getAttribute('coverGone') as InstancedBufferAttribute;
         list.forEach((instance, i) => {
+          gone.array[i] = instance.gone;
           rotation.setFromAxisAngle(up, instance.yaw);
           position.set(instance.x, instance.y, instance.z);
           scale.setScalar(instance.scale);
@@ -629,6 +718,7 @@ export function createGroundCover(
         });
         mesh.count = list.length;
         mesh.instanceMatrix.needsUpdate = true;
+        gone.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
         mesh.visible = true;
         used.add(mesh);
@@ -651,19 +741,26 @@ export function createGroundCover(
       density = Math.max(0, Math.min(quality.groundCoverDensity, 1));
       radius = Math.max(0, quality.groundCoverDistanceM);
       animated = quality.waterAnimated;
-      builtKey = null;
+      stale = true;
       group.visible = density > 0 && radius > 0;
       if (group.visible && assets.length > 0) load();
-      if (!animated) sway.value = 0;
+      if (!animated) uniforms.uCoverTime.value = 0;
     },
     update(focus) {
       if (!group.visible || parts.size === 0) return;
-      if (animated) sway.value = now() / 1000;
-      const half = ctx.cover.cell_m / 2;
-      const key = `${Math.floor(focus.x / half)}:${Math.floor(focus.z / half)}:${parts.size}`;
-      if (key === builtKey) return;
-      builtKey = key;
-      rebuild(focus.x, focus.z);
+      if (animated) uniforms.uCoverTime.value = now() / 1000;
+      const moved = Math.hypot(focus.x - at.x, focus.z - at.y);
+      const col = Math.floor(focus.x / step);
+      const row = Math.floor(focus.z / step);
+      if (stale || col !== builtCol || row !== builtRow) {
+        if (moved > step) stale = true;
+        builtCol = col;
+        builtRow = row;
+        rebuild((col + 0.5) * step, (row + 0.5) * step);
+        stale = false;
+      }
+      if (reach !== allowed) reach = stepTowards(reach, allowed, moved * REACH_PER_M);
+      at.set(focus.x, focus.z, reach);
     },
     stats: () => ({ ...drawn }),
     dispose() {

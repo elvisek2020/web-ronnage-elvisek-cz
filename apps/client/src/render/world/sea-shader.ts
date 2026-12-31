@@ -54,6 +54,9 @@ const SWELL: ReadonlyArray<readonly [number, number, number, number, number]> = 
   [0.64, -0.768, 7.3, 2.3, 0.045],
 ];
 
+/** A wave goes while a pixel covers these shares of its length. */
+const SWELL_PX: readonly [number, number] = [0.05, 0.24];
+
 export const SEA_PARS_GLSL = `
 varying vec3 vWaterSea;
 // Compresses an inverse tone mapped sky colour back towards its displayed hue.
@@ -70,7 +73,7 @@ ${SWELL.map(([dx, dz, length, speed, slope]) => {
   return [
     '  {',
     `    float a = dot(vec2(${f(dx)}, ${f(dz)}), q) * ${f(Number(k.toFixed(5)))} - t * ${f(Number((k * speed).toFixed(5)))};`,
-    `    float w = 1.0 - smoothstep(${f(length * 0.05)}, ${f(length * 0.24)}, px);`,
+    `    float w = 1.0 - smoothstep(${f(length * SWELL_PX[0])}, ${f(length * SWELL_PX[1])}, px);`,
     `    sum += vec3(vec2(${f(dx)}, ${f(dz)}) * cos(a) * ${f(slope)}, sin(a) * ${f(Number((slope / 0.18).toFixed(3)))}) * w;`,
     '  }',
   ].join('\n');
@@ -79,32 +82,46 @@ ${SWELL.map(([dx, dz, length, speed, slope]) => {
 }
 `;
 
-/** After the ripple gradient (`waterGrad`): declares the sea terms used further down. */
-export const SEA_GRAD_GLSL = [
+/** Before the ripple gradient: the terms that say whether there is any. */
+export const SEA_RIPPLE_GLSL = [
   'float seaW = clamp(vWaterSea.x, 0.0, 1.0);',
   'float seaD = vWaterSea.y;',
   'float seaPx = max(length(dFdx(vWaterWorld.xz)), length(dFdy(vWaterWorld.xz)));',
-  'vec3 seaWave = seaSwell(vWaterWorld.xz, waterT, seaPx);',
+  'float seaRipple = 1.0 - smoothstep(0.3, 1.5, seaPx);',
+].join('\n');
+
+/** After the ripple gradient (`waterGrad`): declares the sea terms used further down. */
+export const SEA_GRAD_GLSL = [
+  // Where the longest wave is finer than a few pixels there is no swell.
+  'vec3 seaWave = vec3(0.0);',
+  `if (seaPx < ${f(Number((Math.max(...SWELL.map(([, , length]) => length)) * SWELL_PX[1]).toFixed(3)))} && seaW > 0.0) {`,
+  'seaWave = seaSwell(vWaterWorld.xz, waterT, seaPx);',
   `seaWave *= mix(1.0, 0.16, smoothstep(${f(SEA_LOOK.swellM[0])}, ${f(SEA_LOOK.swellM[1])}, length(vWaterWorld - cameraPosition) * (0.8 + 0.4 * wNoise(vWaterWorld.xz / 57.0))));`,
   // Near the shore the swell shortens into the surf.
   'seaWave *= mix(0.35, 1.0, smoothstep(2.0, 24.0, seaD));',
-  'float seaRipple = 1.0 - smoothstep(0.3, 1.5, seaPx);',
+  '}',
   'waterGrad = mix(waterGrad, waterGrad * seaRipple * 0.8 + seaWave.xy / (uWaterRipple.y * 0.35), seaW);',
-  // Phase of the breakers: lines of equal phase run towards the shore.
-  'float seaAlong = wNoise(vWaterWorld.xz / 17.0) * 1.5 + wNoise(vWaterWorld.xz / 5.0) * 0.22;',
-  `float seaPhase = waterT * ${f(SEA_LOOK.surfRate)} + seaAlong;`,
+  'float seaPhase = 0.0;',
+  'float seaLap = 0.0;',
+  // Only before a natural shore, as far out as the surf begins (the water is at its deepest long before that).
+  `if (vWaterSea.z > 0.0 && seaD < ${f(SEA_LOOK.surfReachM[0])}) {`,
+  // Phase of the breakers: lines of equal phase run towards the shore. It ends in `floor`, a hard edge, where the steps of the filter
+  // of `wNoiseSlow` would be a staircase: both noises are computed.
+  '  float seaAlong = wNoise(vWaterWorld.xz / 17.0) * 1.5 + wNoise(vWaterWorld.xz / 5.0) * 0.22;',
+  `  seaPhase = waterT * ${f(SEA_LOOK.surfRate)} + seaAlong;`,
   // The waterline laps up and down the beach with every breaker.
-  'float seaLap = vWaterSea.z * seaW * (0.13 * sin(seaPhase * 6.28318 + 1.2) + 0.16 * (wNoise(vWaterWorld.xz / 1.9) - 0.5));',
+  '  seaLap = vWaterSea.z * seaW * (0.13 * sin(seaPhase * 6.28318 + 1.2) + 0.16 * (wNoise(vWaterWorld.xz / 1.9) - 0.5));',
+  '}',
 ].join('\n');
 
 /** After the shared colour, alpha and foam: the look of the sea, weighted by `seaW`. */
 export const SEA_COLOR_GLSL = [
   'if (seaW > 0.001) {',
-  '  float seaOut = seaD + (wNoise(vWaterWorld.xz / 21.0) - 0.5) * 12.0 * smoothstep(3.0, 22.0, seaD);',
+  '  float seaOut = seaD + (wNoiseSlow(vWaterWorld.xz / 21.0) - 0.5) * 12.0 * smoothstep(3.0, 22.0, seaD);',
   `  vec3 seaColor = mix(${linear(SEA_LOOK.shallow)}, ${linear(SEA_LOOK.middle)}, smoothstep(${f(SEA_LOOK.bands[0])}, ${f(SEA_LOOK.bands[1])}, seaOut));`,
   `  seaColor = mix(seaColor, ${linear(SEA_LOOK.deep)}, smoothstep(${f(SEA_LOOK.bands[1])}, ${f(SEA_LOOK.bands[2])}, seaOut));`,
   // Cat's paws: broad darker and lighter fields drawn out along the shore.
-  '  float seaPaws = wNoise(vWaterWorld.xz * vec2(0.006, 0.017) + vec2(waterT * 0.004, 0.0)) * 0.65 + wNoise(vWaterWorld.xz * vec2(0.021, 0.05) - waterT * 0.012) * 0.35;',
+  '  float seaPaws = wNoiseSlow(vWaterWorld.xz * vec2(0.006, 0.017) + vec2(waterT * 0.004, 0.0)) * 0.65 + wNoiseSlow(vWaterWorld.xz * vec2(0.021, 0.05) - waterT * 0.012) * 0.35;',
   '  seaColor *= 0.72 + 0.56 * seaPaws;',
   // The night sea is dark: the lamps and the moon draw on it.
   '  seaColor *= 1.0 - 0.62 * wNightLights;',
@@ -115,16 +132,18 @@ export const SEA_COLOR_GLSL = [
   // Surf: a sharp front towards the shore, a trail of lace behind it, broken along the wave.
   // The waterline: lace on a beach, a thin broken line at quays and rock.
   // At a wall (quay, pier, rock) a dark wet line with small ripples and no lace.
-  '  float seaWall = (1.0 - vWaterSea.z) * (1.0 - smoothstep(0.1, 1.1, seaD + 0.7 * (wNoise(vWaterWorld.xz * 2.7 + vec2(waterT * 0.35, -waterT * 0.2)) - 0.5)));',
-  '  waterColor *= 1.0 - 0.5 * seaWall * seaW;',
+  '  if (seaD < 1.45) {',
+  '    float seaWall = (1.0 - vWaterSea.z) * (1.0 - smoothstep(0.1, 1.1, seaD + 0.7 * (wNoise(vWaterWorld.xz * 2.7 + vec2(waterT * 0.35, -waterT * 0.2)) - 0.5)));',
+  '    waterColor *= 1.0 - 0.5 * seaWall * seaW;',
+  '  }',
   '  float seaFoam = waterFoam * mix(0.32, 0.95, vWaterSea.z) * (1.0 - smoothstep(0.04, mix(0.26, 0.5, vWaterSea.z), vWaterDepth + seaLap));',
   `  float seaSurf = vWaterSea.z * smoothstep(${f(SEA_LOOK.surfReachM[0])}, ${f(SEA_LOOK.surfReachM[1])}, seaD);`,
-  '  float seaLace = smoothstep(0.34, 0.7, wNoise(vWaterWorld.xz * 1.15 + vec2(0.0, waterT * 0.2)) * 0.6 + wNoise(vWaterWorld.xz * 2.9 - waterT * 0.13) * 0.4);',
   '  if (seaSurf > 0.001) {',
+  '    float seaLace = smoothstep(0.34, 0.7, wNoise(vWaterWorld.xz * 1.15 + vec2(0.0, waterT * 0.2)) * 0.6 + wNoise(vWaterWorld.xz * 2.9 - waterT * 0.13) * 0.4);',
   `    float s = seaD / ${f(SEA_LOOK.surfLengthM)} + seaPhase;`,
   '    float wave = floor(s);',
   '    float behind = s - wave;',
-  '    float run = smoothstep(0.3, 0.62, wNoise(vec2(vWaterWorld.x / 13.0, wave * 5.3 + vWaterWorld.z / 60.0)));',
+  '    float run = smoothstep(0.3, 0.62, wNoiseSlow(vec2(vWaterWorld.x / 13.0, wave * 5.3 + vWaterWorld.z / 60.0)));',
   // A ragged front: the noise eats into it, so no breaker ends in a clean edge.
   '    float torn = wNoise(vWaterWorld.xz * 0.62 + vec2(waterT * 0.05, 0.0)) * 0.6 + wNoise(vWaterWorld.xz * 2.3) * 0.4;',
   '    float front = 1.0 - smoothstep(0.01, 0.12, behind + 0.2 * (torn - 0.35));',
@@ -147,10 +166,12 @@ export const SEA_COLOR_GLSL = [
   '    seaFoam = max(seaFoam, wash * seaRough * 0.9);',
   '  }',
   // Whitecaps on the open water.
-  '  float seaCaps = smoothstep(0.56, 0.8, wNoise(vWaterWorld.xz * vec2(0.035, 0.09) + vec2(0.0, waterT * 0.1)))',
-  '    * smoothstep(0.64, 0.84, wNoise(vWaterWorld.xz * vec2(0.42, 1.5) + vec2(0.0, waterT * 0.6)) * 0.72 + wNoise(vWaterWorld.xz * vec2(1.3, 3.1)) * 0.28 + 0.1 * seaWave.z);',
-  '  seaCaps *= smoothstep(22.0, 48.0, seaD) * (0.5 + 0.5 * wWetness) * (1.0 - 0.8 * smoothstep(0.6, 2.4, seaPx));',
-  '  seaFoam = max(seaFoam, seaCaps);',
+  '  float seaCaps = smoothstep(22.0, 48.0, seaD) * (1.0 - 0.8 * smoothstep(0.6, 2.4, seaPx));',
+  '  if (seaCaps > 0.0) seaCaps *= smoothstep(0.56, 0.8, wNoiseSlow(vWaterWorld.xz * vec2(0.035, 0.09) + vec2(0.0, waterT * 0.1)));',
+  '  if (seaCaps > 0.0) {',
+  '    seaCaps *= (0.5 + 0.5 * wWetness) * smoothstep(0.64, 0.84, wNoise(vWaterWorld.xz * vec2(0.42, 1.5) + vec2(0.0, waterT * 0.6)) * 0.72 + wNoise(vWaterWorld.xz * vec2(1.3, 3.1)) * 0.28 + 0.1 * seaWave.z);',
+  '    seaFoam = max(seaFoam, seaCaps);',
+  '  }',
   '  waterColor = mix(waterColor, uWaterFoam * 0.95, clamp(seaFoam * seaW, 0.0, 1.0));',
   '  waterAlpha = max(waterAlpha, seaFoam * seaW);',
   '}',
@@ -159,6 +180,9 @@ export const SEA_COLOR_GLSL = [
 /** Sun glitter of the sea: slopes at the scale of the pixel, so the path of light never aliases. */
 export const SEA_GLITTER_GLSL = [
   '  if (seaW > 0.001) {',
+  '    float seaSpark = 0.0;',
+  // How near the slopes can come to a mirror of the sun at the very most: looking away from it nothing sparkles, and the noise is not asked.
+  '    if (waterH.y + (0.39 + 0.5 * length(waterNormalW.xz)) * length(waterH.xz) > 0.84) {',
   '    float seaL = log2(max(seaPx, 0.03) * 5.0);',
   '    float seaLi = floor(seaL);',
   '    vec2 seaGp = vWaterWorld.xz * vec2(0.6, 1.0);',
@@ -167,9 +191,10 @@ export const SEA_GLITTER_GLSL = [
   '    vec2 seaG1 = vec2(wNoise(seaGp * exp2(-seaLi - 1.0) + seaT), wNoise(seaGp * exp2(-seaLi - 1.0) - seaT + 7.7));',
   '    vec2 seaG = mix(seaG0, seaG1, seaL - seaLi) - 0.5;',
   '    vec3 seaN = normalize(vec3(seaG.x * 0.55, 1.0, seaG.y * 0.55) + vec3(waterNormalW.x, 0.0, waterNormalW.z) * 0.5);',
-  '    float seaSpark = pow(clamp(dot(seaN, waterH), 0.0, 1.0), 180.0) * 1.7;',
+  '    seaSpark = pow(clamp(dot(seaN, waterH), 0.0, 1.0), 180.0) * 1.7;',
   // The wide path of light under a low sun, broken into glints by the same slopes.
   '    seaSpark += pow(clamp(dot(seaN, waterH), 0.0, 1.0), 26.0) * 0.16 * smoothstep(0.1, 0.42, length(seaG) * 1.6);',
+  '    }',
   '    waterSpec = mix(waterSpec, seaSpark, seaW * smoothstep(0.008, 0.05, seaPx));',
   '    waterSpec *= 1.0 - 0.5 * seaW;',
   '    waterGlint *= 1.0 - seaW;',

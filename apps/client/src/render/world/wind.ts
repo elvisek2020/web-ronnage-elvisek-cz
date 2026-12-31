@@ -8,16 +8,34 @@
  * so the forest always breathes a little. Shadows keep the still shape (the depth material is not
  * patched): invisible at the shadow resolution.
  */
-import { MeshLambertMaterial, Vector3, type Material } from 'three';
+import {
+  MeshLambertMaterial,
+  Vector4,
+  type BufferGeometry,
+  type Material,
+  type Vector3,
+} from 'three';
 import type { AtmosphereUniforms } from '../atmosphere';
 import type { SharedUniform } from '../atmosphere/types';
 import {
   createSeeThrough,
   dissolveInFront,
+  leafReach,
+  NEAR_SEE_COLOR,
+  SEE_SHADOWMAP_VERTEX,
   SEE_STUMP_M,
+  seeNearVertex,
   seeVertex,
   type SeeThrough,
 } from './see-through';
+import {
+  GREEN_BUSH_M,
+  PLANT_NEAR_PARS,
+  dropNear,
+  greenLeaves,
+  type NearCircles,
+  type PlantForm,
+} from './plant-forms';
 import { darkenPlainGreen, softenFoliage } from './south-look';
 
 /** Breeze strength added to `uWind.y` (0–1) so trees never stand frozen. */
@@ -29,13 +47,15 @@ export const BASE_BREEZE = 0.22;
 export const NO_NEAR_FLAG = 100;
 /**
  * Round 2: added to `windAnchor.w` of low plants (bushes, reeds), which the near set draws only
- * within `LOW_NEAR_M` (alpha-tested leaves turn to black specks farther out).
+ * within `LOW_NEAR_M` (`plant-forms.ts`).
  */
 export const LOW_PLANT_FLAG = 10;
-export const LOW_NEAR_M = 26;
+
+/** What the wind moves: the crown or the stem of a tree, or a bush, reeds and flowers, which never give way to anybody. */
+export type WindPart = 'leaves' | 'stem' | 'low';
 
 /** The replacement of `#include <project_vertex>` with the sway (exported for a shape test). */
-export const WIND_PROJECT_VERTEX = /* glsl */ `
+export const windProjectVertex = (part: WindPart): string => /* glsl */ `
 vec4 mvPosition = vec4( transformed, 1.0 );
 #ifdef USE_BATCHING
   mvPosition = batchingMatrix * mvPosition;
@@ -48,6 +68,10 @@ vec4 mvPosition = vec4( transformed, 1.0 );
 #if !defined( USE_INSTANCING ) && !defined( USE_BATCHING )
   vec3 windOrigin = vec3( 0.0 );
 #endif
+vPlantNear = 1.0;
+#ifdef USE_INSTANCING
+  vPlantNear = plantNear( ( instanceMatrix * vec4( wPlantAt.xyz, 1.0 ) ).xz, step( 1.5, wWindScale ) );
+#endif
 if ( wWindOn > 0.5 ) {
   float windH = max( mvPosition.y - windOrigin.y, 0.0 );
   float windStrength = clamp( wWind.y + ${BASE_BREEZE.toFixed(2)}, 0.0, 1.4 );
@@ -56,17 +80,19 @@ if ( wWindOn > 0.5 ) {
   float windGust = sin( wTime * 0.9 + windPhase ) * 0.6 + sin( wTime * 1.7 + windPhase * 1.9 ) * 0.4;
   float windFlutter = sin( wTime * 7.3 + windPhase * 13.0 + mvPosition.y * 2.1 ) * 0.25;
   float windBend = pow( windH * wWindScale, 1.5 ) * windStrength * 0.03 * ( 0.55 + windGust * 0.45 );
+  // A painted tree stands still: the near one begins to sway as it takes its place.
+  windBend *= mix( 1.0, vPlantNear, wPlantAt.w );
   mvPosition.xz += windDir * windBend + vec2( windDir.y, -windDir.x ) * windFlutter * windBend * 0.35;
   mvPosition.y -= windBend * windBend * 0.08;
 }
-#ifdef USE_INSTANCING
-  vec3 seeFoot = ( instanceMatrix * vec4( wSeeFoot, 1.0 ) ).xyz;
-  float seeCutM = ( instanceMatrix * vec4( wSeeCut, 0.0 ) ).y;
-#else
-  vec3 seeFoot = windOrigin;
-  float seeCutM = wSeeCut.y;
-#endif
-${seeVertex('seeFoot', 'wWindScale < 1.5', 'wSeeStem > 0.5', 'seeCutM')}
+${
+  part === 'low'
+    ? `vPlantGreen = wPlantGreens * smoothstep( ${GREEN_BUSH_M.map((m) => m.toFixed(1)).join(', ')}, distance( windOrigin.xz, wNearAt.zw ) );`
+    : `vec3 seeFoot = ( instanceMatrix * vec4( wSeeFoot, 1.0 ) ).xyz;
+float seeCutM = ( instanceMatrix * vec4( wSeeCut, 0.0 ) ).y;${seeNearVertex(part)}`
+}
+// Not here yet: the far form stands there, this one folds up.
+if ( vPlantNear <= 0.0 ) mvPosition.xyz = windOrigin;
 mvPosition = modelViewMatrix * mvPosition;
 gl_Position = projectionMatrix * mvPosition;
 `;
@@ -82,35 +108,30 @@ export function createWindSwitch(): WindSwitch {
   return { on: { value: 1 }, see: createSeeThrough() };
 }
 
-const patched = new WeakMap<Material, Map<string, Material>>();
 /** Stem materials of the shipped trees. */
 const BARK = /bark/i;
 export const isBark = (material: Pick<Material, 'name'>): boolean => BARK.test(material.name);
-const AT_ORIGIN: readonly [number, number, number] = [0, 0, 0];
-const STUMP: readonly [number, number, number] = [0, SEE_STUMP_M, 0];
 
 /**
- * A wind-patched clone of `source` (cached per source material and switch, so instanced meshes of
- * one template share one program). `scale` = 1 for trees; larger for low plants (reeds sway more
- * per metre). The clone shares textures with the source. `foot` = where the plant stands in the space of
+ * A wind-patched clone of `source` (they share textures, and a program with its `WindPart`; the scatter layer keeps it). `scale` = 1 for
+ * trees; larger for low plants (reeds sway more per metre). `foot` = where the plant stands in the space of
  * the drawn geometry: the origin of a shipped model may lie in the middle of the tree. `Bark` materials
  * are stems: cut off to a stump when the tree gives way (`see-through.ts`), `cut` = the way up from the foot to
- * that cut in the same space.
+ * that cut in the same space. `form` = whose place it takes, and where (`plant-forms.ts`). `geometry` = what it is drawn on.
  */
 export function windMaterial<T extends Material>(
   source: T,
   uniforms: AtmosphereUniforms,
   windSwitch: WindSwitch,
-  scale = 1,
-  foot: readonly [number, number, number] = AT_ORIGIN,
-  cut: readonly [number, number, number] = STUMP,
+  scale: number,
+  foot: Vector3,
+  cut: Vector3,
+  form: PlantForm,
+  geometry: BufferGeometry,
 ): T {
-  let clones = patched.get(source);
-  if (!clones) patched.set(source, (clones = new Map<string, Material>()));
-  const key = [scale, ...[...foot, ...cut].map((v) => v.toFixed(3))].join();
-  const cached = clones.get(key);
-  if (cached) return cached as T;
   const material = source.clone();
+  const part: WindPart = scale >= 1.5 ? 'low' : form.stem > 0.5 ? 'stem' : 'leaves';
+  const leaf = part === 'leaves' ? leafReach(geometry) : 0;
   material.name = `${source.name}:wind`;
   const previous = source.onBeforeCompile.bind(source);
   material.onBeforeCompile = (shader, renderer) => {
@@ -119,46 +140,73 @@ export function windMaterial<T extends Material>(
     shader.uniforms.wTime = uniforms.uTime;
     shader.uniforms.wWindOn = windSwitch.on;
     shader.uniforms.wWindScale = { value: scale };
-    shader.uniforms.wSeeFoot = { value: new Vector3(...foot) };
-    shader.uniforms.wSeeCut = { value: new Vector3(...cut) };
-    shader.uniforms.wSeeStem = { value: isBark(source) ? 1 : 0 };
+    shader.uniforms.wSeeFoot = { value: foot };
+    shader.uniforms.wSeeCut = { value: cut };
+    shader.uniforms.wSeeStem = { value: form.stem };
+    shader.uniforms.wPlantGreens = { value: form.greens ? 1 : 0 };
+    shader.uniforms.wNearAt = form.circles.at;
+    shader.uniforms.wNearReach = form.circles.reach;
+    shader.uniforms.wPlantAt = {
+      value: new Vector4(form.at.x, form.at.y, form.at.z, form.still ? 1 : 0),
+    };
     softenFoliage(shader, uniforms);
-    dissolveInFront(shader, windSwitch.see);
+    if (part !== 'low') {
+      shader.uniforms.wSeeLeaf = { value: leaf };
+      dissolveInFront(shader, windSwitch.see, part);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <color_vertex>', NEAR_SEE_COLOR)
+        .replace('#include <shadowmap_vertex>', SEE_SHADOWMAP_VERTEX);
+    }
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nuniform vec3 wWind;\nuniform float wTime;\nuniform float wWindOn;\nuniform float wWindScale;\nuniform vec3 wSeeFoot;\nuniform vec3 wSeeCut;\nuniform float wSeeStem;',
+        `#include <common>\nuniform vec3 wWind;\nuniform float wTime;\nuniform float wWindOn;\nuniform float wWindScale;\nuniform vec3 wSeeFoot;\nuniform vec3 wSeeCut;\nuniform float wSeeStem;\nuniform vec4 wPlantAt;\nflat varying float vPlantNear;${PLANT_NEAR_PARS}`,
       )
-      .replace('#include <project_vertex>', WIND_PROJECT_VERTEX);
+      .replace('#include <project_vertex>', windProjectVertex(part));
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nflat varying float vPlantNear;')
+      .replace(
+        '#include <clipping_planes_fragment>',
+        `#include <clipping_planes_fragment>\n${dropNear('vPlantNear')}`,
+      );
+    if (part !== 'low') return;
+    const green = '\nflat varying float vPlantGreen;';
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <common>',
+      `#include <common>${green}\nuniform float wPlantGreens;`,
+    );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>${green}`)
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>${greenLeaves('diffuseColor', 'vPlantGreen', 1)}`,
+      )
+      // A low shrub takes the light of the sky as the meadow around it, as its picture does.
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>\nif ( vPlantGreen > 0.0 ) normal = normalize( normal + 1.1 * vPlantGreen * ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );`,
+      );
   };
   const baseKey = source.customProgramCacheKey.bind(source);
-  material.customProgramCacheKey = () => `${baseKey()}|wind`;
-  clones.set(key, material);
+  material.customProgramCacheKey = () => `${baseKey()}|wind:${part}`;
   return material;
 }
 
 /**
  * `#include <project_vertex>` replacement of the MERGED vegetation sectors (`scatter-layer.ts`):
  * every vertex carries its plant's anchor (`windAnchor.xyz`, world space) and sway scale
- * (`windAnchor.w`, 0 = still; + `NO_NEAR_FLAG` = never hidden). Plants inside the near circle (`wNearHide`: centre xz, radius²) are
- * collapsed onto their anchor (degenerate, not drawn) while the GLB near set draws them.
+ * (`windAnchor.w`, 0 = still; + `NO_NEAR_FLAG` = never hidden). Plants whose near model is there (`plantNear`) are
+ * collapsed onto their anchor (degenerate, not drawn); on the way there low plants and stones go point by point.
  */
 export const WIND_MERGED_PROJECT_VERTEX = /* glsl */ `
 vec4 mvPosition = vec4( transformed, 1.0 );
 vec3 windOrigin = windAnchor.xyz;
-vec2 nearOffset = windOrigin.xz - wNearHide.xy;
 float windNoNear = step( ${NO_NEAR_FLAG.toFixed(1)}, windAnchor.w );
 float windRest = windAnchor.w - ${NO_NEAR_FLAG.toFixed(1)} * windNoNear;
 float windLow = step( ${LOW_PLANT_FLAG.toFixed(1)}, windRest );
 float windScaleOf = windRest - ${LOW_PLANT_FLAG.toFixed(1)} * windLow;
-// Low plants: their own circle around the camera (wNearHideLow), inside the near circle.
-vec2 lowOffset = windOrigin.xz - wNearHideLow.xy;
-// Round 4: trees also in the second near circle around the camera (wNearHideCam).
-vec2 camOffset = windOrigin.xz - wNearHideCam.xy;
-bool windHidden = windLow > 0.5
-  ? dot( lowOffset, lowOffset ) < wNearHideLow.z && dot( nearOffset, nearOffset ) < wNearHide.z
-  : dot( nearOffset, nearOffset ) < wNearHide.z || dot( camOffset, camOffset ) < wNearHideCam.z;
-if ( windNoNear < 0.5 && windHidden ) {
+float windGone = windNoNear > 0.5 ? 0.0 : plantNear( windOrigin.xz, windLow );
+if ( windGone >= 1.0 ) {
   mvPosition.xyz = windOrigin;
 } else if ( wWindOn > 0.5 && windScaleOf > 0.0 ) {
   float windH = max( mvPosition.y - windOrigin.y, 0.0 );
@@ -177,8 +225,8 @@ ${seeVertex(
   // Merged trees have one material: the stem is what stands upright close to the axis, with its flat top.
   '( abs( normal.y ) < 0.2 || normal.y > 0.9999 ) && distance( position.xz, windOrigin.xz ) < 1.1',
   SEE_STUMP_M.toFixed(3),
-  true,
 )}
+if ( vSeeTree.x < 0.0 ) vSeeTree.y = windGone;
 mvPosition = modelViewMatrix * mvPosition;
 gl_Position = projectionMatrix * mvPosition;
 `;
@@ -188,15 +236,12 @@ export const WIND_ANCHOR_ATTRIBUTE = 'windAnchor';
 
 /**
  * Material of the merged vegetation sectors: vertex colours, wind from the anchors, near hiding.
- * `nearHide` = { value: Vector3(centre x, centre z, radius²) } shared with the scatter layer;
- * `nearHideLow` the same for low plants around the camera (round 2).
+ * `circles` = where the near set takes over, shared with the scatter layer.
  */
 export function mergedVegetationMaterial(
   uniforms: AtmosphereUniforms,
   windSwitch: WindSwitch,
-  nearHide: SharedUniform<unknown>,
-  nearHideLow: SharedUniform<unknown> = { value: null },
-  nearHideCam: SharedUniform<unknown> = { value: null },
+  circles: NearCircles,
 ): MeshLambertMaterial {
   const material = new MeshLambertMaterial({ vertexColors: true });
   material.name = 'scatter:merged';
@@ -205,15 +250,14 @@ export function mergedVegetationMaterial(
     shader.uniforms.wWind = uniforms.uWind;
     shader.uniforms.wTime = uniforms.uTime;
     shader.uniforms.wWindOn = windSwitch.on;
-    shader.uniforms.wNearHide = nearHide;
-    shader.uniforms.wNearHideLow = nearHideLow;
-    shader.uniforms.wNearHideCam = nearHideCam;
+    shader.uniforms.wNearAt = circles.at;
+    shader.uniforms.wNearReach = circles.reach;
     softenFoliage(shader, uniforms);
-    dissolveInFront(shader, windSwitch.see);
+    dissolveInFront(shader, windSwitch.see, 'merged');
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        `#include <common>\nattribute vec4 ${WIND_ANCHOR_ATTRIBUTE};\nuniform vec3 wWind;\nuniform float wTime;\nuniform float wWindOn;\nuniform vec3 wNearHide;\nuniform vec3 wNearHideLow;\nuniform vec3 wNearHideCam;`,
+        `#include <common>\nattribute vec4 ${WIND_ANCHOR_ATTRIBUTE};\nuniform vec3 wWind;\nuniform float wTime;\nuniform float wWindOn;${PLANT_NEAR_PARS}`,
       )
       .replace('#include <project_vertex>', WIND_MERGED_PROJECT_VERTEX);
     darkenPlainGreen(shader, uniforms);

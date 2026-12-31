@@ -36,6 +36,7 @@ it('in this order the features hear everything (M4.20): a changed line is a chan
     'passing', // people say something to whoever walks past, once `encounters` and `events` can be asked
     'people',
     'portals', // R2.4: before `travel`, which owns the messages and asks it
+    'quality-offer', // a slow computer: asks nobody, nobody asks it
     'seen', // P2: hears the log of quests, nobody asks it
     'sidekick', // D2: the companion, behind the quests and the people; nobody asks it
     'smith', // V3: the tab of the buckles in the talk; nobody asks it

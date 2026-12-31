@@ -10,16 +10,19 @@ import {
   type WebGLInfo,
 } from 'three';
 import { atmosphereOf, createPostPipeline, type PostMode } from './atmosphere';
-import { DynamicResolution } from './dynamic-resolution';
+import { DYNAMIC_RESOLUTION_MIN_SCALE, DynamicResolution, paceOf } from './dynamic-resolution';
+import { flatFromFirstCorner } from './flat-shading';
 import { watchContext } from './lost-context';
 import { worldCover } from './world-cover';
 import { OCCLUDED_FPS, worldOccluded } from './world-occlusion';
+import { isTouchMode } from '../input/touch-mode';
 import type { CameraRig } from './camera-rig';
 import { LabelLayer } from './label-layer';
 import { applyColorPipeline, defaultEnvironment } from './lighting';
 import { frameCap, framesEased, isFrameDue, setFrameCap } from '../util/frame-pace';
 import { drawPatiently } from './patient-shaders';
 import { skipHiddenMatrices } from './scene-matrices';
+import { SlowPicture } from './slow-picture';
 import { smoothingFactor } from './smoothing';
 import { drawCovered } from './warm-draw';
 import { prepareTextures } from './warm-textures';
@@ -49,6 +52,8 @@ export interface RenderView {
   readonly resolutionScale: number;
   /** M6.7: at the lowest scale for a while and still slow (`DynamicResolution.strained`). */
   readonly strained: boolean;
+  /** Pictures a second of a computer that is too slow for this quality, null = it is not (`SlowPicture.rate`). Never with fingers. */
+  readonly slowRate: number | null;
   /** M6.7: how many times the browser took the WebGL context away in this visit of the page. */
   readonly picturesLost: number;
   /**
@@ -80,7 +85,7 @@ export interface RenderView {
   prepare(thing: Object3D): Promise<void>;
   /**
    * M4.16: called after every frame with its time and the time spent in the frame callback (ms); null
-   * (default) = nothing is measured („Monitor výkonu“).
+   * (default) = nobody is told („Monitor výkonu“); the time is taken anyway, for `SlowPicture`.
    */
   setFrameMeter(meter: ((nowMs: number, scriptMs: number) => void) | null): void;
   /** M4.16: the last drawn frame, all its passes together, and the drawing buffer (px). */
@@ -165,7 +170,16 @@ export function startRenderer(
     powerPreference: 'high-performance',
   });
   active = renderer;
+  flatFromFirstCorner(renderer.getContext());
   const dynamic = new DynamicResolution();
+  const slow = new SlowPicture();
+  /** How long the page was busy with the picture before this one (s). */
+  let workS = 0;
+  /** What was measured so far says nothing about the pictures from now on. */
+  const measureAnew = () => {
+    dynamic.reset();
+    slow.reset();
+  };
   /** Density of the screen the picture was made for. */
   let deviceRatio = 0;
   const fitScreen = (q: RenderQuality) => {
@@ -247,8 +261,9 @@ export function startRenderer(
   const context = watchContext(
     renderer.domElement,
     () => {
+      flatFromFirstCorner(renderer.getContext());
       shaders?.drawWhole();
-      dynamic.reset();
+      measureAnew();
       applyPixelRatio();
     },
     () => paused || worldCover() === 'build',
@@ -265,7 +280,7 @@ export function startRenderer(
     // Another monitor, or a zoomed page: no `ResizeObserver` tells of the density alone.
     if (window.devicePixelRatio !== deviceRatio) {
       fitScreen(current);
-      dynamic.reset();
+      measureAnew();
       applyPixelRatio();
     }
     // Behind an opaque overlay (the atlas) the world keeps updating but draws at OCCLUDED_FPS.
@@ -282,13 +297,16 @@ export function startRenderer(
       covered = true;
     } else if (covered) {
       covered = false;
-      dynamic.reset();
+      measureAnew();
     } else if (framesEased()) {
       // Fewer pictures on purpose are no slow ones.
       dynamic.hold();
-    } else if (dynamicEnabled && post.mode !== 'none' && dynamic.push(rawDtS) !== null) {
+      slow.hold();
+    } else if (dynamicEnabled && post.mode !== 'none') {
       // Dynamic resolution only where a post chain runs (medium/high in the world).
-      applyPixelRatio();
+      const smallest = dynamic.scale <= DYNAMIC_RESOLUTION_MIN_SCALE;
+      if (!isTouchMode()) slow.push(rawDtS, workS, smallest, paceOf(current.maxFps));
+      if (dynamic.push(rawDtS) !== null) applyPixelRatio();
     }
     renderer.info.reset();
     if (viewShiftDue()) {
@@ -342,10 +360,11 @@ export function startRenderer(
   const loop = (timestamp: number) => {
     // Behind the loading screen the scene is built piece by piece, one a call: no waiting there.
     if (!isFrameDue(timestamp) && worldCover() === 'none') return;
-    if (!frameMeter) return drawFrame(timestamp);
     const startMs = performance.now();
     drawFrame(timestamp);
-    frameMeter(timestamp, performance.now() - startMs);
+    const workMs = performance.now() - startMs;
+    workS = workMs / 1000;
+    frameMeter?.(timestamp, workMs);
   };
   renderer.setAnimationLoop(loop);
 
@@ -360,7 +379,7 @@ export function startRenderer(
       shaders?.drawWhole();
       fitScreen(next);
       setFrameCap(next.maxFps);
-      dynamic.reset();
+      measureAnew();
       // setPixelRatio resizes the drawing buffer; resize() keeps CSS size and labels in step.
       renderer.setPixelRatio(pixelRatioOf(next));
       resize();
@@ -378,7 +397,7 @@ export function startRenderer(
         renderer.setAnimationLoop(null);
       } else {
         timer.reset();
-        dynamic.reset();
+        measureAnew();
         applyPixelRatio();
         renderer.setAnimationLoop(loop);
       }
@@ -388,6 +407,9 @@ export function startRenderer(
     },
     get strained() {
       return dynamic.strained;
+    },
+    get slowRate() {
+      return isTouchMode() ? null : slow.rate;
     },
     get picturesLost() {
       return context.count;
@@ -439,7 +461,7 @@ export function startRenderer(
     setDynamicResolution(enabled) {
       if (enabled === dynamicEnabled) return;
       dynamicEnabled = enabled;
-      dynamic.reset();
+      measureAnew();
       applyPixelRatio();
     },
     dispose() {

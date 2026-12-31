@@ -124,10 +124,11 @@ export const DEFAULT_RENDER_QUALITY: RenderQuality = {
   waterDetail: true,
   groundCoverDensity: 1,
   // Round 3: 38 (was 45): ground cover dominated the triangle count of the high views.
-  groundCoverDistanceM: 38,
+  // 30 December 2026: 46 and 48, paid by the cheaper ground, water and leaves.
+  groundCoverDistanceM: 46,
   // Round 2: 45 (was 60). Round 3: 38: the near set is centred on the character and every tree
   // kind has a lobed GLB far variant, so 38 m keeps the foreground full GLB within ~1M triangles.
-  treeLodDistanceM: 38,
+  treeLodDistanceM: 48,
   roofFade: true,
   lootBeams: true,
   lootMotion: true,

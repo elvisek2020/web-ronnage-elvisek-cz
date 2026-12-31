@@ -7,14 +7,25 @@ import { startRenderer } from './renderer';
 const card = vi.hoisted(() => ({
   ratio: 0,
   loop: null as ((timestamp: number) => void) | null,
+  corners: [] as number[],
   /** Ratio of every picture that was drawn. */
   drawn: [] as number[],
+  mode: 'none',
 }));
 
 vi.mock('three', async (original) => ({
   ...(await original<object>()),
   WebGLRenderer: class {
     domElement = Object.assign(new EventTarget(), { remove: () => undefined });
+    getContext = () => ({
+      getExtension: (name: string) =>
+        name === 'WEBGL_provoking_vertex'
+          ? {
+              FIRST_VERTEX_CONVENTION_WEBGL: 0x8e4d,
+              provokingVertexWEBGL: (mode: number) => void card.corners.push(mode),
+            }
+          : null,
+    });
     capabilities = { getMaxAnisotropy: () => 8 };
     shadowMap = {};
     info = { reset: () => undefined, render: {}, memory: {} };
@@ -28,7 +39,9 @@ vi.mock('three', async (original) => ({
 vi.mock('./atmosphere', async (original) => ({
   ...(await original<object>()),
   createPostPipeline: () => ({
-    mode: 'none',
+    get mode() {
+      return card.mode;
+    },
     setMode: () => undefined,
     setSize: () => undefined,
     render: () => card.drawn.push(card.ratio),
@@ -43,10 +56,19 @@ vi.mock('./label-layer', () => ({
   },
 }));
 
-afterEach(() => vi.unstubAllGlobals());
+const touch = vi.hoisted(() => ({ on: false }));
+vi.mock('../input/touch-mode', async (original) => ({
+  ...(await original<object>()),
+  isTouchMode: () => touch.on,
+}));
 
-it('another monitor or a zoomed page: the next picture has the density of the screen it is on', () => {
-  const screen = { devicePixelRatio: 1 };
+afterEach(() => {
+  card.mode = 'none';
+  touch.on = false;
+  vi.unstubAllGlobals();
+});
+
+function start(screen: { devicePixelRatio: number }) {
   vi.stubGlobal('window', screen);
   vi.stubGlobal('document', new EventTarget());
   vi.stubGlobal(
@@ -56,7 +78,9 @@ it('another monitor or a zoomed page: the next picture has the density of the sc
       disconnect = () => undefined;
     },
   );
-  const container = { append: () => undefined, clientWidth: 1200, clientHeight: 800 };
+  let canvas: EventTarget | null = null as EventTarget | null;
+  const append = (element: EventTarget) => void (canvas ??= element);
+  const container = { append, clientWidth: 1200, clientHeight: 800 };
   const rig = { apply: (camera: PerspectiveCamera) => void camera.position.set(0, 5, 5) };
   const view = startRenderer(
     container as unknown as HTMLElement,
@@ -67,6 +91,18 @@ it('another monitor or a zoomed page: the next picture has the density of the sc
     undefined,
     false,
   );
+  return { view, canvas };
+}
+
+it('another monitor or a zoomed page: the next picture has the density of the screen it is on', () => {
+  const screen = { devicePixelRatio: 1 };
+  card.corners.length = 0;
+  const { view, canvas } = start(screen);
+  // Flat values come from the first corner, also after the browser gave a lost picture back.
+  expect(card.corners).toEqual([0x8e4d]);
+  canvas?.dispatchEvent(new Event('webglcontextlost'));
+  canvas?.dispatchEvent(new Event('webglcontextrestored'));
+  expect(card.corners).toEqual([0x8e4d, 0x8e4d]);
   let nowMs = 0;
   const picture = () => {
     card.loop?.((nowMs += 100));
@@ -86,5 +122,31 @@ it('another monitor or a zoomed page: the next picture has the density of the sc
   screen.devicePixelRatio = 1.25;
   picture();
   expect(again).toHaveBeenCalledTimes(1);
+  view.dispose();
+});
+
+it('finds out by itself that the computer is too slow, and forgets it with another quality', () => {
+  card.mode = 'full';
+  const { view } = start({ devicePixelRatio: 1 });
+  let nowMs = 0;
+  let n = 0;
+  // About 25 pictures a second, now and then a shorter step, as from a computer that just does not keep up.
+  const play = (seconds: number) => {
+    for (const endMs = nowMs + seconds * 1000; nowMs < endMs;)
+      card.loop?.((nowMs += n++ % 12 ? 41.7 : 25));
+  };
+  play(5);
+  expect(view.slowRate).toBeNull();
+  play(40);
+  expect(view.slowRate).toBeGreaterThan(20);
+  expect(view.slowRate).toBeLessThan(30);
+  view.setQuality(QUALITY_PROFILES.medium);
+  expect(view.slowRate).toBeNull();
+  play(40);
+  expect(view.slowRate).not.toBeNull();
+  view.setQuality(QUALITY_PROFILES.high);
+  touch.on = true;
+  play(40);
+  expect(view.slowRate).toBeNull();
   view.dispose();
 });

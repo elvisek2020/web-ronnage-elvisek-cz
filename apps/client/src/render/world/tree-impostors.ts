@@ -10,6 +10,9 @@
  * captured views nearest to the camera's direction in the tree's own frame are blended; the normal
  * atlas is rotated back into world space and lit by three's Lambert model (sun, hemisphere, cloud
  * shadows, fog and received shadows like every other material). No wind.
+ *
+ * Near the character the model of the near set takes its place point by point (`plant-forms.ts`), so both have to look alike there:
+ * the picture throws no shadow on itself, `OWN_SHADE` says where the crown would lie in its own.
  */
 import {
   BufferGeometry,
@@ -29,12 +32,22 @@ import {
   type Material,
   type Matrix4,
   type Texture,
+  type Vector2,
   type WebGLRenderer,
 } from 'three';
 import type { ScatterKind } from '@ronnage/shared';
 import type { AtmosphereUniforms } from '../atmosphere';
 import type { SharedUniform } from '../atmosphere/types';
 import { partsBounds, type TemplatePart } from './model-instances';
+import {
+  BUSH_LIGHT,
+  GREEN_BUSH_M,
+  PLANT_NEAR_PARS,
+  PLANT_PRESENT_PARS,
+  dropFar,
+  greenLeaves,
+  type NearCircles,
+} from './plant-forms';
 import { softenFoliage } from './south-look';
 
 /** Captured views around the tree (columns of the atlas). */
@@ -49,7 +62,10 @@ export const IMPOSTOR_KIND_ROWS: Readonly<Partial<Record<ScatterKind, number>>> 
   tree_twisted: 9,
   tree_dead: 12,
   bush: 15,
+  reeds: 17,
 };
+/** The bush has two variants and the reeds one: they share the last block. */
+const REEDS_ROW = 17;
 /** M6.3: rows from here on are low plants, which the near set draws only near the camera (`wind.ts`). */
 const IMPOSTOR_LOW_ROW = 15;
 /** Rows per kind block and the atlas height in rows. */
@@ -59,6 +75,18 @@ export const IMPOSTOR_ROWS = 18;
 const IMPOSTOR_MARGIN = 0.06;
 /** Alpha test of the impostor (the baked alpha is soft at the crown rim in the lower mips). */
 const IMPOSTOR_ALPHA_TEST = 0.42;
+
+/** From here on the plants stand on the coarse ground of the distance, whole at the second place (m). */
+const COARSE_GROUND_M: readonly [number, number] = [50, 110];
+
+/**
+ * A crown lies partly in its own shadow, the picture of it does not: seen as an egg with its middle at `CROWN_MIDDLE` of the height, the side
+ * away from the sun gets this share of the direct light (oak, pine, birch, twisted, dead, low plants), the change lies between the two cosines.
+ * Measured against the near models in the morning, at noon and in the evening, from both sides.
+ */
+const OWN_SHADE = [0.15, 0.85, 0.6, 0.15, 1, 1] as const;
+const OWN_SHADE_EDGE: readonly [number, number] = [-0.1, 0.65];
+const CROWN_MIDDLE = 0.62;
 
 /** One baked variant: its atlas row and its quad in the variant's fitted frame (m at scale 1). */
 export interface ImpostorVariant {
@@ -110,13 +138,17 @@ export interface ImpostorInstance {
   readonly yaw: number;
   readonly scale: number;
   readonly shade: number;
+  /** So much lower lies the coarse ground of the distance (m). */
+  readonly drop: number;
+  /** 0–1: the plants with the highest rank are left out first in the distance (`farShare`). */
+  readonly rank: number;
   readonly variant: ImpostorVariant;
 }
 
 /**
  * Merged quads of `instances` (4 vertices each). `position` holds the base point of the tree (so
- * bounds and frustum culling see the real trees); the corner, quad size, row and yaw travel in
- * their own attributes. Null without instances. Pure.
+ * bounds and frustum culling see the real trees); the corner, quad size, row, yaw, drop and
+ * rank travel in their own attributes. Null without instances. Pure.
  */
 export function impostorGeometry(instances: readonly ImpostorInstance[]): BufferGeometry | null {
   if (instances.length === 0) return null;
@@ -124,7 +156,7 @@ export function impostorGeometry(instances: readonly ImpostorInstance[]): Buffer
   const positions = new Float32Array(n * 12);
   const corners = new Float32Array(n * 8);
   const data = new Float32Array(n * 16);
-  const yaws = new Float32Array(n * 4);
+  const plants = new Float32Array(n * 12);
   const colors = new Float32Array(n * 12);
   const index = new Uint32Array(n * 6);
   let tallest = 0;
@@ -149,7 +181,7 @@ export function impostorGeometry(instances: readonly ImpostorInstance[]): Buffer
         [v.halfWidth * inst.scale, v.height * inst.scale, v.minY * inst.scale, v.row],
         k * 4,
       );
-      yaws[k] = inst.yaw;
+      plants.set([inst.yaw, inst.drop, inst.rank], k * 3);
       colors.set([inst.shade, inst.shade, inst.shade], k * 3);
     });
     index.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
@@ -158,7 +190,7 @@ export function impostorGeometry(instances: readonly ImpostorInstance[]): Buffer
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geometry.setAttribute('impCorner', new Float32BufferAttribute(corners, 2));
   geometry.setAttribute('impData', new Float32BufferAttribute(data, 4));
-  geometry.setAttribute('impYaw', new Float32BufferAttribute(yaws, 1));
+  geometry.setAttribute('impPlant', new Float32BufferAttribute(plants, 3));
   geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
   geometry.setIndex(new Uint32BufferAttribute(index, 1));
   geometry.computeBoundingSphere();
@@ -172,17 +204,19 @@ const TAU = (Math.PI * 2).toFixed(6);
 const VERTEX_PARS = /* glsl */ `
 attribute vec2 impCorner;
 attribute vec4 impData;
-attribute float impYaw;
-uniform vec3 wNearHide;
-uniform vec3 wNearHideCam;
-uniform vec3 wNearHideLow;
+// Yaw, drop to the coarse ground, rank.
+attribute vec3 impPlant;
 varying vec2 vImpUv0;
 varying vec2 vImpUv1;
 varying float vImpBlend;
 varying vec3 vImpRight;
 varying vec3 vImpFwd;
-varying float vImpLow;
-`;
+flat varying float vImpGreen;
+flat varying float vImpOwn;
+varying vec2 vImpAt;
+flat varying float vImpGone;
+const float IMP_OWN[ ${OWN_SHADE.length} ] = float[ ${OWN_SHADE.length} ]( ${OWN_SHADE.map((v) => v.toFixed(2)).join(', ')} );
+${PLANT_NEAR_PARS}${PLANT_PRESENT_PARS}`;
 const VERTEX_NORMAL = /* glsl */ `
 vec3 impToCam = cameraPosition - position;
 impToCam.y = 0.0;
@@ -192,7 +226,7 @@ vec3 impRight = vec3(impFwd.z, 0.0, -impFwd.x);
 vImpFwd = impFwd;
 vImpRight = impRight;
 // View of the atlas: the camera's direction in the tree's own (yawed) frame.
-float impAngle = atan(impFwd.x, impFwd.z) - impYaw;
+float impAngle = atan(impFwd.x, impFwd.z) - impPlant.x;
 float impS = fract(impAngle / ${TAU}) * ${IMPOSTOR_VIEWS.toFixed(1)};
 float impK0 = floor(impS);
 vImpBlend = impS - impK0;
@@ -204,44 +238,49 @@ vImpUv1 = vec2((impK1 + impCell.x) / ${IMPOSTOR_VIEWS.toFixed(1)}, impRow);
 vec3 objectNormal = impFwd;
 `;
 const VERTEX_BEGIN = /* glsl */ `
-vec3 impUp = vec3(0.0, 1.0, 0.0);
-vImpLow = step( ${(IMPOSTOR_LOW_ROW - 0.5).toFixed(1)}, impData.w );
-if ( impData.w > ${(IMPOSTOR_LOW_ROW - 0.5).toFixed(1)} ) {
-  // A bush lies back towards a high camera, or it is a flat strip from above.
-  vec3 impLook = normalize(cameraPosition - position);
-  impUp = normalize(vec3(0.0, 1.0, 0.0) - 0.75 * impLook * impLook.y);
-}
-vec3 transformed = position + impRight * (impCorner.x * impData.x) + impUp * (impData.z + impCorner.y * impData.y);
-// M6.3: every tree has an impostor (M4.17: in the whole zone); it folds up while the near set draws the tree.
-vec2 impNear = position.xz - wNearHide.xy;
-vec2 impCam = position.xz - wNearHideCam.xy;
-vec2 impLow = position.xz - wNearHideLow.xy;
-if ( impData.w > ${(IMPOSTOR_LOW_ROW - 0.5).toFixed(1)} ) {
-  // Bushes everywhere: the same rule as the low plants of the merged sectors.
-  if ( dot( impLow, impLow ) < wNearHideLow.z && dot( impNear, impNear ) < wNearHide.z ) transformed = position;
-} else if ( dot( impNear, impNear ) < wNearHide.z || dot( impCam, impCam ) < wNearHideCam.z ) transformed = position;
+float impLow = step( ${(IMPOSTOR_LOW_ROW - 0.5).toFixed(1)}, impData.w );
+vec3 transformed;
+if ( impLow > 0.5 ) {
+  // A bush lies back towards a high camera, or it is a flat strip from above. It is as high then as an egg of its size looks, and it
+  // stands before the middle, or its lower edge is in the ground.
+  vec3 impLook = normalize( cameraPosition - position );
+  float impDown = clamp( impLook.y, 0.0, 1.0 );
+  float impHigh = length( vec2( impData.y * sqrt( 1.0 - impDown * impDown ), 2.0 * impData.x * impDown ) );
+  vImpFwd = impLook;
+  transformed = position + vec3( 0.0, impData.z + 0.5 * impData.y, 0.0 ) + impRight * ( impCorner.x * impData.x )
+    + impLook * ( impData.x * impDown ) + cross( impLook, impRight ) * ( ( impCorner.y - 0.5 ) * impHigh );
+} else transformed = position + impRight * ( impCorner.x * impData.x ) + vec3( 0.0, impData.z + impCorner.y * impData.y, 0.0 );
+vImpAt = impCorner;
+float impDist = min( distance( position.xz, wNearAt.xy ), distance( position.xz, wNearAt.zw ) );
+transformed.y -= impPlant.y * smoothstep( ${COARSE_GROUND_M[0].toFixed(1)}, ${COARSE_GROUND_M[1].toFixed(1)}, impDist );
+// M6.3: every plant has an impostor (M4.17: in the whole zone); it goes as its near model comes, and in the distance some are left out.
+vImpGone = 1.0 - plantPresent( impPlant.z, impDist, impLow ) * ( 1.0 - plantNear( position.xz, impLow ) );
+vImpGreen = impData.w > ${(REEDS_ROW - 0.5).toFixed(1)} ? 0.0 : impLow * smoothstep( ${GREEN_BUSH_M.map((m) => m.toFixed(1)).join(', ')}, distance( position.xz, wNearAt.zw ) );
+vImpOwn = IMP_OWN[ int( impData.w ) / ${IMPOSTOR_ROWS_PER_KIND} ];
+if ( vImpGone >= 1.0 ) transformed = position;
 `;
 const FRAGMENT_PARS = /* glsl */ `
 uniform sampler2D uImpAlbedo;
 uniform sampler2D uImpNormal;
+uniform vec3 uImpSun;
 varying vec2 vImpUv0;
 varying vec2 vImpUv1;
 varying float vImpBlend;
 varying vec3 vImpRight;
 varying vec3 vImpFwd;
-varying float vImpLow;
+flat varying float vImpGreen;
+flat varying float vImpOwn;
+varying vec2 vImpAt;
+flat varying float vImpGone;
 `;
 const FRAGMENT_MAP = /* glsl */ `
+${dropFar('vImpGone')}
 vec4 impA0 = texture2D(uImpAlbedo, vImpUv0);
 vec4 impA1 = texture2D(uImpAlbedo, vImpUv1);
 vec4 impAlbedo = mix(impA0, impA1, vImpBlend);
 // Colour from whichever view covers the pixel (no dark fringe where one view is empty).
 impAlbedo.rgb = (impA0.rgb * impA0.a * (1.0 - vImpBlend) + impA1.rgb * impA1.a * vImpBlend) / max(impA0.a * (1.0 - vImpBlend) + impA1.a * vImpBlend, 1e-3);
-if ( vImpLow > 0.5 && impAlbedo.g > impAlbedo.r ) {
-  // The leaves of the shipped bush are nearly black: from afar it was a hole in the meadow. Blossoms stay.
-  float impLeaf = clamp( dot( impAlbedo.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) / 0.05, 0.45, 1.5 );
-  impAlbedo.rgb = vec3( 0.1, 0.205, 0.048 ) * impLeaf;
-}
+${greenLeaves('impAlbedo', 'vImpGreen', 1 / BUSH_LIGHT)}
 diffuseColor *= impAlbedo;
 `;
 const FRAGMENT_NORMAL = /* glsl */ `
@@ -251,10 +290,22 @@ vec3 impN = (impN0.a + impN1.a > 0.0)
   ? (impN0.rgb * impN0.a * (1.0 - vImpBlend) + impN1.rgb * impN1.a * vImpBlend) / max(impN0.a * (1.0 - vImpBlend) + impN1.a * vImpBlend, 1e-3)
   : vec3(0.5, 0.5, 1.0);
 impN = impN * 2.0 - 1.0;
-vec3 impWorldN = normalize(vImpRight * impN.x + vec3(0.0, 1.0, 0.0) * impN.y + vImpFwd * impN.z);
+vec3 impWorldN = normalize(vImpRight * impN.x + cross(vImpFwd, vImpRight) * impN.y + vImpFwd * impN.z);
 // A low shrub takes the light of the sky as the meadow around it.
-impWorldN = normalize(impWorldN + vec3(0.0, 1.1 * vImpLow, 0.0));
+impWorldN = normalize(impWorldN + vec3(0.0, 1.1 * vImpGreen, 0.0));
 normal = normalize((viewMatrix * vec4(impWorldN, 0.0)).xyz);
+`;
+
+const FRAGMENT_OWN_SHADE = /* glsl */ `
+if ( vImpOwn < 1.0 ) {
+  vec3 impOut = vec3( vImpAt.x, ( vImpAt.y - ${CROWN_MIDDLE} ) / ${(1 - CROWN_MIDDLE).toFixed(2)}, 0.0 );
+  impOut.z = sqrt( max( 0.0, 1.0 - dot( impOut.xy, impOut.xy ) ) );
+  float impLit = dot( normalize( vImpRight * impOut.x + vec3( 0.0, impOut.y, 0.0 ) + vImpFwd * impOut.z ), uImpSun );
+  // The stem stands below the crown, and the moon throws no shadows.
+  float impOpen = max( uSouthNight, 1.0 - smoothstep( 0.2, 0.4, vImpAt.y ) );
+  reflectedLight.directDiffuse *= mix( vImpOwn, 1.0, max( impOpen, smoothstep( ${OWN_SHADE_EDGE.map((v) => v.toFixed(2)).join(', ')}, impLit ) ) );
+}
+#include <aomap_fragment>
 `;
 
 /** The impostor atlas of a scatter layer (null without a renderer: tests, before the first frame). */
@@ -282,11 +333,10 @@ export function createImpostorAtlas(
   renderer: WebGLRenderer | null,
   look: {
     readonly uniforms: AtmosphereUniforms;
-    /** The near circles of the scatter layer (`mergedVegetationMaterial`). */
-    readonly nearHide: SharedUniform<unknown>;
-    readonly nearHideCam: SharedUniform<unknown>;
-    /** The circle of the low plants around the camera. */
-    readonly nearHideLow: SharedUniform<unknown>;
+    /** Where the near models take over (`mergedVegetationMaterial`). */
+    readonly circles: NearCircles;
+    /** Density of the preset and the end of its view (m). */
+    readonly thin: SharedUniform<Vector2>;
   },
 ): ImpostorAtlas | null {
   if (!renderer) return null;
@@ -308,9 +358,10 @@ export function createImpostorAtlas(
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uImpAlbedo = textures.uImpAlbedo;
     shader.uniforms.uImpNormal = textures.uImpNormal;
-    shader.uniforms.wNearHide = look.nearHide;
-    shader.uniforms.wNearHideCam = look.nearHideCam;
-    shader.uniforms.wNearHideLow = look.nearHideLow;
+    shader.uniforms.wNearAt = look.circles.at;
+    shader.uniforms.wNearReach = look.circles.reach;
+    shader.uniforms.wThin = look.thin;
+    shader.uniforms.uImpSun = look.uniforms.uSunDirection;
     softenFoliage(shader, look.uniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${VERTEX_PARS}`)
@@ -319,7 +370,8 @@ export function createImpostorAtlas(
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAGMENT_PARS}`)
       .replace('#include <map_fragment>', FRAGMENT_MAP)
-      .replace('#include <normal_fragment_maps>', FRAGMENT_NORMAL);
+      .replace('#include <normal_fragment_maps>', FRAGMENT_NORMAL)
+      .replace('#include <aomap_fragment>', FRAGMENT_OWN_SHADE);
   };
 
   const scene = new Scene();
@@ -454,7 +506,12 @@ export function createImpostorAtlas(
       if (done) return done;
       const firstRow = IMPOSTOR_KIND_ROWS[kind];
       if (firstRow === undefined || sources.length === 0) return null;
-      const usable = sources.slice(0, IMPOSTOR_ROWS_PER_KIND);
+      const next = Math.min(
+        firstRow + IMPOSTOR_ROWS_PER_KIND,
+        IMPOSTOR_ROWS,
+        ...Object.values(IMPOSTOR_KIND_ROWS).filter((row) => row > firstRow),
+      );
+      const usable = sources.slice(0, next - firstRow);
       const frames = usable.map(impostorFrame);
       try {
         renderCells(usable, frames, firstRow);

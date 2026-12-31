@@ -78,13 +78,17 @@ export const SHADOW_DEPTH_MARGIN_M = 20;
 export const HARD_SHADOW_RADIUS = 1;
 
 const WORLD_UP = new Vector3(0, 1, 0);
+const ORIGIN = new Vector3();
 const scratchRight = new Vector3();
 const scratchUp = new Vector3();
 
 /**
- * Centre of the sun's shadow frustum for a focus at (x, 0, z), moved to the shadow map's texel
+ * Centre of the sun's shadow frustum for a focus at (x, y, z), moved to the shadow map's texel
  * grid (`texelM` = frustum width / map size): the light-space position of the frustum changes in
- * whole texels only, so shadow edges do not shimmer while the camera follows the character.
+ * whole texels only, so shadow edges do not shimmer while the camera follows the character. The height of the ground belongs in
+ * here: added afterwards it moves the grid by a part of a texel with every bump, and all edges crawl.
+ * `anchor` = where the grid is counted from. The sun moves on with every frame and turns the grid round that point: counted from the
+ * corner of the world the grid in Kotvín (1 400 m away) jumped by half a texel a frame, also under somebody who stands still.
  * `direction` points from the ground towards the sun (`sunDirection`). Pure (tested).
  */
 export function snapShadowCenter(
@@ -93,9 +97,12 @@ export function snapShadowCenter(
   direction: Vector3,
   texelM: number,
   out = new Vector3(),
+  y = 0,
+  anchor: Readonly<Vector3> = ORIGIN,
 ): Vector3 {
-  out.set(x, 0, z);
+  out.set(x, y, z);
   if (!(texelM > 0)) return out;
+  out.sub(anchor);
   // Axes of the shadow camera (three's lookAt from the sun towards the target, up = +Y).
   const right = scratchRight.crossVectors(WORLD_UP, direction);
   if (right.lengthSq() < 1e-8) right.set(1, 0, 0);
@@ -104,7 +111,10 @@ export function snapShadowCenter(
   const r = out.dot(right);
   const u = out.dot(up);
   const snap = (value: number) => Math.round(value / texelM) * texelM;
-  return out.addScaledVector(right, snap(r) - r).addScaledVector(up, snap(u) - u);
+  return out
+    .addScaledVector(right, snap(r) - r)
+    .addScaledVector(up, snap(u) - u)
+    .add(anchor);
 }
 
 /** Shadow PCF radius (texels) of a softness preset: the YAML radius when soft, 1 when hard. */

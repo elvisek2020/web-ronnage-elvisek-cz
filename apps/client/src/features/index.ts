@@ -26,6 +26,7 @@ import { partyFeature } from './party/feature';
 import { passingFeature } from './passing/feature';
 import { peopleFeature } from './people/feature';
 import { portalsFeature } from './portals/feature';
+import { qualityOfferFeature } from './quality-offer/feature';
 import { seenFeature } from './seen/feature';
 import { sidekickFeature } from './sidekick/feature';
 import { skillsFeature } from './skills/feature';
@@ -65,6 +66,7 @@ export const CLIENT_FEATURES: readonly ClientFeature[] = [
   passingFeature,
   peopleFeature,
   portalsFeature,
+  qualityOfferFeature,
   seenFeature,
   sidekickFeature,
   skillsFeature,

@@ -8,6 +8,13 @@ ui.news:
   close: Zavřít
   version: verze {version}
 news:
+  v20261231_1000:
+    title: Klidnější obraz a rychlejší hra
+    l1: Kamera při běhu neposkakuje po hrbolech. Zblízka i nízko u země jde za postavou klidně a zatáčí stejně rychle jako dřív.
+    l2: Na střední a vysoké kvalitě grafiky stromy, keře a stíny kolem tebe neskáčou z jedné podoby do druhé, přecházejí plynule.
+    l3: Obě tyhle kvality také běží rychleji, nejvíc na pasekách a v mokřadech.
+    l4: Na vysoké kvalitě vidíš podrobné stromy a trávu dál před sebou.
+    l5: Když počítač nestíhá, hra nabídne nižší kvalitu grafiky. Sama nic nepřepne a kvalitu, kterou si vybereš, nechá být.
   v20261230_1200:
     title: Bílá stužka padá do své tůně
     l1: Tůň pod vodopádem za hradem Strážov teď leží přesně tam, kde voda dopadá.

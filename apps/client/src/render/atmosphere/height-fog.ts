@@ -264,6 +264,39 @@ const CLOUD_LIGHT_HOOK = /* glsl */ `
 		#endif
 `;
 
+/**
+ * Fog of a material whose vertices lie close together (the land tiles: 1 to 2 m, a cloud is hundreds of metres wide): the vertices
+ * work out the shadow of the clouds and the pixels only read it, instead of twelve hashes for every pixel of the ground. `point` =
+ * world position in the vertex shader. Without the patched light chunk or without height fog nothing changes.
+ */
+export function cloudShadowPerVertex(
+  shader: { vertexShader: string; fragmentShader: string },
+  point: string,
+): void {
+  const lights = ShaderChunk.lights_fragment_begin;
+  const perPixel = 'ronnageCloudShadowAt( vFogWorldPosition )';
+  if (!lights.includes(perPixel)) return;
+  const onlyHeightFog = (code: string) =>
+    `#if defined( USE_FOG ) && defined( FOG_EXP2 )\n${code}\n#endif`;
+  shader.vertexShader = shader.vertexShader
+    .replace(
+      '#include <common>',
+      () =>
+        `#include <common>\n${onlyHeightFog(`uniform vec4 ronnageFogSun;\nuniform vec4 ronnageFogScatter;\nuniform vec4 ronnageFogClouds;\nvarying float vCloudShadow;\n${CLOUD_SHADOW_GLSL}\n${CLOUD_SHADOW_FN}`)}`,
+    )
+    .replace(
+      '#include <fog_vertex>',
+      () =>
+        `#include <fog_vertex>\n${onlyHeightFog(`vCloudShadow = ronnageCloudShadowAt( ${point} );`)}`,
+    );
+  shader.fragmentShader = shader.fragmentShader
+    .replace(
+      '#include <common>',
+      () => `#include <common>\n${onlyHeightFog('varying float vCloudShadow;')}`,
+    )
+    .replace('#include <lights_fragment_begin>', () => lights.replace(perPixel, 'vCloudShadow'));
+}
+
 /** Anchor of the directional light loop's direct lighting call in `lights_fragment_begin`. */
 const DIRECTIONAL_ANCHOR =
   'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';

@@ -71,6 +71,14 @@ export function bakeCraterNet(): DataTexture {
   return texture;
 }
 
+/** Nothing below draws anything outside of this square (m). */
+export const VOLCANO_RECT = {
+  x0: CRATER.x - VOLCANO_LOOK.reach,
+  z0: CRATER.z - VOLCANO_LOOK.reach,
+  x1: CRATER.x + VOLCANO_LOOK.reach,
+  z1: CRATER.z + VOLCANO_LOOK.reach,
+} as const;
+
 export const CRATER_PARS_GLSL = [
   'uniform vec3 uCrater;',
   'uniform sampler2D uCraterNet;',

@@ -1,20 +1,24 @@
-import { MeshLambertMaterial, type Mesh } from 'three';
+import { MeshLambertMaterial, Vector2, type Mesh } from 'three';
 import { expect, it, vi } from 'vitest';
 import { QUALITY_PROFILES } from '../../settings/quality';
 import { hillsScene } from '../scene-fixture';
 import { allWorldModels, fakeRegistry, fakeWorldVisuals } from './fake-assets';
 import { fakeAtmosphereUniforms } from './fake-uniforms';
+import { farShare, presentShare } from './plant-forms';
 import { createScatterLayer, type ScatterLayer } from './scatter-layer';
 import { createTerrainHeights } from './terrain-heights';
 
-// Far trees are pictures baked on the graphics card; here only their number counts.
+// Far trees are pictures baked on the graphics card; here only their number counts. The shader leaves some of them out by their rank
+// (`plant-forms.ts`), so the density of the preset is a uniform and no longer a number of quads.
+let thin = { value: new Vector2() };
 vi.mock('../renderer', async (original) => ({
   ...(await original<object>()),
   activeRenderer: () => ({}),
 }));
 vi.mock('./tree-impostors', async (original) => ({
   ...(await original<object>()),
-  createImpostorAtlas: () => {
+  createImpostorAtlas: (_renderer: unknown, look: { thin: typeof thin }) => {
+    thin = look.thin;
     const baked = new Map<string, object[]>();
     return {
       material: new MeshLambertMaterial(),
@@ -34,10 +38,12 @@ async function settle(layer: ScatterLayer): Promise<void> {
 }
 
 function farTrees(layer: ScatterLayer): number {
+  const share = farShare(150, false, thin.value.x, thin.value.y);
   let count = 0;
   layer.group.traverse((node) => {
-    if (node.name === 'scatter:impostors')
-      count += (node as Mesh).geometry.getAttribute('impYaw').count / 4;
+    if (node.name !== 'scatter:impostors') return;
+    const plants = (node as Mesh).geometry.getAttribute('impPlant');
+    for (let i = 0; i < plants.count; i += 4) if (presentShare(plants.getZ(i), share) > 0) count++;
   });
   return count;
 }

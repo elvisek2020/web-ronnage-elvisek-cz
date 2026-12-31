@@ -390,8 +390,9 @@ bundle, testy) klient vypadá jako v M4.3.
   `shadowSoftness` mění jen poloměr PCF filtru: `soft` = `lighting.shadow.radius`, `hard` = 1
   texel; typ mapy zůstává `PCFShadowMap` a nic se nepřekompilovává. Frustum stínu má poloviční
   rozměr `extent_m` kolem bodu kamery, hloubku těsně kolem něj (slunce 80 m od bodu, ±
-  `extent_m` + 20 m) a střed přichycený na mřížku texelů mapy (`snapShadowCenter`), takže hrany
-  stínů při chůzi neblikají. `bias`/`normal_bias` z YAML.
+  `extent_m` + 20 m) a střed i s výškou země přichycený na mřížku texelů mapy (`snapShadowCenter`), takže hrany
+  stínů při chůzi neblikají. Mřížka se počítá od místa blízko postavy (nové po 60 m, vždy bod staré mřížky), jinak by se s pohybem
+  slunce otáčela kolem rohu světa a stíny by se chvěly i stojící postavě. `bias`/`normal_bias` z YAML.
 - **Detail terénu** (`terrainDetail`, `terrain-material.ts`): každá vrstva má vlastní dlaždici
   (`layer_tile_m`, jinak `world.terrain.tile_m`) a druhý vzorek v makroměřítku (`macro_tile_m`,
   otočený o 37°, rozmazaný přes gradienty), který jen ztmavuje a zesvětluje velké plochy proti
@@ -414,9 +415,9 @@ bundle, testy) klient vypadá jako v M4.3.
   (`hash01`) na druzích povrchu z `ground_cover.layers`, ve vzdálenosti `clearance_m` od cest,
   vody, mostu, brodu a od stromů, kamenů, domů, hradeb a dalších rekvizit; `rank` instance
   rozhoduje o prořídnutí (`groundCoverDensity` × vzdálenost), takže předvolby jsou vnořené.
-  Kreslí se okno kolem postavy (`groundCoverDistanceM`), na okraji se instance zmenšují do
-  ztracena; jeden `InstancedMesh` na model, matice se přestaví jen po posunu o půl buňky,
-  strop 200 000 trojúhelníků (`MAX_COVER_TRIANGLES`), stíny nevrhá, jemně se vlní ve větru.
+  Kreslí se okno kolem postavy (`groundCoverDistanceM`), rostliny v něm plynule rostou podle okamžité vzdálenosti
+  ([client-render-world.md](client-render-world.md#louky-břehy-a-cesty)); jeden `InstancedMesh` na model,
+  strop 200 000 viditelných trojúhelníků (`MAX_COVER_TRIANGLES`), stíny nevrhá, jemně se vlní ve větru.
   Modely skupiny `detail` se stahují jen při hustotě > 0 (ne na `low`).
 - **Hradby a brána** (`render/world/masonry.ts`, čistá geometrie): `wall`/`gate` s `textures`
   jsou procedurální zdivo. UV ve světových metrech (zeď 2,5 m na opakování, střecha 2,2 m),
@@ -474,8 +475,8 @@ bundle, testy) klient vypadá jako v M4.3.
 | `terrainDetail`        | ne   | ano    | ano  |
 | `waterDetail`          | ne   | ano    | ano  |
 | `groundCoverDensity`   | 0    | 0,5    | 1    |
-| `groundCoverDistanceM` | 0    | 30     | 45   |
-| `treeLodDistanceM`     | 0    | 40     | 60   |
+| `groundCoverDistanceM` | 0    | 24     | 46   |
+| `treeLodDistanceM`     | 0    | 34     | 48   |
 | `roofFade`             | ne   | ano    | ano  |
 
 ## Překryvy a `Esc`
@@ -798,6 +799,29 @@ context, variant, { tab? })` (`ShellPanel` = `settings | about`; úvodní obrazo
   (`startCapture`, `captureKey`, `resolveConflict`) v `settings-model.ts`.
 - **Rozhraní:** posuvník velikosti rozhraní (projeví se po puštění, protože se zvětšuje i panel)
   a přepínače stavového panelu (M4.11, s nápovědou), kompasu, minimapy a otáčení minimapy. Přepínače jsou v `INTERFACE_TOGGLES` (`settings-model.ts`, volitelné `hintKey`).
+
+### Když počítač nestíhá
+
+Počítač začíná na „Vysoké“. Když ji neutáhne, hra mu nabídne nižší kvalitu jednou větou, jedním tlačítkem a malým × (`features/quality-offer`,
+`ui/quality-offer/`). **Sama nikdy nic nepřepne.** Prsty mají vlastní nabídku s jinými pravidly i slovy ([client-touch.md](client-touch.md#rychlost)).
+
+- **Kdy je počítač pomalý** (`render/slow-picture.ts`, čistá třída, krmí ji `renderer.ts`, čte se `WorldView.picture.slowRate`): měří se po sekundách a jen skutečná hra. Načítání, clona, atlas, klid
+  a nabídka se nepočítají, sekunda se zásekem nad 0,2 s také ne. Rozhoduje se až na nejmenší velikosti obrazu (0,75), kde už pomůže jen kvalita.
+  Pod 42 snímky se sekundy sčítají, pod 33 platí každá 2,5×, sekunda se 42 a víc ubere dvojnásobek. Dvacet nasčítaných = pomalý. Kdo má do 30 snímků, uvidí nabídku asi po 12 až 20 s hry,
+  kdo má kolem 35, asi po 25 s, kdo má kolem 45 a víc, nikdy. Změna kvality, skok na mapě i nový vstup začínají od nuly.
+  Se zapnutým „Šetřit baterii“ platí poloviční hranice, 21 a 16,5.
+- **Bez grafické karty** má každý snímek přes 0,1 s. To není zásek, ale rychlost hry, a počítá se při každé velikosti obrazu.
+- **Držené snímky** (obrazovka 24 až 30 Hz, prohlížeč nebo ovladač, který šetří baterii) mají stejně dlouhé kroky a žádný kratší. Takové sekundy ubírají, protože nižší kvalita by nic nepřinesla.
+  Počítač, který jen nestíhá, má každou sekundu nebo dvě i krátký krok. Když je stránka sama zaneprázdněná déle než 1/60 s na snímek, drží snímky ona, a pomalý je. Počítač, který drží přesně 30
+  a nikdy neuhne, nabídku nedostane: od drženého ho poznat nejde.
+- **Kterou kvalitu** (`offeredQuality` v `settings/quality.ts`): o stupeň nižší, a když by ani ta nedala 30 snímků, rovnou „Nízkou“. Počítá se ze změřených poměrů (`PICTURE_COST`) a z počtu bodů:
+  na hustém displeji kreslí „Vysoká“ až 2,25× víc bodů, takže tam stupeň pomůže víc. S jedním bodem na bod stránky je hranice asi 23 snímků, s 1,5 a víc asi 12. Po přijetí se měří znovu, takže i „Střední“ se může zeptat.
+- **Kdy se neukáže:** v boji, po smrti, pod nabídkou, s otevřeným velkým oknem a pod věncem úkolu čeká. Nebere fokus ani klávesu.
+  Pod prsty se nová neukáže, ale ta, která už stojí, zůstane: na notebooku s dotykovou obrazovkou může být první ťuknutí právě na její tlačítko.
+- **Jednou pro každou kvalitu a zařízení** (`ronnage.slow.v1`, seznam kvalit s čárkami, `settings/quality-answers.ts`). Na kvalitu, kterou si hráč vybral sám, se neptá: `rememberChosenQuality` obaluje
+  store v `main.ts` a zapíše každou změnu, kterou neudělalo tlačítko nabídky, ať přišla odkudkoli. Uložená kvalita jiná než první kvalita zařízení platí také za vybranou. Nový kód, který kvalitu mění sám, proto
+  volá `takeOfferedQuality`, jinak by se zapsala jako volba hráče.
+- **Místo** je místo krátkých oznámení (`.hud__toast`), posouvají ji tytéž bannery i rámeček cíle a oznámení jdou pod ni. Šířka nechá volnou kartu prvních kroků; v úzkém HUD má tlačítko vlastní řádek.
 
 ### Šetřit baterii
 

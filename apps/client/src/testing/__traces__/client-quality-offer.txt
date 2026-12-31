@@ -1,0 +1,82 @@
+=== too slow while a window is open
+> key KeyC
+  audio.ui("menu_open")
+  world.setViewShift({x:100,y:0}, false)
+  hud room left of a window: 720px
+  hud buttons: character
+  = windows: character; target: -
+> 1100 ms pass (it waits)
+  figure window created
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null},worn:""})
+  world.setLabelOccluders([{left:720,top:140,right:1360,bottom:740}])
+  http PUT /api/settings tracking
+  = windows: character; target: -
+> look at the offer
+  reads: -
+  = windows: character; target: -
+> key KeyC
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  hud buttons: -
+  = windows: -; target: -
+> 1100 ms pass (nothing is open)
+  world.setLabelOccluders([])
+  hud toast: ui.quality_offer.text ui.quality_offer.take
+  = windows: -; target: -
+> look at the offer
+  reads: ui.quality_offer.text ui.quality_offer.take
+  = windows: -; target: -
+  answered: high
+> button .quality-offer__take
+  audio.ui("click")
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
+  world.applyQuality(<quality fxaa>)
+  figure.window.dispose()
+  notice ui.quality_offer.taken
+  hud toast: ui.quality_offer.taken(ui.settings.quality_medium)
+  = windows: -; target: -
+> 1100 ms pass (measured again)
+  hud area: -
+  = windows: -; target: -
+> look at the offer
+  reads: -
+  = windows: -; target: -
+> 1100 ms pass (the lower one is too much, too)
+  = windows: -; target: -
+> look at the offer
+  reads: ui.quality_offer.text ui.quality_offer.take
+  = windows: -; target: -
+> button .quality-offer__close
+  audio.ui("click")
+  = windows: -; target: -
+> 1100 ms pass (nobody asks again)
+  hud toast: -
+  = windows: -; target: -
+> look at the offer
+  reads: -
+  = windows: -; target: -
+  answered: high,medium
+> listeners and timers of the page
+  window: blur blur* contextmenu error focusin focusin* keydown keydown keydown keydown keydown keydown* keydown* keydown* keydown* keydown* keydown* keydown* keyup keyup* mousedown online pagehide pageshow pointercancel* pointerdown pointerdown* pointerdown* pointerdown* pointerdown* pointermove* pointerup* resize storage unhandledrejection wheel wheel* wheel*
+  document: fullscreenchange fullscreenchange visibilitychange visibilitychange
+  timers: 3, frames: 2
+  listeners of the sound: 1
+  = windows: -; target: -
+
+=== the player chose this quality himself
+  answered: medium
+> 1100 ms pass (nobody asks)
+  http PUT /api/settings tracking
+  = windows: -; target: -
+> look at the offer
+  reads: -
+  = windows: -; target: -
+
+=== fingers have an offer of their own
+> 1100 ms pass (not this one)
+  http PUT /api/settings tracking
+  = windows: -; target: -
+> look at the offer
+  reads: -
+  = windows: -; target: -

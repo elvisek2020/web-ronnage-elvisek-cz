@@ -171,6 +171,40 @@ export function lowerQuality(preset: QualityPreset): QualityPreset | null {
 }
 
 /**
+ * Time of a picture against „Vysoká“ with the same number of points, the dearer end of what was measured (Mac, 1080p, eight places:
+ * „Vysoká“ 7.2–13.7 ms, „Střední“ 5.6–10, „Nízká“ 1.8–4.7).
+ */
+const PICTURE_COST: Readonly<Record<QualityPreset, number>> = { low: 0.35, medium: 0.77, high: 1 };
+/** Share of that time that goes with the number of points (docs/modules/client-touch.md „Rychlost“). */
+const POINTS_SHARE = 0.75;
+/** What a computer should reach with the quality it is offered. */
+export const OFFERED_FPS = 30;
+
+/**
+ * The quality to offer a computer that draws `fps` pictures a second: one step lower, or two where one would not bring it to `OFFERED_FPS`.
+ * „Vysoká“ draws up to 1.5 × 1.5 points per point of the page on a dense screen (`deviceRatio`), so there a step helps more. Null = none is lower.
+ */
+export function offeredQuality(
+  graphics: ClientSettings['graphics'],
+  fps: number,
+  deviceRatio: number,
+): QualityPreset | null {
+  const msOf = (quality: QualityPreset): number => {
+    const { pixelRatioCap } = renderQualityOf({ ...graphics, quality });
+    const points = Math.min(deviceRatio, pixelRatioCap) ** 2;
+    return PICTURE_COST[quality] * (1 - POINTS_SHARE + POINTS_SHARE * points);
+  };
+  const now = msOf(graphics.quality);
+  let offered = lowerQuality(graphics.quality);
+  while (offered && (fps * now) / msOf(offered) < OFFERED_FPS) {
+    const next = lowerQuality(offered);
+    if (!next) break;
+    offered = next;
+  }
+  return offered;
+}
+
+/**
  * True when switching from `from` to `to` needs a page reload to fully apply: canvas antialiasing
  * is a WebGL context attribute, everything else applies at runtime. Since M6.2 no preset uses it
  * (post-processing smooths the edges), so no switch of today's presets needs a reload.

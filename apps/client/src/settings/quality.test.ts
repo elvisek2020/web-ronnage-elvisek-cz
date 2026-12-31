@@ -11,6 +11,7 @@ import {
   lowerQuality,
   needsReload,
   nextQualityPreset,
+  offeredQuality,
   qualityProfile,
   renderQualityOf,
   SAVING_FPS,
@@ -277,4 +278,31 @@ describe('renderQualityOf („Šetřit baterii“)', () => {
 
 it('lowerQuality goes one step down and ends at „Nízká“ (M6.7)', () => {
   expect(QUALITY_PRESETS.map(lowerQuality)).toEqual([null, 'low', 'medium']);
+});
+
+describe('offeredQuality: what a slow computer is offered', () => {
+  const offered = (
+    quality: 'low' | 'medium' | 'high',
+    fps: number,
+    ratio = 1,
+    saveBattery = false,
+  ) => offeredQuality({ quality, saveBattery }, fps, ratio);
+
+  it('one step lower where that brings it to 30 pictures, else „Nízká“', () => {
+    expect([40, 30, 24, 23, 15, 4].map((fps) => offered('high', fps))).toEqual([
+      ...['medium', 'medium', 'medium'],
+      ...['low', 'low', 'low'],
+    ]);
+    expect([40, 10, 2].map((fps) => offered('medium', fps))).toEqual(['low', 'low', 'low']);
+    expect(offered('low', 10)).toBeNull();
+  });
+
+  it('counts the points: on a dense screen a step helps more, not while „Šetřit baterii“ draws no finer', () => {
+    expect(offered('high', 15, 1.25)).toBe('low');
+    expect(offered('high', 18, 1.25)).toBe('medium');
+    expect(offered('high', 13, 1.5)).toBe('medium');
+    expect(offered('high', 13, 3)).toBe('medium');
+    expect(offered('high', 10, 3)).toBe('low');
+    expect(offered('high', 13, 3, true)).toBe('low');
+  });
 });

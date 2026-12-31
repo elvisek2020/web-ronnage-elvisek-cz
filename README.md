@@ -8,7 +8,11 @@ Server je autoritativní (Colyseus 0.18, Node 26). Herní logika žije v čisté
 `packages/sim` a obsah (moby, předměty, skilly, dropy) v YAML souborech validovaných schématem.
 Klient je Vite + three s HTML overlay UI.
 
-**Stav:** aktuální vydání je **20261230.1200** (30. 12. 2026, protokol v11, obsah formátu 13, nastavení klienta 8, bez migrace): tůň Bílé stužky leží tam, kam voda padá, a mapa neukazuje neobjevené cestovní kameny
+**Stav:** aktuální vydání je **20261231.1000** (31. 12. 2026, protokol v11, obsah formátu 13, nastavení klienta 8, bez migrace): **klidný a rychlejší obraz** podle zpětné vazby prvních hráčů.
+Svět na střední a vysoké kvalitě nedoskakuje, kamera nekopíruje hrboly ([client-camera.md](docs/modules/client-camera.md)), snímky na střední a vysoké kvalitě jsou levnější ([client-render-world.md](docs/modules/client-render-world.md))
+a počítač, který nestíhá, dostane nabídku nižší kvality ([client-shell.md](docs/modules/client-shell.md)).
+
+Vydání **20261230.1200** (30. 12. 2026, bez migrace) položilo tůň Bílé stužky tam, kam voda padá. Od **20261230.0730** mapa neukazuje neobjevené cestovní kameny
 ([client-world-map.md](docs/modules/client-world-map.md)).
 
 Vydání **20261230.0130** (30. 12. 2026, bez migrace) přineslo osmnáctý cestovní kámen na nádvoří hradu
@@ -1572,6 +1576,14 @@ nic navíc.
 - Při výpadku databáze smí údržba i vypnutí čekat na poslední uložení celých `MAINTENANCE_DRAIN_TIMEOUT_S` (20 s).
 - Zkouška po vydání: sledovaný úkol „Kdo nespí“ vede ke Kašparovi, obrazovka smrti neslibuje náměstí, `ronnage_tick_duration_ms` v Grafaně klesne.
 - **Návrat na 20261228.0800** nic nepotřebuje.
+
+**Před nasazením 20261231.1000** (klidný a rychlejší obraz; protokol v11, obsah formátu 13, nastavení klienta 8, bez migrace, žádná nová proměnná):
+
+- Změnil se jen klient a texty, otisk obsahu je ale nový: server, klient i boti jen z jednoho commitu (`RONNAGE_TAG`, `check-images.sh`). Soubory `docker-compose*.yml`, `.env` ani skripty v `ops/` se nemění.
+- Odpověď na nabídku nižší kvality zůstává v zařízení (`ronnage.slow.v1`).
+- Zkouška po vydání: běh přes paseku s kamerou nízko a blízko nekýve, u skal (Popelný kotel) není skrz kopec vidět obloha. Na slabém notebooku s vysokou kvalitou přijde asi po 10 až 25 s běhu mimo boj
+  nabídka nižší kvality (když postava stojí, neměří se).
+- **Návrat na 20261230.1200** nic nepotřebuje.
 
 **Před nasazením 20261230.1200** (tůň Bílé stužky pod vodopádem; protokol v11, obsah formátu 13, nastavení klienta 8, bez migrace, žádná nová proměnná): nic zvláštního. Kdo se odhlásil tam, kde je teď voda, probudí se na břehu.
 

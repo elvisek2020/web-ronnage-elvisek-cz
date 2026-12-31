@@ -1,4 +1,4 @@
-import { BoxGeometry, Matrix4, MeshBasicMaterial } from 'three';
+import { BoxGeometry, Matrix4, MeshBasicMaterial, Vector2 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { hillsScene } from '../scene-fixture';
 import { fakeAtmosphereUniforms } from './fake-uniforms';
@@ -11,7 +11,8 @@ import {
   houseDecor,
   wellDressing,
 } from './prop-placement';
-import { IMPOSTOR_MID_MIN_M, keepShare, sectorBand } from './scatter-layer';
+import { createNearCircles, farShare } from './plant-forms';
+import { IMPOSTOR_MID_M, keepShare, sectorBand } from './scatter-layer';
 import { createTerrainHeights } from './terrain-heights';
 import { shoreWetness } from './terrain-tiles';
 import {
@@ -34,12 +35,12 @@ const quality = {
 };
 
 describe('round 4 tree impostors (M6.2 §18.6)', () => {
-  it('has a row block for every kind, the bushes in the last one (M6.3)', () => {
+  it('has a row block for every kind of tree, the low plants share the last one (M6.3)', () => {
     const rows = Object.values(IMPOSTOR_KIND_ROWS);
     expect(new Set(rows).size).toBe(rows.length);
-    expect(rows.length * IMPOSTOR_ROWS_PER_KIND).toBe(IMPOSTOR_ROWS);
-    // The shader tells low plants from trees by the row.
-    expect(IMPOSTOR_KIND_ROWS.bush).toBe(Math.max(...rows));
+    // The shader tells low plants from trees by the row: two bushes, then the reeds.
+    expect(IMPOSTOR_KIND_ROWS.bush).toBe(IMPOSTOR_ROWS - IMPOSTOR_ROWS_PER_KIND);
+    expect(IMPOSTOR_KIND_ROWS.reeds).toBe(IMPOSTOR_ROWS - 1);
   });
 
   it('frames a variant around its pivot with a margin', () => {
@@ -58,41 +59,45 @@ describe('round 4 tree impostors (M6.2 §18.6)', () => {
   it('builds one quad per tree whose bounds cover the whole tree', () => {
     const variant = { row: 3, halfWidth: 2, height: 8, minY: -0.2 };
     const geometry = impostorGeometry([
-      { x: 10, y: 1, z: 20, yaw: 0.4, scale: 1.5, shade: 0.9, variant },
-      { x: 30, y: 2, z: 20, yaw: 1.4, scale: 1, shade: 1, variant },
+      { x: 10, y: 1, z: 20, yaw: 0.4, scale: 1.5, shade: 0.9, drop: 0, rank: 0, variant },
+      { x: 30, y: 2, z: 20, yaw: 1.4, scale: 1, shade: 1, drop: 0.3, rank: 0.7, variant },
     ])!;
     expect(geometry.getAttribute('position').count).toBe(8);
     expect(geometry.index!.count).toBe(12);
     expect(geometry.getAttribute('impData').getX(0)).toBeCloseTo(3);
     expect(geometry.getAttribute('impData').getW(0)).toBe(3);
+    expect(geometry.getAttribute('impPlant').getY(4)).toBeCloseTo(0.3);
+    expect(geometry.getAttribute('impPlant').getZ(4)).toBeCloseTo(0.7);
     expect(geometry.boundingSphere!.radius).toBeGreaterThan(12);
     expect(impostorGeometry([])).toBeNull();
   });
 
   it('reserves disjoint row blocks per kind and needs a renderer', () => {
-    const rows = Object.values(IMPOSTOR_KIND_ROWS).sort((a, b) => a - b);
+    const rows = Object.entries(IMPOSTOR_KIND_ROWS)
+      .filter(([kind]) => kind !== 'reeds')
+      .map(([, row]) => row)
+      .sort((a, b) => a - b);
     rows.forEach((row, i) => {
       if (i > 0)
         expect(row - (rows[i - 1] as number)).toBeGreaterThanOrEqual(IMPOSTOR_ROWS_PER_KIND);
       expect(row + IMPOSTOR_ROWS_PER_KIND).toBeLessThanOrEqual(IMPOSTOR_ROWS);
     });
     expect(impostorViewAngle(2)).toBeCloseTo(Math.PI / 2);
-    const hide = { value: null };
     const look = {
       uniforms: fakeAtmosphereUniforms(),
-      nearHide: hide,
-      nearHideCam: hide,
-      nearHideLow: hide,
+      circles: createNearCircles(),
+      thin: { value: new Vector2(1, 420) },
     };
     expect(createImpostorAtlas(null, look)).toBeNull();
   });
 
-  it('ends the GLB mid band right after the near circle when impostors draw the far trees', () => {
-    expect(sectorBand(IMPOSTOR_MID_MIN_M + 30, quality, true)).toBe('far');
-    expect(sectorBand(IMPOSTOR_MID_MIN_M + 30, quality, false)).toBe('mid');
-    // Impostor far bands keep more trees than the procedural blobs did.
-    expect(keepShare(300, quality, true)).toBeGreaterThan(keepShare(300, quality, false));
-    expect(keepShare(20, quality, true)).toBe(1);
+  it('draws the same plants in both bands: nothing changes for a whole sector at once', () => {
+    // Until December 2026 the mid band ended right behind the near circle and 5 to 33 % of a sector went at once.
+    expect(sectorBand(IMPOSTOR_MID_M - 30, quality, true)).toBe('mid');
+    expect(sectorBand(IMPOSTOR_MID_M + 30, quality, true)).toBe('far');
+    expect(sectorBand(450, quality, true)).toBe('shell');
+    // Impostors keep more trees than the procedural blobs do.
+    expect(farShare(300, false, 1, quality.propViewM)).toBeGreaterThan(keepShare(300, quality));
   });
 });
 

@@ -13,6 +13,18 @@ describe('soft shadows (M6.3): more samples near the camera', () => {
     expect((chunk ?? '').length).toBeGreaterThan(ShaderChunk.shadowmap_pars_fragment.length);
   });
 
+  it('asks the rim of the disc first, and the rest only where light and shade meet', () => {
+    const chunk = smoothShadowChunk('1') ?? '';
+    const [rim, rest] = ['int i = 7; i < 12;', 'int i = 0; i < 7;'].map((loop) =>
+      chunk.indexOf(loop),
+    );
+    expect(rim).toBeGreaterThan(0);
+    expect(rest).toBeGreaterThan(rim ?? 0);
+    expect(chunk.slice(rim, rest)).toContain('if ( shadow > 0.0 && shadow < 5.0 )');
+    // A portrait has all sixteen in one go.
+    expect(stillShadows('#include <shadowmap_pars_fragment>')).toContain('int i = 0; i < 16;');
+  });
+
   it('replaces the include once and leaves other shaders alone', () => {
     const shader = 'a\n#include <shadowmap_pars_fragment>\nb';
     const smooth = smoothShadows(shader, 'defined( RICH )');

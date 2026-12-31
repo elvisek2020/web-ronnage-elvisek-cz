@@ -23,4 +23,5 @@ export {
   renderQualityOf,
   SAVING_FPS,
 } from './quality';
+export { rememberChosenQuality } from './quality-answers';
 export { scaleDragPixels, scaleTiltPixels, scaleYawDirection } from './camera-input';

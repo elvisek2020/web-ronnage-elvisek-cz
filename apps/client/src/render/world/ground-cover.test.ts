@@ -1,22 +1,26 @@
 import type { MapProp } from '@ronnage/content-schema';
-import { InstancedMesh, Vector3 } from 'three';
+import { InstancedMesh, Vector3, type Material, type WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
 import { fakeRegistry } from './fake-assets';
 import { FAKE_COVER_ASSETS, fakeCoverModels, fakeEnvironment, fakeField } from './fake-environment';
 import {
   COVER_FAR_KEEP,
+  COVER_GROW,
   COVER_STRIDE,
+  MAX_COVER_TRIANGLES,
   coverAllowed,
   coverAssets,
   coverCell,
   coverContext,
-  coverDistanceKeep,
-  coverEdgeScale,
+  coverGone,
   coverInstances,
   coverObstacle,
+  coverReach,
+  coverSize,
   coverWindowCells,
   createGroundCover,
   insideObstacle,
+  type CoverInstance,
 } from './ground-cover';
 
 const cover = fakeEnvironment().ground_cover;
@@ -112,13 +116,66 @@ describe('cover window', () => {
     expect(coverWindowCells(10, 10, 0, 4)).toEqual([]);
   });
 
-  it('keeps everything near the focus, thins and shrinks towards the edge', () => {
-    expect(coverDistanceKeep(5, 30)).toBe(1);
-    expect(coverDistanceKeep(29.999, 30)).toBeCloseTo(COVER_FAR_KEEP, 3);
-    expect(coverDistanceKeep(31, 30)).toBe(0);
-    expect(coverEdgeScale(10, 30)).toBe(1);
-    expect(coverEdgeScale(30, 30)).toBeCloseTo(0);
-    expect(coverEdgeScale(27, 30)).toBeGreaterThan(0);
+  it('gives every rank its own place: all grown near the character, a quarter left at the edge', () => {
+    expect(coverGone(0)).toBe(1);
+    expect(coverGone(COVER_FAR_KEEP)).toBe(1);
+    expect(coverGone(1)).toBeCloseTo(0.5);
+    expect(coverGone(0.6)).toBeLessThan(coverGone(0.5));
+    // The first to go is whole near the character and half as big at half the radius.
+    expect(coverSize(5, 30, coverGone(1))).toBe(1);
+    expect(coverSize(15, 30, coverGone(1))).toBeCloseTo(0.5);
+    expect(coverSize(22, 30, coverGone(1))).toBe(0);
+    // The last to go shrinks only towards the edge.
+    expect(coverSize(20, 30, coverGone(0))).toBe(1);
+    expect(coverSize(27, 30, coverGone(0))).toBeGreaterThan(0);
+    expect(coverSize(30, 30, coverGone(0))).toBe(0);
+  });
+
+  it('grows softly: one step of a run changes no plant by more than a few percent', () => {
+    for (const radius of [24, 38]) {
+      for (const rank of [0, 0.3, 0.6, 0.99]) {
+        const gone = coverGone(rank);
+        for (let d = 0; d < radius + 1; d += 0.15) {
+          const step = coverSize(d, radius, gone) - coverSize(d + 0.15, radius, gone);
+          expect(step).toBeGreaterThanOrEqual(0);
+          expect(step).toBeLessThan(0.06);
+        }
+      }
+    }
+  });
+
+  it('has built everything that can be seen before the next grid line, so a rebuild changes nothing', () => {
+    const slack = (cover.cell_m / 2) * Math.SQRT1_2;
+    const seenFrom = (bx: number, bz: number, x: number, z: number) =>
+      coverInstances(ctx, bx, bz, 12, 0.7, slack)
+        .get(FAKE_COVER_ASSETS[0])!
+        .map((i) => ({
+          at: `${i.x}:${i.z}`,
+          size: coverSize(Math.hypot(i.x - x, i.z - z), 12, i.gone),
+        }))
+        .filter((i) => i.size > 0)
+        .sort((a, b) => a.at.localeCompare(b.at));
+    const half = cover.cell_m / 4;
+    // On the line between two squares, and on the corner of four.
+    const seen = seenFrom(14 - half, 14 + half, 14, 14 + half);
+    expect(seen.length).toBeGreaterThan(20);
+    expect(seenFrom(14 + half, 14 + half, 14, 14 + half)).toEqual(seen);
+    expect(seenFrom(14 - half, 14 - half, 14, 14)).toEqual(seenFrom(14 + half, 14 + half, 14, 14));
+  });
+
+  it('makes the window smaller where the plants would cost too much', () => {
+    const plant = (needs: number) => ({ needs }) as CoverInstance;
+    const plants = new Map([
+      ['a', Array.from({ length: 400 }, (_, i) => plant(i / 10))],
+      // Waits around the window: costs nothing that is seen.
+      ['b', [plant(41)]],
+    ]);
+    const each = (budget: number) => (asset: string) =>
+      asset === 'a' ? budget / 400 : MAX_COVER_TRIANGLES;
+    expect(coverReach(plants, each(MAX_COVER_TRIANGLES), 40)).toBe(40);
+    const smaller = coverReach(plants, each(MAX_COVER_TRIANGLES * 1.25), 40);
+    expect(smaller).toBeLessThanOrEqual(32);
+    expect(smaller).toBeGreaterThan(30);
   });
 
   it('draws nothing at density 0, and density thinning is nested (stable across presets)', () => {
@@ -185,8 +242,63 @@ describe('createGroundCover', () => {
     layer.update(new Vector3(30, 0, 30));
     expect(grass.count).toBeGreaterThan(0);
     expect(grass.count).not.toBe(before);
+    expect(grass.geometry.getAttribute('coverGone').count).toBeGreaterThanOrEqual(grass.count);
     layer.setQuality({ ...quality, groundCoverDensity: 0 });
     expect(layer.group.visible).toBe(false);
+    layer.dispose();
+  });
+
+  /** What the shader of the cover hears: the character (x, z) and the radius. */
+  const heard = (layer: ReturnType<typeof createGroundCover>) => {
+    const mesh = layer.group.children[0] as InstancedMesh;
+    const shader = {
+      uniforms: {} as Record<string, { value: Vector3 }>,
+      vertexShader: '#include <common>\n#include <begin_vertex>',
+      fragmentShader: '',
+    };
+    (mesh.material as Material).onBeforeCompile(shader as never, null as unknown as WebGLRenderer);
+    expect(shader.vertexShader).toContain(`coverGone - ${(COVER_GROW / 2).toFixed(3)}`);
+    return shader.uniforms.uCoverFocus!.value;
+  };
+
+  it('tells the shader the place of the character in every frame, not only after a rebuild', async () => {
+    const layer = createGroundCover(ctx, fakeRegistry(fakeCoverModels()));
+    layer.setQuality(quality);
+    await settle();
+    layer.update(new Vector3(20, 0, 10));
+    const focus = heard(layer);
+    expect(focus.toArray()).toEqual([20, 10, 15]);
+    layer.update(new Vector3(20.2, 3, 10.1));
+    expect(focus.toArray()).toEqual([20.2, 10.1, 15]);
+    layer.dispose();
+  });
+
+  it('changes the radius of a too dense window slowly on the way, at once after a jump', async () => {
+    const [asset] = FAKE_COVER_ASSETS;
+    // The further east, the denser: only there the budget is too small.
+    const dense = coverContext(
+      fakeField(80, 40, (col) => (col >= 40 ? 'grass' : 'rock')),
+      () => 0,
+      [],
+      { ...cover, layers: { grass: [{ asset, per_m2: 45, scale: [1, 1] }] } },
+    );
+    const layer = createGroundCover(dense, fakeRegistry(fakeCoverModels()));
+    layer.setQuality(quality);
+    await settle();
+    layer.update(new Vector3(30, 0, 20));
+    const focus = heard(layer);
+    expect(focus.z).toBe(15);
+    for (let x = 30; x < 60; x += 0.5) {
+      const before = focus.z;
+      layer.update(new Vector3(x, 0, 20));
+      expect(Math.abs(focus.z - before)).toBeLessThanOrEqual(0.5 * 0.25 + 1e-9);
+    }
+    const there = focus.z;
+    expect(there).toBeLessThan(15);
+    layer.update(new Vector3(20, 0, 20));
+    expect(focus.z).toBe(15);
+    layer.update(new Vector3(59.5, 0, 20));
+    expect(focus.z).toBeCloseTo(there, 0);
     layer.dispose();
   });
 

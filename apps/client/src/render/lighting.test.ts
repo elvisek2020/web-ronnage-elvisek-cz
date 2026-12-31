@@ -90,6 +90,42 @@ describe('snapShadowCenter', () => {
     }
   });
 
+  /** Where the grid of the shadow map stands along the two axes of the light, in texels. */
+  const grid = (centre: Vector3, light: Vector3, from: Vector3) => {
+    const r = new Vector3().crossVectors(new Vector3(0, 1, 0), light).normalize();
+    const u = new Vector3().crossVectors(light, r).normalize();
+    const at = centre.clone().sub(from);
+    return [at.dot(r) / texel, at.dot(u) / texel];
+  };
+  const off = (value: number) => Math.abs(value - Math.round(value));
+
+  it('stays on the grid over uneven ground: the height moves it in whole texels as well', () => {
+    const anchor = new Vector3(40, 2, 90);
+    for (const y of [0, 0.013, 1.37, 22.9]) {
+      const centre = snapShadowCenter(50, 100, dir, texel, new Vector3(), y, anchor);
+      for (const value of grid(centre, dir, anchor)) expect(off(value)).toBeLessThan(1e-6);
+      expect(centre.distanceTo(new Vector3(50, y, 100))).toBeLessThan(texel * 2);
+    }
+  });
+
+  it('does not tremble with the sun far from the corner of the world', () => {
+    // One frame of a day of 48 minutes.
+    const later = sunDirection(withSun(lighting.sun.elevation_deg, lighting.sun.azimuth_deg));
+    later.applyAxisAngle(new Vector3(1, 0, 0), (2 * Math.PI) / 2880 / 60);
+    const place = new Vector3(500, 3, 1400);
+    const anchor = new Vector3(470, 2, 1380);
+    const moved = (from: Vector3) => {
+      const [a, b] = [dir, later].map((light) => {
+        const centre = snapShadowCenter(500, 1400, light, texel, new Vector3(), 3, from);
+        // The part of a texel by which a thing on the ground lies beside the grid.
+        return grid(place, light, centre);
+      });
+      return Math.max(...a!.map((value, i) => off(value - b![i]!)));
+    };
+    expect(moved(new Vector3())).toBeGreaterThan(0.3);
+    expect(moved(anchor)).toBeLessThan(0.05);
+  });
+
   it('keeps the same centre for focus moves smaller than a texel (no shimmer)', () => {
     const a = snapShadowCenter(50, 50, dir, texel);
     const b = snapShadowCenter(50 + texel * 0.1, 50, dir, texel);

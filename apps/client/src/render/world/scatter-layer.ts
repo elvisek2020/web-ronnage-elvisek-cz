@@ -21,6 +21,10 @@
  * fetched near the regions that use it. M4.15: plants of a kind whose GLB variants are still on
  * their way are left out of the merged bands (no procedural stand-in pops into a GLB tree); the
  * sector is rebuilt when they arrive.
+ *
+ * With impostors (medium and high) `mid` and `far` draw the same: every plant as a picture (`tree-impostors.ts`), stones as their GLB
+ * far variants. What is seen of a plant follows from its own distance, in the shader: the near model takes the place of the
+ * far form point by point, and in the distance some plants are left out one by one (`plant-forms.ts`).
  */
 import type { MapProp, PropVisual, WorldVisuals } from '@ronnage/content-schema';
 import {
@@ -36,14 +40,17 @@ import {
 } from '@ronnage/shared';
 import {
   Color,
+  DynamicDrawUsage,
   Float32BufferAttribute,
   Group,
   IcosahedronGeometry,
+  InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
   Mesh,
   MeshLambertMaterial,
   Quaternion,
+  Vector2,
   Vector3,
   type BufferGeometry,
   type Material,
@@ -69,10 +76,27 @@ import {
   vegetationDetail,
 } from './vegetation-models';
 import { mergeSector, type MergeEntry } from './scatter-merge';
-import { STUMP_M, withStumpLid } from './tree-stump';
-import { lookThrough, treeShadowMaterial, type SeePoint } from './see-through';
+import { STUMP_M, sectionLoops, withStumpLid } from './tree-stump';
+import {
+  BUSH_LIGHT,
+  CAMERA_MOVE_M,
+  NEAR_MOVE_M,
+  createNearCircles,
+  nearQueue,
+  nearUsed,
+  nextReach,
+  type PlantForm,
+} from './plant-forms';
+import {
+  lookThrough,
+  shadowSize,
+  treeGone,
+  treeShadowMaterial,
+  type SeePoint,
+} from './see-through';
 import { SOUTH_TREES_Z, darkenPlainGreen } from './south-look';
 import { activeRenderer } from '../renderer';
+import { drawOnceCovered } from '../warm-draw';
 import {
   createImpostorAtlas,
   IMPOSTOR_KIND_ROWS,
@@ -81,7 +105,6 @@ import {
   type ImpostorInstance,
 } from './tree-impostors';
 import {
-  LOW_NEAR_M,
   LOW_PLANT_FLAG,
   NO_NEAR_FLAG,
   createWindSwitch,
@@ -161,9 +184,8 @@ const NO_FILL_GROUND: ReadonlySet<string> = new Set([
 ]);
 /** Scatter on ground steeper than this (normal y, ~45°) is not drawn (cliff faces). */
 const STEEPEST_NORMAL_Y = 0.7;
-/** Round 2: low plants drawn with the near GLB look only within `LOW_NEAR_M` (wind.ts). */
+/** Round 2: low plants drawn with the near GLB look only within `LOW_NEAR_M` (plant-forms.ts). */
 const LOW_PLANTS: ReadonlySet<ScatterKind> = new Set(['bush', 'reeds']);
-const NEAR_LOW_PLANT_M = LOW_NEAR_M;
 /** Round 3: share of footprint radius × slope that rocks sink on sloped ground. */
 const ROCK_SLOPE_SINK = 0.8;
 /** The lowest points of a tree up to this much above its deepest root say where it stands (m). */
@@ -174,8 +196,6 @@ const STILL: ReadonlySet<ScatterKind> = new Set(['rock_small', 'rock_large']);
 const WIND_SCALE: Partial<Record<ScatterKind, number>> = { reeds: 3, bush: 1.8 };
 /** Kinds thinned by `vegetationDensity` (trees and rocks block movement, so they always stay). */
 const THINNED: ReadonlySet<ScatterKind> = new Set(['bush', 'reeds']);
-/** The near set is rebuilt after the focus moved this far (m). */
-const NEAR_MOVE_M = 3;
 /** Bands are re-planned after the focus moved this far (m). */
 const PLAN_MOVE_M = 8;
 /**
@@ -194,9 +214,9 @@ export const NEAR_MAX_REDUCED = 120;
  * by at most this share of the camera distance (and `NEAR_PULL_RADIUS` × radius).
  */
 const NEAR_PULL = 0.35;
-/** Round 4: radius share of the second near circle around the camera. */
-const NEAR_CAMERA_SHARE = 1;
 const NEAR_PULL_RADIUS = 0.35;
+/** Place of the near set among the solid things of the picture, which three otherwise draws by the age of their materials. */
+const NEAR_ORDER = -1;
 /** The far mesh sinks this much (world-terrain `FAR_SINK_M`). */
 const FAR_MESH_SINK_M = 0.06;
 /** Round 3: shells sink by slope × cell × this (no blobs over convex ridges). */
@@ -666,16 +686,13 @@ export function sectorInstances(
 }
 
 /**
- * Round 4: with tree impostors (baked from the near GLB variants) the mid band of GLB far variants
- * ends at max(`IMPOSTOR_MID_MIN_M`, near radius + `IMPOSTOR_MID_PAD_M`); beyond it the far band
- * draws the painted near look as impostors at 2 triangles a tree.
+ * With impostors one sector draws the same plants at every distance: which of them are seen, and as what, follows from the
+ * distance of each plant (`plant-forms.ts`), so nothing changes for a whole sector at once. Only its stones and reeds stand on
+ * the coarse ground of the far terrain from this distance on (m).
  */
-export const IMPOSTOR_MID_MIN_M = 40;
-export const IMPOSTOR_MID_PAD_M = 4;
+export const IMPOSTOR_MID_M = 150;
 const midBandM = (quality: ScatterQuality, impostors: boolean): number =>
-  impostors
-    ? Math.max(IMPOSTOR_MID_MIN_M, quality.treeLodDistanceM + IMPOSTOR_MID_PAD_M)
-    : Math.max(110, quality.propViewM * 0.4);
+  impostors ? Math.min(IMPOSTOR_MID_M, quality.propViewM) : Math.max(110, quality.propViewM * 0.4);
 
 /** M6.3: without prop models (`low`) the sectors of the coast turn into simple crowns here (m). */
 const COAST_LITE_MID_M = 48;
@@ -693,17 +710,9 @@ export function sectorBand(
   return 'none';
 }
 
-/**
- * Share of a sector's instances drawn at `distance` (stable thinning by rank). Round 4: impostor
- * far bands keep more trees (0.95 → 0.6: a tree costs 2 triangles there). Pure.
- */
-export function keepShare(distance: number, quality: ScatterQuality, impostors = false): number {
-  const midM = midBandM(quality, impostors);
-  if (impostors) {
-    if (distance <= midM) return 1;
-    const u = Math.min(Math.max((distance - midM) / Math.max(quality.propViewM - midM, 1), 0), 1);
-    return 0.95 - 0.35 * u;
-  }
+/** Share of a sector's instances drawn at `distance` without impostors (stable thinning by rank). Pure. */
+export function keepShare(distance: number, quality: ScatterQuality): number {
+  const midM = midBandM(quality, false);
   if (distance <= midM * 0.6) return 1;
   if (distance <= midM) return 1 - 0.3 * ((distance - midM * 0.6) / (midM * 0.4));
   const t = Math.min(Math.max((distance - midM) / Math.max(quality.propViewM - midM, 1), 0), 1);
@@ -942,20 +951,12 @@ export function createScatterLayer(
   const cols = Math.ceil(widthM / SECTOR_M);
   const rows = Math.ceil(depthM / SECTOR_M);
   const windSwitch: WindSwitch = createWindSwitch();
-  const nearHide = { value: new Vector3(0, 0, 0) };
-  const nearHideLow = { value: new Vector3(0, 0, 0) };
-  /** Round 4: second near circle around the camera (radius × `NEAR_CAMERA_SHARE`). */
-  const nearHideCam = { value: new Vector3(0, 0, 0) };
-  const mergedMaterial = mergedVegetationMaterial(
-    options.uniforms,
-    windSwitch,
-    nearHide,
-    nearHideLow,
-    nearHideCam,
-  );
+  /** Where the near models take the place of the far forms: around the character and (round 4) around the camera. */
+  const circles = createNearCircles();
+  const thin = { value: new Vector2(1, 1) };
+  const mergedMaterial = mergedVegetationMaterial(options.uniforms, windSwitch, circles);
   let cameraX = 0;
   let cameraZ = 0;
-  const color = new Color();
   const shellMaterial = new MeshLambertMaterial({ vertexColors: true });
   shellMaterial.name = 'scatter:shell';
   shellMaterial.customProgramCacheKey = () => 'scatter-shell';
@@ -1012,8 +1013,10 @@ export function createScatterLayer(
   let planCZ = Number.NaN;
   let focusX = 0;
   let focusZ = 0;
-  let nearX = Number.NaN;
-  let nearZ = Number.NaN;
+  /** Where the near set was built, for which circle around the character and for which camera. */
+  const nearBuilt = { x: Number.NaN, z: Number.NaN, cameraX: Number.NaN, cameraZ: Number.NaN };
+  /** Up to this place in the queue it holds everything (m). */
+  let nearFull = 0;
   /** Round 3: centre of the near GLB circle (near the camera target). */
   let nearCX = 0;
   let nearCZ = 0;
@@ -1023,33 +1026,60 @@ export function createScatterLayer(
   group.add(nearGroup);
   let nearMeshes: InstancedMesh[] = [];
   let nearCount = 0;
+  /** The near trees of one batch: where they stand (xyz), and what its meshes know about each (`NEAR_SEE_COLOR`). */
+  let nearTrees: Array<{ readonly feet: Float32Array; readonly looks: InstancedBufferAttribute }> =
+    [];
   /** Bark geometries with a lid (`withLids`). */
   const lids: BufferGeometry[] = [];
 
-  /** `drawn` = geometry → plant space, `foot` = where the stem stands in the latter. */
-  const materialFor = (
-    kind: ScatterKind,
-    source: Material,
-    drawn: Matrix4,
-    foot: Vector3,
-  ): { material: Material; shadow: Material | null } => {
-    if (STILL.has(kind)) return { material: coastRock(source, windSwitch.see), shadow: null };
-    const back = new Matrix4().copy(drawn).invert();
+  /** Materials of the near set, by the part of the model they draw. */
+  const nearMaterials = new Map<TemplatePart, { material: Material; shadow: Material | null }>();
+  /** `PlantForm.stem`: what this part of the plant is, and how thick its stump will be. */
+  const stemOf = (kind: ScatterKind, variant: NearVariant, part: TemplatePart): number => {
+    if (STILL.has(kind)) return -1;
+    if (!isBark(part.material as Material)) return 0;
+    const foot = footOf(variant);
+    const drawn = new Matrix4().multiplyMatrices(variant.fit, part.matrix);
+    const rim = sectionLoops(part.geometry, drawn, foot.y + STUMP_M).flat();
+    const wide = rim.reduce((sum, p) => sum + Math.hypot(p.x - foot.x, p.z - foot.z), 0);
+    return 1 + wide / Math.max(rim.length, 1) / STUMP_M;
+  };
+
+  const materialFor = (kind: ScatterKind, variant: NearVariant, part: TemplatePart) => {
+    const known = nearMaterials.get(part);
+    if (known) return known;
+    const source = part.material as Material;
+    const foot = footOf(variant);
+    const back = scratch.multiplyMatrices(variant.fit, part.matrix).invert();
     const at = foot.clone().applyMatrix4(back);
     const cut = foot.clone().setY(foot.y + STUMP_M);
     cut.applyMatrix4(back).sub(at);
-    const material = windMaterial(
-      source,
-      options.uniforms,
-      windSwitch,
-      WIND_SCALE[kind] ?? 1,
-      [at.x, at.y, at.z],
-      [cut.x, cut.y, cut.z],
-    );
-    const shadow = TREE_KINDS.has(kind)
-      ? treeShadowMaterial(material, windSwitch.see, at, cut, isBark(source))
-      : null;
-    return { material, shadow };
+    const form: PlantForm = {
+      circles,
+      at: new Vector3().applyMatrix4(back),
+      still: IMPOSTOR_KIND_ROWS[kind] !== undefined,
+      stem: stemOf(kind, variant, part),
+      greens: kind === 'bush',
+    };
+    const { see } = windSwitch;
+    const stone = STILL.has(kind);
+    const material = stone
+      ? coastRock(source, see, form)
+      : windMaterial(
+          source,
+          options.uniforms,
+          windSwitch,
+          WIND_SCALE[kind] ?? 1,
+          at,
+          cut,
+          form,
+          part.geometry,
+        );
+    const made = { material, shadow: null as Material | null };
+    if (stone) made.shadow = treeShadowMaterial(material, form.at, cut, form);
+    else if (TREE_KINDS.has(kind)) made.shadow = treeShadowMaterial(material, at, cut, form);
+    nearMaterials.set(part, made);
+    return made;
   };
 
   /** The bark of a tree gets its lid for the stump (own geometry: the registry keeps its own). */
@@ -1063,6 +1093,31 @@ export function createScatterLayer(
       return { ...part, geometry };
     });
     return { parts, fit: variant.fit };
+  };
+
+  /**
+   * Nobody waits for a shader: leaves, stems and low plants have programs of their own, and behind the loading screen perhaps none of them stands
+   * near. A hidden speck for each part has them made there; otherwise the first tree of the first wood would be missing for a moment.
+   */
+  const specks: InstancedMesh[] = [];
+  const keepReady = (kind: ScatterKind, near: KindLook['near']) => {
+    for (const variant of near) {
+      for (const part of variant.parts) {
+        const { material, shadow } = materialFor(kind, variant, part);
+        const speck = new InstancedMesh(part.geometry, material, 1);
+        speck.name = `scatter:speck:${kind}`;
+        speck.setMatrixAt(0, scratch.makeScale(0, 0, 0));
+        speck.instanceColor = new InstancedBufferAttribute(new Float32Array(3), 3);
+        speck.receiveShadow = true;
+        if (shadow) {
+          speck.customDepthMaterial = shadow;
+          speck.castShadow = true;
+        }
+        speck.visible = false;
+        specks.push(drawOnceCovered(speck));
+        group.add(speck);
+      }
+    }
   };
 
   const visualOf = (kind: ScatterKind): PropVisual | null =>
@@ -1115,14 +1170,14 @@ export function createScatterLayer(
           impostorsTried = true;
           impostors = createImpostorAtlas(activeRenderer(), {
             uniforms: options.uniforms,
-            nearHide,
-            nearHideCam,
-            nearHideLow,
+            circles,
+            thin,
           });
           if (impostors) planX = Number.NaN;
         }
         impostors?.bake(kind, look.near);
       }
+      if (look) keepReady(kind, look.near);
       // Rebuild what uses the procedural stand-in of this kind.
       for (const sector of sectors)
         if (sector.data?.has(kind)) sector.built = sector.built === 'none' ? 'none' : 'stale';
@@ -1185,7 +1240,7 @@ export function createScatterLayer(
     // Mid and far: every plant of the sector in ONE merged mesh (one draw call); round 4: far
     // trees with a baked impostor in one impostor mesh (one more call).
     const useImpostors = impostorsOn();
-    const keep = keepShare(sector.distance, quality, useImpostors);
+    const keep = useImpostors ? 1 : keepShare(sector.distance, quality);
     sector.keep = keep;
     const entries: MergeEntry[] = [];
     const billboards: ImpostorInstance[] = [];
@@ -1195,16 +1250,19 @@ export function createScatterLayer(
       const total = list.length / STRIDE;
       // Round 3: the far band thins every kind by the preset density (medium 0.7), not only the
       // low plants (fill rate and the 800k triangle budget; far crowns overlap anyway).
-      const density = THINNED.has(kind) || band === 'far' ? quality.vegetationDensity : 1;
+      const density =
+        !useImpostors && (THINNED.has(kind) || band === 'far') ? quality.vegetationDensity : 1;
       const look = quality.propModels ? looks.get(kind) : null;
-      const variants = band === 'mid' && look?.far ? look.far : null;
+      // One shape at every distance with impostors: there are few stones and reeds, and their simple shapes are small.
+      const detailed = band === 'mid' || useImpostors;
+      const variants = detailed && look?.far ? look.far : null;
       const baked = useImpostors ? impostors?.variantsOf(kind) : null;
       // M6.3: the trees of the coast are all drawn (2 triangles each); its undergrowth ends with the
       // prop view distance, where other sectors turn into crown shells.
       const low = LOW_PLANTS.has(kind);
-      const allTrees = isSouth(sector) && !low && baked !== null && baked !== undefined;
       if (isSouth(sector) && (low || !baked) && sector.distance > quality.propViewM) continue;
-      const count = allTrees ? total : Math.min(total, Math.ceil(total * keep * density));
+      const allTrees = isSouth(sector) && !low;
+      const count = Math.min(total, Math.ceil(total * keep * density));
       if (count === 0) continue;
       // M4.17: never a smooth far variant beside leafy trees, in the whole zone (M6.3 on the coast): what the near
       // set does not draw is an impostor of the same painted look, and it folds up under the near set.
@@ -1218,13 +1276,16 @@ export function createScatterLayer(
             Math.floor(hash01(Math.round(x * 8), Math.round(z * 8), 71) * baked.length),
             baked.length - 1,
           );
+          const y = list[k + 1] ?? 0;
           billboards.push({
             x,
-            y: Math.min(list[k + 1] ?? 0, farGroundAt(x, z)),
+            y,
             z,
             yaw: list[k + 3] ?? 0,
             scale: list[k + 4] ?? 1,
-            shade: shadeOf(list, i),
+            shade: shadeOf(list, i) * (kind === 'bush' ? BUSH_LIGHT : 1),
+            drop: Math.max(0, y - farGroundAt(x, z)),
+            rank: allTrees ? 0 : (i + 0.5) / total,
             variant: baked[v] as ImpostorInstance['variant'],
           });
         }
@@ -1271,7 +1332,7 @@ export function createScatterLayer(
           const matrix = instanceMatrix(list, i, new Matrix4());
           matrix.elements[13] = y;
           entries.push({
-            geometry: band === 'mid' ? vegetationDetail(kind) : vegetationBlob(kind),
+            geometry: detailed ? vegetationDetail(kind) : vegetationBlob(kind),
             matrix,
             shade,
             color: null,
@@ -1299,61 +1360,55 @@ export function createScatterLayer(
 
   /** True while a sector may give plants to the near set (either of its two circles). */
   const inNearReach = (sector: SectorState, radius: number): boolean =>
-    sectorDistance(sector.sx, sector.sz, nearCX, nearCZ) <= radius ||
-    sectorDistance(sector.sx, sector.sz, cameraX, cameraZ) <= radius * NEAR_CAMERA_SHARE;
+    sectorDistance(sector.sx, sector.sz, nearCX, nearCZ) <= radius + NEAR_MOVE_M ||
+    sectorDistance(sector.sx, sector.sz, cameraX, cameraZ) <= radius + CAMERA_MOVE_M;
+  const nearRadius = () => (quality.propModels ? quality.treeLodDistanceM : 0);
+  /** `nearUsed` of this frame (NaN before the first time). */
+  const nearRoomUsed = () =>
+    nearUsed(
+      Math.hypot(nearCX - nearBuilt.x, nearCZ - nearBuilt.z),
+      Math.hypot(cameraX - nearBuilt.cameraX, cameraZ - nearBuilt.cameraZ),
+    );
 
-  /** Near GLB set: every instance within `treeLodDistanceM` of kinds with a loaded near look. */
+  /** Near GLB set: every plant whose near form may be drawn before the next rebuild (kinds with a loaded near look). */
   const rebuildNear = () => {
     for (const mesh of nearMeshes) {
       mesh.dispose();
       mesh.removeFromParent();
     }
     nearMeshes = [];
+    nearTrees = [];
     nearCount = 0;
-    const radius = quality.propModels ? quality.treeLodDistanceM : 0;
-    const r2 = radius * radius;
-    // The merged mid meshes collapse the plants the near set draws (kinds with a near look).
-    nearHide.value.set(nearCX, nearCZ, radius > 0 ? r2 : 0);
-    // Round 2: low plants keep their GLB look only near the CAMERA (in top-down vistas the
-    // detail centre is tens of metres from it).
-    const low2 = NEAR_LOW_PLANT_M * NEAR_LOW_PLANT_M;
-    nearHideLow.value.set(cameraX, cameraZ, radius > 0 ? low2 : 0);
-    // Round 4: trees right in front of the camera (overview and over-the-shoulder shots far from
-    // the character) get the GLB look too: a second circle of radius × NEAR_CAMERA_SHARE.
-    const camShare2 = NEAR_CAMERA_SHARE * NEAR_CAMERA_SHARE;
-    nearHideCam.value.set(cameraX, cameraZ, radius > 0 ? r2 * camShare2 : 0);
+    const radius = nearRadius();
+    Object.assign(nearBuilt, { x: nearCX, z: nearCZ, cameraX, cameraZ });
+    nearFull = radius + NEAR_MOVE_M;
     if (radius <= 0) return;
-    // Candidates within the radius, nearest first; at most NEAR_MAX get the GLB look (the
-    // radius shrinks to the last one taken, and the merged sectors hide exactly those).
-    const candidates: Array<{ d2: number; kind: ScatterKind; list: Float32Array; i: number }> = [];
+    // Nearest first; at most NEAR_MAX get the GLB look (the circle shrinks to the last one taken).
+    const candidates: Array<{ place: number; kind: ScatterKind; list: Float32Array; i: number }> =
+      [];
     for (const sector of sectors) {
       if (!sector.data || !inNearReach(sector, radius) || sector.built !== 'mid') continue;
       for (const [kind, list] of sector.data) {
         if (!looks.get(kind)) continue;
+        const low = LOW_PLANTS.has(kind);
         for (let i = 0; i < list.length / STRIDE; i++) {
-          const dx = (list[i * STRIDE] ?? 0) - nearCX;
-          const dz = (list[i * STRIDE + 2] ?? 0) - nearCZ;
-          // Round 2: alpha-tested low plants turn to black specks in the distance (leaf mips):
-          // their near GLB look only within NEAR_LOW_PLANT_M.
-          const cx = (list[i * STRIDE] ?? 0) - cameraX;
-          const cz = (list[i * STRIDE + 2] ?? 0) - cameraZ;
-          const low = LOW_PLANTS.has(kind);
-          // Score: distance to the near circle, or the scaled distance to the camera circle.
-          const d2 = low
-            ? dx * dx + dz * dz
-            : Math.min(dx * dx + dz * dz, (cx * cx + cz * cz) / camShare2);
-          if (d2 < r2 && (!low || cx * cx + cz * cz < low2)) candidates.push({ d2, kind, list, i });
+          const x = list[i * STRIDE] ?? 0;
+          const z = list[i * STRIDE + 2] ?? 0;
+          const body = Math.hypot(x - nearCX, z - nearCZ);
+          // Round 4: trees right in front of the camera (overview and over-the-shoulder shots far from
+          // the character) get the GLB look too.
+          const camera = Math.hypot(x - cameraX, z - cameraZ);
+          const place = nearQueue(body, camera, radius, low);
+          if (place !== null) candidates.push({ place, kind, list, i });
         }
       }
     }
-    candidates.sort((a, b) => a.d2 - b.d2);
+    candidates.sort((a, b) => a.place - b.place);
     // Round 2: fewer full GLB plants below the high preset's radius (triangle budget).
     const nearMax = radius >= NEAR_FULL_RADIUS_M ? NEAR_MAX : NEAR_MAX_REDUCED;
     if (candidates.length > nearMax) {
+      nearFull = (candidates[nearMax] as (typeof candidates)[number]).place;
       candidates.length = nearMax;
-      const last = candidates[nearMax - 1] as (typeof candidates)[number];
-      nearHide.value.z = last.d2 + 0.01;
-      nearHideCam.value.z = (last.d2 + 0.01) * camShare2;
     }
     const batches = new Map<
       string,
@@ -1363,6 +1418,7 @@ export function createScatterLayer(
         shadowed: boolean;
         matrices: Matrix4[];
         shades: number[];
+        feet: number[];
       }
     >();
     for (const { kind, list, i } of candidates) {
@@ -1385,29 +1441,37 @@ export function createScatterLayer(
           shadowed,
           matrices: [],
           shades: [],
+          feet: [],
         };
         batches.set(key, batch);
       }
-      batch.matrices.push(instanceMatrix(list, i, new Matrix4()).multiply(batch.variant.fit));
+      const plant = instanceMatrix(list, i, new Matrix4());
+      batch.feet.push(...position.copy(footOf(batch.variant)).applyMatrix4(plant).toArray());
+      batch.matrices.push(plant.multiply(batch.variant.fit));
       batch.shades.push(shadeOf(list, i));
     }
     for (const [key, batch] of batches) {
+      // One buffer for all parts of the tree.
+      const looks = new InstancedBufferAttribute(
+        new Float32Array(batch.shades.flatMap((shade) => [shade, shade, shade])),
+        3,
+      );
+      if (TREE_KINDS.has(batch.kind)) {
+        looks.setUsage(DynamicDrawUsage);
+        nearTrees.push({ feet: new Float32Array(batch.feet), looks });
+      }
       for (const part of batch.variant.parts) {
-        const { material, shadow } = materialFor(
-          batch.kind,
-          part.material as Material,
-          scratch.multiplyMatrices(batch.variant.fit, part.matrix),
-          footOf(batch.variant),
-        );
+        const { material, shadow } = materialFor(batch.kind, batch.variant, part);
         const mesh = new InstancedMesh(part.geometry, material, batch.matrices.length);
         if (shadow) mesh.customDepthMaterial = shadow;
         mesh.name = `scatter:near:${key}`;
         batch.matrices.forEach((matrix, n) => {
           mesh.setMatrixAt(n, scratch.multiplyMatrices(matrix, part.matrix));
-          mesh.setColorAt(n, color.setScalar(batch.shades[n] as number));
         });
         mesh.instanceMatrix.needsUpdate = true;
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        mesh.instanceColor = looks;
+        // Before the ground, whose points are dear: what a crown or a stem covers of it is not counted at all.
+        mesh.renderOrder = NEAR_ORDER;
         // Stones too: without a shadow they lay on the grass like cut-outs.
         mesh.castShadow = batch.shadowed && (TREE_KINDS.has(batch.kind) || STILL.has(batch.kind));
         mesh.receiveShadow = true;
@@ -1419,17 +1483,37 @@ export function createScatterLayer(
     }
   };
 
+  const gone = { crown: 0, shadow: 0 };
+  /** Once per frame, after the near set and the points to keep visible are what they are: how far each near tree gives way. */
+  const giveWay = () => {
+    const { see } = windSwitch;
+    for (const { feet: at, looks: known } of nearTrees) {
+      const values = known.array as Float32Array;
+      let changed = false;
+      for (let k = 0; k < at.length; k += 3) {
+        const [x, y, z] = [at[k] as number, at[k + 1] as number, at[k + 2] as number];
+        treeGone(see.eye.value, see.value, see.motion.value, x, y, z, gone);
+        const crown = Math.fround(gone.crown);
+        const size = Math.fround(shadowSize(gone, see.motion.value));
+        if (values[k + 1] === crown && values[k + 2] === size) continue;
+        values[k + 1] = crown;
+        values[k + 2] = size;
+        changed = true;
+      }
+      if (changed) known.needsUpdate = true;
+    }
+  };
+
   const plan = () => {
     for (const sector of sectors) {
       // Round 3: sectors overlapping the near circle (around the character) count as close too.
       const toFocus = sectorDistance(sector.sx, sector.sz, focusX, focusZ);
       const toNear = sectorDistance(sector.sx, sector.sz, nearCX, nearCZ);
-      const nearRadius = quality.propModels ? quality.treeLodDistanceM : 0;
       // Round 4: bands are measured from the camera too (min of focus and camera distance), so in
       // overview and over-the-shoulder shots the trees nearest the CAMERA get the GLB look.
       const toCamera = sectorDistance(sector.sx, sector.sz, cameraX, cameraZ);
       const base = Math.min(toFocus, toCamera);
-      sector.distance = toNear <= nearRadius ? Math.min(base, toNear) : base;
+      sector.distance = toNear <= nearRadius() ? Math.min(base, toNear) : base;
       sector.wanted = sectorBand(sector.distance, quality, impostorsOn());
       // M6.3: no crown shells on the coast: the impostors go on to the end of the fog.
       if (sector.wanted === 'shell' && quality.propModels && isSouth(sector)) sector.wanted = 'far';
@@ -1445,8 +1529,9 @@ export function createScatterLayer(
       const banded = sector.built === 'mid' || sector.built === 'far';
       if (
         banded &&
+        !impostorsOn() &&
         sector.built === sector.wanted &&
-        Math.abs(keepShare(sector.distance, quality, impostorsOn()) - sector.keep) > 0.12
+        Math.abs(keepShare(sector.distance, quality) - sector.keep) > 0.12
       ) {
         sector.built = 'stale';
       }
@@ -1462,6 +1547,7 @@ export function createScatterLayer(
         next.propModels !== quality.propModels ||
         next.vegetationDensity !== quality.vegetationDensity;
       quality = { ...next };
+      thin.value.set(quality.vegetationDensity, quality.propViewM);
       windSwitch.on.value = quality.vegetationWind ? 1 : 0;
       planX = Number.NaN;
       if (rebuild)
@@ -1479,19 +1565,19 @@ export function createScatterLayer(
       }
     },
     update(x, z, camX = x, camZ = z, targetX = x, targetZ = z) {
-      if (Math.hypot(camX - cameraX, camZ - cameraZ) >= NEAR_MOVE_M) nearDirty = true;
+      if (disposed) return false;
+      const movedCamera = Math.hypot(camX - cameraX, camZ - cameraZ);
       cameraX = camX;
       cameraZ = camZ;
-      if (disposed) return false;
       focusX = x;
       focusZ = z;
       // Round 3: the near circle around the target, pulled a little towards the camera.
       const camD = Math.hypot(camX - targetX, camZ - targetZ);
-      const radius = quality.propModels ? quality.treeLodDistanceM : 0;
+      const radius = nearRadius();
       const pull = camD > 1e-3 ? Math.min(NEAR_PULL, (radius * NEAR_PULL_RADIUS) / camD) : 0;
       const cx = targetX + (camX - targetX) * pull;
       const cz = targetZ + (camZ - targetZ) * pull;
-      if (Math.hypot(cx - nearCX, cz - nearCZ) >= NEAR_MOVE_M) nearDirty = true;
+      const moved = Math.max(movedCamera, Math.hypot(cx - nearCX, cz - nearCZ));
       nearCX = cx;
       nearCZ = cz;
       if (
@@ -1556,16 +1642,18 @@ export function createScatterLayer(
             for (const kind of sector.data.keys()) requestLook(kind);
         }
       }
-      if (nearDirty || !(Math.hypot(nearCX - nearX, nearCZ - nearZ) < NEAR_MOVE_M)) {
+      if (nearDirty || !(nearRoomUsed() < NEAR_MOVE_M)) {
         nearDirty = false;
-        nearX = nearCX;
-        nearZ = nearCZ;
         rebuildNear();
       }
+      circles.at.value.set(nearCX, nearCZ, cameraX, cameraZ);
+      circles.reach.value = nextReach(circles.reach.value, radius, nearFull, nearRoomUsed(), moved);
       return job !== null;
     },
-    lookThrough: (camera, focus, others, dtS) =>
-      lookThrough(windSwitch.see, camera, focus, others, dtS),
+    lookThrough(camera, focus, others, dtS) {
+      lookThrough(windSwitch.see, camera, focus, others, dtS);
+      giveWay();
+    },
     loadingKinds: () => [...requested].filter(kindLoading).length,
     pending: () => pendingCount,
     stats() {
@@ -1583,7 +1671,11 @@ export function createScatterLayer(
         clearSector(sector);
         sector.shell?.dispose();
       }
-      for (const mesh of nearMeshes) mesh.dispose();
+      for (const mesh of [...nearMeshes, ...specks]) mesh.dispose();
+      for (const { material, shadow } of nearMaterials.values()) {
+        material.dispose();
+        shadow?.dispose();
+      }
       for (const geometry of lids) geometry.dispose();
       mergedMaterial.dispose();
       shellMaterial.dispose();

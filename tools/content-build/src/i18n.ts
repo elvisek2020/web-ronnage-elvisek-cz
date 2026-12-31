@@ -73,6 +73,7 @@ import { COMBAT_I18N_KEYS } from './combat-i18n-keys';
 import { PEOPLE_I18N_KEYS } from './people-i18n-keys';
 import { VOICE_I18N_KEYS } from './voice-i18n-keys';
 // M6.7
+import { QUALITY_OFFER_I18N_KEYS } from './quality-offer-i18n-keys';
 import { TOUCH_I18N_KEYS } from './touch-i18n-keys';
 // R2.1
 import { FIGHTS_I18N_KEYS } from './fights-i18n-keys';
@@ -267,6 +268,7 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     ...COMBAT_I18N_KEYS,
     // M6.7 (touch-i18n-keys.ts).
     ...TOUCH_I18N_KEYS,
+    ...QUALITY_OFFER_I18N_KEYS,
     // R2.1 (fights-, skillbar-i18n-keys.ts).
     ...FIGHTS_I18N_KEYS,
     ...SKILLBAR_I18N_KEYS,

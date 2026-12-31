@@ -20,7 +20,8 @@ import type { TerrainAssets } from '../terrain';
 import { wetFallsOf } from './coast-ground';
 import { saltWorksOf } from './region-ground';
 import { bakeContactShadow } from './contact-shadow';
-import { showCracks } from './crack-field';
+import { cracksRect, showCracks } from './crack-field';
+import { VOLCANO_RECT } from './crater-net';
 import { textureMeanLuminance } from './terrain-material';
 import { SOUTH_TREES_Z } from './south-look';
 import { seaFieldOf } from './sea-field';
@@ -30,7 +31,11 @@ import { townPavingOf } from './town-paving';
 import { FAR_CHUNK_M, FAR_FINE, type TerrainHeights } from './terrain-heights';
 import {
   TERRAIN_TILE_M,
+  LAND_ORDER,
   TILE_LANDS,
+  tileBurns,
+  tileOrder,
+  rectsTouch,
   buildFarArrays,
   buildTileArrays,
   farChunkGeometries,
@@ -215,6 +220,7 @@ export function createWorldTerrain(
         const mesh = new Mesh(geometry);
         mesh.name = `terrain:far:${i}`;
         mesh.position.y = -FAR_SINK_M;
+        mesh.renderOrder = LAND_ORDER.far;
         mesh.receiveShadow = true;
         mesh.visible = false;
         group.add(mesh);
@@ -241,7 +247,10 @@ export function createWorldTerrain(
     minY: 0,
     maxY: 0,
   });
-  const flatMaterial = createFlatTileMaterial(options.uniforms);
+  const flatMaterials = {
+    plain: createFlatTileMaterial(options.uniforms, false),
+    fire: createFlatTileMaterial(options.uniforms, true),
+  };
   let untextured: LandMaterials | null = null;
   let textured: LandMaterials | null = null;
   /** Round 4: the lite shader for tiles beyond `LITE_TILE_M` on the full preset (fill rate). */
@@ -280,28 +289,41 @@ export function createWorldTerrain(
         ]
       : []),
   ];
+  /** Where the ground burns: the volcano and the cracks of the waste. */
+  const cracks = cracksRect();
+  const fires: readonly GroundRect[] = [VOLCANO_RECT, ...(cracks ? [cracks] : [])];
   const landMaterials = (channels: readonly TileChannel[], lite: boolean): LandMaterials => {
     const make = (land: TileLand) => {
+      const wild = land !== 'old' && land !== 'coast';
       const material = createTileMaterial(channels, detail, rockChannel, {
         uniforms: options.uniforms,
         anisotropy: textureAnisotropy(),
         ...(land === 'old' ? {} : { coast, works }),
         ...(land === 'town' ? { paving, town } : {}),
-        fields: land !== 'old',
+        fields: wild,
+        regions: wild,
+        fire:
+          land === 'wild' ||
+          (land === 'town' && towns.some((t) => fires.some((r) => rectsTouch(t, r)))),
       });
       setTerrainLite(material, lite);
       return material;
     };
-    return { old: make('old'), coast: make('coast'), town: make('town') };
+    return {
+      old: make('old'),
+      coast: make('coast'),
+      wild: make('wild'),
+      town: make('town'),
+    };
   };
   /**
    * Nobody waits for a shader: a hidden speck for each material, so the shaders of the other lands are made behind the loading screen too, and
    * are not missing on the first step over the border.
    */
   const specks: Mesh[] = [];
-  const keepReady = (materials: LandMaterials) => {
-    for (const land of TILE_LANDS) {
-      const speck = new Mesh(speckGeometry, materials[land]);
+  const keepReady = (materials: Readonly<Record<string, Material>>) => {
+    for (const [land, material] of Object.entries(materials)) {
+      const speck = new Mesh(speckGeometry, material);
       speck.name = `terrain:speck:${land}`;
       speck.receiveShadow = true;
       speck.visible = false;
@@ -324,7 +346,8 @@ export function createWorldTerrain(
   /** Material of a tile: on the full preset far tiles take the lite shader (round 4). */
   const materialFor = (tile: { tx: number; tz: number; land: TileLand }): Material => {
     const materials = tileMaterials();
-    if (!materials) return flatMaterial;
+    if (!materials)
+      return tileBurns(tile.tx, tile.tz, fires) ? flatMaterials.fire : flatMaterials.plain;
     if (
       materials === textured &&
       texturedLite &&
@@ -335,7 +358,12 @@ export function createWorldTerrain(
       return texturedLite[tile.land];
     return materials[tile.land];
   };
+  let flatReady = false;
   const applyMaterials = () => {
+    if (quality.terrain !== 'textured' && !flatReady) {
+      flatReady = true;
+      keepReady(flatMaterials);
+    }
     const lite = !fullPreset();
     for (const land of TILE_LANDS) {
       if (textured) setTerrainLite(textured[land], lite);
@@ -391,7 +419,7 @@ export function createWorldTerrain(
     const step: TileStep = tileUnderSea(heights, tx, tz) ? SUNK_TILE_STEP : wantedStep;
     const arrays = buildTileArrays(heights, plan, { tx, tz, step }, contact, layout);
     const geometry = tileGeometry(arrays);
-    const land = tileLand({ tx, tz }, arrays, plan, towns);
+    const land = tileLand({ tx, tz }, arrays, plan, towns, fires);
     const existing = tiles.get(key);
     if (existing) {
       existing.mesh.geometry.dispose();
@@ -404,6 +432,7 @@ export function createWorldTerrain(
     const mesh = new Mesh(geometry, materialFor({ tx, tz, land }));
     mesh.name = `terrain:tile:${tx},${tz}`;
     mesh.receiveShadow = true;
+    mesh.renderOrder = tileOrder(tileDistance(tx, tz, focusAtX, focusAtZ));
     group.add(mesh);
     tiles.set(key, { tx, tz, step, mesh, land });
     mask.set(tx, tz, true);
@@ -434,8 +463,12 @@ export function createWorldTerrain(
         focusAtX = focusX;
         focusAtZ = focusZ;
         for (const [key, tile] of tiles) {
-          if (tileDistance(tile.tx, tile.tz, focusX, focusZ) > limit) freeTile(key, tile);
-          else tile.mesh.material = materialFor(tile);
+          const distance = tileDistance(tile.tx, tile.tz, focusX, focusZ);
+          if (distance > limit) freeTile(key, tile);
+          else {
+            tile.mesh.material = materialFor(tile);
+            tile.mesh.renderOrder = tileOrder(distance);
+          }
         }
       }
       // Build (or re-step) the nearest tile that is missing: at most one per frame.
@@ -476,7 +509,8 @@ export function createWorldTerrain(
       }
       farShaded.dispose();
       farFlat.dispose();
-      flatMaterial.dispose();
+      flatMaterials.plain.dispose();
+      flatMaterials.fire.dispose();
       for (const materials of [untextured, textured, texturedLite])
         if (materials) for (const land of TILE_LANDS) materials[land].dispose();
       for (const speck of specks) speck.removeFromParent();

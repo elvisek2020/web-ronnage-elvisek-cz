@@ -442,7 +442,8 @@ režimu platí jen původní pravidla (0,75 až 1). **Pro prsty navíc:**
 
 **Nabídka nižší kvality** (`slowOffer`) se ptá jednou za sekundu na `WorldView.picture.strained`. Ukáže se na místě krátkých oznámení (třída `.hud__toast`, takže ji
 posouvají tytéž bannery i rámeček cíle; oznámení se pod ni posune). V boji, po smrti, s otevřeným oknem a pod věncem úkolu čeká, i když už byla vidět. Zůstane, dokud hráč
-neodpoví; sama nikdy nic nepřepne. Pro každou kvalitu jen jednou na zařízení (`ronnage.slow.v1`, seznam kvalit s čárkami).
+neodpoví; sama nikdy nic nepřepne. Pro každou kvalitu jen jednou na zařízení. Společný základ (jednou, čekání, zápis) je `ui/quality-offer/offer.ts`; počítač s myší má vlastní
+pravidla, slova i vzhled ([client-shell.md](client-shell.md#když-počítač-nestíhá)). Na rozdíl od něj se prstů ptá i na kvalitu, kterou si hráč vybral sám.
 
 **„Zkopírovat měření“** má v dotykovém režimu řádek „Tablet“: dotykové body, ikona nebo karta, měřítko obrazu, kolikrát se ztratil obraz a nejdelší čas na pozadí (počítá
 se od prvního vstupu do světa, dokud se stránka nenačte znovu, i s vypnutým monitorem). Tlačítko má pro prst místo 44 px, kresba je stejná.
